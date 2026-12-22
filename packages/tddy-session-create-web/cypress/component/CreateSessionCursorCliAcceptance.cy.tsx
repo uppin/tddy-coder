@@ -77,6 +77,7 @@ function mountCreateSessionPane(backend: InMemoryRpcBackend) {
   const worktreeClient = createClient(WorktreeService, backend.transport());
   cy.mount(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={client}
       projectClient={projectClient}
       catalogClient={catalogClient}

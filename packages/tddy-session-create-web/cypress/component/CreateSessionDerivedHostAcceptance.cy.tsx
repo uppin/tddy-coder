@@ -93,6 +93,7 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   const worktreeClient = createClient(WorktreeService, backend.transport());
   cy.mountWithClients(
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={client}
       projectClient={projectClient}
       catalogClient={catalogClient}
@@ -195,6 +196,7 @@ it("shows a parent's listing failure beside the Host field and still offers the 
   cy.mountWithClients(
     <HostDirectorySources sources={[aDerivedSourceWhoseParentFailed("the vault is locked")]}>
       <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={client}
         projectClient={projectClient}
         catalogClient={catalogClient}

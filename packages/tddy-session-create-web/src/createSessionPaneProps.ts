@@ -18,6 +18,7 @@ import type { InitialAttachment } from "./attachments/pendingAttachment";
 import type { BaseBranchOption } from "./baseBranchOptions";
 import type { SessionType } from "./createSessionRequest";
 import type { StartSessionRequestInit } from "./hooks/useSessionAttachments";
+import type { HandedOff } from "./handedOffStarts";
 
 type ConnectionClient = Client<typeof SessionService>;
 type ProjectClient = Client<typeof ProjectService>;
@@ -119,7 +120,19 @@ export interface CreateSessionPaneProps {
   taskClient?: TaskClient;
   sessionToken: string;
   onCancel: () => void;
+  /**
+   * The start created `sessionId`. Once the pane hands its starts off (`#start-tab` 8/8) this runs as
+   * the handed-off start's success follow-up, after the pane has already left for the Progress tab.
+   */
   onCreated: (sessionId: string) => void;
+  /**
+   * The start has its task and was handed off to the screen's `HandedOffStartsProvider`
+   * (`#start-tab` 8/8): the caller adds its row and opens its Progress tab (the PR-stack dialog
+   * closes). The pane shows no step list or Cancel of its own. Required: a pane that hands off
+   * with nobody to open the tab is a bug, not a mode. The main variant never hands off (it starts
+   * through `projectHome.onStart`), so its caller passes a no-op.
+   */
+  onHandedOff: (start: HandedOff) => void;
   initialValues?: CreateSessionInitialValues;
   /**
    * Opens the form in its **main** variant, setting up (or replacing) a project's main session:

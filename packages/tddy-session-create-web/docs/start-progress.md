@@ -68,22 +68,29 @@ selected daemon's, and `useSessionsDrawerOwningHost` the owning host's (`activeT
 `SessionMainPane` passes it on to `CreateSessionPane`, and the project stack view passes it to its
 `CreateSessionDialog`.
 
-## Handed-off starts (the modal)
+## Handed-off starts (the modal, the pane and the dialog)
 
-`handedOffStarts.tsx` holds the starts the new-session modal hands off. `useNewSessionModalStart`
-streams through `useHandOffStart` with `client.streamStartSession`: the hand-off reads until
-`started`, resolves with the `HandedOff` (`taskId`, `daemonInstanceId`, `request`, `label`,
-`projectId`, `outcome: running`) and calls `onStarted`; a refusal before `started` rejects, so
-the modal keeps showing it, and a stream that ends before `started` rejects naming that. The
-provider — not the component that handed the start off, which may unmount — drains the stream to
-its end and settles the outcome: `succeeded{sessionId}` (running `onSucceeded`, whose failure
-never changes the outcome), `branchConflict{conflict}` from a result carrying one,
-`missingTmux{reason}` from `isMissingTmuxRefusal` (`lib/startRefusals.ts`), or `failed{reason}`.
+`handedOffStarts.tsx` holds the starts handed off from this package. `useNewSessionModalStart`
+and the create pane's `useCreateSessionSubmit` stream through `useHandOffStart` with
+`client.streamStartSession`: the hand-off reads until `started`, resolves with the `HandedOff`
+(`taskId`, `daemonInstanceId`, `request`, `label`, `projectId`, `outcome: running`,
+`attachmentProgress`) and calls `onStarted`; a refusal before `started` rejects, so the form
+keeps showing it, and a stream that ends before `started` rejects naming that. The provider —
+not the component that handed the start off, which may unmount — drains the stream to its end,
+records each `attachmentProgress` event's latest percent by basename, and settles the outcome:
+`succeeded{sessionId}` (running `onSucceeded`, whose failure never changes the outcome),
+`branchConflict{conflict}` from a result carrying one, `missingTmux{reason}` from
+`isMissingTmuxRefusal` (`lib/startRefusals.ts`), or `failed{reason}`.
 `useHandedOffStart(host, taskId)` reads one start; `useRetryHandedOffStart` re-sends its request
 with an override through the stored `startStream`, `onStarted` and `onSucceeded`, as a new start.
-The modal's screen adds the optimistic row and opens the start's Progress tab on `onStarted`;
-that tab's failure actions (`HandedOffStartActions` in `tddy-session-web`) render the
-branch-conflict choices and the missing-tmux retry from the settled outcome.
+The screen adds the optimistic row and opens the start's Progress tab on `onStarted`; the pane
+leaves for that tab and the PR-stack dialog (`CreateSessionDialog`) closes on it, its
+`onCreated(sessionId)` running as `onSucceeded` so the work queue binds on success. The tab's
+failure actions (`HandedOffStartActions` in `tddy-session-web`) render the branch-conflict
+choices and the missing-tmux retry from the settled outcome, and the tab shows the handing
+browser's per-attachment materialising percents from `attachmentProgress`. The pane renders no
+step list or start Cancel of its own and raises no branch-conflict or missing-tmux prompt after
+`started`.
 
 ## Keep-alive events
 
@@ -94,10 +101,9 @@ ignores them: a `keepAlive` is not mistaken for the result and changes no step.
 
 | Spec | Pins |
 |---|---|
-| `cypress/component/SessionStartAndIndexingProgress.cy.tsx` (1) | the create pane lists the start's steps |
-| `cypress/component/CreateSessionStartProgress.cy.tsx` (6) | the step list in report order and ticked as each ends; the clone row's stage, percent, bytes and throughput updating in place; no clone row for a start that does not clone; the step a failed start stopped at, with the error; the host named in the heading; the key-unlock step with the key it waits on |
-| `cypress/component/CreateSessionAttachmentProgress.cy.tsx` | per-attachment progress, and a start with nothing attached going through the stream |
-| `cypress/component/CreateSessionPane.cy.tsx` (29) | the form, started through the streamed start |
+| `cypress/component/CreateSessionHandOffAcceptance.cy.tsx` (4) | the pane and dialog hand off on `started` with no step list or Cancel in the form; a refusal before the task keeps the form; `onCreated` runs on success |
+| `cypress/component/CreateSessionAttachmentProgress.cy.tsx` | per-attachment progress before hand-off, and a start with nothing attached going through the stream |
+| `cypress/component/CreateSessionPane.cy.tsx` | the form, started through the streamed start |
 
 Component specs here start over the stream through `registerUnaryBackedStream`
 (`tddy-connectrpc-testkit`), registered in `cypress/support/component.ts` as `tddy-web` does — see

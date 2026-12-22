@@ -33,7 +33,6 @@ import { CreateSessionHostAndProjectFields } from "./CreateSessionHostAndProject
 import { CreateSessionNameField } from "./CreateSessionNameField";
 import { CreateSessionAttachmentsSection } from "./CreateSessionAttachmentsSection";
 import { CreateSessionActions } from "./CreateSessionActions";
-import { CreateSessionStartProgress } from "./CreateSessionStartProgress";
 import { useProjectBranches } from "./useProjectBranches";
 import { useCreateSessionCatalogs } from "./useCreateSessionCatalogs";
 import { useCreateSessionPlacement } from "./useCreateSessionPlacement";
@@ -42,8 +41,6 @@ import { useCreateSessionEffort } from "./useCreateSessionEffort";
 import { useCreateSessionSubmit } from "./useCreateSessionSubmit";
 import type { CreateSessionPaneProps } from "./createSessionPaneProps";
 import { useCreateSessionAgentSelection } from "./useCreateSessionAgentSelection";
-import { BranchConflictDialog } from "./BranchConflictDialog";
-import { CreateSessionMissingTmuxPrompt } from "./CreateSessionMissingTmuxPrompt";
 import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useCreateSessionOrchestrator } from "./useCreateSessionOrchestrator";
 import { useStartingHost } from "./useStartingHost";
@@ -85,13 +82,11 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     agentPicks,
     applyPlacement,
     asOrchestrator,
-    branchConflict,
     branchIntent,
     canChooseCodebaseHost,
     codebaseDaemonInstanceId,
     connectedInstanceId,
     createRemoteBranch,
-    created,
     daemonInstanceId,
     sessionDaemonInstanceId,
     daemons,
@@ -100,6 +95,7 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     effortField,
     forwardSshAgentToggle,
     error,
+    handedOff,
     handleSubmit,
     hostsAdvertised,
     initialPrompt,
@@ -125,7 +121,6 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     recipe,
     remoteBranches,
     remoteBranchesError,
-    resolveBranchConflict,
     runInTmuxToggle,
     workQueueToggle,
     sandbox,
@@ -140,7 +135,6 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     sessionLaunch,
     sessionsError,
     setAgent,
-    setBranchConflict,
     setBranchIntent,
     setCodebaseDaemonInstanceId,
     setCreateRemoteBranch,
@@ -162,16 +156,13 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
     setSshConfigHost,
     sshConfigHost,
     sshListDaemonId,
-    startProgress,
     startingHostId,
-    startingHostLabel,
     submitting,
     toolsError,
     typeOptions,
     sessionType,
     baseBranchOptions,
   } = useCreateSessionPaneState(props);
-  const { startCancel, missingTmux, startWithoutTmux, cancelMissingTmux } = created;
   return (
     <div
       data-testid="create-session-pane"
@@ -334,9 +325,6 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
         </>
       )}
 
-      {/* The steps of the start, under the host doing the work (the codebase host on a split start). */}
-      <CreateSessionStartProgress hostLabel={startingHostLabel} progress={startProgress} />
-
       {/* A start that must clone can block on the host's ssh key passphrase, and the host doing the
           cloning is the one that asks: the codebase host on a split session (the workspace start is
           forwarded there), the session's own host otherwise. */}
@@ -351,37 +339,10 @@ export function CreateSessionPane(props: CreateSessionPaneProps) {
         submitting={submitting}
         isSubmitEnabled={isSubmitEnabled}
         onCancel={onCancel}
-        startCancel={projectHome ? undefined : startCancel}
+        handedOff={handedOff}
         handleSubmit={handleSubmit}
         submitLabel={projectHome ? "Start main session" : undefined}
       />
-
-      {/* Branch-conflict prompt — an overlay over this form, which stays mounted with its values so
-          cancelling returns the operator to what they typed. */}
-      {branchConflict !== null && (
-        <BranchConflictDialog
-          conflict={branchConflict}
-          onSwitchToOwner={() => resolveBranchConflict(branchConflict, { choice: "switch-to-owner" })}
-          onAddAgent={() => resolveBranchConflict(branchConflict, { choice: "add-agent" })}
-          onRename={(branchName) => {
-            // Keep the form's own field in step with the name actually submitted.
-            setNewBranchName(branchName);
-            resolveBranchConflict(branchConflict, { choice: "rename", branchName });
-          }}
-          onCancel={() => setBranchConflict(null)}
-        />
-      )}
-
-      {/* Missing-tmux prompt — the target the refused start named has no tmux, and the start did
-          not explicitly opt out. The form stays mounted with its values, so cancelling returns the
-          operator to what they typed (`#target-tmux-default` 2/2). */}
-      {missingTmux !== null && (
-        <CreateSessionMissingTmuxPrompt
-          targetLabel={missingTmux.targetLabel}
-          onStartWithoutTmux={startWithoutTmux}
-          onCancel={cancelMissingTmux}
-        />
-      )}
     </div>
   );
 }

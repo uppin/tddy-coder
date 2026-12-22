@@ -19,6 +19,7 @@ lands, **with the operator's consent recorded on the back channel, 2026-12-12** 
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-12 | 502 → 506 | #1226 (`#target-tmux-default` 2/2): the target label the missing-tmux prompt names (the `sessionTargetLabel` destructure and the submit hook's `targetLabel` argument) and the toggle's target-following default (the `namesTarget` prop, with its comment). Not split: the breach is pre-existing (502 before this PR), the growth is 4 lines, and a mechanical extraction buried in this stacked PR would bloat the diff its reviewer reads — deferred with the operator's explicit consent |
+| 2026-12-22 | 506 → 506 | #1281 (`#start-tab` 8/8) wrap re-measure: unchanged — the hand-off removed the submit hook's in-form progress state rather than this hook's, so the predicted shrink did not land here. Stack-shared file; split stays deferred to the post-stack sweep |
 
 ## What would close it
 

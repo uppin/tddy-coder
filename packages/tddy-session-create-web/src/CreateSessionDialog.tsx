@@ -8,6 +8,7 @@ import type { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
 import { Button } from "tddy-ui-web";
 import { CreateSessionPane, type CreateSessionInitialValues } from "./CreateSessionPane";
+import type { HandedOff } from "./handedOffStarts";
 
 type ConnectionClient = Client<typeof SessionService>;
 type ProjectClient = Client<typeof ProjectService>;
@@ -37,7 +38,10 @@ export interface CreateSessionDialogProps {
   taskClient?: TaskClient;
   sessionToken: string;
   onClose: () => void;
+  /** The start created `sessionId` — after the dialog closed, once the start is handed off (`#start-tab` 8/8). */
   onCreated: (sessionId: string) => void;
+  /** The start has its task and was handed off (`#start-tab` 8/8): the caller closes the dialog. */
+  onHandedOff: (start: HandedOff) => void;
   initialValues?: CreateSessionInitialValues;
 }
 
@@ -58,6 +62,7 @@ export function CreateSessionDialog({
   sessionToken,
   onClose,
   onCreated,
+  onHandedOff,
   initialValues,
 }: CreateSessionDialogProps) {
   if (!open) {
@@ -98,6 +103,7 @@ export function CreateSessionDialog({
             initialValues={initialValues}
             onCancel={onClose}
             onCreated={onCreated}
+            onHandedOff={onHandedOff}
           />
         </div>
       </div>

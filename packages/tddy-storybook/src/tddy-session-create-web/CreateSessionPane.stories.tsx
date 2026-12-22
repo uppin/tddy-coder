@@ -9,6 +9,7 @@ import { SessionService } from "tddy-client-web/gen/session_pb";
 import { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import {
   CreateSessionPane,
+  HandedOffStartsProvider,
   StartPassphraseProvider,
   type CreateSessionInitialValues,
   type CreateSessionProjectHome,
@@ -48,6 +49,7 @@ function PaneWithDaemonClients({ initialValues, projectHome }: Omit<PaneStoryArg
       sessionToken="story-token"
       onCancel={() => {}}
       onCreated={() => {}}
+      onHandedOff={() => {}}
       initialValues={initialValues}
       projectHome={projectHome}
     />
@@ -59,11 +61,13 @@ const NoPassphrasePrompt = () => null;
 
 function renderPane({ world, initialValues, projectHome }: PaneStoryArgs): ReactElement {
   return inDaemonWorld(
-    <StartPassphraseProvider prompt={NoPassphrasePrompt}>
-      <div style={{ height: 900, width: 560, display: "flex", flexDirection: "column" }}>
-        <PaneWithDaemonClients initialValues={initialValues} projectHome={projectHome} />
-      </div>
-    </StartPassphraseProvider>,
+    <HandedOffStartsProvider>
+      <StartPassphraseProvider prompt={NoPassphrasePrompt}>
+        <div style={{ height: 900, width: 560, display: "flex", flexDirection: "column" }}>
+          <PaneWithDaemonClients initialValues={initialValues} projectHome={projectHome} />
+        </div>
+      </StartPassphraseProvider>
+    </HandedOffStartsProvider>,
     aDaemonWorld(world),
   );
 }

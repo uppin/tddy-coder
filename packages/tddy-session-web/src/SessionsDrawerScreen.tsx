@@ -607,6 +607,7 @@ export function SessionsDrawerScreen({
               createInitialValues={createInitialValues ?? undefined}
               onCancelCreate={handleCancelCreateAndClear}
               onSessionCreated={handleSessionCreated}
+              onStartHandedOff={handleHandedOff}
               room={room}
               mobileShortcuts={mobileShortcuts}
               onSwitchPeer={handleSelectSession}

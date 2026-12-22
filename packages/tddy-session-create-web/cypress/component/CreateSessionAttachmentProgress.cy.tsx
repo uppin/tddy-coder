@@ -1,6 +1,7 @@
 /**
  * Acceptance tests: while a session with attachments is being created, the host reports what it is
- * doing and the form renders it per attachment row.
+ * doing; once the start is handed off (`#start-tab` 8/8) its Progress tab renders the per-attachment
+ * materializing progress the hand-off store holds, and the form keeps only the staging progress.
  *
  * Progress comes from `StreamStartSession` — the host is the only party that knows how far
  * materialization has got, especially when the bytes are being fetched from another host. The stream
@@ -22,6 +23,7 @@ import { createClient, ConnectError, Code } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { CreateSessionPane } from "../../src/CreateSessionPane";
+import { useHandedOffStart } from "../../src/handedOffStarts";
 import {
   SessionService,
   StartPhase_Boundary,
@@ -106,6 +108,9 @@ function aBackendHoldingProgressAt(basename: string, percentDone: number): HeldS
       opens.count += 1;
       const total = 1000n;
       yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: LOCAL_HOST } },
+      });
+      yield create(StartSessionEventSchema, {
         event: {
           case: "attachmentProgress",
           value: {
@@ -126,6 +131,18 @@ function aBackendHoldingProgressAt(basename: string, percentDone: number): HeldS
   return { backend, opens, releaseResult: () => release() };
 }
 
+/** What the handed-off start's Progress tab reads: the materializing percent held for `spec.md`. */
+function AHeldAttachmentProgress() {
+  const held = useHandedOffStart(LOCAL_HOST, "start-task-1");
+  const percent = held?.attachmentProgress["spec.md"];
+  return (
+    <div
+      data-testid="held-attachment-progress"
+      data-attachment-percent={percent === undefined ? "" : String(percent)}
+    />
+  );
+}
+
 function mountCreatePane(backend: InMemoryRpcBackend) {
   const client = createClient(SessionService, backend.transport());
   const projectClient = createClient(ProjectService, backend.transport());
@@ -134,7 +151,9 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   const sessionFilesClient = createClient(SessionFilesService, backend.transport());
   const worktreeClient = createClient(WorktreeService, backend.transport());
   cy.mountWithClients(
+    <>
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={client}
         projectClient={projectClient}
         catalogClient={catalogClient}
@@ -143,7 +162,9 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
         sessionToken="fake-token"
         onCancel={cy.stub()}
         onCreated={cy.stub().as("onCreated")}
-      />,
+      />
+    <AHeldAttachmentProgress />
+    </>,
     anInMemoryRpcBackend(), { clients: aClientsPortDouble(anInMemoryRpcBackend(), { daemons: DAEMON_HOSTS }) },
   );
 }
@@ -172,11 +193,10 @@ it("renders the host's reported progress on the attachment's own row", () => {
   // When the session is created
   submitWithOneAttachment();
 
-  // Then that row shows exactly the reported percentage while the stream is still open
+  // Then the handed-off start holds exactly the reported percentage while the stream is still
+  // open — what its Progress tab renders (`#start-tab` 8/8)
   cy.wrap(opens).its("count").should("equal", 1);
-  createSessionPage
-    .attachmentProgress("spec.md")
-    .should("have.attr", "data-attachment-percent", "40");
+  cy.get("[data-testid='held-attachment-progress']").should("have.attr", "data-attachment-percent", "40");
 
   // And the session is created once the host reports its result
   cy.then(() => releaseResult());
@@ -242,11 +262,14 @@ function aGate(): { held: Promise<void>; release: () => void } {
   return { held, release: () => release() };
 }
 
-it("starts a session with nothing attached over the streaming RPC and names the step the host is in", () => {
-  // Given a host whose start reports the worktree step, holds, then yields the result
+it("starts a session with nothing attached over the streaming RPC and hands it off", () => {
+  // Given a host whose start names its task, reports the worktree step, holds, then yields the result
   const gate = aGate();
   const backend = aBaselineBackend().implement(SessionService, {
     async *streamStartSession() {
+      yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: LOCAL_HOST } },
+      });
       yield create(StartSessionEventSchema, {
         event: {
           case: "phase",
@@ -266,8 +289,10 @@ it("starts a session with nothing attached over the streaming RPC and names the 
   createSessionPage.selectAgent(CLAUDE_OPTION);
   createSessionPage.submit();
 
-  // Then the step the host is in is named, and releasing the host creates the session
-  createSessionPage.startStep("worktree").should("have.attr", "data-state", "active");
+  // Then the start is handed off and the pane names no step of its own — the step lives in the
+  // start's Progress tab — and releasing the host creates the session
+  cy.get("@onHandedOff").should("have.been.calledOnce");
+  createSessionPage.startStep("worktree").should("not.exist");
   cy.then(() => gate.release());
   cy.get("@onCreated").should("have.been.calledWith", "streamed-1");
 });

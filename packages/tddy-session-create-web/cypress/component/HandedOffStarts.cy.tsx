@@ -120,6 +120,7 @@ function Reader({ taskId, override }: { taskId: string; override?: Partial<Start
     <div
       data-testid={`held-${taskId}`}
       data-held="true"
+      data-attachment-spec={handedOff.attachmentProgress["spec.md"] ?? ""}
       data-outcome={outcome.kind}
       data-session={outcome.kind === "succeeded" ? outcome.sessionId : ""}
       data-branch={outcome.kind === "branchConflict" ? outcome.conflict.branch : ""}
@@ -308,6 +309,32 @@ describe("HandedOffStartsProvider", () => {
 
     // Then
     cy.get("@followUp").should("have.been.calledOnceWith", "s-1");
+  });
+
+  it("keeps the per-attachment materializing progress the host streams after the task", () => {
+    // Given a start that reports one attachment 40% materialized, then waits
+    const ready = aGate();
+    const host = aHost(async function* () {
+      yield started(TASK);
+      yield create(StartSessionEventSchema, {
+        event: {
+          case: "attachmentProgress",
+          value: { basename: "spec.md", attachmentIndex: 0, attachmentCount: 1, bytesDone: 400n, bytesTotal: 1000n },
+        },
+      });
+      await ready.held;
+      yield resultFor("s-1");
+    });
+    mountTheStore(host);
+
+    // When
+    cy.get("[data-testid='hand-off']").click();
+
+    // Then the held start carries it — what its Progress tab renders (`#start-tab` 8/8) — and
+    // settling the start keeps it
+    held(TASK).should("have.attr", "data-attachment-spec", "40");
+    cy.wrap(null).then(() => ready.release());
+    held(TASK).should("have.attr", "data-outcome", "succeeded").and("have.attr", "data-attachment-spec", "40");
   });
 
   it("re-sends the request with the override and holds the retry as a new start", () => {

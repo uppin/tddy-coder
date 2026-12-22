@@ -84,6 +84,7 @@ function mountPicker(hostB: InMemoryRpcBackend): InMemoryRpcBackend {
   );
   mountWithHostBackends(
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={createClient(SessionService, hostABackend.transport())}
         projectClient={createClient(ProjectService, hostABackend.transport())}
         catalogClient={createClient(CatalogService, hostABackend.transport())}

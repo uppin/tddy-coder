@@ -52,6 +52,7 @@ describe("SessionMainPane — the New-session form's pre-fill", () => {
     // When
     cy.mountWithClients(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         selectedSession={null}
         attachment={{ status: "idle" }}

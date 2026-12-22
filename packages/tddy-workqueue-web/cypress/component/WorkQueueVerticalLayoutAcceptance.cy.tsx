@@ -48,6 +48,7 @@ function theQueue(): InMemoryRpcBackend {
   cy.mountWithClients(
     <div style={{ width: 420, height: 700, display: "flex", flexDirection: "column" }}>
       <WorkQueueView
+        onChildStartHandedOff={() => undefined}
         address={ADDRESS}
         workQueueClient={createClient(WorkQueueService, backend.transport())}
         watchClient={createClient(WorkQueueService, backend.transport())}

@@ -937,31 +937,21 @@ the base through the stack (`resolve_chain_integration_base_ref_from_parent_sess
 
 Creating a session may clone the project, cut a worktree and, when asked, build a semantic index
 before the agent launches. Nothing on that path gives up on a timer: a start ends when it succeeds,
-when it fails (and the error names the cause), when its host goes silent, or when the operator presses
-**Cancel**. While that runs, Create is disabled and the pane lists each step the host
-reports, under the heading **Creating session on <host>** — the codebase host on a split session, the
-session's own host otherwise:
+when it fails (and the error names the cause), when its host goes silent, or when the operator cancels
+it in its Progress tab.
 
-| Step | Row |
-|---|---|
-| Cloning the project (only when the host has no copy yet) | *Cloning repository* |
-| Cutting the worktree | *Worktree* |
-| Building the semantic index (only when the form asked for one) | *Semantic index* |
-| Launching the agent | *Agent* |
-
-Steps appear in the order the host begins them — a start that does not clone shows no clone row. A row
-is marked in progress (`…`), done (`✓`) or failed (`✗`), and stays after it ends, so the list reads as
-the history of the start. While the clone runs its row carries git's own stage and percent, a progress
-bar, and the bytes received with the throughput (binary units), updating in place; it is replaced by the
-done mark when the clone ends.
-
-The list shows with or without attachments, for Claude CLI, Cursor CLI and workspace sessions. When the
-start fails, the list stays with the step it stopped at marked failed, beside the error. It disappears
-when the session is created, and a new attempt starts from an empty list. A start that reports no steps
-(a sandboxed session, a tool session) keeps the disabled button and shows no list.
+The create pane and the PR-stack **Start session** dialog stream their start and hand it off as
+soon as the host names its task: the pane leaves for the start's Progress tab and the dialog
+closes, the start's row appears in the list, and a screen-level hand-off store keeps reading the
+stream after the form has gone. The pane shows no step list of its own. A refusal before the task
+keeps the form open with the daemon's reason. The tab folds the start task's tagged log into the
+step list and shows every log line as it arrives — see [A start's Progress tab](#a-starts-progress-tab).
 
 The same stream carries each attachment's materialisation progress; see
 [Session attachments](../coder/session-attachments.md#streamstartsession--start-with-materialization-progress).
+For a start this browser handed off, the tab also shows each attachment's latest materialising
+percent from the handed-off stream; the start task's log carries no such line, so other viewers
+do not see it.
 A start loads no code index. Once the session exists, the session header follows its worktree's code
 index: [Indexing indicator](session-code-pane.md#indexing-indicator), which reads *Index not loaded*
 until a first use (the Code pane opening, a navigation request, the session agent's first code-tool
@@ -973,23 +963,13 @@ watch the host refuses is not repeated, and the indicator names why.
 
 #### Cancel
 
-While a start runs, **Cancel** cancels it instead of closing the pane. It is enabled once the start's
-stream names the task the start runs as (its first event, `started`), and it calls `CancelTask` for
-that task on the host that runs it. The button then reads **Cancelling…** until the host ends the
-start. The host stops its work and removes what the start created, on every host involved — including the branch the start cut for a new-branch
+A start is cancelled from its Progress tab, not from the form: **Cancel** there calls `CancelTask`
+for the task the start runs as, on the host that runs it. The host stops its work and removes what
+the start created, on every host involved — including the branch the start cut for a new-branch
 session (see
 [Background tasks § Session starts run as tasks](../daemon/background-tasks.md#session-starts-run-as-tasks)).
-
-A start that ends cancelled is not shown as an error. The form becomes editable again with its
-values intact, the step list keeps the step it stopped at, and **Start cancelled** is shown above the
-buttons. The notice clears when the next start begins. If `CancelTask` itself is refused, its message
-is shown in the error strip and Cancel can be pressed again.
-
-Cancel during a start needs a task-service client on the host the form starts on (`taskClient`). The
-drawer's create pane and the PR-Stack **Start session** dialog have one (the selected daemon's, or the
-owning host's for a session's view). Without one, Cancel stays disabled while a start runs, as it does
-for the [main variant](#main-variant), whose start is not streamed. When no start is running, Cancel
-closes the pane, and a finished start cannot be cancelled (use Delete).
+A start that ends cancelled stays in the tab as cancelled, with **Dismiss** back to the list. A
+finished start cannot be cancelled (use Delete).
 
 ### Main variant
 
@@ -1014,34 +994,23 @@ The [settings pane](#project-settings-pane) renders the form as its **main** var
 On success, `SessionsDrawerScreen` navigates to `/sessions/:newId` and auto-attaches
 (same behaviour as clicking an active session in the drawer).
 
-A creation refused because another session already owns the requested branch does **not** navigate:
-the response carries `branch_conflict`, and the form opens a three-choice prompt (switch to the
-owning session / add a second agent on that branch / name a different branch) instead of silently
-creating a `<branch>-1` suffixed branch. See
-[Session Branch Conflict](../daemon/session-branch-conflict.md).
+A handed-off start that ends because another session already owns the requested branch offers
+its three choices in its Progress tab (switch to the owning session / add a second agent on that
+branch / name a different branch), each a new handed-off start, instead of silently creating a
+`<branch>-1` suffixed branch. See [Session Branch Conflict](../daemon/session-branch-conflict.md).
 
-A creation refused because the start's target has no tmux — the daemon's `FAILED_PRECONDITION`
-naming tmux, for a start that did not explicitly opt out (`#target-tmux-default` 2/2) — does not
-navigate either, and shows a choice instead of the raw refusal
-(`CreateSessionMissingTmuxPrompt`): the target is named (the derived host as the Host field shows
-it), **Start without tmux** re-runs the identical start once with `run_in_tmux = false`, and
-**Cancel** starts nothing and leaves the form as filled, ready for the operator to install tmux on
-the target and try again. A start that explicitly opted out, or that fails for any other reason,
-renders its refusal in the error strip as before and never prompts.
+A handed-off start refused because its target has no tmux — the daemon's `FAILED_PRECONDITION`
+naming tmux, for a start that did not explicitly opt out — offers **Start without tmux** in its
+Progress tab, re-running the identical start once with `run_in_tmux = false`. A refusal before
+the start has its task keeps the form open with the daemon's reason.
 
 ### Component
 
-`CreateSessionPane` (`packages/tddy-session-create-web/src/CreateSessionPane.tsx`) — props:
-
-```typescript
-interface CreateSessionPaneProps {
-  client: ConnectionClient;
-  taskClient?: TaskClient; // cancels a start in progress; without it Cancel is disabled while starting
-  sessionToken: string;
-  onCancel: () => void;
-  onCreated: (sessionId: string) => void;
-}
-```
+`CreateSessionPane` (`packages/tddy-session-create-web/src/CreateSessionPane.tsx`) — props include
+`onHandedOff(start)`, called once the start has its task; `onCreated(sessionId)` runs once the
+handed-off start succeeds. The PR-stack dialog (`CreateSessionDialog`) passes `onHandedOff`
+through and closes on it; its `onCreated` still runs on success, so the work queue binds the
+work item to the session once it exists.
 
 ### RPCs Used (Create Session)
 
@@ -1050,8 +1019,7 @@ interface CreateSessionPaneProps {
 - `ListAgents` — agent dropdown (tool sessions)
 - `ListSessions` — populate the PR stack parent picker and the stack-base picker from one fetch (best-effort; failure hides both)
 - `ListProjectBranches` — branch dropdown when "work on existing branch"
-- `StreamStartSession` — create + start the session, streaming the start's steps and attachment progress and ending with the result
-- `CancelTask` (`tasks.TaskService`) — cancel the start in progress, by the task id its stream named first
+- `StreamStartSession` — create + start the session, handed off on `started` and ending with the result; `CancelTask` is called from the start's Progress tab, not the form
 
 ## PR-Stack Session Grouping
 

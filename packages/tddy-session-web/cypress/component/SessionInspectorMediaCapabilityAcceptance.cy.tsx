@@ -147,6 +147,7 @@ function mountInspectorOn(
 
   const inspector = (
     <SessionMainPane
+      onStartHandedOff={() => undefined}
       selectedSession={SESSION as SessionEntry}
       attachment={attachment}
       host={host}

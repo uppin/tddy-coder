@@ -6,7 +6,7 @@ import { registerUnaryBackedStream, type InMemoryRpcBackend } from "tddy-connect
 import { GetWorkQueueRequestSchema, WorkQueueService, WorkQueueSnapshotSchema } from "tddy-client-web/gen/work_queue_pb";
 import { revisionOf } from "../../src/queueRevision";
 import { type MountWithClientsOverrides, withClients } from "tddy-client-web/testkit";
-import { StartPassphraseProvider } from "tddy-session-create-web";
+import { HandedOffStartsProvider, StartPassphraseProvider } from "tddy-session-create-web";
 import "tddy-ui-web/theme.css";
 
 declare global {
@@ -24,9 +24,14 @@ function NoPassphraseDialog(): null {
   return null;
 }
 
-/** The three ports, plus the slot the Start-session dialog's host application fills. */
+/** The three ports, plus the slot the Start-session dialog's host application fills. Every mount
+ *  stands under the screen's hand-off store, as a mounted screen does (`#start-tab` 8/8). */
 function aPrStackHost(jsx: ReactNode, backend: InMemoryRpcBackend, overrides?: MountWithClientsOverrides): ReactElement {
-  return React.createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, withClients(jsx as ReactElement, backend, overrides));
+  return React.createElement(
+    HandedOffStartsProvider,
+    null,
+    React.createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, withClients(jsx as ReactElement, backend, overrides)),
+  );
 }
 
 /** `strict: false` as in tddy-web, so a dev double-mount does not discard imperative refs mid-test. */

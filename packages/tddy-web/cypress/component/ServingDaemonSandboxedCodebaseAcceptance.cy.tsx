@@ -91,6 +91,7 @@ function mountCreatePaneServedBy(
         servingSandboxedCodebase={servingSandboxedCodebase}
       >
         <CreateSessionPane
+          onHandedOff={cy.stub().as("onHandedOff")}
           client={client}
           projectClient={projectClient}
           catalogClient={catalogClient}

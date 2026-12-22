@@ -1,10 +1,10 @@
 /**
- * The missing-tmux flow of the new-session form (`#target-tmux-default` 2/2): a target start whose
- * target has no tmux is refused by the daemon — `FAILED_PRECONDITION` naming tmux — unless it
- * explicitly opted out, and the form answers that refusal with a choice rather than its text:
- * **Start without tmux** (the identical start again, explicitly without tmux) or **Cancel**
- * (nothing starts; the form stays as filled). Any other refusal keeps rendering as it always has,
- * and never prompts.
+ * The missing-tmux flow of the new-session form (`#target-tmux-default` 2/2, `#start-tab` 8/8): a
+ * target start whose target has no tmux is refused by the daemon — `FAILED_PRECONDITION` naming
+ * tmux — unless it explicitly opted out. A refusal before the start has a task keeps the form
+ * with the daemon's reason; a refusal after it is handed off is answered in the start's Progress
+ * tab with **Start without tmux** (the identical start again, explicitly without tmux). Any other
+ * refusal keeps rendering as it always has, and never prompts.
  *
  * The daemon side is doubled the way it speaks: `StartSession` refuses exactly a request whose
  * `run_in_tmux` is not an explicit `false`, with the refusal n1's target-start probe emits. The
@@ -22,7 +22,8 @@ import { servedAgentWire, withDeclaredSessionTypes } from "../support/servedAgen
 import { createClient } from "@connectrpc/connect";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { CreateSessionPane } from "../../src/CreateSessionPane";
-import { SessionService, SessionTargetSchema } from "tddy-client-web/gen/session_pb";
+import { useHandedOffStart, useRetryHandedOffStart } from "../../src/handedOffStarts";
+import { SessionService, SessionTargetSchema, StartSessionEventSchema, type StartSessionRequest } from "tddy-client-web/gen/session_pb";
 import { ProjectService } from "tddy-client-web/gen/project_pb";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { SessionFilesService } from "tddy-client-web/gen/session_files_pb";
@@ -113,6 +114,47 @@ function aCreateSessionBackend(): InMemoryRpcBackend {
     }));
 }
 
+/**
+ * A backend whose streamed target start names its task, then is refused exactly when it asks to
+ * run in tmux — so the hand-off store holds the missing-tmux ending the Progress tab answers.
+ * The requests it received are `recorder`'s.
+ */
+function aStreamingBackendWhoseTargetHasNoTmux(recorder: { requests: StartSessionRequest[] }): InMemoryRpcBackend {
+  return aCreateSessionBackend().implement(SessionService, {
+    async *streamStartSession(req: StartSessionRequest) {
+      recorder.requests.push(req);
+      yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: PARENT_DAEMON } },
+      });
+      if (req.runInTmux !== false) {
+        throw new ConnectError(MISSING_TMUX_REFUSAL, Code.FailedPrecondition);
+      }
+      yield create(StartSessionEventSchema, {
+        event: { case: "result", value: { sessionId: STARTED_SESSION } },
+      });
+    },
+  });
+}
+
+/**
+ * The Progress tab's **Start without tmux**, in miniature: once the store holds the start's
+ * missing-tmux ending, re-send its request explicitly without tmux (`#start-tab` 8/8).
+ */
+function AStartWithoutTmuxRetry() {
+  const held = useHandedOffStart(PARENT_DAEMON, "start-task-1");
+  const retry = useRetryHandedOffStart();
+  if (held === null || held.outcome.kind !== "missingTmux") return null;
+  return (
+    <button
+      type="button"
+      data-testid="retry-without-tmux"
+      onClick={() => void retry(held, { runInTmux: false })}
+    >
+      Start without tmux
+    </button>
+  );
+}
+
 function mountCreatePane(backend: InMemoryRpcBackend, onCreated: ReturnType<typeof cy.stub>) {
   const client = createClient(SessionService, backend.transport());
   const projectClient = createClient(ProjectService, backend.transport());
@@ -120,7 +162,9 @@ function mountCreatePane(backend: InMemoryRpcBackend, onCreated: ReturnType<type
   const sessionFilesClient = createClient(SessionFilesService, backend.transport());
   const worktreeClient = createClient(WorktreeService, backend.transport());
   cy.mountWithClients(
+    <>
     <CreateSessionPane
+      onHandedOff={cy.stub().as("onHandedOff")}
       client={client}
       projectClient={projectClient}
       catalogClient={catalogClient}
@@ -129,7 +173,9 @@ function mountCreatePane(backend: InMemoryRpcBackend, onCreated: ReturnType<type
       sessionToken="fake-token"
       onCancel={cy.stub()}
       onCreated={onCreated}
-    />,
+    />
+    <AStartWithoutTmuxRetry />
+    </>,
     backend,
     { clients: aClientsPortDouble(backend, { daemons: HOSTS }) },
   );
@@ -170,7 +216,7 @@ it("renders the tmux toggle on for a target start and off for a start on this ho
   byTestId(TEST_IDS.createSessionTmuxToggle).should("not.be.checked");
 });
 
-it("prompts to start without tmux when the target has none", () => {
+it("keeps the form with the daemon's reason when the target has none and the start is refused before it has a task", () => {
   // Given a target start whose target has no tmux
   const backend = aBackendWhoseTargetHasNoTmux();
   const onCreated = cy.stub();
@@ -179,32 +225,32 @@ it("prompts to start without tmux when the target has none", () => {
   // When the operator starts a session on it without touching the tmux toggle
   submitAClaudeStartOnBuildbox();
 
-  // Then the choice is offered with the target named, and nothing has started
-  createSessionPage
-    .missingTmuxPrompt()
-    .should("be.visible")
-    .and("contain.text", BUILDBOX_ALIAS)
-    .and("contain.text", "no tmux");
+  // Then the refusal is the form's error — the Start without tmux choice belongs to a handed-off
+  // start's Progress tab, and this start never had a task to hand off
+  createSessionPage.error().should("contain.text", "tmux is not on the target");
+  createSessionPage.missingTmuxPrompt().should("not.exist");
   cy.wrap(null).should(() => {
     expect(backend.callsTo(SessionService.method.startSession)).to.have.length(1);
     expect(onCreated).to.not.have.been.called;
   });
+  cy.get("@onHandedOff").should("not.have.been.called");
 });
 
-it("starts the session without tmux when the operator chooses Start without tmux", () => {
-  // Given a refused target start, with its choice on offer
-  const backend = aBackendWhoseTargetHasNoTmux();
-  const onCreated = cy.stub();
+it("starts the session without tmux when the operator chooses Start without tmux in the Progress tab", () => {
+  // Given a handed-off target start the store holds as missing tmux, with its choice on offer
+  const recorder: { requests: StartSessionRequest[] } = { requests: [] };
+  const backend = aStreamingBackendWhoseTargetHasNoTmux(recorder);
+  const onCreated = cy.stub().as("onCreated");
   mountCreatePane(backend, onCreated);
   submitAClaudeStartOnBuildbox();
-  createSessionPage.missingTmuxPrompt().should("be.visible");
+  cy.get("[data-testid='retry-without-tmux']").should("be.visible");
 
   // When the operator chooses to start without tmux
-  createSessionPage.startWithoutTmuxButton().click();
+  cy.get("[data-testid='retry-without-tmux']").click();
 
   // Then the same start runs again, explicitly without tmux, and its session is created
   cy.wrap(null).should(() => {
-    const starts = backend.callsTo(SessionService.method.startSession).map((start) => ({
+    const starts = recorder.requests.map((start) => ({
       sessionType: start.sessionType,
       runInTmux: start.runInTmux,
       targetKind: start.target?.kind.case,
@@ -214,23 +260,19 @@ it("starts the session without tmux when the operator chooses Start without tmux
       { sessionType: "claude-cli", runInTmux: undefined, targetKind: "ssh", sshConfigHost: BUILDBOX_ALIAS },
       { sessionType: "claude-cli", runInTmux: false, targetKind: "ssh", sshConfigHost: BUILDBOX_ALIAS },
     ]);
-    expect(onCreated).to.have.been.calledOnceWith(STARTED_SESSION);
   });
-  createSessionPage.missingTmuxPrompt().should("not.exist");
+  cy.get("@onCreated").should("have.been.calledOnceWith", STARTED_SESSION);
 });
 
-it("starts nothing and keeps the form when the operator cancels", () => {
-  // Given a refused target start, with its choice on offer
+it("starts nothing more and keeps the form when a handed-off start's retry is never taken", () => {
+  // Given a refused target start, refused before it had a task
   const backend = aBackendWhoseTargetHasNoTmux();
   const onCreated = cy.stub();
   mountCreatePane(backend, onCreated);
   submitAClaudeStartOnBuildbox();
-  createSessionPage.missingTmuxPrompt().should("be.visible");
+  createSessionPage.error().should("contain.text", "tmux is not on the target");
 
-  // When the operator cancels
-  createSessionPage.cancelMissingTmuxButton().click();
-
-  // Then nothing further was sent, the prompt is gone, and the form is back as filled
+  // Then nothing further was sent, no prompt is offered, and the form is back as filled
   cy.wrap(null).should(() => {
     expect(backend.callsTo(SessionService.method.startSession)).to.have.length(1);
     expect(onCreated).to.not.have.been.called;

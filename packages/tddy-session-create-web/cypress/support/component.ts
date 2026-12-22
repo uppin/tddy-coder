@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, registerUnaryBackedStream, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { SessionService, StartSessionEventSchema } from "tddy-client-web/gen/session_pb";
 import { aClientsPortDouble, type MountWithClientsOverrides, withClients } from "tddy-client-web/testkit";
-import { StartPassphraseProvider } from "../../src";
+import { HandedOffStartsProvider, StartPassphraseProvider } from "../../src";
 import "tddy-ui-web/theme.css";
 
 declare global {
@@ -23,9 +23,14 @@ function NoPassphraseDialog(): null {
   return null;
 }
 
-/** The ports a create-session form needs, plus the slot its host application fills. */
+/** The ports a create-session form needs, plus the slot its host application fills. Every mount
+ *  stands under the screen's hand-off store, as a mounted screen does (`#start-tab` 8/8). */
 function aCreateSessionHost(jsx: ReactNode, backend: InMemoryRpcBackend, overrides?: MountWithClientsOverrides): ReactElement {
-  return React.createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, withClients(jsx as ReactElement, backend, overrides));
+  return React.createElement(
+    HandedOffStartsProvider,
+    null,
+    React.createElement(StartPassphraseProvider, { prompt: NoPassphraseDialog }, withClients(jsx as ReactElement, backend, overrides)),
+  );
 }
 
 /**
@@ -47,9 +52,18 @@ Cypress.Commands.add("mountWithClients", (jsx: ReactElement, backend: InMemoryRp
 
 /** The form always starts a session over `StreamStartSession`, whose last event is the unary answer.
  *  Specs that stub only the unary `startSession` keep working: the stream runs that handler and emits
- *  its answer as the single `result` event. A spec that implements the stream itself wins. */
+ *  its answer as the single `result` event, preceded by the `started` event a real host names its
+ *  task with (`#start-tab` 8/8). A spec that implements the stream itself wins. */
 registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
+  prefixEvents: (request) => [
+    create(StartSessionEventSchema, {
+      event: {
+        case: "started",
+        value: { taskId: "start-task-1", daemonInstanceId: request.daemonInstanceId ?? "" },
+      },
+    }),
+  ],
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
 });

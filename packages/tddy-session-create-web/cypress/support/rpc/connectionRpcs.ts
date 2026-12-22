@@ -287,15 +287,22 @@ export function interceptResumeSession(sessionId: string): void {
 export const START_SESSION_STREAM_ROUTE = "**/rpc/session.SessionService/StreamStartSession";
 
 /**
- * A complete `StreamStartSession` response body: one `StartSessionEvent` carrying the
- * `StartSessionResponse` result, then the end-of-stream envelope. Serve it as `application/connect+proto`.
+ * A complete `StreamStartSession` response body: the `started` event a host names the start's
+ * task with (`#start-tab` 8/8), one `StartSessionEvent` carrying the `StartSessionResponse`
+ * result, then the end-of-stream envelope. Serve it as `application/connect+proto`.
  */
 export function aStartSessionStreamBody(response: ReturnType<typeof create<typeof StartSessionResponseSchema>>): ArrayBuffer {
+  const startedEvent = toBinary(
+    StartSessionEventSchema,
+    create(StartSessionEventSchema, {
+      event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: "workstation-1" } },
+    }),
+  );
   const resultEvent = toBinary(
     StartSessionEventSchema,
     create(StartSessionEventSchema, { event: { case: "result", value: response } }),
   );
-  const frames = new Uint8Array(encodeConnectStreamFrames([resultEvent]));
+  const frames = new Uint8Array(encodeConnectStreamFrames([startedEvent, resultEvent]));
   const endOfStream = connectEndOfStreamFrame();
   const out = new Uint8Array(frames.length + endOfStream.length);
   out.set(frames, 0);

@@ -9,10 +9,11 @@
  */
 
 import React from "react";
+import { create } from "@bufbuild/protobuf";
 import { servedAgentWire, withDeclaredSessionTypes } from "../support/servedAgents";
 import { type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import { ProjectService } from "tddy-client-web/gen/project_pb";
-import { SessionService, type SessionEntry } from "tddy-client-web/gen/session_pb";
+import { SessionService, StartSessionEventSchema, type SessionEntry } from "tddy-client-web/gen/session_pb";
 import { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import { aSessionsDrawerBackend } from "../support/rpc/vncBackend";
 import { openProjectStackViewOf } from "../support/rpc/openProjectStackView";
@@ -68,10 +69,12 @@ const PROJECT: Partial<ProjectEntry> = {
 
 /**
  * A backend seeded for the whole flow: the orchestrator session in the drawer, plus every RPC the
- * reused `CreateSessionPane` fetches on mount, plus the StartSession the dialog submits.
+ * reused `CreateSessionPane` fetches on mount, plus the streamed start the dialog hands off
+ * (`#start-tab` 8/8): it names its task, then creates the child.
  */
 function aPrStackModalBackend() {
-  return aSessionsDrawerBackend([ORCHESTRATOR_SESSION])
+  const startRequests: unknown[] = [];
+  const backend = aSessionsDrawerBackend([ORCHESTRATOR_SESSION])
     .onUnary(ProjectService.method.listProjects, () => ({ projects: [PROJECT] }))
     .onUnary(CatalogService.method.listAgents, () => withDeclaredSessionTypes({ agents: [{ id: "claude", label: "Claude", ...servedAgentWire("claude"), }] }))
     .onUnary(CatalogService.method.listAgentModels, () => ({
@@ -81,12 +84,18 @@ function aPrStackModalBackend() {
     .onUnary(CatalogService.method.listTools, () => ({ tools: [{ path: "/usr/bin/tddy-coder", label: "tddy-coder" }] }))
     .onUnary(CatalogService.method.listSubagents, () => ({ subagents: [] }))
     .onUnary(ProjectService.method.listProjectBranches, () => ({ branches: [], defaultRemote: "origin" }))
-    .onUnary(SessionService.method.startSession, () => ({
-      sessionId: CHILD_SESSION_ID,
-      livekitRoom: "room-child-modal-1",
-      livekitUrl: "ws://127.0.0.1:7880",
-      livekitServerIdentity: "daemon",
-    }));
+    .implement(SessionService, {
+      streamStartSession: async function* (request: unknown) {
+        startRequests.push(request);
+        yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-modal-1", daemonInstanceId: "local" } },
+        });
+        yield create(StartSessionEventSchema, {
+          event: { case: "result", value: { sessionId: CHILD_SESSION_ID } },
+        });
+      },
+    });
+  return Object.assign(backend, { startRequests });
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +125,7 @@ it("opens the session-creation dialog when Start session is clicked, without sta
   prStackScreenPage.createSessionDialog().should("be.visible");
   prStackScreenPage.createSessionPaneInDialog().should("be.visible");
   cy.wrap(backend).should((b) => {
-    expect(b.callsTo(SessionService.method.startSession)).to.have.length(0);
+    expect(b.startRequests).to.have.length(0);
   });
 });
 
@@ -149,7 +158,7 @@ it("keeps Create Remote Branch checked for a stack node, so its branch is pushed
 
   // Then — a node's branch is the base its successors' PRs target, unlike an ad-hoc session's.
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
+    const calls = b.startRequests as Array<{ createRemoteBranch?: boolean }>;
     expect(calls).to.have.length(1);
     expect(calls[0].createRemoteBranch).to.equal(true);
   });
@@ -167,7 +176,7 @@ it("creates the stack-parented child session when the dialog is submitted", () =
   // Then — StartSession is parented to this orchestrator, carries the planned branch as the new
   // branch name, and the child appears in the drawer.
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
+    const calls = b.startRequests as Array<{ workQueueParent?: string; newBranchName?: string }>;
     expect(calls).to.have.length(1);
     expect(calls[0].workQueueParent).to.equal(ORCHESTRATOR_SESSION_ID);
     expect(calls[0].newBranchName).to.equal(NODE_BRANCH);
@@ -188,7 +197,7 @@ it("names the planned node the child materializes on the StartSession it submits
   // instead, as the daemon used to, unlinks the node the moment the operator renames the branch in
   // this dialog — and cannot be derived at all when the child spawns on another host (D34).
   cy.wrap(backend).should((b) => {
-    const calls = b.callsTo(SessionService.method.startSession);
+    const calls = b.startRequests as Array<{ workItemId?: string }>;
     expect(calls).to.have.length(1);
     expect(calls[0].workItemId).to.equal("n1");
   });

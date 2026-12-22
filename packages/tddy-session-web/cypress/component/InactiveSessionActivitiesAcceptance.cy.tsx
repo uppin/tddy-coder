@@ -493,6 +493,7 @@ describe("InactiveSessionActivities — workflow views keep precedence", () => {
     // When
     mountWithRpc(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopHandlers}
         selectedSession={DORMANT_WORKFLOW as unknown as SessionEntry}
@@ -514,6 +515,7 @@ describe("InactiveSessionActivities — workflow views keep precedence", () => {
     // When
     mountWithRpc(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopHandlers}
         selectedSession={DORMANT_WORKFLOW as unknown as SessionEntry}
@@ -548,6 +550,7 @@ describe("InactiveSessionActivities — one transcript per pane", () => {
     // When
     mountWithRpc(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopHandlers}
         selectedSession={DORMANT as unknown as SessionEntry}
@@ -574,6 +577,7 @@ describe("InactiveSessionActivities — one transcript per pane", () => {
     // When
     mountWithRpc(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopHandlers}
         selectedSession={DORMANT as unknown as SessionEntry}
@@ -597,6 +601,7 @@ describe("InactiveSessionActivities — one transcript per pane", () => {
     // When
     mountWithRpc(
       <SessionMainPane
+        onStartHandedOff={() => undefined}
         host={null}
         {...noopHandlers}
         selectedSession={DORMANT as unknown as SessionEntry}

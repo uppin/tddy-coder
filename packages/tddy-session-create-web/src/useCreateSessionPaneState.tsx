@@ -33,7 +33,6 @@ import { CreateSessionBranchFields } from "./CreateSessionBranchFields";
 import { CreateSessionHostAndProjectFields } from "./CreateSessionHostAndProjectFields";
 import { CreateSessionAttachmentsSection } from "./CreateSessionAttachmentsSection";
 import { CreateSessionActions } from "./CreateSessionActions";
-import { CreateSessionStartProgress } from "./CreateSessionStartProgress";
 import { useProjectBranches } from "./useProjectBranches";
 import { useCreateSessionCatalogs } from "./useCreateSessionCatalogs";
 import { useCreateSessionPlacement } from "./useCreateSessionPlacement";
@@ -42,7 +41,6 @@ import { useCreateSessionEffort } from "./useCreateSessionEffort";
 import { useCreateSessionSubmit } from "./useCreateSessionSubmit";
 import type { CreateSessionPaneProps } from "./createSessionPaneProps";
 import { useCreateSessionAgentSelection } from "./useCreateSessionAgentSelection";
-import { BranchConflictDialog } from "./BranchConflictDialog";
 import { StartPassphrasePrompt } from "./StartPassphrasePrompt";
 import { useCreateSessionOrchestrator } from "./useCreateSessionOrchestrator";
 import { useDerivedHostSelection } from "./useDerivedHostSelection";
@@ -71,6 +69,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     initialValues,
     onCancel,
     onCreated,
+    onHandedOff,
     projectClient,
     projectHome,
     sessionFilesClient,
@@ -310,14 +309,12 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     sessionDaemonInstanceId,
     initialAttachments: initialValues?.attachments,
   });
-  // The five the pane itself reads; the rest are the attachments section's, which takes the whole
+  // The four the pane itself reads; the rest are the attachments section's, which takes the whole
   // hook result rather than fifteen props.
   const {
     problem: attachmentProblem,
     resetProgress: resetAttachmentProgress,
     stageAttachments,
-    startSessionStreamed,
-    startProgress,
   } = sessionAttachments;
 
   const { startingHostId, startingHostLabel } = useStartingHost({
@@ -371,18 +368,24 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
   };
   const created = useCreateSessionSubmit({
     form,
-    targetLabel: sessionTargetLabel,
     attachmentProblem,
     resetAttachmentProgress,
     stageAttachments,
-    startSessionStreamed,
+    client,
     onCreated,
-    taskClient,
+    onHandedOff,
+    // What the handed-off start's row calls it: the picked agent's label (`#start-tab` 8/8).
+    agentLabel:
+      offeredAgents.find(
+        (offered) => offered.id === selectedAgentId && offered.daemonInstanceId === agentHostInstanceId,
+      )?.label ??
+      sessionAgent?.label ??
+      "",
     sessionToken,
   });
-  const { branchConflict, setBranchConflict, resolveBranchConflict } = created;
   const { submitting, error, isSubmitEnabled, handleSubmit } =
     useProjectHomeStartSubmit(projectHome, form, created);
+  const handedOff = created.handedOff;
 
   const modelField = (
     <CreateSessionModelField agentModels={agentModels} model={model} setModel={setModel} />
@@ -416,7 +419,6 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     agentPicks,
     applyPlacement,
     asOrchestrator,
-    branchConflict,
     branchIntent,
     canChooseCodebaseHost,
     codebaseDaemonInstanceId,
@@ -432,6 +434,7 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     effortField,
     forwardSshAgentToggle,
     error,
+    handedOff,
     handleSubmit,
     hostsAdvertised,
     initialPrompt,
@@ -457,7 +460,6 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     recipe,
     remoteBranches,
     remoteBranchesError,
-    resolveBranchConflict,
     runInTmuxToggle,
     workQueueToggle,
     sandbox,
@@ -472,7 +474,6 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     sessionLaunch,
     sessionsError,
     setAgent,
-    setBranchConflict,
     setBranchIntent,
     setCodebaseDaemonInstanceId,
     setCreateRemoteBranch,
@@ -494,7 +495,6 @@ export function useCreateSessionPaneState(props: CreateSessionPaneProps) {
     setSshConfigHost,
     sshConfigHost,
     sshListDaemonId,
-    startProgress,
     startingHostId,
     startingHostLabel,
     submitting,

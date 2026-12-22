@@ -85,6 +85,7 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   mountWithRpc(
     <SelectedDaemonProvider room={aDisconnectedRoom()} daemons={DAEMON_HOSTS} servingInstanceId={AGENT_HOST}>
       <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={createClient(SessionService, backend.transport())}
         projectClient={createClient(ProjectService, backend.transport())}
         catalogClient={createClient(CatalogService, backend.transport())}

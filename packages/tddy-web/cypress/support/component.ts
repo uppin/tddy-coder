@@ -4,6 +4,7 @@ import { mountWithRpc } from "./rpc/inMemory.tsx";
 import { agentActivityRegistry } from "tddy-chat-web";
 import { sessionNotificationRegistry } from "tddy-session-web";
 import { UploadProgressProvider } from "tddy-terminal-web";
+import { HandedOffStartsProvider } from "tddy-session-create-web";
 import { AppClientsPorts } from "../../src/app/rpc/appClientsPorts";
 import { AppPortsScope, type AppPorts } from "../../src/app/ports";
 import { hashNavigationPort } from "../../src/routing/useAppLocation";
@@ -66,7 +67,11 @@ Cypress.Commands.add("mount", (jsx, options = {}) => {
   const wrapped = React.createElement(
     AppPortsScope.Provider,
     { value: mountedPorts },
-    React.createElement(AppClientsPorts, null, React.createElement(UploadProgressProvider, null, jsx)),
+    React.createElement(
+      AppClientsPorts,
+      null,
+      React.createElement(UploadProgressProvider, null, React.createElement(HandedOffStartsProvider, null, jsx)),
+    ),
   );
   return mount(wrapped, { strict: false, ...options });
 });
@@ -84,6 +89,14 @@ Cypress.Commands.add("mountWithRpc", mountWithRpc);
 registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
+  prefixEvents: (request) => [
+    create(StartSessionEventSchema, {
+      event: {
+        case: "started",
+        value: { taskId: "start-task-1", daemonInstanceId: request.daemonInstanceId ?? "" },
+      },
+    }),
+  ],
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
 });
 

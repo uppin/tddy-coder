@@ -134,6 +134,9 @@ function aHostWithDocuments(recorder: StartRecorder): InMemoryRpcBackend {
       async *streamStartSession(req: StartSessionRequest) {
         recorder.requests.push(req);
         yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: "workstation-1" } },
+        });
+        yield create(StartSessionEventSchema, {
           event: { case: "result", value: { sessionId: "host-doc-1" } },
         });
       },
@@ -150,6 +153,7 @@ function mountCreatePane(backend: InMemoryRpcBackend) {
   const worktreeClient = createClient(WorktreeService, transport);
   cy.mountWithClients(
     <CreateSessionPane
+        onHandedOff={cy.stub().as("onHandedOff")}
         client={client}
         projectClient={projectClient}
         catalogClient={catalogClient}

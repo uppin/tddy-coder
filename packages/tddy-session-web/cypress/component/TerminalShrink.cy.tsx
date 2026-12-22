@@ -67,6 +67,7 @@ function ShrinkableHost() {
     <div style={{ display: "flex", flexDirection: "column", height: 600 }}>
       <div style={{ display: "flex", width, flex: 1, minHeight: 0 }}>
         <SessionMainPane
+          onStartHandedOff={() => undefined}
           host={null}
           selectedSession={FAKE_SESSION as never}
           attachment={attachment}
