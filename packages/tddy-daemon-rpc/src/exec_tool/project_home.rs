@@ -159,9 +159,10 @@ impl ExecToolRpcHandler {
             return self.run_host_tool(req, sessions_base).await;
         }
         if !is_project_home_tool(&req.tool_name) && !is_project_home_git_tool(&req.tool_name) {
+            let os_user = self.os_user_of(&req.session_token)?;
             return Ok(self
                 .local_exec_tools
-                .run_exec_tool_locally(req, sessions_base, worktree_root)
+                .run_exec_tool_locally(req, sessions_base, worktree_root, &os_user)
                 .await);
         }
         let (home, role) = project_home_caller(sessions_base, &req.session_id, &req.tool_name)?;

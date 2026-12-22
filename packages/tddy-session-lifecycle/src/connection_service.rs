@@ -380,6 +380,8 @@ pub use tddy_daemon_kernel::daemon_hook_urls;
 /// [`DaemonSessionHost::local_agent_codebase_access`] seam, for the same reason.
 #[cfg(test)]
 mod jail_relaunch_unit_tests;
+#[cfg(test)]
+mod local_exec_tools_user_shell_unit_tests;
 /// A conversation child runs its parent session's agent (`#agent-tools 17/19`).
 #[cfg(test)]
 mod stack_child_spawn_agent_tests;

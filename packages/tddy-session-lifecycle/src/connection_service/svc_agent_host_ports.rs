@@ -47,8 +47,10 @@ impl AgentHostCallbacks for DaemonSessionHost {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
         worktree_root: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse {
-        DaemonSessionHost::run_exec_tool_locally(self, req, sessions_base, worktree_root).await
+        DaemonSessionHost::run_exec_tool_locally(self, req, sessions_base, worktree_root, os_user)
+            .await
     }
 
     fn hosted_clone_for(&self, session_id: &str) -> Option<Arc<HostedClone>> {

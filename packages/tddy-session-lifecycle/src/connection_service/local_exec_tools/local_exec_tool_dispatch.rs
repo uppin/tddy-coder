@@ -17,9 +17,10 @@ impl DaemonSessionHost {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
         worktree_root: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse {
         self.local_exec_tools()
-            .run_exec_tool_locally(req, sessions_base, worktree_root)
+            .run_exec_tool_locally(req, sessions_base, worktree_root, os_user)
             .await
     }
 }

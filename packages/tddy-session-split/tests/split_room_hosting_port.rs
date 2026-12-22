@@ -790,6 +790,7 @@ impl AgentHostCallbacks for TheRestOfTheHost {
         _req: &ExecuteToolRequest,
         _sessions_base: &Path,
         _worktree_root: &Path,
+        _os_user: &str,
     ) -> ExecuteToolResponse {
         not_reached_before_the_room("run_exec_tool_locally")
     }

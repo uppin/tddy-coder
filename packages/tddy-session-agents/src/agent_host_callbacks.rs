@@ -59,6 +59,7 @@ pub trait AgentHostCallbacks: Send + Sync {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
         worktree_root: &Path,
+        os_user: &str,
     ) -> ExecuteToolResponse;
 
     /// The clone this daemon hosts for `session_id`, when it holds one (see

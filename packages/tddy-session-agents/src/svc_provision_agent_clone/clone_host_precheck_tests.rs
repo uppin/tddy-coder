@@ -141,6 +141,7 @@ impl AgentHostCallbacks for AHostAPreCheckNeverCalls {
         _: &ExecuteToolRequest,
         _: &Path,
         _: &Path,
+        _: &str,
     ) -> ExecuteToolResponse {
         panic!("{NOT_CALLED}")
     }

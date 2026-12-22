@@ -66,7 +66,20 @@ pub fn resolve_exec_tool_worktree(
     tddy_data_dir: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(PathBuf, PathBuf), Status> {
-    let os_user = &exec_tool_caller::authorize_exec_tool_caller(config, user_resolver, req)?;
+    let (_, sessions_base, worktree_root) =
+        resolve_exec_tool_worktree_for_user(config, user_resolver, tddy_data_dir, req)?;
+    Ok((sessions_base, worktree_root))
+}
+
+/// Like [`resolve_exec_tool_worktree`], also returning the authenticated OS user the session
+/// belongs to so cross-user tool execution can route through that user's shell.
+pub fn resolve_exec_tool_worktree_for_user(
+    config: &DaemonConfig,
+    user_resolver: &SessionUserResolver,
+    tddy_data_dir: &Path,
+    req: &ExecuteToolRequest,
+) -> Result<(String, PathBuf, PathBuf), Status> {
+    let os_user = exec_tool_caller::authorize_exec_tool_caller(config, user_resolver, req)?;
 
     validate_session_id_segment(&req.session_id)
         .map_err(|e| Status::invalid_argument(e.message()))?;
@@ -78,13 +91,13 @@ pub fn resolve_exec_tool_worktree(
     }
 
     let sessions_base =
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(os_user, Some(tddy_data_dir))
+        tddy_daemon_kernel::user_paths::sessions_base_for_user(&os_user, Some(tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
     let worktree_root = crate::peer_session_answer::resolve_worktree_root_for_session(
         &sessions_base,
         &req.session_id,
     )?;
-    Ok((sessions_base, worktree_root))
+    Ok((os_user, sessions_base, worktree_root))
 }
 
 /// The worktree root the `.session.yaml` in `session_dir` records.

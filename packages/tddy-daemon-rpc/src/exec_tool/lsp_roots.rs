@@ -224,10 +224,11 @@ impl ExecToolRpcHandler {
             .into_iter()
             .map(|added| added.root)
             .collect();
+        let os_user = self.os_user_of(&req.session_token)?;
         let response = match lsp_root_for(&args, &reach, &added) {
             Ok(root) => {
                 self.local_exec_tools
-                    .run_exec_tool_locally(req, sessions_base, &root)
+                    .run_exec_tool_locally(req, sessions_base, &root, &os_user)
                     .await
             }
             Err(refusal) => ExecuteToolResponse {
