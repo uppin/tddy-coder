@@ -1,0 +1,54 @@
+# build(bazel): build changeset, session-catalog, zed-extensions and the session crates with Bazel (#bazel-rust 8/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/session-libs.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+# tddy-zed-extensions is not on Bazel: see docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
+build //packages/tddy-changeset:tddy-changeset
+test //packages/tddy-changeset:tddy-changeset-unit
+test //packages/tddy-changeset:test-agent_activity_coalesced_times
+test //packages/tddy-changeset:test-agent_activity_commit_stamp
+test //packages/tddy-changeset:test-agent_activity_declared_paths
+test //packages/tddy-changeset:test-fs_port
+test //packages/tddy-changeset:test-hook_event_fields
+test //packages/tddy-changeset:test-orchestration_mark
+test //packages/tddy-changeset:test-pending_question
+test //packages/tddy-changeset:test-pending_question_summary
+test //packages/tddy-changeset:test-pr_stack_branch_resolution_acceptance
+test //packages/tddy-changeset:test-pr_stack_data_model_acceptance
+test //packages/tddy-changeset:test-pr_stack_spawn_base_acceptance
+test //packages/tddy-changeset:test-session_agent_roster
+test //packages/tddy-changeset:test-session_context_red_unit
+test //packages/tddy-changeset:test-session_display_label_acceptance
+test //packages/tddy-changeset:test-session_display_name
+test //packages/tddy-changeset:test-session_participant_metadata_acceptance
+test //packages/tddy-changeset:test-session_work_queue_acceptance
+test //packages/tddy-changeset:test-split_session_metadata_acceptance
+test //packages/tddy-changeset:test-stack_drop_isolation
+test //packages/tddy-changeset:test-work_queue_files_store_acceptance
+test //packages/tddy-changeset:test-work_queue_store_acceptance
+build //packages/tddy-session-catalog:tddy-session-catalog
+test //packages/tddy-session-catalog:tddy-session-catalog-unit
+test //packages/tddy-session-catalog:test-fs_port
+test //packages/tddy-session-catalog:test-session_catalog_acceptance
+test //packages/tddy-session-catalog:test-session_catalog_red
+build //packages/tddy-session-actions:tddy-session-actions
+test //packages/tddy-session-actions:tddy-session-actions-unit
+test //packages/tddy-session-actions:test-fs_port
+test //packages/tddy-session-actions:test-session_actions_acceptance
+test //packages/tddy-session-actions:test-toolcall_jobs
+build //packages/tddy-session-worktree:tddy-session-worktree
+test //packages/tddy-session-worktree:tddy-session-worktree-unit
+test //packages/tddy-session-worktree:test-fs_port
+test //packages/tddy-session-worktree:test-planned_pr_base_branch_selection
+test //packages/tddy-session-worktree:test-stack_parent_host_routing
+excluded packages/tddy-changeset/tests/session_repo_root_resolution_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-changeset.md
+excluded packages/tddy-session-actions/tests/session_action_resolve_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-actions.md
+excluded packages/tddy-session-worktree/tests/branch_base_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/chain_base_off_worker.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/remote_branch_ref_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/resume_selected_branch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/reused_worktree_ownership.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/unfetched_branch_start.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/unified_chain_base_resolution.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/worktree_prefers_existing_for_branch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
+excluded packages/tddy-session-worktree/tests/worktree_resume_reuse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md

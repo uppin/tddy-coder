@@ -269,3 +269,23 @@ Newest last. Each: what happened, the fix, the PR.
     "//packages/tddy-lsp:bin-fake_lsp")`, the same binary the owning package builds, so the acceptance
     label `//packages/tddy-code-restructuring:bin-fake_lsp` builds. The tests that launch it through
     `CARGO_BIN_EXE_fake_lsp` are among the excluded ones. (#1298)
+26. **A cmake-driven native build is more than an annotation, and it takes the whole crate out.**
+    Lesson 19 holds for `cc`-based build scripts (ring, aws-lc-sys, bundled sqlite), not for one that
+    runs a host tool. `tddy-zed-extensions` → `tree-sitter` (feature `wasm`) → `wasmtime-c-api-impl` 36:
+    its `build.rs` runs `cmake -P cmake/install-headers.cmake` and the runner's nix-free `PATH` has no
+    `cmake`, so the build fails with `failed to spawn cmake: Os { code: 2, kind: NotFound }`. Closing it
+    needs a hermetic cmake (BCR `rules_foreign_cc`, a new `bazel_dep`) wired in as `build_script_tools`,
+    or a hand-written `conf.h` that has to track the crate's feature list. Neither is an annotation, so
+    the crate has **no `BUILD.bazel`**, its list entries are gone, and its TODO says why; the dependents
+    that reach it (`tddy-tools-cli`, `tddy-index-daemon`) are blocked the same way. Look before
+    planning: `grep -n 'Command::new' $(bazel info output_base)/external/rules_rust++crate+crates__<crate>-<ver>/build.rs`
+    for every crate in `bazel query 'deps(//packages/<crate>)'` that has a build script; the plan
+    ("wasmtime/tree-sitter risk") named the right crate but guessed the failure was a compile. (#1299)
+27. **A dev-dependency on `tddy-testing-commons` pulls the core/sandbox graph, and a feature a dependent
+    turns on is a `crate_features` entry.** `tddy-changeset` and `tddy-session-actions` each have one
+    test that imports it; those two tests are `excluded` (as lesson 18 does for an unused dev-dep) and
+    `tddy-testing-commons` gets no `BUILD.bazel`. `tddy-changeset`'s `test-support` is turned on only by
+    `tddy-session-worktree`'s dev-dependency, and `tddy-zed-extensions`'s `testkit` only by two other
+    crates — lesson 15's rule, so `crate_features = ["test-support"]` sits on the owning crate. A package
+    with no in-crate tests (`tddy-session-actions`) still has a `-unit` target; list it so the "no test
+    target outside the list" query stays empty. (#1299)

@@ -1,0 +1,13 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-session-actions",
+    deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-fs",
+        "//packages/tddy-session-store",
+        "//packages/tddy-task",
+    ],
+    # Needs `tddy-testing-commons` (the whole core/sandbox graph): cargo still runs it.
+    excluded_tests = ["tests/session_action_resolve_unit.rs"],
+)

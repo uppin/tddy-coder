@@ -150,10 +150,13 @@ in `MODULE.bazel`), so prost-build finds a protoc without nix or `PATH`.
 The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO in `docs/dev/todo/`:
 `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`,
 `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md`.
+`tddy-zed-extensions` is out too (`2026-12-22-bazel-tests-tddy-zed-extensions.md`): `tree-sitter`'s wasm
+support builds `wasmtime-c-api-impl`, whose build script runs `cmake`, and the runner has none. A build
+script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an annotation.
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
