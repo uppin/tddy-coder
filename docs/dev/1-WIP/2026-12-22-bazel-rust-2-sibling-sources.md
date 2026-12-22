@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — the macro plus the root package, two crates' tests; the satellite tests run cargo over a checkout assembled in the runfiles
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/sibling-sources` · **Title**: `build(bazel): give the architecture tests the sibling crates' sources they read (#bazel-rust-2 1/19)`
+**PR**: [#1306](https://github.com/uppin/tddy-coder/pull/1306) · **Branch**: `feature/bazel-rust-2/sibling-sources` · **Title**: `build(bazel): give the architecture tests the sibling crates' sources they read (#bazel-rust-2 1/19)`
 
 ## Initial Discovery
 
@@ -154,6 +154,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/sibling-sources.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/sibling-sources.txt` exits 3 — all five targets build and FAIL, each for this node's missing runfiles: `session_store_shape` panics ``packages/tddy-session-store` has no manifest — the crate does not exist yet`` and ``packages/tddy-session-actions/Cargo.toml` could not be read: No such file or directory``; `core_facade_shape` / `core_foundations_shape` fail the same way on the sibling manifests they read; both satellite tests fail on `cargo metadata` over a checkout that is not in their runfiles. Baseline on the same branch before the contract: `core-crates.txt` + `rpc-transports.txt` pass (45 tests).
+
 `bazel/acceptance/sibling-sources.txt`:
 
 ```
@@ -204,10 +206,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

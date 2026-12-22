@@ -4,9 +4,6 @@ tddy_rust_crate(
     name = "tddy-daemon-extensions",
     deps = ["//packages/tddy-rpc"],
     dev_deps = ["//packages/tddy-testing-commons"],
-    # Both read the workspace graph with `cargo metadata`, and the runner has no cargo: cargo still runs them.
-    excluded_tests = [
-        "tests/livekit_is_a_satellite.rs",
-        "tests/telegram_is_a_satellite.rs",
-    ],
+    # TODO(sibling-sources): the satellite tests run `cargo metadata` over the workspace; their test_data
+    # needs every crate's cargo files, the root manifest and lock, and the toolchain cargo.
 )

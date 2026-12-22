@@ -18,9 +18,4 @@ tddy_rust_crate(
     ],
     # They read the manifests and sources of a dozen sibling crates through CARGO_MANIFEST_DIR/..: cargo
     # still runs them.
-    excluded_tests = [
-        "tests/core_facade_shape.rs",
-        "tests/core_foundations_shape.rs",
-        "tests/session_store_shape.rs",
-    ],
 )
