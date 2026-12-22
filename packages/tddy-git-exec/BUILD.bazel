@@ -1,0 +1,8 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-git-exec",
+    # The guard scans every crate's src: it needs their sources in its runfiles, which the
+    # sibling-sources node of #bazel-rust-2 provides in the other stack. cargo runs it.
+    excluded_tests = ["tests/single_resolution_point.rs"],
+)

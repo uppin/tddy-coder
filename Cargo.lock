@@ -13628,6 +13628,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-git-exec"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-github"
 version = "0.1.0"
 dependencies = [

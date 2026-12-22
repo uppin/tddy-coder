@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — one new std-only crate and a mechanical reroute of 176 spawn sites in 25 crates; the risk is breadth, not logic
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/git-seam` · **Title**: `feat(git-exec): resolve the git executable at one point, overridable by TDDY_GIT_BIN (#bazel-rust-2 3/19)`
+**PR**: [#1318](https://github.com/uppin/tddy-coder/pull/1318) · **Branch**: `feature/bazel-rust-2/git-seam` · **Title**: `feat(git-exec): resolve the git executable at one point, overridable by TDDY_GIT_BIN (#bazel-rust-2 3/19)`
 
 ## Initial Discovery
 
@@ -95,14 +95,14 @@ The first push of this PR — commit 2, never this PR's deliverable:
 
 - the crate `packages/tddy-git-exec` with its public functions declared (`todo!()` bodies marked `// TODO(git-seam): implement`) and its `BUILD.bazel`
 - its cargo tests for the three resolution cases and the guard test
-- `bazel/acceptance/git-seam.txt`: `build //packages/tddy-git-exec:tddy-git-exec`, `test //packages/tddy-git-exec:tddy-git-exec-unit`, `test //packages/tddy-git-exec:test-single_resolution_point`
+- `bazel/acceptance/git-seam.txt`: `build //packages/tddy-git-exec:tddy-git-exec`, `test //packages/tddy-git-exec:test-git_program_resolution`; the guard `excluded` under Bazel with `docs/dev/todo/2026-12-22-bazel-tests-tddy-git-exec.md` (pass 2: it reads every crate's sources, n1's capability in the other stack — no new edge, the TODO names #1306)
 - Red reason: the bodies are `todo!()` and the guard lists the 61 files that still spawn git directly
 
 ## Green wave
 
 **Wave:** 1 of 7
 **Greenable independently:** yes — its tests need only `master` plus its own changes
-**Concurrent with:** n1, n2, n4, n5, n6
+**Concurrent with:** n1 (#1306), n2 (#1307), n4, n5 (#1308), n6 (#1309)
 **Blocks:** n8
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -176,19 +176,25 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/git-seam.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** cargo — `./dev cargo test -p tddy-git-exec`: `git_program_resolution` 1 passed (the error message), 7 FAILED with `not yet implemented: resolve_git_program` / `git_program`; `single_resolution_point`: the scan reads the workspace (passes), and `no_crate_but_this_one_spawns_git_directly` FAILS listing **61 files** that spawn git with `Command::new("git")`. Bazel — `scripts/bazel-acceptance.sh bazel/acceptance/git-seam.txt` exits 3: the library builds, `test-git_program_resolution` FAILS. Build, `cargo fmt` and `cargo clippy -p tddy-git-exec --all-targets --all-features -D warnings` are clean on the surface.
+
 `bazel/acceptance/git-seam.txt`:
 
 ```
 # feat(git-exec): resolve the git executable at one point, overridable by TDDY_GIT_BIN (#bazel-rust-2 3/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-seam.txt
 build //packages/tddy-git-exec:tddy-git-exec
-test  //packages/tddy-git-exec:tddy-git-exec-unit
-test  //packages/tddy-git-exec:test-single_resolution_point
+test  //packages/tddy-git-exec:test-git_program_resolution
+excluded packages/tddy-git-exec/tests/single_resolution_point.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git-exec.md
 ```
+
+Cargo (the node's own acceptance): `./test -p tddy-git-exec` — `tests/git_program_resolution.rs` (eight resolution cases) and `tests/single_resolution_point.rs` (the guard, which lists every `packages/*/src` file that still has `Command::new("git")`).
 
 ### Excluded tests
 
-Nothing new is excluded; a re-enabled test that fails for a cause this node does not own goes back with that cause.
+| Test | Why it is left out | TODO |
+|---|---|---|
+| `packages/tddy-git-exec/tests/single_resolution_point.rs` | reads sibling packages: it scans every crate's `src`, which needs the `-cargo-files` filegroups of #bazel-rust-2 1/19 (sibling-sources, #1306) in the other stack — cargo runs it | `docs/dev/todo/2026-12-22-bazel-tests-tddy-git-exec.md` |
 
 ## Decisions & trade-offs
 
@@ -225,10 +231,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
