@@ -301,3 +301,26 @@ Newest last. Each: what happened, the fix, the PR.
     crate of the node, and add what is missing. The six `BUILD.bazel` files passed on the first run, with
     no annotation: transports and ports crates whose only third-party deps are tokio/axum/hyper need
     nothing. (#1300)
+29. **A crate whose in-crate tests import a crate that is not on Bazel cannot have a `-unit` target.**
+    `tddy-workflow-engine`'s `src/workflow/mod.rs` has `#[cfg(test)]` modules using
+    `tddy_testing_commons`, so the whole `-unit` binary fails to compile (an integration test can be
+    `excluded`; the in-crate tests cannot be split by file). The macro gets `unit_tests = False`
+    (default `True`, so earlier callers are unchanged; its own commit), which declares no `<name>-unit`;
+    the crate's TODO names it as "src (unit tests)". Check before planning: `grep -rl
+    'tddy_testing_commons\|tddy_service' packages/<crate>/src`. (#1301)
+30. **crate_universe unifies features over the whole workspace; `cargo test -p` does not, and a test can
+    depend on that without saying so.** `tddy-coding-agent-specs`' `slots::cursor` test compares rendered
+    JSON with sorted keys; under Bazel `serde_json` has `preserve_order` on (`tauri-build` →
+    `schemars/preserve_order`, and `tree-sitter`'s build dependencies), so keys come out in insertion order
+    and the test fails, while `cargo tree -p tddy-coding-agent-specs -e features -i serde_json` shows it off
+    and cargo passes. A failing assertion that prints the same data in a different order is this. It is
+    skipped by full name with `unit_test_skips` and the TODO says how to close it (compare parsed values);
+    a `crate.annotation` can only add features, not remove one. `cargo tree --offline --workspace -e
+    features -i <crate>` shows what the Bazel resolution sees. (#1301)
+31. **A test that writes an executable into its temp dir and runs it times out under the darwin sandbox,
+    and the first-pass screen for "spawns a child process" misses it.** `tddy-agent-backend`'s
+    `conversation_id_adapter_unit` writes a `#!/bin/sh` stub `agent` and mints a chat through it: two of its
+    five tests fail with a 5 s `TimedOut` (not "No such file"), and the target passes with
+    `bazel test --spawn_strategy=local`, which is the quick way to tell a sandbox cause from a build cause.
+    The file is `excluded`; granularity is the file, so its three passing tests go too. Screen for it with
+    `grep -ln 'PermissionsExt\|set_permissions' packages/<crate>/tests`. (#1301)

@@ -1,0 +1,27 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-agent-backend",
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-session-store",
+        "//packages/tddy-toolcall",
+        "//packages/tddy-usage",
+        "//packages/tddy-workflow",
+    ],
+    dev_deps = [
+        "//packages/tddy-sandbox",
+        "//packages/tddy-workspace-bins",
+    ],
+    # They start a child process, a workspace binary, git or a stub executable they write at run time:
+    # cargo still runs them.
+    excluded_tests = [
+        "tests/acp_driver_acceptance.rs",
+        "tests/acp_driver_stream_acceptance.rs",
+        "tests/claude_acp_on_driver_acceptance.rs",
+        "tests/conversation_id_adapter_unit.rs",
+        "tests/headless_protocol_unit.rs",
+        "tests/session_pointer.rs",
+        "tests/spec_headless_turn_deadline.rs",
+    ],
+)

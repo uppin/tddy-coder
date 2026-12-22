@@ -1,5 +1,22 @@
-# Only the spec files, for tests of other crates that read them (tddy-usage). The crate itself is not
-# on Bazel yet; when it moves, this file gains its `tddy_rust_crate` call.
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-coding-agent-specs",
+    deps = [
+        "//packages/tddy-actions",
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-fs",
+        "//packages/tddy-usage",
+        "//packages/tddy-workflow",
+    ],
+    # Expects sorted JSON keys; Bazel resolves serde_json with `preserve_order` (tauri-build turns it on
+    # workspace-wide), which keeps insertion order. cargo passes it under `-p`.
+    unit_test_skips = [
+        "slots::cursor::tests::a_server_without_env_is_registered_without_an_env_block",
+    ],
+)
+
+# The spec files alone, for tests of other crates that read them (tddy-usage).
 filegroup(
     name = "specs",
     srcs = glob(["specs/*.yaml"]),

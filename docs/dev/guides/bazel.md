@@ -156,12 +156,16 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree, connectrpc, daemon-extensions, stdio.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, changeset, session-actions, session-worktree, connectrpc, daemon-extensions, stdio, agent-backend, coding-agent-specs, workflow-engine.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
 that needs a host tool (`cargo`, `rustfmt`) is skipped by full name with `unit_test_skips` and recorded in
 the same TODO. A `[[bin]]` whose source is another package's is an `alias` to that package's target.
+`unit_tests = False` drops a crate's `-unit` target when its in-crate tests import a crate that is not on
+Bazel. Bazel resolves third-party features over the whole workspace (`serde_json/preserve_order` is on, as
+under `cargo test --workspace`, not under `cargo test -p`), so a test that depends on a feature its crate does
+not name can differ between the two.
 
 A passing source-scanning guard (`fs_port.rs`) is worth one negative control when its crate moves:
 plant a direct `std::fs::read("x")` in the crate's `src/lib.rs`, run its guard target, expect a

@@ -1,0 +1,22 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-workflow-engine",
+    deps = [
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-changeset",
+        "//packages/tddy-fs",
+        "//packages/tddy-graph",
+        "//packages/tddy-session-store",
+        "//packages/tddy-toolcall",
+        "//packages/tddy-workflow",
+    ],
+    # The in-crate tests and three integration tests import `tddy-testing-commons` (the whole
+    # core/sandbox graph), which is not on Bazel: cargo still runs them.
+    unit_tests = False,
+    excluded_tests = [
+        "tests/branch_worktree_intent_red.rs",
+        "tests/changeset_demo_workflow_acceptance.rs",
+        "tests/post_workflow_pr_elicitation_merge_red.rs",
+    ],
+)

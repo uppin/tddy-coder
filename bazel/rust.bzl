@@ -29,6 +29,7 @@ def tddy_rust_crate(
         lib = True,
         excluded_tests = [],
         unit_test_skips = [],
+        unit_tests = True,
         test_data = [],
         build_script = False,
         protoc = False,
@@ -63,6 +64,8 @@ def tddy_rust_crate(
         lib: False for a bin-only package; `bins` then holds its one binary.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         unit_test_skips: in-crate test names (substring filters) skipped under Bazel; each in a TODO.
+        unit_tests: False when the in-crate tests cannot build under Bazel (they import a crate that is
+            not on Bazel): no `<name>-unit` target; the integration tests are unaffected. Name it in a TODO.
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
@@ -127,17 +130,18 @@ def tddy_rust_crate(
         unit_test_args = []
         for skip in unit_test_skips:
             unit_test_args += ["--skip", skip]
-        rust_test(
-            name = name + "-unit",
-            crate = ":" + name,
-            deps = test_deps,
-            proc_macro_deps = test_proc_macros,
-            data = package_files + test_data,
-            args = unit_test_args,
-            edition = edition,
-            crate_features = crate_features,
-            rustc_env = test_env,
-        )
+        if unit_tests:
+            rust_test(
+                name = name + "-unit",
+                crate = ":" + name,
+                deps = test_deps,
+                proc_macro_deps = test_proc_macros,
+                data = package_files + test_data,
+                args = unit_test_args,
+                edition = edition,
+                crate_features = crate_features,
+                rustc_env = test_env,
+            )
         lib_deps = [":" + name]
     else:
         if len(bins) != 1:
