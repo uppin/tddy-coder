@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — one crate, a build script split so Bazel never writes the source tree, plus a check target and a cargo test
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/workflow-recipes` · **Title**: `build(bazel): build tddy-workflow-recipes with Bazel, checking its generated files instead of rewriting them (#bazel-rust-2 10/19)`
+**PR**: [#1312](https://github.com/uppin/tddy-coder/pull/1312) · **Branch**: `feature/bazel-rust-2/workflow-recipes` · **Title**: `build(bazel): build tddy-workflow-recipes with Bazel, checking its generated files instead of rewriting them (#bazel-rust-2 10/19)`
 
 ## Initial Discovery
 
@@ -66,9 +66,9 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n7` service-clients (`feature/bazel-rust-2/service-clients`) | Bazel targets for `tddy-accounts`, `tddy-build-docker`, `tddy-build-rust`, `tddy-build-typescript`, `tddy-github`, `tddy-projects`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-tui-testkit`, `tddy-github-inbox`, `tddy-session-tool-client`, `tddy-discovery`, `tddy-work-queue` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n1` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n2` codegen (`feature/bazel-rust-2/codegen`) | Bazel targets for `tddy-supervisor`, `tddy-build`, `tddy-service`; macro: `build_deps`; `build_script_srcs` | builds against `tddy-service` / `tddy-build` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n7 (#1310)` service-clients (`feature/bazel-rust-2/service-clients`) | Bazel targets for `tddy-accounts`, `tddy-build-docker`, `tddy-build-rust`, `tddy-build-typescript`, `tddy-github`, `tddy-projects`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-tui-testkit`, `tddy-github-inbox`, `tddy-session-tool-client`, `tddy-discovery`, `tddy-work-queue` | its crates depend on these targets (a behaviour need: they must build first) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n1 (#1306)` sibling-sources (`feature/bazel-rust-2/sibling-sources`) | `<name>-cargo-files` per crate, `//:cargo-files-off-bazel`, the satellite tests' `test_data` | its crates leave `//:cargo-files-off-bazel` and their `-cargo-files` join the satellite tests' `test_data` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n2 (#1307)` codegen (`feature/bazel-rust-2/codegen`) | Bazel targets for `tddy-supervisor`, `tddy-build`, `tddy-service`; macro: `build_deps`; `build_script_srcs` | builds against `tddy-service` / `tddy-build` | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -81,8 +81,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 3 of 7
-**Greenable independently:** once n7 is green: `bazel build` of this node's targets needs theirs (a behaviour need, not only a surface)
-**Concurrent with:** n9, n11
+**Greenable independently:** once n7 (#1310) is green: `bazel build` of this node's targets needs theirs (a behaviour need, not only a surface)
+**Concurrent with:** n9 (#1311), n11
 **Blocks:** n17
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -166,6 +166,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/workflow-recipes.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
+
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/workflow-recipes.txt` exits 1: every label of the 3 packages without a `BUILD.bazel` is `no such package`; the runner's `excluded` check passes against the crates' TODO files (1 written or extended), so the missing targets are the only failure.
 
 `bazel/acceptance/workflow-recipes.txt`:
 
@@ -267,10 +269,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
