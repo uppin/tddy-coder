@@ -6,7 +6,6 @@
 //! lifetime.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The workspace file a `demo-toml` suite changes, relative to the workspace root.
 pub const APP: &str = "config/app.toml";
