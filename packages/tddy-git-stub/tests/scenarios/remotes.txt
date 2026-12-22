@@ -1,0 +1,14 @@
+# A local-path remote: push to a bare repository, list it, clone it, fetch from it.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m base
+init -q --bare -b main ../origin.git
+remote add origin ../origin.git
+remote -v
+push -q origin main
+ls-remote origin
+clone -q ../origin.git ../copy
+-C ../copy log --format=%s
+fetch -q origin
+rev-parse origin/main
