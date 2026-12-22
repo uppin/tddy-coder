@@ -251,3 +251,10 @@ _Populated during development._
 - [ ] Final validation (/validate-changes)
 - [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt` where Rust changed)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+
+### Pass 2 revision (from #1320, git-stub-local)
+
+`git_program()` reads `TDDY_GIT_BIN` on **every call**; only the start directory a relative value resolves
+against is captured once. `host_git_until` (#1320) changes the variable for one test, and `./test` runs a test
+binary's tests in one process, so a value cached at first use would leak into the next test. The surface is
+unchanged; `/green` implements it this way.

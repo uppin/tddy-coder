@@ -54,7 +54,10 @@ pub fn resolve_git_program(
     todo!("resolve_git_program")
 }
 
-/// The git program this process runs: [`GIT_BIN_ENV`] read and resolved once, at first use.
+/// The git program to run now: [`GIT_BIN_ENV`] read on every call, so a test that changes it for its
+/// own duration (`tddy-testing-commons::git_stub::host_git_until`) does not leak the change into the
+/// next test of the same process. A relative value resolves against the directory the process
+/// started in, captured once at first use.
 pub fn git_program() -> Result<PathBuf, GitProgramError> {
     // TODO(git-seam): implement
     todo!("git_program")
