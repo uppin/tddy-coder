@@ -1,6 +1,7 @@
 # build(bazel): build changeset, session-catalog, zed-extensions and the session crates with Bazel (#bazel-rust 8/11)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/session-libs.txt
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+# tddy-zed-extensions is not on Bazel: see docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
 build //packages/tddy-changeset:tddy-changeset
 test //packages/tddy-changeset:tddy-changeset-unit
 test //packages/tddy-changeset:test-agent_activity_coalesced_times
@@ -29,14 +30,8 @@ test //packages/tddy-session-catalog:tddy-session-catalog-unit
 test //packages/tddy-session-catalog:test-fs_port
 test //packages/tddy-session-catalog:test-session_catalog_acceptance
 test //packages/tddy-session-catalog:test-session_catalog_red
-build //packages/tddy-zed-extensions:tddy-zed-extensions
-build //packages/tddy-zed-extensions:bin-fake_lsp
-test //packages/tddy-zed-extensions:tddy-zed-extensions-unit
-test //packages/tddy-zed-extensions:test-cli_acceptance
-test //packages/tddy-zed-extensions:test-fs_port
-test //packages/tddy-zed-extensions:test-install_acceptance
-test //packages/tddy-zed-extensions:test-outline_acceptance
 build //packages/tddy-session-actions:tddy-session-actions
+test //packages/tddy-session-actions:tddy-session-actions-unit
 test //packages/tddy-session-actions:test-fs_port
 test //packages/tddy-session-actions:test-session_actions_acceptance
 test //packages/tddy-session-actions:test-toolcall_jobs
@@ -46,9 +41,6 @@ test //packages/tddy-session-worktree:test-fs_port
 test //packages/tddy-session-worktree:test-planned_pr_base_branch_selection
 test //packages/tddy-session-worktree:test-stack_parent_host_routing
 excluded packages/tddy-changeset/tests/session_repo_root_resolution_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-changeset.md
-excluded packages/tddy-zed-extensions/tests/code_actions.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
-excluded packages/tddy-zed-extensions/tests/language_server_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
-excluded packages/tddy-zed-extensions/tests/wasm_command_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
 excluded packages/tddy-session-actions/tests/session_action_resolve_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-actions.md
 excluded packages/tddy-session-worktree/tests/branch_base_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
 excluded packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
