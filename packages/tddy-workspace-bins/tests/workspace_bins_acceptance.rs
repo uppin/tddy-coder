@@ -34,8 +34,13 @@ fn the_bin_dir_is_the_profile_directory_this_test_runs_from() {
     // When
     let dir = workspace_bin_dir();
 
-    // Then
-    assert_eq!(dir.join("deps"), this_test_executables_directory());
+    // Then it is the directory above `deps/` (cargo's layout: `<profile>/deps/<test>`) or, where
+    // the build tool puts a test executable straight into its output directory, that directory
+    let built_into = this_test_executables_directory();
+    assert!(
+        dir.join("deps") == built_into || dir == built_into,
+        "{dir:?} is not where {built_into:?} was built"
+    );
 }
 
 #[test]

@@ -47,15 +47,3 @@ test //packages/tddy-semantic-index:test-local_model_smoke
 test //packages/tddy-semantic-index:test-search_acceptance
 test //packages/tddy-semantic-index:test-semantic_index_wiring
 test //packages/tddy-semantic-index:test-store_acceptance
-excluded packages/tddy-lsp/tests/apply_edit_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/bind_target_document_sync_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/client_roundtrip_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/fake_lsp_busy_modes_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/notification_observation_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/registry_reuse_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/request_abandon_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/server_body_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/server_start_failure_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/spawn_observer_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/warm_host_document_sync_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md
-excluded packages/tddy-lsp/tests/workspace_configuration_test.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-lsp.md

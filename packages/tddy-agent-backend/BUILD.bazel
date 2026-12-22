@@ -15,8 +15,9 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-workspace-bins",
     ],
-    # They start a child process, a workspace binary, git or a stub executable they write at run time:
-    # cargo still runs them.
+    # The ACP driver tests start `tddy-acp-stub` through `tddy_workspace_bins::workspace_bin`.
+    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+    # They start a child process, git or a stub executable they write at run time: cargo still runs them.
     excluded_tests = [
         "tests/headless_protocol_unit.rs",
         "tests/session_pointer.rs",

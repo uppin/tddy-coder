@@ -28,6 +28,6 @@ Dependents that are blocked the same way: `tddy-tools-cli` and `tddy-index-daemo
   `CMAKE` / `PATH` for that build script. Then add `packages/tddy-zed-extensions/BUILD.bazel`.
 - **Tests left out once it builds** — `tests/code_actions.rs`, `tests/language_server_acceptance.rs`
   (both start the `fake_lsp` binary and, through `tddy-code-restructuring`, may run git/rust-analyzer) and
-  `tests/wasm_command_acceptance.rs` (runs a workspace binary): add the binary as `data` and resolve it through runfiles
-  instead of `CARGO_BIN_EXE_*`. Its `[[bin]] fake_lsp` is `tddy-lsp`'s `tests/bin/fake_lsp.rs`: an `alias` to
+  `tests/wasm_command_acceptance.rs` (runs a workspace binary): give the crate `test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"}` (`#bazel-rust-2` 4/19, skill lesson 46)
+  and hand the path through `tddy_workspace_bins::absolute_program` where the test gives the child another working directory. Its `[[bin]] fake_lsp` is `tddy-lsp`'s `tests/bin/fake_lsp.rs`: an `alias` to
   `//packages/tddy-lsp:bin-fake_lsp`, as `tddy-code-restructuring` does.

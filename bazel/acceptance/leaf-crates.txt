@@ -21,5 +21,3 @@ build //packages/tddy-users-file:tddy-users-file
 test //packages/tddy-users-file:tddy-users-file-unit
 build //packages/tddy-workspace-bins:tddy-workspace-bins
 test //packages/tddy-workspace-bins:tddy-workspace-bins-unit
-excluded packages/tddy-askpass/tests/stdin_relay.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-askpass.md
-excluded packages/tddy-workspace-bins/tests/workspace_bins_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workspace-bins.md

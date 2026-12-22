@@ -8,7 +8,9 @@ use tddy_task::{ChannelKind, TaskChannel, TaskId, TaskRegistry, TaskStatus};
 use tokio::sync::oneshot;
 
 fn fake_spec(args: &[&str]) -> LaunchSpec {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"));
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )));
     spec.args = args.iter().map(|a| a.to_string()).collect();
     spec
 }

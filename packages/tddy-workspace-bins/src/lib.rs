@@ -57,6 +57,21 @@ pub fn workspace_bin(name: &str) -> PathBuf {
     workspace_bin_dir().join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// `program` as an absolute path: unchanged when it already is one, joined onto the process's working
+/// directory when it is not.
+///
+/// A test that gives a child another working directory must hand it an absolute program path, since
+/// `Command` resolves a relative one against the *child's* directory. Cargo's `env!("CARGO_BIN_EXE_<bin>")`
+/// is absolute already; under Bazel it is relative to the runfiles root, where the test starts.
+pub fn absolute_program(program: &str) -> String {
+    let path = Path::new(program);
+    if path.is_absolute() {
+        return program.to_string();
+    }
+    let cwd = std::env::current_dir().expect("the running test has a working directory");
+    cwd.join(path).to_string_lossy().into_owned()
+}
+
 /// The example `name` in [`workspace_bin_dir`]`/examples` (with the platform's executable suffix).
 pub fn workspace_example(name: &str) -> PathBuf {
     workspace_bin_dir()
@@ -157,6 +172,30 @@ mod tests {
 
         // Then
         assert_eq!(dir, PathBuf::from("/home/runner/work/release-bins"));
+    }
+
+    #[test]
+    fn an_absolute_program_is_left_alone() {
+        // When
+        let program = absolute_program("/work/repo/target/debug/fake_lsp");
+
+        // Then
+        assert_eq!(program, "/work/repo/target/debug/fake_lsp");
+    }
+
+    #[test]
+    fn a_relative_program_is_resolved_against_the_working_directory() {
+        // Given
+        let cwd = std::env::current_dir().expect("a working directory");
+
+        // When
+        let program = absolute_program("packages/tddy-lsp/bin-fake_lsp");
+
+        // Then
+        assert_eq!(
+            PathBuf::from(program),
+            cwd.join("packages/tddy-lsp/bin-fake_lsp")
+        );
     }
 
     #[test]

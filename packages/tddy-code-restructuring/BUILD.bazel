@@ -7,7 +7,11 @@ tddy_rust_crate(
         "//packages/tddy-lsp",
         "//packages/tddy-task",
     ],
-    dev_deps = ["//packages/tddy-git-exec"],
+    dev_deps = [
+        "//packages/tddy-git-exec",
+        "//packages/tddy-workspace-bins",
+    ],
+    test_bins = {"fake_lsp": ":bin-fake_lsp"},
     # Live rust-analyzer, `cargo`, git and workspace-binary suites: cargo still runs them.
     excluded_tests = [
         "tests/anchors_command_acceptance.rs",

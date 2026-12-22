@@ -32,6 +32,7 @@ def tddy_rust_crate(
         unit_tests = True,
         test_data = [],
         test_run_env = {},
+        test_bins = {},
         build_script = False,
         build_deps = [],
         build_script_srcs = [],
@@ -75,6 +76,12 @@ def tddy_rust_crate(
         test_run_env: environment variables the tests run with; values take `$(rlocationpath <label>)`
             for a label in `test_data` (a test that runs a tool, with `CARGO` naming the toolchain's
             cargo). Separate from `rustc_env`, which is compile-time.
+        test_bins: binaries the tests start: Cargo binary name → its target label. Each label joins the data
+            of every test target and `CARGO_BIN_EXE_<name>` is set at compile time to its runfiles path
+            (relative to the runfiles root, where the tests run: a test that changes its child's working
+            directory resolves it first). A label whose target is named like the binary (a bin-only package,
+            `//packages/tddy-acp-stub`) also sets `TDDY_WORKSPACE_BIN_DIR` at run time to its package's
+            directory, which is where `tddy_workspace_bins::workspace_bin(<name>)` looks; those must share one package.
         build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
             build-dependencies from `[build-dependencies]`, the package's files as data) and its
             `OUT_DIR` output feeds the library and every test, as under cargo.
@@ -132,6 +139,19 @@ def tddy_rust_crate(
     # At test run time the working directory is the runfiles root, where the package sits at its path.
     test_env = dict(rustc_env)
     test_env["CARGO_MANIFEST_DIR"] = native.package_name()
+    run_env = dict(test_run_env)
+    bin_data = []
+    bin_dirs = {}
+    for bin_name, bin_label in test_bins.items():
+        bin_data.append(bin_label)
+        test_env["CARGO_BIN_EXE_" + bin_name] = "$(rootpath %s)" % bin_label
+        bin_target = native.package_relative_label(bin_label)
+        if bin_target.name == bin_name:
+            bin_dirs[bin_target.package] = bin_name
+    if len(bin_dirs) > 1:
+        fail("test_bins: the binaries a test finds with workspace_bin must share one package, got %s" % sorted(bin_dirs))
+    for bin_dir in bin_dirs:
+        run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
 
     common = dict(
         edition = edition,
@@ -160,9 +180,9 @@ def tddy_rust_crate(
                 crate = ":" + name,
                 deps = test_deps,
                 proc_macro_deps = test_proc_macros,
-                data = package_files + test_data,
+                data = package_files + test_data + bin_data,
                 args = unit_test_args,
-                env = test_run_env,
+                env = run_env,
                 edition = edition,
                 crate_features = crate_features,
                 rustc_env = test_env,
@@ -199,8 +219,8 @@ def tddy_rust_crate(
             crate_root = test_src,
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
-            data = package_files + test_data,
-            env = test_run_env,
+            data = package_files + test_data + bin_data,
+            env = run_env,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
