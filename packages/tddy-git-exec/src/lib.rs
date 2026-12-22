@@ -9,6 +9,7 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// The environment variable that overrides the git executable.
 pub const GIT_BIN_ENV: &str = "TDDY_GIT_BIN";
@@ -49,9 +50,38 @@ pub fn resolve_git_program(
     value: Option<OsString>,
     start_dir: &Path,
 ) -> Result<PathBuf, GitProgramError> {
-    // TODO(git-seam): implement
-    let _ = (value, start_dir);
-    todo!("resolve_git_program")
+    let Some(value) = value else {
+        return Ok(PathBuf::from("git"));
+    };
+    let named = PathBuf::from(value);
+    let path = if named.is_absolute() {
+        named
+    } else {
+        start_dir.join(named)
+    };
+    match std::fs::metadata(&path) {
+        Err(_) => Err(GitProgramError::Missing { path }),
+        Ok(meta) if is_executable_file(&meta) => Ok(path),
+        Ok(_) => Err(GitProgramError::NotExecutable { path }),
+    }
+}
+
+#[cfg(unix)]
+fn is_executable_file(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    meta.is_file() && meta.permissions().mode() & 0o111 != 0
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(meta: &std::fs::Metadata) -> bool {
+    meta.is_file()
+}
+
+/// The directory this process started in, captured at first use: a relative [`GIT_BIN_ENV`] means
+/// relative to it even after a test changes the working directory.
+fn start_dir() -> &'static Path {
+    static START_DIR: OnceLock<PathBuf> = OnceLock::new();
+    START_DIR.get_or_init(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")))
 }
 
 /// The git program to run now: [`GIT_BIN_ENV`] read on every call, so a test that changes it for its
@@ -59,19 +89,16 @@ pub fn resolve_git_program(
 /// next test of the same process. A relative value resolves against the directory the process
 /// started in, captured once at first use.
 pub fn git_program() -> Result<PathBuf, GitProgramError> {
-    // TODO(git-seam): implement
-    todo!("git_program")
+    resolve_git_program(std::env::var_os(GIT_BIN_ENV), start_dir())
 }
 
 /// A `std::process::Command` on [`git_program`].
 pub fn git_command() -> Result<std::process::Command, GitProgramError> {
-    // TODO(git-seam): implement
-    todo!("git_command")
+    git_program().map(std::process::Command::new)
 }
 
 /// A `tokio::process::Command` on [`git_program`].
 #[cfg(feature = "tokio")]
 pub fn tokio_git_command() -> Result<tokio::process::Command, GitProgramError> {
-    // TODO(git-seam): implement
-    todo!("tokio_git_command")
+    git_program().map(tokio::process::Command::new)
 }
