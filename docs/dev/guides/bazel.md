@@ -146,8 +146,9 @@ The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO i
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone. They spawn a child process, run git or run a workspace binary, none of
-which Bazel's sandbox provides. Each excluded test is also an
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups.
+They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
+Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it.
 
 A passing source-scanning guard (`fs_port.rs`) is worth one negative control when its crate moves:
