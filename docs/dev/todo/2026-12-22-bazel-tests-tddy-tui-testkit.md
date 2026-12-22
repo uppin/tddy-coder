@@ -5,17 +5,16 @@
 
 ## Why it was deferred
 
-`tddy-tui-testkit` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-tui-testkit`, CI).
+`tddy-tui-testkit` builds under Bazel and every test but the one below runs there. I ran each planned exclusion (skill lesson 34): the
+rest passed as they were. cargo still runs every one of them (`./test -p tddy-tui-testkit`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-tui-testkit/tests/virtual_tui.rs` | uses excluded crate tddy-workflow-recipes |
+| `packages/tddy-tui-testkit/tests/virtual_tui.rs` | `use tddy_workflow_recipes` does not resolve: that crate is not on Bazel yet (it has a build script, `2026-12-22-bazel-workflow-recipes-build-script.md`) |
 
 `bazel/acceptance/service-clients.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **uses excluded crate X** — comes back by itself when X is on Bazel: the node that moves X re-enables it (skill lesson 38)
+- **uses excluded crate `tddy-workflow-recipes`** — comes back by itself when that crate is on Bazel: the node that moves it (`#bazel-rust-2` 10/19, workflow-recipes) adds `//packages/tddy-workflow-recipes` to this crate's `dev_deps`, deletes the `excluded_tests` line and moves the file to a `test` line of its list (skill lesson 38). Nothing else in the test is known to fail.

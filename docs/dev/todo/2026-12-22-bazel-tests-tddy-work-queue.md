@@ -5,21 +5,16 @@
 
 ## Why it was deferred
 
-`tddy-work-queue` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-work-queue`, CI).
+`tddy-work-queue` builds under Bazel and every test but the one below runs there. I ran each planned exclusion (skill lesson 34): the
+rest passed as they were. cargo still runs every one of them (`./test -p tddy-work-queue`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-work-queue/tests/bounded_queue_fetch.rs` | spawns a child process; runs git; writes and runs an executable |
-| `packages/tddy-work-queue/tests/chain_health_reads_acceptance.rs` | spawns a child process; runs git |
-| `packages/tddy-work-queue/tests/commit_flow_acceptance.rs` | spawns a child process; runs git |
+| `packages/tddy-work-queue/tests/bounded_queue_fetch.rs` | `queue_fetches_run_ssh_in_batch_mode` fails 17 of 20 sandboxed runs and 10 of 20 unsandboxed at a load average near 60: the test writes a fake `upload-pack` shell script with `fs::write` and `git` execs it under a two-second bound, and macOS's first exec of a freshly written file costs seconds, so the fetch is killed before the script runs (`the upload-pack ran and reported: NotFound`) |
 
 `bazel/acceptance/service-clients.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **runs git** — the stub git (operator decision 2026-12-22): every test runs `tddy-git-stub` from `#bazel-rust-2` 8/19 (git-stub-local) on; remotes `#bazel-rust-2` 11/19 (git-stub-remotes), diffs `#bazel-rust-2` 13/19 (git-stub-diff), merges `#bazel-rust-2` 16/19 (git-stub-merge); drop the `excluded` line once the test passes on the stub
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
+- **a cold first exec of a script the test just wrote** — write the stub through `tddy_sandbox_fixtures::executable_script::write_executable_script`, which execs it once, untimed, before the timed part (`#bazel-rust-2` 5/19, PR #1308, skill lesson 44; the test then needs `tddy-sandbox-fixtures` in `Cargo.toml` `[dev-dependencies]` and in `dev_deps`). The guard in the writer is for `#!/bin/sh` scripts, and this script is one. Then delete the `excluded_tests` line, move the file to a `test` line, and prove it with `--runs_per_test=20` sandboxed. Do not give it `no-sandbox`: unsandboxed runs flake too (10 of 20), so it is the exec, not the sandbox.

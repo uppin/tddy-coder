@@ -1,0 +1,24 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-work-queue",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-fs",
+        "//packages/tddy-git",
+        "//packages/tddy-github",
+        "//packages/tddy-github-inbox",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-worktree",
+        "//packages/tddy-workflow",
+    ],
+    dev_deps = [
+        "//packages/tddy-changeset",
+    ],
+    # bounded_queue_fetch writes a fake `upload-pack` script and fetches from it under a two-second bound; the first exec of
+    # a freshly written file costs seconds on macOS under load (lesson 44), so the fetch is killed before the script runs
+    # (17 of 20 sandboxed runs, 10 of 20 unsandboxed, at a load near 60). It comes back once the script is written through
+    # `tddy_sandbox_fixtures::executable_script::write_executable_script` (#bazel-rust-2 5/19).
+    excluded_tests = ["tests/bounded_queue_fetch.rs"],
+)
