@@ -26,33 +26,12 @@ struct Allowed {
     reason: &'static str,
 }
 
-const ALLOWED: &[Allowed] = &[
-    Allowed {
-        file: "src/start_cut_branch.rs",
-        code: "let present = Command::new(\"git\")",
-        reason: "CutBranch::delete_here: only when CutBranch::as_user is None — no supervisor \
-                 brokers this host, or the session's user is this daemon's own; a supervised \
-                 user's branch is deleted through their shell",
-    },
-    Allowed {
-        file: "src/start_cut_branch.rs",
-        code: "let out = Command::new(\"git\")",
-        reason: "CutBranch::delete_here, as above",
-    },
-    Allowed {
-        file: "src/cli_session_pointer.rs",
-        code: "std::process::Command::new(\"git\")",
-        reason: "inside_a_git_checkout: called only by session_hooks_worktree::prepare_locally, \
-                 which runs only when the start has no user shell (as_user is None); a supervised \
-                 user's worktree is prepared through their shell (prepare_through)",
-    },
-    Allowed {
-        file: "src/opencode_cli_spawn/restore_tabs/new_target_tab.rs",
-        code: "as_user: None,",
-        reason: "a target tab mints on its target, through the target's shell (`target: Some`), \
+const ALLOWED: &[Allowed] = &[Allowed {
+    file: "src/opencode_cli_spawn/restore_tabs/new_target_tab.rs",
+    code: "as_user: None,",
+    reason: "a target tab mints on its target, through the target's shell (`target: Some`), \
                  never on this host",
-    },
-];
+}];
 
 fn is_allowed(line: &ProductionLine) -> bool {
     ALLOWED

@@ -8,7 +8,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 
 use serde::{Deserialize, Serialize};
 
@@ -255,13 +255,16 @@ impl Mirror {
     /// `Result` of the stdout, because a non-zero git is a refusal to some callers and an error to
     /// others — `git apply` failing is a reconcile, `git rev-parse` failing is not.
     fn git(&self, args: &[&str], stdin: &[u8]) -> Result<Output, MirrorError> {
-        let mut child = Command::new("git")
-            .args(args)
-            .current_dir(&self.dest)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+        let mut child = tddy_git_exec::git_command()
+            .map_err(std::io::Error::from)
+            .and_then(|mut git| {
+                git.args(args)
+                    .current_dir(&self.dest)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .spawn()
+            })
             .map_err(|e| MirrorError::Io {
                 path: self.dest.clone(),
                 reason: format!("failed to run git {}: {e}", args.join(" ")),

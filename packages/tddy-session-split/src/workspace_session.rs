@@ -369,16 +369,19 @@ pub async fn start_agent_clone_session_on(
     tokio::task::spawn_blocking(move || {
         // Detached: see the type's note. `HEAD` is the project's own tip, which is only a
         // starting point — the mirror's first restore moves it to the session's.
-        let output = std::process::Command::new("git")
-            .args([
-                "worktree",
-                "add",
-                "--detach",
-                &worktree_for_git.to_string_lossy(),
-                "HEAD",
-            ])
-            .current_dir(&repo_root_for_git)
-            .output()
+        let output = tddy_git_exec::git_command()
+            .map_err(std::io::Error::from)
+            .and_then(|mut git| {
+                git.args([
+                    "worktree",
+                    "add",
+                    "--detach",
+                    &worktree_for_git.to_string_lossy(),
+                    "HEAD",
+                ])
+                .current_dir(&repo_root_for_git)
+                .output()
+            })
             .map_err(|e| format!("could not run git worktree add: {e}"))?;
         match output.status.success() {
             true => Ok(()),

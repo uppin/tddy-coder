@@ -601,7 +601,8 @@ mod tests {
             &["config", "user.name", "Developer"][..],
             &["commit", "-q", "--allow-empty", "-m", "initial"][..],
         ] {
-            let status = std::process::Command::new("git")
+            let status = tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .args(args)
                 .current_dir(&worktree)
                 .status()

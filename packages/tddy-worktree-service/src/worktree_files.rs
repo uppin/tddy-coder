@@ -8,7 +8,6 @@
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 use tddy_rpc::Status;
 
@@ -457,11 +456,9 @@ pub fn git_listed_files(worktree_root: &Path) -> Result<Vec<String>, Status> {
         args.push("--exclude-from".into());
         args.push(exclude.into_os_string());
     }
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(worktree_root)
-        .args(&args)
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| git.arg("-C").arg(worktree_root).args(&args).output())
         .map_err(|e| {
             log::error!("git_listed_files: spawn git ls-files failed: {}", e);
             Status::internal(format!("failed to run git ls-files: {}", e))
@@ -485,11 +482,14 @@ pub fn git_listed_files(worktree_root: &Path) -> Result<Vec<String>, Status> {
 /// this is the per-worktree private exclude (`<repo>/.git/worktrees/<id>/info/exclude`); for a main
 /// repo it is the common `.git/info/exclude`.
 fn worktree_private_exclude_file(worktree_root: &Path) -> Option<PathBuf> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(worktree_root)
-        .args(["rev-parse", "--absolute-git-dir"])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.arg("-C")
+                .arg(worktree_root)
+                .args(["rev-parse", "--absolute-git-dir"])
+                .output()
+        })
         .ok()?;
     if !out.status.success() {
         return None;
@@ -506,14 +506,14 @@ fn worktree_private_exclude_file(worktree_root: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
     use std::path::Path;
-    use std::process::Command;
 
     const README: &str = "# Hello Worktree\n\n- alpha\n- beta\n";
     const MAIN_RS: &str = "fn main() { println!(\"worktree-code-pane\"); }\n";
     const LIB_RS: &str = "pub fn lib() {}\n";
 
     fn run_git(cwd: &Path, args: &[&str]) {
-        let status = Command::new("git")
+        let status = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .current_dir(cwd)
             .args(args)
             .status()

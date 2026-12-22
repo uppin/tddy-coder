@@ -13,7 +13,6 @@
 //! exercised is the real `ProgressEvent` path and not a helper called directly.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::mpsc;
 
 use pretty_assertions::assert_eq;
@@ -50,7 +49,8 @@ fn a_commit_adding(root: &Path, file: &str, contents: &str) -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .args(args)
         .current_dir(cwd)
         .output()

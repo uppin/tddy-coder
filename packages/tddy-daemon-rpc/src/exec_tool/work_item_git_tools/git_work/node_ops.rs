@@ -163,7 +163,8 @@ pub(super) fn merge_tree_conflicts(
     branch: &str,
     base_ref: &str,
 ) -> Result<Vec<String>, String> {
-    let output = std::process::Command::new("git")
+    let output = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .args([
             "merge-tree",
             "--write-tree",

@@ -545,7 +545,6 @@ pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
 mod integration_base_red_tests {
     use super::*;
     use std::fs;
-    use std::process::Command;
 
     /// `fetch_integration_base` runs `git fetch origin <branch>` for a valid remote-tracking ref.
     #[test]
@@ -555,43 +554,51 @@ mod integration_base_red_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
@@ -611,43 +618,51 @@ mod integration_base_red_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        Command::new("git")
+        tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()

@@ -6,7 +6,6 @@
 //! lifetime.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The workspace file a `demo-toml` suite changes, relative to the workspace root.
 pub const APP: &str = "config/app.toml";
@@ -94,7 +93,8 @@ pub fn commit_baseline_on(fs: &dyn tddy_fs::Fs, workspace: &Path, files: &[(&str
             "baseline",
         ],
     ] {
-        let status = Command::new("git")
+        let status = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(args)
             .current_dir(workspace)
             .status()

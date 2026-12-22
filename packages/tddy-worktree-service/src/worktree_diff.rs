@@ -4,7 +4,6 @@ use crate::worktrees::parse_git_worktree_list;
 use log::info;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 
 /// One `git diff --numstat HEAD` run: the paths it named, in git's order, and the totals over them.
 ///
@@ -26,11 +25,13 @@ pub struct WorktreeNumstat {
 /// A repository git cannot read reports as no changes: this feeds a status display and a room
 /// summary, neither of which has anywhere to put an error.
 pub fn git_diff_numstat(cwd: &Path) -> WorktreeNumstat {
-    let out = match Command::new("git")
-        .current_dir(cwd)
-        .args(["diff", "--numstat", "HEAD"])
-        .output()
-    {
+    let out = match tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(cwd)
+                .args(["diff", "--numstat", "HEAD"])
+                .output()
+        }) {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
         _ => return WorktreeNumstat::default(),
     };

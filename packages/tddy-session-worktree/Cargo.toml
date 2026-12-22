@@ -15,6 +15,7 @@ tddy-git = { path = "../tddy-git" }
 tddy-fs = { path = "../tddy-fs" }
 # `spawn_blocking` for the chain-base resolution async handlers await (`#deaf-peer` 1/5).
 tokio = { version = "1", features = ["rt"] }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

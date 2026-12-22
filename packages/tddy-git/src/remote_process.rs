@@ -53,8 +53,8 @@ pub fn git_network_timeout() -> Duration {
 /// A `git` command for an operation that contacts a remote, in `repo_root`: closed stdin,
 /// `GIT_TERMINAL_PROMPT=0`, and a batch-mode `GIT_SSH_COMMAND` — built from `daemon.yaml`'s
 /// `git.ssh_command` when one is configured — whether or not `ssh_env` names a settled agent.
-#[must_use]
-pub fn remote_git_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Command {
+/// An error names `TDDY_GIT_BIN` when it points at no usable git.
+pub fn remote_git_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Result<Command, String> {
     crate::remote::git_remote_command(repo_root, ssh_env)
 }
 

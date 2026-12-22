@@ -161,10 +161,13 @@ impl WorkQueueRpcHandler {
 /// Derive `owner/repo` from a repo's `origin` remote URL, for GitHub API namespacing.
 /// Returns `None` when the remote can't be read or isn't a recognizable GitHub URL.
 pub(crate) fn owner_repo_from_repo_root(repo_root: &std::path::Path) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .current_dir(repo_root)
-        .args(["remote", "get-url", "origin"])
-        .output()
+    let out = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(repo_root)
+                .args(["remote", "get-url", "origin"])
+                .output()
+        })
         .ok()?;
     if !out.status.success() {
         return None;

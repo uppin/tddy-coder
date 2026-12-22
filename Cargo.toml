@@ -62,6 +62,7 @@ members = [
     "packages/tddy-room-testkit",
     "packages/tddy-connectrpc",
     "packages/tddy-git",
+    "packages/tddy-git-exec",
     "packages/tddy-git-clone",
     "packages/tddy-github",
     "packages/tddy-github-inbox",

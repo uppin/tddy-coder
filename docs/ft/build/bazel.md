@@ -20,6 +20,8 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - A test that spawns a child process runs too, inside Bazel's sandbox.
 - A new worktree starts warm: the toolchain and crate downloads and the compiled actions of every
   other worktree are reused (shared caches under `~/.cache`, the action cache capped at 10 GB).
+- One switch decides which git a build or test runs: `TDDY_GIT_BIN`, unset meaning `git` on `PATH`; a bad value is an
+  error, never a fall back. It is how later nodes run tests against a stub git.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

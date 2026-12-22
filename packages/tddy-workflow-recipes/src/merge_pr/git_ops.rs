@@ -1,7 +1,6 @@
 //! Git operations for **merge-pr** (fetch `origin`, merge default branch into feature, push).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::review::resolve_git_repo_root;
 
@@ -23,7 +22,8 @@ pub struct MergePrSyncReport {
 }
 
 fn run_git(repo: &Path, args: &[&str]) -> Result<std::process::Output, String> {
-    Command::new("git")
+    tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .current_dir(repo)
         .args(args)
         .output()
@@ -104,7 +104,8 @@ pub fn sync_feature_with_origin_main(
 
 /// Fail closed when the index still has unmerged paths.
 pub fn ensure_no_unmerged_paths(repo_root: &Path) -> Result<(), String> {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .current_dir(repo_root)
         .args(["ls-files", "-u"])
         .output()

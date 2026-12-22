@@ -205,7 +205,7 @@ fn run_into(
     // Refused here, before any fork, when this process cannot become `os_user`.
     let change = plan_privilege_change(target)?;
 
-    let mut command = std::process::Command::new("git");
+    let mut command = tddy_git_exec::git_command()?;
     command
         .args(["clone", "--progress"])
         .arg(git_url)

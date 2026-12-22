@@ -397,7 +397,8 @@ pub(crate) async fn record_remote_owner_from(
 /// directory) gets its hooks with nothing to exclude them from — the session's hooks directory
 /// likewise (`session_hooks_worktree`). Refused when git cannot be run.
 pub(crate) fn inside_a_git_checkout(worktree: &Path) -> Result<bool, Status> {
-    std::process::Command::new("git")
+    tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("-C")
         .arg(worktree)
         .args(["rev-parse", "--git-common-dir"])

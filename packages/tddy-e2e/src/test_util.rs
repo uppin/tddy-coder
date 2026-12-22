@@ -18,7 +18,8 @@ pub fn temp_dir_with_git_repo(label: &str) -> PathBuf {
     std::fs::create_dir_all(&output_dir).expect("create repo dir");
 
     let run = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(args)
             .current_dir(&output_dir)
             .output()

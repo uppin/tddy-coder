@@ -4,7 +4,6 @@
 //! credential prompt, so a push that needs one fails instead of waiting for it.
 
 use std::path::Path;
-use std::process::Command;
 
 use super::{GitOp, GitOpError, GitOpOutcome, PushIdentity, ResetMode};
 
@@ -77,7 +76,8 @@ impl Git<'_> {
     }
 
     fn run_inner(&self, args: &[&str], credential: bool) -> Result<String, GitOpError> {
-        let mut command = Command::new("git");
+        let mut command = tddy_git_exec::git_command()
+            .map_err(|e| GitOpError::Git(format!("git {}: {e}", args.join(" "))))?;
         if credential {
             if let Some(token) = self.account_token {
                 command

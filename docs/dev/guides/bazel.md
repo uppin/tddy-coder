@@ -151,6 +151,19 @@ file with `include_str!` lists those files in `build_script_srcs` (`tddy-service
 supplement file). A test that reads a config at the repository root takes it as `//:<file>`, which the root
 `BUILD.bazel` exports.
 
+## Which git runs
+
+Every crate that spawns git builds its command with `tddy_git_exec::git_command()` (or `tokio_git_command()` with the
+crate's `tokio` feature), never `Command::new("git")`; `tddy-git-exec`'s guard test fails on any `packages/*/src` file
+that does. With `TDDY_GIT_BIN` unset the program is plain `git` on `PATH`, as before. Set, it must name an executable
+file (a relative path resolves once against the directory the process started in, because Bazel passes
+runfiles-relative paths and a test may change directory later), or the call fails with an error naming the variable:
+there is no fall back to `git` on `PATH`. The variable is re-read on every call, so a test can set it for its own
+duration. This is the one switch the stub-git nodes of `#bazel-rust-2` use to run tests against `tddy-git-stub`.
+A crate that gains a git spawn gains `tddy-git-exec` in `Cargo.toml` and, when it is on Bazel, in `deps` (`dev_deps` for
+a test-only use). Where a site's function cannot return the error, a bad `TDDY_GIT_BIN` is reported the way that site
+already reports a git that cannot be run.
+
 ## What is not on Bazel
 
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a

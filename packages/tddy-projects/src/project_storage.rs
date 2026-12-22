@@ -505,7 +505,8 @@ mod project_integration_base_acceptance_tests {
     #[test]
     fn legacy_project_without_base_ref_resolves_live_from_repository() {
         fn git(cwd: &Path, args: &[&str]) {
-            let st = std::process::Command::new("git")
+            let st = tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .current_dir(cwd)
                 .args(args)
                 .status()
@@ -549,7 +550,8 @@ mod project_integration_base_acceptance_tests {
     #[test]
     fn effective_remote_name_prefers_the_main_worktree_upstream() {
         fn git(cwd: &Path, args: &[&str]) {
-            let st = std::process::Command::new("git")
+            let st = tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .current_dir(cwd)
                 .args(args)
                 .status()
@@ -600,7 +602,8 @@ mod project_integration_base_acceptance_tests {
     #[test]
     fn effective_remote_name_falls_back_to_project_config_when_no_upstream() {
         fn git(cwd: &Path, args: &[&str]) {
-            let st = std::process::Command::new("git")
+            let st = tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .current_dir(cwd)
                 .args(args)
                 .status()
@@ -647,7 +650,8 @@ mod project_integration_base_acceptance_tests {
     #[test]
     fn effective_remote_name_falls_back_to_origin_when_neither_signal_present() {
         fn git(cwd: &Path, args: &[&str]) {
-            let st = std::process::Command::new("git")
+            let st = tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .current_dir(cwd)
                 .args(args)
                 .status()

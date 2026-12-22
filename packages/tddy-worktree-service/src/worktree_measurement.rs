@@ -7,7 +7,7 @@
 
 use std::ffi::OsStr;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use log::warn;
@@ -134,7 +134,7 @@ pub fn git_output(
             "no time left for git {args:?} in {worktree_root:?}; the measurement is incomplete"
         ));
     }
-    let mut command = Command::new("git");
+    let mut command = tddy_git_exec::git_command().map_err(|e| e.to_string())?;
     for (name, value) in envs {
         command.env(name, value);
     }
@@ -212,7 +212,8 @@ mod tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        let output = Command::new("git")
+        let output = tddy_git_exec::git_command()
+            .expect("TDDY_GIT_BIN names a usable git")
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

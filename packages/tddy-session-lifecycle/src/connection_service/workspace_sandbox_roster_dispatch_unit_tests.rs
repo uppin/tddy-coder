@@ -71,7 +71,8 @@ impl WorkspaceSandboxProvisioner for RecordingProvisioner {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")

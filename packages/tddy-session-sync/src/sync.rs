@@ -437,7 +437,11 @@ impl Syncer {
 /// `PATH` to find `tddy-remote-git-repo` at all, and a cleared environment is how a transport that
 /// works from a shell stops working from the same shell's child.
 async fn run_git(dest: &Path, invocation: &GitInvocation) -> Result<(), SyncError> {
-    let mut command = tokio::process::Command::new("git");
+    let mut command =
+        tddy_git_exec::tokio_git_command().map_err(|e| SyncError::GitUnavailable {
+            command: invocation.command_line(),
+            reason: e.to_string(),
+        })?;
     command.args(&invocation.args).current_dir(dest);
     for (key, value) in &invocation.env {
         command.env(key, value);

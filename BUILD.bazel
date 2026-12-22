@@ -36,6 +36,7 @@ _ON_BAZEL = [
     "tddy-fs",
     "tddy-git",
     "tddy-git-clone",
+    "tddy-git-exec",
     "tddy-graph",
     "tddy-limits",
     "tddy-log",

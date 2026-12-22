@@ -375,7 +375,8 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
         let git = |args: &[&str]| {
-            assert!(std::process::Command::new("git")
+            assert!(tddy_git_exec::git_command()
+                .expect("TDDY_GIT_BIN names a usable git")
                 .args(args)
                 .current_dir(&root)
                 .output()

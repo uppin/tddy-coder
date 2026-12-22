@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::process::Command;
 
 /// The local branch name behind a branch reference offered by a remote-branch picker.
 ///
@@ -167,10 +166,13 @@ pub fn first_free_suffixed_branch_name(repo_root: &Path, branch: &str) -> String
 
 /// Every local branch name in `repo_root`, or an empty set when its refs cannot be listed.
 fn local_branch_names(repo_root: &Path) -> HashSet<String> {
-    let Ok(out) = Command::new("git")
-        .args(["for-each-ref", "--format=%(refname)", "refs/heads"])
-        .current_dir(repo_root)
-        .output()
+    let Ok(out) = tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.args(["for-each-ref", "--format=%(refname)", "refs/heads"])
+                .current_dir(repo_root)
+                .output()
+        })
     else {
         return HashSet::new();
     };

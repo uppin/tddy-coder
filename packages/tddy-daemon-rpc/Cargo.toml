@@ -86,6 +86,7 @@ tokio-stream = "0.1"
 # `Channel`, the port's product; the version the daemon and the index daemon dial with.
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4"] }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 # The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5).

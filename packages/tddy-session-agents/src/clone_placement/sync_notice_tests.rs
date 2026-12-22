@@ -10,7 +10,6 @@
 #![cfg(test)]
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -66,7 +65,8 @@ impl SubagentSession for RecordingAgent {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("-C")
         .arg(dir)
         .args(args)

@@ -4,7 +4,6 @@
 //! `tddy-worktree-service` functions the Worktrees screen's RPCs call.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use async_trait::async_trait;
 use tddy_core::orchestration_mark::OrchestrationMark;
@@ -211,10 +210,13 @@ impl DaemonProjectHome {
 
 /// Whether `path` holds uncommitted changes (tracked or untracked), as `git status` reports them.
 fn worktree_is_dirty(path: &Path) -> bool {
-    Command::new("git")
-        .current_dir(path)
-        .args(["status", "--porcelain"])
-        .output()
+    tddy_git_exec::git_command()
+        .map_err(std::io::Error::from)
+        .and_then(|mut git| {
+            git.current_dir(path)
+                .args(["status", "--porcelain"])
+                .output()
+        })
         .map(|out| out.status.success() && !out.stdout.is_empty())
         .unwrap_or(false)
 }

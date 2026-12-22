@@ -25,7 +25,6 @@
 //! would render "could not tell" as "clean" (PRD D27).
 
 use std::path::Path;
-use std::process::Command;
 
 use crate::worktree::{detect_default_remote_name, local_branch_name_for_remote};
 
@@ -293,7 +292,8 @@ fn rev_parse_commit(repo_root: &Path, full_ref: &str) -> Option<String> {
 }
 
 fn git(repo_root: &Path, args: &[&str]) -> Result<std::process::Output, String> {
-    Command::new("git")
+    tddy_git_exec::git_command()
+        .map_err(|e| e.to_string())?
         .current_dir(repo_root)
         .args(args)
         .output()

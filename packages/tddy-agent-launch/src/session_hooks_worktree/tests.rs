@@ -23,7 +23,8 @@ fn the_claude_spec() -> CodingAgentSpec {
 /// A git checkout, standing for the project-home worktree.
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temporary worktree");
-    let status = std::process::Command::new("git")
+    let status = tddy_git_exec::git_command()
+        .expect("TDDY_GIT_BIN names a usable git")
         .arg("-C")
         .arg(dir.path())
         .args(["init", "--quiet"])

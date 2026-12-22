@@ -39,12 +39,12 @@ pub(super) fn git_ignored<'a>(
 
 fn ask_git_check_ignore(root: &Path, asked: &BTreeSet<String>) -> anyhow::Result<BTreeSet<String>> {
     use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
 
     // Answered by `root`'s own repository and nothing else: an inherited `GIT_DIR` or
     // `GIT_WORK_TREE` would point the query at another one, and without a ceiling a `root` that is not
     // itself a repository would be answered by whatever repository encloses it instead of failing.
-    let mut command = Command::new("git");
+    let mut command = tddy_git_exec::git_command()?;
     for variable in [
         "GIT_DIR",
         "GIT_WORK_TREE",

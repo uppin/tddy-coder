@@ -129,6 +129,7 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-actions = { path = "../tddy-actions" }
 # `test_util` (a public module) and the suites' `ToolHost` fixture; it carries no sandbox crates.
 tddy-test-hosts = { path = "../tddy-test-hosts" }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
