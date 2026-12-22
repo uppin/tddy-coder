@@ -60,7 +60,8 @@ fn production(text: &str) -> String {
 /// reached back into `tddy-core` would have moved the lines without moving the coupling. The
 /// workspace edges it carries are `tddy-remote-shell` (#remote-shell 1/7) and `tddy-fs`
 /// (#fs-port): the ports its remote worktree setup and its disk I/O run through, each dependent
-/// on no workspace crate, so neither edge couples it to a session model or closes a cycle.
+/// on no workspace crate, so neither edge couples it to a session model or closes a cycle. `tddy-git-exec`
+/// (#bazel-rust-2 git-seam) is the third leaf: the one place a `git` process is started, with no workspace dependency.
 #[test]
 fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
     // Given the new crate's manifest
@@ -77,7 +78,11 @@ fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
         .lines()
         .map(str::trim)
         .filter(|line| line.starts_with("tddy-"))
-        .filter(|line| !line.starts_with("tddy-remote-shell") && !line.starts_with("tddy-fs"))
+        .filter(|line| {
+            !line.starts_with("tddy-remote-shell")
+                && !line.starts_with("tddy-fs")
+                && !line.starts_with("tddy-git-exec")
+        })
         .collect();
     assert!(
         workspace_deps.is_empty(),
