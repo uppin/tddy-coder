@@ -68,6 +68,23 @@ selected daemon's, and `useSessionsDrawerOwningHost` the owning host's (`activeT
 `SessionMainPane` passes it on to `CreateSessionPane`, and the project stack view passes it to its
 `CreateSessionDialog`.
 
+## Handed-off starts (the modal)
+
+`handedOffStarts.tsx` holds the starts the new-session modal hands off. `useNewSessionModalStart`
+streams through `useHandOffStart` with `client.streamStartSession`: the hand-off reads until
+`started`, resolves with the `HandedOff` (`taskId`, `daemonInstanceId`, `request`, `label`,
+`projectId`, `outcome: running`) and calls `onStarted`; a refusal before `started` rejects, so
+the modal keeps showing it, and a stream that ends before `started` rejects naming that. The
+provider — not the component that handed the start off, which may unmount — drains the stream to
+its end and settles the outcome: `succeeded{sessionId}` (running `onSucceeded`, whose failure
+never changes the outcome), `branchConflict{conflict}` from a result carrying one,
+`missingTmux{reason}` from `isMissingTmuxRefusal` (`lib/startRefusals.ts`), or `failed{reason}`.
+`useHandedOffStart(host, taskId)` reads one start; `useRetryHandedOffStart` re-sends its request
+with an override through the stored `startStream`, `onStarted` and `onSucceeded`, as a new start.
+The modal's screen adds the optimistic row and opens the start's Progress tab on `onStarted`;
+that tab's failure actions (`HandedOffStartActions` in `tddy-session-web`) render the
+branch-conflict choices and the missing-tmux retry from the settled outcome.
+
 ## Keep-alive events
 
 The stream can also carry `keepAlive` events while the host provisions the project. `startProgressAfter`

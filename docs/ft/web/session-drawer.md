@@ -260,6 +260,10 @@ always done. Sending (Enter or **Start**) starts the session and selects it as a
 is; a refusal is shown under the box with the daemon's reason and every value is kept. A **More
 options** link (Coding) opens the [New-session form](create-session-package.md#the-new-session-form)
 pre-filled with the modal's values; attachments are not carried over, and the link says so.
+Sending streams the start: the modal closes once the start has its task, its row appears in the
+list and its Progress tab opens; a refusal before the task keeps the modal open with the reason.
+The tab offers the branch-conflict choices and the missing-tmux retry for a start this browser
+handed off — see [Create-session package § New session modal](create-session-package.md#new-session-modal).
 
 Implementation: `groupSessionsByProject` (`packages/tddy-session-web/src/utils/sessionProjectGroups.ts`),
 `SessionProjectGroup`, `SessionProjectGroupHeader` and `projectGroupCollapse.ts`
