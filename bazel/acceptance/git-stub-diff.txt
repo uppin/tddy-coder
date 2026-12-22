@@ -1,0 +1,12 @@
+# feat(git-stub): diffs, patches, ignore rules and history queries in the stub git (#bazel-rust-2 13/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-diff.txt
+test  //packages/tddy-git-stub:test-diffs_conformance
+test  //packages/tddy-session-worktree:test-branch_base_sync_acceptance
+test  //packages/tddy-session-worktree:test-unified_chain_base_resolution
+test  //packages/tddy-subagent-worktree:test-caller_sync_acceptance
+test  //packages/tddy-subagent-worktree:test-conversation_worktree_acceptance
+test  //packages/tddy-subagent-worktree:test-diff_acceptance
+test  //packages/tddy-subagent-worktree:test-range_pull_acceptance
+test  //packages/tddy-subagent-worktree:test-subagent_lineage_acceptance
+test  //packages/tddy-sandbox:test-context_manifest_acceptance
+excluded packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md

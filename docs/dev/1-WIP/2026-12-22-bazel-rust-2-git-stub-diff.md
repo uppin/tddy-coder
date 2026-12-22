@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — diff output formats, a 3-way patch apply and gitignore matching are the hardest parts of the contract
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/git-stub-diff` · **Title**: `feat(git-stub): diffs, patches, ignore rules and history queries in the stub git (#bazel-rust-2 13/19)`
+**PR**: [#1323](https://github.com/uppin/tddy-coder/pull/1323) · **Branch**: `feature/bazel-rust-2/git-stub-diff` · **Title**: `feat(git-stub): diffs, patches, ignore rules and history queries in the stub git (#bazel-rust-2 13/19)`
 
 ## Initial Discovery
 
@@ -70,7 +70,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n11` git-stub-remotes (`feature/bazel-rust-2/git-stub-remotes`) | local-path remotes in `tddy-git-stub` (`remote`, `push`, `fetch`, `clone`, `ls-remote`) | the stub's commands up to that capability, and the `git_stub` macro option | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n11 (#1321)` git-stub-remotes (`feature/bazel-rust-2/git-stub-remotes`) | local-path remotes in `tddy-git-stub` (`remote`, `push`, `fetch`, `clone`, `ls-remote`) | the stub's commands up to that capability, and the `git_stub` macro option | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -83,8 +83,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 4 of 7
-**Greenable independently:** once n11 is green: its tests use its mechanism
-**Concurrent with:** n12
+**Greenable independently:** once n11 (#1321) is green: its tests use its mechanism
+**Concurrent with:** n12 (#1313)
 **Blocks:** n15, n16 (n16 is the last stub node; n15 re-enables the restructuring tests)
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -166,13 +166,15 @@ The predicted files are listed in the discovery companion, Exploration 10 ("File
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-diff.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** cargo — `./dev cargo test -p tddy-git-stub --test diffs_conformance`: FAILS with `not yet implemented: git Init` (#1320's local handlers), then this node's `todo!()` diff handlers; its golden is recorded from real git. Bazel — `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-diff.txt` exits 3: `tddy-git-stub:test-diffs_conformance` FAILS; the eight re-enabled tests PASS on the host git; `branch_worktree_intent_acceptance` went back excluded (it fails to compile: `couldn't read …/tddy-service/proto/tddy/v1/remote.proto`). `cargo clippy -p tddy-git-stub --all-targets -D warnings` is clean.
+
 `bazel/acceptance/git-stub-diff.txt`:
 
 ```
 # feat(git-stub): diffs, patches, ignore rules and history queries in the stub git (#bazel-rust-2 13/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-diff.txt
+test  //packages/tddy-git-stub:test-diffs_conformance
 test  //packages/tddy-session-worktree:test-branch_base_sync_acceptance
-test  //packages/tddy-session-worktree:test-branch_worktree_intent_acceptance
 test  //packages/tddy-session-worktree:test-unified_chain_base_resolution
 test  //packages/tddy-subagent-worktree:test-caller_sync_acceptance
 test  //packages/tddy-subagent-worktree:test-conversation_worktree_acceptance
@@ -180,11 +182,21 @@ test  //packages/tddy-subagent-worktree:test-diff_acceptance
 test  //packages/tddy-subagent-worktree:test-range_pull_acceptance
 test  //packages/tddy-subagent-worktree:test-subagent_lineage_acceptance
 test  //packages/tddy-sandbox:test-context_manifest_acceptance
+excluded packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
 ```
+
+Cargo (the node's own acceptance): `./test -p tddy-git-stub` — `tests/diffs_conformance.rs` replays `tests/scenarios/diffs.txt` (`diff`, `--name-only`, `--stat`, `merge-base`, `rev-list --count`, `check-ignore`, `diff --binary --output`, `apply --check`, `apply`) against `tests/golden/diffs.out`, recorded from real git.
 
 ### Excluded tests
 
-Nothing new is excluded; a re-enabled test that fails for a cause this node does not own goes back with that cause.
+| Test | Why it is left out | TODO |
+|---|---|---|
+| `packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs` | reads sibling packages: `include_str!` of `tddy-service/proto/tddy/v1/remote.proto` fails to compile without the sibling sources of #bazel-rust-2 1/19 (sibling-sources, #1306), in the other stack — found in pass 2; its git use is this node's, so the row stays open for the proto alone | `docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md` |
+
+### Links revised in pass 2
+
+- **Eight re-enabled tests pass under Bazel already — on the host git** (their crates spawn git directly until #1318, git-seam, is green), so the stub's own conformance test joins the list to carry this node's red. No edge moves.
+- **One test goes back excluded** for a cause in the other stack (above). No edge is added: it would need #1306 in this stack; the TODO names it instead.
 
 ## Decisions & trade-offs
 
@@ -221,10 +233,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
