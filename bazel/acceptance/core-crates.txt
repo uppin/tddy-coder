@@ -1,0 +1,35 @@
+# build(bazel): build tddy-core, presenter, tui, ssh-key and sandbox-recipes with Bazel (#bazel-rust 11/11)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/core-crates.txt
+# build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
+build //packages/tddy-presenter:tddy-presenter
+test //packages/tddy-presenter:tddy-presenter-unit
+test //packages/tddy-presenter:test-fs_port
+test //packages/tddy-presenter:test-post_workflow_pr_elicitation_acceptance
+test //packages/tddy-presenter:test-presenter_split_shape
+build //packages/tddy-core:tddy-core
+test //packages/tddy-core:tddy-core-unit
+test //packages/tddy-core:test-core_facade_paths
+build //packages/tddy-sandbox-recipes:tddy-sandbox-recipes
+test //packages/tddy-sandbox-recipes:tddy-sandbox-recipes-unit
+test //packages/tddy-sandbox-recipes:test-fs_port
+test //packages/tddy-sandbox-recipes:test-lower_jail_sections_unit
+test //packages/tddy-sandbox-recipes:test-lower_network_unit
+test //packages/tddy-sandbox-recipes:test-lower_mirror_over_a_seeded_home_unit
+test //packages/tddy-sandbox-recipes:test-persistent_home_unit
+test //packages/tddy-sandbox-recipes:test-route_files
+test //packages/tddy-sandbox-recipes:test-route_secrets
+test //packages/tddy-sandbox-recipes:test-tool_grants_unit
+build //packages/tddy-ssh-key:tddy-ssh-key
+test //packages/tddy-ssh-key:tddy-ssh-key-unit
+test //packages/tddy-ssh-key:test-settle_key
+build //packages/tddy-tui:tddy-tui
+test //packages/tddy-tui:tddy-tui-unit
+test //packages/tddy-tui:test-chain_phase2_acceptance
+test //packages/tddy-tui:test-chain_phase2_unit
+test //packages/tddy-tui:test-error_recovery_apply_event
+test //packages/tddy-tui:test-fs_port
+test //packages/tddy-tui:test-virtual_tui_ctrl_c_kills_child
+test //packages/tddy-tui:test-worktree_status_bar_sync_apply_event
+excluded packages/tddy-core/tests/core_facade_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md
+excluded packages/tddy-core/tests/core_foundations_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md
+excluded packages/tddy-core/tests/session_store_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md
