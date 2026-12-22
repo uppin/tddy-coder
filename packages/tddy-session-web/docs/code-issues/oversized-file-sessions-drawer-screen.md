@@ -19,6 +19,7 @@ retry notice grew it 9 lines, the manual-refresh prop wiring 2 more, the click-t
 | 2026-12-20 | 593 → 601 | start-rows wiring (#1277): `starts`/`removeStart` from the session-list hook, the dismiss hook, three props — +8 lines; unchanged, split still deferred: later stack nodes (#1280, #1281) also touch this file, so it is recorded for the post-stack sweep |
 | 2026-12-21 | 600 → 620 | progress-tab wiring (#1279), re-measured at its [W] gate (the base tip carries 600 by `awk END{NR}`): `handleOpenStart`/`handleStartReady`/`handleStartDismissed`, the start route's navigation, two detail-pane props — +20 lines; unchanged, split still deferred: later stack nodes (#1283, #1280, #1281) also touch this file, so it is recorded for the post-stack sweep |
 | 2026-12-22 | 620 → 643 | modal-handoff wiring (#1291), re-measured at its [W] gate: `HandedOffStartsProvider`, `handleHandedOff`/`handleNotice`, three detail-pane props — +23 lines; split still deferred: the dependent node (#1281) also touches this file, so it is recorded for the post-stack sweep |
+| 2026-12-22 | 643 → 644 | pane-handoff wiring (#1281) wrap re-measure: +1 line passing the hand-off handler down; split still deferred to the post-stack sweep |
 
 ## What the tool found
 

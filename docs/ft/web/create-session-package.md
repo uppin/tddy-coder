@@ -8,7 +8,7 @@ Start-session dialog, project-home setup
 ## Overview
 
 The create-session experience is one package: the form, its fields and sections, the request it
-sends, attachment staging and the start progress list. It reaches daemons only through
+sends, attachment staging and the hand-off of a streamed start to its Progress tab. It reaches daemons only through
 `tddy-client-web` and renders with `tddy-ui-web`; it does not depend on the web app or on LiveKit.
 The web app mounts it and supplies the one thing it cannot own: the Hosts screen's passphrase dialog,
 shown while a start clones over SSH.
@@ -47,6 +47,19 @@ shown while a start clones over SSH.
   the target, the key and the fixes) reads as it was written.
 - The form accepts `initialValues`: what NewSessionModal's **More options** hands over
   (`SessionMainPaneCreateInitialValues`). Opened any other way, the form is unchanged.
+
+## The create pane and the PR-stack dialog
+
+The drawer's create pane (`CreateSessionPane`, at `/sessions/new`) and the PR-stack **Start
+session** dialog (`CreateSessionDialog`, hosting the same pane) stream their start through the
+hand-off store: on `started` the pane leaves for the start's Progress tab and the dialog closes,
+the start's row appears in the list, and the store keeps reading the stream. The pane shows no
+step list or start Cancel and raises no branch-conflict or missing-tmux prompt after `started`;
+the tab offers the cancel, the three branch-conflict choices and **Start without tmux**. A
+refusal before the task keeps the form open with the reason. The dialog's `onCreated(sessionId)`
+runs once the handed-off start succeeds, so a PR-stack start binds its work item to the session
+once it exists. Per-attachment materialising progress after `started` is shown in the tab for
+the handing browser.
 
 ## New session modal
 

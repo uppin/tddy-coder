@@ -14,6 +14,7 @@ wiring, a hand-split (TypeScript) job of its own
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-11 | 510 → 512 | first detection, at the gate; #1189's pending-state prop grew it by 2 lines |
+| 2026-12-22 | 512 → 515 | #1281 (`#start-tab` 8/8) wrap re-measure: the `onStartHandedOff` pass-through only (+3). Stack-shared file; split stays deferred to the post-stack sweep |
 
 ## What the tool found
 
