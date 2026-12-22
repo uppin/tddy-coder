@@ -196,10 +196,16 @@ mod tests {
         // When
         let (_, bytes) = render_cursor_mcp_json(&server, &path);
 
-        // Then
+        // Then — compared as JSON values: the order of an object's keys depends on whether `serde_json`
+        // keeps insertion order, which another crate in the workspace turns on
+        let rendered: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(
-            String::from_utf8(bytes).unwrap(),
-            r#"{"mcpServers":{"tddy-tools":{"args":["--mcp"],"command":"/opt/tddy/bin/tddy-tools"}}}"#
+            rendered,
+            serde_json::json!({
+                "mcpServers": {
+                    "tddy-tools": { "command": "/opt/tddy/bin/tddy-tools", "args": ["--mcp"] }
+                }
+            })
         );
     }
 
