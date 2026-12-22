@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — a 3-way content merge with git's conflict markers, rebase's stop-and-resume states and the stash stack; then removing the marker and turning the guard strict
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/git-stub-merge` · **Title**: `feat(git-stub): merges, rebases and stashes in the stub git; no test runs real git (#bazel-rust-2 16/19)`
+**PR**: [#1325](https://github.com/uppin/tddy-coder/pull/1325) · **Branch**: `feature/bazel-rust-2/git-stub-merge` · **Title**: `feat(git-stub): merges, rebases and stashes in the stub git; no test runs real git (#bazel-rust-2 16/19)`
 
 ## Initial Discovery
 
@@ -66,8 +66,8 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n13` git-stub-diff (`feature/bazel-rust-2/git-stub-diff`) | `diff`, `apply --3way`, `merge-base`, `rev-list` in the stub | the merge and rebase handlers reuse its tree diff and 3-way apply | change its output formats or its conformance fixtures — ask its owner |
-| `n8` git-stub-local (`feature/bazel-rust-2/git-stub-local`) | `tddy-testing-commons::git_stub`, the marker, the guard, the `./test`/CI/Bazel switch | deletes the marker and tightens the guard it wrote | change how the stub is located or exported |
+| `n13 (#1323)` git-stub-diff (`feature/bazel-rust-2/git-stub-diff`) | `diff`, `apply --3way`, `merge-base`, `rev-list` in the stub | the merge and rebase handlers reuse its tree diff and 3-way apply | change its output formats or its conformance fixtures — ask its owner |
+| `n8 (#1320)` git-stub-local (`feature/bazel-rust-2/git-stub-local`) | `tddy-testing-commons::git_stub`, the marker, the guard, the `./test`/CI/Bazel switch | deletes the marker and tightens the guard it wrote | change how the stub is located or exported |
 
 ## Draft PR contract
 
@@ -81,8 +81,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 5 of 7
-**Greenable independently:** once n13 is green: its merge is built on n13's diff and apply
-**Concurrent with:** n14, n15
+**Greenable independently:** once n13 (#1323) is green: its merge is built on n13 (#1323)'s diff and apply
+**Concurrent with:** n14 (#1314), n15 (#1324)
 **Blocks:** none — it is the git stack's top
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -158,6 +158,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `./test -p tddy-git-stub -p tddy-testing-commons`, `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-merge.txt` (exit 0), `scripts/bazel-acceptance.sh --all`, and the PR's CI run green.
 
+**Red (pass 2, 2026-12-22):** cargo — `./dev cargo test -p tddy-git-stub --test merge_conformance`: FAILS with `not yet implemented: git Init` (#1320's local handlers), then this node's `todo!()` merge/rebase/stash handlers; its golden (conflict markers included) is recorded from real git. `./dev cargo test -p tddy-testing-commons --test host_git_marker_guard`: the strict guard `no_test_runs_the_host_git_and_no_marker_remains` FAILS listing **253 files** that still spawn git directly or carry a marker. Bazel — `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-merge.txt` exits 3: `test-merge_conformance` and `tddy-testing-commons:test-git_stub` (#1320's `todo!()` helper) FAIL. `cargo clippy -p tddy-git-stub -p tddy-testing-commons --all-targets -D warnings` is clean.
+
 `bazel/acceptance/git-stub-merge.txt`:
 
 ```
@@ -170,6 +172,8 @@ test  //packages/tddy-testing-commons:test-git_stub
 ### Excluded tests
 
 Nothing is excluded, and nothing can be marked: the marker no longer exists.
+
+Cargo (the node's own acceptance): `./test -p tddy-git-stub -p tddy-testing-commons` — `tests/merge_conformance.rs` replays `tests/scenarios/merges.txt` (a clean `merge --no-edit`, a conflicting merge with `diff`'s combined markers and stage `:1:`, `merge --abort`, a `rebase` that stops and `rebase --abort`, `stash push`/`list`/`pop`) against `tests/golden/merges.out`, recorded from real git; `host_git_marker_guard.rs` gains `no_test_runs_the_host_git_and_no_marker_remains`, the strict guard over every `tests/` and every `src/` outside `tddy-git-exec`. The guard file stays `excluded` under Bazel until the sibling sources of #1306 are in this stack's tree (#1320's TODO).
 
 ## Decisions & trade-offs
 
@@ -206,10 +210,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

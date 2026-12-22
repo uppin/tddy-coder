@@ -80,32 +80,41 @@ fn every_test_that_spawns_git_directly_names_the_node_that_moves_it() {
     );
 }
 
-/// A marker names the node that will remove it. `git-stub-local` is the node that adds the markers,
-/// so a marker naming it would promise nothing once that node has landed and leave the test on the
-/// host git with no owner: a local gap is fixed in the stub, in the node that finds it.
-#[test]
-fn no_marker_names_the_node_that_owns_the_marker_mechanism() {
-    // Given
-    let root = workspace_root();
-    let mut sources = Vec::new();
+/// Every `packages/*/src/**/*.rs` outside `tddy-git-exec`, the one resolution point.
+fn production_sources(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
     for package in fs::read_dir(root.join("packages")).unwrap() {
         let package = package.unwrap().path();
-        rust_files_under(&package.join("src"), &mut sources);
-        rust_files_under(&package.join("tests"), &mut sources);
+        if package.ends_with("tddy-git-exec") {
+            continue;
+        }
+        rust_files_under(&package.join("src"), &mut found);
     }
-    let own_nodes_marker = format!("{MARKER}\"git-stub-local\")");
+    found
+}
+
+#[test]
+fn no_test_runs_the_host_git_and_no_marker_remains() {
+    // Given
+    let root = workspace_root();
+    let this_guard = root.join("packages/tddy-testing-commons/tests/host_git_marker_guard.rs");
+    let the_helper = root.join("packages/tddy-testing-commons/src/git_stub.rs");
     // When
-    let offenders: Vec<String> = sources
+    let offenders: Vec<String> = test_sources(&root)
         .into_iter()
-        .filter(|p| !p.ends_with("tddy-testing-commons/tests/host_git_marker_guard.rs"))
-        .filter(|p| !p.to_string_lossy().contains("tddy-workspace-bins"))
-        .filter(|p| fs::read_to_string(p).unwrap().contains(&own_nodes_marker))
+        .chain(production_sources(&root))
+        .filter(|p| *p != this_guard && *p != the_helper)
+        .filter(|p| {
+            let text = fs::read_to_string(p).unwrap();
+            text.contains(DIRECT_SPAWN) || text.contains(MARKER)
+        })
         .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
         .collect();
     // Then
     assert!(
         offenders.is_empty(),
-        "{} sources carry {own_nodes_marker} — name the later node that owns the missing capability:\n{}",
+        "{} files still spawn git directly or carry a {MARKER}…) marker — after #bazel-rust-2 16/19 \
+         every test runs the stub and only tddy-git-exec names git:\n{}",
         offenders.len(),
         offenders.join("\n")
     );
