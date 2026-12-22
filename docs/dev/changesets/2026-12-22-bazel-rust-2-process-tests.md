@@ -20,7 +20,7 @@
 - **`tddy-sandbox-cgroups`:** three `#![cfg(target_os = "linux")]` files; on macOS they compile to zero tests, so re-enabling them proves only that they compile.
   Whether a Linux host needs `no-sandbox` is open and recorded in lesson 44.
 - **List:** `bazel/acceptance/process-tests.txt` (15 targets); fifteen `excluded` lines left `agent-backend.txt`, `process-libs.txt`, `runtime-libs.txt`;
-  `--all` passes (13 lists). Five TODOs deleted (task, metrics, metrics-store, process-capture, sandbox-cgroups); `remote-shell` keeps only
-  `one_ssh_spawn_site` (sibling-sources), `agent-backend` loses two rows.
+  `--all` passes (15 lists). Six TODOs deleted (task, metrics, metrics-store, process-capture, sandbox-cgroups, remote-shell: `one_ssh_spawn_site` came back with
+  #1306); `agent-backend` loses two rows.
 - **Stressed:** all 15 targets 5x uncached; the flaky one 20x (the six stub-writing targets) and 30x (the two former failures).
 - **Rust:** test support and tests only; `cargo test -p tddy-testing-commons -p tddy-sandbox-fixtures -p tddy-agent-backend` pass apart from the three suites that need `tddy-acp-stub` built first. Skill lesson 44.
