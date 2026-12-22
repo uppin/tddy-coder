@@ -134,6 +134,9 @@ function aHostWithDocuments(recorder: StartRecorder): InMemoryRpcBackend {
       async *streamStartSession(req: StartSessionRequest) {
         recorder.requests.push(req);
         yield create(StartSessionEventSchema, {
+          event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: "workstation-1" } },
+        });
+        yield create(StartSessionEventSchema, {
           event: { case: "result", value: { sessionId: "host-doc-1" } },
         });
       },

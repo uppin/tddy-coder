@@ -94,6 +94,14 @@ Cypress.Commands.add("mountWithClients", (jsx: ReactElement, backend: InMemoryRp
 registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
+  prefixEvents: (request) => [
+    create(StartSessionEventSchema, {
+      event: {
+        case: "started",
+        value: { taskId: "start-task-1", daemonInstanceId: request.daemonInstanceId ?? "" },
+      },
+    }),
+  ],
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
 });
 

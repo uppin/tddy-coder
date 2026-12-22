@@ -52,9 +52,18 @@ Cypress.Commands.add("mountWithClients", (jsx: ReactElement, backend: InMemoryRp
 
 /** The form always starts a session over `StreamStartSession`, whose last event is the unary answer.
  *  Specs that stub only the unary `startSession` keep working: the stream runs that handler and emits
- *  its answer as the single `result` event. A spec that implements the stream itself wins. */
+ *  its answer as the single `result` event, preceded by the `started` event a real host names its
+ *  task with (`#start-tab` 8/8). A spec that implements the stream itself wins. */
 registerUnaryBackedStream({
   unary: SessionService.method.startSession,
   stream: SessionService.method.streamStartSession,
+  prefixEvents: (request) => [
+    create(StartSessionEventSchema, {
+      event: {
+        case: "started",
+        value: { taskId: "start-task-1", daemonInstanceId: request.daemonInstanceId ?? "" },
+      },
+    }),
+  ],
   toEvent: (result) => create(StartSessionEventSchema, { event: { case: "result", value: result } }),
 });

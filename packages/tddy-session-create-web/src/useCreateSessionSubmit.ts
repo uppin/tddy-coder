@@ -51,6 +51,8 @@ export function useCreateSessionSubmit({
   const { projectId, selectedAgentId, toolPath, model } = form;
   const isSubmitEnabled = (() => {
     if (submitting) return false;
+    // A handed-off start has left this form for its Progress tab; it cannot be started twice here.
+    if (handedOff) return false;
     // An attachment the daemon would refuse (duplicate or unsafe basename) fails the whole creation,
     // so it is refused in the form instead.
     if (attachmentProblem !== null) return false;

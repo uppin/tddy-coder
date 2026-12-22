@@ -70,6 +70,12 @@ export interface UnaryBackedStream<
   readonly stream: S;
   readonly toEvent: (answer: MessageShape<U["output"]>) => MessageShape<S["output"]>;
   /**
+   * Events the stream emits before its answer event, derived from the request — for a stream whose
+   * real host names something first (a start naming its task). They are yielded only once the unary
+   * stub has answered, so a stub that throws still fails the stream before any event. Default: none.
+   */
+  readonly prefixEvents?: (request: MessageShape<S["input"]>) => Array<MessageShape<S["output"]>>;
+  /**
    * Keep the stream open after its one event until the client cancels it — how a **watch** behaves
    * (a snapshot, then nothing until something changes), as opposed to an operation whose stream
    * ends with its answer. Default `false`.
@@ -271,6 +277,9 @@ export class InMemoryRpcBackend {
             recording.set(key, bucket);
             const ask = unaryImpl as (r: unknown, c: unknown) => unknown;
             const answer = await ask(unaryRequest, ctx);
+            for (const prefix of backed.prefixEvents?.(req as never) ?? []) {
+              yield prefix;
+            }
             yield backed.toEvent(answer as never);
             const relistMs = backed.relistMs;
             if (relistMs === undefined) {

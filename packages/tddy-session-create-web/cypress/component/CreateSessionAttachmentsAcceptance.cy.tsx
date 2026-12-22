@@ -25,7 +25,7 @@ import { SessionFilesService } from "tddy-client-web/gen/session_files_pb";
 import { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import type { DaemonHost } from "tddy-client-web";
 import { createSessionPage } from "../support/pages/createSessionPage";
-import { branchConflictDialogPage } from "../support/pages/branchConflictDialogPage";
+import { useHandedOffStart, useRetryHandedOffStart } from "../../src/handedOffStarts";
 import { dragOverWith, dropFilesOnto, aFile } from "../support/util/fileDrop";
 
 // ---------------------------------------------------------------------------
@@ -123,6 +123,9 @@ function anAttachmentBackend(recorder: StartRecorder = { requests: [] }): InMemo
   return anAttachmentBackendWithoutStart().implement(SessionService, {
     async *streamStartSession(req: StartSessionRequest) {
       recorder.requests.push(req);
+      yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: LOCAL_HOST } },
+      });
       for (const attachment of req.attachments) {
         yield create(StartSessionEventSchema, {
           event: {
@@ -158,6 +161,10 @@ function aBackendRefusingTheFirstStartAsABranchConflict(
     async *streamStartSession(req: StartSessionRequest) {
       recorder.requests.push(req);
       starts += 1;
+      yield create(StartSessionEventSchema, {
+        event: { case: "started", value: { taskId: "start-task-1", daemonInstanceId: LOCAL_HOST } },
+      });
+
       const conflict = {
         sessionId: "",
         branchConflict: {
@@ -173,6 +180,25 @@ function aBackendRefusingTheFirstStartAsABranchConflict(
   });
 }
 
+/**
+ * The Progress tab's rename retry, in miniature: once the store holds the start's branch
+ * conflict, re-send its request under `branchName` as a new handed-off start (`#start-tab` 8/8).
+ */
+function ARenameRetry({ branchName }: { branchName: string }) {
+  const held = useHandedOffStart(LOCAL_HOST, "start-task-1");
+  const retry = useRetryHandedOffStart();
+  if (held === null || held.outcome.kind !== "branchConflict") return null;
+  return (
+    <button
+      type="button"
+      data-testid="retry-as-free-branch"
+      onClick={() => void retry(held, { newBranchName: branchName })}
+    >
+      Use a different branch name
+    </button>
+  );
+}
+
 function mountCreatePane(backend: InMemoryRpcBackend, onCreated = cy.stub().as("onCreated")) {
   const client = createClient(SessionService, backend.transport());
   const projectClient = createClient(ProjectService, backend.transport());
@@ -184,6 +210,7 @@ function mountCreatePane(backend: InMemoryRpcBackend, onCreated = cy.stub().as("
   // (`ListAgents` has no routing field, so each host is asked for itself), and a host that cannot be
   // asked offers no agent for a session moved onto it.
   cy.mountWithClients(
+    <>
     <CreateSessionPane
         onHandedOff={cy.stub().as("onHandedOff")}
         client={client}
@@ -194,7 +221,9 @@ function mountCreatePane(backend: InMemoryRpcBackend, onCreated = cy.stub().as("
         sessionToken="fake-token"
         onCancel={cy.stub()}
         onCreated={onCreated}
-      />,
+      />
+    <ARenameRetry branchName={FREE_BRANCH} />
+    </>,
     backend, { clients: aClientsPortDouble(backend, { daemons: DAEMON_HOSTS }) },
   );
 }
@@ -352,10 +381,10 @@ it("reuses the staged bytes when a refused creation is retried, uploading nothin
   createSessionPage.typeNewBranchName(OWNED_BRANCH);
   createSessionPage.pickFiles([aFilePick("spec.md", "# spec body")]);
   createSessionPage.submit();
-  branchConflictDialogPage.dialog().should("be.visible");
 
-  // When the operator answers the prompt by naming a free branch, which re-runs the creation
-  branchConflictDialogPage.renameTo(FREE_BRANCH);
+  // When the operator answers in the start's Progress tab by naming a free branch, which re-sends
+  // the start as a new handed-off start
+  cy.get("[data-testid='retry-as-free-branch']").should("be.visible").click();
 
   // Then the second attempt creates the session by referencing the batch already on the host — a
   // re-upload would mean re-sending the whole file over the data channel for every retry
