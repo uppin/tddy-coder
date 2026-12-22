@@ -5,33 +5,30 @@
 
 ## Why it was deferred
 
-`tddy-supervisor` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
+`tddy-supervisor` builds under Bazel, but these tests do not run there yet. Each was run once before it was kept here (skill lesson 34); the sibling-reading and socket tests that passed run under Bazel. cargo still runs every one of
 them (`./test -p tddy-supervisor`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-supervisor/tests/relayed_io.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/spawn_pty.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_authorization.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_cgroups.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_lifecycle.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_names_no_coding_agent.rs` | needs a sandbox |
-| `packages/tddy-supervisor/tests/supervisor_relay.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_sandbox.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable; reads sibling packages |
-| `packages/tddy-supervisor/tests/supervisor_service_environment.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_session_lifetime.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_socket_handoff.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_streamed_spawn.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
-| `packages/tddy-supervisor/tests/supervisor_user_sockets.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
+| `packages/tddy-supervisor/tests/relayed_io.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/spawn_pty.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_authorization.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_cgroups.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_lifecycle.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_relay.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_sandbox.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_session_lifetime.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `packages/tddy-supervisor/tests/supervisor_streamed_spawn.rs` | runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR` (does not compile) |
+| `relay::tests::half_closing_stdin_delivers_eof_and_lets_child_finish_without_reporting_caller_gone` (in-crate, `unit_test_skips`) | fails the same way under cargo on this host (macOS: a half-closed socket reports the caller gone) |
 
 `bazel/acceptance/codegen.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests)
-- **runs a workspace binary** — `test_bins` from `#bazel-rust-2` 4/19 (test-bins): the binary as `data`, `CARGO_BIN_EXE_*` / `TDDY_WORKSPACE_BIN_DIR` pointing into the runfiles
-- **needs a sandbox** — the test builds its own sandbox (seatbelt / namespaces): run it with `no-sandbox` (the `test_tags` of `#bazel-rust-2` 5/19 (process-tests))
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
+- **runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR`** — nine tests compile
+  against two environment variables Bazel does not define. `#bazel-rust-2` 4/19 (test-bins) gives a test its binary as `data` and sets
+  `CARGO_BIN_EXE_*` from the runfiles; the same node (or `rustc_env`) defines `CARGO_TARGET_TMPDIR` as a path under `TEST_TMPDIR`. Then
+  run each: the ones that spawn processes or build a sandbox may need `no-sandbox` (`#bazel-rust-2` 5/19, process-tests).
+- **the half-close test** — a platform behaviour of the test on macOS, not of Bazel: fix the test or the relay so a half-closed
+  caller socket is not read as gone, in cargo first (`cargo test -p tddy-supervisor --lib half_closing`), then drop the skip.

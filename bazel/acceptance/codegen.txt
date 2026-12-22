@@ -5,28 +5,29 @@ build //packages/tddy-supervisor:bin-tddy-supervisor
 test  //packages/tddy-supervisor:tddy-supervisor-unit
 test  //packages/tddy-supervisor:test-fs_port
 test  //packages/tddy-supervisor:test-supervisor_call_deadline
+test  //packages/tddy-supervisor:test-supervisor_names_no_coding_agent
+test  //packages/tddy-supervisor:test-supervisor_service_environment
+test  //packages/tddy-supervisor:test-supervisor_socket_handoff
+test  //packages/tddy-supervisor:test-supervisor_user_sockets
 excluded packages/tddy-supervisor/tests/relayed_io.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/spawn_pty.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_authorization.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_cgroups.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_lifecycle.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_names_no_coding_agent.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_relay.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_sandbox.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_service_environment.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_session_lifetime.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_socket_handoff.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 excluded packages/tddy-supervisor/tests/supervisor_streamed_spawn.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_user_sockets.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
 build //packages/tddy-build:tddy-build
 test  //packages/tddy-build:tddy-build-unit
+test  //packages/tddy-build:test-build_acceptance
+test  //packages/tddy-build:test-build_tools_acceptance
+test  //packages/tddy-build:test-discovery_symlinks
+test  //packages/tddy-build:test-example_pipeline
 test  //packages/tddy-build:test-fs_port
 test  //packages/tddy-build:test-logging
 test  //packages/tddy-build:test-manifest_open_config
 test  //packages/tddy-build:test-plugin_registry
-excluded packages/tddy-build/tests/build_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build.md
-excluded packages/tddy-build/tests/build_tools_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build.md
-excluded packages/tddy-build/tests/example_pipeline.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build.md
 build //packages/tddy-service:tddy-service
 test  //packages/tddy-service:test-auth_passphrase_redaction
 test  //packages/tddy-service:test-awaiting_user_fold_acceptance

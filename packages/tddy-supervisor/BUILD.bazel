@@ -1,0 +1,39 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-supervisor",
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-rpc",
+        "//packages/tddy-stdio",
+        "//packages/tddy-users-file",
+    ],
+    bins = {"tddy-supervisor": "src/main.rs"},
+    # build.rs compiles proto/supervisor.proto with prost-build and tddy-codegen's service generator.
+    build_script = True,
+    build_deps = ["//packages/tddy-codegen"],
+    protoc = True,
+    # Reads the agent spec file names (`tddy-coding-agent-specs/specs`) and the supervisor configs at the root.
+    test_data = [
+        "//:dev.supervisor.yaml",
+        "//:supervisor.yaml.production",
+        "//packages/tddy-coding-agent-specs:specs",
+    ],
+    # Fails the same way under cargo on this host (macOS: a half-closed socket reports the caller gone).
+    unit_test_skips = [
+        "relay::tests::half_closing_stdin_delivers_eof_and_lets_child_finish_without_reporting_caller_gone",
+    ],
+    # They run the `tddy-supervisor` binary through `env!("CARGO_BIN_EXE_tddy-supervisor")` and write into
+    # `env!("CARGO_TARGET_TMPDIR")`, neither of which Bazel defines: they do not compile. cargo still runs them.
+    excluded_tests = [
+        "tests/relayed_io.rs",
+        "tests/spawn_pty.rs",
+        "tests/supervisor_authorization.rs",
+        "tests/supervisor_cgroups.rs",
+        "tests/supervisor_lifecycle.rs",
+        "tests/supervisor_relay.rs",
+        "tests/supervisor_sandbox.rs",
+        "tests/supervisor_session_lifetime.rs",
+        "tests/supervisor_streamed_spawn.rs",
+    ],
+)

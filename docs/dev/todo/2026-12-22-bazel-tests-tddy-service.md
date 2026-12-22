@@ -5,13 +5,12 @@
 
 ## Why it was deferred
 
-`tddy-service` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
+`tddy-service` builds under Bazel, but these tests do not run there yet. Each was run once before it was kept here (skill lesson 34). cargo still runs every one of
 them (`./test -p tddy-service`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-service/tests/unbundle_service_split.rs` | reads sibling packages |
+| `packages/tddy-service/tests/unbundle_service_split.rs` | reads the `proto/` of `tddy-terminal-rpc`, which no `-cargo-files` holds and whose crate is off Bazel |
 | `packages/tddy-service/src (unit tests)` | uses excluded crate tddy-workflow-recipes |
 
 `bazel/acceptance/codegen.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
@@ -19,5 +18,5 @@ checks that this file names it.
 
 ## What would close it
 
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
+- **reads the `proto/` of `tddy-terminal-rpc`** — its other sibling reads (`tddy-daemon/src`, `tddy-coder/src`, the sandbox runner) pass with `test_data = ["//:workspace-cargo-files"]`. `#bazel-rust-2` 9/19 (daemon-kernel) puts `tddy-terminal-rpc` on Bazel; it declares a `proto` filegroup (as `tddy-coding-agent-specs` does for `specs`) that goes into this crate's `test_data`.
 - **uses excluded crate X** — comes back by itself when X is on Bazel: the node that moves X re-enables it (skill lesson 38)
