@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 1 — one in-crate test, one crate, unit level
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/serde-order` · **Title**: `test(coding-agent-specs): compare the rendered cursor slot as JSON values, not key order (#bazel-rust-2 6/19)`
+**PR**: [#1309](https://github.com/uppin/tddy-coder/pull/1309) · **Branch**: `feature/bazel-rust-2/serde-order` · **Title**: `test(coding-agent-specs): compare the rendered cursor slot as JSON values, not key order (#bazel-rust-2 6/19)`
 
 ## Initial Discovery
 
@@ -71,7 +71,7 @@ The first push of this PR — commit 2, never this PR's deliverable:
 
 **Wave:** 1 of 7
 **Greenable independently:** yes — its tests need only `master` plus its own changes
-**Concurrent with:** n1, n2, n3, n4, n5
+**Concurrent with:** n1 (#1306), n2 (#1307), n3, n4, n5 (#1308)
 **Blocks:** none
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -142,6 +142,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/serde-order.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
 
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/serde-order.txt` exits 3: `tddy-coding-agent-specs-unit` runs 94 tests, 93 pass and `slots::cursor::tests::a_server_without_env_is_registered_without_an_env_block` FAILS at `src/slots/cursor.rs:200` — left `{"mcpServers":{"tddy-tools":{"command":…,"args":["--mcp"]}}}`, right `{… {"args":["--mcp"],"command":…}}}`: the same JSON with the keys in another order (`serde_json/preserve_order` unified on under Bazel, lesson 30).
+
 `bazel/acceptance/serde-order.txt`:
 
 ```
@@ -186,10 +188,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
