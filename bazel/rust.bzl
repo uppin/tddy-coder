@@ -32,6 +32,7 @@ def tddy_rust_crate(
         unit_tests = True,
         test_data = [],
         test_run_env = {},
+        test_tags = {},
         build_script = False,
         build_deps = [],
         build_script_srcs = [],
@@ -75,6 +76,9 @@ def tddy_rust_crate(
         test_run_env: environment variables the tests run with; values take `$(rlocationpath <label>)`
             for a label in `test_data` (a test that runs a tool, with `CARGO` naming the toolchain's
             cargo). Separate from `rustc_env`, which is compile-time.
+        test_tags: Bazel tags per integration test, keyed by its stem (`"conversation_id_adapter_unit": ["no-sandbox"]`).
+            `no-sandbox` runs that test outside the darwin sandbox, for a test the sandbox makes flaky or stops (lesson 31); each
+            use is named in the crate's BUILD.bazel with the reason.
         build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
             build-dependencies from `[build-dependencies]`, the package's files as data) and its
             `OUT_DIR` output feeds the library and every test, as under cargo.
@@ -201,6 +205,7 @@ def tddy_rust_crate(
             proc_macro_deps = normal_proc_macros + test_proc_macros,
             data = package_files + test_data,
             env = test_run_env,
+            tags = test_tags.get(stem, []),
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
