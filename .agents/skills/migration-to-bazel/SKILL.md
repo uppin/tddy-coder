@@ -324,3 +324,23 @@ Newest last. Each: what happened, the fix, the PR.
     `bazel test --spawn_strategy=local`, which is the quick way to tell a sandbox cause from a build cause.
     The file is `excluded`; granularity is the file, so its three passing tests go too. Screen for it with
     `grep -ln 'PermissionsExt\|set_permissions' packages/<crate>/tests`. (#1301)
+32. **`include_str!(concat!(env!("CARGO_MANIFEST_DIR"), …))` in a *test* is the answer lesson 4 left open:
+    write the path relative to the file.** The macro's test-only `CARGO_MANIFEST_DIR` is a runfiles-relative
+    package path (`packages/tddy-tui`), and `include_str!` resolves a relative path against the source
+    file's directory, so rustc looked for `packages/tddy-tui/tests/packages/tddy-tui/src/view_state.rs`.
+    `include_str!("../src/view_state.rs")` is the same file for cargo and for Bazel (the package files are
+    already `compile_data`), a one-line Rust change cargo and nix do not notice; it is the "path lookup Bazel
+    really needs". Find them with `grep -rn 'include_str\|include_bytes' packages/<crate>/{src,tests}`. (#1302)
+33. **An architecture test that reads sibling crates' `Cargo.toml` and `src` needs them in the runfiles, and
+    that is more than one node can add.** `tddy-core`'s three `*_shape` tests walk about a dozen siblings
+    through `CARGO_MANIFEST_DIR/..` and failed with "has no manifest — the crate does not exist yet"
+    (`tddy-presenter`'s `presenter_split_shape` reads only its own package and passed). Lesson 16's
+    `test_data` filegroup would need an export in each sibling's `BUILD.bazel`, which belongs to other
+    nodes, so the three files are `excluded` with a TODO. Screen with `grep -rn '\.parent()' packages/<crate>/tests`
+    and read what the path joins to. (#1302)
+34. **Do not take a planned "needs git / a child process" exclusion on trust — try the test first.** The plan
+    excluded `tddy-sandbox-recipes`'s `lower_network_unit` as "runs git" (the word was `github` in a host
+    name) and `tddy-tui`'s `virtual_tui_ctrl_c_kills_child` as "spawns a child process"; both pass under
+    the darwin sandbox in about a second. Planning screens by grep, so a false positive costs a TODO file
+    that has to be deleted again: take every planned `excluded` line out, run the list once, and put back
+    only the files that fail. (#1302)

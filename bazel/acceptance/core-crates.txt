@@ -9,19 +9,18 @@ test //packages/tddy-presenter:test-presenter_split_shape
 build //packages/tddy-core:tddy-core
 test //packages/tddy-core:tddy-core-unit
 test //packages/tddy-core:test-core_facade_paths
-test //packages/tddy-core:test-core_facade_shape
-test //packages/tddy-core:test-core_foundations_shape
-test //packages/tddy-core:test-session_store_shape
 build //packages/tddy-sandbox-recipes:tddy-sandbox-recipes
 test //packages/tddy-sandbox-recipes:tddy-sandbox-recipes-unit
 test //packages/tddy-sandbox-recipes:test-fs_port
 test //packages/tddy-sandbox-recipes:test-lower_jail_sections_unit
+test //packages/tddy-sandbox-recipes:test-lower_network_unit
 test //packages/tddy-sandbox-recipes:test-lower_mirror_over_a_seeded_home_unit
 test //packages/tddy-sandbox-recipes:test-persistent_home_unit
 test //packages/tddy-sandbox-recipes:test-route_files
 test //packages/tddy-sandbox-recipes:test-route_secrets
 test //packages/tddy-sandbox-recipes:test-tool_grants_unit
 build //packages/tddy-ssh-key:tddy-ssh-key
+test //packages/tddy-ssh-key:tddy-ssh-key-unit
 test //packages/tddy-ssh-key:test-settle_key
 build //packages/tddy-tui:tddy-tui
 test //packages/tddy-tui:tddy-tui-unit
@@ -29,6 +28,8 @@ test //packages/tddy-tui:test-chain_phase2_acceptance
 test //packages/tddy-tui:test-chain_phase2_unit
 test //packages/tddy-tui:test-error_recovery_apply_event
 test //packages/tddy-tui:test-fs_port
+test //packages/tddy-tui:test-virtual_tui_ctrl_c_kills_child
 test //packages/tddy-tui:test-worktree_status_bar_sync_apply_event
-excluded packages/tddy-sandbox-recipes/tests/lower_network_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-recipes.md
-excluded packages/tddy-tui/tests/virtual_tui_ctrl_c_kills_child.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tui.md
+excluded packages/tddy-core/tests/core_facade_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md
+excluded packages/tddy-core/tests/core_foundations_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md
+excluded packages/tddy-core/tests/session_store_shape.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-core.md

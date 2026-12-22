@@ -1,0 +1,26 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-core",
+    deps = [
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-agent-skills",
+        "//packages/tddy-changeset",
+        "//packages/tddy-git",
+        "//packages/tddy-log",
+        "//packages/tddy-presenter",
+        "//packages/tddy-session-actions",
+        "//packages/tddy-session-store",
+        "//packages/tddy-session-worktree",
+        "//packages/tddy-toolcall",
+        "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine",
+    ],
+    # They read the manifests and sources of a dozen sibling crates through CARGO_MANIFEST_DIR/..: cargo
+    # still runs them.
+    excluded_tests = [
+        "tests/core_facade_shape.rs",
+        "tests/core_foundations_shape.rs",
+        "tests/session_store_shape.rs",
+    ],
+)
