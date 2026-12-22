@@ -171,6 +171,7 @@ The predicted files are listed in the discovery companion, Exploration 10 ("File
 ```
 # feat(git-stub): local-path remotes in the stub git — remote, push, fetch, clone, ls-remote (#bazel-rust-2 11/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt
+test  //packages/tddy-git-stub:test-remotes_conformance
 test  //packages/tddy-git:test-as_user_worktree
 test  //packages/tddy-git:test-bounded_remote_git
 test  //packages/tddy-session-worktree:test-chain_base_off_worker
@@ -249,3 +250,4 @@ _Populated during development._
 - [ ] Final validation (/validate-changes)
 - [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt` where Rust changed)
 - [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+- **The stub's own conformance test joins the Bazel list** (`//packages/tddy-git-stub:test-remotes_conformance`): the re-enabled tests pass on the host git until #1318 is green, so without it the list would not show this node's own red.
