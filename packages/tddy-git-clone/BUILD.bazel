@@ -6,5 +6,4 @@ tddy_rust_crate(
     deps = ["//packages/tddy-fs"],
     lib = False,
     bins = {"tddy-git-clone": "src/main.rs"},
-    excluded_tests = ["tests/clone_helper.rs"],
 )

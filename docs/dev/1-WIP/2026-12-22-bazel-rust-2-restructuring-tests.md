@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — the largest test group (74 files + 21 in-crate), a binary, git and the toolchain's cargo and rustfmt together
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/bazel-rust-2/restructuring-tests` · **Title**: `build(bazel): run tddy-code-restructuring's and tddy-git-clone's remaining tests under Bazel (#bazel-rust-2 15/19)`
+**PR**: [#1324](https://github.com/uppin/tddy-coder/pull/1324) · **Branch**: `feature/bazel-rust-2/restructuring-tests` · **Title**: `build(bazel): run tddy-code-restructuring's and tddy-git-clone's remaining tests under Bazel (#bazel-rust-2 15/19)`
 
 ## Initial Discovery
 
@@ -65,8 +65,8 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| `n4` test-bins (`feature/bazel-rust-2/test-bins`) | the `test_bins` macro option (binaries as runfiles, `CARGO_BIN_EXE_*` set to them) | `test_bins` for `fake_lsp` and `tddy-git-clone`'s helper | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
-| `n13` git-stub-diff (`feature/bazel-rust-2/git-stub-diff`) | `diff`, `apply --3way`, `check-ignore`, `rev-list`, `merge-base` in `tddy-git-stub` (n16 adds merge, rebase and stash above this node) | the stub's commands up to that capability; the macro gives every test the stub since n8 | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n4 (#1319)` test-bins (`feature/bazel-rust-2/test-bins`) | the `test_bins` macro option (binaries as runfiles, `CARGO_BIN_EXE_*` set to them) | `test_bins` for `fake_lsp` and `tddy-git-clone`'s helper | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
+| `n13 (#1323)` git-stub-diff (`feature/bazel-rust-2/git-stub-diff`) | `diff`, `apply --3way`, `check-ignore`, `rev-list`, `merge-base` in `tddy-git-stub` (n16 adds merge, rebase and stash above this node) | the stub's commands up to that capability; the macro gives every test the stub since n8 (#1320) | change its `BUILD.bazel` files, its macro options or its acceptance list — ask its owner |
 
 ## Draft PR contract
 
@@ -79,8 +79,8 @@ The first push of this PR — commit 2, never this PR's deliverable:
 ## Green wave
 
 **Wave:** 5 of 7
-**Greenable independently:** once n4, n13 are green: its tests use their mechanisms
-**Concurrent with:** n14, n16
+**Greenable independently:** once n4 (#1319), n13 (#1323) are green: its tests use their mechanisms
+**Concurrent with:** n14 (#1314), n16
 **Blocks:** none (n16 sits above it only because a stack is a line)
 
 The streak's dependency edges (`⇐` behaviour need, `←` surface only):
@@ -157,6 +157,8 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/restructuring-tests.txt` (exit 0), then `scripts/bazel-acceptance.sh --all`.
+
+**Red (pass 2, 2026-12-22):** `scripts/bazel-acceptance.sh bazel/acceptance/restructuring-tests.txt` exits 1: none of the 75 integration-test targets compiles — `environment variable CARGO_BIN_EXE_fake_lsp not defined at compile time` in the shared `tests/harness/mod.rs` (and `CARGO_BIN_EXE_tddy-git-clone` in `tddy-git-clone`'s `clone_helper`), the `test_bins` mechanism #1319 owns. Run alone, `tddy-code-restructuring-unit` (its 21 `unit_test_skips` removed) FAILS: 1149 passed, 21 failed with `rustfmt runs: Io(NotFound)` / `the tidy runs: Io(NotFound)` — this node's own cause, the toolchain's `rustfmt` and `cargo` missing from the test's data.
 
 `bazel/acceptance/restructuring-tests.txt`:
 
@@ -245,6 +247,11 @@ test  //packages/tddy-git-clone:test-clone_helper
 
 Nothing new is excluded; a re-enabled test that fails for a cause this node does not own goes back with that cause.
 
+### Links revised in pass 2
+
+- **Every integration test waits on #1319 (test-bins) first**: the shared `tests/harness/mod.rs` reads `env!("CARGO_BIN_EXE_fake_lsp")` (69 of the 75 errors; `tddy-git-clone`'s `clone_helper` reads `CARGO_BIN_EXE_tddy-git-clone`), so no test target compiles until #1319's `test_bins` exists. That was already a behaviour need (n4 ⇐) and an ancestor; it is now confirmed to be the *first* cause for all 75, so the per-test causes this node owns appear only once #1319 is green. No edge moves.
+- **The unit target shows this node's own cause today**: 1149 pass and 21 fail, all with `rustfmt runs` / `the tidy runs: Io(NotFound)` — the toolchain's `rustfmt` and `cargo` are not test data. The fix is the toolchain-as-`test_data` pattern `tddy-testing-commons` already uses for `CARGO` (lesson 37).
+
 ## Decisions & trade-offs
 
 - **Operator goal (2026-12-22):** all Rust code under Bazel eventually; every exclusion is backlog. Keep each change minimal: a Bazel layer plus deps nix would normally provide; restructure code only where Bazel needs it.
@@ -280,10 +287,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
+- [x] TDD Red — write failing unit/integration tests (n/a: a Bazel-layer node; its acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
