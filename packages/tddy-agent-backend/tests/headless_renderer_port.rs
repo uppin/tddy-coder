@@ -9,7 +9,6 @@
 //! Changeset: `docs/dev/changesets/2026-11-02-agent-tools-claude-headless.md` (`#agent-tools 6/12`).
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,6 +23,7 @@ use tddy_agent_backend::{
     CodingBackend, ConversationDriver, HeadlessCommand, HeadlessDriver, InvokeRequest,
     McpServerSpec, SessionMode, SpecHeadlessBackend,
 };
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 use tddy_session_store::error::BackendError;
 use tddy_workflow::{GoalHints, GoalId, PermissionHint};
 
@@ -45,18 +45,16 @@ fn a_fake_agent(stream: &[serde_json::Value], exit_code: i32) -> AFakeAgent {
     let lines: Vec<String> = stream.iter().map(|event| event.to_string()).collect();
     std::fs::write(&output, lines.join("\n") + "\n").expect("write stream");
     let script = dir.path().join("agent");
-    std::fs::write(
+    write_executable_script(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\necho \"$*\" >> '{argv}'\ncat '{registration}' >> '{seen}' 2>/dev/null\ncat '{output}'\nexit {exit_code}\n",
             argv = dir.path().join("argv.log").display(),
             registration = dir.path().join("session").join("registration.json").display(),
             seen = dir.path().join("registration.seen").display(),
             output = output.display(),
         ),
-    )
-    .expect("write script");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    );
     AFakeAgent { dir }
 }
 

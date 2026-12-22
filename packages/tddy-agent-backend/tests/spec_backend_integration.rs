@@ -9,7 +9,6 @@
 //! stdin and never writes a byte back — the silent peer a mis-declared `coding_agent.acp.command`
 //! starts.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -19,6 +18,7 @@ use tddy_agent_backend::provider_route::{HarnessRoute, RouteSupport, RoutedAgent
 use tddy_agent_backend::{
     AcpAgentCommand, CodingBackend, InvokeRequest, SpecAcpBackend, SpecBackend,
 };
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 
 /// The deadline the silent agent is given — short, so the refusal is observed in a second.
 const SESSION_OPEN_DEADLINE: Duration = Duration::from_secs(1);
@@ -51,9 +51,7 @@ impl ADroppedInAcpAgent {
     /// The agent reads every request and answers none — not even `initialize`.
     fn that_never_answers(&self) -> AcpAgentCommand {
         let script = self.dir.path().join("acme-acp");
-        std::fs::write(&script, "#!/bin/sh\ncat > /dev/null\n").expect("write the agent");
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-            .expect("make the agent executable");
+        write_executable_script(&script, "#!/bin/sh\ncat > /dev/null\n");
         AcpAgentCommand {
             program: script,
             args: Vec::new(),

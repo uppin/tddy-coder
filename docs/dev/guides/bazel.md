@@ -168,8 +168,9 @@ Tests of crates that are on Bazel but cannot run there yet are recorded per crat
 subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, service.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
-`--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is exec'd once, untimed, first
-(macOS's first exec of a new file is slow; lesson 44). Each excluded test is also an
+`--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with
+`tddy_sandbox_fixtures::executable_script::write_executable_script`, which execs it once, untimed, first (macOS's first exec
+of a new file is slow, and slower under load; lesson 44). Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
 that needs a host tool (`cargo`, `rustfmt`) is skipped by full name with `unit_test_skips` and recorded in
 the same TODO. A `[[bin]]` whose source is another package's is an `alias` to that package's target.

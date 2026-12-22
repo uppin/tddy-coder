@@ -38,6 +38,8 @@ tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # `tddy-sandbox` depends on no workspace crate, so this direction adds no cycle.
 glob = "0.3"
 tddy-sandbox = { path = "../tddy-sandbox" }
+# The one writer of a script a test will exec: it warms the script up (macOS pays seconds on a fresh file's first exec).
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
 serial_test = "3"

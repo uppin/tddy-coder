@@ -10,7 +10,6 @@
 //! PRD: `docs/ft/daemon/1-WIP/PRD-2026-11-06-agent-env-allow-list.md`.
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
@@ -27,6 +26,7 @@ use tddy_agent_backend::{
     AcpAgentCommand, AcpDriver, AllowOnce, CodingBackend, ConversationDriver, HeadlessCommand,
     HeadlessDriver, InvokeRequest, NoHooks, SpecHeadlessBackend,
 };
+use tddy_sandbox_fixtures::executable_script::write_executable_script;
 use tddy_session_store::error::BackendError;
 
 /// How long a spawned agent has to write its environment file.
@@ -68,15 +68,13 @@ impl AnEnvRecordingAgent {
     fn then(then: &str) -> Self {
         let dir = tempfile::tempdir().expect("agent dir");
         let program = dir.path().join("agent");
-        std::fs::write(
+        write_executable_script(
             &program,
-            format!(
+            &format!(
                 "#!/bin/sh\n/usr/bin/env > '{}.tmp' && mv '{0}.tmp' '{0}'\n{then}\n",
                 dir.path().join("env.txt").display()
             ),
-        )
-        .expect("write agent");
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        );
         Self { dir }
     }
 

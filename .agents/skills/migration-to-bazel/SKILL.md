@@ -430,9 +430,16 @@ Newest last. Each: what happened, the fix, the PR.
     (`conversation_id_adapter_unit`) writes a `#!/bin/sh` stub into its temp dir and runs it under a 5 s deadline; it passed one
     run and failed 15 of 60 when the runs were parallel inside the sandbox (0 of 120 outside), and an attempt to tag it `no-sandbox`
     only hid why. The cause is macOS: the first exec of a file just written costs seconds (the system scans it) against 20 ms
-    warm, and the sandbox makes it worse under load. The fix is in the test: run the stub once, untimed, in the helper that
-    writes it, so only warm execs are timed (60 parallel runs twice inside the sandbox: 0 failures). So run every re-enabled spawn
-    test with `--nocache_test_results --runs_per_test=60` inside the sandbox, and if it flakes look for a cold-exec race
-    before reaching for a sandbox exception. A flaky test is red. `tddy-sandbox-cgroups`' three files are
+    warm, and host load makes it worse. The same race failed `headless_driver_acceptance` and `headless_renderer_port` 5 of 5 on
+    plain `master` under a load average of 80, and it had been fixed three times over, each in one test's own copy of the writer.
+    **Every test writes its stub through `tddy_sandbox_fixtures::executable_script::write_executable_script`** (a leaf crate,
+    re-exported by `tddy-testing-commons`' `stub_scripts` and `remote_target::write_executable`): it writes through a child
+    process (no write fd to inherit, so no `ETXTBSY` on Linux), gives a `#!/bin/sh` script a first-line guard
+    (`if [ -n "$TDDY_FIXTURE_WARMUP" ]; then exit 0; fi`) and execs it once with that variable set, so the scan is paid there and
+    none of the script's body runs. A crate that cannot depend on `tddy-testing-commons` (it depends on `tddy-core`, which depends
+    on `tddy-agent-backend`) takes `tddy-sandbox-fixtures` as a `dev_deps` entry. Six agent-backend suites use it now; 20 and 30
+    parallel sandboxed runs of them under load: 0 failures. So run every re-enabled spawn test with
+    `--nocache_test_results --runs_per_test=20` or more inside the sandbox, and if it flakes look for a cold-exec race before
+    reaching for a sandbox exception: **a flaky test is red.** `tddy-sandbox-cgroups`' three files are
     `#![cfg(target_os = "linux")]`: on macOS they compile to zero tests, so their re-enabling proves only that they
     compile; whether they need `no-sandbox` on Linux is open (add a per-test tag option then, with the failure it cures). (#1308)

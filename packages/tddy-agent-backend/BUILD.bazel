@@ -11,6 +11,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-workspace-bins",
     ],
     # They start a child process, a workspace binary, git or a stub executable they write at run time:
