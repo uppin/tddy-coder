@@ -1,0 +1,9 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-stdio",
+    deps = ["//packages/tddy-rpc"],
+    bins = {"stdio-echo-fixture": "tests/fixtures/echo_child.rs"},
+    # Starts the `stdio-echo-fixture` binary through `CARGO_BIN_EXE_*`: cargo still runs it.
+    excluded_tests = ["tests/rpc_over_stdio.rs"],
+)
