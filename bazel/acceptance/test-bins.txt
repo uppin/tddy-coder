@@ -1,0 +1,23 @@
+# build(bazel): run the tests that start workspace binaries, with the binaries as runfiles (#bazel-rust-2 4/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/test-bins.txt
+test  //packages/tddy-lsp:test-apply_edit_capture
+test  //packages/tddy-lsp:test-bind_target_document_sync_test
+test  //packages/tddy-lsp:test-client_roundtrip_test
+test  //packages/tddy-lsp:test-fake_lsp_busy_modes_test
+test  //packages/tddy-lsp:test-notification_observation_test
+test  //packages/tddy-lsp:test-registry_reuse_test
+test  //packages/tddy-lsp:test-request_abandon_test
+test  //packages/tddy-lsp:test-server_body_test
+test  //packages/tddy-lsp:test-server_start_failure_test
+test  //packages/tddy-lsp:test-spawn_observer_test
+test  //packages/tddy-lsp:test-warm_host_document_sync_test
+test  //packages/tddy-lsp:test-workspace_configuration_test
+test  //packages/tddy-askpass:test-stdin_relay
+test  //packages/tddy-workspace-bins:test-workspace_bins_acceptance
+test  //packages/tddy-stdio:test-rpc_over_stdio
+test  //packages/tddy-agent-backend:test-acp_driver_acceptance
+test  //packages/tddy-agent-backend:test-acp_driver_stream_acceptance
+test  //packages/tddy-agent-backend:test-claude_acp_on_driver_acceptance
+test  //packages/tddy-code-restructuring:test-cancellation_acceptance
+test  //packages/tddy-code-restructuring:test-silent_server_acceptance
+test  //packages/tddy-code-restructuring:test-wedged_request_acceptance

@@ -43,7 +43,6 @@ excluded packages/tddy-code-restructuring/tests/apply_code_action.rs docs/dev/to
 excluded packages/tddy-code-restructuring/tests/apply_compile_gate_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/apply_preflight_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/apply_tidy_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/cancellation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/cluster_move_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/crate_move_test_modules.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/detach_method_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
@@ -104,7 +103,6 @@ excluded packages/tddy-code-restructuring/tests/same_crate_widening_acceptance.r
 excluded packages/tddy-code-restructuring/tests/sibling_module_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/signature_assists_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/signature_rewrites_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/silent_server_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/spawn_record_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/static_check_item_anchors.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/test_module_reference_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
@@ -112,7 +110,6 @@ excluded packages/tddy-code-restructuring/tests/transactional_groups_acceptance.
 excluded packages/tddy-code-restructuring/tests/unlinked_file_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/verify_by_support.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/wait_heartbeat_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/wedged_request_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/workspace_root_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-git/tests/as_user_worktree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md
 excluded packages/tddy-git/tests/bounded_remote_git.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md

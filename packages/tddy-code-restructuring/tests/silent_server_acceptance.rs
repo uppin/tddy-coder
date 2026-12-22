@@ -126,9 +126,11 @@ fn a_workspace_whose_function_sits_where_the_fake_outlines_it() -> tempfile::Tem
 }
 
 async fn a_client_on_a_fake_started_with(root: &Path, args: &[&str]) -> Arc<LspClient> {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(client_capabilities())
-        .with_initialization_options(server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(client_capabilities())
+    .with_initialization_options(server_settings());
     spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);

@@ -30,8 +30,8 @@ fn a_registry_launching(program: &str, args: &[&str]) -> (LspRegistry, TaskRegis
     )
 }
 
-fn the_fake() -> &'static str {
-    env!("CARGO_BIN_EXE_fake_lsp")
+fn the_fake() -> String {
+    tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp"))
 }
 
 /// A path under the temporary directory that names no file.
@@ -93,7 +93,7 @@ async fn a_server_program_that_does_not_exist_is_refused_as_not_found_naming_the
 #[tokio::test]
 async fn a_server_that_exits_before_the_handshake_is_refused_as_not_started_with_its_exit_status() {
     // Given a server that exits as soon as it starts
-    let (registry, _tasks) = a_registry_launching(the_fake(), &["--exit-immediately"]);
+    let (registry, _tasks) = a_registry_launching(&the_fake(), &["--exit-immediately"]);
 
     // When a server is requested
     let refusal = a_server_requested_from(&registry).await;
@@ -115,7 +115,7 @@ async fn a_server_that_exits_before_the_handshake_is_refused_as_not_started_with
 #[tokio::test]
 async fn a_server_that_refuses_the_handshake_is_refused_as_not_started_naming_the_servers_error() {
     // Given a server that answers `initialize` with an error
-    let (registry, _tasks) = a_registry_launching(the_fake(), &["--refuses-initialize"]);
+    let (registry, _tasks) = a_registry_launching(&the_fake(), &["--refuses-initialize"]);
 
     // When a server is requested
     let refusal = a_server_requested_from(&registry).await;
@@ -134,7 +134,7 @@ async fn a_server_that_refuses_the_handshake_is_refused_as_not_started_naming_th
 #[tokio::test]
 async fn a_server_that_did_not_start_reads_as_its_program_and_its_reason_in_one_line() {
     // Given a server that exits as soon as it starts
-    let (registry, _tasks) = a_registry_launching(the_fake(), &["--exit-immediately"]);
+    let (registry, _tasks) = a_registry_launching(&the_fake(), &["--exit-immediately"]);
 
     // When a server is requested and the refusal is read
     let read = a_server_requested_from(&registry)
@@ -155,7 +155,7 @@ async fn a_server_that_did_not_start_reads_as_its_program_and_its_reason_in_one_
 #[tokio::test]
 async fn a_request_to_a_server_that_exited_after_it_came_up_is_still_refused_as_exited() {
     // Given a server that came up, and was then told to exit
-    let (registry, tasks) = a_registry_launching(the_fake(), &[]);
+    let (registry, tasks) = a_registry_launching(&the_fake(), &[]);
     let service = registry
         .get_or_spawn(the_key_of(&std::env::temp_dir()))
         .await

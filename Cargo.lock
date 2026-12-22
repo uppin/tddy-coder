@@ -12881,6 +12881,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-lsp",
  "tddy-task",
+ "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -14017,6 +14018,7 @@ dependencies = [
  "serde_json",
  "tddy-fs",
  "tddy-task",
+ "tddy-workspace-bins",
  "thiserror 1.0.69",
  "tokio",
 ]

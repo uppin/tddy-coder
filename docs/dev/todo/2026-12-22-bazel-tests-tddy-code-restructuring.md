@@ -18,7 +18,6 @@ still runs every one of them (`./test -p tddy-code-restructuring`, CI).
 | `packages/tddy-code-restructuring/tests/apply_compile_gate_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/apply_preflight_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/apply_tidy_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
-| `packages/tddy-code-restructuring/tests/cancellation_acceptance.rs` | runs a workspace binary |
 | `packages/tddy-code-restructuring/tests/cluster_move_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/crate_move_test_modules.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/detach_method_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
@@ -79,7 +78,6 @@ still runs every one of them (`./test -p tddy-code-restructuring`, CI).
 | `packages/tddy-code-restructuring/tests/sibling_module_paths_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/signature_assists_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/signature_rewrites_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
-| `packages/tddy-code-restructuring/tests/silent_server_acceptance.rs` | runs a workspace binary |
 | `packages/tddy-code-restructuring/tests/spawn_record_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/static_check_item_anchors.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/test_module_reference_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
@@ -87,7 +85,6 @@ still runs every one of them (`./test -p tddy-code-restructuring`, CI).
 | `packages/tddy-code-restructuring/tests/unlinked_file_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 | `packages/tddy-code-restructuring/tests/verify_by_support.rs` | spawns a child process; runs git |
 | `packages/tddy-code-restructuring/tests/wait_heartbeat_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
-| `packages/tddy-code-restructuring/tests/wedged_request_acceptance.rs` | runs a workspace binary |
 | `packages/tddy-code-restructuring/tests/workspace_root_acceptance.rs` | spawns a child process; runs a workspace binary; runs git |
 
 `bazel/acceptance/restructure-git.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
@@ -103,6 +100,6 @@ from the Rust toolchain as `data`.
 
 ## What would close it
 
-- **runs a workspace binary** — add the binary as `data` and resolve it through runfiles instead of the cargo target dir / `CARGO_BIN_EXE_*`.
+- **runs a workspace binary** — the binary part is solved: `test_bins = {"fake_lsp": ":bin-fake_lsp"}` is already in this crate's `BUILD.bazel` (`#bazel-rust-2` 4/19, skill lesson 46), so a file that listed only this cause moved to `bazel/acceptance/test-bins.txt`. A test that starts `fake_lsp` after giving the child another working directory passes the path through `tddy_workspace_bins::absolute_program`. The files still listed run git or rust-analyzer as well, and close with the cause beside this one.
 - **runs git** — provide git as a declared tool (host git through a toolchain or a hermetic git) and allow it in the sandbox.
 - **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles.

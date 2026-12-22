@@ -12,9 +12,6 @@ still runs every one of them (`./test -p tddy-agent-backend`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-agent-backend/tests/acp_driver_acceptance.rs` | spawns a child process; runs a workspace binary |
-| `packages/tddy-agent-backend/tests/acp_driver_stream_acceptance.rs` | spawns a child process; runs a workspace binary |
-| `packages/tddy-agent-backend/tests/claude_acp_on_driver_acceptance.rs` | runs a workspace binary |
 | `packages/tddy-agent-backend/tests/headless_protocol_unit.rs` | spawns a child process; runs git |
 | `packages/tddy-agent-backend/tests/session_pointer.rs` | spawns a child process; runs git |
 
@@ -23,6 +20,5 @@ checks that this file names it.
 
 ## What would close it
 
-- **runs a workspace binary** — add the binary as `data` and resolve it through runfiles instead of the cargo target dir / `CARGO_BIN_EXE_*`.
 - **runs git** — provide git as a declared tool (host git through a toolchain or a hermetic git) and allow it in the sandbox.
 - **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles.

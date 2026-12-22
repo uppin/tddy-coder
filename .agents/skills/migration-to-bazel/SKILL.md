@@ -452,3 +452,19 @@ Newest last. Each: what happened, the fix, the PR.
     `Result`. Files that are only a `#[cfg(test)] mod x;` target look like production to a scan of `#[cfg(test)]` in the file itself.
     A script that edits text will not see which `Command` is imported (tokio's or std's): `cargo check --all-targets` on the
     touched crates is the arbiter, then remove the imports it reports unused. BSD `sed` has no `NNd` after a pattern; use python. (#1318)
+46. **A test that starts a workspace binary needs the binary as a runfile, and its path is relative to the runfiles root.** The macro
+    option is `test_bins = {"<bin>": "<label>"}`: the label joins every test's `data`, and `CARGO_BIN_EXE_<bin>` is set in the tests'
+    `rustc_env` to `$(rootpath <label>)` (`rustc_env` expands `$(rootpath)` for a label in `data`; the tests run from the runfiles
+    root, so the path is valid there). Four things went wrong on the way: (a) **a library-plus-binary crate has two targets named
+    alike**: `//packages/tddy-askpass` is the rlib, the binary is `:bin-tddy-askpass`; the test "ran" the rlib and the shell answered
+    `syntax error near unexpected token newline` at `!<arch>`; (b) **`workspace_bin("x")` looks in a directory, not at a label**:
+    `TDDY_WORKSPACE_BIN_DIR` is set to the label's package, which only holds when the target is named like the binary (a bin-only
+    package), so the macro sets it for those and fails if two packages are named; (c) **`Command::current_dir` makes a relative program path
+    relative to the child's directory**: 10 of the 21 targets spawned `fake_lsp` with a workspace as working directory and got
+    `No such file or directory`, so `tddy_workspace_bins::absolute_program` (a new function in the dependency-free helper crate, with
+    cargo tests; cargo's own path is absolute and passes through) wraps the path at the sites that do it, and `tddy-lsp` and
+    `tddy-code-restructuring` take that crate as a dev-dependency (workspace-internal; `Cargo.lock` gains two lines); (d) **a test about
+    cargo's layout fails on any other layout**: `workspace_bins_acceptance` asserted `dir/deps == the test's directory`, which is
+    cargo's; Bazel puts a test executable straight into its output directory, so the assertion also accepts `dir == the test's
+    directory` (the layout logic itself is pinned by the crate's unit tests). All 21 files passed 20 parallel sandboxed runs; none
+    needed `no-sandbox`. (#1319)

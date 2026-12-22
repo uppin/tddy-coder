@@ -59,7 +59,9 @@ impl SpawnObserver for Collected {
 }
 
 fn a_registry_over_the_fake(args: &[&str], observer: &Collected) -> LspRegistry {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"));
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )));
     spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
@@ -87,7 +89,9 @@ async fn a_language_server_launch_is_reported_with_its_program_args_cwd_and_pid(
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        ))),
     );
     let registry = LspRegistry::new(allow, tasks.clone(), Duration::from_secs(60))
         .with_spawn_observer(Arc::new(observer.clone()));
@@ -114,7 +118,10 @@ async fn a_language_server_launch_is_reported_with_its_program_args_cwd_and_pid(
         .map(|(start, _)| start)
         .collect();
     assert_eq!(started.len(), 1, "expected one start, found {started:?}");
-    assert_eq!(started[0].program, env!("CARGO_BIN_EXE_fake_lsp"));
+    assert_eq!(
+        started[0].program,
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp"))
+    );
     assert_eq!(started[0].cwd, Some(root));
     assert_eq!(started[0].pid.map(|pid| vec![pid]), Some(registered_pids));
 }
