@@ -128,6 +128,34 @@ fn session_id_of(handle: &TaskHandle, last_line: Option<&tddy_task::LogLine>) ->
         .unwrap_or_default()
 }
 
+/// The starts `peer` lists for itself; a start naming any other daemon is not `peer`'s to
+/// report (mirrors `peer_session_listing::own_sessions_of` for sessions).
+pub(crate) fn own_starts_of(
+    peer: &str,
+    listed: Vec<SessionStartEntry>,
+) -> impl Iterator<Item = SessionStartEntry> {
+    let peer = peer.to_string();
+    listed.into_iter().filter(move |s| {
+        let own = s.daemon_instance_id == peer;
+        if !own {
+            log::debug!(
+                "WatchSessions: daemon {peer} listed start {} as on daemon {:?}; dropped",
+                s.task_id,
+                s.daemon_instance_id
+            );
+        }
+        own
+    })
+}
+
+/// Whether any of `starts` is still running — the only state that holds a peer at the
+/// pacing floor (`#start-tab` 6/8).
+pub(crate) fn any_start_running(starts: &[SessionStartEntry]) -> bool {
+    starts
+        .iter()
+        .any(|s| s.state == SessionStartState::SessionStartRunning as i32)
+}
+
 /// `starts` without the succeeded ones whose session `sessions` already lists.
 pub fn starts_still_becoming_sessions(
     starts: Vec<SessionStartEntry>,

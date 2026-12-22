@@ -11,7 +11,7 @@ use tddy_service::proto::session::{
     UnreachableSessionHost, UnreachableSessionHosts,
 };
 
-use crate::session_list_starts::starts_still_becoming_sessions;
+use crate::session_list_starts::{any_start_running, starts_still_becoming_sessions};
 
 pub(crate) struct PeerPacingState {
     pub(crate) next_due: tokio::time::Instant,
@@ -66,7 +66,11 @@ fn start_key(entry: &SessionStartEntry) -> (String, String) {
     (entry.daemon_instance_id.clone(), entry.task_id.clone())
 }
 
-fn diff_start_events(old: &[SessionStartEntry], new: &[SessionStartEntry]) -> Vec<BroadcastItem> {
+fn diff_start_events(
+    old: &[SessionStartEntry],
+    new: &[SessionStartEntry],
+    is_peer: bool,
+) -> Vec<BroadcastItem> {
     let old_map: HashMap<(String, String), &SessionStartEntry> =
         old.iter().map(|e| (start_key(e), e)).collect();
     let new_keys: std::collections::HashSet<(String, String)> = new.iter().map(start_key).collect();
@@ -78,7 +82,7 @@ fn diff_start_events(old: &[SessionStartEntry], new: &[SessionStartEntry]) -> Ve
                 SessionListEvent {
                     event: Some(Event::StartUpsert(entry.clone())),
                 },
-                false,
+                is_peer,
             )),
         }
     }
@@ -91,7 +95,7 @@ fn diff_start_events(old: &[SessionStartEntry], new: &[SessionStartEntry]) -> Ve
                         daemon_instance_id: entry.daemon_instance_id.clone(),
                     })),
                 },
-                false,
+                is_peer,
             ));
         }
     }
@@ -129,7 +133,7 @@ async fn list_own(feed: &Arc<SessionListFeed>) {
             let mut events = diff_events(&state.own, &new, false);
             if let Some(starts) = starts {
                 let starts = starts_still_becoming_sessions(starts, &new);
-                events.extend(diff_start_events(&state.starts, &starts));
+                events.extend(diff_start_events(&state.starts, &starts, false));
                 state.starts = starts;
             }
             state.own = new;
@@ -186,14 +190,44 @@ fn set_peer_entries(state: &mut FeedState, peer: &str, entries: Vec<SessionEntry
     }
 }
 
-/// List one peer once. Returns whether its sessions changed.
+fn peer_starts(state: &FeedState, peer: &str) -> Vec<SessionStartEntry> {
+    state
+        .peer_starts
+        .iter()
+        .find(|(id, _)| id == peer)
+        .map(|(_, entries)| entries.clone())
+        .unwrap_or_default()
+}
+
+fn set_peer_starts(state: &mut FeedState, peer: &str, entries: Vec<SessionStartEntry>) {
+    if let Some((_, slot)) = state.peer_starts.iter_mut().find(|(id, _)| id == peer) {
+        *slot = entries;
+    } else {
+        state.peer_starts.push((peer.to_string(), entries));
+    }
+}
+
+/// List one peer once. Returns whether its answer changed, and whether it holds a running start.
 async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
-    match feed.peers.list_peer(peer).await {
-        Ok(new) => {
+    let include_starts = feed.start_watcher_count() > 0;
+    match feed.peers.list_peer(peer, include_starts).await {
+        Ok(listing) => {
+            let new = listing.sessions;
             let mut state = feed_lock(&feed.state);
             let old = peer_entries(&state, peer);
-            let changed = old != new;
+            let mut changed = old != new;
             let mut events = diff_events(&old, &new, true);
+            let has_running_start = if include_starts {
+                let starts = starts_still_becoming_sessions(listing.starts, &new);
+                let old_starts = peer_starts(&state, peer);
+                changed |= old_starts != starts;
+                let running = any_start_running(&starts);
+                events.extend(diff_start_events(&old_starts, &starts, true));
+                set_peer_starts(&mut state, peer, starts);
+                running
+            } else {
+                any_start_running(&peer_starts(&state, peer))
+            };
             set_peer_entries(&mut state, peer, new);
             if let Some(pos) = state
                 .unreachable
@@ -211,10 +245,18 @@ async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
                 ));
             }
             send_all(feed, events);
-            PeerOutcome::Answered { changed }
+            PeerOutcome::Answered {
+                changed,
+                has_running_start,
+            }
         }
         Err(reason) => {
             let mut state = feed_lock(&feed.state);
+            let old_starts = peer_starts(&state, peer);
+            let mut events = diff_start_events(&old_starts, &[], true);
+            if !old_starts.is_empty() {
+                set_peer_starts(&mut state, peer, Vec::new());
+            }
             let already = state
                 .unreachable
                 .iter()
@@ -224,24 +266,26 @@ async fn list_peer(feed: &Arc<SessionListFeed>, peer: &str) -> PeerOutcome {
                     daemon_instance_id: peer.to_string(),
                     reason,
                 });
-                let hosts = state.unreachable.clone();
-                send_all(
-                    feed,
-                    vec![(
-                        SessionListEvent {
-                            event: Some(Event::Unreachable(UnreachableSessionHosts { hosts })),
-                        },
-                        true,
-                    )],
-                );
+                events.push((
+                    SessionListEvent {
+                        event: Some(Event::Unreachable(UnreachableSessionHosts {
+                            hosts: state.unreachable.clone(),
+                        })),
+                    },
+                    true,
+                ));
             }
+            send_all(feed, events);
             PeerOutcome::Failed
         }
     }
 }
 
 enum PeerOutcome {
-    Answered { changed: bool },
+    Answered {
+        changed: bool,
+        has_running_start: bool,
+    },
     Failed,
 }
 
@@ -317,10 +361,16 @@ pub(crate) async fn listing_task(feed: Arc<SessionListFeed>) {
                     interval: pacing.peer_first,
                 });
                 match outcome {
-                    PeerOutcome::Answered { changed: true } => {
+                    PeerOutcome::Answered {
+                        has_running_start: true,
+                        ..
+                    } => {
                         entry.interval = pacing.peer_first;
                     }
-                    PeerOutcome::Answered { changed: false } => {
+                    PeerOutcome::Answered { changed: true, .. } => {
+                        entry.interval = pacing.peer_first;
+                    }
+                    PeerOutcome::Answered { changed: false, .. } => {
                         entry.interval = (entry.interval * 2).min(pacing.peer_max);
                     }
                     // A failed answer keeps its pacing.

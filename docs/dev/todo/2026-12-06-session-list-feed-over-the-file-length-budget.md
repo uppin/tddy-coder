@@ -35,6 +35,11 @@ touches the same feed files, so a split here would cascade through the stack. Th
 decomposition below is the post-stack sweep's, once no `#start-tab` node still has the feed
 in flight.
 
+`#start-tab` 6/8 (#1283) grew it 563 → 594 production lines at its wrap (2026-12-21): the
+peer-starts wiring (`PeerListing`, the per-peer start state and the snapshot's peer starts).
+No split was taken there either: `#start-tab` 7/8 and 8/8 still sit above it in the stack and
+touch the same feed files, so the decomposition stays with the post-stack sweep.
+
 ## What would close it
 
 `session_list_feed.rs` under 500 production lines, with the watcher-stream half moved to its

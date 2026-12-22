@@ -19,7 +19,9 @@ use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 use crate::launch_ports::LaunchSessions;
 use crate::session_coordinate_handlers::{read_and_enrich_own_sessions, SESSION_SERVICE};
-use crate::session_list_feed::{FeedPacing, PeerSessionLister, SessionListFeed, SessionLister};
+use crate::session_list_feed::{
+    FeedPacing, PeerListing, PeerSessionLister, SessionListFeed, SessionLister,
+};
 use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartLister};
 
 /// This host's sessions for one OS user, as the feed lists them.
@@ -81,7 +83,7 @@ impl PeerSessionLister for ProductionPeerLister {
             .collect()
     }
 
-    async fn list_peer(&self, peer: &str) -> Result<Vec<SessionEntry>, String> {
+    async fn list_peer(&self, peer: &str, include_starts: bool) -> Result<PeerListing, String> {
         let session_token = self.token.lock().unwrap().clone();
         let answered = self
             .peer_routing
@@ -92,16 +94,19 @@ impl PeerSessionLister for ProductionPeerLister {
                 &ListSessionsRequest {
                     session_token,
                     include_peers: false,
-                    include_starts: false,
+                    include_starts,
                 },
             )
             .await
             .map_err(|status| status.message().to_string())?;
         // `None` names this daemon under another spelling; its sessions are the local ones.
         let Some(listed) = answered else {
-            return Ok(Vec::new());
+            return Ok(PeerListing::default());
         };
-        Ok(own_sessions_of(peer, listed.sessions).collect())
+        Ok(PeerListing {
+            sessions: own_sessions_of(peer, listed.sessions).collect(),
+            starts: crate::session_list_starts::own_starts_of(peer, listed.starts).collect(),
+        })
     }
 }
 

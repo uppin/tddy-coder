@@ -28,13 +28,23 @@ pub trait SessionLister: Send + Sync {
     async fn list_own(&self) -> Result<Vec<SessionEntry>, Status>;
 }
 
+/// What one peer lists for the feed's user (`#start-tab` 6/8): its own sessions and, when asked,
+/// its own starts that have not become sessions yet.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PeerListing {
+    pub sessions: Vec<SessionEntry>,
+    /// Empty unless the peer was asked with `include_starts`.
+    pub starts: Vec<SessionStartEntry>,
+}
+
 /// The other connected daemons, and what each lists for the feed's user.
 #[async_trait::async_trait]
 pub trait PeerSessionLister: Send + Sync {
     /// The peers to list right now (every eligible daemon but this one).
     fn peers(&self) -> Vec<String>;
-    /// `peer`'s own sessions, or why it did not answer.
-    async fn list_peer(&self, peer: &str) -> Result<Vec<SessionEntry>, String>;
+    /// `peer`'s own sessions, and its own starts when `include_starts` (`#start-tab` 6/8), or why it
+    /// did not answer.
+    async fn list_peer(&self, peer: &str, include_starts: bool) -> Result<PeerListing, String>;
 }
 
 /// How often a feed lists, absent a nudge.
@@ -71,6 +81,7 @@ pub(crate) struct FeedState {
     pub(crate) own: Vec<SessionEntry>,
     pub(crate) starts: Vec<SessionStartEntry>,
     pub(crate) peer_groups: Vec<(String, Vec<SessionEntry>)>,
+    pub(crate) peer_starts: Vec<(String, Vec<SessionStartEntry>)>,
     pub(crate) unreachable: Vec<UnreachableSessionHost>,
     pub(crate) initialized: bool,
     pub(crate) peers_initialized: bool,
@@ -81,6 +92,7 @@ struct Lifecycle {
     task: Option<tokio::task::JoinHandle<()>>,
     watchers: usize,
     peer_watchers: usize,
+    start_watchers: usize,
 }
 
 /// The feed's mutexes hold replaceable state — a snapshot, counters, a reason — not
@@ -185,14 +197,21 @@ impl SessionListFeed {
         feed_lock(&self.lifecycle).peer_watchers
     }
 
+    pub(crate) fn start_watcher_count(&self) -> usize {
+        feed_lock(&self.lifecycle).start_watchers
+    }
+
     /// Attach a watcher: count it, and serve it from a live listing task — replacing one
     /// that already finished, so a task's death never outlives its replacement. Returns
     /// whether the task was freshly spawned.
-    fn attach(self: &Arc<Self>, include_peers: bool) -> bool {
+    fn attach(self: &Arc<Self>, include_peers: bool, include_starts: bool) -> bool {
         let mut lifecycle = feed_lock(&self.lifecycle);
         lifecycle.watchers += 1;
         if include_peers {
             lifecycle.peer_watchers += 1;
+        }
+        if include_starts {
+            lifecycle.start_watchers += 1;
         }
         if !lifecycle
             .task
@@ -225,11 +244,18 @@ impl SessionListFeed {
     /// The last watcher has left: take the task to abort — atomically with the count, so a
     /// watcher that attaches as the last one leaves is never attached to a task about to be
     /// aborted, and the abort never kills a task a newer watcher was served.
-    fn release_watcher(&self, include_peers: bool) -> Option<tokio::task::JoinHandle<()>> {
+    fn release_watcher(
+        &self,
+        include_peers: bool,
+        include_starts: bool,
+    ) -> Option<tokio::task::JoinHandle<()>> {
         let mut lifecycle = feed_lock(&self.lifecycle);
         lifecycle.watchers = lifecycle.watchers.saturating_sub(1);
         if include_peers {
             lifecycle.peer_watchers = lifecycle.peer_watchers.saturating_sub(1);
+        }
+        if include_starts {
+            lifecycle.start_watchers = lifecycle.start_watchers.saturating_sub(1);
         }
         if lifecycle.watchers == 0 {
             lifecycle.task.take()
@@ -274,7 +300,7 @@ impl SessionListFeed {
         // The generation this watch attached at: its snapshot must be a listing made after
         // that, never the previous listing's answer.
         let attach_generation = *listing_generation.borrow_and_update();
-        let task_was_spawned = self.attach(include_peers);
+        let task_was_spawned = self.attach(include_peers, include_starts);
         if !task_was_spawned {
             // A watch opened on a live feed is a repair or a fresh subscriber: it wants the
             // host's current answer, so the feed re-lists — one ask coalesces with every
@@ -284,6 +310,7 @@ impl SessionListFeed {
         let guard = WatcherGuard {
             feed: Arc::clone(self),
             include_peers,
+            include_starts,
         };
         let initial = WatchState {
             feed: Arc::clone(self),
@@ -313,11 +340,15 @@ impl Drop for SessionListFeed {
 struct WatcherGuard {
     feed: Arc<SessionListFeed>,
     include_peers: bool,
+    include_starts: bool,
 }
 
 impl Drop for WatcherGuard {
     fn drop(&mut self) {
-        if let Some(task) = self.feed.release_watcher(self.include_peers) {
+        if let Some(task) = self
+            .feed
+            .release_watcher(self.include_peers, self.include_starts)
+        {
             task.abort();
         }
     }
@@ -367,10 +398,14 @@ fn snapshot_and_drain(
     // interleaves between the snapshot and the backlog drop.
     let state = feed_lock(&feed.state);
     let mut sessions = state.own.clone();
+    let mut starts = state.starts.clone();
     let mut unreachable_hosts = Vec::new();
     if include_peers {
         for (_, entries) in &state.peer_groups {
             sessions.extend(entries.iter().cloned());
+        }
+        for (_, entries) in &state.peer_starts {
+            starts.extend(entries.iter().cloned());
         }
         unreachable_hosts = state.unreachable.clone();
     }
@@ -378,11 +413,7 @@ fn snapshot_and_drain(
         event: Some(Event::Snapshot(SessionListSnapshot {
             sessions,
             unreachable_hosts,
-            starts: if include_starts {
-                state.starts.clone()
-            } else {
-                Vec::new()
-            },
+            starts: if include_starts { starts } else { Vec::new() },
         })),
     };
     drain(rx);
@@ -607,8 +638,12 @@ mod tests {
         fn peers(&self) -> Vec<String> {
             Vec::new()
         }
-        async fn list_peer(&self, _peer: &str) -> Result<Vec<SessionEntry>, String> {
-            Ok(Vec::new())
+        async fn list_peer(
+            &self,
+            _peer: &str,
+            _include_starts: bool,
+        ) -> Result<PeerListing, String> {
+            Ok(PeerListing::default())
         }
     }
 
@@ -662,7 +697,7 @@ mod tests {
         // the count, so no other lock acquisition can slip between them — and a replacement
         // watcher attaches before the abort lands, as the drawer's repair (a closed watch
         // reopened at once) orders them
-        let taken = feed.release_watcher(false);
+        let taken = feed.release_watcher(false, false);
         let mut replacement = feed.watch(false, false);
         drop(taken);
 
