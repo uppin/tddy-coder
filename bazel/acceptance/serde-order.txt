@@ -1,0 +1,3 @@
+# test(coding-agent-specs): compare the rendered cursor slot as JSON values, not key order (#bazel-rust-2 6/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/serde-order.txt
+test  //packages/tddy-coding-agent-specs:tddy-coding-agent-specs-unit

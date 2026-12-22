@@ -327,7 +327,9 @@ Newest last. Each: what happened, the fix, the PR.
     and cargo passes. A failing assertion that prints the same data in a different order is this. It is
     skipped by full name with `unit_test_skips` and the TODO says how to close it (compare parsed values);
     a `crate.annotation` can only add features, not remove one. `cargo tree --offline --workspace -e
-    features -i <crate>` shows what the Bazel resolution sees. (#1301)
+    features -i <crate>` shows what the Bazel resolution sees. Closed for this test in #1309: the assertion parses both
+    sides with `serde_json::from_slice::<Value>` and compares the values, which are equal in either key order, so the skip
+    is gone; prefer that to a skip whenever the data, not its rendering, is what the test is about. (#1301, #1309)
 31. **A test that writes an executable into its temp dir and runs it times out under the darwin sandbox,
     and the first-pass screen for "spawns a child process" misses it.** `tddy-agent-backend`'s
     `conversation_id_adapter_unit` writes a `#!/bin/sh` stub `agent` and mints a chat through it: two of its
