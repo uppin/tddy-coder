@@ -165,7 +165,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, task, metrics, sandbox,
-subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, stdio, agent-backend, coding-agent-specs, supervisor, service.
+subagent-worktree, git-clone, lsp, metrics-store, process-capture, remote-shell, sandbox-cgroups, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, service.
 They spawn a child process, run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. Each excluded test is also an
 `excluded` line in its node's acceptance list, so the runner checks the TODO names it. An in-crate test
