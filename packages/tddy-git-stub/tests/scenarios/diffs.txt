@@ -1,0 +1,20 @@
+# A change on a branch: its diff, the patch applied to main, ignore rules, and the history between.
+init -q -b main
+> .gitignore target
+> a.txt one
+add .gitignore a.txt
+commit -q -m base
+checkout -q -b feature
+> a.txt two
+commit -q -a -m change
+diff main feature
+diff --name-only main feature
+diff --stat main feature
+merge-base main feature
+rev-list --count main..feature
+check-ignore target
+checkout -q main
+diff main feature --binary --output=../change.patch
+apply --check ../change.patch
+apply ../change.patch
+status --porcelain

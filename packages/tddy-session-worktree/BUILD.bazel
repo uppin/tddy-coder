@@ -14,10 +14,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow",
         "//packages/tddy-workspace-bins",
     ],
-    # They run `git` against real repositories: cargo still runs them.
-    excluded_tests = [
-        "tests/branch_base_sync_acceptance.rs",
-        "tests/branch_worktree_intent_acceptance.rs",
-        "tests/unified_chain_base_resolution.rs",
-    ],
+    # Compiles in a sibling package's proto (include_str! of tddy-service/proto/…/remote.proto): it needs the
+    # sibling-sources capability of #bazel-rust-2 1/19, in the other stack. cargo still runs it.
+    excluded_tests = ["tests/branch_worktree_intent_acceptance.rs"],
 )

@@ -19,6 +19,7 @@ mod commit;
 mod config;
 mod cx;
 mod date;
+mod diffs;
 mod fail;
 mod format;
 mod head;
@@ -161,6 +162,12 @@ pub enum Subcommand {
     Rm,
     ReadTree,
     Worktree,
+    Diff,
+    Apply,
+    CheckIgnore,
+    RevList,
+    MergeBase,
+    DiffTree,
     Remote,
     Push,
     Fetch,
@@ -200,6 +207,12 @@ impl Subcommand {
             "rm" => Rm,
             "read-tree" => ReadTree,
             "worktree" => Worktree,
+            "diff" => Diff,
+            "apply" => Apply,
+            "check-ignore" => CheckIgnore,
+            "rev-list" => RevList,
+            "merge-base" => MergeBase,
+            "diff-tree" => DiffTree,
             "remote" => Remote,
             "push" => Push,
             "fetch" => Fetch,
@@ -315,6 +328,17 @@ fn dispatch(
     ctx: &Context,
     argv: &[String],
 ) -> i32 {
+    if matches!(
+        sub,
+        Subcommand::Diff
+            | Subcommand::Apply
+            | Subcommand::CheckIgnore
+            | Subcommand::RevList
+            | Subcommand::MergeBase
+            | Subcommand::DiffTree
+    ) {
+        return diffs::run(sub, globals, args, ctx);
+    }
     if matches!(
         sub,
         Subcommand::Remote
