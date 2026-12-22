@@ -1,7 +1,8 @@
 /**
  * The testkit's unary-backed stream, registered globally in `cypress/support/component.ts`:
  * a backend that serves the unary `startSession` but not `streamStartSession` answers the stream by
- * running the unary handler and emitting its answer as the stream's only `result` event.
+ * running the unary handler and emitting its answer as the stream's `result` event, preceded by the
+ * `started` event a real host names the start's task with (`#start-tab` 8/8).
  *
  * Drives the testkit directly (backend + typed client), without mounting a component.
  */
@@ -47,11 +48,11 @@ async function collectOutcome(
 }
 
 describe("registerUnaryBackedStream: StartSession over a stream", () => {
-  it("answers streamStartSession with a single result carrying the unary startSession answer", () => {
+  it("answers streamStartSession with a started event, then a result carrying the unary startSession answer", () => {
     const backend = aBackendServingOnlyUnaryStartSession();
 
     streamStartSessionOn(backend).should("deep.equal", {
-      events: [{ case: "result", sessionId: STUB_SESSION_ID }],
+      events: [{ case: "started", sessionId: undefined }, { case: "result", sessionId: STUB_SESSION_ID }],
       failure: undefined,
     });
   });
@@ -62,7 +63,7 @@ describe("registerUnaryBackedStream: StartSession over a stream", () => {
     });
 
     streamStartSessionOn(backend).should("deep.equal", {
-      events: [{ case: "result", sessionId: STUB_SESSION_ID }],
+      events: [{ case: "started", sessionId: undefined }, { case: "result", sessionId: STUB_SESSION_ID }],
       failure: undefined,
     });
   });
