@@ -30,7 +30,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan;
+use tddy_sandbox_fixtures::write_exec_plan;
 
 use prost::Message as _;
 use tddy_core::session_lifecycle::unified_session_dir_path;

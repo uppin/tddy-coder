@@ -12,7 +12,7 @@ use tddy_service::proto::sandbox::session_frame::Payload as SessionPayload;
 use tddy_service::proto::sandbox::{
     EchoRequest, EchoStreamFrame, HostPoll, SandboxInput, SessionFrame, SubscribeTerminal,
 };
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan;
+use tddy_sandbox_fixtures::write_exec_plan;
 use tokio_stream::wrappers::ReceiverStream;
 
 fn tddy_tools_path() -> PathBuf {

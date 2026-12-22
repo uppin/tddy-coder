@@ -133,6 +133,8 @@ members = [
     "packages/tddy-supervisor",
     "packages/tddy-users-file",
     "packages/tddy-desktop/src-tauri",
+    "packages/tddy-sandbox-testkit",
+    "packages/tddy-sandbox-fixtures",
 ]
 exclude = [
     # Real cargo workspace used as a tddy-build example fixture; built by the

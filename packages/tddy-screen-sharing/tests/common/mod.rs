@@ -45,7 +45,7 @@ use tddy_service::proto::screen_sharing::{
     ScreenSharingService, ScreenSharingTarget as ProtoScreenSharingTarget, StartHostStreamRequest,
     StartStreamRequest, StartStreamResponse, StopHostStreamRequest,
 };
-use tddy_testing_commons::process_is_alive;
+use tddy_sandbox_fixtures::process_is_alive;
 use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_testing_commons::wait::eventually;
 

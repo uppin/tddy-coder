@@ -21,10 +21,7 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_testing_commons::{
-    process_is_alive, write_egress_probe_claude_script, EGRESS_PROBE_DIRECT_DENIED,
-    EGRESS_PROBE_SESSION_CHANNEL_OK,
-};
+use tddy_sandbox_fixtures::{process_is_alive, write_egress_probe_claude_script, EGRESS_PROBE_DIRECT_DENIED, EGRESS_PROBE_SESSION_CHANNEL_OK};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 

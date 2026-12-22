@@ -58,6 +58,7 @@ tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # `write_exec_plan`: the process a runner test puts in the PTY; `eventually` — the recording tests
 # wait on a file the periodic recorder writes.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `workspace_exec_tool_names`, pinned to the tool catalog by `tool_catalog_sync`.
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 pretty_assertions = { workspace = true }

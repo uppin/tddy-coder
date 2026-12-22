@@ -21,8 +21,8 @@ use tddy_sandbox_runner::{
     connect_sandbox_client_uds, run_exec_plan, run_host_relay, ExecuteToolResponse,
     HostRelayConfig, HostToolHandler, SandboxRunnerArgs,
 };
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan_with_shim;
-use tddy_testing_commons::CONNECT_PROBE_TUNNEL_OK;
+use tddy_sandbox_fixtures::write_exec_plan_with_shim;
+use tddy_sandbox_fixtures::CONNECT_PROBE_TUNNEL_OK;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;

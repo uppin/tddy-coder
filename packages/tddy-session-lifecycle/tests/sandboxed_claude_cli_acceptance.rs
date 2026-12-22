@@ -27,7 +27,8 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_testing_commons::{a_stub_http_endpoint_answering_ok, process_is_alive};
+use tddy_testing_commons::a_stub_http_endpoint_answering_ok;
+use tddy_sandbox_fixtures::process_is_alive;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "claude-opus-4-8";

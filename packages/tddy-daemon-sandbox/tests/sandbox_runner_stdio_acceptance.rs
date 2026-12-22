@@ -67,7 +67,7 @@ fn sandbox_runner_stdio_command(work_dir: &std::path::Path) -> Command {
     // clap without affecting behavior. `--tddy-tools-path` names the tool server; `/bin/sleep` stands in
     // for it and, via the exec plan, for the process in the PTY, since neither is invoked for real.
     let grpc_socket = work_dir.join("unused.grpc.sock");
-    let exec_plan = tddy_testing_commons::sandbox_fixtures::write_exec_plan(
+    let exec_plan = tddy_sandbox_fixtures::write_exec_plan(
         work_dir,
         &["/bin/sleep", "--model", "claude-opus-4-8"],
     );

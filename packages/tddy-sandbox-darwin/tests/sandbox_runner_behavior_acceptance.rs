@@ -6,11 +6,9 @@ use std::time::Duration;
 use tddy_sandbox::format_egress_logs;
 use tddy_sandbox_darwin::SandboxRunnerArgs;
 use tddy_sandbox_runner::run_exec_plan;
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan_with_shim;
-use tddy_testing_commons::{
-    write_connect_proxy_claude_script, write_egress_probe_claude_script, SandboxSessionChannelHost,
-    CONNECT_PROBE_TUNNEL_OK, EGRESS_PROBE_SESSION_CHANNEL_OK,
-};
+use tddy_sandbox_fixtures::write_exec_plan_with_shim;
+use tddy_sandbox_fixtures::{write_connect_proxy_claude_script, write_egress_probe_claude_script, CONNECT_PROBE_TUNNEL_OK, EGRESS_PROBE_SESSION_CHANNEL_OK};
+use tddy_sandbox_testkit::SandboxSessionChannelHost;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 

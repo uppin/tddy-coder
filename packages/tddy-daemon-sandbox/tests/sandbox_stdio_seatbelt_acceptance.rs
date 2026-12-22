@@ -9,7 +9,7 @@
 
 use std::path::PathBuf;
 use std::time::Duration;
-use tddy_testing_commons::sandbox_fixtures::write_exec_plan;
+use tddy_sandbox_fixtures::write_exec_plan;
 
 use async_trait::async_trait;
 use prost::Message;

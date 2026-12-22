@@ -13378,6 +13378,7 @@ dependencies = [
  "tddy-room-testkit",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-files",
@@ -13423,6 +13424,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-sandbox-cgroups",
  "tddy-sandbox-darwin",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-qemu",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
@@ -13808,6 +13810,7 @@ dependencies = [
  "tddy-daemon-auth",
  "tddy-fs",
  "tddy-rpc",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
  "tddy-stdio",
  "tddy-testing-commons",
@@ -14357,16 +14360,25 @@ dependencies = [
  "serial_test",
  "tddy-fs",
  "tddy-sandbox",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testkit",
  "tddy-service",
  "tddy-session-tool-client",
- "tddy-testing-commons",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
+]
+
+[[package]]
+name = "tddy-sandbox-fixtures"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
 ]
 
 [[package]]
@@ -14441,6 +14453,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-sandbox-testkit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "tddy-sandbox-darwin",
+ "tddy-sandbox-runner",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-screen-sharing"
 version = "0.1.0"
 dependencies = [
@@ -14465,6 +14488,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-livekit",
  "tddy-rpc",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-ssh-key",
  "tddy-testing-commons",
@@ -14779,6 +14803,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-cgroups",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
  "tddy-semantic-index",
  "tddy-service",
@@ -15191,9 +15216,6 @@ dependencies = [
  "serde_json",
  "tddy-core",
  "tddy-sandbox",
- "tddy-sandbox-darwin",
- "tddy-sandbox-runner",
- "tddy-service",
  "tddy-task",
  "tempfile",
  "tokio",
