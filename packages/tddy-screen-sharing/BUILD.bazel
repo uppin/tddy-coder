@@ -1,0 +1,25 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-screen-sharing",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-host-service",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-ssh-key",
+    ],
+    dev_deps = [
+        "//packages/tddy-credential-sync",
+        "//packages/tddy-fs",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-testing-commons",
+    ],
+    # `dead_vnc_service_removed` reads `tddy-daemon/src` and `tests`, a sibling crate that is not on Bazel (its `-cargo-files` are in the root's `workspace-cargo-files`).
+    test_data = ["//:workspace-cargo-files"],
+    # The in-crate tests import `tddy-livekit`, which is not on Bazel yet: cargo still runs them.
+    unit_tests = False,
+)

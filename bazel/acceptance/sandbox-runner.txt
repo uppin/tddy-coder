@@ -4,9 +4,9 @@ build //packages/tddy-model-registry:tddy-model-registry
 test  //packages/tddy-model-registry:test-fs_port
 test  //packages/tddy-model-registry:test-model_acp_service_acceptance
 test  //packages/tddy-model-registry:test-model_registry_reserved_names_unit
+test  //packages/tddy-model-registry:test-model_registry_store_unit
 test  //packages/tddy-model-registry:test-ollama_provider_client_integration
 excluded packages/tddy-model-registry/tests/model_registry_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-model-registry.md
-excluded packages/tddy-model-registry/tests/model_registry_store_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-model-registry.md
 build //packages/tddy-sandbox-runner:tddy-sandbox-runner
 build //packages/tddy-sandbox-runner:bin-tddy-sandbox-runner
 test  //packages/tddy-sandbox-runner:tddy-sandbox-runner-unit
@@ -17,28 +17,28 @@ test  //packages/tddy-sandbox-runner:test-host_relay_dispatch
 test  //packages/tddy-sandbox-runner:test-host_relay_terminal_events
 test  //packages/tddy-sandbox-runner:test-in_jail_tool_dispatch
 test  //packages/tddy-sandbox-runner:test-in_jail_tool_dispatch_logging
+test  //packages/tddy-sandbox-runner:test-runner_cli_surface
 test  //packages/tddy-sandbox-runner:test-secret_envs
 test  //packages/tddy-sandbox-runner:test-uds_session_channel
-excluded packages/tddy-sandbox-runner/tests/runner_cli_surface.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-runner.md
 build //packages/tddy-screen-sharing:tddy-screen-sharing
+test  //packages/tddy-screen-sharing:test-bridge_readiness_acceptance
+test  //packages/tddy-screen-sharing:test-dead_vnc_service_removed
 test  //packages/tddy-screen-sharing:test-fs_port
+test  //packages/tddy-screen-sharing:test-host_desktop_sign_in_acceptance
+test  //packages/tddy-screen-sharing:test-ios_simulator_targets_acceptance
 test  //packages/tddy-screen-sharing:test-screen_sharing_record_propagation
 test  //packages/tddy-screen-sharing:test-screen_sharing_records_unit
 test  //packages/tddy-screen-sharing:test-screen_sharing_service_acceptance
 test  //packages/tddy-screen-sharing:test-session_vault_target_store_acceptance
-excluded packages/tddy-screen-sharing/tests/bridge_readiness_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-screen-sharing.md
-excluded packages/tddy-screen-sharing/tests/dead_vnc_service_removed.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-screen-sharing.md
-excluded packages/tddy-screen-sharing/tests/host_desktop_sign_in_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-screen-sharing.md
-excluded packages/tddy-screen-sharing/tests/ios_simulator_targets_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-screen-sharing.md
-excluded packages/tddy-screen-sharing/tests/x11_channels_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-screen-sharing.md
+test  //packages/tddy-screen-sharing:test-x11_channels_acceptance
 build //packages/tddy-sandbox-darwin:tddy-sandbox-darwin
 test  //packages/tddy-sandbox-darwin:tddy-sandbox-darwin-unit
 test  //packages/tddy-sandbox-darwin:test-fs_port
+test  //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance
+test  //packages/tddy-sandbox-darwin:test-secret_channel
 test  //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
 excluded packages/tddy-sandbox-darwin/tests/profile_loopback_validity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
-excluded packages/tddy-sandbox-darwin/tests/sandbox_runner_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
 excluded packages/tddy-sandbox-darwin/tests/sandbox_runner_behavior_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
 excluded packages/tddy-sandbox-darwin/tests/seatbelt_confinement_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
-excluded packages/tddy-sandbox-darwin/tests/secret_channel.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
 build //packages/tddy-sandbox-testkit:tddy-sandbox-testkit
 test  //packages/tddy-sandbox-testkit:tddy-sandbox-testkit-unit
