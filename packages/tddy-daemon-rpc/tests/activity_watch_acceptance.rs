@@ -178,8 +178,6 @@ fn result_of(answer: &ExecuteToolResponse) -> Value {
 
 #[tokio::test]
 async fn an_activity_watch_delivers_the_calls_end_its_filter_names() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose watch of its child asks for `activity`, narrowed to REPORT: lines
     let world = a_world().await;
     let watch_id = world
@@ -217,8 +215,6 @@ async fn an_activity_watch_delivers_the_calls_end_its_filter_names() {
 
 #[tokio::test]
 async fn a_session_nothing_asks_the_activity_of_records_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a watch over `other_child` that narrows by nothing: any recorded call of it would be
     // delivered — and a third session no watch names at all
     let world = a_world().await;
@@ -258,8 +254,6 @@ async fn a_session_nothing_asks_the_activity_of_records_nothing() {
 
 #[tokio::test]
 async fn a_watch_whose_activity_filter_is_no_regular_expression_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator asking for an activity filter whose text is no regex
     let world = a_world().await;
     let answer = world

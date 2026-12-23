@@ -256,8 +256,6 @@ fn unreachable_hosts(listing: &ListProjectWorkQueuesResponse) -> Vec<String> {
 
 #[tokio::test]
 async fn list_project_work_queues_lists_every_stack_of_the_project_on_every_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a stack of the project on each host, an orchestrator on A naming A's, and a stack of
     // another project on A that must not be listed
     let world = two_hosts_in_one_common_room();
@@ -298,8 +296,6 @@ async fn list_project_work_queues_lists_every_stack_of_the_project_on_every_host
 
 #[tokio::test]
 async fn an_unreachable_host_is_named_not_silently_dropped() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — host-c is eligible and never answers
     let world = two_hosts_in_one_common_room();
     let on_a = world.a.holding_a_stack(THIS_PROJECT, &["Add token store"]);
@@ -327,8 +323,6 @@ async fn an_unreachable_host_is_named_not_silently_dropped() {
 
 #[tokio::test]
 async fn a_planned_pr_added_by_stack_address_lands_in_that_stack() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a stack no session names, addressed on the host that holds it
     let world = two_hosts_in_one_common_room();
     let on_a = world.a.holding_a_stack(THIS_PROJECT, &["Add token store"]);
@@ -356,8 +350,6 @@ async fn a_planned_pr_added_by_stack_address_lands_in_that_stack() {
 
 #[tokio::test]
 async fn a_stack_address_naming_another_host_is_served_there() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the stack lives on B; the caller asks A
     let world = two_hosts_in_one_common_room();
     let on_b = world.b.holding_a_stack(THIS_PROJECT, &["Add login screen"]);
@@ -393,8 +385,6 @@ async fn a_stack_address_naming_another_host_is_served_there() {
 
 #[tokio::test]
 async fn a_session_id_address_resolves_to_the_queue_that_session_owns() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a session that owns a work queue
     let world = two_hosts_in_one_common_room();
     let on_a =

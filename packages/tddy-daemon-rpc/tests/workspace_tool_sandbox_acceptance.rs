@@ -364,8 +364,6 @@ fn jail_marker_of(response: &ExecuteToolResponse) -> Option<String> {
 /// whether a tool goes to the jail.
 #[tokio::test]
 async fn a_workspace_session_started_with_sandbox_records_sandbox_true_in_its_metadata() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = CodebaseHost::with_provisioner(Arc::new(RecordingProvisioner::default()));
 
@@ -383,8 +381,6 @@ async fn a_workspace_session_started_with_sandbox_records_sandbox_true_in_its_me
 /// would route through a jail nobody asked for.
 #[tokio::test]
 async fn a_workspace_session_started_without_sandbox_records_no_sandbox_in_its_metadata() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = CodebaseHost::with_provisioner(Arc::new(RecordingProvisioner::default()));
 
@@ -402,8 +398,6 @@ async fn a_workspace_session_started_without_sandbox_records_no_sandbox_in_its_m
 /// built around any other directory would confine the wrong tree.
 #[tokio::test]
 async fn the_jail_is_provisioned_around_the_sessions_own_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -432,8 +426,6 @@ async fn the_jail_is_provisioned_around_the_sessions_own_worktree() {
 /// An unsandboxed workspace session must not pay for a jail it will never dispatch through.
 #[tokio::test]
 async fn no_jail_is_provisioned_for_an_unsandboxed_workspace_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -455,8 +447,6 @@ async fn no_jail_is_provisioned_for_an_unsandboxed_workspace_session() {
 /// worktree it would otherwise have written to is untouched.
 #[tokio::test]
 async fn execute_tool_on_a_sandboxed_workspace_session_runs_in_the_jail_not_on_the_host_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -497,8 +487,6 @@ async fn execute_tool_on_a_sandboxed_workspace_session_runs_in_the_jail_not_on_t
 /// for. It takes the same route as every other tool.
 #[tokio::test]
 async fn a_shell_tool_on_a_sandboxed_workspace_session_is_dispatched_to_the_jail() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -528,8 +516,6 @@ async fn a_shell_tool_on_a_sandboxed_workspace_session_is_dispatched_to_the_jail
 /// precisely so the two cannot drift — including over which side of the jail boundary a tool runs.
 #[tokio::test]
 async fn stream_execute_tool_on_a_sandboxed_workspace_session_is_dispatched_to_the_jail() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -567,8 +553,6 @@ async fn stream_execute_tool_on_a_sandboxed_workspace_session_is_dispatched_to_t
 /// still runs on the host worktree and never reaches a jail.
 #[tokio::test]
 async fn execute_tool_on_an_unsandboxed_workspace_session_still_runs_on_the_host_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -608,8 +592,6 @@ async fn execute_tool_on_an_unsandboxed_workspace_session_still_runs_on_the_host
 #[tokio::test]
 async fn a_sandboxed_workspace_start_on_an_unsupported_platform_is_refused_with_failed_precondition(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = CodebaseHost::with_provisioner(Arc::new(UnsupportedPlatformProvisioner));
 
@@ -632,8 +614,6 @@ async fn a_sandboxed_workspace_start_on_an_unsupported_platform_is_refused_with_
 /// is a session the operator can see, list and resume, whose tools were never confined.
 #[tokio::test]
 async fn a_sandboxed_workspace_start_that_cannot_be_confined_leaves_no_session_behind() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = CodebaseHost::with_provisioner(Arc::new(UnsupportedPlatformProvisioner));
     let chosen_id = "019d105b-ac0f-78d3-9a89-409731145a41";
@@ -663,8 +643,6 @@ async fn a_sandboxed_workspace_start_that_cannot_be_confined_leaves_no_session_b
 /// no jail was ever provisioned.
 #[tokio::test]
 async fn a_semantic_index_that_cannot_be_built_stops_the_start_before_any_jail_is_provisioned() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host with no embedder available, so indexing is the step that fails
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -690,8 +668,6 @@ async fn a_semantic_index_that_cannot_be_built_stops_the_start_before_any_jail_i
 /// `split-sandbox-resume`'s to add; until it exists, refusing is the only honest answer.
 #[tokio::test]
 async fn a_sandboxed_workspace_session_whose_jail_is_gone_is_refused_rather_than_run_on_the_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a sandboxed workspace session, and a daemon that has since restarted
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -731,8 +707,6 @@ async fn a_sandboxed_workspace_session_whose_jail_is_gone_is_refused_rather_than
 /// above is about the missing jail and not about restarting.
 #[tokio::test]
 async fn an_unsandboxed_workspace_session_still_serves_its_tools_after_a_daemon_restart() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -766,8 +740,6 @@ async fn an_unsandboxed_workspace_session_still_serves_its_tools_after_a_daemon_
 /// checkout for the rest of the daemon's life. Deleting the session has to take it too.
 #[tokio::test]
 async fn deleting_a_sandboxed_workspace_session_stops_its_jail() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -798,8 +770,6 @@ async fn deleting_a_sandboxed_workspace_session_stops_its_jail() {
 /// find a registered jail whose process is gone.
 #[tokio::test]
 async fn a_deleted_sandboxed_workspace_session_no_longer_serves_tools_from_its_jail() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);

@@ -207,8 +207,6 @@ async fn refusal(daemon: &TestDaemon, request: ListProjectBranchesRequest) -> Co
 
 #[tokio::test]
 async fn list_project_branches_lists_every_branch_under_the_tracked_remote() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host().with_a_project_cloned_from_upstream();
 
@@ -225,8 +223,6 @@ async fn list_project_branches_lists_every_branch_under_the_tracked_remote() {
 
 #[tokio::test]
 async fn list_project_branches_answers_the_tracked_remote_as_the_default_remote() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host().with_a_project_cloned_from_upstream();
 
@@ -241,8 +237,6 @@ async fn list_project_branches_answers_the_tracked_remote_as_the_default_remote(
 
 #[tokio::test]
 async fn list_project_branches_accepts_a_project_id_padded_with_whitespace() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host().with_a_project_cloned_from_upstream();
 
@@ -305,8 +299,6 @@ async fn list_project_branches_fails_when_the_working_copy_is_not_a_repository()
 
 #[tokio::test]
 async fn list_project_branches_rejects_an_unknown_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host().with_a_project_cloned_from_upstream();
     let request = ListProjectBranchesRequest {
@@ -323,8 +315,6 @@ async fn list_project_branches_rejects_an_unknown_session() {
 
 #[tokio::test]
 async fn list_project_branches_rejects_a_github_user_with_no_os_user() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host().with_a_project_cloned_from_upstream();
 

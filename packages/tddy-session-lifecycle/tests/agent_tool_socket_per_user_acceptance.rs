@@ -88,8 +88,6 @@ async fn is_served(socket: &Path) -> bool {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_cursor_sessions_hooks_report_over_its_users_served_agent_tool_socket() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server daemon with cursor.yaml as acme
     let daemon = a_server_daemon_with_a_copy_of("cursor");
 
@@ -112,8 +110,6 @@ async fn a_host_cursor_sessions_hooks_report_over_its_users_served_agent_tool_so
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_claude_sessions_hooks_report_over_its_users_served_agent_tool_socket() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server daemon with claude.yaml as acme
     let daemon = a_server_daemon_with_a_copy_of("claude");
 

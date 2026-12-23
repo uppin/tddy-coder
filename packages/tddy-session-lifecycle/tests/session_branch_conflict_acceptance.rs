@@ -278,8 +278,6 @@ async fn start(world: &World, req: StartSessionRequest) -> StartSessionResponse 
 
 #[tokio::test]
 async fn start_session_reports_branch_conflict_instead_of_suffixing_an_owned_branch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -307,8 +305,6 @@ async fn start_session_reports_branch_conflict_instead_of_suffixing_an_owned_bra
 
 #[tokio::test]
 async fn start_session_branch_conflict_creates_no_session_branch_or_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -338,8 +334,6 @@ async fn start_session_branch_conflict_creates_no_session_branch_or_worktree() {
 
 #[tokio::test]
 async fn start_session_branch_conflict_identifies_the_owning_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -369,8 +363,6 @@ async fn start_session_branch_conflict_identifies_the_owning_session() {
 
 #[tokio::test]
 async fn start_session_branch_conflict_prefers_the_active_owner_over_a_newer_idle_one() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two sessions claim the branch; only the older one is running.
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -404,8 +396,6 @@ async fn start_session_branch_conflict_prefers_the_active_owner_over_a_newer_idl
 
 #[tokio::test]
 async fn start_session_branch_conflict_prefers_the_most_recently_updated_idle_owner() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two idle sessions claim the branch.
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -438,8 +428,6 @@ async fn start_session_branch_conflict_prefers_the_most_recently_updated_idle_ow
 
 #[tokio::test]
 async fn start_session_branch_conflict_suggests_the_first_free_suffixed_branch_name() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the suffix the legacy path would have reached first is already taken.
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -462,8 +450,6 @@ async fn start_session_branch_conflict_suggests_the_first_free_suffixed_branch_n
 
 #[tokio::test]
 async fn start_session_suffixes_when_the_branch_exists_but_no_session_owns_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a bare git branch with no session behind it.
     let world = a_world();
     git(&world.repo, &["branch", "feat/solo"]);
@@ -492,8 +478,6 @@ async fn start_session_suffixes_when_the_branch_exists_but_no_session_owns_it() 
 
 #[tokio::test]
 async fn start_session_suffixes_an_owned_branch_when_on_branch_conflict_is_empty() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the same owned branch as the headline test, but the caller did not opt in.
     let world = a_world();
     git(&world.repo, &["branch", OWNED_BRANCH]);
@@ -528,8 +512,6 @@ async fn start_session_suffixes_an_owned_branch_when_on_branch_conflict_is_empty
 
 #[tokio::test]
 async fn start_session_work_on_selected_branch_shares_the_owning_sessions_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the owning session's worktree for the branch already exists on disk. This is what the
     // operator's "add another agent" choice re-submits, so it must land on the same checkout.
     let world = a_world();

@@ -336,8 +336,6 @@ async fn agent_ids_on_the_roster_of(daemon: &TestDaemon, session_id: &str) -> Ve
 
 #[tokio::test]
 async fn a_workspace_session_refuses_a_model_agent_of_this_daemon_naming_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a model agent this daemon defines
     let host = a_codebase_host_in_a_common_room();
     a_model_agent_on_this_host(&host.sessions_base, "explorer");
@@ -368,8 +366,6 @@ async fn a_workspace_session_refuses_a_model_agent_of_this_daemon_naming_it() {
 
 #[tokio::test]
 async fn a_workspace_session_refuses_a_coding_agent_of_another_daemon_naming_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a coding agent the laptop owns, in the common room
     let host = a_codebase_host_in_a_common_room();
     let agent = format!("{LAPTOPS_CODING_AGENT}@{LAPTOP}");
@@ -411,8 +407,6 @@ async fn a_workspace_session_refuses_a_coding_agent_of_another_daemon_naming_it(
 
 #[tokio::test]
 async fn a_workspace_session_admits_a_coding_agent_of_this_daemon_and_records_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a coding agent this daemon offers
     let host = a_codebase_host_in_a_common_room();
     let agent = format!("{LOCAL_CODING_AGENT}@{CODEBASE_HOST}");

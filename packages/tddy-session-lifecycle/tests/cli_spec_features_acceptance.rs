@@ -96,8 +96,6 @@ fn claude_resume_argv(stub: &str, session_id: &str) -> Vec<String> {
 #[serial_test::serial]
 async fn a_copy_of_claude_yaml_under_another_id_starts_in_tmux_with_the_argv_the_claude_spec_renders_and_resumes_the_same_way(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml as acme, and a private tmux server
     let _tmux = PrivateTmux::started();
     let daemon = a_daemon_with_a_claude_copy();
@@ -165,8 +163,6 @@ async fn a_copy_of_claude_yaml_under_another_id_starts_in_tmux_with_the_argv_the
 #[serial_test::serial]
 async fn a_copy_of_claude_yaml_under_another_id_as_a_project_home_main_records_its_role_and_restricts_its_tools(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml as acme, which declares `project_home_main`
     let daemon = a_daemon_with_a_claude_copy();
 
@@ -281,8 +277,6 @@ impl Drop for AnSshTarget {
 #[serial_test::serial]
 async fn a_copy_of_claude_yaml_under_another_id_on_an_ssh_host_writes_its_slot_files_on_the_target_only(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml as acme, and an ssh target that answers
     let target = AnSshTarget::installed(false);
     let daemon = a_daemon_with_a_claude_copy();
@@ -320,8 +314,6 @@ async fn a_copy_of_claude_yaml_under_another_id_on_an_ssh_host_writes_its_slot_f
 #[serial_test::serial]
 async fn a_copy_of_claude_yaml_under_another_id_on_an_ssh_host_runs_without_the_daemons_tddy_variables(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a TDDY_ variable in the daemon's own environment, claude.yaml as acme, and an ssh
     // target that answers
     let _leak = agent_registry_support::ATddyVariableInTheDaemon::set("TDDY_LEAK_PROBE", "1");
@@ -345,8 +337,6 @@ async fn a_copy_of_claude_yaml_under_another_id_on_an_ssh_host_runs_without_the_
 #[serial_test::serial]
 async fn a_managed_claude_copys_shell_run_tddy_tools_submit_reaches_its_session_with_no_tddy_variable_in_the_agent(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml as acme, whose stub runs `tddy-tools submit` from its own shell
     let daemon = a_registry_daemon()
         .with_tool("acme.yaml", &builtin_yaml_as("claude", COPY_ID))
@@ -389,8 +379,6 @@ async fn a_managed_claude_copys_shell_run_tddy_tools_submit_reaches_its_session_
 #[tokio::test]
 #[serial_test::serial]
 async fn a_copy_of_cursor_yaml_under_another_id_starts_with_its_hooks_and_a_minted_chat_id() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — cursor.yaml as acme; the stub's `create-chat` prints MINTED_CHAT_ID
     let daemon = a_daemon_with_a_cursor_copy();
 
@@ -436,8 +424,6 @@ const A_HUNG_START: Duration = Duration::from_secs(30);
 #[serial_test::serial]
 async fn a_cursor_chat_mint_that_never_returns_refuses_the_start_after_its_deadline_naming_the_agent(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — cursor.yaml as acme, its mint bounded at one second, and a `create-chat` that never
     // returns
     let daemon = a_registry_daemon()
@@ -478,8 +464,6 @@ const A_HUNG_SSH_START: Duration = Duration::from_secs(90);
 #[serial_test::serial]
 async fn an_ssh_slot_write_that_never_returns_refuses_the_start_after_its_deadline_naming_the_host()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml as acme, and an ssh target that never answers a file write
     let _target = AnSshTarget::installed(true);
     let daemon = a_daemon_with_a_claude_copy();
@@ -526,8 +510,6 @@ mod jailed {
     #[tokio::test]
     #[serial_test::serial]
     async fn a_copy_of_claude_yaml_under_another_id_starts_in_a_jail_with_its_closure_tools() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_daemon_with_a_claude_copy();
 

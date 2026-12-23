@@ -507,8 +507,6 @@ async fn claude_cli_session_pty_argv_includes_explicit_permission_mode() {
 #[tokio::test]
 #[serial_test::serial]
 async fn start_session_rpc_threads_permission_mode_to_pty() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

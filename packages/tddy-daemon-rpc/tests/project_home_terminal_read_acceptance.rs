@@ -265,8 +265,6 @@ fn read_of(session_id: &str) -> serde_json::Value {
 #[tokio::test]
 async fn a_child_running_a_scripted_tui_shows_its_screen_text_and_cursor_through_read_session_terminal(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI has drawn a dialog and parked the cursor on its second line
     let world = a_world().await;
     let tui = start_main_terminal(
@@ -293,8 +291,6 @@ async fn a_child_running_a_scripted_tui_shows_its_screen_text_and_cursor_through
 
 #[tokio::test]
 async fn a_session_on_another_host_is_read_through_the_forward() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project on host-b, whose TUI has drawn its screen; host-a holds no
     // such session at all
     let world = a_world().await;
@@ -323,8 +319,6 @@ async fn a_session_on_another_host_is_read_through_the_forward() {
 
 #[tokio::test]
 async fn while_the_child_is_on_the_alternate_screen_the_grid_is_the_alternate_screen() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew on the primary screen, then switched to the alternate one
     let world = a_world().await;
     start_main_terminal(
@@ -346,8 +340,6 @@ async fn while_the_child_is_on_the_alternate_screen_the_grid_is_the_alternate_sc
 
 #[tokio::test]
 async fn another_projects_session_the_home_session_and_an_unknown_id_are_each_refused_naming_why() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of another project, the home session itself and an id nobody knows, each
     // with a terminal that has drawn
     let world = a_world().await;
@@ -381,8 +373,6 @@ async fn another_projects_session_the_home_session_and_an_unknown_id_are_each_re
 
 #[tokio::test]
 async fn a_session_without_a_live_terminal_is_refused_with_a_reason() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project that has no terminal running
     let world = a_world().await;
 
@@ -396,8 +386,6 @@ async fn a_session_without_a_live_terminal_is_refused_with_a_reason() {
 
 #[tokio::test]
 async fn a_non_project_home_caller_is_refused_as_permission_denied() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session of the project with a terminal that has drawn
     let world = a_world().await;
     let other = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -420,8 +408,6 @@ async fn a_non_project_home_caller_is_refused_as_permission_denied() {
 
 #[tokio::test]
 async fn the_tool_is_offered_to_a_project_home_session_and_not_to_any_other() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session and an ordinary session of the same project
     let world = a_world().await;
 

@@ -23,8 +23,6 @@ use tddy_rpc::Code;
 #[tokio::test]
 #[serial_test::serial]
 async fn a_jailed_opencode_start_without_a_route_is_refused_as_today() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — no provider account: a jail holds no OpenCode credentials of its own
     let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::OpenCode));
 
@@ -53,8 +51,6 @@ async fn a_jailed_opencode_start_without_a_route_is_refused_as_today() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_sandboxed_warp_cli_start_is_refused_failed_precondition_naming_the_placements() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::Warp));
 
@@ -81,8 +77,6 @@ async fn a_sandboxed_warp_cli_start_is_refused_failed_precondition_naming_the_pl
 #[tokio::test]
 #[serial_test::serial]
 async fn a_warp_cli_host_session_records_its_resume_token_through_the_adapter() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the stub `warp` prints Warp's exit banner naming its token, then exits
     let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::Warp));
 
@@ -111,8 +105,6 @@ async fn a_warp_cli_host_session_records_its_resume_token_through_the_adapter() 
 #[tokio::test]
 #[serial_test::serial]
 async fn a_harness_profile_naming_opencode_starts_from_the_spec() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a profile running `opencode-cli` on the Meta account
     let mut spec = ADaemonSpec::of(AHarness::OpenCode);
     spec.profiles = vec![(
@@ -166,8 +158,6 @@ async fn a_harness_profile_naming_opencode_starts_from_the_spec() {
 #[serial_test::serial]
 async fn a_routed_opencode_start_carries_the_same_route_config_inline_with_its_key_in_opencode_provider_key(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — opencode-cli on the host, on the Meta account (which serves OpenAI Responses)
     let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::OpenCode));
 
@@ -263,8 +253,6 @@ mod host {
     #[tokio::test]
     #[serial_test::serial]
     async fn a_host_opencode_start_and_resume_render_opencode_yamls_argv() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::OpenCode));
 
@@ -364,8 +352,6 @@ mod host {
     #[tokio::test]
     #[serial_test::serial]
     async fn a_host_muse_start_and_resume_render_muse_yamls_argv() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::Muse));
 
@@ -408,8 +394,6 @@ mod jailed {
     #[tokio::test]
     async fn host_and_jailed_opencode_cli_starts_and_resumes_spawn_stubs_whose_argv_env_and_inline_route_match_the_spec(
     ) {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::OpenCode));
 
@@ -449,8 +433,6 @@ mod jailed {
 
     #[tokio::test]
     async fn host_and_jailed_muse_cli_starts_and_resumes_do_the_same() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_harness_daemon(ADaemonSpec::of(AHarness::Muse));
 
@@ -485,8 +467,6 @@ mod jailed {
 
     #[tokio::test]
     async fn each_jail_reaches_only_its_declared_hosts_plus_its_routes_base_url_host() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — OpenCode on an OpenAI-compatible account whose base URL is a local stand-in, and
         // Muse on Meta; each probes the route's stand-in and an undeclared one
         let route_host = a_stub_http_endpoint_answering_ok().await;

@@ -153,8 +153,6 @@ async fn plan_submit_without_exploration_writes_no_exploration_md() {
 /// `artifacts/exploration.md` with its absolute path.
 #[tokio::test]
 async fn acceptance_tests_prompt_header_lists_exploration_md_when_present() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("exploration-hdr-at");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");

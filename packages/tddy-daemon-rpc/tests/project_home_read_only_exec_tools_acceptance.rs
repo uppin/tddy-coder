@@ -129,8 +129,6 @@ fn calling(workspace: &Workspace, tool: &str, args: serde_json::Value) -> Execut
 
 #[tokio::test]
 async fn a_project_home_session_cannot_write_or_run_a_shell_through_execute_tool() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session over a worktree holding one file
     let workspace = a_workspace_session().await;
     std::fs::write(workspace.worktree.join("kept.txt"), "original\n").unwrap();
@@ -181,8 +179,6 @@ async fn a_project_home_session_cannot_write_or_run_a_shell_through_execute_tool
 
 #[tokio::test]
 async fn a_project_home_session_still_reads_through_execute_tool() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_workspace_session().await;
     std::fs::write(workspace.worktree.join("kept.txt"), "original\n").unwrap();

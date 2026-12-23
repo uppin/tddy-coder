@@ -137,8 +137,6 @@ impl World {
 
 #[tokio::test]
 async fn an_orchestrator_is_launched_under_its_native_peer_name() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project
     let world = a_daemon_with_a_project();
 
@@ -155,8 +153,6 @@ async fn an_orchestrator_is_launched_under_its_native_peer_name() {
 
 #[tokio::test]
 async fn a_claude_child_is_launched_under_its_peer_name_and_told_to_report_to_its_orchestrator() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running Claude orchestrator
     let world = a_daemon_with_a_project();
     let orchestrator = world.a_running_orchestrator().await;
@@ -180,8 +176,6 @@ async fn a_claude_child_is_launched_under_its_peer_name_and_told_to_report_to_it
 
 #[tokio::test]
 async fn a_session_without_an_orchestrator_is_launched_unnamed_and_told_of_none() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project
     let world = a_daemon_with_a_project();
 
@@ -200,8 +194,6 @@ async fn a_session_without_an_orchestrator_is_launched_unnamed_and_told_of_none(
 
 #[tokio::test]
 async fn a_resumed_claude_child_keeps_its_peer_name_and_back_channel_guidance() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running Claude orchestrator and an exited Claude child of it
     let world = a_daemon_with_a_project();
     let orchestrator = world.a_running_orchestrator().await;
@@ -231,8 +223,6 @@ const A_CHILDS_TASK: &str = "Fix the flaky retry test";
 #[tokio::test]
 async fn a_codex_child_is_told_in_its_first_prompt_to_report_to_its_orchestrator_with_tddy_tools_send(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running Claude orchestrator on a host with Codex installed
     let world = a_daemon_with_a_project_and_coding_agents();
     let orchestrator = world.a_running_orchestrator().await;

@@ -266,8 +266,6 @@ impl ASession {
 /// happening in the one direction that matters — the caller cannot pick.
 #[tokio::test]
 async fn a_manifest_request_naming_another_agent_is_served_the_sessions_own_row() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session()
         .await
@@ -293,8 +291,6 @@ async fn a_manifest_request_naming_another_agent_is_served_the_sessions_own_row(
 /// field cannot be used to reach a file the session's row withholds.
 #[tokio::test]
 async fn a_read_request_cannot_reach_a_path_only_the_agent_it_named_would_allow() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session()
         .await
@@ -318,8 +314,6 @@ async fn a_read_request_cannot_reach_a_path_only_the_agent_it_named_would_allow(
 /// nothing but `AGENTS.md` must not become a way to read another checkout's `.claude/`.
 #[tokio::test]
 async fn a_session_that_runs_no_agent_is_served_the_shared_base_however_the_request_asks() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session()
         .await
@@ -344,8 +338,6 @@ async fn a_session_that_runs_no_agent_is_served_the_shared_base_however_the_requ
 /// silently switched off.
 #[tokio::test]
 async fn a_workspace_session_holding_a_split_agents_worktree_serves_claudes_row() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session_holding_a_split_agents_worktree()
         .await
@@ -372,8 +364,6 @@ async fn a_workspace_session_holding_a_split_agents_worktree_serves_claudes_row(
 /// agent process existed. Every file still arrives byte-exact, tagged with the path it belongs to.
 #[tokio::test]
 async fn a_batch_carries_several_files_byte_for_byte_in_one_call() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session()
         .await
@@ -405,8 +395,6 @@ async fn a_batch_carries_several_files_byte_for_byte_in_one_call() {
 /// guidance with a hole in it.
 #[tokio::test]
 async fn a_batch_naming_a_path_outside_the_allow_list_serves_none_of_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let session = a_session()
         .await

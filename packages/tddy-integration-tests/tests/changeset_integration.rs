@@ -769,8 +769,6 @@ async fn changeset_contains_clarification_qa() {
 /// After plan + acceptance-tests + red, sessions array has 3 entries with correct tags.
 #[tokio::test]
 async fn changeset_yaml_sessions_array_tracks_all_sessions() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON);

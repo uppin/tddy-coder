@@ -172,8 +172,6 @@ fn running_on_host_b(task_id: &str) -> (String, String, i32) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_start_running_on_another_host_is_listed_with_that_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut on host-b
     let world = a_world_holding_host_bs_checkouts();
     let (_stream, task_id) = world.a_start_held_on_host_b().await;
@@ -188,8 +186,6 @@ async fn a_start_running_on_another_host_is_listed_with_that_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_peers_start_is_not_asked_for_without_include_starts() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut on host-b, which host-a lists when asked for starts
     let world = a_world_holding_host_bs_checkouts();
     let (_stream, task_id) = world.a_start_held_on_host_b().await;
@@ -209,8 +205,6 @@ async fn a_peers_start_is_not_asked_for_without_include_starts() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_peers_start_is_not_listed_while_the_peer_is_unreachable_and_the_peer_is_named() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held on host-b, which host-a lists while host-b answers
     let world = a_world_holding_host_bs_checkouts();
     let (_stream, task_id) = world.a_start_held_on_host_b().await;
@@ -232,8 +226,6 @@ async fn a_peers_start_is_not_listed_while_the_peer_is_unreachable_and_the_peer_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn another_users_start_on_a_peer_is_not_listed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two starts held on host-b: the operator's, and another OS user's
     let world = a_world_holding_host_bs_checkouts();
     let (_mine, my_task) = world.a_start_held_on_host_b().await;

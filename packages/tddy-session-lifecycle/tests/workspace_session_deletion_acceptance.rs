@@ -96,8 +96,6 @@ fn register_project(sessions_base: &Path, repo_path: &Path) {
 
 #[tokio::test]
 async fn deleting_a_workspace_session_removes_its_git_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a workspace session holding a real worktree cut from the project's repo
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -139,8 +137,6 @@ async fn deleting_a_workspace_session_removes_its_git_worktree() {
 
 #[tokio::test]
 async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();

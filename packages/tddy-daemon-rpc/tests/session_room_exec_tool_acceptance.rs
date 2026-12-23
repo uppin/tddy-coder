@@ -375,8 +375,6 @@ fn commit_a_file(worktree: &Path, path: &str, contents: &str) -> String {
 #[tokio::test]
 #[serial]
 async fn a_participant_reads_a_worktree_file_through_execute_tool_in_the_session_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree holding a committed file, and an agent that joined only the session room
     let daemon = FacilitatingDaemon::with_hub().await;
     let started = daemon.a_session_with_an_open_room().await;

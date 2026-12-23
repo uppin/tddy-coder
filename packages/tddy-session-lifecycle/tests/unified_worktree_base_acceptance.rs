@@ -286,8 +286,6 @@ fn effective_base_for_session(sessions_base: &std::path::Path, session_id: &str)
 /// non-merged ancestor's `origin/<branch>`, not `origin/master`.
 #[tokio::test]
 async fn cursor_cli_pr_stack_child_bases_off_planned_node_parent() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a repo with origin, a materialized parent branch, and an orchestrator
     // session whose stack has a planned child node.
     let repo_dir = tempfile::tempdir().unwrap();
@@ -338,8 +336,6 @@ async fn cursor_cli_pr_stack_child_bases_off_planned_node_parent() {
 /// for claude-cli (regression: the claude-cli path already resolves correctly).
 #[tokio::test]
 async fn claude_cli_pr_stack_child_bases_off_planned_node_parent() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -390,8 +386,6 @@ async fn claude_cli_pr_stack_child_bases_off_planned_node_parent() {
 /// not an error. Regression guard.
 #[tokio::test]
 async fn cursor_cli_session_without_stack_parent_uses_default_base() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -503,8 +497,6 @@ fn write_orchestrator_with_externally_merged_parent(
 /// the chosen base instead of being refused with `failed_precondition`.
 #[tokio::test]
 async fn explicit_base_override_bypasses_the_gate_for_an_externally_merged_parent() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a repo with origin/main, and an orchestrator whose `child` node depends on a
     // parent `bottom` that was merged externally: branchless, `pr_status.phase` still `"open"`.
     let repo_dir = tempfile::tempdir().unwrap();
@@ -568,8 +560,6 @@ async fn explicit_base_override_bypasses_the_gate_for_an_externally_merged_paren
 /// parent. The fix bypasses the gate only for an *explicit* override, never silently.
 #[tokio::test]
 async fn empty_base_override_still_refuses_when_the_parent_is_branchless_and_non_merged() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the same externally-merged-parent stack as above.
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

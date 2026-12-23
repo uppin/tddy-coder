@@ -179,8 +179,6 @@ fn read_args(path: &Path) -> serde_json::Value {
 
 #[tokio::test]
 async fn an_orchestrator_reads_a_file_in_another_projects_worktree_by_absolute_path() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator of one project and a second project on the same host
     let host = Host::new().await;
 
@@ -204,8 +202,6 @@ async fn an_orchestrator_reads_a_file_in_another_projects_worktree_by_absolute_p
 
 #[tokio::test]
 async fn an_orchestrator_greps_across_a_sibling_sessions_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator and a worker whose worktree holds a progress note
     let host = Host::new().await;
 
@@ -229,8 +225,6 @@ async fn an_orchestrator_greps_across_a_sibling_sessions_worktree() {
 
 #[tokio::test]
 async fn an_orchestrator_reads_a_file_under_an_agents_declared_home_dir() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given Claude's persistent home holds a chat transcript
     let host = Host::new().await;
     let transcript_dir = host
@@ -257,8 +251,6 @@ async fn an_orchestrator_reads_a_file_under_an_agents_declared_home_dir() {
 
 #[tokio::test]
 async fn a_path_outside_reach_is_refused_naming_request_path_access() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a file outside every tddy worktree and agent home
     let host = Host::new().await;
 
@@ -282,8 +274,6 @@ async fn a_path_outside_reach_is_refused_naming_request_path_access() {
 
 #[tokio::test]
 async fn a_granted_path_is_readable() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the operator granted the orchestrator a path outside its default reach
     let host = Host::new().await;
     PathGrantStore::open(&host.session_dir(&host.orchestrator))
@@ -315,8 +305,6 @@ async fn a_granted_path_is_readable() {
 
 #[tokio::test]
 async fn a_worker_sessions_reads_stay_confined_to_its_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worker session (no orchestrator role)
     let host = Host::new().await;
 

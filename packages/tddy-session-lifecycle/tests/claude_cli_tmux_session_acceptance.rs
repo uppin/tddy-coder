@@ -28,8 +28,6 @@ use tmux_agent_support::*;
 #[tokio::test]
 #[serial_test::serial]
 async fn a_claude_session_started_in_tmux_runs_claude_in_a_named_tmux_session_in_the_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -56,8 +54,6 @@ async fn a_claude_session_started_in_tmux_runs_claude_in_a_named_tmux_session_in
 #[tokio::test]
 #[serial_test::serial]
 async fn the_main_terminal_of_a_tmux_run_session_is_attached_to_its_tmux_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -78,8 +74,6 @@ async fn the_main_terminal_of_a_tmux_run_session_is_attached_to_its_tmux_session
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tmux_run_session_records_the_pane_pid_and_reads_active() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -126,8 +120,6 @@ async fn a_tmux_run_session_records_the_pane_pid_and_reads_active() {
 #[tokio::test]
 #[serial_test::serial]
 async fn claude_in_tmux_sees_the_session_environment() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -157,8 +149,6 @@ async fn claude_in_tmux_sees_the_session_environment() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_pane_environment_file_is_gone_once_the_agent_runs_and_no_value_was_on_tmuxs_argv() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -203,8 +193,6 @@ async fn the_pane_environment_file_is_gone_once_the_agent_runs_and_no_value_was_
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_tmux_run_session_kills_the_agent_and_the_tmux_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session
     let daemon = a_daemon_with_a_private_tmux().await;
     let session_id = daemon.starts_a_session_in_tmux().await;
@@ -242,8 +230,6 @@ async fn deleting_a_tmux_run_session_kills_the_agent_and_the_tmux_session() {
 #[tokio::test]
 #[serial_test::serial]
 async fn terminating_a_tmux_run_session_kills_the_agent_and_the_tmux_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session
     let daemon = a_daemon_with_a_private_tmux().await;
     let session_id = daemon.starts_a_session_in_tmux().await;
@@ -283,8 +269,6 @@ async fn terminating_a_tmux_run_session_kills_the_agent_and_the_tmux_session() {
 #[tokio::test]
 #[serial_test::serial]
 async fn resuming_a_terminated_tmux_run_session_starts_a_fresh_tmux_session_with_the_resume_argv() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session whose agent has been terminated
     let daemon = a_daemon_with_a_private_tmux().await;
     let session_id = daemon.starts_a_session_in_tmux().await;
@@ -368,8 +352,6 @@ async fn run_in_tmux_with_sandbox_is_refused() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_session_whose_metadata_is_unreadable_still_kills_its_tmux_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session whose .session.yaml is then lost
     let daemon = a_daemon_with_a_private_tmux().await;
     let session_id = daemon.starts_a_session_in_tmux().await;
@@ -402,8 +384,6 @@ async fn deleting_a_session_whose_metadata_is_unreadable_still_kills_its_tmux_se
 #[tokio::test]
 #[serial_test::serial]
 async fn daemon_shutdown_detaches_a_tmux_run_sessions_main_and_leaves_its_agent_running() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session
     let daemon = a_daemon_with_a_private_tmux().await;
     let session_id = daemon.starts_a_session_in_tmux().await;
@@ -523,8 +503,6 @@ fn without_the_notify_guidance(argv: Vec<String>) -> Vec<String> {
 #[serial_test::serial]
 async fn a_claude_cli_start_in_tmux_runs_the_argv_the_claude_spec_renders_and_resumes_the_same_way()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a private tmux, and claude.yaml overridden with a marked argv
     let _tmux = PrivateTmux::started();
     let daemon = agent_registry_support::a_daemon_with_tools(&[(

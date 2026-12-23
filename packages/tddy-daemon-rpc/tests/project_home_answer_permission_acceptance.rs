@@ -304,8 +304,6 @@ impl World {
 
 #[tokio::test]
 async fn answer_session_permission_from_the_childs_home_wakes_the_waiting_hook() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child of the home whose hook waits on Claude's permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_home);
@@ -341,8 +339,6 @@ async fn answer_session_permission_from_the_childs_home_wakes_the_waiting_hook()
 
 #[tokio::test]
 async fn a_caller_that_is_not_the_childs_orchestrator_is_refused_as_permission_denied() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child of the home whose hook waits on Claude's permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_home);
@@ -371,8 +367,6 @@ async fn a_caller_that_is_not_the_childs_orchestrator_is_refused_as_permission_d
 
 #[tokio::test]
 async fn a_spawn_capable_orchestrator_answers_its_own_child() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child a grill-me session started, whose hook waits on Claude's permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_spawner);
@@ -403,8 +397,6 @@ async fn a_spawn_capable_orchestrator_answers_its_own_child() {
 
 #[tokio::test]
 async fn a_second_answer_is_refused_naming_who_answered_first() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child whose home has already allowed its permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_home);
@@ -432,8 +424,6 @@ async fn a_second_answer_is_refused_naming_who_answered_first() {
 
 #[tokio::test]
 async fn a_question_question_is_refused_naming_answer_session_question() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child of the home that asks a question rather than for a permission
     let world = a_world().await;
     world.a.asks_a_question(&world.child_of_home);

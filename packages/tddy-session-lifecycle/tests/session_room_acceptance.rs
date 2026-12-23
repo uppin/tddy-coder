@@ -830,8 +830,6 @@ fn rewrite_the_seeded_file(worktree: &Path, contents: &str) {
 #[tokio::test]
 #[serial]
 async fn a_workspace_session_runs_no_agent_and_so_gets_no_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that does host session rooms
     let daemon = FacilitatingDaemon::with_livekit().await;
 
@@ -861,8 +859,6 @@ async fn a_workspace_session_runs_no_agent_and_so_gets_no_room() {
 #[tokio::test]
 #[serial]
 async fn a_split_agent_is_wired_to_the_session_room_rather_than_the_lobby() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree-backed session on the facilitating daemon
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -920,8 +916,6 @@ async fn a_split_agent_is_wired_to_the_session_room_rather_than_the_lobby() {
 #[tokio::test]
 #[serial]
 async fn a_split_agent_addresses_the_daemon_that_hosts_its_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree-backed session on the facilitating daemon
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -971,8 +965,6 @@ async fn a_split_agent_addresses_the_daemon_that_hosts_its_room() {
 #[tokio::test]
 #[serial]
 async fn a_commit_reaches_both_agent_participants_from_a_single_publish() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two agents in the session room — the coding agent, and the second agent this room exists
     // to make possible
     let daemon = FacilitatingDaemon::with_livekit().await;
@@ -1011,8 +1003,6 @@ async fn a_commit_reaches_both_agent_participants_from_a_single_publish() {
 #[tokio::test]
 #[serial]
 async fn writing_a_tracked_file_broadcasts_counts_without_paths_or_contents() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent watching a worktree whose tracked file was committed before the room opened, so
     // the daemon's baseline already accounts for it and nothing is waiting to be announced
     let daemon = FacilitatingDaemon::with_livekit().await;
@@ -1056,8 +1046,6 @@ async fn writing_a_tracked_file_broadcasts_counts_without_paths_or_contents() {
 #[tokio::test]
 #[serial]
 async fn polls_that_find_no_tracked_change_leave_the_event_sequence_unbroken() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent watching a worktree, with one change already announced
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.a_session_being_connected_to().await;
@@ -1098,8 +1086,6 @@ async fn polls_that_find_no_tracked_change_leave_the_event_sequence_unbroken() {
 #[tokio::test]
 #[serial]
 async fn a_late_joiner_reads_the_current_worktree_summary_from_room_metadata() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree carrying an uncommitted edit with a commit landed on top of it, and an agent
     // already in the room to say when the daemon has taken both in
     let daemon = FacilitatingDaemon::with_livekit().await;
@@ -1146,8 +1132,6 @@ async fn a_late_joiner_reads_the_current_worktree_summary_from_room_metadata() {
 #[tokio::test]
 #[serial]
 async fn a_participant_reads_an_attachment_through_read_host_document_in_the_session_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree-backed session started with an attachment
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon
@@ -1177,8 +1161,6 @@ async fn a_participant_reads_an_attachment_through_read_host_document_in_the_ses
 #[tokio::test]
 #[serial]
 async fn room_metadata_lists_the_sessions_attachment_basenames() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree-backed session started with an attachment
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon
@@ -1208,8 +1190,6 @@ async fn room_metadata_lists_the_sessions_attachment_basenames() {
 #[tokio::test]
 #[serial]
 async fn a_daemon_without_livekit_credentials_starts_a_session_and_creates_no_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon configured with no LiveKit at all
     let daemon = FacilitatingDaemon::without_livekit().await;
 
@@ -1311,8 +1291,6 @@ impl FacilitatingDaemon {
 
 #[tokio::test]
 async fn starting_a_session_dials_livekit_not_at_all() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured, reachable on the wire, and answers nothing
     let livekit = a_livekit_nobody_answers().await;
     let daemon = FacilitatingDaemon::with_livekit_that_never_answers(&livekit).await;
@@ -1485,8 +1463,6 @@ impl FacilitatingDaemon {
 #[tokio::test]
 #[serial]
 async fn a_session_gets_its_room_when_something_first_connects_to_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that hosts session rooms, and a session it has started
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -1520,8 +1496,6 @@ async fn a_session_gets_its_room_when_something_first_connects_to_it() {
 #[tokio::test]
 #[serial]
 async fn connecting_again_goes_on_using_the_room_the_first_connect_opened() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose room a first connect opened, with a participant already in it
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -1608,8 +1582,6 @@ fn no_terminal_room() -> tddy_service::proto::session::ConnectSessionResponse {
 
 #[tokio::test]
 async fn connecting_locally_answers_without_waiting_on_a_livekit_that_never_answers() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured and accepts connections it never answers — the
     // operator's failure exactly — and a session it started regardless
     let livekit = a_livekit_nobody_answers().await;
@@ -1630,8 +1602,6 @@ async fn connecting_locally_answers_without_waiting_on_a_livekit_that_never_answ
 
 #[tokio::test]
 async fn connecting_locally_succeeds_when_nothing_listens_where_livekit_is_configured() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured at an address that refuses every connection
     let daemon = FacilitatingDaemon::with_livekit_nothing_listens_on().await;
     let started = daemon
@@ -1649,8 +1619,6 @@ async fn connecting_locally_succeeds_when_nothing_listens_where_livekit_is_confi
 
 #[tokio::test]
 async fn connecting_over_livekit_fails_when_livekit_cannot_be_reached() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured at an address nothing answers on, and a session it
     // started there regardless
     let daemon = FacilitatingDaemon::with_livekit_nothing_listens_on().await;
@@ -1679,8 +1647,6 @@ async fn connecting_over_livekit_fails_when_livekit_cannot_be_reached() {
 
 #[tokio::test]
 async fn opening_a_session_room_fails_when_livekit_cannot_be_reached() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured at an address nothing answers on, and a session
     let daemon = FacilitatingDaemon::with_livekit_nothing_listens_on().await;
     let started = daemon
@@ -1705,8 +1671,6 @@ async fn opening_a_session_room_fails_when_livekit_cannot_be_reached() {
 
 #[tokio::test]
 async fn a_room_that_could_not_be_opened_after_a_local_connect_is_reported_unreachable() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit refuses every connection, and a session connected to locally —
     // which answers at once and leaves the room to the background
     let daemon = FacilitatingDaemon::with_livekit_nothing_listens_on().await;
@@ -1740,8 +1704,6 @@ async fn a_room_that_could_not_be_opened_after_a_local_connect_is_reported_unrea
 
 #[tokio::test]
 async fn a_host_without_the_livekit_plugin_never_contacts_livekit_on_connect() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host configured with a LiveKit that accepts connections, but with no LiveKit plugin
     // wired into its extension ports
     let livekit = a_livekit_nobody_answers().await;
@@ -1774,8 +1736,6 @@ async fn a_host_without_the_livekit_plugin_never_contacts_livekit_on_connect() {
 #[tokio::test]
 #[serial]
 async fn opening_a_session_room_names_the_room_and_the_daemon_waiting_in_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that hosts session rooms, and a session it started
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -1805,8 +1765,6 @@ async fn opening_a_session_room_names_the_room_and_the_daemon_waiting_in_it() {
 #[tokio::test]
 #[serial]
 async fn opening_the_room_of_a_session_this_daemon_does_not_facilitate_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that hosts session rooms, and a workspace session: a checkout whose agent, if
     // it has one, runs elsewhere
     let daemon = FacilitatingDaemon::with_livekit().await;
@@ -1837,8 +1795,6 @@ async fn opening_the_room_of_a_session_this_daemon_does_not_facilitate_is_refuse
 #[tokio::test]
 #[serial]
 async fn a_session_connected_locally_becomes_drivable_over_livekit_without_another_call() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that hosts session rooms, and a session it started
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -2014,8 +1970,6 @@ impl FacilitatingDaemon {
 #[tokio::test]
 #[serial]
 async fn starting_a_session_puts_no_terminal_bridge_in_the_lobby() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon whose LiveKit is configured and answering
     let daemon = FacilitatingDaemon::with_livekit().await;
 
@@ -2036,8 +1990,6 @@ async fn starting_a_session_puts_no_terminal_bridge_in_the_lobby() {
 #[tokio::test]
 #[serial]
 async fn the_first_connect_makes_the_sessions_terminal_drivable_over_livekit() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a started session whose terminal nothing has reached for yet
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -2070,8 +2022,6 @@ async fn the_first_connect_makes_the_sessions_terminal_drivable_over_livekit() {
 #[tokio::test]
 #[serial]
 async fn the_terminal_bridge_publishes_the_block_the_session_was_started_with() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session a client has connected to, so its terminal is in the lobby
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.a_session_being_connected_to().await;
@@ -2113,8 +2063,6 @@ async fn the_terminal_bridge_publishes_the_block_the_session_was_started_with() 
 #[tokio::test]
 #[serial]
 async fn connecting_twice_at_once_puts_one_terminal_bridge_in_the_lobby() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a started session nothing has connected to
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.start_agent_session().await;
@@ -2139,8 +2087,6 @@ async fn connecting_twice_at_once_puts_one_terminal_bridge_in_the_lobby() {
 #[tokio::test]
 #[serial]
 async fn connecting_again_goes_on_using_the_terminal_bridge_the_first_connect_attached() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose terminal a first connect bridged
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.a_session_being_connected_to().await;
@@ -2171,8 +2117,6 @@ async fn connecting_again_goes_on_using_the_terminal_bridge_the_first_connect_at
 #[tokio::test]
 #[serial]
 async fn a_session_whose_agent_left_no_terminal_still_gets_its_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent has exited, so there is no PTY to bridge
     let daemon = FacilitatingDaemon::with_livekit_and_an_agent_that_exits_at_once().await;
     let started = daemon.start_agent_session().await;
@@ -2307,8 +2251,6 @@ fn upstream_address_of(testkit: &LiveKitTestkit) -> std::net::SocketAddr {
 #[tokio::test]
 #[serial]
 async fn a_session_started_while_livekit_was_down_is_drivable_over_livekit_once_it_is_back() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon configured for a LiveKit that is not up
     let testkit = LiveKitTestkit::start()
         .await

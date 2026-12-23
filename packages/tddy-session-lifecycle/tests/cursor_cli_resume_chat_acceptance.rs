@@ -417,8 +417,6 @@ fn register_project(projects_dir: &Path, repo_path: &Path) {
 
 #[tokio::test]
 async fn starting_a_cursor_cli_session_records_the_chat_id_it_will_resume_into() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_cursor_cli_daemon();
 
@@ -436,8 +434,6 @@ async fn starting_a_cursor_cli_session_records_the_chat_id_it_will_resume_into()
 
 #[tokio::test]
 async fn starting_a_cursor_cli_session_launches_the_agent_in_the_chat_it_recorded() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_cursor_cli_daemon();
 

@@ -77,8 +77,6 @@ fn subjects(lines: &[tddy_worktree_service::worktree_sync::CommitLine]) -> Vec<&
 
 #[test]
 fn a_clean_branch_level_with_its_upstream_is_in_sync() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
 
@@ -99,8 +97,6 @@ fn a_clean_branch_level_with_its_upstream_is_in_sync() {
 
 #[test]
 fn local_commits_not_on_the_upstream_are_unpushed_and_listed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
     commit(&world.worktree, "b.txt", "second");
@@ -118,8 +114,6 @@ fn local_commits_not_on_the_upstream_are_unpushed_and_listed() {
 
 #[test]
 fn upstream_commits_not_local_are_unpulled_and_listed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — someone else pushed to the branch
     let world = a_repo_world();
     commit(&world.elsewhere, "z.txt", "from elsewhere");
@@ -137,8 +131,6 @@ fn upstream_commits_not_local_are_unpulled_and_listed() {
 
 #[test]
 fn both_sides_ahead_is_diverged_and_offers_neither_pull_nor_push() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
     commit(&world.elsewhere, "z.txt", "from elsewhere");
@@ -157,8 +149,6 @@ fn both_sides_ahead_is_diverged_and_offers_neither_pull_nor_push() {
 
 #[test]
 fn a_branch_with_no_upstream_is_unpublished_and_offers_push() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
     git(&world.worktree, &["checkout", "-b", "feat/new"]);
@@ -176,8 +166,6 @@ fn a_branch_with_no_upstream_is_unpublished_and_offers_push() {
 
 #[test]
 fn dirty_files_include_modified_staged_and_untracked_paths() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
     std::fs::write(world.worktree.join("a.txt"), "changed\n").unwrap();
@@ -213,8 +201,6 @@ fn dirty_files_include_modified_staged_and_untracked_paths() {
 
 #[test]
 fn pull_fast_forwards_and_refuses_when_not_fast_forwardable() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let behind = a_repo_world();
     commit(&behind.elsewhere, "z.txt", "from elsewhere");
@@ -238,8 +224,6 @@ fn pull_fast_forwards_and_refuses_when_not_fast_forwardable() {
 
 #[test]
 fn push_publishes_an_unpublished_branch_and_leaves_it_in_sync() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_repo_world();
     git(&world.worktree, &["checkout", "-b", "feat/new"]);

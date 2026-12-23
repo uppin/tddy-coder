@@ -827,8 +827,6 @@ fn head_commit_of(root: &Path) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_a_file_the_agent_wrote_without_a_commit() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("write").await;
 
@@ -845,8 +843,6 @@ async fn mirrors_a_file_the_agent_wrote_without_a_commit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_an_edit_to_an_existing_file() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("edit").await;
 
@@ -862,8 +858,6 @@ async fn mirrors_an_edit_to_an_existing_file() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn removes_a_file_the_agent_deleted() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("delete").await;
 
@@ -878,8 +872,6 @@ async fn removes_a_file_the_agent_deleted() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_binary_content_byte_for_byte() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("binary").await;
     let bytes = every_byte_value();
@@ -898,8 +890,6 @@ async fn mirrors_binary_content_byte_for_byte() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn follows_the_session_head_when_the_agent_commits() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose worktree is being mirrored, with work in it to commit
     let session = a_mirrored_session("commit").await;
     session.the_agent_edits(
@@ -923,8 +913,6 @@ async fn follows_the_session_head_when_the_agent_commits() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn restores_a_mirror_that_was_corrupted_by_hand() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a mirror somebody has overwritten a tracked file in, so no patch cut against the
     // session's copy of it can apply there any more
     let session = a_mirrored_session("corrupted").await;

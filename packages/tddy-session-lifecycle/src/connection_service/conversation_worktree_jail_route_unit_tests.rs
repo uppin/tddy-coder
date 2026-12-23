@@ -42,8 +42,6 @@ impl SeededWorkspace {
 
 #[tokio::test]
 async fn a_read_before_the_conversations_first_write_is_sent_to_the_jail_for_the_session_root() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_sandboxed_workspace_session(true).await;
 
@@ -58,8 +56,6 @@ async fn a_read_before_the_conversations_first_write_is_sent_to_the_jail_for_the
 
 #[tokio::test]
 async fn a_call_after_the_conversations_first_write_is_sent_to_the_jail_for_its_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_sandboxed_workspace_session(true).await;
     workspace

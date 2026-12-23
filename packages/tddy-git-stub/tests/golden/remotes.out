@@ -32,3 +32,17 @@ $ git config remote.origin.uploadpack ../up-fail.sh
 [exit 0]
 $ git fetch origin master
 [exit 128]
+$ git config --unset remote.origin.uploadpack
+[exit 0]
+$ git init -q --bare -b main local.git
+[exit 0]
+$ git remote set-url origin ssh://git@example.com/acme/alpha.git
+[exit 0]
+$ git remote -v
+origin	ssh://git@example.com/acme/alpha.git (fetch)
+origin	ssh://git@example.com/acme/alpha.git (push)
+[exit 0]
+$ git config url.local.git.insteadOf ssh://git@example.com/acme/alpha.git
+[exit 0]
+$ git fetch -q origin
+[exit 0]
