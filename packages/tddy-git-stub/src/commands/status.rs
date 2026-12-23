@@ -26,6 +26,8 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Long("porcelain", None | Some("v1" | "1")) => format = Format::Porcelain,
             Tok::Short('s') | Tok::Long("short", None) => format = Format::Short,
             Tok::Short('b') | Tok::Long("branch", None) => branch = true,
+            // Rename detection is on in every format the stub prints; asking for it changes nothing.
+            Tok::Long("renames", None) => {}
             Tok::Short('z') => nul = true,
             Tok::Short('u') => {
                 mode = Some(parse_mode(a.cluster_rest().filter(|r| !r.is_empty()))?);

@@ -183,7 +183,7 @@ honoured because the stub never opens either.
   `tddy_testing_commons::git_stub`). The helper lives in the dependency-free `tddy-workspace-bins` because a crate that
   `tddy-testing-commons` itself depends on cannot take it as a dev-dependency on Bazel (a dependency cycle).
 - **A test that needs a capability the stub lacks** starts with
-  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge" | "git-stub-local");`
+  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge");`
   and a `// TODO(#bazel-rust-2 <node>): moves to the stub` comment. The guard lends the host git to the process until it
   drops (one marked test at a time; the variable is process-wide, so an unmarked test running in parallel in the same
   binary sees the host git too — `./test` and nextest run one test at a time or one process per test). The node

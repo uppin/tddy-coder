@@ -79,3 +79,34 @@ fn every_test_that_spawns_git_directly_names_the_node_that_moves_it() {
         unmarked.join("\n")
     );
 }
+
+/// A marker names the node that will remove it. `git-stub-local` is the node that adds the markers,
+/// so a marker naming it would promise nothing once that node has landed and leave the test on the
+/// host git with no owner: a local gap is fixed in the stub, in the node that finds it.
+#[test]
+fn no_marker_names_the_node_that_owns_the_marker_mechanism() {
+    // Given
+    let root = workspace_root();
+    let mut sources = Vec::new();
+    for package in fs::read_dir(root.join("packages")).unwrap() {
+        let package = package.unwrap().path();
+        rust_files_under(&package.join("src"), &mut sources);
+        rust_files_under(&package.join("tests"), &mut sources);
+    }
+    let own_nodes_marker = format!("{MARKER}\"git-stub-local\")");
+    // When
+    let offenders: Vec<String> = sources
+        .into_iter()
+        .filter(|p| !p.ends_with("tddy-testing-commons/tests/host_git_marker_guard.rs"))
+        .filter(|p| !p.to_string_lossy().contains("tddy-workspace-bins"))
+        .filter(|p| fs::read_to_string(p).unwrap().contains(&own_nodes_marker))
+        .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
+        .collect();
+    // Then
+    assert!(
+        offenders.is_empty(),
+        "{} sources carry {own_nodes_marker} — name the later node that owns the missing capability:\n{}",
+        offenders.len(),
+        offenders.join("\n")
+    );
+}

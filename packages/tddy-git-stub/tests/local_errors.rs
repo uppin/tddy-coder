@@ -452,3 +452,19 @@ fn an_exclude_from_file_hides_the_paths_it_names_from_the_untracked_listing() {
     assert_eq!(listing.code, 0, "{}", listing.stderr);
     assert_eq!(listing.stdout, "kept.txt\0private-ignores\0");
 }
+
+#[test]
+fn status_asked_for_renames_shows_a_staged_move_as_a_rename() {
+    // Given
+    let dir = an_unborn_repository();
+    std::fs::write(dir.path().join("a.txt"), "one\ntwo\nthree\n").unwrap();
+    git(dir.path(), &["add", "a.txt"]);
+    git(dir.path(), &["commit", "-q", "-m", "first"]);
+    std::fs::create_dir_all(dir.path().join("sub")).unwrap();
+    git(dir.path(), &["mv", "a.txt", "sub/a.txt"]);
+    // When
+    let status = git(dir.path(), &["status", "--short", "--renames"]);
+    // Then
+    assert_eq!(status.code, 0, "{}", status.stderr);
+    assert_eq!(status.stdout, "R  a.txt -> sub/a.txt\n");
+}
