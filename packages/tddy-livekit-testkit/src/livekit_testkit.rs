@@ -29,8 +29,12 @@ const API_READY_INTERVAL: Duration = Duration::from_millis(200);
 ///
 /// There is an inherent TOCTOU window between release and Docker binding, but the
 /// window is tiny and much preferable to hardcoding well-known ports.
+///
+/// The bind is on 0.0.0.0, not loopback: Docker binds the host port on every interface, so a
+/// port free on 127.0.0.1 but held elsewhere (another interface's daemon, a lingering proxy)
+/// would still fail its bind. A port free on all interfaces is genuinely pickable.
 fn free_tcp_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
+    std::net::TcpListener::bind("0.0.0.0:0")
         .expect("bind :0 to find free TCP port")
         .local_addr()
         .expect("local_addr")
@@ -39,11 +43,100 @@ fn free_tcp_port() -> u16 {
 
 /// Same as [`free_tcp_port`] but for UDP.
 fn free_udp_port() -> u16 {
-    std::net::UdpSocket::bind("127.0.0.1:0")
+    std::net::UdpSocket::bind("0.0.0.0:0")
         .expect("bind :0 to find free UDP port")
         .local_addr()
         .expect("local_addr")
         .port()
+}
+
+/// How long a handed-out host port stays unpickable: a removed container's docker-proxy releases
+/// its host ports asynchronously (testcontainers reaps on drop), so a port the OS reports free
+/// may still fail Docker's bind when the next starter hands it out. Skipping recently used ports
+/// removes that overlap at the source. It is not a retry — the container start below runs once —
+/// and no timeout changes.
+const PORT_QUARANTINE_SECS: u64 = 120;
+
+/// Where claimed ports are recorded, shared by every test process on this host.
+fn quarantine_file() -> std::path::PathBuf {
+    let cache = std::env::var_os("XDG_CACHE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache"))
+        })
+        .unwrap_or_else(std::env::temp_dir);
+    cache.join("tddy").join("livekit-testkit-ports")
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// `kind:port` lines claimed within the quarantine window. TCP and UDP ports live in separate
+/// spaces, so the kind is part of the key.
+fn quarantined_ports(
+    now: u64,
+    path: &std::path::Path,
+) -> std::collections::HashSet<(char, u16)> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let (kind, rest) = line.split_once(':')?;
+            let (port, at) = rest.split_once(' ')?;
+            let at: u64 = at.parse().ok()?;
+            if now.saturating_sub(at) >= PORT_QUARANTINE_SECS {
+                return None;
+            }
+            Some((kind.chars().next()?, port.parse::<u16>().ok()?))
+        })
+        .collect()
+}
+
+/// Record freshly handed-out ports, dropping expired entries. Concurrent starters racing on the
+/// file only lose entries — a forgotten port is a missed avoidance, never an error — so no
+/// locking: appends of short lines are atomic enough, and a lost rewrite degrades to the old
+/// behavior for one port, not a failure.
+fn claim_ports(now: u64, path: &std::path::Path, ports: &[(char, u16)]) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let rest = line.split_once(':')?.1;
+            let at: u64 = rest.split_once(' ')?.1.parse().ok()?;
+            (now.saturating_sub(at) < PORT_QUARANTINE_SECS).then(|| line.to_string())
+        })
+        .collect();
+    lines.extend(
+        ports
+            .iter()
+            .map(|(kind, port)| format!("{kind}:{port} {now}")),
+    );
+    let _ = std::fs::write(&path, lines.join("\n") + "\n");
+}
+
+/// One port the OS reports free that no starter claimed recently and this call has not handed
+/// out yet. Bounded: with the quarantine improbably full, the OS's pick is accepted rather than
+/// failing — the start below must run, not loop.
+fn fresh_port(
+    tcp: bool,
+    quarantined: &std::collections::HashSet<(char, u16)>,
+    used: &mut std::collections::HashSet<(char, u16)>,
+) -> u16 {
+    let kind = if tcp { 't' } else { 'u' };
+    for _ in 0..16 {
+        let port = if tcp { free_tcp_port() } else { free_udp_port() };
+        if !quarantined.contains(&(kind, port)) && used.insert((kind, port)) {
+            return port;
+        }
+    }
+    if tcp { free_tcp_port() } else { free_udp_port() }
 }
 
 /// Env var to reuse an existing LiveKit server instead of starting a container.
@@ -110,9 +203,24 @@ impl LiveKitTestkit {
         // numbers in ICE candidates, so the host port MUST equal the container port for
         // WebRTC to be reachable. We solve this by telling LiveKit to listen on the same
         // free port numbers we select, then mapping host:N → container:N for each.
-        let port_ws = free_tcp_port();
-        let port_ice_tcp = free_tcp_port();
-        let port_ice_udp = free_udp_port();
+        // Recently handed-out ports are skipped and these are claimed at once: the pick is
+        // the race with a previous container's still-releasing proxy (see PORT_QUARANTINE_SECS).
+        let now = now_secs();
+        let quarantine = quarantine_file();
+        let quarantined = quarantined_ports(now, &quarantine);
+        let mut used = std::collections::HashSet::new();
+        let port_ws = fresh_port(true, &quarantined, &mut used);
+        let port_ice_tcp = fresh_port(true, &quarantined, &mut used);
+        let port_ice_udp = fresh_port(false, &quarantined, &mut used);
+        claim_ports(
+            now,
+            &quarantine,
+            &[
+                ('t', port_ws),
+                ('t', port_ice_tcp),
+                ('u', port_ice_udp),
+            ],
+        );
 
         // Configure LiveKit ports via --config-body (inline YAML) for HTTP+ICE/TCP,
         // and via UDP_PORT env var for ICE/UDP (which does not accept a YAML key here).
@@ -288,5 +396,53 @@ impl LiveKitTestkit {
             })
             .to_jwt()?;
         Ok(token)
+    }
+}
+
+#[cfg(test)]
+mod quarantine_tests {
+    use super::*;
+
+    fn scratch_file() -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "livekit-quarantine-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("ports")
+    }
+
+    #[test]
+    fn claimed_ports_are_quarantined_until_the_window_passes() {
+        let path = scratch_file();
+        claim_ports(1_000, &path, &[('t', 41000), ('u', 42000)]);
+        let quarantined = quarantined_ports(1_000 + PORT_QUARANTINE_SECS - 1, &path);
+        assert!(quarantined.contains(&('t', 41000)));
+        assert!(quarantined.contains(&('u', 42000)));
+        // TCP and UDP spaces are separate: a TCP claim never quarantines the UDP port.
+        assert!(!quarantined.contains(&('u', 41000)));
+        assert!(!quarantined.contains(&('t', 42000)));
+        // After the window the ports are pickable again.
+        let free = quarantined_ports(1_000 + PORT_QUARANTINE_SECS + 1, &path);
+        assert!(!free.contains(&('t', 41000)));
+    }
+
+    #[test]
+    fn fresh_ports_skip_quarantined_and_already_used_ones() {
+        let path = scratch_file();
+        claim_ports(2_000, &path, &[('t', 43000)]);
+        let quarantined = quarantined_ports(2_000, &path);
+        let mut used = std::collections::HashSet::new();
+        used.insert(('t', 43001));
+        // A fresh pick is neither quarantined nor already handed out; two picks differ.
+        for _ in 0..8 {
+            let first = fresh_port(true, &quarantined, &mut used);
+            assert_ne!(first, 43000);
+            let second = fresh_port(true, &quarantined, &mut used);
+            assert_ne!(first, second);
+        }
     }
 }
