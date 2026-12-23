@@ -92,6 +92,8 @@ async fn serve_without_ssh_config_host_still_packs_the_local_repo() {
 
 #[tokio::test]
 async fn serve_upload_pack_with_ssh_config_host_packs_the_remote_repo() {
+    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (upload-pack serving over ssh); the stub copies objects, it does not speak the pack protocol
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — the bits live on T, not on this daemon's disk
     let execution = PackExecution::Remote {
         ssh_config_host: "buildbox".to_string(),
