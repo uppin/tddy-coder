@@ -1,0 +1,22 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-model-registry",
+    deps = [
+        "//packages/tddy-acp",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-task",
+        "//packages/tddy-tool-engine",
+    ],
+    dev_deps = [
+        "//packages/tddy-testing-commons",
+    ],
+    # The in-crate tests import `tddy-daemon`, which is not on Bazel yet: cargo still runs them.
+    unit_tests = False,
+    # `model_registry_service_acceptance` uses `tddy-daemon` and `tddy-session-lifecycle`, which are not on Bazel yet: cargo still runs it.
+    excluded_tests = ["tests/model_registry_service_acceptance.rs"],
+)

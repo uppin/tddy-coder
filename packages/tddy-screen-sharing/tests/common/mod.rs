@@ -73,7 +73,12 @@ const A_BRIDGE_RECORDS_ITS_PID_WITHIN: Duration = Duration::from_secs(10);
 pub const A_STOPPED_BRIDGE_EXITS_WITHIN: Duration = Duration::from_secs(10);
 
 /// How a start that should end on its own is kept from hanging the suite when it does not.
-pub const A_START_FINISHES_WITHIN: Duration = Duration::from_secs(20);
+///
+/// A guard against a hang, not a claim about speed: a start that waits 5 s for a bridge that never
+/// reports took 6.5 to 14 s over 20 runs on a loaded macOS host (every script the start spawns pays
+/// seconds under load), and the 20 s this was before failed 1 run in 5 of the whole suite. A start that
+/// really never ends costs the suite this long, once.
+pub const A_START_FINISHES_WITHIN: Duration = Duration::from_secs(90);
 
 /// The argument that makes the stand-in exit at once, before it records anything.
 const WARM_UP_ARGUMENT: &str = "--warm-up";

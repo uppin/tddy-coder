@@ -1,0 +1,9 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-sandbox-testkit",
+    deps = [
+        "//packages/tddy-sandbox-darwin",
+        "//packages/tddy-sandbox-runner",
+    ],
+)
