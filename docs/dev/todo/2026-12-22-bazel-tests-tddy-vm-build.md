@@ -5,21 +5,15 @@
 
 ## Why it was deferred
 
-`tddy-vm-build` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-vm-build`, CI).
+`tddy-vm-build` builds under Bazel and its other tests run there. I ran each planned exclusion (skill lesson 34); two of the three planned exclusions pass as they are (`build_image_cli_acceptance`, `cloud_init_cli_acceptance`). cargo still runs every one of them (`./test -p tddy-vm-build`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-vm-build/tests/build_image_cli_acceptance.rs` | needs docker |
-| `packages/tddy-vm-build/tests/cloud_init_cli_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-vm-build/tests/cloud_init_layer_parent_unit.rs` | spawns a child process |
+| `packages/tddy-vm-build/tests/cloud_init_layer_parent_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
 
 `bazel/acceptance/vm-libs.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **needs docker** — a container runtime is not available to Bazel tests; keep on cargo or tag `requires-network`/`no-sandbox` with a docker check
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
+- **Host qemu (`qemu-img`, `qemu-system-aarch64`)** — Bazel's test sandbox runs with a clean `PATH`, so the host's `/opt/homebrew/bin` is not on it. I measured the one-line way in: `bazel test --test_env=PATH=/opt/homebrew/bin:/usr/bin:/bin` makes `example_qemu_image`, `chained_overlay_unit`, `image_import_unit` and `vm_service_acceptance` pass (4 of 4). That puts the host's qemu inside the test, so the result then depends on what is installed — an operator decision I have not taken (the macro has no `test_env` pass-through for a host tool; adding one is one option, a per-target `test_run_env` is the smaller one). The hermetic route is a qemu a Bazel rule fetches or builds (an `http_archive` of a qemu release, or a `qemu` target in this repo's own build), then these tests take it as `data` and find it through `$PATH` built from runfiles. Either way, drop each `excluded` line once its test passes.

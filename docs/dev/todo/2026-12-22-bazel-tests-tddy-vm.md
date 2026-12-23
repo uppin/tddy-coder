@@ -5,40 +5,24 @@
 
 ## Why it was deferred
 
-`tddy-vm` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-vm`, CI).
+`tddy-vm` builds under Bazel and its other tests run there. I ran each planned exclusion (skill lesson 34); eleven of the twenty planned exclusions pass as they are (`bake_provisioning_acceptance`, `build_image_acceptance`, `cloud_init_acceptance`, `cloud_init_library_paths_unit`, `image_chain_unit`, `no_disk_flattening_acceptance`, `serial_shell_unit`, `tddy_host_unit`, `tddy_host_vm_acceptance`, `vm_boot_control_acceptance`, `vm_keypair_unit`); nine stay out, and `vm_service_acceptance`, which the plan expected to pass, joins them. cargo still runs every one of them (`./test -p tddy-vm`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-vm/tests/bake_provisioning_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/build_image_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/chained_overlay_unit.rs` | spawns a child process |
-| `packages/tddy-vm/tests/cloud_init_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/cloud_init_library_paths_unit.rs` | needs docker |
-| `packages/tddy-vm/tests/image_chain_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/image_chain_unit.rs` | reads sibling packages |
-| `packages/tddy-vm/tests/image_import_unit.rs` | spawns a child process |
-| `packages/tddy-vm/tests/library_unit.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-vm/tests/no_disk_flattening_acceptance.rs` | reads sibling packages |
-| `packages/tddy-vm/tests/relative_library_root_unit.rs` | spawns a child process |
-| `packages/tddy-vm/tests/serial_shell_unit.rs` | spawns a child process |
-| `packages/tddy-vm/tests/tddy_host_unit.rs` | runs git |
-| `packages/tddy-vm/tests/tddy_host_vm_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/tddy_host_vm_rpc.rs` | spawns a child process; reads sibling packages |
-| `packages/tddy-vm/tests/vm_boot_control_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/vm_keypair_unit.rs` | writes and runs an executable |
-| `packages/tddy-vm/tests/vm_library_acceptance.rs` | spawns a child process |
-| `packages/tddy-vm/tests/vm_login_seed_unit.rs` | spawns a child process |
-| `packages/tddy-vm/tests/vm_manifest_unit.rs` | spawns a child process |
+| `packages/tddy-vm/tests/chained_overlay_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/image_chain_acceptance.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/image_import_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/library_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/relative_library_root_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/tddy_host_vm_rpc.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/vm_library_acceptance.rs` | starts `qemu-system-aarch64` (to find the UEFI firmware), which is not on the sandbox's `PATH` |
+| `packages/tddy-vm/tests/vm_login_seed_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/vm_manifest_unit.rs` | starts `qemu-img`, which is not on the sandbox's `PATH` (`No such file or directory`) |
+| `packages/tddy-vm/tests/vm_service_acceptance.rs` | starts `qemu-system-aarch64` (to find the UEFI firmware), which is not on the sandbox's `PATH` |
 
 `bazel/acceptance/vm-libs.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **needs docker** — a container runtime is not available to Bazel tests; keep on cargo or tag `requires-network`/`no-sandbox` with a docker check
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **runs git** — the stub git (operator decision 2026-12-22): every test runs `tddy-git-stub` from `#bazel-rust-2` 8/19 (git-stub-local) on; remotes `#bazel-rust-2` 11/19 (git-stub-remotes), diffs `#bazel-rust-2` 13/19 (git-stub-diff), merges `#bazel-rust-2` 16/19 (git-stub-merge); drop the `excluded` line once the test passes on the stub
+- **Host qemu (`qemu-img`, `qemu-system-aarch64`)** — Bazel's test sandbox runs with a clean `PATH`, so the host's `/opt/homebrew/bin` is not on it. I measured the one-line way in: `bazel test --test_env=PATH=/opt/homebrew/bin:/usr/bin:/bin` makes `example_qemu_image`, `chained_overlay_unit`, `image_import_unit` and `vm_service_acceptance` pass (4 of 4). That puts the host's qemu inside the test, so the result then depends on what is installed — an operator decision I have not taken (the macro has no `test_env` pass-through for a host tool; adding one is one option, a per-target `test_run_env` is the smaller one). The hermetic route is a qemu a Bazel rule fetches or builds (an `http_archive` of a qemu release, or a `qemu` target in this repo's own build), then these tests take it as `data` and find it through `$PATH` built from runfiles. Either way, drop each `excluded` line once its test passes.
