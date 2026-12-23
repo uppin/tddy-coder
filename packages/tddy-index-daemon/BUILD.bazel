@@ -26,13 +26,8 @@ tddy_rust_crate(
     test_bins = {"fake_lsp": ":bin-fake_lsp", "tddy-index-daemon": ":bin-tddy-index-daemon"},
     # `extension_anchors` and `extension_references` copy `tddy-zed-extensions`'s test fixtures (also through its `testkit`).
     test_data = ["//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files"],
-    # These two files apply plans end to end, and the apply's compile gate runs `cargo check` by name (`tddy-code-restructuring`'s
-    # `runner/compile_gate.rs`): the test's `PATH` has no `cargo`, so 4 tests fail with ENOENT (proven: they pass with `cargo`'s
-    # directory and `HOME` in the test env). A host tool, so left out until the operator decides or a hermetic `cargo` exists.
-    excluded_tests = [
-        "tests/code_index_service_acceptance.rs",
-        "tests/live_plans_acceptance.rs",
-    ],
+    # The plan-apply tests run the restructure engine's `cargo check` compile gate and `rustfmt` tidy by name: the toolchain's own.
+    test_toolchain = True,
 )
 
 # Cargo builds the lsp package's fake server as this package's own `[[bin]]`; Bazel reuses that target.
