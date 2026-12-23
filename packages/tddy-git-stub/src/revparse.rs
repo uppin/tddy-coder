@@ -115,12 +115,8 @@ fn relative_to_root(repo: &Repo, path: &str) -> R<String> {
     if !(path.starts_with("./") || path.starts_with("../")) {
         return Ok(path.to_string());
     }
-    let mut parts: Vec<&str> = repo
-        .prefix()
-        .unwrap_or_default()
-        .split('/')
-        .filter(|p| !p.is_empty())
-        .collect();
+    let prefix = repo.prefix().unwrap_or_default();
+    let mut parts: Vec<&str> = prefix.split('/').filter(|p| !p.is_empty()).collect();
     for part in path.split('/') {
         match part {
             "" | "." => {}
