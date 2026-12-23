@@ -1,0 +1,7 @@
+# build(bazel): a hermetic cargo and rustfmt for the tests whose code spawns them by name (#bazel-rust-2 21/21)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/hermetic-cargo.txt
+# The apply's compile gate runs `cargo check` by name; a Bazel test's PATH has no cargo. The toolchain's own cargo,
+# rustc, std and rustfmt go to the tests as data, and their directory is put first on PATH at run time.
+test  //packages/tddy-workspace-bins:tddy-workspace-bins-unit
+test  //packages/tddy-index-daemon:test-code_index_service_acceptance
+test  //packages/tddy-index-daemon:test-live_plans_acceptance
