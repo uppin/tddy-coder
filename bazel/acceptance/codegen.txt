@@ -40,5 +40,4 @@ test  //packages/tddy-service:test-service_coordinates
 test  //packages/tddy-service:test-session_agent_conversation_wire
 test  //packages/tddy-service:test-session_proto_reserved_fields
 test  //packages/tddy-service:test-subagent_conversation_replay_acceptance
-excluded packages/tddy-service/tests/unbundle_service_split.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-service.md
 test  //packages/tddy-connectrpc:test-acceptance

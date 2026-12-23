@@ -18,7 +18,10 @@ tddy_rust_crate(
     protoc = True,
     # The in-crate tests import `tddy-workflow-recipes`, which is not on Bazel yet: cargo still runs them.
     unit_tests = False,
-    # `unbundle_service_split` reads sibling crates' sources, and the `proto/` of `tddy-terminal-rpc`, which is
-    # in no `-cargo-files` and whose crate is off Bazel: cargo still runs it.
-    excluded_tests = ["tests/unbundle_service_split.rs"],
+    # `unbundle_service_split` reads sibling crates' sources (the workspace's `-cargo-files`) and the
+    # `.proto` of `tddy-terminal-rpc`, which is a crate of its own (`#bazel-rust-2` 9/19).
+    test_data = [
+        "//:workspace-cargo-files",
+        "//packages/tddy-terminal-rpc:proto",
+    ],
 )

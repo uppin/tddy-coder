@@ -5,7 +5,7 @@
 #[test]
 fn spawner_passes_verified_free_grpc_port_to_child() {
     // Given
-    let spawner_rs = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/spawner.rs"));
+    let spawner_rs = include_str!("../src/spawner.rs");
 
     // When / Then
     assert!(
