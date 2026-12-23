@@ -16,6 +16,12 @@ beside `.session.yaml` and the session pointer — never in the git worktree, ne
 the pointer — so a session's deletion removes it and its path is stable across start, re-attach and
 resume.
 
+On a supervised host whose agent runs as another OS user than the daemon's, the file instead lives
+in that user's own session home (`~<user>/.tddy/sessions/<session_id>/agent-session-token`), written,
+renewed and read back as that user through their shell (`agent_session_home::UserSessionHome`), and
+`TDDY_REMOTE_SESSION_TOKEN_FILE` names that path: the daemon's copy would be owner-only to an account
+the agent cannot read as. The daemon's own session record stays in its data directory either way.
+
 Every local CLI start and resume that exports a `TDDY_REMOTE_SESSION_TOKEN` writes the file and
 exports its path as `TDDY_REMOTE_SESSION_TOKEN_FILE` (`SESSION_TOKEN_FILE_ENV`) in the agent's
 process environment, beside the session tool transport. That covers an ordinary session's main, a

@@ -17,6 +17,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_cli_sessions::cli_session_manager::ExitHook;
+
+use crate::agent_session_home::AgentSessionHome;
 use tddy_daemon_auth::SessionTokens;
 use tddy_github::SessionTokenVerifier;
 use tddy_rpc::Status;
@@ -109,12 +111,57 @@ pub fn run_agent_token_renewal_step(
     })
 }
 
+/// [`run_agent_token_renewal_step`] on the token file of `home`, whichever kind it is: the daemon's
+/// session directory through `fs`, the user's own session home through that
+/// user's shell. What the renewal loop runs on every check.
+pub async fn run_agent_token_renewal_step_in(
+    fs: &dyn tddy_fs::Fs,
+    home: &AgentSessionHome,
+    tokens: &SessionTokens,
+    session_id: &str,
+    current_token: &str,
+    now_unix: u64,
+    margin: Duration,
+) -> Result<TokenRenewalStepOutcome, Status> {
+    let Some(expiry) = SessionTokenVerifier::unverified_expiry(current_token) else {
+        return Ok(TokenRenewalStepOutcome::Refused(
+            "the session token is not a readable token".to_string(),
+        ));
+    };
+    if expiry <= now_unix {
+        return Ok(TokenRenewalStepOutcome::Refused(
+            "the session token has already expired and is never revived".to_string(),
+        ));
+    }
+    if expiry > now_unix.saturating_add(margin.as_secs()) {
+        return Ok(TokenRenewalStepOutcome::NotDue);
+    }
+    let renewed = match tokens.renew_agent(current_token, session_id) {
+        Ok(renewed) => renewed,
+        Err(refusal) => return Ok(TokenRenewalStepOutcome::Refused(refusal.to_string())),
+    };
+    match home {
+        AgentSessionHome::Daemon(dir) => {
+            write_token_atomically(fs, &session_token_file_path(dir), &renewed.session_token)?;
+        }
+        AgentSessionHome::User(user_home) => {
+            user_home
+                .write_owner_only(SESSION_TOKEN_FILE_NAME, renewed.session_token.as_bytes())
+                .await?;
+        }
+    }
+    Ok(TokenRenewalStepOutcome::Renewed {
+        token: renewed.session_token,
+        expires_at_unix: renewed.expires_at_unix,
+    })
+}
+
 /// The renewal of one session's token file: what its loop holds between checks.
 struct RenewalLoop {
     fs: Arc<dyn tddy_fs::Fs>,
+    home: AgentSessionHome,
     tokens: SessionTokens,
     session_id: String,
-    token_file: PathBuf,
     token: String,
     margin: Duration,
 }
@@ -128,20 +175,37 @@ impl RenewalLoop {
                 () = cancel.cancelled() => return,
                 _ = checks.tick() => {}
             }
-            if !self.check_once() {
+            if !self.check_once().await {
                 return;
             }
         }
     }
 
     /// One check; `false` when the loop must end.
-    fn check_once(&mut self) -> bool {
+    async fn check_once(&mut self) -> bool {
         let session_id = &self.session_id;
         // The file is what is renewed: a deleted session takes its directory with it.
-        if !self.fs.exists(&self.token_file) {
+        let token_file = session_token_file_path(self.home.dir());
+        let file_present = match &self.home {
+            AgentSessionHome::Daemon(_) => self.fs.exists(&token_file),
+            AgentSessionHome::User(user_home) => {
+                match user_home.read(SESSION_TOKEN_FILE_NAME).await {
+                    Ok(Some(_)) => true,
+                    Ok(None) => false,
+                    Err(status) => {
+                        log::warn!(
+                            "session {session_id}: the token file in the user's session home could not be read, retrying next check: {}",
+                            status.message
+                        );
+                        return true;
+                    }
+                }
+            }
+        };
+        if !file_present {
             log::info!(
                 "session {session_id}: token file {} is gone; ending its renewal",
-                self.token_file.display()
+                token_file.display()
             );
             return false;
         }
@@ -149,15 +213,18 @@ impl RenewalLoop {
             log::warn!("session {session_id}: the clock is before the unix epoch; check skipped");
             return true;
         };
-        match run_agent_token_renewal_step(
+        let current_token = self.token.clone();
+        match run_agent_token_renewal_step_in(
             self.fs.as_ref(),
+            &self.home,
             &self.tokens,
             session_id,
-            &self.token_file,
-            &self.token,
+            &current_token,
             now_unix,
             self.margin,
-        ) {
+        )
+        .await
+        {
             Ok(TokenRenewalStepOutcome::NotDue) => true,
             Ok(TokenRenewalStepOutcome::Renewed {
                 token,
@@ -206,11 +273,14 @@ pub fn spawn_session_token_file_renewal(
     margin: Duration,
     cancel: CancellationToken,
 ) -> tokio::task::JoinHandle<()> {
+    let session_dir = token_file
+        .parent()
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
     let renewal = RenewalLoop {
         fs,
+        home: AgentSessionHome::Daemon(session_dir),
         tokens,
         session_id,
-        token_file,
         token: initial_token,
         margin,
     };
@@ -349,32 +419,47 @@ pub(crate) struct TokenRenewalSite {
 /// exported none): the session's earlier renewal has ended before the file is written again, the
 /// file is written, and renewal starts. The result is dropped (cancelling the renewal) if the
 /// launch fails, and [`SessionTokenRenewal::keep_running`] once it succeeds.
+///
+/// The file is in the session's agent session home: the daemon's session directory when the agent
+/// runs as this daemon's user, the user's own `~/.tddy/sessions/<id>` — written, renewed and read
+/// as that user — when it runs as another.
 pub(crate) async fn begin_session_token_renewal(
     site: &TokenRenewalSite,
     session_id: &str,
-    session_dir: &Path,
+    home: &AgentSessionHome,
     token: Option<&str>,
 ) -> Result<Option<SessionTokenRenewal>, Status> {
     cancel_session_token_file_renewal(&site.registry, session_id).await;
     let Some(token) = token else {
         return Ok(None);
     };
-    write_session_token_file(site.fs.as_ref(), session_dir, token)?;
-    let cancel = site.arm(session_id, session_dir, token.to_string()).await;
+    let token_file_dir = match home {
+        AgentSessionHome::Daemon(dir) => {
+            write_session_token_file(site.fs.as_ref(), dir, token)?;
+            dir.clone()
+        }
+        AgentSessionHome::User(user_home) => {
+            user_home
+                .write_owner_only(SESSION_TOKEN_FILE_NAME, token.as_bytes())
+                .await?;
+            user_home.dir().to_path_buf()
+        }
+    };
+    let cancel = site.arm(session_id, home.clone(), token.to_string()).await;
     Ok(Some(SessionTokenRenewal {
         cancel,
         armed: true,
-        env_pair: session_token_file_env_pair(session_dir),
+        env_pair: session_token_file_env_pair(&token_file_dir),
     }))
 }
 
 impl TokenRenewalSite {
-    /// Start renewing `session_dir`'s token file from `token`; the task's cancellation, `None`
+    /// Start renewing `home`'s token file from `token`; the task's cancellation, `None`
     /// when this daemon signs no tokens.
     async fn arm(
         &self,
         session_id: &str,
-        session_dir: &Path,
+        home: AgentSessionHome,
         token: String,
     ) -> Option<CancellationToken> {
         let Some(tokens) = self.tokens.clone() else {
@@ -385,9 +470,9 @@ impl TokenRenewalSite {
         };
         let renewal = RenewalLoop {
             fs: Arc::clone(&self.fs),
+            home,
             tokens,
             session_id: session_id.to_string(),
-            token_file: session_token_file_path(session_dir),
             token,
             margin: RENEWAL_MARGIN,
         };
@@ -408,21 +493,43 @@ impl TokenRenewalSite {
     /// Resume renewing the token file of `session_id`'s agent that outlived a daemon restart: the
     /// file holds the latest token the previous daemon renewed, and renewal carries on from it.
     /// Nothing is written, and nothing runs when the file is missing or blank.
-    pub(crate) async fn resume(&self, session_id: &str, session_dir: &Path) {
+    pub(crate) async fn resume(&self, session_id: &str, home: &AgentSessionHome) {
         cancel_session_token_file_renewal(&self.registry, session_id).await;
-        let token_file = session_token_file_path(session_dir);
-        let token = match self.fs.read_to_string(&token_file) {
-            Ok(contents) => contents.trim().to_string(),
-            Err(e) => {
-                log::info!(
-                    "session {session_id}: no token file to keep renewing ({}): {e}",
-                    token_file.display()
-                );
-                return;
+        let token_file = session_token_file_path(home.dir());
+        let token = match home {
+            AgentSessionHome::Daemon(_) => match self.fs.read_to_string(&token_file) {
+                Ok(contents) => contents.trim().to_string(),
+                Err(e) => {
+                    log::info!(
+                        "session {session_id}: no token file to keep renewing ({}): {e}",
+                        token_file.display()
+                    );
+                    return;
+                }
+            },
+            AgentSessionHome::User(user_home) => {
+                match user_home.read(SESSION_TOKEN_FILE_NAME).await {
+                    Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
+                    Ok(None) => {
+                        log::info!(
+                            "session {session_id}: no token file to keep renewing ({})",
+                            token_file.display()
+                        );
+                        return;
+                    }
+                    Err(status) => {
+                        log::warn!(
+                            "session {session_id}: the token file {} in the user's session home could not be read: {}",
+                            token_file.display(),
+                            status.message
+                        );
+                        return;
+                    }
+                }
             }
         };
         if !token.is_empty() {
-            self.arm(session_id, session_dir, token).await;
+            self.arm(session_id, home.clone(), token).await;
         }
     }
 }
@@ -438,11 +545,31 @@ impl crate::launch_ports::LaunchSessions {
     }
 
     /// Resume renewing the token file of `session_id`'s agent that outlived a daemon restart (a
-    /// tmux agent re-attached at startup); see [`TokenRenewalSite::resume`].
-    pub async fn resume_session_token_file_renewal(&self, session_id: &str, session_dir: &Path) {
-        self.token_renewal_site()
-            .resume(session_id, session_dir)
-            .await;
+    /// tmux agent re-attached at startup); see [`TokenRenewalSite::resume`]. The file is in the
+    /// agent session home of the session's OS user (`os_user`): the user's own home on a
+    /// supervised host, the daemon's session directory otherwise. A home that cannot be resolved
+    /// resumes nothing — the files are never read from the daemon's directory instead.
+    pub async fn resume_session_token_file_renewal(
+        &self,
+        session_id: &str,
+        os_user: &str,
+        session_dir: &Path,
+    ) {
+        let home = match crate::agent_session_home::agent_session_home_for(
+            os_user,
+            session_id,
+            session_dir,
+        ) {
+            Ok(home) => home,
+            Err(status) => {
+                log::warn!(
+                    "session {session_id}: its agent session home could not be resolved, so its token file is not renewed: {}",
+                    status.message
+                );
+                return;
+            }
+        };
+        self.token_renewal_site().resume(session_id, &home).await;
     }
 }
 

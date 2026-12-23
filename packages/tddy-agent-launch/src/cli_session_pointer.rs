@@ -81,6 +81,10 @@ pub(crate) enum PointerHost {
     Remote {
         shell: std::sync::Arc<dyn RemoteShell>,
     },
+    /// This host, where the agent runs as another OS user than this daemon's (a supervised host):
+    /// the pointer and its wrapper live in that user's own session home
+    /// (`~/.tddy/sessions/<id>`), written and removed as that user through their shell.
+    AsUser(crate::agent_session_home::UserSessionHome),
 }
 
 impl PointerHost {
@@ -92,6 +96,17 @@ impl PointerHost {
                 shell: SshShell::new(alias),
             },
             None => PointerHost::Local,
+        }
+    }
+
+    /// The host of a session that ran on this host: the session user's own session home when it
+    /// ran as another OS user on a supervised host, else this host plainly.
+    pub(crate) fn of_local(os_user: &str, session_id: &str, session_dir: &Path) -> Self {
+        match crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir) {
+            Ok(crate::agent_session_home::AgentSessionHome::User(home)) => {
+                PointerHost::AsUser(home)
+            }
+            _ => PointerHost::Local,
         }
     }
 
@@ -178,6 +193,25 @@ pub(crate) async fn place_session_pointer(
             Ok(Some(PlacedSessionPointer {
                 path,
                 bin_dir,
+                host: host.clone(),
+            }))
+        }
+        PointerHost::AsUser(home) => {
+            let contents = serde_json::to_vec_pretty(pointer).map_err(|e| {
+                Status::internal(format!("the session pointer cannot be encoded: {e}"))
+            })?;
+            let path = home
+                .write_owner_only(SESSION_POINTER_FILENAME, &contents)
+                .await?;
+            let wrapper = tddy_core::session_pointer::render_session_tools_wrapper(
+                &placement.real_tddy_tools.to_string_lossy(),
+                &path.to_string_lossy(),
+            );
+            home.write_executable("bin/tddy-tools", wrapper.as_bytes())
+                .await?;
+            Ok(Some(PlacedSessionPointer {
+                bin_dir: Some(home.dir().join(SESSION_TOOLS_BIN_SUBDIR)),
+                path,
                 host: host.clone(),
             }))
         }
@@ -347,7 +381,7 @@ pub(crate) async fn record_remote_owner_from(
     let (shell, alias): (&dyn RemoteShell, String) = match &placed.host {
         PointerHost::Ssh { shell } => (shell, shell.alias().to_string()),
         PointerHost::Remote { shell } => (shell.as_ref(), shell.address().to_string()),
-        PointerHost::Local => {
+        PointerHost::Local | PointerHost::AsUser(_) => {
             return Err(Status::failed_precondition(format!(
                 "the session pointer {} is on this host: the daemon that placed it owns it",
                 placed.path.display()
@@ -427,6 +461,15 @@ pub(crate) async fn remove_session_pointer(
         PointerHost::Local => {
             remove_pointer_file(fs, &session_pointer_path(session_dir));
         }
+        PointerHost::AsUser(home) => {
+            if let Err(status) = home.remove_all().await {
+                log::warn!(
+                    "could not remove the session home {} of session {session_id}: {}",
+                    home.dir().display(),
+                    status.message
+                );
+            }
+        }
         PointerHost::Ssh { shell } => {
             remove_session_pointer_on_target(shell, shell.alias(), session_id).await;
         }
@@ -472,6 +515,7 @@ pub(crate) async fn remove_placed_pointer(fs: &dyn tddy_fs::Fs, placed: &PlacedS
             remove_pointer_file(fs, &placed.path);
             return;
         }
+        PointerHost::AsUser(home) => (home.shell().as_ref(), home.shell().address().to_string()),
         PointerHost::Ssh { shell } => (shell, shell.alias().to_string()),
         PointerHost::Remote { shell } => (shell.as_ref(), shell.address().to_string()),
     };

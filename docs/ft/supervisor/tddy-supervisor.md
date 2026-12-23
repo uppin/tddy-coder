@@ -328,6 +328,11 @@ Both are tracked in [docs/dev/TODO.md](../../dev/TODO.md). Session and repo-clon
 through the supervisor, and fail closed when it is unreachable — there is deliberately no fallback,
 because quietly spawning as the daemon user instead is the regression this feature removes.
 
+A supervised session's agent-facing files — its session pointer (`session.json`), its per-session
+`bin/tddy-tools` wrapper and its renewed `agent-session-token` — live in the session user's own
+`~/.tddy/sessions/<session_id>/`, created and written as that user through the supervisor-relayed
+shell, so the agent can read them; the daemon's own session record stays in its data directory.
+
 **Every call the daemon makes is bounded.** A unary call that has not answered within 60 s fails
 `Unavailable`, naming the method and the deadline (`the supervisor sent nothing for SpawnRelayed within
 60s`). A supervised clone waits at most 300 s for its first event, and then 300 s between events; a

@@ -72,8 +72,10 @@ impl LaunchSessions {
             self.resumed_session_tool_token(meta, session_token, local_session);
         let site = self.token_renewal_site();
         let tool_token = session_tool_token.as_deref();
+        let agent_home =
+            crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir)?;
         let token_renewal =
-            begin_session_token_renewal(&site, session_id, session_dir, tool_token).await?;
+            begin_session_token_renewal(&site, session_id, &agent_home, tool_token).await?;
         let mut process_env =
             session_tool_env(&self.config, session_id, session_tool_token, &tool_socket);
         SessionTokenRenewal::export(&token_renewal, &mut process_env);
