@@ -183,10 +183,12 @@ fn queue_fetches_run_ssh_in_batch_mode() {
     let clone = repo.clone.clone();
 
     // When the commit flow fetches
-    let _ = a_fetch_that_must_end(move || CommitFlow::new(clone).fetch());
+    let (fetched, took) = a_fetch_that_must_end(move || CommitFlow::new(clone).fetch());
 
     // Then ssh would have run in batch mode, unable to prompt
-    let ssh = fs::read_to_string(&report).expect("the upload-pack ran and reported");
+    let ssh = fs::read_to_string(&report).unwrap_or_else(|e| {
+        panic!("the upload-pack ran and reported: {e}; the fetch ended after {took:?} with {fetched:?}")
+    });
     assert!(
         ssh.contains("-o BatchMode=yes"),
         "GIT_SSH_COMMAND was {ssh:?}"
