@@ -5,23 +5,17 @@
 
 ## Why it was deferred
 
-`tddy-daemon-auth` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-daemon-auth`, CI).
+`tddy-daemon-auth` builds under Bazel. Every integration test runs but two, and the in-crate tests have no `-unit` target (`unit_tests = False`). Each file below was run under Bazel and failed for the reason given (skill lesson 34); cargo still runs every one of them (`./test -p tddy-daemon-auth`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-daemon-auth/tests/auth_storage_posture_warning_acceptance.rs` | writes and runs an executable |
-| `packages/tddy-daemon-auth/tests/cross_crate_session_token_acceptance.rs` | uses excluded crate tddy-daemon-livekit |
-| `packages/tddy-daemon-auth/tests/login_time_token_store_is_retired.rs` | reads sibling packages |
-| `packages/tddy-daemon-auth/tests/token_service_acceptance.rs` | uses excluded crate tddy-daemon-livekit |
-| `packages/tddy-daemon-auth/src (unit tests)` | uses excluded crate tddy-daemon-livekit; uses excluded crate tddy-livekit |
+| `packages/tddy-daemon-auth/tests/cross_crate_session_token_acceptance.rs` | `error[E0433]`: `tddy_daemon_livekit` and `tddy_livekit` are not linked — they are not on Bazel |
+| `packages/tddy-daemon-auth/tests/token_service_acceptance.rs` | the same: `tddy_daemon_livekit` and `tddy_livekit` are not on Bazel |
+| `packages/tddy-daemon-auth/src (unit tests)` | import `tddy-daemon-livekit` and `tddy-livekit` as dev-dependencies — no `tddy-daemon-auth-unit` target |
 
 `bazel/acceptance/daemon-kernel.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **uses excluded crate X** — comes back by itself when X is on Bazel: the node that moves X re-enables it (skill lesson 38)
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
+- **`tddy-daemon-livekit` / `tddy-livekit` not on Bazel** — both come back by themselves when those crates move: the node that moves them adds them to `dev_deps`, drops `unit_tests = False` and takes the two files out of `excluded_tests` (skill lesson 38). `tddy-livekit` is the one that needs the LiveKit native build, so it is the real cost.

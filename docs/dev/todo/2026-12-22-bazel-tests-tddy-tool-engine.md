@@ -5,25 +5,24 @@
 
 ## Why it was deferred
 
-`tddy-tool-engine` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-tool-engine`, CI).
+`tddy-tool-engine` builds under Bazel. Every integration test runs but seven, and the in-crate tests run. Each file below was run under Bazel and failed for the reason given (skill lesson 34); cargo still runs every one of them (`./test -p tddy-tool-engine`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-tool-engine/tests/execute_tool_acceptance.rs` | reads sibling packages |
-| `packages/tddy-tool-engine/tests/shell_containment_red.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-tool-engine/tests/start_session_args_parity.rs` | reads sibling packages |
-| `packages/tddy-tool-engine/tests/tool_engine_acceptance.rs` | uses excluded crate tddy-session-lifecycle |
-| `packages/tddy-tool-engine/tests/work_queue_vocabulary.rs` | reads sibling packages |
-| `packages/tddy-tool-engine/tests/worktree_tools_parity.rs` | reads sibling packages |
+| `packages/tddy-tool-engine/tests/grep_context_acceptance.rs` | `Grep: spawn failed: No such file or directory` — the Grep tool runs `rg` (ripgrep), which is not on the sandbox's `PATH` |
+| `packages/tddy-tool-engine/tests/search_window_engine.rs` | the same: `rg` is a host tool |
+| `packages/tddy-tool-engine/tests/remote_shell_exec_acceptance.rs` | `read_over_remote_shell_returns_the_file_written_on_the_target` runs the real `ssh` against the host alias `buildbox`: `ssh: Could not resolve hostname buildbox`. Not run under cargo here — CI's cargo run is the evidence for it |
+| `packages/tddy-tool-engine/tests/start_session_args_parity.rs` | reads `packages/tddy-session-create-web/cypress/support/fixtures/start-session-tool-fields.json`; that web package has no `BUILD.bazel`, so the file is not in the runfiles |
+| `packages/tddy-tool-engine/tests/worktree_tools_parity.rs` | reads `packages/tddy-web/cypress/support/fixtures/worktree-sort-order.json`: the same |
+| `packages/tddy-tool-engine/tests/work_queue_vocabulary.rs` | asserts that the web package directories `tddy-workqueue-web` and `tddy-prstack-web` exist beside the crates: they are not in the runfiles |
+| `packages/tddy-tool-engine/tests/tool_engine_acceptance.rs` | `error[E0433]`: `tddy_session_lifecycle` is not on Bazel |
 
 `bazel/acceptance/daemon-kernel.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **uses excluded crate X** — comes back by itself when X is on Bazel: the node that moves X re-enables it (skill lesson 38)
+- **`rg` is a host tool** — ripgrep as a hermetic tool: an `http_archive` of a release binary (or an existing rules_rust-built `ripgrep` crate) as `data` of the two tests with `PATH` extended in `test_run_env`; the mechanism for a tool the tests start is `#bazel-rust-2` 4/19 (test-bins)
+- **a real ssh alias** — pass the test its ssh as `data` through `SshShell::through(<fake ssh>, …)`, or make that test use the port's in-memory double like its neighbours (`#bazel-rust-2` 5/19 (process-tests))
+- **fixtures and directories of web packages** — a `BUILD.bazel` in `tddy-web`, `tddy-session-create-web`, `tddy-workqueue-web` and `tddy-prstack-web` exporting the fixture (or an `exports_files` of the file) as `test_data`; they come with the web packages' move onto Bazel, or sooner as a file-only package
+- **uses excluded crate `tddy-session-lifecycle`** — comes back with that crate (skill lesson 38)

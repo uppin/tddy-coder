@@ -1,0 +1,34 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-tool-engine",
+    deps = [
+        "//packages/tddy-automations",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-remote-shell",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-task",
+        "//packages/tddy-workflow",
+        "//packages/tddy-worktree-service",
+    ],
+    dev_deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-work-queue",
+    ],
+    excluded_tests = [
+        "tests/grep_context_acceptance.rs",
+        "tests/remote_shell_exec_acceptance.rs",
+        "tests/search_window_engine.rs",
+        "tests/start_session_args_parity.rs",
+        "tests/tool_engine_acceptance.rs",
+        "tests/work_queue_vocabulary.rs",
+        "tests/worktree_tools_parity.rs",
+    ],
+)

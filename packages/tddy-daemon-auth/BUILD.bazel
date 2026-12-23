@@ -1,0 +1,35 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-daemon-auth",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs",
+        "//packages/tddy-github",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+    ],
+    dev_deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-ssh-key",
+        "//packages/tddy-testing-commons",
+    ],
+    unit_tests = False,
+    # dependency_boundary_unit runs `cargo metadata` over the workspace (every member's manifest and
+    # target files, the root manifest and lock, the toolchain's own cargo); the dev-vault test copies the
+    # checkout's dev configs from the repository root.
+    test_data = [
+        "//:dev.daemon.yaml",
+        "//:dev.desktop.yaml",
+        "//:workspace-cargo-files",
+        "@rules_rust//rust/toolchain:current_cargo_files",
+    ],
+    test_run_env = {"CARGO": "../$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"},
+    excluded_tests = [
+        "tests/cross_crate_session_token_acceptance.rs",
+        "tests/token_service_acceptance.rs",
+    ],
+)

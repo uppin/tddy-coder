@@ -1,0 +1,34 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-worktree-service",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-github",
+        "//packages/tddy-github-inbox",
+        "//packages/tddy-projects",
+        "//packages/tddy-remote-shell",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-ssh-key",
+        "//packages/tddy-task",
+    ],
+    dev_deps = [
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-testing-commons",
+    ],
+    unit_tests = False,
+    excluded_tests = [
+        "tests/branch_owner_unit.rs",
+        "tests/remote_git_livekit_acceptance.rs",
+        "tests/remote_git_relay_acceptance.rs",
+        "tests/remote_git_ssh_serve_acceptance.rs",
+        "tests/target_worktree_actions_acceptance.rs",
+        "tests/target_worktree_stats_acceptance.rs",
+    ],
+)

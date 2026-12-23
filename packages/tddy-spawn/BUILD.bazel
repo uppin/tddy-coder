@@ -1,0 +1,24 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-spawn",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-remote-shell",
+        "//packages/tddy-supervisor",
+        "//packages/tddy-task",
+        "//packages/tddy-usage",
+    ],
+    dev_deps = [
+        "//packages/tddy-discovery",
+        "//packages/tddy-testing-commons",
+    ],
+    unit_tests = False,
+    excluded_tests = [
+        "tests/pre_exec_safety.rs",
+        "tests/spawn_session_id_uuid_v7.rs",
+    ],
+)
