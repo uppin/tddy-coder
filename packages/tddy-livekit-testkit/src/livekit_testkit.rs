@@ -104,7 +104,7 @@ fn claim_ports(now: u64, path: &std::path::Path, ports: &[(char, u16)]) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+    let mut lines: Vec<String> = std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| {
@@ -118,7 +118,7 @@ fn claim_ports(now: u64, path: &std::path::Path, ports: &[(char, u16)]) {
             .iter()
             .map(|(kind, port)| format!("{kind}:{port} {now}")),
     );
-    let _ = std::fs::write(&path, lines.join("\n") + "\n");
+    let _ = std::fs::write(path, lines.join("\n") + "\n");
 }
 
 /// One port the OS reports free that no starter claimed recently and this call has not handed
