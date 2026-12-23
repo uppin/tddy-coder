@@ -341,11 +341,19 @@ async fn open_replay_ack_live(
             // drifted ahead of the stream would otherwise be handed its own bogus offset back, and
             // would keep asking for bytes the capture will never hold — replaying nothing for the
             // rest of the session.
-            let tip = session
-                .capture()
-                .lock()
-                .map(|cap| cap.end_offset())
-                .unwrap_or_default();
+            // The tip and the live subscription are taken under the capture lock every producer
+            // holds while it appends and broadcasts, so the live stream starts exactly at the tip:
+            // a byte written while the catch-up below runs is in the receiver, not in a hole
+            // between the replay and a later subscription.
+            let (tip, stdout_rx) = {
+                let capture = session.capture();
+                let held = capture.lock();
+                let subscribed = session.subscribe_stdout();
+                (
+                    held.map(|cap| cap.end_offset()).unwrap_or_default(),
+                    subscribed,
+                )
+            };
             let mut cursor = from_offset.min(tip);
             // Every open emits exactly one offset-anchored frame before any live byte, so the open
             // SETS the client's cumulative offset instead of leaving it to be inferred from frames
@@ -356,7 +364,7 @@ async fn open_replay_ack_live(
                 let chunk = session
                     .capture()
                     .lock()
-                    .map(|cap| cap.replay_from(cursor, 0, initial_frame_bytes))
+                    .map(|cap| cap.replay_from(cursor, tip, initial_frame_bytes))
                     .unwrap_or_else(|_| empty_chunk());
                 let (end_offset, at_end) = (chunk.end_offset, chunk.at_end);
                 if !chunk.data.is_empty() || !anchored {
@@ -377,7 +385,6 @@ async fn open_replay_ack_live(
             }
             // No tail chunk, no resize/drain on reconnect — the terminal already holds the right
             // dimensions and state up to `from_offset`; we only fill the gap then go live.
-            let stdout_rx = session.subscribe_stdout();
             spawn_live_bridge(session, tx, identity, LiveOutput::tail(stdout_rx), None);
         }
         // Handled before the prologue, by `open_snapshot`.
