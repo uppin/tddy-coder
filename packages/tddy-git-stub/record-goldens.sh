@@ -9,6 +9,12 @@
 # and dates are fixed. Only stdout and the exit status are recorded.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Goldens record REAL git, never the stub: the dev shell puts the fixture `git` shim first on
+# PATH, so strip it (and any TDDY_GIT_BIN the shell exported) before recording. Recording stub
+# output as a golden would make conformance compare the stub against itself.
+PATH="$(echo "$PATH" | tr ':' '\n' | grep -v 'tests/fixtures/bin' | tr '\n' ':' | sed 's/:$//')"
+unset TDDY_GIT_BIN
+command -v git | grep -q 'tests/fixtures/bin' && { echo "record-goldens.sh: git still resolves to the fixture shim" >&2; exit 1; }
 scenarios=("$@")
 [[ ${#scenarios[@]} -gt 0 ]] || scenarios=("$here"/tests/scenarios/*.txt)
 export GIT_AUTHOR_NAME=tddy GIT_AUTHOR_EMAIL=tddy@example.com GIT_AUTHOR_DATE="1700000000 +0000"

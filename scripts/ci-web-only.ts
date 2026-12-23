@@ -20,8 +20,8 @@
  * prints `mode=<value>`, the line the workflow appends to $GITHUB_OUTPUT.
  */
 
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { git } from "./real-git";
 import { readWorkspace, type Workspace } from "./web-affected";
 
 export type CiMode = "web-only" | "docs-only" | "full";
@@ -128,17 +128,13 @@ export function runCli(
 
 /** Repo-relative files changed between `base` and `head`, renames split into delete + add. */
 function gitChangedFiles(root: string, base: string, head: string): string[] {
-  const out = execFileSync(
-    "git",
-    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
-    { cwd: root, encoding: "utf8" },
-  );
+  const out = git(["diff", "--name-only", "--no-renames", `${base}...${head}`], root);
   return out.split("\n").filter((line) => line.length > 0);
 }
 
 /** The merge-base commit of `ref` and `head` in the repository at `root`. */
 function gitMergeBase(root: string, ref: string, head: string): string {
-  return execFileSync("git", ["merge-base", ref, head], { cwd: root, encoding: "utf8" }).trim();
+  return git(["merge-base", ref, head], root).trim();
 }
 
 if (import.meta.main) {
