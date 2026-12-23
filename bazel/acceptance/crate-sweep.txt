@@ -1,0 +1,8 @@
+# build(bazel): re-enable the five test files the crate stack left undiagnosed (#bazel-rust-2 20/20)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/crate-sweep.txt
+# Each was `excluded` with its cause not found; the node finds it and the file runs under Bazel.
+test  //packages/tddy-zed-extensions:test-language_server_acceptance
+test  //packages/tddy-index-daemon:test-code_index_service_acceptance
+test  //packages/tddy-index-daemon:test-live_plans_acceptance
+test  //packages/tddy-host-roster:test-host_launch_tools_shim_acceptance
+test  //packages/tddy-agent-launch:test-host_launch_delivery_acceptance
