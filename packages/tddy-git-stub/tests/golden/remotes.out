@@ -46,3 +46,27 @@ $ git config url.local.git.insteadOf ssh://git@example.com/acme/alpha.git
 [exit 0]
 $ git fetch -q origin
 [exit 0]
+$ git init -q --bare -b main ../push.git
+[exit 0]
+$ git remote set-url --push origin ../push.git
+[exit 0]
+$ git remote get-url origin
+local.git
+[exit 0]
+$ git remote get-url --push origin
+../push.git
+[exit 0]
+$ git remote -v
+origin	local.git (fetch)
+origin	../push.git (push)
+[exit 0]
+$ git add p.txt
+[exit 0]
+$ git commit -q -m second
+[exit 0]
+$ git push -q origin main
+[exit 0]
+$ git -C ../push.git log --format=%s
+second
+base
+[exit 0]

@@ -194,11 +194,15 @@ fn remote_names(repo: &Repo) -> R<Vec<String>> {
 
 fn remote(cx: &Cx, args: &[String]) -> R<()> {
     let mut verbose = false;
+    let mut push_url = false;
     let mut rest: Vec<&str> = Vec::new();
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
         match tok {
             Tok::Short('v') | Tok::Long("verbose", None) => verbose = true,
+            // `set-url` and `get-url` take `--push` for the push URL, like git; any other
+            // subcommand with it is a usage error.
+            Tok::Long("push", None) => push_url = true,
             Tok::Pos(p) => rest.push(p),
             Tok::DashDash => rest.extend(a.rest()),
             other => return Err(unsupported("remote", other)),
@@ -213,8 +217,12 @@ fn remote(cx: &Cx, args: &[String]) -> R<()> {
                         .config
                         .string(&format!("remote.{name}.url"))
                         .unwrap_or_default();
-                    cx.out(&format!("{name}\t{url} (fetch)\n"));
-                    cx.out(&format!("{name}\t{url} (push)\n"));
+                    let fetch = apply_instead_of(&repo, &url);
+                    let push = push_url_of(&repo, &name)
+                        .map(|u| apply_instead_of(&repo, &u))
+                        .unwrap_or_default();
+                    cx.out(&format!("{name}\t{fetch} (fetch)\n"));
+                    cx.out(&format!("{name}\t{push} (push)\n"));
                 }
             } else {
                 for name in remote_names(&repo)? {
@@ -230,20 +238,34 @@ fn remote(cx: &Cx, args: &[String]) -> R<()> {
                     .config
                     .string(&format!("remote.{name}.url"))
                     .unwrap_or_default();
-                cx.out(&format!("{name}\t{url} (fetch)\n"));
-                cx.out(&format!("{name}\t{url} (push)\n"));
+                let fetch = apply_instead_of(&repo, &url);
+                let push = push_url_of(&repo, &name)
+                    .map(|u| apply_instead_of(&repo, &u))
+                    .unwrap_or_default();
+                cx.out(&format!("{name}\t{fetch} (fetch)\n"));
+                cx.out(&format!("{name}\t{push} (push)\n"));
             }
             Ok(())
         }
+        ["add", ..] | ["remove", ..] | ["rm", ..] | ["rename", ..] if push_url => Err(Fail::Usage(
+            "usage: `git remote --push` is only for set-url and get-url".into(),
+        )),
         ["add", name, url] => remote_add(cx, name, url),
         ["remove", name] | ["rm", name] => remote_remove(cx, name),
         ["rename", old, new] => remote_rename(cx, old, new),
-        ["set-url", name, url] => remote_set_url(cx, name, url),
+        ["set-url", name, url] => remote_set_url(cx, name, url, push_url),
         ["get-url", name] => {
             let repo = Repo::discover(cx)?;
-            match repo.config.string(&format!("remote.{name}.url")) {
+            // `--push` answers the push URL, falling back to the fetch URL like git. Both are
+            // rewritten through url.insteadOf, like git rewrites get-url.
+            let key = if push_url {
+                push_url_of(&repo, name)
+            } else {
+                repo.config.string(&format!("remote.{name}.url"))
+            };
+            match key {
                 Some(url) => {
-                    cx.out(&format!("{url}\n"));
+                    cx.out(&format!("{}\n", apply_instead_of(&repo, &url)));
                     Ok(())
                 }
                 None => Err(Fail::fatal(format!("No such remote '{name}'"))),
@@ -266,8 +288,12 @@ fn remote(cx: &Cx, args: &[String]) -> R<()> {
                     .config
                     .string(&format!("remote.{name}.url"))
                     .unwrap_or_default();
-                cx.out(&format!("{name}\t{url} (fetch)\n"));
-                cx.out(&format!("{name}\t{url} (push)\n"));
+                let fetch = apply_instead_of(&repo, &url);
+                let push = push_url_of(&repo, &name)
+                    .map(|u| apply_instead_of(&repo, &u))
+                    .unwrap_or_default();
+                cx.out(&format!("{name}\t{fetch} (fetch)\n"));
+                cx.out(&format!("{name}\t{push} (push)\n"));
             }
             Ok(())
         }
@@ -386,20 +412,34 @@ fn remote_rename(cx: &Cx, old: &str, new: &str) -> R<()> {
     Ok(())
 }
 
-fn remote_set_url(cx: &Cx, name: &str, url: &str) -> R<()> {
+fn remote_set_url(cx: &Cx, name: &str, url: &str, push: bool) -> R<()> {
     check_remote_name(name)?;
     // Any URL stores; the transfer refuses what is still remote after insteadOf (see remote_add).
     let repo = Repo::discover(cx)?;
     if repo.config.string(&format!("remote.{name}.url")).is_none() {
         return Err(Fail::fatal(format!("No such remote '{name}'")));
     }
+    let key = if push {
+        format!("remote.{name}.pushurl")
+    } else {
+        format!("remote.{name}.url")
+    };
     let mut file = ConfigFile::load(&repo.common_dir.join("config"))?;
-    file.set(&Key::parse(&format!("remote.{name}.url")).unwrap(), url)?;
+    file.set(&Key::parse(&key).unwrap(), url)?;
     file.save()
 }
 
-fn resolve_remote_url(repo: &Repo, cx: &Cx, name_or_url: &str) -> R<(Option<String>, PathBuf)> {
-    if let Some(url) = repo.config.string(&format!("remote.{name_or_url}.url")) {
+/// The URL a push to `name` uses: its push URL when one is set, else its fetch URL, like git.
+fn push_url_of(repo: &Repo, name: &str) -> Option<String> {
+    repo.config
+        .string(&format!("remote.{name}.pushurl"))
+        .or_else(|| repo.config.string(&format!("remote.{name}.url")))
+}
+
+/// The transfer target a push to `name_or_url` uses: the push URL when one is set, else the
+/// fetch URL. Fetch resolves its own URL inline in `fetch_remote`.
+fn resolve_push_url(repo: &Repo, cx: &Cx, name_or_url: &str) -> R<(Option<String>, PathBuf)> {
+    if let Some(url) = push_url_of(repo, name_or_url) {
         let base = repo
             .work_tree
             .clone()
@@ -441,7 +481,7 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
     let repo = Repo::discover(cx)?;
     let (tracking_remote, remote_path) = match positional.as_slice() {
         [] => {
-            let url = repo.config.string("remote.origin.url").ok_or_else(|| {
+            let url = push_url_of(&repo, "origin").ok_or_else(|| {
                 Fail::fatal("no configured push destination (no remote 'origin')")
             })?;
             let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
@@ -451,17 +491,17 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
             )
         }
         [only] => {
-            if repo.config.string(&format!("remote.{only}.url")).is_some() {
-                let (name, path) = resolve_remote_url(&repo, cx, only)?;
+            if push_url_of(&repo, only).is_some() {
+                let (name, path) = resolve_push_url(&repo, cx, only)?;
                 (name, path)
             } else {
-                let (_, path) = resolve_remote_url(&repo, cx, only)?;
+                let (_, path) = resolve_push_url(&repo, cx, only)?;
                 (None, path)
             }
         }
         [name, specs @ ..] => {
             let _ = specs;
-            let (tracking, path) = resolve_remote_url(&repo, cx, name)?;
+            let (tracking, path) = resolve_push_url(&repo, cx, name)?;
             (tracking, path)
         }
     };
@@ -690,7 +730,7 @@ fn fetch_remote(
 ) -> R<()> {
     let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
     let (url, tracking_remote) = match repo.config.string(&format!("remote.{remote_name}.url")) {
-        Some(url) => (url, Some(remote_name.clone())),
+        Some(url) => (url, Some(remote_name)),
         // A positional path serves as its own remote (`git fetch <path> <refspec>`);
         // an unknown name fails the way git fails it. insteadOf applies to it like any URL.
         None => {
@@ -715,7 +755,7 @@ fn fetch_remote(
     }
     let _ = copy_objects(&remote_repo, repo)?;
     if specs.is_empty() {
-        if let Some(tracking_name) = tracking_remote.as_deref() {
+        if let Some(tracking_name) = tracking_remote {
             for head_ref in refs::list(&remote_repo, "refs/heads/")? {
                 let short = head_ref
                     .name
@@ -753,9 +793,8 @@ fn fetch_remote(
                 }
                 _ => {
                     if full.starts_with("refs/heads/") {
-                        if let Some(tracking_name) = tracking_remote.as_deref() {
-                            let tracking =
-                                format!("refs/remotes/{tracking_name}/{label}");
+                        if let Some(tracking_name) = tracking_remote {
+                            let tracking = format!("refs/remotes/{tracking_name}/{label}");
                             refs::write_direct(repo, &tracking, &oid)?;
                         }
                     }
