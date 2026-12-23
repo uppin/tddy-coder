@@ -210,8 +210,6 @@ fn managed_request(recipe: &str) -> StartSessionRequest {
 /// goal (`interview` for `tdd`) before launch.
 #[tokio::test]
 async fn managed_claude_cli_session_seeds_changeset_with_recipe_start_goal() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -275,8 +273,6 @@ async fn managed_claude_cli_session_with_unknown_recipe_is_rejected() {
 /// AC8: a managed claude-cli session launches `claude` with `--append-system-prompt-file`.
 #[tokio::test]
 async fn managed_claude_cli_session_launches_claude_with_orchestration_prompt_file() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -315,8 +311,6 @@ async fn managed_claude_cli_session_launches_claude_with_orchestration_prompt_fi
 /// AC9: a managed claude-cli session launches `claude` with a per-session `TDDY_SOCKET` in its env.
 #[tokio::test]
 async fn managed_claude_cli_session_launches_claude_with_tddy_socket_in_env() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

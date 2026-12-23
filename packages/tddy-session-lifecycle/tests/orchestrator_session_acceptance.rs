@@ -189,8 +189,6 @@ impl ALaunch {
 
 #[tokio::test]
 async fn a_person_starts_an_orchestrator_on_the_home_worktree_read_only() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project with no main
     let world = a_daemon_with_a_project();
 
@@ -238,8 +236,6 @@ async fn a_person_starts_an_orchestrator_on_the_home_worktree_read_only() {
 
 #[tokio::test]
 async fn each_of_main_and_the_orchestrators_runs_in_its_own_home_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await.session_id;
@@ -275,8 +271,6 @@ async fn each_of_main_and_the_orchestrators_runs_in_its_own_home_worktree() {
 
 #[tokio::test]
 async fn an_orchestrator_naming_a_placement_or_sandbox_is_refused_naming_the_field() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let placements = [
@@ -335,8 +329,6 @@ async fn an_orchestrator_naming_a_placement_or_sandbox_is_refused_naming_the_fie
 
 #[tokio::test]
 async fn an_orchestrator_on_an_agent_without_project_home_main_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -367,8 +359,6 @@ async fn an_orchestrator_on_an_agent_without_project_home_main_is_refused() {
 
 #[tokio::test]
 async fn a_started_orchestrators_own_home_worktree_is_at_the_trunks_tip() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main on its home worktree, and the main branch moved on since
     let world = a_daemon_with_a_project();
     world.a_running_main().await;
@@ -421,8 +411,6 @@ impl World {
 
 #[tokio::test]
 async fn an_orchestrator_that_starts_watches_its_projects_trunk() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project on GitHub, on a daemon that watches trunks
     let world = a_daemon_with_a_github_project_watching_trunks();
 
@@ -435,8 +423,6 @@ async fn an_orchestrator_that_starts_watches_its_projects_trunk() {
 
 #[tokio::test]
 async fn an_orchestrator_that_resumes_watches_its_projects_trunk_again() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped orchestrator, its subscription swept
     let world = a_daemon_with_a_github_project_watching_trunks();
     let orchestrator = world.a_running_orchestrator().await;
@@ -453,8 +439,6 @@ async fn an_orchestrator_that_resumes_watches_its_projects_trunk_again() {
 
 #[tokio::test]
 async fn a_session_that_is_not_an_orchestrator_watches_no_trunk_when_it_starts_or_resumes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project on GitHub, on a daemon that watches trunks
     let world = a_daemon_with_a_github_project_watching_trunks();
 
@@ -477,8 +461,6 @@ async fn a_session_that_is_not_an_orchestrator_watches_no_trunk_when_it_starts_o
 
 #[tokio::test]
 async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_own() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped orchestrator whose records still name the project's shared home worktree —
     // the state a session placed before sessions had their own home worktrees is in
     let world = a_daemon_with_a_project();
@@ -510,8 +492,6 @@ async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_
 #[tokio::test]
 async fn deleting_a_project_home_session_removes_its_own_home_worktree_and_keeps_another_orchestrators(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project with a main and an orchestrator beside it, each in its own home worktree
     let world = a_daemon_with_a_project();
     let _main = world.a_running_main().await;

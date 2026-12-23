@@ -101,8 +101,6 @@ impl World {
 
 #[tokio::test]
 async fn terminate_sends_sigterm_and_keeps_the_record_worktree_and_branch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project with a running process
     let world = a_world().await;
     let process = a_running_process_for(&world.a, &world.on_a).await;
@@ -134,8 +132,6 @@ async fn terminate_sends_sigterm_and_keeps_the_record_worktree_and_branch() {
 
 #[tokio::test]
 async fn terminating_a_session_whose_process_has_ended_is_an_error_saying_so() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose process has already ended
     let world = a_world().await;
     let process = a_running_process_for(&world.a, &world.on_a).await;
@@ -161,8 +157,6 @@ async fn terminating_a_session_whose_process_has_ended_is_an_error_saying_so() {
 
 #[tokio::test]
 async fn a_session_of_another_project_is_refused_and_left_running() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session of another project
     let world = a_world().await;
     let process = a_running_process_for(&world.a, &world.foreign_on_a).await;
@@ -187,8 +181,6 @@ async fn a_session_of_another_project_is_refused_and_left_running() {
 
 #[tokio::test]
 async fn terminate_stops_a_session_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session of the project on host-b
     let world = a_world().await;
     let process = a_running_process_for(&world.b, &world.on_b).await;
@@ -283,8 +275,6 @@ impl World {
 
 #[tokio::test]
 async fn terminate_kills_an_agent_that_ignores_sigterm_once_the_grace_has_passed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent ignores SIGTERM, on a host whose grace is one second
     let world = a_world_with_a_grace_of(1).await;
     let agent = world
@@ -306,8 +296,6 @@ async fn terminate_kills_an_agent_that_ignores_sigterm_once_the_grace_has_passed
 
 #[tokio::test]
 async fn terminate_answers_as_soon_as_an_agent_that_honours_sigterm_has_exited() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent exits on SIGTERM, on a host whose grace is twenty seconds
     let world = a_world_with_a_grace_of(20).await;
     let agent = world.a.daemon.holds_a_main_agent(&world.on_a).await;
@@ -328,8 +316,6 @@ async fn terminate_answers_as_soon_as_an_agent_that_honours_sigterm_has_exited()
 
 #[tokio::test]
 async fn terminate_kills_every_process_in_the_agents_own_group() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent that ignores SIGTERM and runs a child in its own group that ignores it too
     let world = a_world_with_a_grace_of(1).await;
     let agent = world
@@ -355,8 +341,6 @@ async fn terminate_kills_every_process_in_the_agents_own_group() {
 
 #[tokio::test]
 async fn terminate_runs_as_a_kept_terminate_session_task_whose_log_names_each_step() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent ignores SIGTERM
     let world = a_world_with_a_grace_of(1).await;
     let _agent = world
@@ -389,8 +373,6 @@ async fn terminate_runs_as_a_kept_terminate_session_task_whose_log_names_each_st
 
 #[tokio::test]
 async fn cancelling_a_termination_task_kills_the_agent_at_once() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent that ignores SIGTERM, on a host whose grace is a minute, being terminated
     let world = Arc::new(a_world_with_a_grace_of(60).await);
     let agent = world
@@ -461,8 +443,6 @@ impl World {
 
 #[tokio::test]
 async fn an_agent_still_alive_after_its_grace_is_captured_before_it_is_killed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent ignores SIGTERM, on a host whose grace is one second
     let world = a_world_with_a_grace_of(1).await;
     let agent = world
@@ -493,8 +473,6 @@ async fn an_agent_still_alive_after_its_grace_is_captured_before_it_is_killed() 
 
 #[tokio::test]
 async fn the_stop_answers_the_capture_directory_and_the_task_log_names_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent ignores SIGTERM, on a host whose grace is one second
     let world = a_world_with_a_grace_of(1).await;
     let _agent = world
@@ -531,8 +509,6 @@ async fn the_stop_answers_the_capture_directory_and_the_task_log_names_it() {
 
 #[tokio::test]
 async fn an_agent_that_exits_on_sigterm_is_never_captured() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent exits on SIGTERM
     let world = a_world_with_a_grace_of(20).await;
     let _agent = world.a.daemon.holds_a_main_agent(&world.on_a).await;

@@ -94,8 +94,6 @@ fn result_of(response: &ExecuteToolResponse) -> serde_json::Value {
 
 #[tokio::test]
 async fn a_session_that_spawns_conversations_is_offered_the_start_tools() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -113,8 +111,6 @@ async fn a_session_that_spawns_conversations_is_offered_the_start_tools() {
 
 #[tokio::test]
 async fn an_ordinary_session_is_not_offered_them() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -132,8 +128,6 @@ async fn an_ordinary_session_is_not_offered_them() {
 
 #[tokio::test]
 async fn a_spawning_session_starts_in_its_own_project_linked_to_itself() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 

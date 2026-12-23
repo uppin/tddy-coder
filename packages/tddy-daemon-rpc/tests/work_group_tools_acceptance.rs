@@ -273,8 +273,6 @@ fn the_idle_events_item() -> WorkItem {
 
 #[tokio::test]
 async fn work_group_create_from_a_stack_number_adopts_its_prs_bottom_first() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — n1 already holds #1096; #1097 is in no item yet
     let world = a_world_whose_queue_holds(vec![the_idle_events_item()]).await;
 
@@ -317,8 +315,6 @@ async fn work_group_create_from_a_stack_number_adopts_its_prs_bottom_first() {
 
 #[tokio::test]
 async fn work_group_status_returns_the_rollup_and_members_in_group_order() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — three planned items; n3 and n1 are stacked (n3 at the bottom), n2 is free
     let world = a_world_whose_queue_holds(vec![
         an_item("n1", "one"),

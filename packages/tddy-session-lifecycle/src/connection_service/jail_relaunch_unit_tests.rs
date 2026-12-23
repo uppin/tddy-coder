@@ -309,8 +309,6 @@ impl SeededWorkspace {
 /// The want. A jail that died between calls is rebuilt, and the caller never sees the death.
 #[tokio::test]
 async fn a_tool_call_that_hits_a_dead_jail_relaunches_it_once_and_succeeds_on_the_retry() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose jail's channel has died, and a replacement that works
     let provisioner = ScriptedProvisioner::serving(&[
         JailBehaviour::TransportFailure,
@@ -346,8 +344,6 @@ async fn a_tool_call_that_hits_a_dead_jail_relaunches_it_once_and_succeeds_on_th
 /// tool distinction this is what a naive `is_error` retry would break.
 #[tokio::test]
 async fn a_tool_that_ran_and_failed_does_not_relaunch_the_jail() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a healthy jail whose commands fail
     let provisioner = ScriptedProvisioner::serving(&[JailBehaviour::ToolRanAndFailed]);
     let workspace = a_sandboxed_workspace_session_served_by(provisioner).await;
@@ -368,8 +364,6 @@ async fn a_tool_that_ran_and_failed_does_not_relaunch_the_jail() {
 /// Once, not in a loop. A jail that comes back dead is a broken host, not a transient.
 #[tokio::test]
 async fn a_second_transport_failure_is_reported_rather_than_relaunched_again() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a jail that dies, and a replacement that is dead too
     let provisioner = ScriptedProvisioner::serving(&[
         JailBehaviour::TransportFailure,
@@ -400,8 +394,6 @@ async fn a_second_transport_failure_is_reported_rather_than_relaunched_again() {
 /// process onto the host for the life of the daemon.
 #[tokio::test]
 async fn the_replaced_jail_is_stopped_when_it_is_rebuilt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a jail that dies and is replaced
     let provisioner = ScriptedProvisioner::serving(&[
         JailBehaviour::TransportFailure,
@@ -427,8 +419,6 @@ async fn the_replaced_jail_is_stopped_when_it_is_rebuilt() {
 /// fails must fail — never quietly fall back to the checkout the session was jailed away from.
 #[tokio::test]
 async fn a_jailed_sessions_tools_never_reach_the_host_worktree_when_a_relaunch_fails() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a jail that dies and cannot be rebuilt
     let provisioner = ScriptedProvisioner::serving_one_that_dies_and_refusing_to_rebuild();
     let workspace = a_sandboxed_workspace_session_served_by(provisioner).await;

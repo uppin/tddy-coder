@@ -107,8 +107,6 @@ fn this_users_socket(data_dir: &Path) -> PathBuf {
 
 #[tokio::test]
 async fn an_ordinary_sessions_agent_carries_the_session_tool_transport_in_its_own_environment() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with a project, and an ordinary claude-cli session started in it
     let world = a_daemon_with_a_project();
     let session_id = world.a_person_starts_an_ordinary_session().await;
@@ -145,8 +143,6 @@ async fn an_ordinary_sessions_agent_carries_the_session_tool_transport_in_its_ow
 
 #[tokio::test]
 async fn a_resumed_sessions_agent_is_given_the_transport_again_under_a_fresh_credential() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session that ran and was stopped
     let world = a_daemon_with_a_project();
     let session_id = world.a_person_starts_an_ordinary_session().await;
@@ -169,8 +165,6 @@ async fn a_resumed_sessions_agent_is_given_the_transport_again_under_a_fresh_cre
 
 #[tokio::test]
 async fn an_ordinary_sessions_agent_gets_an_owner_only_token_file_refreshed_on_resume() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     use std::os::unix::fs::PermissionsExt;
     use tddy_agent_launch::agent_token_renewal::{
         session_token_file_path, SESSION_TOKEN_FILE_MODE,

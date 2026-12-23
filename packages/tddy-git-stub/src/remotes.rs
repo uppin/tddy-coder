@@ -65,6 +65,43 @@ fn strip_file_scheme(url: &str) -> &str {
     url.strip_prefix("file://").unwrap_or(url)
 }
 
+/// `url.<base>.insteadOf` rewriting, longest match first, like git: a remote URL starting with
+/// an insteadOf value is rewritten to the base plus the remainder. Unchanged when nothing matches.
+fn apply_instead_of(repo: &Repo, url: &str) -> String {
+    let mut rewritten = url.to_string();
+    let mut longest = 0;
+    let entries = repo
+        .config
+        .file
+        .as_ref()
+        .map(|f| f.entries())
+        .unwrap_or_default();
+    for (key, value) in entries {
+        // `Key::parse` lowercases section and name, so `insteadOf` reads back as `insteadof`.
+        if key.section != "url" || key.name != "insteadof" {
+            continue;
+        }
+        let (Some(base), Some(prefix)) = (key.sub, value) else {
+            continue;
+        };
+        if url.starts_with(&prefix) && prefix.len() > longest {
+            longest = prefix.len();
+            rewritten = format!("{base}{}", &url[prefix.len()..]);
+        }
+    }
+    rewritten
+}
+
+/// A remote URL ready for transfer: insteadOf-rewritten, then refused unless it names a local
+/// path or `file://`. Refusals name the rewritten URL (identical when nothing rewrote it).
+fn resolve_transfer_url(repo: &Repo, url: &str, base: &Path) -> R<PathBuf> {
+    let rewritten = apply_instead_of(repo, url);
+    if let Some(why) = refuse_url(&rewritten) {
+        return Err(Fail::refuse(why));
+    }
+    Ok(url_to_path(&rewritten, base))
+}
+
 /// `url` as a filesystem path, resolved against `base` when relative.
 fn url_to_path(url: &str, base: &Path) -> PathBuf {
     let raw = strip_file_scheme(url);
@@ -253,9 +290,9 @@ fn check_remote_name(name: &str) -> R<()> {
 
 fn remote_add(cx: &Cx, name: &str, url: &str) -> R<()> {
     check_remote_name(name)?;
-    if let Some(why) = refuse_url(url) {
-        return Err(Fail::refuse(why));
-    }
+    // Any URL stores: like git, only the transfer refuses a non-local remote. A test points
+    // `remote set-url` at the SSH destination the operator configured while `url.<base>.insteadOf`
+    // rewrites it to the local path git really talks to.
     let repo = Repo::discover(cx)?;
     if repo.config.string(&format!("remote.{name}.url")).is_some() {
         return Err(Fail::fatal(format!("remote {name} already exists")));
@@ -351,9 +388,7 @@ fn remote_rename(cx: &Cx, old: &str, new: &str) -> R<()> {
 
 fn remote_set_url(cx: &Cx, name: &str, url: &str) -> R<()> {
     check_remote_name(name)?;
-    if let Some(why) = refuse_url(url) {
-        return Err(Fail::refuse(why));
-    }
+    // Any URL stores; the transfer refuses what is still remote after insteadOf (see remote_add).
     let repo = Repo::discover(cx)?;
     if repo.config.string(&format!("remote.{name}.url")).is_none() {
         return Err(Fail::fatal(format!("No such remote '{name}'")));
@@ -365,20 +400,17 @@ fn remote_set_url(cx: &Cx, name: &str, url: &str) -> R<()> {
 
 fn resolve_remote_url(repo: &Repo, cx: &Cx, name_or_url: &str) -> R<(Option<String>, PathBuf)> {
     if let Some(url) = repo.config.string(&format!("remote.{name_or_url}.url")) {
-        if let Some(why) = refuse_url(&url) {
-            return Err(Fail::refuse(why));
-        }
         let base = repo
             .work_tree
             .clone()
             .unwrap_or_else(|| repo.common_dir.clone());
-        return Ok((Some(name_or_url.to_string()), url_to_path(&url, &base)));
-    }
-    if let Some(why) = refuse_url(name_or_url) {
-        return Err(Fail::refuse(why));
+        return Ok((
+            Some(name_or_url.to_string()),
+            resolve_transfer_url(repo, &url, &base)?,
+        ));
     }
     let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
-    Ok((None, url_to_path(name_or_url, &base)))
+    Ok((None, resolve_transfer_url(repo, name_or_url, &base)?))
 }
 
 fn short_branch(spec: &str) -> String {
@@ -412,11 +444,11 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
             let url = repo.config.string("remote.origin.url").ok_or_else(|| {
                 Fail::fatal("no configured push destination (no remote 'origin')")
             })?;
-            if let Some(why) = refuse_url(&url) {
-                return Err(Fail::refuse(why));
-            }
             let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
-            (Some("origin".to_string()), url_to_path(&url, &base))
+            (
+                Some("origin".to_string()),
+                resolve_transfer_url(&repo, &url, &base)?,
+            )
         }
         [only] => {
             if repo.config.string(&format!("remote.{only}.url")).is_some() {
@@ -656,19 +688,23 @@ fn fetch_remote(
     specs: &[&str],
     upload_pack_flag: Option<&str>,
 ) -> R<()> {
-    let url = repo
-        .config
-        .string(&format!("remote.{remote_name}.url"))
-        .ok_or_else(|| {
-            Fail::fatal(format!(
-                "'{remote_name}' does not appear to be a git repository"
-            ))
-        })?;
-    if let Some(why) = refuse_url(&url) {
-        return Err(Fail::refuse(why));
-    }
     let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
-    let remote_path = url_to_path(&url, &base);
+    let (url, tracking_remote) = match repo.config.string(&format!("remote.{remote_name}.url")) {
+        Some(url) => (url, Some(remote_name.clone())),
+        // A positional path serves as its own remote (`git fetch <path> <refspec>`);
+        // an unknown name fails the way git fails it. insteadOf applies to it like any URL.
+        None => {
+            let rewritten = apply_instead_of(repo, remote_name);
+            if open_remote(cx, &url_to_path(&rewritten, &base)).is_ok() {
+                (rewritten, None)
+            } else {
+                return Err(Fail::fatal(format!(
+                    "'{remote_name}' does not appear to be a git repository"
+                )));
+            }
+        }
+    };
+    let remote_path = resolve_transfer_url(repo, &url, &base)?;
     let remote_repo = open_remote(cx, &remote_path)?;
     let upload_pack = upload_pack_flag.map(str::to_string).or_else(|| {
         repo.config
@@ -679,13 +715,15 @@ fn fetch_remote(
     }
     let _ = copy_objects(&remote_repo, repo)?;
     if specs.is_empty() {
-        for head_ref in refs::list(&remote_repo, "refs/heads/")? {
-            let short = head_ref
-                .name
-                .strip_prefix("refs/heads/")
-                .unwrap_or(&head_ref.name);
-            let tracking = format!("refs/remotes/{remote_name}/{short}");
-            refs::write_direct(repo, &tracking, &head_ref.oid)?;
+        if let Some(tracking_name) = tracking_remote.as_deref() {
+            for head_ref in refs::list(&remote_repo, "refs/heads/")? {
+                let short = head_ref
+                    .name
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(&head_ref.name);
+                let tracking = format!("refs/remotes/{tracking_name}/{short}");
+                refs::write_direct(repo, &tracking, &head_ref.oid)?;
+            }
         }
         return Ok(());
     }
@@ -715,8 +753,11 @@ fn fetch_remote(
                 }
                 _ => {
                     if full.starts_with("refs/heads/") {
-                        let tracking = format!("refs/remotes/{remote_name}/{label}");
-                        refs::write_direct(repo, &tracking, &oid)?;
+                        if let Some(tracking_name) = tracking_remote.as_deref() {
+                            let tracking =
+                                format!("refs/remotes/{tracking_name}/{label}");
+                            refs::write_direct(repo, &tracking, &oid)?;
+                        }
                     }
                 }
             }
@@ -813,16 +854,11 @@ fn ls_remote(cx: &Cx, args: &[String]) -> R<()> {
                 .config
                 .string(&format!("remote.{remote_name_or_url}.url"))
             {
-                if let Some(why) = refuse_url(&url) {
-                    return Err(Fail::refuse(why));
-                }
                 let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
-                url_to_path(&url, &base)
-            } else if let Some(why) = refuse_url(&remote_name_or_url) {
-                return Err(Fail::refuse(why));
+                resolve_transfer_url(repo, &url, &base)?
             } else {
                 let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
-                url_to_path(&remote_name_or_url, &base)
+                resolve_transfer_url(repo, &remote_name_or_url, &base)?
             }
         }
         None => {

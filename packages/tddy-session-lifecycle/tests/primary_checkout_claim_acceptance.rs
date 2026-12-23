@@ -124,8 +124,6 @@ async fn a_deleted_holder_releases_the_primary_checkout() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_session_on_its_own_worktree_does_not_hold_the_primary_checkout() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a live agent session on a worktree cut for it
     let daemon = a_daemon_with_a_private_tmux().await;
     let (_own_worktree_session, _tmux) = daemon.a_running_tmux_session().await;

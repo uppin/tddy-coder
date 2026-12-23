@@ -54,6 +54,7 @@ impl GitChildRelay {
     ) -> Result<(GitChildRelay, GitServerFrames), Status> {
         match execution {
             PackExecution::Local { repo_path } => {
+                let argv = Self::resolve_local_git_program(argv)?;
                 Self::spawn_with_env(argv, repo_path.clone(), env)
             }
             PackExecution::Remote {
@@ -89,6 +90,21 @@ impl GitChildRelay {
             .await
             .map_err(|error| Status::internal(error.to_string()))?;
         Ok(Self::spawn_streamed(streamed))
+    }
+
+    /// The `git` element of a locally spawned pack argv, resolved through the `TDDY_GIT_BIN`
+    /// seam (`tddy-git-exec`) the rest of the crate already uses: the child inherits a scrubbed
+    /// environment, so a bare `git` would find whatever `git` is first on its `PATH` — in tests,
+    /// the fixture shim, which refuses without the variable — instead of the git the test selected
+    /// (`host_git_until` or the stub). The remote-ssh path keeps literal `git`: it runs on the far
+    /// side, where the local variable must not leak.
+    fn resolve_local_git_program(argv: Vec<String>) -> Result<Vec<String>, Status> {
+        let program = tddy_git_exec::git_program().map_err(|e| Status::internal(e.to_string()))?;
+        let mut resolved = argv;
+        if let Some(git) = resolved.iter_mut().find(|arg| arg.as_str() == "git") {
+            *git = program.to_string_lossy().into_owned();
+        }
+        Ok(resolved)
     }
 
     /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and

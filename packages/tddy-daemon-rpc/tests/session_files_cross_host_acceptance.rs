@@ -123,8 +123,6 @@ fn session_file_on(host: &Host, session_id: &str, name: &str) -> PathBuf {
 
 #[tokio::test]
 async fn the_written_files_attachment_names_the_orchestrators_daemon() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator on host-a
     let world = a_world().await;
 
@@ -149,8 +147,6 @@ async fn the_written_files_attachment_names_the_orchestrators_daemon() {
 
 #[tokio::test]
 async fn a_session_file_call_sent_to_another_host_lands_in_the_orchestrators_own_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator on host-a
     let world = a_world().await;
 
@@ -199,8 +195,6 @@ async fn a_session_file_call_sent_to_another_host_lands_in_the_orchestrators_own
 
 #[tokio::test]
 async fn a_worker_sessions_session_file_call_is_refused_from_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worker session on host-a — not an orchestrator
     let world = a_world().await;
 

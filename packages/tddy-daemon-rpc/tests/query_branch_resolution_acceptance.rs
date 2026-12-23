@@ -226,8 +226,6 @@ async fn query_against(service: &TestDaemon, branch: &str, base_branch: &str) ->
 
 #[tokio::test]
 async fn reports_the_remote_ref_of_a_branch_that_is_pushed_to_origin() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch exists on origin, so a descendant can be based onto it
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -246,8 +244,6 @@ async fn reports_the_remote_ref_of_a_branch_that_is_pushed_to_origin() {
 
 #[tokio::test]
 async fn reports_no_remote_ref_for_a_branch_that_was_never_pushed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch exists only locally; `git fetch origin <branch>` would fail for a child
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -270,8 +266,6 @@ async fn reports_no_remote_ref_for_a_branch_that_was_never_pushed() {
 
 #[tokio::test]
 async fn keeps_the_session_and_remote_legs_when_the_pr_lookup_cannot_be_performed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a real (non-stub) login whose GitHub token was never retained
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -299,8 +293,6 @@ async fn keeps_the_session_and_remote_legs_when_the_pr_lookup_cannot_be_performe
 
 #[tokio::test]
 async fn reports_the_pr_status_as_unavailable_when_no_github_token_is_retained() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a real login with no stored credential
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -323,8 +315,6 @@ async fn reports_the_pr_status_as_unavailable_when_no_github_token_is_retained()
 
 #[tokio::test]
 async fn reports_no_pr_and_no_unavailability_for_a_stub_login() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a daemon running `github.stub: true` so the product can be demoed
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -351,8 +341,6 @@ async fn reports_no_pr_and_no_unavailability_for_a_stub_login() {
 
 #[tokio::test]
 async fn reports_how_far_behind_its_base_a_branch_is_and_which_base_that_was() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch forked, then master landed a commit it does not have
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -381,8 +369,6 @@ async fn reports_how_far_behind_its_base_a_branch_is_and_which_base_that_was() {
 
 #[tokio::test]
 async fn reports_the_conflicting_paths_of_a_branch_that_cannot_take_its_base() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch and master have each rewritten the same file
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -406,8 +392,6 @@ async fn reports_the_conflicting_paths_of_a_branch_that_cannot_take_its_base() {
 #[tokio::test]
 async fn reports_a_branch_that_contains_every_commit_on_its_base_as_neither_behind_nor_conflicting()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch forked and the base has not moved since
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -433,8 +417,6 @@ async fn reports_a_branch_that_contains_every_commit_on_its_base_as_neither_behi
 
 #[tokio::test]
 async fn an_unnamed_base_is_reported_unavailable_rather_than_substituted_with_the_default() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a caller with no base to name, e.g. a project that stores no default branch
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -458,8 +440,6 @@ async fn an_unnamed_base_is_reported_unavailable_rather_than_substituted_with_th
 
 #[tokio::test]
 async fn a_base_that_names_no_ref_is_reported_unavailable_rather_than_in_sync() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a base branch that does not exist in this repository
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -497,8 +477,6 @@ async fn a_base_that_names_no_ref_is_reported_unavailable_rather_than_in_sync() 
 
 #[tokio::test]
 async fn a_base_sync_that_cannot_be_computed_leaves_the_other_legs_intact() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a base nothing in the repository resolves, so only the comparison can fail
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -537,8 +515,6 @@ async fn a_base_sync_that_cannot_be_computed_leaves_the_other_legs_intact() {
 
 #[tokio::test]
 async fn reports_a_clean_worktree_as_holding_nothing_outstanding() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a branch checked out in a worktree with no edits in it
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -564,8 +540,6 @@ async fn reports_a_clean_worktree_as_holding_nothing_outstanding() {
 
 #[tokio::test]
 async fn reports_the_tracked_paths_a_worktree_has_left_uncommitted() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — an edit to a tracked file, left uncommitted, beside a file git has never seen
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");

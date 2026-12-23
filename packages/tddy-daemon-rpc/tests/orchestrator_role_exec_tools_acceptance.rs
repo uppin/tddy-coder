@@ -222,8 +222,6 @@ async fn the_start_outcome(
 
 #[tokio::test]
 async fn an_orchestrator_is_offered_mains_tool_set() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_with_main_and_an_orchestrator().await;
 
@@ -236,8 +234,6 @@ async fn an_orchestrator_is_offered_mains_tool_set() {
 
 #[tokio::test]
 async fn an_orchestrator_is_refused_a_write_tool_as_main_is() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator over a worktree holding one file
     let world = a_project_with_main_and_an_orchestrator().await;
     let worktree = world.a.worktree_of(&world.orchestrator);
@@ -285,8 +281,6 @@ async fn an_orchestrator_is_refused_a_write_tool_as_main_is() {
 
 #[tokio::test]
 async fn main_starts_an_orchestrator_through_start_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main on a daemon that verifies tokens, whose agents run the stub `claude`
     let world = a_main_on_a_signing_daemon().await;
 
@@ -426,8 +420,6 @@ impl ASigningWorld {
 
 #[tokio::test]
 async fn an_ordinary_agent_asking_start_session_for_the_orchestrator_role_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a conversation spawner's agent, which may start sessions but holds no orchestrator role
     let world = a_conversation_spawner_on_a_signing_daemon().await;
 
@@ -464,8 +456,6 @@ async fn an_ordinary_agent_asking_start_session_for_the_orchestrator_role_is_ref
 
 #[tokio::test]
 async fn an_ordinary_agent_naming_main_as_its_orchestrator_is_still_refused_the_role() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project's main and an ordinary session beside it, on a daemon that verifies tokens
     let world = a_main_on_a_signing_daemon().await;
     let main = world.spawner.clone();
@@ -505,8 +495,6 @@ async fn an_ordinary_agent_naming_main_as_its_orchestrator_is_still_refused_the_
 
 #[tokio::test]
 async fn a_session_started_by_an_orchestrator_records_it_before_its_agent_runs() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_with_main_and_an_orchestrator().await;
 
@@ -582,8 +570,6 @@ fn head_of(worktree: &Path) -> String {
 
 #[tokio::test]
 async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it_was() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose two orchestrators each run in their own home worktree, and a commit
     // that landed on the trunk after both were cut. The host signs session tokens: an
     // orchestrator is managed, and its agent's tool calls are authenticated with a credential
@@ -632,8 +618,6 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
 
 #[tokio::test]
 async fn a_git_tool_targeting_another_orchestrator_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator with an uncommitted file in its worktree
     let world = a_project_with_main_and_an_orchestrator().await;
     let worktree = world.a.worktree_of(&world.orchestrator);
@@ -670,8 +654,6 @@ async fn a_git_tool_targeting_another_orchestrator_is_refused() {
 
 #[tokio::test]
 async fn a_forwarded_call_from_an_orchestrator_is_served_by_the_other_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator on host-a, and a file in the worktree of the project's session on host-b
     let peers = Arc::new(InProcessPeers::default());
     let a = a_host(HOST_A, &peers);

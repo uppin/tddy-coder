@@ -114,8 +114,6 @@ impl World {
 
 #[tokio::test]
 async fn a_project_home_agent_waits_and_receives_a_childs_agent_notification() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session of the project, and a child of it that is about to need it
     let world = Arc::new(a_world().await);
 
@@ -170,8 +168,6 @@ async fn a_project_home_agent_waits_and_receives_a_childs_agent_notification() {
 
 #[tokio::test]
 async fn a_non_project_home_caller_is_refused_as_permission_denied() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session of the project, whose child has published a notification
     let world = a_world().await;
     world

@@ -263,8 +263,6 @@ mod tests {
 
     #[test]
     fn a_push_goes_to_the_remote_its_identity_names() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given a worktree whose only remote is `upstream`, and an identity naming it
         let (_tmp, worktree, bare) = a_worktree_whose_only_remote_is_upstream();
         let identity = PushIdentity {

@@ -90,8 +90,6 @@ fn merge_base_is_ancestor(repo: &Path, tip: &str, ancestor: &str) -> bool {
 /// effective ref for observability (same string as `resolve_default_integration_base_ref`).
 #[test]
 fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("defaults-unchanged");
     let repo = base.join("repo");
@@ -143,8 +141,6 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 /// the chosen `origin/...` ref (here `origin/feature/pr-base`), not only `origin/master`.
 #[test]
 fn chain_pr_worktree_branches_from_selected_origin_ref() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("branch-from-selected");
     let repo = base.join("repo");
@@ -194,8 +190,6 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
 /// **changeset_persists_worktree_base_choice** — User-selected base is written to `changeset.yaml`.
 #[test]
 fn chain_pr_changeset_persists_worktree_base_choice() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("persist-choice");
     let repo = base.join("repo");
@@ -253,8 +247,6 @@ fn chain_pr_invalid_base_ref_rejected() {
 /// **resume_uses_persisted_base** — Resume must not silently fall back to default main when a chain base was stored.
 #[test]
 fn chain_pr_resume_uses_persisted_base() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("resume-base");
     let repo = base.join("repo");

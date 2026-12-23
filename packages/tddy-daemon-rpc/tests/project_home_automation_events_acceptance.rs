@@ -129,8 +129,6 @@ impl World {
 
 #[tokio::test]
 async fn mains_became_idle_arms_the_stop_an_orchestrator_asked_for() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world
@@ -149,8 +147,6 @@ async fn mains_became_idle_arms_the_stop_an_orchestrator_asked_for() {
 
 #[tokio::test]
 async fn main_becoming_active_before_then_disarms_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's armed idle-stop
     let world = a_world().await;
     world
@@ -169,8 +165,6 @@ async fn main_becoming_active_before_then_disarms_it() {
 
 #[tokio::test]
 async fn the_armed_stop_runs_when_due_and_finds_a_main_with_no_live_agent_stopped() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's armed idle-stop — main here holds no live agent
     let world = a_world().await;
     world

@@ -344,8 +344,6 @@ async fn wait_for(record: &Path, done: impl Fn(&[u8]) -> bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_idle_orchestrator_is_sent_a_turn_naming_a_watched_permission_prompt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that finished its turn
     let world = a_world().await;
     world.the_orchestrator_reports("Done").await;
@@ -364,8 +362,6 @@ async fn an_idle_orchestrator_is_sent_a_turn_naming_a_watched_permission_prompt(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_session_waiting_for_input_with_nothing_to_answer_wakes_as_idle() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose agent finished its turn: its idle_prompt hook reported
     let world = a_world().await;
     world.the_orchestrator_reports_its_idle_prompt().await;
@@ -384,8 +380,6 @@ async fn a_session_waiting_for_input_with_nothing_to_answer_wakes_as_idle() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_busy_orchestrator_is_woken_only_once_its_turn_ends() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator mid-turn
     let world = a_world().await;
     world.the_orchestrator_reports("Running").await;
@@ -402,8 +396,6 @@ async fn a_busy_orchestrator_is_woken_only_once_its_turn_ends() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_orchestrator_waiting_on_its_own_prompt_is_not_woken() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator waiting on a question of its own
     let world = a_world().await;
     world.the_orchestrator_asks_a_question();
@@ -418,8 +410,6 @@ async fn an_orchestrator_waiting_on_its_own_prompt_is_not_woken() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_burst_inside_the_settle_is_one_turn() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator
     let world = a_world().await;
     world.the_orchestrator_reports("Done").await;
@@ -443,8 +433,6 @@ async fn a_burst_inside_the_settle_is_one_turn() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_event_inside_the_gap_waits_for_the_gap() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator just woken
     let world = a_world().await;
     world.the_orchestrator_reports("Done").await;
@@ -468,8 +456,6 @@ async fn an_event_inside_the_gap_waits_for_the_gap() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_event_delivered_by_a_wake_is_not_attached_to_a_later_answer() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator woken with the child's prompt
     let world = a_world().await;
     world.the_orchestrator_reports("Done").await;
@@ -485,8 +471,6 @@ async fn an_event_delivered_by_a_wake_is_not_attached_to_a_later_answer() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_orchestrator_with_no_live_terminal_keeps_its_events() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator whose main terminal is gone
     let world = a_world().await;
     world.the_orchestrator_reports("Done").await;
@@ -507,8 +491,6 @@ async fn an_orchestrator_with_no_live_terminal_keeps_its_events() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_orchestrator_that_never_echoes_does_not_hold_up_anothers_wake() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a second orchestrator of the project whose agent never echoes what it is typed — a
     // wake to it waits out the no-echo timeout before pressing Enter — watching the sibling
     let world = a_world().await;

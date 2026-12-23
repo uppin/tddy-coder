@@ -261,8 +261,6 @@ fn listed(mark: &str, note: &str, set_by: &str) -> Option<(String, String, Strin
 
 #[tokio::test]
 async fn marking_a_running_session_paused_stops_it_and_records_the_mark() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session of the project
     let world = a_world().await;
     let (session, mut process) = world.a.a_running_session().await;
@@ -307,8 +305,6 @@ async fn marking_a_running_session_paused_stops_it_and_records_the_mark() {
 
 #[tokio::test]
 async fn resuming_a_paused_session_clears_its_mark() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped session its orchestrator marked paused
     let world = a_world().await;
     let session = world.a.a_stopped_session().await;
@@ -332,8 +328,6 @@ async fn resuming_a_paused_session_clears_its_mark() {
 
 #[tokio::test]
 async fn a_blocked_or_done_mark_leaves_the_session_running() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session of the project
     let world = a_world().await;
     let (session, mut process) = world.a.a_running_session().await;
@@ -376,8 +370,6 @@ async fn a_blocked_or_done_mark_leaves_the_session_running() {
 
 #[tokio::test]
 async fn delete_session_deletes_a_stopped_session_and_refuses_a_running_one() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped session and a running one
     let world = a_world().await;
     let stopped = world.a.a_stopped_session().await;
@@ -428,8 +420,6 @@ async fn listed_on_host_b(world: &World, worktree: &Path) -> String {
 
 #[tokio::test]
 async fn all_five_tools_reach_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given four stopped sessions of the project on host-b; main is on host-a. One's worktree holds
     // build output, and another's worktree was deleted.
     let world = a_world().await;

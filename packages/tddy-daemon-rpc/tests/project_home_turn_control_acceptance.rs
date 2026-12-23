@@ -330,8 +330,6 @@ impl World {
 
 #[tokio::test]
 async fn main_sends_a_running_claude_cli_session_a_turn_without_taking_its_terminal() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running claude-cli session that a person watching it in the browser has control of,
     // and a subscriber to that session's lease changes
     let world = a_world().await;
@@ -374,8 +372,6 @@ async fn main_sends_a_running_claude_cli_session_a_turn_without_taking_its_termi
 
 #[tokio::test]
 async fn a_message_to_a_stopped_session_is_refused_naming_resume_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a claude-cli session whose agent has stopped
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -392,8 +388,6 @@ async fn a_message_to_a_stopped_session_is_refused_naming_resume_session() {
 
 #[tokio::test]
 async fn a_message_to_a_session_waiting_on_a_question_is_refused_naming_the_answer_tools() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running claude-cli session whose agent asks a question
     let world = a_world().await;
     let (session, agent) = world.a.a_running_session_of("claude-cli").await;
@@ -413,8 +407,6 @@ async fn a_message_to_a_session_waiting_on_a_question_is_refused_naming_the_answ
 
 #[tokio::test]
 async fn a_message_to_a_session_waiting_for_input_is_delivered() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running claude-cli session that finished its turn: its idle_prompt hook reported
     let world = a_world().await;
     let (session, agent) = world.a.a_running_session_of("claude-cli").await;
@@ -442,8 +434,6 @@ async fn a_message_to_a_session_waiting_for_input_is_delivered() {
 
 #[tokio::test]
 async fn a_message_to_an_agent_without_turn_input_is_refused_naming_the_agent() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session of an agent whose spec declares no `turn_input` (codex)
     let world = a_world().await;
     let (session, agent) = world.a.a_running_session_of("codex-cli").await;
@@ -588,8 +578,6 @@ impl AResumeWorld {
 
 #[tokio::test]
 async fn resume_session_with_a_message_resumes_it_and_delivers_the_message() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a claude-cli session main started, whose agent was terminated
     let world = a_claude_cli_session_main_started_and_terminated().await;
 
@@ -630,8 +618,6 @@ async fn resume_session_with_a_message_resumes_it_and_delivers_the_message() {
 
 #[tokio::test]
 async fn resume_session_on_a_running_session_answers_running() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running claude-cli session
     let world = a_world().await;
     let (session, agent) = world.a.a_running_session_of("claude-cli").await;
@@ -655,8 +641,6 @@ async fn resume_session_on_a_running_session_answers_running() {
 
 #[tokio::test]
 async fn both_tools_reach_a_session_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running claude-cli session on host-b; main is on host-a
     let world = a_world().await;
     let (on_b, agent) = world.b.a_running_session_of("claude-cli").await;

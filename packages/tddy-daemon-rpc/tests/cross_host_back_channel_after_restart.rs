@@ -219,8 +219,6 @@ impl World {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_a_child_sends_its_orchestrator_arrives_after_the_orchestrators_daemon_restarted()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a — whose daemon now answers the room under the fresh
     // routing id it minted on restart — and the child on host-b naming host-a durably
     let (world, _a_routing_id) = a_world_after_the_orchestrators_daemon_restarted().await;

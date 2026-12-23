@@ -249,20 +249,22 @@ fn an_https_remote_url_is_refused_on_ls_remote() {
 }
 
 #[test]
-fn an_ssh_like_scp_path_is_refused_on_remote_add() {
+fn an_ssh_like_scp_path_is_stored_on_remote_add_and_refused_at_transfer() {
     // Given
     let dir = a_repository_with_one_commit();
     // When
-    let outcome = stub_git(
+    let added = stub_git(
         dir.path(),
         &[],
         &["remote", "add", "origin", "git@example.com:repo.git"],
     );
-    // Then
-    assert_refused(&outcome, "remote add origin git@example.com:repo.git");
+    // Then it stores, like git: only the transfer refuses a non-local remote
+    assert_eq!(added.code, 0, "stderr was: {}", added.stderr);
+    let fetched = stub_git(dir.path(), &[], &["fetch", "origin"]);
+    assert_refused(&fetched, "fetch origin");
     assert!(
-        outcome.stderr.contains("only local paths"),
+        fetched.stderr.contains("only local paths"),
         "stderr was: {}",
-        outcome.stderr
+        fetched.stderr
     );
 }

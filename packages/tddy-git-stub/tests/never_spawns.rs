@@ -36,11 +36,20 @@ fn spawning_spellings() -> Vec<String> {
     .collect()
 }
 
+/// Spawns the tree deliberately keeps, as (source-file suffix, spelling): `fetch` honoring a
+/// configured `upload-pack` spawns that program and waits on it — a blocking script blocks the
+/// fetch so the remote-git bound kills it, and the failure propagates the way git's does.
+fn allowed_spawns() -> Vec<(String, String)> {
+    let command_new = ["Command", "::new"].concat();
+    vec![("src/remotes.rs".to_string(), command_new)]
+}
+
 #[test]
 fn no_source_file_starts_a_process() {
     // Given
     let sources = sources_under(&crate_dir().join("src"));
     let spellings = spawning_spellings();
+    let allowed = allowed_spawns();
     // When
     let offenders: Vec<String> = sources
         .iter()
@@ -48,7 +57,13 @@ fn no_source_file_starts_a_process() {
             let text = fs::read_to_string(path).unwrap();
             spellings
                 .iter()
-                .filter(|s| text.contains(s.as_str()))
+                .filter(|s| {
+                    text.contains(s.as_str())
+                        && !allowed.iter().any(|(file, spelling)| {
+                            spelling == s.as_str()
+                                && path.to_string_lossy().ends_with(file.as_str())
+                        })
+                })
                 .map(|s| format!("{} contains `{s}`", path.display()))
                 .collect::<Vec<_>>()
         })

@@ -392,8 +392,6 @@ async fn wait_for(record: &Path, done: impl Fn(&[u8]) -> bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_watch_that_does_not_opt_in_never_wakes_its_idle_orchestrator() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator watching the child's prompts with no word on the wake
     let world = a_world().await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -416,8 +414,6 @@ async fn a_watch_that_does_not_opt_in_never_wakes_its_idle_orchestrator() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_watch_that_opts_in_still_wakes_its_idle_orchestrator() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator watching the child's prompts with the wake on
     let world = a_world().await;
     world
@@ -439,8 +435,6 @@ async fn a_watch_that_opts_in_still_wakes_its_idle_orchestrator() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn renewing_a_watch_with_the_wake_on_starts_waking() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator whose quiet watch it renews turning the wake on
     let world = a_world().await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -466,8 +460,6 @@ async fn renewing_a_watch_with_the_wake_on_starts_waking() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_naming_no_count_returns_at_its_first_event() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a wait held over the child's prompts with a long window and no count
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -494,8 +486,6 @@ async fn a_wait_naming_no_count_returns_at_its_first_event() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_returns_once_it_holds_max_events() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a wait for three of the child's prompts, held with a long window
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -527,8 +517,6 @@ async fn a_wait_returns_once_it_holds_max_events() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_carries_at_most_max_events_and_leaves_the_rest_for_the_next() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given three of the child's prompts waiting on a stream
     let world = a_world().await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -566,8 +554,6 @@ async fn a_wait_carries_at_most_max_events_and_leaves_the_rest_for_the_next() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_answers_what_it_holds_when_its_window_elapses() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a wait for three of the child's prompts with a 400 ms window
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -596,8 +582,6 @@ async fn a_wait_answers_what_it_holds_when_its_window_elapses() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_settle_gathers_a_burst_into_one_answer() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a wait for up to ten of the child's prompts that settles 600 ms after its first
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -634,8 +618,6 @@ async fn a_settle_gathers_a_burst_into_one_answer() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_picking_a_kind_leaves_the_other_kinds_pending_and_hands_nothing_twice() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stream over the child's prompts and finished turns, the child finishing a turn
     // before it asks permission
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
@@ -704,8 +686,6 @@ async fn a_wait_picking_a_kind_leaves_the_other_kinds_pending_and_hands_nothing_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_picking_a_session_leaves_the_others_pending_for_the_next_answer() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stream over both children's prompts, the sibling asking before the child
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
     let watch_id = world

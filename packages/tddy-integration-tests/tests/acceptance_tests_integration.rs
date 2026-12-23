@@ -21,8 +21,6 @@ const ACCEPTANCE_TESTS_JSON_OUTPUT: &str = r#"{"goal":"acceptance-tests","summar
 
 #[tokio::test]
 async fn acceptance_tests_workflow_reads_session_dir_and_invokes_backend_with_resumed_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("at-plan-dir-1");
     std::fs::write(
@@ -77,8 +75,6 @@ async fn acceptance_tests_workflow_reads_session_dir_and_invokes_backend_with_re
 
 #[tokio::test]
 async fn acceptance_tests_workflow_transitions_through_acceptance_testing_to_ready_states() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("at-plan-dir-2");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -179,8 +175,6 @@ async fn acceptance_tests_workflow_returns_error_when_session_file_missing() {
 
 #[tokio::test]
 async fn acceptance_tests_workflow_passes_goal_allowlist_to_invoke_request() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("at-allowlist-test");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -258,8 +252,6 @@ async fn plan_workflow_passes_goal_to_invoke_request() {
 
 #[tokio::test]
 async fn acceptance_tests_workflow_writes_acceptance_tests_md_to_session_dir() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("at-writes-md");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");

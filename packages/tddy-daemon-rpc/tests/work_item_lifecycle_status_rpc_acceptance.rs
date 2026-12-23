@@ -70,8 +70,6 @@ fn item_json(work_queue_json: &str) -> serde_json::Value {
 
 #[tokio::test]
 async fn setting_an_explicit_status_answers_the_queue_stamped_as_an_override() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -93,8 +91,6 @@ async fn setting_an_explicit_status_answers_the_queue_stamped_as_an_override() {
 
 #[tokio::test]
 async fn a_blocked_status_without_a_reason_is_refused_and_nothing_is_written() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -114,8 +110,6 @@ async fn a_blocked_status_without_a_reason_is_refused_and_nothing_is_written() {
 
 #[tokio::test]
 async fn an_unsettable_kind_is_refused_naming_the_settable_ones() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -137,8 +131,6 @@ async fn an_unsettable_kind_is_refused_naming_the_settable_ones() {
 
 #[tokio::test]
 async fn the_kind_derived_clears_an_explicit_status_back_to_derivation() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the item carries an explicit status
     let (host, address) = a_host_holding_a_queue_with_one_item();
     set_status(&host, &address, "n1", "on-hold", "waiting on infra")
@@ -161,8 +153,6 @@ async fn the_kind_derived_clears_an_explicit_status_back_to_derivation() {
 
 #[tokio::test]
 async fn an_unknown_item_is_not_found() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 

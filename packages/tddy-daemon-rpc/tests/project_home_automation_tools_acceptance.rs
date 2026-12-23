@@ -141,8 +141,6 @@ impl World {
 
 #[tokio::test]
 async fn an_orchestrator_creates_and_lists_an_automation() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -164,8 +162,6 @@ async fn an_orchestrator_creates_and_lists_an_automation() {
 
 #[tokio::test]
 async fn any_orchestrator_of_the_project_manages_another_ones_automation() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's automation
     let world = a_world().await;
     let created = world
@@ -203,8 +199,6 @@ async fn any_orchestrator_of_the_project_manages_another_ones_automation() {
 
 #[tokio::test]
 async fn a_session_that_is_not_an_orchestrator_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -232,8 +226,6 @@ async fn a_session_that_is_not_an_orchestrator_is_refused() {
 
 #[tokio::test]
 async fn a_target_in_another_project_is_refused_naming_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -262,8 +254,6 @@ async fn a_target_in_another_project_is_refused_naming_it() {
 
 #[tokio::test]
 async fn a_due_run_for_a_session_without_a_live_agent_is_recorded_as_skipped() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's half-hourly message to a child that holds no live agent
     let world = a_world().await;
     world

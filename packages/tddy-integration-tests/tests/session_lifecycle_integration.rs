@@ -73,8 +73,6 @@ async fn changeset_exists_before_workflow_starts() {
 /// Plan-mode sessions cannot be resumed; acceptance-tests must use a new session.
 #[tokio::test]
 async fn acceptance_tests_creates_fresh_session_no_crash() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let (output_dir, session_dir) = temp_dir_with_git_repo("session-lifecycle-ac3");
 
     std::fs::write(

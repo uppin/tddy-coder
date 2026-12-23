@@ -153,8 +153,6 @@ impl AHostWithNothingWired {
 
 #[tokio::test]
 async fn a_host_built_with_nothing_wired_serves_a_local_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host with every extension port at its null object
     let daemon = a_host_with_nothing_wired();
 

@@ -193,8 +193,6 @@ async fn the_listed(world: &World, session_id: &str) -> SessionEntry {
 
 #[tokio::test]
 async fn a_managed_session_is_listed_as_managed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -207,8 +205,6 @@ async fn a_managed_session_is_listed_as_managed() {
 
 #[tokio::test]
 async fn an_unmanaged_session_is_listed_as_not_managed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -225,8 +221,6 @@ async fn an_unmanaged_session_is_listed_as_not_managed() {
 
 #[tokio::test]
 async fn an_unconfined_session_is_listed_as_reading_host_paths() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -239,8 +233,6 @@ async fn an_unconfined_session_is_listed_as_reading_host_paths() {
 
 #[tokio::test]
 async fn a_managed_session_is_listed_as_not_reading_host_paths() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 

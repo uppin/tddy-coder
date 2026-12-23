@@ -17,3 +17,9 @@ rev-parse origin/main
 ! chmod ../up-fail.sh
 config remote.origin.uploadpack ../up-fail.sh
 fetch origin master
+config --unset remote.origin.uploadpack
+init -q --bare -b main local.git
+remote set-url origin ssh://git@example.com/acme/alpha.git
+remote -v
+config url.local.git.insteadOf ssh://git@example.com/acme/alpha.git
+fetch -q origin
