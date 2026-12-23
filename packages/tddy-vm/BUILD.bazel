@@ -1,0 +1,30 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-vm",
+    deps = [
+        "//packages/tddy-build",
+        "//packages/tddy-build-qemu",
+        "//packages/tddy-fs",
+        "//packages/tddy-host-service",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-task",
+    ],
+    dev_deps = [
+        "//packages/tddy-vm-testkit",
+    ],
+    # These start `qemu-img` or `qemu-system-aarch64`, host tools that are not on the sandbox's PATH: cargo still runs them.
+    excluded_tests = [
+        "tests/chained_overlay_unit.rs",
+        "tests/image_chain_acceptance.rs",
+        "tests/image_import_unit.rs",
+        "tests/library_unit.rs",
+        "tests/relative_library_root_unit.rs",
+        "tests/tddy_host_vm_rpc.rs",
+        "tests/vm_library_acceptance.rs",
+        "tests/vm_login_seed_unit.rs",
+        "tests/vm_manifest_unit.rs",
+        "tests/vm_service_acceptance.rs",
+    ],
+)

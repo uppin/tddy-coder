@@ -1,0 +1,63 @@
+# build(bazel): build the VM and QEMU library crates with Bazel (#bazel-rust-2 14/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/vm-libs.txt
+build //packages/tddy-build-qemu:tddy-build-qemu
+test  //packages/tddy-build-qemu:tddy-build-qemu-unit
+excluded packages/tddy-build-qemu/tests/example_qemu_image.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build-qemu.md
+build //packages/tddy-build-buildroot:tddy-build-buildroot
+test  //packages/tddy-build-buildroot:tddy-build-buildroot-unit
+test  //packages/tddy-build-buildroot:test-example_os_image
+build //packages/tddy-sandbox-qemu:tddy-sandbox-qemu
+build //packages/tddy-sandbox-qemu:bin-tddy-sandbox-qemu
+test  //packages/tddy-sandbox-qemu:tddy-sandbox-qemu-unit
+test  //packages/tddy-sandbox-qemu:test-argv_unit
+test  //packages/tddy-sandbox-qemu:test-fs_port
+test  //packages/tddy-sandbox-qemu:test-sandbox_qemu_cli_acceptance
+build //packages/tddy-vm:tddy-vm
+test  //packages/tddy-vm:tddy-vm-unit
+test  //packages/tddy-vm:test-bake_provisioning_acceptance
+test  //packages/tddy-vm:test-build_image_acceptance
+test  //packages/tddy-vm:test-cloud_init_acceptance
+test  //packages/tddy-vm:test-cloud_init_library_paths_unit
+test  //packages/tddy-vm:test-cloud_init_unit
+test  //packages/tddy-vm:test-fs_port
+test  //packages/tddy-vm:test-image_chain_unit
+test  //packages/tddy-vm:test-list_vm_images_unit
+test  //packages/tddy-vm:test-no_disk_flattening_acceptance
+test  //packages/tddy-vm:test-qemu_arch_args_unit
+test  //packages/tddy-vm:test-qemu_args_unit
+test  //packages/tddy-vm:test-registry_unit
+test  //packages/tddy-vm:test-serial_shell_unit
+test  //packages/tddy-vm:test-tddy_host_unit
+test  //packages/tddy-vm:test-tddy_host_vm_acceptance
+test  //packages/tddy-vm:test-vm_boot_control_acceptance
+test  //packages/tddy-vm:test-vm_derived_hosts_acceptance
+test  //packages/tddy-vm:test-vm_host_lifecycle_acceptance
+test  //packages/tddy-vm:test-vm_keypair_unit
+test  //packages/tddy-vm:test-vm_registry_acceptance
+test  //packages/tddy-vm:test-vm_run_record_acceptance
+test  //packages/tddy-vm:test-vm_start_seed_unit
+excluded packages/tddy-vm/tests/chained_overlay_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/image_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/image_import_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/library_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/relative_library_root_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/tddy_host_vm_rpc.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/vm_library_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/vm_login_seed_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/vm_manifest_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm/tests/vm_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+build //packages/tddy-vm-build:tddy-vm-build
+build //packages/tddy-vm-build:bin-tddy-vm-build
+test  //packages/tddy-vm-build:tddy-vm-build-unit
+test  //packages/tddy-vm-build:test-build_image_cli_acceptance
+test  //packages/tddy-vm-build:test-cloud_init_cli_acceptance
+test  //packages/tddy-vm-build:test-fs_port
+excluded packages/tddy-vm-build/tests/cloud_init_layer_parent_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm-build.md
+build //packages/tddy-vm-testkit:tddy-vm-testkit
+test  //packages/tddy-vm-testkit:tddy-vm-testkit-unit
+test  //packages/tddy-vm-testkit:test-bake_cache_unit
+test  //packages/tddy-vm-testkit:test-env_file_unit
+test  //packages/tddy-vm-testkit:test-guest_command_output_unit
+test  //packages/tddy-vm-testkit:test-layout_unit
+test  //packages/tddy-vm-testkit:test-recipes_unit
+test  //packages/tddy-vm-testkit:test-ssh_retry_unit
