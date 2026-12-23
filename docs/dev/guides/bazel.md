@@ -217,7 +217,7 @@ script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an a
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, service, tui-testkit.
+subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, service, tui-testkit, daemon-auth, spawn, tool-engine, worktree-service.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with

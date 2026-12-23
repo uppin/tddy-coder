@@ -20,3 +20,10 @@ tddy_rust_crate(
     build_deps = ["//packages/tddy-codegen"],
     protoc = True,
 )
+
+# The `.proto` alone, for tests of other crates that read it (`tddy-service`'s `unbundle_service_split`).
+filegroup(
+    name = "proto",
+    srcs = glob(["proto/*.proto"]),
+    visibility = ["//visibility:public"],
+)

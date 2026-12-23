@@ -15,6 +15,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-discovery",
         "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
     ],
     unit_tests = False,
     excluded_tests = [

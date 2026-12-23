@@ -231,6 +231,7 @@ test  //packages/tddy-tool-engine:test-work_queue_schedule_tools
 test  //packages/tddy-tool-engine:test-work_queue_tools_catalogue
 test  //packages/tddy-tool-engine:test-work_queue_waves_tools
 test  //packages/tddy-tool-engine:test-worktree_entry_free_space
+test  //packages/tddy-service:test-unbundle_service_split
 excluded packages/tddy-tool-engine/tests/grep_context_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/remote_shell_exec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/search_window_engine.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
