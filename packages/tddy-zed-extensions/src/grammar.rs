@@ -30,10 +30,14 @@ pub struct GrammarStore {
 }
 
 impl GrammarStore {
-    /// A store with no grammar loaded: a fresh wasmtime engine and the `WasmStore` over it, set on
+    /// A store with no grammar loaded: a fresh wasmtime engine (see [`crate::wasm_config`]) and the `WasmStore` over it, set on
     /// the parser this store parses with.
     pub fn new(fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Result<Self, tree_sitter::WasmError> {
-        let engine = tree_sitter::wasmtime::Engine::default();
+        let engine = tree_sitter::wasmtime::Engine::new(&crate::wasm_config::engine_config())
+            .map_err(|error| WasmError {
+                kind: WasmErrorKind::Other,
+                message: error.to_string(),
+            })?;
         let store = WasmStore::new(&engine)?;
         let mut parser = Parser::new();
         parser.set_wasm_store(store).map_err(|error| WasmError {

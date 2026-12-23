@@ -37,6 +37,7 @@ pub mod wasm;
 
 mod archive;
 mod staging;
+mod wasm_config;
 
 pub use dir::ExtensionsDir;
 pub use error::ExtensionError;
