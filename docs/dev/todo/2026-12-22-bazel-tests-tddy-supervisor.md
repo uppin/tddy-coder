@@ -30,5 +30,5 @@ checks that this file names it.
   against two environment variables Bazel does not define. `#bazel-rust-2` 4/19 (test-bins) gives a test its binary as `data` and sets
   `CARGO_BIN_EXE_*` from the runfiles; the same node (or `rustc_env`) defines `CARGO_TARGET_TMPDIR` as a path under `TEST_TMPDIR`. Then
   run each: the ones that spawn processes or build a sandbox may need `no-sandbox` (`#bazel-rust-2` 5/19, process-tests).
-- **the half-close test** — a platform behaviour of the test on macOS, not of Bazel: fix the test or the relay so a half-closed
-  caller socket is not read as gone, in cargo first (`cargo test -p tddy-supervisor --lib half_closing`), then drop the skip.
+- **the half-close test** — a platform behaviour of the relay on macOS, not of Bazel; see
+  [the relay entry](2026-12-24-supervisor-relay-half-close-reports-gone-on-macos.md) for the `poll` difference and the remedy, then drop the skip.

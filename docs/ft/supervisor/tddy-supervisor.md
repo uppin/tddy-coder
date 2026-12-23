@@ -255,6 +255,13 @@ the GitHub logins.
   OS users, besides the malformed, `root`-mapped and ambiguous cases.
 - **Required.** A missing `users.yaml` is an error naming it, never an empty mapping. `./install`
   renders an empty one (`[]`, `0644`).
+- **A blank file while the supervisor runs is a save in progress, not an edit.** A save that
+  truncates and then writes in place (`cp`, a shell redirect, an editor writing in place) leaves the
+  file blank for an instant, and a blank file reads as an empty mapping; applying it would drop every
+  user's socket and restart the daemon before the real content arrives. So a watched `users.yaml`
+  that reads blank keeps the running mapping, reports nothing and logs a warning; the save's own
+  write is the next event. **To map no users, write `[]`.** At start-up a blank file is still an
+  empty mapping: nothing is mid-write then.
 
 **Session users come from the mapping.** `SpawnSession`, `SpawnRelayed`, `SpawnSandbox` and
 `CloneRepository` run only as an OS user `users.yaml` names; any other, or `root`, is the opaque denial.
