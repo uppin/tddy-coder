@@ -515,10 +515,7 @@ pub(crate) async fn remove_placed_pointer(fs: &dyn tddy_fs::Fs, placed: &PlacedS
             remove_pointer_file(fs, &placed.path);
             return;
         }
-        PointerHost::AsUser(home) => (
-            home.shell().as_ref(),
-            home.shell().address().to_string(),
-        ),
+        PointerHost::AsUser(home) => (home.shell().as_ref(), home.shell().address().to_string()),
         PointerHost::Ssh { shell } => (shell, shell.alias().to_string()),
         PointerHost::Remote { shell } => (shell.as_ref(), shell.address().to_string()),
     };

@@ -54,9 +54,7 @@ pub(super) async fn place_slot_files_and_pointer(
             crate::agent_session_home::AgentSessionHome::User(home) => {
                 PointerHost::AsUser(home.clone())
             }
-            crate::agent_session_home::AgentSessionHome::Daemon(_) => {
-                PointerHost::of(remote_host)
-            }
+            crate::agent_session_home::AgentSessionHome::Daemon(_) => PointerHost::of(remote_host),
         },
     };
     crate::session_hooks_worktree::prepare_worktree_for_session_hooks(
