@@ -30,8 +30,9 @@ pub(super) fn log_hooks_on_the_target(
 }
 
 /// Write a launch's slot files and its session pointer — the session's directory on this host,
-/// its `$HOME` session home on a target — once the worktree is ready for the session's own hooks
-/// file. Shared by the start and the resume.
+/// its `$HOME` session home on a target, the session user's own `~/.tddy/sessions/<id>` on this
+/// host when the agent runs as another OS user — once the worktree is ready for the session's own
+/// hooks file. Shared by the start and the resume.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn place_slot_files_and_pointer(
     fs: &dyn tddy_fs::Fs,
@@ -43,12 +44,20 @@ pub(super) async fn place_slot_files_and_pointer(
     remote_host: Option<&str>,
     slots: &mut tddy_coding_agent_specs::slots::RenderedSlots,
     as_user: Option<&dyn tddy_remote_shell::RemoteShell>,
+    agent_home: &crate::agent_session_home::AgentSessionHome,
 ) -> Result<Option<crate::cli_session_pointer::PlacedSessionPointer>, Status> {
     let host = match target_shell {
         Some(shell) => PointerHost::Remote {
             shell: Arc::clone(shell),
         },
-        None => PointerHost::of(remote_host),
+        None => match agent_home {
+            crate::agent_session_home::AgentSessionHome::User(home) => {
+                PointerHost::AsUser(home.clone())
+            }
+            crate::agent_session_home::AgentSessionHome::Daemon(_) => {
+                PointerHost::of(remote_host)
+            }
+        },
     };
     crate::session_hooks_worktree::prepare_worktree_for_session_hooks(
         fs,

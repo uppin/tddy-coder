@@ -408,6 +408,8 @@ async fn resume_cli_harness_session(
     )
     .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     let real_tddy_tools = crate::cli_harness_jail::agent_tddy_tools(agent)?;
+    let agent_home =
+        crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir)?;
     let placement = PointerPlacement {
         session_dir,
         session_id,
@@ -466,6 +468,7 @@ async fn resume_cli_harness_session(
             as_user
                 .as_ref()
                 .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+            &agent_home,
         )
         .await?
     };

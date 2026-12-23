@@ -236,8 +236,8 @@ pub(crate) async fn start_cli_harness_session(
     // over the remote one.
     let session_tool_token = session_tool_token.filter(|_| checkout_alias.is_empty());
     let tool_token = session_tool_token.as_deref();
-    // TODO(session-files-in-users-home green step 6): the user's own session home on a supervised host.
-    let agent_home = crate::agent_session_home::AgentSessionHome::Daemon(session_dir.clone());
+    let agent_home =
+        crate::agent_session_home::agent_session_home_for(os_user, session_id, &session_dir)?;
     let renewal =
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
@@ -395,6 +395,7 @@ pub(crate) async fn start_cli_harness_session(
             as_user
                 .as_ref()
                 .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+            &agent_home,
         )
         .await?
     };

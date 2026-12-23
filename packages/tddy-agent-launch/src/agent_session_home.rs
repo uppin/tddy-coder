@@ -19,8 +19,28 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_remote_shell::RemoteShell;
+use tddy_core::ssh_exec::shell_single_quote;
+use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 use tddy_rpc::Status;
+
+/// The status a failed call through the user's shell is reported as.
+fn remote_status(error: &RemoteShellError) -> Status {
+    match error {
+        RemoteShellError::TimedOut { .. } => Status::deadline_exceeded(error.to_string()),
+        other => Status::internal(other.to_string()),
+    }
+}
+
+/// Run `command` as the user through `shell`, refusing when it fails or does not answer.
+async fn exec_as_user(shell: &dyn RemoteShell, command: String) -> Result<(), Status> {
+    shell
+        .exec(ExecRequest::new(command))
+        .await
+        .map_err(|error| remote_status(&error))?
+        .success_or_exited()
+        .map_err(|error| remote_status(&error))?;
+    Ok(())
+}
 
 /// The directory under a user's home that holds their agent session homes: `.tddy/sessions`.
 pub const USER_SESSION_HOMES_SUBDIR: &str = ".tddy/sessions";
@@ -59,26 +79,62 @@ impl UserSessionHome {
     /// Write `bytes` to `<dir>/<name>` owner-only (`0600`), creating the directory (`0700`) first,
     /// all as the user. Returns the file's path.
     pub async fn write_owner_only(&self, name: &str, bytes: &[u8]) -> Result<PathBuf, Status> {
-        let _ = (name, bytes);
-        todo!("session-files-in-users-home green step 1: write owner-only as the user")
+        let path = self.dir.join(name);
+        exec_as_user(
+            self.shell.as_ref(),
+            format!(
+                "umask 077 && mkdir -p {}",
+                shell_single_quote(&self.dir.to_string_lossy())
+            ),
+        )
+        .await?;
+        self.shell
+            .write_file(&path.to_string_lossy(), bytes, FileMode::OwnerOnly)
+            .await
+            .map_err(|error| remote_status(&error))?;
+        Ok(path)
     }
 
     /// Write `bytes` to `<dir>/<relative>` as an executable the user may run (`0755`), creating
     /// its directory first, as the user. Returns the file's path.
     pub async fn write_executable(&self, relative: &str, bytes: &[u8]) -> Result<PathBuf, Status> {
-        let _ = (relative, bytes);
-        todo!("session-files-in-users-home green step 1: write an executable as the user")
+        let path = self.dir.join(relative);
+        if let Some(parent) = path.parent() {
+            exec_as_user(
+                self.shell.as_ref(),
+                format!("mkdir -p {}", shell_single_quote(&parent.to_string_lossy())),
+            )
+            .await?;
+        }
+        self.shell
+            .write_file(&path.to_string_lossy(), bytes, FileMode::TargetDefault)
+            .await
+            .map_err(|error| remote_status(&error))?;
+        exec_as_user(
+            self.shell.as_ref(),
+            format!("chmod 755 {}", shell_single_quote(&path.to_string_lossy())),
+        )
+        .await?;
+        Ok(path)
     }
 
     /// The contents of `<dir>/<name>`, read as the user; `None` when there is no such file.
     pub async fn read(&self, name: &str) -> Result<Option<Vec<u8>>, Status> {
-        let _ = name;
-        todo!("session-files-in-users-home green step 1: read as the user")
+        let path = self.dir.join(name);
+        match self.shell.read_file(&path.to_string_lossy()).await {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(RemoteShellError::Exited { .. }) => Ok(None),
+            Err(error) => Err(remote_status(&error)),
+        }
     }
 
     /// Remove the whole session home, as the user. A home that does not exist is not an error.
     pub async fn remove_all(&self) -> Result<(), Status> {
-        todo!("session-files-in-users-home green step 1: remove the session home as the user")
+        exec_as_user(
+            self.shell.as_ref(),
+            format!("rm -rf {}", shell_single_quote(&self.dir.to_string_lossy())),
+        )
+        .await
     }
 }
 
@@ -113,8 +169,19 @@ pub fn agent_session_home_for(
     session_id: &str,
     daemon_session_dir: &Path,
 ) -> Result<AgentSessionHome, Status> {
-    let _ = (os_user, session_id, daemon_session_dir);
-    todo!("session-files-in-users-home green step 2: resolve the agent session home")
+    let Some(shell) = crate::cli_agent_steps::conversation::session_user_shell(os_user) else {
+        return Ok(AgentSessionHome::Daemon(daemon_session_dir.to_path_buf()));
+    };
+    let user_home = tddy_daemon_kernel::user_paths::home_dir_for_user(os_user).ok_or_else(|| {
+        Status::failed_precondition(format!(
+            "session {session_id}: OS user {os_user} has no home directory for its agent session files"
+        ))
+    })?;
+    Ok(AgentSessionHome::User(UserSessionHome::new(
+        Arc::new(shell),
+        &user_home,
+        session_id,
+    )))
 }
 
 #[cfg(test)]

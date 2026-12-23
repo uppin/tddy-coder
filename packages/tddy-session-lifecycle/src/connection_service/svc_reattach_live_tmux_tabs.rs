@@ -295,7 +295,7 @@ impl Reattach<'_> {
                 let session_dir = unified_session_dir_path(&self.host.tddy_data_dir, session_id);
                 self.host
                     .launch_sessions()
-                    .resume_session_token_file_renewal(session_id, &session_dir)
+                    .resume_session_token_file_renewal(session_id, os_user, &session_dir)
                     .await;
                 report.reattach(session_id, MAIN_TERMINAL_ID, name)
             }

@@ -357,7 +357,7 @@ impl LaunchSessions {
             .await?;
         // A worktree kept after the delete (`keep_worktree_on_delete`) must not keep pointing a
         // shell-run `tddy-tools` at a session that is gone.
-        remove_session_pointer(&*self.fs, session_id, &sessions_base).await;
+        remove_session_pointer(&*self.fs, session_id, &sessions_base, os_user).await;
         let projects_dir_opt = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
         // A split session's worktree lives on another daemon, which must lose it first: deleting
         // this side alone would leave a checkout on a host with no session left to reclaim it. A
@@ -565,27 +565,43 @@ async fn remove_session_pointer(
     fs: &dyn tddy_fs::Fs,
     session_id: &str,
     sessions_base: &std::path::Path,
+    os_user: &str,
 ) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    remove_recorded_session_pointer(fs, &session_dir).await;
+    remove_recorded_session_pointer(fs, &session_dir, os_user).await;
 }
 
 /// The pointer host a session's record names: its target when it has one (the agent ran there),
-/// else its ssh exec host, else this host.
+/// else its ssh exec host, else this host — in the session user's own session home when the
+/// session ran as another OS user than this daemon's on a supervised host.
 fn pointer_host_of(
     metadata: &tddy_core::SessionMetadata,
+    os_user: &str,
+    session_dir: &Path,
 ) -> crate::cli_session_pointer::PointerHost {
     match crate::remote_agent_launch::target_config_host(metadata.target.as_ref()) {
         Some(alias) => crate::cli_session_pointer::PointerHost::of(Some(alias)),
-        None => crate::cli_session_pointer::PointerHost::of(metadata.ssh_config_host.as_deref()),
+        None => match metadata.ssh_config_host.as_deref() {
+            Some(alias) => crate::cli_session_pointer::PointerHost::of(Some(alias)),
+            None => crate::cli_session_pointer::PointerHost::of_local(
+                os_user,
+                &metadata.session_id,
+                session_dir,
+            ),
+        },
     }
 }
 
 /// Remove the session pointer ([`crate::cli_session_pointer`]) of the session in `session_dir` —
 /// `<session_dir>/session.json` on this host, its target-absolute session-home file on the target
 /// it records (its session `target`, or its `ssh_config_host`, reached through the ssh client
-/// `ssh`) — if it records one.
-pub(crate) async fn remove_recorded_session_pointer(fs: &dyn tddy_fs::Fs, session_dir: &Path) {
+/// `ssh`), the whole session home in the session user's own `~/.tddy` when it ran as another OS
+/// user here — if it records one.
+pub(crate) async fn remove_recorded_session_pointer(
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &Path,
+    os_user: &str,
+) {
     let Ok(metadata) = read_session_metadata(session_dir) else {
         return;
     };
@@ -593,7 +609,7 @@ pub(crate) async fn remove_recorded_session_pointer(fs: &dyn tddy_fs::Fs, sessio
         fs,
         session_dir,
         &metadata.session_id,
-        &pointer_host_of(&metadata),
+        &pointer_host_of(&metadata, os_user, session_dir),
     )
     .await;
 }

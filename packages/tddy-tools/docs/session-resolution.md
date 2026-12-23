@@ -36,7 +36,10 @@ Every session keeps its pointer as `session.json`
 [tddy-agent-backend architecture § Backend](../../tddy-agent-backend/docs/architecture.md#backend-backend), *Session pointer and turn files*)
 inside its own directory under `<tddy_home>`: `<tddy_data_dir>/sessions/<session_id>/session.json`,
 `<session_dir>/context/session.json` for a split agent's context dir, `<tddy_data_dir>/headless/<conversation>/session.json`
-for a headless conversation, or `$HOME/.tddy/sessions/<session_id>/session.json` on an ssh target.
+for a headless conversation, `$HOME/.tddy/sessions/<session_id>/session.json` on an ssh target, or
+`~<user>/.tddy/sessions/<session_id>/session.json` in the session user's own home on a supervised
+host whose agent runs as another OS user than the daemon's — written, renewed and removed as that
+user through their supervisor-relayed shell, since the agent cannot read the daemon's copy.
 An agent shell reaches it through the per-session `bin/tddy-tools` wrapper on its `PATH` — an
 executable (`0755`) POSIX shell script (`<session_dir>/bin/tddy-tools`) that execs the real
 `tddy-tools` binary with `--session-file <pointer>`
