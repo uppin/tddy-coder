@@ -1,8 +1,9 @@
-# build(bazel): re-enable the five test files the crate stack left undiagnosed (#bazel-rust-2 20/20)
+# build(bazel): re-enable the test files the crate stack left undiagnosed (#bazel-rust-2 20/20)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/crate-sweep.txt
-# Each was `excluded` with its cause not found; the node finds it and the file runs under Bazel.
+# These pass only on a tree that has #1337 (`fix/wasmtime-mach-ports-and-shim-date`): language_server_acceptance aborted
+# (wasmtime's macOS Mach-port handler thread, interrupted by a signal) and the two `send` tests got a non-JSON answer
+# from a shim that used GNU `date +%s%3N`. Both are fixed there, in production code, and reach this stack through master.
+# The two tddy-index-daemon plan-apply files stay out: their cause is proven (no `cargo` on the test's PATH), see their TODO.
 test  //packages/tddy-zed-extensions:test-language_server_acceptance
-test  //packages/tddy-index-daemon:test-code_index_service_acceptance
-test  //packages/tddy-index-daemon:test-live_plans_acceptance
 test  //packages/tddy-host-roster:test-host_launch_tools_shim_acceptance
 test  //packages/tddy-agent-launch:test-host_launch_delivery_acceptance

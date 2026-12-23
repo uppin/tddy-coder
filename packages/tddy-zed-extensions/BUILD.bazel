@@ -16,8 +16,6 @@ tddy_rust_crate(
     crate_features = ["testkit"],
     # The tests start `fake_lsp` through `CARGO_BIN_EXE_fake_lsp` (the lsp package's fake server).
     test_bins = {"fake_lsp": ":bin-fake_lsp"},
-    # `language_server_acceptance` aborted the test process 1 run in 20 under host load (SIGABRT from wasmtime's macOS Mach-port trap-handler thread): cause not found.
-    excluded_tests = ["tests/language_server_acceptance.rs"],
     # `testkit` (src/testkit.rs) reads the fixtures of `tests/fixtures` at run time, from tests of other crates too: a library's
     # `env!("CARGO_MANIFEST_DIR")` is otherwise the compile sandbox's absolute path, gone by then.
     rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-zed-extensions"},

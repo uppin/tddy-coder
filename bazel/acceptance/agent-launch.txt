@@ -55,7 +55,6 @@ test  //packages/tddy-host-roster:test-roster_entries_acceptance
 test  //packages/tddy-host-roster:test-roster_live_view_acceptance
 test  //packages/tddy-host-roster:test-session_dir_roster_source_acceptance
 test  //packages/tddy-host-roster:test-session_owners
-excluded packages/tddy-host-roster/tests/host_launch_tools_shim_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-host-roster.md
 build //packages/tddy-demo:tddy-demo
 test  //packages/tddy-demo:test-acceptance_demo
 build //packages/tddy-session-split:tddy-session-split
@@ -118,7 +117,6 @@ test  //packages/tddy-agent-launch:test-user_session_spawn_guard
 test  //packages/tddy-agent-launch:test-work_item_start_files_acceptance
 excluded packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/host_launch_delivery_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/session_git_identity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md

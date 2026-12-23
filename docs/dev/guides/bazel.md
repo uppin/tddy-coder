@@ -151,6 +151,14 @@ file with `include_str!` lists those files in `build_script_srcs` (`tddy-service
 supplement file). A test that reads a config at the repository root takes it as `//:<file>`, which the root
 `BUILD.bazel` exports.
 
+When a test fails in Bazel and the same test passes under cargo, bisect the environment on the test binary in its
+`.runfiles/_main` (`env -i PATH=/usr/bin:/bin …`, adding variables one at a time) before suspecting the sandbox. Two causes
+met so far: a host tool spawned by name (`cargo`, `tmux`, `qemu-img`) that a Bazel test's `PATH` lacks, and a GNU-only
+flag in a script (`date +%s%3N`) that nix's coreutils hid. To try a `PATH` through Bazel give the value, `--test_env=PATH=<dirs>`
+(the bare name copies the runner's own, bare, `PATH`). A crash with only `Aborted` in `test.log` needs `--test_arg=--nocapture`
+and the macOS crash report. wasmtime on macOS: every engine in `tddy-zed-extensions` is built from `wasm_config::engine_config()` (#1337),
+which turns the Mach-port exception thread off — a signal landing on that thread aborts the process.
+
 ## Which git runs
 
 Every crate that spawns git builds its command with `tddy_git_exec::git_command()` (or `tokio_git_command()` with the
@@ -223,7 +231,7 @@ generator is a function in `build/generate.rs`, `build.rs` calls it, and a test 
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, host-roster, agent-launch, index-daemon, sandbox-app.
+subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with
