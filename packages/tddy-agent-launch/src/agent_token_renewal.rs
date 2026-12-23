@@ -17,6 +17,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_cli_sessions::cli_session_manager::ExitHook;
+
+use crate::agent_session_home::AgentSessionHome;
 use tddy_daemon_auth::SessionTokens;
 use tddy_github::SessionTokenVerifier;
 use tddy_rpc::Status;
@@ -107,6 +109,32 @@ pub fn run_agent_token_renewal_step(
         token: renewed.session_token,
         expires_at_unix: renewed.expires_at_unix,
     })
+}
+
+/// [`run_agent_token_renewal_step`] on the token file of `home`, whichever kind it is: the daemon's
+/// session directory through `fs`, the user's own session home through that
+/// user's shell. What the renewal loop runs on every check.
+pub async fn run_agent_token_renewal_step_in(
+    fs: &dyn tddy_fs::Fs,
+    home: &AgentSessionHome,
+    tokens: &SessionTokens,
+    session_id: &str,
+    current_token: &str,
+    now_unix: u64,
+    margin: Duration,
+) -> Result<TokenRenewalStepOutcome, Status> {
+    let _ = (
+        fs,
+        home,
+        tokens,
+        session_id,
+        current_token,
+        now_unix,
+        margin,
+    );
+    todo!(
+        "session-files-in-users-home green step 4: renew the token file in its agent session home"
+    )
 }
 
 /// The renewal of one session's token file: what its loop holds between checks.
@@ -349,15 +377,26 @@ pub(crate) struct TokenRenewalSite {
 /// exported none): the session's earlier renewal has ended before the file is written again, the
 /// file is written, and renewal starts. The result is dropped (cancelling the renewal) if the
 /// launch fails, and [`SessionTokenRenewal::keep_running`] once it succeeds.
+///
+/// The file is in the session's agent session home: the daemon's session directory when the agent
+/// runs as this daemon's user, the user's own `~/.tddy/sessions/<id>` — written, renewed and read
+/// as that user — when it runs as another.
 pub(crate) async fn begin_session_token_renewal(
     site: &TokenRenewalSite,
     session_id: &str,
-    session_dir: &Path,
+    home: &AgentSessionHome,
     token: Option<&str>,
 ) -> Result<Option<SessionTokenRenewal>, Status> {
     cancel_session_token_file_renewal(&site.registry, session_id).await;
     let Some(token) = token else {
         return Ok(None);
+    };
+    let session_dir = match home {
+        AgentSessionHome::Daemon(dir) => dir.as_path(),
+        AgentSessionHome::User(home) => {
+            let _ = home;
+            todo!("session-files-in-users-home green step 4: the token file as the user")
+        }
     };
     write_session_token_file(site.fs.as_ref(), session_dir, token)?;
     let cancel = site.arm(session_id, session_dir, token.to_string()).await;
@@ -408,8 +447,15 @@ impl TokenRenewalSite {
     /// Resume renewing the token file of `session_id`'s agent that outlived a daemon restart: the
     /// file holds the latest token the previous daemon renewed, and renewal carries on from it.
     /// Nothing is written, and nothing runs when the file is missing or blank.
-    pub(crate) async fn resume(&self, session_id: &str, session_dir: &Path) {
+    pub(crate) async fn resume(&self, session_id: &str, home: &AgentSessionHome) {
         cancel_session_token_file_renewal(&self.registry, session_id).await;
+        let session_dir = match home {
+            AgentSessionHome::Daemon(dir) => dir.as_path(),
+            AgentSessionHome::User(home) => {
+                let _ = home;
+                todo!("session-files-in-users-home green step 4: resume from the user's token file")
+            }
+        };
         let token_file = session_token_file_path(session_dir);
         let token = match self.fs.read_to_string(&token_file) {
             Ok(contents) => contents.trim().to_string(),
@@ -441,7 +487,10 @@ impl crate::launch_ports::LaunchSessions {
     /// tmux agent re-attached at startup); see [`TokenRenewalSite::resume`].
     pub async fn resume_session_token_file_renewal(&self, session_id: &str, session_dir: &Path) {
         self.token_renewal_site()
-            .resume(session_id, session_dir)
+            .resume(
+                session_id,
+                &AgentSessionHome::Daemon(session_dir.to_path_buf()),
+            )
             .await;
     }
 }

@@ -81,6 +81,13 @@ pub(crate) enum PointerHost {
     Remote {
         shell: std::sync::Arc<dyn RemoteShell>,
     },
+    /// This host, where the agent runs as another OS user than this daemon's (a supervised host):
+    /// the pointer and its wrapper live in that user's own session home
+    /// (`~/.tddy/sessions/<id>`), written and removed as that user through their shell.
+    // TODO(session-files-in-users-home green step 6): constructed by the start/resume wiring; the
+    // allow goes with it.
+    #[allow(dead_code)]
+    AsUser(crate::agent_session_home::UserSessionHome),
 }
 
 impl PointerHost {
@@ -180,6 +187,10 @@ pub(crate) async fn place_session_pointer(
                 bin_dir,
                 host: host.clone(),
             }))
+        }
+        PointerHost::AsUser(home) => {
+            let _ = home;
+            todo!("session-files-in-users-home green step 3: place the pointer as the user")
         }
         PointerHost::Local => {
             let path = place_session_pointer_locally(
@@ -347,7 +358,7 @@ pub(crate) async fn record_remote_owner_from(
     let (shell, alias): (&dyn RemoteShell, String) = match &placed.host {
         PointerHost::Ssh { shell } => (shell, shell.alias().to_string()),
         PointerHost::Remote { shell } => (shell.as_ref(), shell.address().to_string()),
-        PointerHost::Local => {
+        PointerHost::Local | PointerHost::AsUser(_) => {
             return Err(Status::failed_precondition(format!(
                 "the session pointer {} is on this host: the daemon that placed it owns it",
                 placed.path.display()
@@ -427,6 +438,10 @@ pub(crate) async fn remove_session_pointer(
         PointerHost::Local => {
             remove_pointer_file(fs, &session_pointer_path(session_dir));
         }
+        PointerHost::AsUser(home) => {
+            let _ = home;
+            todo!("session-files-in-users-home green step 5: remove the pointer as the user")
+        }
         PointerHost::Ssh { shell } => {
             remove_session_pointer_on_target(shell, shell.alias(), session_id).await;
         }
@@ -471,6 +486,10 @@ pub(crate) async fn remove_placed_pointer(fs: &dyn tddy_fs::Fs, placed: &PlacedS
         PointerHost::Local => {
             remove_pointer_file(fs, &placed.path);
             return;
+        }
+        PointerHost::AsUser(home) => {
+            let _ = home;
+            todo!("session-files-in-users-home green step 3: remove the placed pointer as the user")
         }
         PointerHost::Ssh { shell } => (shell, shell.alias().to_string()),
         PointerHost::Remote { shell } => (shell.as_ref(), shell.address().to_string()),

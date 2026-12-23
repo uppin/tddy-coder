@@ -15,7 +15,7 @@ use tddy_core::session_pointer::{
 };
 
 use super::{
-    place_session_pointer, record_remote_owner, remote_agent_pid_file,
+    place_session_pointer, record_remote_owner, remote_agent_pid_file, remove_placed_pointer,
     removing_session_pointer_on_exit, session_pointer_of, PlacedSessionPointer, PointerHost,
     PointerPlacement,
 };
@@ -572,5 +572,138 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
             ssh.every_invocation_is_bounded()
         ),
         (false, false, true)
+    );
+}
+
+// --- a session whose agent runs as another OS user than this daemon's (a supervised host) ---
+
+const MANTAS_SESSION_HOME: &str = "/home/mantas/.tddy/sessions/s1";
+
+/// `mantas`'s shell on this host, as the supervisor relays it: directory, permission and removal
+/// commands succeed, and every call is recorded.
+fn mantas_shell() -> tddy_remote_shell::InMemoryShell {
+    let shell = tddy_remote_shell::InMemoryShell::new("os-user:mantas");
+    shell.answers_when(|request| {
+        let command = &request.command;
+        (command.contains("mkdir") || command.contains("chmod") || command.contains("rm -f"))
+            .then(|| tddy_remote_shell::ExecOutput::succeeded(""))
+    });
+    shell
+}
+
+fn as_mantas(shell: &tddy_remote_shell::InMemoryShell) -> PointerHost {
+    PointerHost::AsUser(crate::agent_session_home::UserSessionHome::new(
+        Arc::new(shell.clone()) as Arc<dyn tddy_remote_shell::RemoteShell>,
+        Path::new("/home/mantas"),
+        "s1",
+    ))
+}
+
+#[tokio::test]
+async fn a_supervised_users_pointer_is_placed_owner_only_in_their_own_session_home() {
+    // Given a session whose agent runs as mantas, and whose daemon record is in the daemon's data dir
+    let shell = mantas_shell();
+    let daemon_fs = tddy_fs::MemFs::new();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-s1");
+    let pointer = the_pointer_in(worktree);
+
+    // When its pointer is placed
+    let placed = place_session_pointer(
+        &daemon_fs,
+        Some(&pointer),
+        &a_session_placement(Path::new(SESSION_DIR)),
+        &as_mantas(&shell),
+    )
+    .await
+    .map_err(|status| status.message)
+    .expect("the pointer is placed")
+    .expect("a managed session has a pointer");
+
+    // Then mantas's shell wrote it, owner-only, in mantas's ~/.tddy/sessions/<id> — and the
+    // daemon's session directory holds no pointer the agent could not read
+    let pointer_path = format!("{MANTAS_SESSION_HOME}/session.json");
+    let written: Option<SessionPointer> = shell
+        .file(&pointer_path)
+        .map(|bytes| serde_json::from_slice(&bytes).expect("the pointer is JSON"));
+    assert_eq!(
+        (
+            placed.path.clone(),
+            written,
+            shell.file_mode(&pointer_path),
+            tddy_fs::Fs::exists(
+                &daemon_fs,
+                &Path::new(SESSION_DIR).join(SESSION_POINTER_FILENAME)
+            ),
+        ),
+        (
+            PathBuf::from(&pointer_path),
+            Some(pointer),
+            Some(tddy_remote_shell::FileMode::OwnerOnly),
+            false,
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_supervised_users_wrapper_runs_the_daemons_tddy_tools_on_their_own_pointer() {
+    // Given a session whose agent runs as mantas
+    let shell = mantas_shell();
+    let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-s1");
+
+    // When its pointer is placed
+    let placed = place_session_pointer(
+        &tddy_fs::MemFs::new(),
+        Some(&the_pointer_in(worktree)),
+        &a_session_placement(Path::new(SESSION_DIR)),
+        &as_mantas(&shell),
+    )
+    .await
+    .map_err(|status| status.message)
+    .expect("the pointer is placed")
+    .expect("a managed session has a pointer");
+
+    // Then the wrapper on the agent's PATH is in mantas's session home and execs the tddy-tools
+    // this daemon resolved for the agent, on mantas's pointer — no login-PATH lookup decides it
+    let wrapper_path = format!("{MANTAS_SESSION_HOME}/bin/tddy-tools");
+    let wrapper = shell
+        .file(&wrapper_path)
+        .map(|bytes| String::from_utf8(bytes).expect("the wrapper is text"));
+    assert_eq!(
+        (
+            placed.bin_dir.clone(),
+            wrapper,
+            shell
+                .commands_run()
+                .iter()
+                .any(|command| command.contains("command -v tddy-tools")),
+        ),
+        (
+            Some(PathBuf::from(format!("{MANTAS_SESSION_HOME}/bin"))),
+            Some(tddy_core::session_pointer::render_session_tools_wrapper(
+                REAL_TDDY_TOOLS,
+                &format!("{MANTAS_SESSION_HOME}/session.json"),
+            )),
+            false,
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_supervised_users_pointer_is_removed_as_that_user_when_the_agent_exits() {
+    // Given a pointer placed in mantas's own session home
+    let shell = mantas_shell();
+    let placed = PlacedSessionPointer {
+        path: PathBuf::from(format!("{MANTAS_SESSION_HOME}/session.json")),
+        bin_dir: Some(PathBuf::from(format!("{MANTAS_SESSION_HOME}/bin"))),
+        host: as_mantas(&shell),
+    };
+
+    // When the agent exits and its pointer is removed
+    remove_placed_pointer(&tddy_fs::MemFs::new(), &placed).await;
+
+    // Then mantas's shell removed exactly that file
+    assert_eq!(
+        shell.commands_run(),
+        vec![format!("rm -f '{MANTAS_SESSION_HOME}/session.json'")]
     );
 }

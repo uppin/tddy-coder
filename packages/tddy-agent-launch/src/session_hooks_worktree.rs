@@ -51,6 +51,17 @@ pub(crate) async fn prepare_worktree_for_session_hooks(
             }
             None => prepare_locally(fs, worktree, &patterns, legacy.as_deref(), release),
         },
+        // The pointer in the user's own session home: the worktree is theirs too.
+        PointerHost::AsUser(home) => {
+            prepare_through(
+                home.shell().as_ref(),
+                worktree,
+                &patterns,
+                legacy.as_deref(),
+                release,
+            )
+            .await
+        }
         PointerHost::Ssh { shell } => {
             prepare_through(shell, worktree, &patterns, legacy.as_deref(), release).await
         }
