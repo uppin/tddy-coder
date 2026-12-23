@@ -42,6 +42,8 @@ fn a_fetch_that_must_end<T: Send + 'static>(
 
 #[test]
 fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a queue clone whose origin never answers, under the bound
     with_the_bound();
     let repo = AQueueClone::whose_origin_never_answers();
@@ -65,6 +67,8 @@ fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
 
 #[test]
 fn a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a queue clone whose origin never answers, under the bound
     with_the_bound();
     let repo = AQueueClone::whose_origin_never_answers();
