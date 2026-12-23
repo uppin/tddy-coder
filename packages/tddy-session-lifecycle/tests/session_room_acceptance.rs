@@ -1003,6 +1003,9 @@ async fn a_commit_reaches_both_agent_participants_from_a_single_publish() {
 #[tokio::test]
 #[serial]
 async fn writing_a_tracked_file_broadcasts_counts_without_paths_or_contents() {
+    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat HEAD moves to the stub
+    // (room worktree polling and summary counts read numstat)
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an agent watching a worktree whose tracked file was committed before the room opened, so
     // the daemon's baseline already accounts for it and nothing is waiting to be announced
     let daemon = FacilitatingDaemon::with_livekit().await;
@@ -1046,6 +1049,9 @@ async fn writing_a_tracked_file_broadcasts_counts_without_paths_or_contents() {
 #[tokio::test]
 #[serial]
 async fn polls_that_find_no_tracked_change_leave_the_event_sequence_unbroken() {
+    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat HEAD moves to the stub
+    // (room worktree polling and summary counts read numstat)
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an agent watching a worktree, with one change already announced
     let daemon = FacilitatingDaemon::with_livekit().await;
     let started = daemon.a_session_being_connected_to().await;
@@ -1086,6 +1092,9 @@ async fn polls_that_find_no_tracked_change_leave_the_event_sequence_unbroken() {
 #[tokio::test]
 #[serial]
 async fn a_late_joiner_reads_the_current_worktree_summary_from_room_metadata() {
+    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat HEAD moves to the stub
+    // (room worktree polling and summary counts read numstat)
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree carrying an uncommitted edit with a commit landed on top of it, and an agent
     // already in the room to say when the daemon has taken both in
     let daemon = FacilitatingDaemon::with_livekit().await;

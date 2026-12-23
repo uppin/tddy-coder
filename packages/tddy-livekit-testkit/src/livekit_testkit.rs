@@ -61,9 +61,7 @@ const PORT_QUARANTINE_SECS: u64 = 120;
 fn quarantine_file() -> std::path::PathBuf {
     let cache = std::env::var_os("XDG_CACHE_HOME")
         .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache"))
-        })
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache")))
         .unwrap_or_else(std::env::temp_dir);
     cache.join("tddy").join("livekit-testkit-ports")
 }
@@ -77,10 +75,7 @@ fn now_secs() -> u64 {
 
 /// `kind:port` lines claimed within the quarantine window. TCP and UDP ports live in separate
 /// spaces, so the kind is part of the key.
-fn quarantined_ports(
-    now: u64,
-    path: &std::path::Path,
-) -> std::collections::HashSet<(char, u16)> {
+fn quarantined_ports(now: u64, path: &std::path::Path) -> std::collections::HashSet<(char, u16)> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
@@ -131,12 +126,20 @@ fn fresh_port(
 ) -> u16 {
     let kind = if tcp { 't' } else { 'u' };
     for _ in 0..16 {
-        let port = if tcp { free_tcp_port() } else { free_udp_port() };
+        let port = if tcp {
+            free_tcp_port()
+        } else {
+            free_udp_port()
+        };
         if !quarantined.contains(&(kind, port)) && used.insert((kind, port)) {
             return port;
         }
     }
-    if tcp { free_tcp_port() } else { free_udp_port() }
+    if tcp {
+        free_tcp_port()
+    } else {
+        free_udp_port()
+    }
 }
 
 /// Env var to reuse an existing LiveKit server instead of starting a container.
@@ -215,11 +218,7 @@ impl LiveKitTestkit {
         claim_ports(
             now,
             &quarantine,
-            &[
-                ('t', port_ws),
-                ('t', port_ice_tcp),
-                ('u', port_ice_udp),
-            ],
+            &[('t', port_ws), ('t', port_ice_tcp), ('u', port_ice_udp)],
         );
 
         // Configure LiveKit ports via --config-body (inline YAML) for HTTP+ICE/TCP,
