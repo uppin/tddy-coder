@@ -1,7 +1,14 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
+load(":cmake.bzl", "cmake")
 load(":protoc.bzl", "protoc")
 
 exports_files(["rust.bzl"])
+
+# The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
+cmake(
+    name = "cmake",
+    visibility = ["//visibility:public"],
+)
 
 # The prebuilt protoc of the execution platform, for build scripts that compile .proto files.
 protoc(
