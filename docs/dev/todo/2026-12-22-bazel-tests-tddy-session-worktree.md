@@ -14,10 +14,9 @@ still runs every one of them (`./test -p tddy-session-worktree`, CI).
 |---|---|
 | `packages/tddy-session-worktree/tests/branch_base_sync_acceptance.rs` | spawns a child process; runs git |
 | `packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/chain_base_off_worker.rs` | needs a `remote.origin.uploadpack` FIFO script that never answers (the off-worker fetch must block to the bound); the stub never spawns a process, so it still runs on host git behind `host_git_until("git-stub-remotes")` |
 | `packages/tddy-session-worktree/tests/unified_chain_base_resolution.rs` | spawns a child process; runs git |
 
-Moved to the stub in #1321 (this node), rows closed: `remote_branch_ref_acceptance.rs`, `resume_selected_branch_acceptance.rs`, `reused_worktree_ownership.rs`, `unfetched_branch_start.rs`, `worktree_prefers_existing_for_branch.rs`, `worktree_resume_reuse.rs`.
+Moved to the stub in #1321 (this node), rows closed: `remote_branch_ref_acceptance.rs`, `resume_selected_branch_acceptance.rs`, `reused_worktree_ownership.rs`, `unfetched_branch_start.rs`, `worktree_prefers_existing_for_branch.rs`, `worktree_resume_reuse.rs`, `chain_base_off_worker.rs` (uploadpack honoring).
 
 `bazel/acceptance/session-libs.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
