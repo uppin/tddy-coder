@@ -1055,6 +1055,8 @@ async fn telegram_intent_then_project_pick_continues_flow() {
 /// Branch selection lists at most 10 remotes per page; more than 10 requires a **More…** row (`tbm:`).
 #[tokio::test]
 async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let projects_dir = tmp.path().join("proj-registry");
@@ -1124,6 +1126,8 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
 
 #[tokio::test]
 async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let projects_dir = tmp.path().join("proj-registry");
@@ -1298,7 +1302,7 @@ fn init_repo_with_n_origin_branches(root: &std::path::Path, n: usize) -> std::pa
 }
 
 fn git(args: &[&str], cwd: &std::path::Path) -> std::process::Output {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -1379,6 +1383,8 @@ fn harness_with_workflow_projects_and_agents(
 
 #[tokio::test]
 async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_on() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sessions_base = tmp.path().join("sessions");
@@ -1474,6 +1480,8 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
 
 #[tokio::test]
 async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration_base_only() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let sessions_base = tmp.path().join("sessions");

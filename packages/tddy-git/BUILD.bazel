@@ -2,6 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-git",
+    dev_deps = ["//packages/tddy-workspace-bins"],
     deps = [
         "//packages/tddy-fs",
         "//packages/tddy-git-exec",
@@ -10,6 +11,5 @@ tddy_rust_crate(
     excluded_tests = [
         "tests/as_user_worktree.rs",
         "tests/bounded_remote_git.rs",
-        "tests/branch_worktree_resolution.rs",
     ],
 )

@@ -298,6 +298,8 @@ fn the_grouped_stack() -> Vec<WorkItem> {
 
 #[tokio::test]
 async fn work_group_sync_stack_applies_a_pending_change_and_returns_the_report() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — upstream, #1110 joined stack #1100 between #1096 and #1097
     let world = a_world_whose_queue_holds(the_grouped_stack(), AutomationsGithub::default()).await;
 
@@ -338,6 +340,8 @@ async fn work_group_sync_stack_applies_a_pending_change_and_returns_the_report()
 
 #[tokio::test]
 async fn an_unchanged_stack_answers_no_change_and_sets_no_badge() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — GitHub's stack #1100 is what the group holds
     let world =
         a_world_whose_queue_holds(the_grouped_stack(), AutomationsGithub { unchanged: true }).await;

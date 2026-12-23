@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -77,6 +77,8 @@ fn a_repo_with_two_cuts() -> (
 
 #[test]
 fn a_cut_reports_its_commit_and_how_far_behind_its_upstream_it_is() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree cut from origin/main, which has since moved one commit on
     let (_dir, tracking, _untracked, cut_from) = a_repo_with_two_cuts();
 
@@ -95,6 +97,8 @@ fn a_cut_reports_its_commit_and_how_far_behind_its_upstream_it_is() {
 
 #[test]
 fn a_branch_with_no_upstream_is_zero_behind() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree on a branch that tracks nothing
     let (_dir, _tracking, untracked, cut_from) = a_repo_with_two_cuts();
 
@@ -113,6 +117,8 @@ fn a_branch_with_no_upstream_is_zero_behind() {
 
 #[test]
 fn the_cut_names_its_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree on `feature`
     let (_dir, tracking, _untracked, _cut_from) = a_repo_with_two_cuts();
 

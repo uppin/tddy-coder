@@ -56,5 +56,3 @@ test //packages/tddy-workflow-engine:test-fs_port
 test //packages/tddy-workflow-engine:test-remote_ctx_wiring_acceptance
 test //packages/tddy-workflow-engine:test-stack_progress_contract_acceptance
 test //packages/tddy-workflow-engine:test-workflow_reexport_shim
-excluded packages/tddy-agent-backend/tests/headless_protocol_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md
-excluded packages/tddy-agent-backend/tests/session_pointer.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-backend.md

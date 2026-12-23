@@ -1,0 +1,16 @@
+# `init` in its forms: default branch, an explicit one, a directory argument, a bare repository,
+# and running it again.
+init
+symbolic-ref HEAD
+init
+init -b trunk sub
+-C sub symbolic-ref HEAD
+init --initial-branch=dev other
+-C other symbolic-ref --short HEAD
+init -q --bare bare.git
+-C bare.git rev-parse --is-bare-repository
+-C bare.git rev-parse --is-inside-work-tree
+-C bare.git rev-parse --git-dir
+-C bare.git symbolic-ref HEAD
+rev-parse --is-bare-repository
+init -b bad@{name} broken

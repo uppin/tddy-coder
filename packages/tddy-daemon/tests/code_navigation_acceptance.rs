@@ -16,7 +16,6 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -131,7 +130,7 @@ fn a_checkout_outside_the_project() -> TempDir {
 }
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

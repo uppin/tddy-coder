@@ -19,7 +19,6 @@
 //! PRD: docs/ft/daemon/agent-context-sync.md § Acceptance Criteria.
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_session_files::context_files::{
@@ -66,7 +65,7 @@ fn a_worktree() -> AWorktree {
 
 impl AWorktree {
     fn git(&self, args: &[&str]) -> &Self {
-        let out = Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(self.path())
             .output()
@@ -490,6 +489,8 @@ fn a_worktree_linking_its_skills_from_an_unlisted_tree() -> AWorktree {
 #[cfg(unix)]
 #[test]
 fn the_manifest_marks_an_allow_listed_link_with_its_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let worktree = a_worktree_linking_its_skills_from_an_unlisted_tree();
 
@@ -515,6 +516,8 @@ fn the_manifest_marks_an_allow_listed_link_with_its_target() {
 #[cfg(unix)]
 #[test]
 fn a_file_reached_only_through_an_allow_listed_link_is_served() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let worktree = a_worktree_linking_its_skills_from_an_unlisted_tree();
 
@@ -569,6 +572,8 @@ fn a_file_beside_a_linked_tree_stays_refused() {
 /// than a missing one.
 #[test]
 fn a_non_utf8_file_round_trips_byte_for_byte() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let raw: Vec<u8> = vec![0xff, 0xfe, 0x00, 0x01, 0x80, 0x7f];
     let worktree = a_worktree();

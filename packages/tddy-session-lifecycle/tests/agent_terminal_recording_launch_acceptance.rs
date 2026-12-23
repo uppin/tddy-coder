@@ -103,7 +103,7 @@ fn minimal_service_with_manager(
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -173,6 +173,8 @@ async fn recording_of_the_stub(path: &std::path::Path) -> CaptureRecording {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_started_session_records_its_main_terminal() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project and a stub agent that prints and stays alive
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

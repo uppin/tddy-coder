@@ -22,7 +22,7 @@ fn the_current_os_user() -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args([
             "-c",
             "user.name=t",
@@ -64,6 +64,8 @@ fn entries_of(dir: &Path) -> Vec<String> {
 
 #[test]
 fn a_clone_reports_progress_and_lands_at_its_destination() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let source = tempfile::tempdir().unwrap();
     let url = a_repository_worth_cloning(source.path());

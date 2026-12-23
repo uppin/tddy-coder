@@ -369,6 +369,8 @@ async fn screen_lines_eventually_include(world: &World, session_id: &str, wanted
 
 #[tokio::test]
 async fn after_a_claim_send_session_keys_writes_the_encoded_bytes_and_the_screen_reflects_them() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI is ready, and a home session that has taken control of it
     let world = a_world().await;
     let tui = start_recording_terminal(&world.a, &world.on_a).await;
@@ -404,6 +406,8 @@ async fn after_a_claim_send_session_keys_writes_the_encoded_bytes_and_the_screen
 
 #[tokio::test]
 async fn send_session_keys_without_a_claim_is_refused_and_writes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI is ready, which this home session never claimed
     let world = a_world().await;
     let tui = start_recording_terminal(&world.a, &world.on_a).await;
@@ -429,6 +433,8 @@ async fn send_session_keys_without_a_claim_is_refused_and_writes_nothing() {
 #[tokio::test]
 async fn a_browser_steal_after_the_claim_refuses_the_next_send_naming_the_holder_and_a_new_claim_succeeds(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a home session that claimed a session's terminal and typed into it, and a person who
     // then takes control back in the browser
     let world = a_world().await;
@@ -461,6 +467,8 @@ async fn a_browser_steal_after_the_claim_refuses_the_next_send_naming_the_holder
 
 #[tokio::test]
 async fn an_unknown_key_name_is_refused_and_writes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a home session that holds control of a session's terminal
     let world = a_world().await;
     let tui = start_recording_terminal(&world.a, &world.on_a).await;
@@ -487,6 +495,8 @@ async fn an_unknown_key_name_is_refused_and_writes_nothing() {
 
 #[tokio::test]
 async fn the_claim_broadcasts_a_control_change_naming_the_project_home_screen() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session a person is watching, who holds its control, and a subscriber to lease changes
     let world = a_world().await;
     start_recording_terminal(&world.a, &world.on_a).await;
@@ -512,6 +522,8 @@ async fn the_claim_broadcasts_a_control_change_naming_the_project_home_screen() 
 
 #[tokio::test]
 async fn a_jailed_childs_terminal_follows_the_same_rules() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a jailed session, whose terminal does not itself check the control lease, held by a
     // person in the browser
     let world = a_world().await;
@@ -543,6 +555,8 @@ async fn a_jailed_childs_terminal_follows_the_same_rules() {
 
 #[tokio::test]
 async fn a_session_on_another_host_is_claimed_and_typed_into_on_that_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project on host-b whose TUI is ready; the home session is on host-a
     let world = a_world().await;
     let tui = start_recording_terminal(&world.b, &world.on_b).await;
@@ -582,6 +596,8 @@ async fn a_session_on_another_host_is_claimed_and_typed_into_on_that_host() {
 
 #[tokio::test]
 async fn another_home_that_never_claimed_cannot_type_with_the_first_homes_claim() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two home sessions of the project, the first of which holds control of a terminal
     let world = a_world().await;
     let tui = start_recording_terminal(&world.a, &world.on_a).await;

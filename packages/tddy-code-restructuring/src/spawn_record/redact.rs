@@ -10,8 +10,11 @@ use std::path::Path;
 const REDACTED: &str = "<redacted>";
 
 /// The programs whose ordinary arguments the record may carry.
-const ALLOW_LIST: [&str; 7] = [
+const ALLOW_LIST: [&str; 8] = [
     "git",
+    // The git a run names through `TDDY_GIT_BIN` when it runs against the stub: a git by contract, so
+    // its argv is recorded — and redacted — exactly as git's is.
+    "tddy-git-stub",
     "cargo",
     "rustfmt",
     "rust-analyzer",

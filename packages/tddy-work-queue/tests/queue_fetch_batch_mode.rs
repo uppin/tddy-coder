@@ -13,6 +13,8 @@ use tddy_work_queue::commit_flow::CommitFlow;
 
 #[test]
 fn queue_fetches_run_ssh_in_batch_mode() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a queue clone whose origin reports the ssh command it was started with
     let (repo, report) = AQueueClone::whose_origin_reports_its_ssh_command();
 

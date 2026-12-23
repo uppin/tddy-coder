@@ -1,0 +1,75 @@
+# Revision names and the questions about where the repository is.
+init -q -b main
+> a.txt one
+> sub/b.txt two
+add a.txt sub/b.txt
+commit -q -m first
+> a.txt three
+add a.txt
+commit -q -m second
+> a.txt four
+add a.txt
+commit -q -m third
+rev-parse HEAD
+rev-parse main
+rev-parse refs/heads/main
+rev-parse heads/main
+rev-parse HEAD~1
+rev-parse HEAD~2
+rev-parse HEAD^
+rev-parse HEAD^1
+rev-parse HEAD^0
+rev-parse HEAD~3
+rev-parse HEAD^2
+rev-parse HEAD^{commit}
+rev-parse HEAD^{tree}
+rev-parse HEAD~1^{tree}
+rev-parse HEAD:a.txt
+rev-parse HEAD:sub
+rev-parse HEAD:sub/b.txt
+rev-parse HEAD:nosuch
+rev-parse :a.txt
+rev-parse @
+rev-parse --short HEAD
+rev-parse --short=10 HEAD
+rev-parse --short=4 HEAD
+rev-parse --verify HEAD
+rev-parse --verify main
+rev-parse --verify nosuch
+rev-parse --verify --quiet nosuch
+rev-parse -q --verify HEAD~1
+rev-parse --verify HEAD~9
+rev-parse --verify HEAD main
+rev-parse --verify --short HEAD
+rev-parse --abbrev-ref HEAD
+rev-parse --abbrev-ref main
+rev-parse --symbolic-full-name HEAD
+rev-parse --symbolic-full-name main
+rev-parse nosuch
+rev-parse HEAD nosuch
+rev-parse --git-dir
+rev-parse --git-common-dir
+rev-parse --absolute-git-dir
+rev-parse --path-format=absolute --git-dir
+rev-parse --path-format=absolute --git-common-dir
+rev-parse --git-path HEAD
+rev-parse --git-path info/exclude
+rev-parse --git-path objects
+rev-parse --path-format=absolute --git-path HEAD
+rev-parse --show-toplevel
+rev-parse --show-prefix
+rev-parse --show-cdup
+rev-parse --is-inside-work-tree
+rev-parse --is-inside-git-dir
+rev-parse --is-bare-repository
+-C sub rev-parse --show-toplevel
+-C sub rev-parse --show-prefix
+-C sub rev-parse --show-cdup
+-C sub rev-parse --git-dir
+-C sub rev-parse --git-common-dir
+-C sub rev-parse --git-path HEAD
+-C sub rev-parse --is-inside-work-tree
+-C .git rev-parse --is-inside-work-tree
+-C .git rev-parse --is-inside-git-dir
+-C .git rev-parse --git-dir
+-C .git rev-parse --show-toplevel

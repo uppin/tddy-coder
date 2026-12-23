@@ -36,6 +36,13 @@ fn the_first_argument_of(process: &ProcessStart) -> Option<&str> {
     process.args.first().map(String::as_str)
 }
 
+/// The git a run started: the host `git` on PATH, or the stub the tests run against.
+fn is_git(program: &str) -> bool {
+    std::path::Path::new(program)
+        .file_name()
+        .is_some_and(|name| name == "git" || name == "tddy-git-stub")
+}
+
 fn programs_among(processes: &[KeptProcess]) -> Vec<&str> {
     processes
         .iter()
@@ -97,7 +104,7 @@ async fn an_apply_records_every_process_it_starts_with_its_argv_cwd_and_exit_sta
         programs_among(&processes)
     );
     let a_git_worktree_probe = processes.iter().any(|(start, _)| {
-        start.program == "git" && the_first_argument_of(start) == Some("rev-parse")
+        is_git(&start.program) && the_first_argument_of(start) == Some("rev-parse")
     });
     assert!(a_git_worktree_probe, "no `git rev-parse` in {processes:?}");
     let cargo_checks = processes
@@ -211,6 +218,8 @@ fn a_program_that_cannot_be_started_is_recorded_as_a_failed_spawn() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_compile_gate_records_the_cargo_it_killed_as_signalled() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub — cargo cannot read the stub's `.git/index`
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a workspace whose origin crate has a build script that never finishes
     let workspace = a_workspace_whose_origin_build_script_never_finishes();
     let spawns = CollectedSpawns::default();
@@ -254,7 +263,7 @@ fn a_record_never_carries_an_environment_value_or_a_secret_looking_argument() {
     let recorder = a_recorder_writing_to(&record);
 
     // When it runs `git version` with arguments that carry credentials and an environment value
-    let mut command = Command::new("git");
+    let mut command = tddy_workspace_bins::git_stub::command();
     command
         .args([
             "-c",
@@ -315,14 +324,20 @@ fn a_second_run_appends_to_the_record_instead_of_replacing_it() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let record = a_record_file_in(directory.path());
     a_recorder_writing_to(&record)
-        .output("first", Command::new("git").arg("version"))
+        .output(
+            "first",
+            tddy_workspace_bins::git_stub::command().arg("version"),
+        )
         .expect("git version runs");
     let first_runs_bytes = std::fs::read(&record).expect("the record file");
     assert!(!first_runs_bytes.is_empty(), "the first run wrote nothing");
 
     // When a second run opens the same file and starts a process
     a_recorder_writing_to(&record)
-        .output("second", Command::new("git").arg("version"))
+        .output(
+            "second",
+            tddy_workspace_bins::git_stub::command().arg("version"),
+        )
         .expect("git version runs");
 
     // Then the first run's lines are still first, byte for byte, and the second run's follow
@@ -437,7 +452,14 @@ fn the_starts_of<'a>(
     processes
         .iter()
         .map(|(start, _)| start)
-        .filter(|start| start.program == program && the_first_argument_of(start) == Some(first))
+        .filter(|start| {
+            let is_program = if program == "git" {
+                is_git(&start.program)
+            } else {
+                start.program == program
+            };
+            is_program && the_first_argument_of(start) == Some(first)
+        })
         .collect()
 }
 

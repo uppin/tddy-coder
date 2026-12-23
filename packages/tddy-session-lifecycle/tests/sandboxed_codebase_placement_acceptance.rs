@@ -120,7 +120,7 @@ fn current_os_user() -> String {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -693,6 +693,8 @@ async fn a_sandboxed_codebase_session_starts_with_no_common_room_configured() {
 
 #[tokio::test]
 async fn start_session_refuses_a_jailed_codebase_alongside_a_codebase_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that knows an eligible peer
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = a_daemon_that_knows_a_peer(sessions_tmp.path().to_path_buf());
@@ -725,6 +727,8 @@ async fn start_session_refuses_a_jailed_codebase_alongside_a_codebase_host() {
 
 #[tokio::test]
 async fn start_session_refuses_a_jailed_codebase_alongside_the_agent_sandbox() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a request asking to jail both the code and the agent
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = a_daemon_with_no_common_room(sessions_tmp.path().to_path_buf());
@@ -793,6 +797,8 @@ async fn a_jailed_codebase_session_that_skips_permissions_is_still_jailed() {
 
 #[tokio::test]
 async fn start_session_refuses_a_jailed_codebase_on_a_cursor_cli_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a cursor-cli request asking for the codebase to be jailed
     let sessions_tmp = tempfile::tempdir().unwrap();
     let service = a_daemon_with_no_common_room(sessions_tmp.path().to_path_buf());

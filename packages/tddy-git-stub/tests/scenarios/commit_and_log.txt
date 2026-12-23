@@ -1,0 +1,10 @@
+# One commit: its id, its tree and the log, with a fixed author and date (the harness sets them).
+init -q -b main
+> greeting.txt hello
+add greeting.txt
+commit -q -m first
+rev-parse HEAD
+log --format=%H%x20%s
+ls-files
+cat-file -p HEAD^{tree}
+status --porcelain

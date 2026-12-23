@@ -51,7 +51,7 @@ struct ATargetRepo {
 /// Nothing is committed: an untracked file git does not ignore is as syncable as a tracked one.
 fn a_target_repo() -> ATargetRepo {
     let dir = tempfile::tempdir().expect("tempdir");
-    let init = std::process::Command::new("git")
+    let init = tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet", "--initial-branch=main"])
         .current_dir(dir.path())
         .output()
@@ -346,6 +346,8 @@ fn a_file_link_between_two_allow_listed_places_is_listed_as_a_link() {
 #[cfg(unix)]
 #[test]
 fn an_allow_listed_link_to_an_unlisted_directory_lists_the_files_behind_it() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("tools/agent-skills/tdd/SKILL.md", "# TDD skill\n")
@@ -367,6 +369,8 @@ fn an_allow_listed_link_to_an_unlisted_directory_lists_the_files_behind_it() {
 #[cfg(unix)]
 #[test]
 fn an_allow_listed_link_to_an_unlisted_file_lists_that_file() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("docs/agent-rules.md", "# Rules\n")
@@ -389,6 +393,8 @@ fn an_allow_listed_link_to_an_unlisted_file_lists_that_file() {
 #[cfg(unix)]
 #[test]
 fn a_link_inside_a_pulled_in_tree_does_not_pull_in_its_own_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("tools/agent-skills/tdd/SKILL.md", "# TDD skill\n")
@@ -448,6 +454,8 @@ fn an_allow_listed_link_into_the_git_directory_is_not_listed() {
 #[cfg(unix)]
 #[test]
 fn a_link_to_its_own_parent_directory_is_listed_without_looping() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file(".claude/settings.json", "{}\n")
@@ -656,6 +664,8 @@ fn marking_stale_twice_leaves_exactly_one_warning() {
 #[cfg(unix)]
 #[test]
 fn a_link_at_the_root_of_a_directory_glob_travels_as_a_link() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("shared/claude/settings.json", "{}\n")
@@ -675,6 +685,8 @@ fn a_link_at_the_root_of_a_directory_glob_travels_as_a_link() {
 #[cfg(unix)]
 #[test]
 fn the_files_behind_a_directory_root_link_are_listed_under_the_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("shared/claude/settings.json", "{}\n")
@@ -696,6 +708,8 @@ fn the_files_behind_a_directory_root_link_are_listed_under_the_target() {
 #[cfg(unix)]
 #[test]
 fn a_file_a_directory_root_link_would_expose_under_an_excluded_name_is_not_listed() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("shared/claude/settings.json", "{}\n")
@@ -742,6 +756,8 @@ fn a_linked_preamble_file_is_listed_as_an_ordinary_file() {
 #[cfg(unix)]
 #[test]
 fn a_linked_preamble_file_carries_its_targets_hash() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("docs/agent-rules.md", "# Project rules\n")
@@ -790,6 +806,8 @@ fn a_link_to_a_gitignored_target_does_not_pull_it_in() {
 #[cfg(unix)]
 #[test]
 fn a_gitignored_file_inside_a_pulled_in_tree_is_left_out() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file(".gitignore", "tools/agent-skills/.cache/\n")
@@ -858,6 +876,8 @@ fn a_directory_link_onto_an_allow_listed_tree_does_not_expose_the_hooks_file() {
 #[cfg(unix)]
 #[test]
 fn a_file_readable_as_the_hooks_file_through_one_link_is_withheld_from_every_link() {
+    // TODO(#bazel-rust-2 git-stub-diff): `check-ignore` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let repo = a_target_repo()
         .with_file("shared/claude/settings.json", "{}\n")

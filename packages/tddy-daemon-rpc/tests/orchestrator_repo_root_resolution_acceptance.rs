@@ -15,7 +15,6 @@
 //! PRD: docs/ft/coder/pr-stack-live-status.md (C2, C3, D4, D8).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::output::SESSIONS_SUBDIR;
@@ -34,7 +33,7 @@ const TOKEN: &str = "valid-session-token";
 const BRANCH: &str = "feature/attach-docs/attach-proto";
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -218,6 +217,8 @@ async fn pr_status(service: &TestDaemon) -> PrStatusView {
 #[tokio::test]
 async fn finds_the_remote_ref_of_a_pushed_branch_for_an_orchestrator_whose_repo_is_only_in_session_metadata(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the stack's repo is named only in `.session.yaml`, and the branch is on origin
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -237,6 +238,8 @@ async fn finds_the_remote_ref_of_a_pushed_branch_for_an_orchestrator_whose_repo_
 #[tokio::test]
 async fn finds_the_worktree_of_a_branch_for_an_orchestrator_whose_repo_is_only_in_session_metadata()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a worktree checked out for the branch in the stack's repo
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -262,6 +265,8 @@ async fn finds_the_worktree_of_a_branch_for_an_orchestrator_whose_repo_is_only_i
 #[tokio::test]
 async fn reports_unavailable_rather_than_no_pr_for_an_orchestrator_whose_repo_is_only_in_session_metadata(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the stack's GitHub namespace is resolvable through `.session.yaml`, but this real
     // login's token was never retained, so the lookup itself cannot be performed
     let temp = tempfile::tempdir().unwrap();
@@ -305,6 +310,8 @@ async fn reports_unavailable_rather_than_no_pr_when_no_file_records_the_orchestr
 #[tokio::test]
 async fn get_pr_status_reports_unavailable_rather_than_no_pr_for_an_orchestrator_whose_repo_is_only_in_session_metadata(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the same orchestrator, queried through the single-status RPC
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");

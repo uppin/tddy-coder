@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use tddy_core::GoalId;
 use tddy_workflow_recipes::workflow_recipe_and_manifest_from_cli_name;
@@ -13,7 +12,7 @@ const TASK_ANALYZE: &str = "analyze";
 const TASK_FINALIZE: &str = "finalize";
 
 fn git(args: &[&str], cwd: &Path) -> std::process::Output {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -51,7 +50,7 @@ fn init_conflict_worktree(root: &Path) {
     git(&["commit", "-m", "main"], root);
 
     git(&["checkout", "feature"], root);
-    let merge = Command::new("git")
+    let merge = tddy_workspace_bins::git_stub::command()
         .args(["merge", "main"])
         .current_dir(root)
         .output()
@@ -63,7 +62,7 @@ fn init_conflict_worktree(root: &Path) {
 }
 
 fn git_ls_files_unmerged(root: &Path) -> Vec<u8> {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["ls-files", "-u"])
         .current_dir(root)
         .output()
@@ -99,6 +98,8 @@ fn init_origin_and_clone_push(root: &Path) -> std::path::PathBuf {
 
 #[test]
 fn merge_pr_fails_on_unresolved_conflicts() {
+    // TODO(#bazel-rust-2 git-stub-merge): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     init_conflict_worktree(tmp.path());
@@ -125,6 +126,8 @@ fn merge_pr_fails_on_unresolved_conflicts() {
 
 #[test]
 fn merge_pr_skips_github_when_no_token() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     let work = init_origin_and_clone_push(tmp.path());
@@ -146,6 +149,8 @@ fn merge_pr_skips_github_when_no_token() {
 
 #[test]
 fn merge_pr_merges_pr_when_token_present() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     let work = init_origin_and_clone_push(tmp.path());

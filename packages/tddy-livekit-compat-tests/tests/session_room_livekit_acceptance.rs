@@ -23,7 +23,7 @@
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -367,7 +367,7 @@ fn an_edit_record(call_id: &str, file_path: &str, head_commit: &str) -> AgentAct
 // ---------------------------------------------------------------------------
 
 fn git_ok(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -409,7 +409,7 @@ fn applying(patch: &[u8], path: &str, before: &str) -> String {
     );
     let mirror = tempfile::tempdir().expect("tempdir");
     std::fs::write(mirror.path().join(path), before).expect("seed the file the patch applies onto");
-    let mut git = Command::new("git")
+    let mut git = tddy_workspace_bins::git_stub::command()
         .args(["apply", "-"])
         .current_dir(mirror.path())
         .stdin(Stdio::piped())
@@ -518,6 +518,8 @@ async fn closing_a_room_stops_pinning_the_uncommitted_state_it_published() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial(livekit_docker)]
 async fn a_call_recorded_during_a_tick_is_served_the_patch_that_tick_produced() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a hosted room that has already written one WIP tree, so the tick that follows has
     // something to diff against — the first tick of a room produces no delta by design
     let room = an_open_session_room("call-delta").await;
@@ -558,6 +560,8 @@ async fn a_call_recorded_during_a_tick_is_served_the_patch_that_tick_produced() 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial(livekit_docker)]
 async fn a_recorded_call_is_broadcast_into_the_room_stamped_with_the_tick_it_ran_in() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a participant listening on `session.activity`, and a session already past its first
     // recorded tick: seq 0 is both the first delta's number and the wire's "no tick has covered
     // this call yet" sentinel, so a record stamped during it could not tell the two apart

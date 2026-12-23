@@ -126,7 +126,7 @@ impl WorkspaceSandboxProvisioner for RecordingProvisioner {
 // ---------------------------------------------------------------------------
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -307,6 +307,8 @@ fn jail_marker_of(response: &ExecuteToolResponse) -> Option<String> {
 /// refused (or quietly run on the host worktree).
 #[tokio::test]
 async fn a_resume_re_provisions_the_jail_for_a_sandboxed_workspace_session_after_a_restart() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a sandboxed workspace session, and a daemon that has since restarted with a fresh
     // provisioner holding no jail for it
     let first = CodebaseHost::with_provisioner(Arc::new(RecordingProvisioner::default()));
@@ -373,6 +375,8 @@ async fn a_resume_re_provisions_the_jail_for_a_sandboxed_workspace_session_after
 #[tokio::test]
 async fn a_resume_reuses_the_existing_jail_when_the_sandboxed_workspace_session_was_not_restarted()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a sandboxed workspace session whose jail is still in this daemon's registry
     let provisioner = Arc::new(RecordingProvisioner::default());
     let host = CodebaseHost::with_provisioner(Arc::clone(&provisioner) as Arc<_>);
@@ -503,6 +507,8 @@ impl Drop for OrphanGuard {
 /// was built for.
 #[tokio::test]
 async fn deleting_a_sandboxed_workspace_session_after_a_restart_kills_the_orphaned_jail_runner() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a sandboxed workspace session whose jail is a real lingering process, and a daemon that
     // has since restarted with no jail registered for the session
     let provisioner = Arc::new(LingeringProcessProvisioner::default());

@@ -1,0 +1,20 @@
+$ git init -q -b main
+[exit 0]
+$ git add greeting.txt
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git rev-parse HEAD
+6ba52d1ef1b957be0162e476b463ee2ca97dc4ad
+[exit 0]
+$ git log --format=%H%x20%s
+6ba52d1ef1b957be0162e476b463ee2ca97dc4ad first
+[exit 0]
+$ git ls-files
+greeting.txt
+[exit 0]
+$ git cat-file -p HEAD^{tree}
+100644 blob ce013625030ba8dba906f756967f9e9ca394464a	greeting.txt
+[exit 0]
+$ git status --porcelain
+[exit 0]

@@ -15,7 +15,7 @@ use tddy_session_lifecycle::test_util::TEST_TOKEN;
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -152,7 +152,7 @@ impl Project {
         let repo = self._repo.path();
         run_git(repo, &["commit", "-q", "--allow-empty", "-m", subject]);
         run_git(repo, &["push", "-q", "origin", "main"]);
-        let out = std::process::Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(["rev-parse", "main"])
             .current_dir(repo)
             .output()
@@ -163,6 +163,8 @@ impl Project {
 
 #[tokio::test]
 async fn check_base_freshness_reports_the_orchestrators_home_behind_after_the_trunk_moves() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator, and a commit that landed on the trunk after its worktree was cut
     let project = Project::new().await;
     let tip = project.a_commit_lands_on_the_trunk("landed");
@@ -189,6 +191,8 @@ async fn check_base_freshness_reports_the_orchestrators_home_behind_after_the_tr
 
 #[tokio::test]
 async fn refresh_home_brings_the_orchestrators_home_to_the_tip() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator behind its trunk
     let project = Project::new().await;
     let tip = project.a_commit_lands_on_the_trunk("landed");
@@ -200,7 +204,7 @@ async fn refresh_home_brings_the_orchestrators_home_to_the_tip() {
 
     // Then its worktree is at the tip
     assert_eq!(result_of(&refreshed)["behind"].as_u64(), Some(0));
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(project.worktree_of(&project.orchestrator))
         .output()
@@ -210,6 +214,8 @@ async fn refresh_home_brings_the_orchestrators_home_to_the_tip() {
 
 #[tokio::test]
 async fn a_worker_session_is_refused_the_freshness_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worker session (no orchestrator role) behind its trunk
     let project = Project::new().await;
     project.a_commit_lands_on_the_trunk("landed");

@@ -14,7 +14,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_session_worktree::worktree::remote_branch_ref_sha;
 
@@ -30,7 +29,7 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -59,6 +58,8 @@ fn a_repo_with_origin(repo: &Path) {
 
 #[test]
 fn resolves_the_commit_sha_of_a_branch_that_exists_on_the_remote() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — feature/pushed is created and pushed to origin
     let base = scratch("pushed");
     let repo = base.join("repo");
@@ -84,6 +85,8 @@ fn resolves_the_commit_sha_of_a_branch_that_exists_on_the_remote() {
 
 #[test]
 fn resolves_nothing_for_a_branch_that_exists_only_locally() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — feature/local is committed but never pushed
     let base = scratch("local-only");
     let repo = base.join("repo");
@@ -106,6 +109,8 @@ fn resolves_nothing_for_a_branch_that_exists_only_locally() {
 
 #[test]
 fn resolves_nothing_for_a_branch_that_does_not_exist() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("absent");
     let repo = base.join("repo");

@@ -25,49 +25,51 @@ fn temp_dir(label: &str) -> PathBuf {
 /// setup_worktree_for_session creates worktree from origin/master and updates changeset.
 #[test]
 fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("setup-session");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
 
     // Init git repo with a commit and origin/master
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "Test"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "initial").unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "initial"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
     // Add origin as local ref so fetch works
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "master"])
         .current_dir(&repo)
         .output()
@@ -191,54 +193,56 @@ fn prepend_context_header_includes_repo_dir() {
 /// setup_worktree_for_session retries with suffixed branch/worktree names when branch exists.
 #[test]
 fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("retry-suffix");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
 
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "Test"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "initial").unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "initial"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
 
     // Pre-create the branch so it conflicts with the worktree suggestion
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "feature/auth"])
         .current_dir(&repo)
         .output()
@@ -283,47 +287,49 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
 /// create_worktree with start_point creates branch from origin/master.
 #[test]
 fn create_worktree_branches_from_origin_master_when_start_point_given() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("create-start-point");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
 
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "Test"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("f"), "x").unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "f"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "c1"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "master"])
         .current_dir(&repo)
         .output()
@@ -339,12 +345,12 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
     assert!(wt.exists());
 
     // Verify the worktree's HEAD matches origin/master
-    let rev = std::process::Command::new("git")
+    let rev = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(&wt)
         .output()
         .unwrap();
-    let origin_master = std::process::Command::new("git")
+    let origin_master = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "origin/master"])
         .current_dir(&repo)
         .output()
@@ -362,47 +368,49 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
 /// the new worktree's HEAD must match `git rev-parse origin/main` in the main repo after fetch.
 #[test]
 fn worktree_uses_configured_project_base_ref() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("configured-base-ref");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
 
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "Test"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "initial").unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "initial"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "main"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "main"])
         .current_dir(&repo)
         .output()
@@ -432,12 +440,12 @@ fn worktree_uses_configured_project_base_ref() {
     );
     let worktree_path = result.unwrap();
 
-    let head = std::process::Command::new("git")
+    let head = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(&worktree_path)
         .output()
         .unwrap();
-    let origin_main = std::process::Command::new("git")
+    let origin_main = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "origin/main"])
         .current_dir(&repo)
         .output()
@@ -468,7 +476,7 @@ fn a_repo_holding_branches(label: &str, branches: &[&str]) -> PathBuf {
         vec!["config", "user.name", "Test"],
         vec!["commit", "--allow-empty", "-m", "initial"],
     ] {
-        let out = std::process::Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(&args)
             .current_dir(&repo)
             .output()
@@ -476,7 +484,7 @@ fn a_repo_holding_branches(label: &str, branches: &[&str]) -> PathBuf {
         assert!(out.status.success(), "git {} failed", args.join(" "));
     }
     for branch in branches {
-        let out = std::process::Command::new("git")
+        let out = tddy_workspace_bins::git_stub::command()
             .args(["branch", branch])
             .current_dir(&repo)
             .output()
@@ -487,7 +495,7 @@ fn a_repo_holding_branches(label: &str, branches: &[&str]) -> PathBuf {
 }
 
 fn local_branches(repo: &std::path::Path) -> Vec<String> {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
         .current_dir(repo)
         .output()

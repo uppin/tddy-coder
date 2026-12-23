@@ -160,7 +160,7 @@ fn the_daemons_own_identity() -> DropContext {
 /// A git checkout to run a conversation's CLI in, as a clone-placed conversation's worktree is.
 fn a_git_worktree() -> tempfile::TempDir {
     let worktree = tempfile::tempdir().expect("worktree");
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(worktree.path())
         .args(["init", "-q", "-b", "main"])

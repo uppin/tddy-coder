@@ -15,6 +15,7 @@ pub mod fakes;
 pub mod fs;
 #[cfg(unix)]
 pub mod gh_cli;
+pub mod git_stub;
 pub mod process_env;
 #[cfg(unix)]
 pub mod remote_target;

@@ -1,7 +1,6 @@
 //! ConnectionService worktree RPCs (`ListWorktreesForProject`, `RemoveWorktree`).
 
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -46,7 +45,7 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
 }
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -55,7 +54,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &std::path::Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -437,6 +436,8 @@ async fn restore_session_worktree_rejects_invalid_session() {
 /// base), landing a registered worktree in `git worktree list`.
 #[tokio::test]
 async fn restore_session_worktree_recreates_worktree_from_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project repo with an `origin` remote, and a session whose changeset records its
     // branch, worktree name, and integration base, but whose worktree does not yet exist.
     require_git();
@@ -512,7 +513,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
         resp.worktree_path
     );
 
-    let listed = Command::new("git")
+    let listed = tddy_workspace_bins::git_stub::command()
         .current_dir(&main_repo_path)
         .args(["worktree", "list"])
         .output()

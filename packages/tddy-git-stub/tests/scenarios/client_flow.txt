@@ -1,0 +1,21 @@
+# The calls the workspace's own tests make: tddy-git branch/worktree resolution and the agent
+# backend's session pointer and `.git/info/exclude` handling.
+init
+config user.email ada@example.com
+config user.name Ada
+> README.md trunk
+add README.md
+commit -m trunk
+branch -M main
+rev-parse main
+branch feature/oauth main
+worktree add --detach ../wt-detached main
+worktree add ../wt-oauth feature/oauth
+worktree add -b feature/new ../wt-new main
+worktree list --porcelain
+-C ../wt-oauth rev-parse HEAD
+-C ../wt-oauth rev-parse --path-format=absolute --git-common-dir
+-C ../wt-oauth rev-parse --abbrev-ref HEAD
+switch --ignore-other-worktrees feature/oauth
+rev-parse --git-path info/exclude
+rev-parse --path-format=absolute --git-path info/exclude

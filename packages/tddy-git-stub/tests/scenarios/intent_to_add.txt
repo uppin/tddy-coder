@@ -1,0 +1,23 @@
+# `add -N` (intent to add) and `ls-files --error-unmatch`, as the restructuring engine uses them.
+init -q -b main
+> a.rs one
+> sub/b.rs one
+add -A
+commit -q -m first
+> new.rs fresh
+> sub/also.rs fresh
+add -N new.rs
+status --porcelain
+ls-files
+ls-files -o --exclude-standard
+--literal-pathspecs ls-files --error-unmatch -- a.rs new.rs
+--literal-pathspecs ls-files --error-unmatch -- a.rs sub/also.rs
+ls-files --error-unmatch -- nothing.rs
+add -N sub
+status --porcelain
+commit -q -m second
+status --porcelain
+add -A
+commit -q -m third
+status --porcelain
+log --oneline

@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-session-sync",
     deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
         "//packages/tddy-service",
@@ -11,5 +12,6 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
     ],
 )

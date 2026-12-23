@@ -146,7 +146,7 @@ fn a_workspace(codex: CodexRun) -> AWorkspace {
     for sub in ["tools", "session", "repo", "bin", "record"] {
         std::fs::create_dir(dir.path().join(sub)).expect("workspace dir");
     }
-    let git = std::process::Command::new("git")
+    let git = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(dir.path().join("repo"))
         .status()

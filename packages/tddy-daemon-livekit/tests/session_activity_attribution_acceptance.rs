@@ -10,7 +10,6 @@
 //! assertion about a patch is on the *effect* of applying it, never on its text.
 
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
@@ -99,7 +98,7 @@ fn a_store() -> SessionDeltaStore {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -198,6 +197,8 @@ fn call_ids(records: &[AgentActivityRecord]) -> Vec<&str> {
 
 #[test]
 fn a_new_call_is_attributed_to_the_tick_that_covers_it_and_resolves_to_its_patch() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a poll window in which the agent wrote a file, and a log holding that call
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -239,6 +240,8 @@ fn a_new_call_is_attributed_to_the_tick_that_covers_it_and_resolves_to_its_patch
 
 #[test]
 fn two_calls_in_one_tick_share_its_seq_and_each_resolve_to_their_own_patch() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given one poll window in which two calls each wrote their own file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());

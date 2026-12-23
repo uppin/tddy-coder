@@ -1,0 +1,239 @@
+$ git init -q -b main
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m second
+[exit 0]
+$ git add new.txt
+[exit 0]
+$ git status --porcelain
+ M a.txt
+ M b.txt
+A  new.txt
+[exit 0]
+$ git reset -q
+[exit 0]
+$ git status --porcelain
+ M a.txt
+ M b.txt
+?? new.txt
+[exit 0]
+$ git reset
+Unstaged changes after reset:
+M	a.txt
+M	b.txt
+[exit 0]
+$ git status --porcelain
+ M a.txt
+ M b.txt
+?? new.txt
+[exit 0]
+$ git add -A
+[exit 0]
+$ git reset -- new.txt
+[exit 0]
+$ git status --porcelain
+M  a.txt
+M  b.txt
+?? new.txt
+[exit 0]
+$ git reset HEAD new.txt
+[exit 0]
+$ git reset HEAD -- a.txt
+Unstaged changes after reset:
+M	a.txt
+[exit 0]
+$ git status --porcelain
+ M a.txt
+M  b.txt
+?? new.txt
+[exit 0]
+$ git reset --soft HEAD~1
+[exit 0]
+$ git status --porcelain
+MM a.txt
+M  b.txt
+?? new.txt
+[exit 0]
+$ git log --format=%s
+first
+[exit 0]
+$ git reset --mixed HEAD
+Unstaged changes after reset:
+M	a.txt
+M	b.txt
+[exit 0]
+$ git status --porcelain
+ M a.txt
+ M b.txt
+?? new.txt
+[exit 0]
+$ git reset --hard
+HEAD is now at 3ab71c7 first
+[exit 0]
+$ git status --porcelain
+?? new.txt
+[exit 0]
+$ git reset --hard HEAD~1
+[exit 128]
+$ git log --format=%s
+first
+[exit 0]
+$ git status --porcelain
+?? new.txt
+[exit 0]
+$ git cat-file -p HEAD:a.txt
+one
+[exit 0]
+$ git reset --hard nosuch
+[exit 128]
+$ git reset --soft -- a.txt
+[exit 128]
+$ git reset nosuch
+[exit 128]
+$ git clean
+[exit 128]
+$ git clean -n
+Would remove .gitignore
+Would remove junk.txt
+Would remove new.txt
+Would remove sub/junk2.txt
+[exit 0]
+$ git clean -nd
+Would remove .gitignore
+Would remove junk.txt
+Would remove new.txt
+Would remove sub/junk2.txt
+Would remove untracked/
+[exit 0]
+$ git clean -fn
+Would remove .gitignore
+Would remove junk.txt
+Would remove new.txt
+Would remove sub/junk2.txt
+[exit 0]
+$ git clean -f
+Removing .gitignore
+Removing junk.txt
+Removing new.txt
+Removing sub/junk2.txt
+[exit 0]
+$ git status --porcelain
+?? keep.tmp
+?? untracked/
+[exit 0]
+$ git clean -fd
+Removing keep.tmp
+Removing untracked/
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git clean -fdx
+Removing again.txt
+Removing keep.tmp
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git clean -fq
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m cleanup
+[exit 0]
+$ git mv a.txt moved.txt
+[exit 0]
+$ git status --porcelain
+R  a.txt -> moved.txt
+[exit 0]
+$ git mv moved.txt a.txt
+[exit 0]
+$ git mv sub renamed-sub
+[exit 0]
+$ git status --porcelain
+R  sub/c.txt -> renamed-sub/c.txt
+[exit 0]
+$ git mv nosuch x
+[exit 128]
+$ git mv a.txt b.txt
+[exit 128]
+$ git mv -f a.txt b.txt
+[exit 0]
+$ git status --porcelain
+D  a.txt
+M  b.txt
+R  sub/c.txt -> renamed-sub/c.txt
+[exit 0]
+$ git mv b.txt renamed-sub
+[exit 0]
+$ git status --porcelain
+D  b.txt
+R  a.txt -> renamed-sub/b.txt
+R  sub/c.txt -> renamed-sub/c.txt
+[exit 0]
+$ git mv renamed-sub/c.txt renamed-sub/d.txt
+[exit 0]
+$ git mv -v renamed-sub/d.txt c.txt
+Renaming renamed-sub/d.txt to c.txt
+[exit 0]
+$ git rm c.txt
+[exit 1]
+$ git status --porcelain
+D  b.txt
+R  sub/c.txt -> c.txt
+R  a.txt -> renamed-sub/b.txt
+[exit 0]
+$ git add c.txt
+[exit 0]
+$ git rm c.txt
+[exit 1]
+$ git rm --cached c.txt
+[exit 1]
+$ git status --porcelain
+D  b.txt
+AM c.txt
+R  a.txt -> renamed-sub/b.txt
+D  sub/c.txt
+[exit 0]
+$ git rm -f c.txt
+rm 'c.txt'
+[exit 0]
+$ git rm -q nosuch
+[exit 128]
+$ git rm --ignore-unmatch nosuch
+[exit 0]
+$ git rm renamed-sub
+[exit 128]
+$ git rm -r renamed-sub
+[exit 1]
+$ git rm -rq renamed-sub
+[exit 1]
+$ git status --porcelain
+D  b.txt
+R  a.txt -> renamed-sub/b.txt
+D  sub/c.txt
+[exit 0]
+$ git reset -q --hard
+[exit 0]
+$ git rm --cached b.txt
+rm 'b.txt'
+[exit 0]
+$ git status --porcelain
+D  b.txt
+?? b.txt
+[exit 0]
+$ git ls-files
+a.txt
+sub/c.txt
+[exit 0]
+$ git rm -f b.txt
+[exit 128]
+$ git rm b.txt
+[exit 128]
+$ git status --porcelain
+D  b.txt
+?? b.txt
+[exit 0]

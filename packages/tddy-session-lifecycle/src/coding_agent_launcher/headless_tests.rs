@@ -423,6 +423,8 @@ fn git_ignores(worktree: &Path, path: &str) -> bool {
 
 #[tokio::test]
 async fn a_headless_cursors_mcp_config_is_kept_out_of_git_before_its_turns_write_it() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let data_dir = tempfile::tempdir().expect("data dir");
     let worktree = a_git_worktree();

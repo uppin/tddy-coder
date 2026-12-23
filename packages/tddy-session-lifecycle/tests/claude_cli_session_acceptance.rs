@@ -178,7 +178,7 @@ fn minimal_service_with_manager(
 /// `git fetch origin` / `setup_worktree_for_session_with_optional_chain_base` succeed.
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -231,6 +231,8 @@ fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
 /// a real linked git worktree of the project repo (visible in `git worktree list`).
 #[tokio::test]
 async fn claude_cli_session_metadata_fields_persisted() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -299,7 +301,7 @@ async fn claude_cli_session_metadata_fields_persisted() {
     );
 
     // Assert it is a real git worktree (appears in `git worktree list` for the project repo).
-    let wt_list = std::process::Command::new("git")
+    let wt_list = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list"])
         .current_dir(repo_dir.path())
         .output()
@@ -321,6 +323,8 @@ async fn claude_cli_session_metadata_fields_persisted() {
 /// `livekit_server_identity` — no LiveKit room is created for these sessions.
 #[tokio::test]
 async fn claude_cli_session_livekit_fields_empty() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -1083,6 +1087,8 @@ async fn claude_cli_session_empty_prompt_adds_no_positional_arg() {
 /// session (proving it is attachable via terminal-stream RPCs).
 #[tokio::test]
 async fn start_session_claude_cli_threads_initial_prompt_from_request() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

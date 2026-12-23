@@ -1,0 +1,171 @@
+$ git init -q -b main
+[exit 0]
+$ git branch
+[exit 0]
+$ git branch --show-current
+main
+[exit 0]
+$ git branch --list
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git branch
+* main
+[exit 0]
+$ git branch feature
+[exit 0]
+$ git branch feature/nested
+[exit 128]
+$ git branch from-start HEAD
+[exit 0]
+$ git branch --show-current
+main
+[exit 0]
+$ git branch --list
+  feature
+  from-start
+* main
+[exit 0]
+$ git branch -v
+  feature    6f3090e first
+  from-start 6f3090e first
+* main       6f3090e first
+[exit 0]
+$ git branch --list feat*
+  feature
+[exit 0]
+$ git branch --list nomatch*
+[exit 0]
+$ git branch --format=%(refname:short)
+feature
+from-start
+main
+[exit 0]
+$ git branch --format=%(refname)
+refs/heads/feature
+refs/heads/from-start
+refs/heads/main
+[exit 0]
+$ git branch --format=%(refname:short)@SP@%(objectname:short)@SP@%(HEAD)
+feature 6f3090e  
+from-start 6f3090e  
+main 6f3090e *
+[exit 0]
+$ git branch -r
+[exit 0]
+$ git branch -a
+  feature
+  from-start
+* main
+[exit 0]
+$ git branch feature
+[exit 128]
+$ git branch feature/nested/deeper
+[exit 128]
+$ git branch bad@SP@name
+[exit 128]
+$ git branch -f feature HEAD
+[exit 0]
+$ git branch nostart nosuch
+[exit 128]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m second
+[exit 0]
+$ git branch newest
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m third
+[exit 0]
+$ git branch --sort=-committerdate --format=%(refname:short)
+main
+newest
+feature
+from-start
+[exit 0]
+$ git branch --sort=committerdate --format=%(refname:short)
+feature
+from-start
+newest
+main
+[exit 0]
+$ git branch --sort=refname --format=%(refname:short)
+feature
+from-start
+main
+newest
+[exit 0]
+$ git branch --sort=-refname --format=%(refname:short)
+newest
+main
+from-start
+feature
+[exit 0]
+$ git branch -m feature renamed
+[exit 0]
+$ git branch --list
+  from-start
+* main
+  newest
+  renamed
+[exit 0]
+$ git branch -m nosuch other
+[exit 128]
+$ git branch -m renamed from-start
+[exit 128]
+$ git branch -M renamed from-start
+[exit 0]
+$ git branch --list
+  from-start
+* main
+  newest
+[exit 0]
+$ git branch -m main trunk
+[exit 0]
+$ git branch --show-current
+trunk
+[exit 0]
+$ git symbolic-ref HEAD
+refs/heads/trunk
+[exit 0]
+$ git branch -m trunk
+[exit 0]
+$ git branch -m trunk main
+[exit 0]
+$ git branch -d newest
+Deleted branch newest (was 0b92072).
+[exit 0]
+$ git branch -d nosuch
+[exit 1]
+$ git branch -D newest
+[exit 1]
+$ git branch --list
+  from-start
+* main
+[exit 0]
+$ git branch -d renamed from-start
+Deleted branch from-start (was 6f3090e).
+[exit 1]
+$ git branch -d main
+[exit 1]
+$ git branch -D main
+[exit 1]
+$ git checkout -q --detach
+[exit 0]
+$ git branch --show-current
+[exit 0]
+$ git branch --list
+* (HEAD detached at 4903e78)
+  main
+[exit 0]
+$ git branch -v
+* (HEAD detached at 4903e78) 4903e78 third
+  main                       4903e78 third
+[exit 0]
+$ git branch --format=%(refname:short)
+(HEAD detached at 4903e78)
+main
+[exit 0]

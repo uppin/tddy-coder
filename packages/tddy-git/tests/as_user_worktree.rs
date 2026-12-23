@@ -54,7 +54,7 @@ impl RemoteShell for LocalPosixShell {
 }
 
 fn run_git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()
@@ -112,6 +112,8 @@ impl Drop for TempDirGuard {
 #[tokio::test]
 async fn as_user_worktree_lifecycle_checks_repo_cuts_worktree_and_reads_head_through_remote_shell()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a real git repo with an `origin/master` remote, accessed only through `RemoteShell`
     let scratch = TempDirGuard::new("as-user-wt");
     init_repo_with_origin(scratch.path());

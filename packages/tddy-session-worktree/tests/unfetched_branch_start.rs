@@ -11,7 +11,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
@@ -32,7 +31,7 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -88,7 +87,7 @@ fn a_host_that_never_fetched(base: &Path, branch: &str) -> PathBuf {
     git(&other, &["push", "-u", "origin", branch]);
 
     let remote_tracking = format!("refs/remotes/origin/{branch}");
-    let probe = Command::new("git")
+    let probe = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--verify", "--quiet", &remote_tracking])
         .current_dir(&repo)
         .output()
@@ -138,7 +137,7 @@ fn a_host_that_authored_the_branch_but_lost_the_remote(base: &Path, branch: &str
     fs::remove_dir_all(&origin).unwrap();
 
     let local = format!("refs/heads/{branch}");
-    let probe = Command::new("git")
+    let probe = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--verify", "--quiet", &local])
         .current_dir(&repo)
         .output()
@@ -172,7 +171,7 @@ fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
 
 /// The branch checked out in `worktree`, or `None` when HEAD is detached.
 fn checked_out_branch(worktree: &Path) -> Option<String> {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
         .current_dir(worktree)
         .output()
@@ -187,6 +186,8 @@ const UNFETCHED_BRANCH: &str = "fix/expired-sign-in-badge";
 
 #[test]
 fn starting_on_a_branch_the_host_never_fetched_checks_it_out() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("checks-out");
     let repo = a_host_that_never_fetched(&base, UNFETCHED_BRANCH);
@@ -207,6 +208,8 @@ fn starting_on_a_branch_the_host_never_fetched_checks_it_out() {
 
 #[test]
 fn starting_on_an_unfetched_branch_by_its_remote_tracking_name_checks_it_out() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the picker form `origin/<branch>`
     let base = scratch("prefixed");
     let repo = a_host_that_never_fetched(&base, UNFETCHED_BRANCH);
@@ -225,6 +228,8 @@ fn starting_on_an_unfetched_branch_by_its_remote_tracking_name_checks_it_out() {
 
 #[test]
 fn starting_on_an_unfetched_branch_records_that_branch_on_the_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the work item's branch is read from `Changeset.branch`
     let base = scratch("records");
     let repo = a_host_that_never_fetched(&base, UNFETCHED_BRANCH);
@@ -241,6 +246,8 @@ fn starting_on_an_unfetched_branch_records_that_branch_on_the_changeset() {
 
 #[test]
 fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a stack child starting on a chain base: only that base is fetched today
     // (with no chain base, the default-base resolution runs a whole `git fetch <remote>`)
     let base = scratch("chain-path");
@@ -265,6 +272,8 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
 
 #[test]
 fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the host authored and pushed the branch, but the remote is unreachable now
     let base = scratch("offline");
     let repo = a_host_that_authored_the_branch_but_lost_the_remote(&base, UNFETCHED_BRANCH);
@@ -285,6 +294,8 @@ fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
 
 #[test]
 fn starting_on_a_branch_that_exists_nowhere_names_the_failed_fetch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the remote is reachable but carries only master
     let base = scratch("nowhere");
     let repo = a_host_that_never_fetched(&base, UNFETCHED_BRANCH);

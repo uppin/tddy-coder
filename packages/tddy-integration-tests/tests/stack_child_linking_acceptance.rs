@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_core::changeset::{
     link_work_item_to_session, read_changeset, write_changeset, Changeset, ChangesetState,
@@ -25,7 +24,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()

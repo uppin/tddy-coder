@@ -183,7 +183,7 @@ fn a_session_host(
 fn a_registered_project(sessions_base: &Path) -> tempfile::TempDir {
     let repo_dir = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo_dir.path())
             .env("GIT_AUTHOR_NAME", "Test")
@@ -342,6 +342,8 @@ impl TmuxAgentDaemon {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_daemon_shutdown_leaves_a_tmux_run_agent_running() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, agent_pid) = daemon.is_running_in_tmux().await;
@@ -360,6 +362,8 @@ async fn a_daemon_shutdown_leaves_a_tmux_run_agent_running() {
 #[serial_test::serial]
 async fn a_fresh_daemon_reattaches_the_main_terminal_on_first_stream_without_restarting_the_agent()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session that outlived its daemon
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, agent_pid) = daemon.is_running_in_tmux().await;
@@ -409,6 +413,8 @@ async fn a_fresh_daemon_reattaches_the_main_terminal_on_first_stream_without_res
 #[tokio::test]
 #[serial_test::serial]
 async fn a_fresh_daemon_serves_the_reattached_agents_tool_socket_again() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session that outlived its daemon, whose agent reports over its user's
     // agent-tool socket — which nothing serves once that daemon is gone
     let daemon = a_daemon_with_a_private_tmux().await;
@@ -456,6 +462,8 @@ async fn a_fresh_daemon_serves_the_reattached_agents_tool_socket_again() {
 #[tokio::test]
 #[serial_test::serial]
 async fn resume_of_a_live_tmux_run_session_reattaches_instead_of_relaunching() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session that outlived its daemon
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, agent_pid) = daemon.is_running_in_tmux().await;
@@ -493,6 +501,8 @@ async fn resume_of_a_live_tmux_run_session_reattaches_instead_of_relaunching() {
 #[tokio::test]
 #[serial_test::serial]
 async fn resume_of_a_tmux_run_session_whose_tmux_session_is_gone_starts_fresh() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session whose daemon is gone and whose tmux session was killed meanwhile
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -532,6 +542,8 @@ async fn resume_of_a_tmux_run_session_whose_tmux_session_is_gone_starts_fresh() 
 #[tokio::test]
 #[serial_test::serial]
 async fn a_client_exit_while_tmux_lives_keeps_the_sessions_toolcall_socket() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session, and the socket its agent was told to use
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -556,6 +568,8 @@ async fn a_client_exit_while_tmux_lives_keeps_the_sessions_toolcall_socket() {
 #[tokio::test]
 #[serial_test::serial]
 async fn resuming_a_live_session_on_the_same_daemon_keeps_its_toolcall_socket_answering() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session whose client then exits (a detach)
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -595,6 +609,8 @@ async fn resuming_a_live_session_on_the_same_daemon_keeps_its_toolcall_socket_an
 #[tokio::test]
 #[serial_test::serial]
 async fn a_detached_agents_end_runs_the_cleanup_when_its_watcher_notices() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session whose client has exited, watched every 50 ms
     let daemon = a_daemon_over(
         CliSessionManager::new().with_detach_watch_interval(std::time::Duration::from_millis(50)),
@@ -631,6 +647,8 @@ async fn a_detached_agents_end_runs_the_cleanup_when_its_watcher_notices() {
 #[tokio::test]
 #[serial_test::serial]
 async fn an_agent_exit_runs_the_main_exit_cleanup_and_records_history() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -714,6 +732,8 @@ async fn has_a_main_terminal(host: &DaemonSessionHost, session_id: &str) -> bool
 #[tokio::test]
 #[serial_test::serial]
 async fn a_daemon_restart_reattaches_a_tmux_claude_cli_session_from_the_installed_coding_agents() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run claude-cli session that outlived its daemon, and a restarted daemon given its
     // coding agents while `<tddyhome>/tools` holds a file that no longer loads
     let daemon = a_daemon_with_a_private_tmux().await;
@@ -746,6 +766,8 @@ async fn a_daemon_restart_reattaches_a_tmux_claude_cli_session_from_the_installe
 #[tokio::test]
 #[serial_test::serial]
 async fn a_recorded_session_without_a_session_type_is_not_reattached() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session that outlived its daemon, whose record no longer names its session
     // type
     let daemon = a_daemon_with_a_private_tmux().await;
@@ -794,6 +816,8 @@ async fn is_listed_active_on(host: &DaemonSessionHost, session_id: &str) -> bool
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tmux_run_agent_that_outlived_its_daemon_lists_inactive_until_its_main_is_reattached() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session whose agent outlived its daemon — its recorded pane pid still alive
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, agent_pid) = daemon.is_running_in_tmux().await;
@@ -822,6 +846,8 @@ async fn a_tmux_run_agent_that_outlived_its_daemon_lists_inactive_until_its_main
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_watches_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session whose client detaches while its agent keeps running
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -855,6 +881,8 @@ async fn a_tmux_run_agent_whose_client_detached_lists_active_while_the_daemon_wa
 #[tokio::test]
 #[serial_test::serial]
 async fn the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_ended() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session that outlived its daemon, whose agent's end was recorded
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -940,6 +968,8 @@ fn result_session_of(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_result() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     use tddy_service::proto::session::start_phase::{Boundary, Step};
     // Given a tmux-run session that outlived its daemon
     let daemon = a_daemon_with_a_private_tmux().await;
@@ -979,6 +1009,8 @@ async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_
 #[serial_test::serial]
 async fn a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and_agent_then_the_result(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     use tddy_service::proto::session::start_phase::{Boundary, Step};
     // Given a tmux-run session whose daemon and tmux session are both gone
     let daemon = a_daemon_with_a_private_tmux().await;
@@ -1020,6 +1052,8 @@ async fn a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and
 #[tokio::test]
 #[serial_test::serial]
 async fn a_reattach_only_resume_of_a_session_whose_tmux_is_gone_fails_and_launches_no_agent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a tmux-run session whose daemon and tmux session are both gone
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;

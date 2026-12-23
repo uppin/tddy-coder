@@ -37,6 +37,8 @@ const AN_UNREACHABLE_DEPLOYMENT: &str = "http://127.0.0.1:9";
 
 #[tokio::test]
 async fn a_served_daemons_start_options_list_the_callers_coder_account_as_a_derived_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a served daemon whose stub user's vault holds a Coder account
     let daemon = a_stub_daemon().await;
     daemon.the_vault_of_the_stub_user_holding_a_coder_account();
@@ -66,6 +68,8 @@ async fn a_served_daemons_start_options_list_the_callers_coder_account_as_a_deri
 
 #[tokio::test]
 async fn a_served_daemons_start_naming_that_host_is_refused_with_its_reason() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the same daemon, and the account host its options list
     let daemon = a_stub_daemon().await;
     daemon.the_vault_of_the_stub_user_holding_a_coder_account();
@@ -165,7 +169,7 @@ async fn a_stub_daemon() -> AStubDaemon {
 fn a_repo_with_origin() -> TempDir {
     let repo = tempfile::tempdir().expect("a temporary repository");
     let git = |args: &[&str]| {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo.path())
             .env("GIT_AUTHOR_NAME", "Test")

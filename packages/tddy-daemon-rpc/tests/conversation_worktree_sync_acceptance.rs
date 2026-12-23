@@ -4,7 +4,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -153,6 +152,8 @@ fn a_conversation_worktree_request(
 
 #[tokio::test]
 async fn sync_merges_the_session_worktrees_edit_into_the_conversation() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
     daemon
@@ -183,6 +184,8 @@ async fn sync_merges_the_session_worktrees_edit_into_the_conversation() {
 
 #[tokio::test]
 async fn sync_with_an_unchanged_session_worktree_merges_nothing() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the conversation has a worktree, and the session worktree has not changed since
     let daemon = a_daemon_with_a_git_session();
     let tip = daemon
@@ -225,6 +228,8 @@ async fn sync_on_a_conversation_without_a_worktree_merges_nothing() {
 
 #[tokio::test]
 async fn sync_names_the_conflicting_paths_and_merges_nothing() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the subagent and the caller both rewrote README.md
     let daemon = a_daemon_with_a_git_session();
     let tip = daemon
@@ -249,6 +254,8 @@ async fn sync_names_the_conflicting_paths_and_merges_nothing() {
 
 #[tokio::test]
 async fn a_diff_to_the_tip_right_after_a_sync_includes_the_callers_changes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the tip is the sync's merge: no subagent commit follows it
     let daemon = a_daemon_with_a_git_session();
     daemon
@@ -284,7 +291,7 @@ fn short_head(root: &Path) -> String {
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

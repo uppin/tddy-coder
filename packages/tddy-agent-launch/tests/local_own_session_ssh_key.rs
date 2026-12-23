@@ -52,6 +52,8 @@ impl TabTargetShell for LocalOnlyTargetShells {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_local_sessions_own_ssh_key_settles_on_the_daemon_host_and_returns_the_agent_socket() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a local CLI session recording its owner and no target, a passphrase-protected key not
     // yet in the OS user's agent, and an owner who answers the prompt
     let sshd = an_sshd()

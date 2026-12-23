@@ -297,7 +297,7 @@ fn a_session_host(
 fn a_registered_project(sessions_base: &Path) -> tempfile::TempDir {
     let repo_dir = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo_dir.path())
             .env("GIT_AUTHOR_NAME", "Test")
@@ -476,6 +476,8 @@ fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
 #[tokio::test]
 #[serial_test::serial]
 async fn an_unsandboxed_claude_cli_start_runs_the_spec_binary_with_the_argv_its_template_renders() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — no pinned binary: the spec's binary, found on the fixture PATH, is used
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -574,6 +576,8 @@ async fn a_claude_cli_resume_renders_resume_and_the_session_id_from_the_same_tem
 #[serial_test::serial]
 async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_todays_for_the_same_session(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -640,6 +644,8 @@ async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_to
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tddyhome_override_of_claude_yaml_adds_an_argv_token_that_reaches_the_process() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -673,6 +679,8 @@ async fn a_tddyhome_override_of_claude_yaml_adds_an_argv_token_that_reaches_the_
 #[tokio::test]
 #[serial_test::serial]
 async fn the_daemon_yaml_claude_binary_path_still_overrides_the_spec_binary() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a second stub agent, named only by `TDDY_CLAUDE_BINARY`; the fixture PATH still has `claude`
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -706,6 +714,8 @@ async fn the_daemon_yaml_claude_binary_path_still_overrides_the_spec_binary() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_claude_cli_start_at_high_effort_launches_with_that_level() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given (`#orchestrators` 3/11)
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());

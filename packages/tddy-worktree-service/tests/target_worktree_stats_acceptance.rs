@@ -101,6 +101,8 @@ fn sized(row: &WorktreeRow) -> bool {
 
 #[tokio::test]
 async fn the_stream_holds_a_target_sessions_worktree_with_its_branch_diff_and_size() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose agent changed a file in its worktree there
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.agent_changed_a_file();
@@ -124,6 +126,8 @@ async fn the_stream_holds_a_target_sessions_worktree_with_its_branch_diff_and_si
 
 #[tokio::test]
 async fn the_local_snapshot_is_sent_before_the_target_answers() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session on a target that takes seconds to answer each command
     let daemon = a_daemon_with_a_target_session(slowly(std::time::Duration::from_secs(5)));
 
@@ -147,6 +151,8 @@ async fn the_local_snapshot_is_sent_before_the_target_answers() {
 
 #[tokio::test]
 async fn an_unreachable_targets_row_is_stale_without_numbers() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose target cannot be reached now
     let daemon = a_daemon_with_a_target_session(|_| {
         Reach::Refused("the Coder vault of ada is locked".to_string())
@@ -165,6 +171,8 @@ async fn an_unreachable_targets_row_is_stale_without_numbers() {
 
 #[tokio::test]
 async fn calculating_a_target_worktrees_size_measures_it_on_the_target() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an open stream whose own measurement of the target worktree has arrived, after which
     // the agent changed a file there
     let daemon = a_daemon_with_a_target_session(reachable);
@@ -202,6 +210,8 @@ async fn calculating_a_target_worktrees_size_measures_it_on_the_target() {
 
 #[tokio::test]
 async fn a_target_worktrees_row_carries_the_free_space_of_the_filesystem_holding_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree lives on the target
     let daemon = a_daemon_with_a_target_session(reachable);
 
@@ -221,6 +231,8 @@ async fn a_target_worktrees_row_carries_the_free_space_of_the_filesystem_holding
 
 #[tokio::test]
 async fn an_unreachable_targets_row_reports_no_free_space() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose target cannot be reached now
     let daemon = a_daemon_with_a_target_session(|_| {
         Reach::Refused("the Coder vault of ada is locked".to_string())

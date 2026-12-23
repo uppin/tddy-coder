@@ -94,6 +94,7 @@ impl AWorker {
 
 #[test]
 fn a_fast_clone_completes_while_a_slow_clone_is_still_running() {
+    let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();
     // Given — a clone that takes ten seconds is in flight. The margins are wide on purpose: on a
     // loaded host each clone's `sh` and `id` spawns alone can take seconds, so the bound proves
     // "did not queue behind the slow clone", not "was fast".
@@ -126,6 +127,7 @@ fn a_fast_clone_completes_while_a_slow_clone_is_still_running() {
 
 #[test]
 fn concurrent_requests_each_receive_their_own_result() {
+    let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();
     // Given — eight clones at once, every other one failing with its own URL in the error
     let worker = Arc::new(a_worker());
     let requests: Vec<(String, std::thread::JoinHandle<anyhow::Result<()>>)> = (0..8)
@@ -164,6 +166,7 @@ fn concurrent_requests_each_receive_their_own_result() {
 
 #[test]
 fn a_clone_reports_its_child_pid_before_its_result() {
+    let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();
     // Given
     let worker = a_worker();
     let mut events = Vec::new();
@@ -221,6 +224,7 @@ fn every_pending_request_fails_naming_the_worker_when_it_exits() {
 
 #[test]
 fn the_worker_relays_clone_progress_before_the_clone_result() {
+    let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();
     // Given — a git that reports receiving objects before it finishes
     let worker = a_worker();
     std::fs::write(

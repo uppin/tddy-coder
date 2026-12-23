@@ -16,7 +16,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
@@ -34,7 +33,7 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -101,7 +100,7 @@ fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
 
 /// The branch checked out in `worktree`, or `None` when HEAD is detached.
 fn checked_out_branch(worktree: &Path) -> Option<String> {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["symbolic-ref", "--quiet", "--short", "HEAD"])
         .current_dir(worktree)
         .output()
@@ -116,6 +115,8 @@ const OWNED_BRANCH: &str = "feature/attach-docs/attach-store";
 
 #[test]
 fn resuming_a_remote_tracking_branch_checks_out_its_local_branch_rather_than_detaching_head() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the node's branch exists only on origin; the session is asked to resume it by the
     // remote-tracking name the branch picker offers
     let base = scratch("checks-out");
@@ -135,6 +136,8 @@ fn resuming_a_remote_tracking_branch_checks_out_its_local_branch_rather_than_det
 
 #[test]
 fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the same recovery, whose durability depends on `Changeset.branch`: `QueryBranch` scans
     // sessions by it and the orchestrator's stack node is linked by it
     let base = scratch("records");
@@ -153,6 +156,8 @@ fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset()
 
 #[test]
 fn resuming_an_unprefixed_branch_name_records_that_same_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a client that already sends the local branch name (the daemon's own vocabulary)
     let base = scratch("unprefixed");
     let repo = a_repo_whose_origin_owns(&base, OWNED_BRANCH);

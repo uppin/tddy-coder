@@ -142,6 +142,8 @@ fn point_values(answer: &Value) -> Vec<f64> {
 
 #[tokio::test]
 async fn an_orchestrator_lists_the_series_recorded_in_the_last_hour() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.has_recorded_for(30);
@@ -166,6 +168,8 @@ async fn an_orchestrator_lists_the_series_recorded_in_the_last_hour() {
 
 #[tokio::test]
 async fn an_orchestrator_queries_resident_memory_over_an_hour_in_five_minute_steps() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.has_recorded_for(60);
@@ -188,6 +192,8 @@ async fn an_orchestrator_queries_resident_memory_over_an_hour_in_five_minute_ste
 
 #[tokio::test]
 async fn rate_over_a_counter_series_returns_per_second_increases() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a counter rising by 600 a minute
     let world = a_world().await;
     world.has_recorded_for(30);
@@ -210,6 +216,8 @@ async fn rate_over_a_counter_series_returns_per_second_increases() {
 
 #[tokio::test]
 async fn an_unknown_series_is_refused_naming_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.has_recorded_for(5);
@@ -233,6 +241,8 @@ async fn an_unknown_series_is_refused_naming_it() {
 
 #[tokio::test]
 async fn rate_over_a_gauge_is_refused_naming_the_kind() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a gauge series (resident memory) and a counter alongside it
     let world = a_world().await;
     world.has_recorded_for(5);
@@ -256,6 +266,8 @@ async fn rate_over_a_gauge_is_refused_naming_the_kind() {
 
 #[tokio::test]
 async fn an_answer_over_a_thousand_points_is_capped_and_says_so() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given twenty hours of minute samples
     let world = a_world().await;
     world.has_recorded_for(20 * 60);
@@ -277,6 +289,8 @@ async fn an_answer_over_a_thousand_points_is_capped_and_says_so() {
 
 #[tokio::test]
 async fn an_ordinary_session_is_refused_the_metrics_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.has_recorded_for(5);

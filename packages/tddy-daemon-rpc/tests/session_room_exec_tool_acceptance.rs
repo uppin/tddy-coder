@@ -71,7 +71,7 @@ fn true_bin() -> String {
 
 /// Runs `git` in `dir` with a fixed identity, so a machine with no git config still commits.
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -93,7 +93,7 @@ fn git(dir: &Path, args: &[&str]) {
 /// whose git could not run reports `head_commit: ""`, so an unchecked helper would hand back `""`
 /// too and an assertion would compare one failure against another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()
@@ -375,6 +375,8 @@ fn commit_a_file(worktree: &Path, path: &str, contents: &str) -> String {
 #[tokio::test]
 #[serial]
 async fn a_participant_reads_a_worktree_file_through_execute_tool_in_the_session_room() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree holding a committed file, and an agent that joined only the session room
     let daemon = FacilitatingDaemon::with_hub().await;
     let started = daemon.a_session_with_an_open_room().await;

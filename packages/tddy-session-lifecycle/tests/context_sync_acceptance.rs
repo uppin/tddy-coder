@@ -1346,7 +1346,7 @@ fn nested_served_links_cannot_write_outside_the_context_dir() {
 fn a_co_located_read_answers_from_the_manifest_it_serves() {
     // Given
     let worktree = tempfile::tempdir().expect("tempdir");
-    let init = std::process::Command::new("git")
+    let init = tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(worktree.path())
         .output()

@@ -100,7 +100,7 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")
@@ -327,6 +327,8 @@ async fn staging_rpcs_addressed_to_a_peer_daemon_forward_and_operate_on_the_peer
 #[tokio::test]
 #[serial]
 async fn a_host_document_ref_naming_a_peer_daemon_is_forwarded_via_read_host_document() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two daemons; the peer holds a session with an artifacts/PRD.md
     let env = two_daemons().await;
     let service_a = &env.service_a;

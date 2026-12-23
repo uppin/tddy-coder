@@ -20,7 +20,7 @@ const SECOND_SOCKET: &str = "/run/tddy/second-session.sock";
 /// A git checkout two headless sessions both run their agents in.
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("checkout");
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(dir.path())
         .status()

@@ -6,7 +6,6 @@
 //! (`LocalShell`), so both readers are asked about one worktree and must agree.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
@@ -18,7 +17,7 @@ use tddy_worktree_service::worktree_loss::{
 use tddy_worktree_service::worktree_sync::{CommitLine, DirtyChange, DirtyFile};
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")
@@ -145,6 +144,8 @@ fn subjects(lines: &[CommitLine]) -> Vec<&str> {
 
 #[test]
 fn a_clean_published_worktree_loses_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
 
@@ -158,6 +159,8 @@ fn a_clean_published_worktree_loses_nothing() {
 
 #[test]
 fn a_modified_tracked_file_is_reported_as_modified() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.modifies(TRACKED);
@@ -174,6 +177,8 @@ fn a_modified_tracked_file_is_reported_as_modified() {
 
 #[test]
 fn a_staged_change_is_reported_as_staged() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.stages_a_change_to(TRACKED);
@@ -190,6 +195,8 @@ fn a_staged_change_is_reported_as_staged() {
 
 #[test]
 fn an_untracked_file_is_reported_as_untracked() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.adds_an_untracked("notes.md");
@@ -206,6 +213,8 @@ fn an_untracked_file_is_reported_as_untracked() {
 
 #[test]
 fn an_untracked_file_in_a_new_directory_is_reported_by_its_own_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     std::fs::create_dir_all(worktree.path.join("docs/drafts")).unwrap();
@@ -223,6 +232,8 @@ fn an_untracked_file_in_a_new_directory_is_reported_by_its_own_path() {
 
 #[test]
 fn a_deleted_tracked_file_is_reported_as_deleted() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.deletes(OTHER_TRACKED);
@@ -239,6 +250,8 @@ fn a_deleted_tracked_file_is_reported_as_deleted() {
 
 #[test]
 fn a_renamed_file_is_reported_once_by_its_new_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.renames(OTHER_TRACKED, "GUIDE.md");
@@ -255,6 +268,8 @@ fn a_renamed_file_is_reported_once_by_its_new_path() {
 
 #[test]
 fn an_ignored_file_is_not_reported() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree whose `.gitignore` ignores `*.log`
     let worktree = a_session_worktree();
     worktree.adds_an_untracked("build.log");
@@ -268,6 +283,8 @@ fn an_ignored_file_is_not_reported() {
 
 #[test]
 fn every_change_of_a_worktree_is_reported_with_its_kind() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree
@@ -297,6 +314,8 @@ fn every_change_of_a_worktree_is_reported_with_its_kind() {
 
 #[test]
 fn a_commit_no_remote_holds_is_reported_with_its_sha_and_subject() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     let sha = worktree.commits("feature.rs", "add the feature");
@@ -320,6 +339,8 @@ fn a_commit_no_remote_holds_is_reported_with_its_sha_and_subject() {
 
 #[test]
 fn commits_no_remote_holds_are_listed_newest_first() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.commits("one.rs", "first unpushed");
@@ -337,6 +358,8 @@ fn commits_no_remote_holds_are_listed_newest_first() {
 
 #[test]
 fn a_commit_pushed_to_a_remote_is_not_a_loss() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.commits("feature.rs", "add the feature");
@@ -351,6 +374,8 @@ fn a_commit_pushed_to_a_remote_is_not_a_loss() {
 
 #[test]
 fn a_branch_never_published_loses_only_the_commits_no_remote_holds() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a new branch cut from the published one, never pushed itself
     let worktree = a_session_worktree();
     worktree.switches_to_a_new_branch("feat/unpublished", "feat/work");
@@ -368,6 +393,8 @@ fn a_branch_never_published_loses_only_the_commits_no_remote_holds() {
 
 #[test]
 fn commits_the_recorded_base_holds_are_not_losses() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a base commit no remote holds, and a session branch cut from it with work of its own
     let worktree = a_session_worktree();
     let base = worktree.commits("base.rs", "local base work");
@@ -386,6 +413,8 @@ fn commits_the_recorded_base_holds_are_not_losses() {
 
 #[test]
 fn without_a_recorded_base_the_base_commits_no_remote_holds_are_losses_too() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the same branch, its base's commit pushed nowhere
     let worktree = a_session_worktree();
     let base = worktree.commits("base.rs", "local base work");
@@ -404,6 +433,8 @@ fn without_a_recorded_base_the_base_commits_no_remote_holds_are_losses_too() {
 
 #[test]
 fn more_commits_than_are_listed_are_all_counted() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     let made = LISTED_UNPUSHED_COMMITS + 3;
@@ -429,6 +460,8 @@ fn more_commits_than_are_listed_are_all_counted() {
 
 #[test]
 fn uncommitted_files_and_unpushed_commits_are_reported_together() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     worktree.commits("feature.rs", "add the feature");
@@ -531,6 +564,8 @@ fn an_entry_too_short_to_hold_a_path_is_an_error() {
 
 #[tokio::test]
 async fn a_worktree_read_through_a_shell_loses_what_the_local_reader_says() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree with a change of every kind and a commit no remote holds
     let worktree = a_session_worktree();
     worktree.commits("feature.rs", "add the feature");
@@ -552,6 +587,8 @@ async fn a_worktree_read_through_a_shell_loses_what_the_local_reader_says() {
 
 #[tokio::test]
 async fn a_worktree_read_through_a_shell_honours_the_recorded_base() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
     let base = worktree.commits("base.rs", "local base work");
@@ -573,6 +610,8 @@ async fn a_worktree_read_through_a_shell_honours_the_recorded_base() {
 
 #[tokio::test]
 async fn a_clean_worktree_read_through_a_shell_loses_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let worktree = a_session_worktree();
 

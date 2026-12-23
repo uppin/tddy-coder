@@ -7,7 +7,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_changeset::changeset::{WorkItem, WorkQueue};
 use tddy_changeset::session_lifecycle::unified_session_dir_path;
@@ -29,7 +28,7 @@ fn scratch(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -114,6 +113,8 @@ fn a_planned_child_node(node_id: &str, branch_suggestion: &str, parents: &[&str]
 /// `origin/<branch>`.
 #[test]
 fn resolve_chain_base_ref_returns_stack_node_base_for_pr_stack_orchestrator_parent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("orchestrator-base");
     let repo = base.join("repo");
@@ -167,6 +168,8 @@ fn resolve_chain_base_ref_returns_stack_node_base_for_pr_stack_orchestrator_pare
 /// error.
 #[test]
 fn resolve_chain_base_ref_returns_none_for_branchless_pr_stack_orchestrator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("branchless-orch");
     let repo = base.join("repo");
@@ -212,6 +215,8 @@ fn resolve_chain_base_ref_returns_none_for_branchless_pr_stack_orchestrator() {
 /// parent with no branch errors (ported from daemon).
 #[test]
 fn resolve_chain_base_ref_errors_for_branchless_code_session_parent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("branchless-code");
     let repo = base.join("repo");
@@ -258,6 +263,8 @@ fn resolve_chain_base_ref_errors_for_branchless_code_session_parent() {
 /// persisted field returns `Ok(None)` (default base).
 #[test]
 fn spawn_returns_none_when_no_stack_parent_and_no_persisted_field() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("spawn-none");
     let repo = base.join("repo");
@@ -288,6 +295,8 @@ fn spawn_returns_none_when_no_stack_parent_and_no_persisted_field() {
 /// persisted field wins (Telegram / workflow-recipe compatibility).
 #[test]
 fn spawn_returns_persisted_field_when_no_stack_parent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("spawn-persisted");
     let repo = base.join("repo");
@@ -319,6 +328,8 @@ fn spawn_returns_persisted_field_when_no_stack_parent() {
 /// wins (it's the freshest runtime request).
 #[test]
 fn spawn_work_queue_parent_takes_precedence_over_persisted_field() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("spawn-precedence");
     let repo = base.join("repo");
@@ -377,6 +388,8 @@ fn spawn_work_queue_parent_takes_precedence_over_persisted_field() {
 /// showing a healthy status chip.
 #[test]
 fn bases_a_child_on_the_node_named_by_id_when_the_operator_renamed_its_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a two-node stack, and a spawn of `child` under a branch name matching no node
     let base = scratch("node-id-renamed-branch");
     let repo = base.join("repo");
@@ -427,6 +440,8 @@ fn bases_a_child_on_the_node_named_by_id_when_the_operator_renamed_its_branch() 
 /// the id is a stricter key, never a different answer.
 #[test]
 fn bases_a_child_on_the_node_named_by_id_when_the_branch_still_matches_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("node-id-matching-branch");
     let repo = base.join("repo");
@@ -479,6 +494,8 @@ fn bases_a_child_on_the_node_named_by_id_when_the_branch_still_matches_it() {
 /// branch would base the child onto an ancestor nobody chose, which is the guess D34 removes.
 #[test]
 fn resolves_no_base_for_a_node_id_the_plan_does_not_hold() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("node-id-unknown");
     let repo = base.join("repo");

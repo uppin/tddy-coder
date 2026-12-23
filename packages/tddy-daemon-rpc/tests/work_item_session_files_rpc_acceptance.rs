@@ -130,6 +130,8 @@ fn stored_bytes(host: &Host, basename: &str) -> Option<Vec<u8>> {
 
 #[tokio::test]
 async fn the_owners_own_upload_is_attached() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a user uploaded a mock-up to the orchestrator's session
     let (host, address) = a_host_holding_a_queue_with_one_item();
     an_upload(&host, OWNER, "up-1", "mockup.png", b"PNG-bytes");
@@ -157,6 +159,8 @@ async fn the_owners_own_upload_is_attached() {
 
 #[tokio::test]
 async fn the_upload_stays_in_its_session_after_the_attach() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     an_upload(&host, OWNER, "up-1", "mockup.png", b"PNG-bytes");
@@ -179,6 +183,8 @@ async fn the_upload_stays_in_its_session_after_the_attach() {
 
 #[tokio::test]
 async fn another_session_of_the_project_lends_its_upload_and_its_artifact() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     a_session_in(&host, CHILD, THIS_PROJECT);
@@ -215,6 +221,8 @@ async fn another_session_of_the_project_lends_its_upload_and_its_artifact() {
 
 #[tokio::test]
 async fn a_session_of_another_project_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     a_session_in(&host, STRANGER, OTHER_PROJECT);
@@ -241,6 +249,8 @@ async fn a_session_of_another_project_is_refused() {
 
 #[tokio::test]
 async fn an_upload_path_that_is_not_upload_id_slash_file_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     an_upload(&host, OWNER, "up-1", "mockup.png", b"PNG-bytes");
@@ -266,6 +276,8 @@ async fn an_upload_path_that_is_not_upload_id_slash_file_is_refused() {
 
 #[tokio::test]
 async fn a_scope_other_than_upload_or_artifact_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 

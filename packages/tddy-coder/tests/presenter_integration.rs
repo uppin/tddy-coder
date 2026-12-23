@@ -928,6 +928,8 @@ fn session_dir_under_sessions_base_when_output_dir_is_dot() {
 /// for output_dir, not session_dir.parent(). AssertingRepoBackend fails if plan working_dir lacks .git.
 #[test]
 fn session_dir_under_sessions_refine_uses_repo_as_working_dir() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_base =
         std::env::temp_dir().join(format!("tddy-plan-refine-sessions-{}", std::process::id()));

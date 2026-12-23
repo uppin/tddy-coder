@@ -224,7 +224,7 @@ impl Drop for SshdFixture {
 
 /// The commit a checkout is at.
 pub fn git_head(repo: &Path) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(repo)
         .args(["rev-parse", "HEAD"])
@@ -240,29 +240,34 @@ pub fn git_head(repo: &Path) -> String {
 fn seed_a_bare_repository(root: &Path) -> PathBuf {
     let bare = root.join("served.git");
     let seed = root.join("seed");
-    run(Command::new("git")
+    run(tddy_workspace_bins::git_stub::command()
         .args(["init", "-q", "--bare"])
         .arg(&bare));
-    run(Command::new("git").args(["init", "-q"]).arg(&seed));
-    run(Command::new("git").arg("-C").arg(&seed).args([
-        "-c",
-        "user.email=t@t",
-        "-c",
-        "user.name=t",
-        "commit",
-        "-q",
-        "--allow-empty",
-        "-m",
-        "seed",
-    ]));
-    run(Command::new("git")
+    run(tddy_workspace_bins::git_stub::command()
+        .args(["init", "-q"])
+        .arg(&seed));
+    run(tddy_workspace_bins::git_stub::command()
+        .arg("-C")
+        .arg(&seed)
+        .args([
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "seed",
+        ]));
+    run(tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(&seed)
         .args(["push", "-q"])
         .arg(&bare)
         .arg("HEAD:refs/heads/main"));
     // A bare repo's HEAD names a branch; point it at the one just pushed.
-    run(Command::new("git")
+    run(tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(&bare)
         .args(["symbolic-ref", "HEAD", "refs/heads/main"]));

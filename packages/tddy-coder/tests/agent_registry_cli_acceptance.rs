@@ -139,7 +139,7 @@ fn a_tddyhome_with_acme() -> ATddyHome {
         std::fs::create_dir(dir.path().join(sub)).expect("tddyhome dir");
     }
     std::fs::write(dir.path().join("tools").join("acme.yaml"), ACME_YAML).expect("acme.yaml");
-    let git = std::process::Command::new("git")
+    let git = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(dir.path().join("repo"))
         .status()

@@ -88,7 +88,7 @@ fn a_data_dir_running_fake_ls_with(arguments: &[&str]) -> tempfile::TempDir {
 /// A git worktree holding `config/app.toml` and no Cargo package.
 fn an_extension_only_worktree() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()
@@ -146,7 +146,7 @@ fn committed(workspace: tempfile::TempDir) -> tempfile::TempDir {
             "baseline",
         ],
     ] {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(&args)
             .current_dir(workspace.path())
             .status()

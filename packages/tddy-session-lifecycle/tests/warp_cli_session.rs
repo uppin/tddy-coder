@@ -234,6 +234,8 @@ fn a_warp_start_request() -> StartSessionRequest {
 
 #[tokio::test]
 async fn starting_a_warp_session_launches_warp_with_no_arguments() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_warp_daemon(OnExit::PrintsNoToken);
 
@@ -246,6 +248,8 @@ async fn starting_a_warp_session_launches_warp_with_no_arguments() {
 
 #[tokio::test]
 async fn a_warp_session_records_its_type_and_worktree_and_no_model() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_warp_daemon(OnExit::PrintsNoToken);
 
@@ -263,6 +267,8 @@ async fn a_warp_session_records_its_type_and_worktree_and_no_model() {
 
 #[tokio::test]
 async fn a_warp_session_runs_in_its_own_worktree_on_a_warp_cli_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_warp_daemon(OnExit::PrintsNoToken);
 
@@ -286,6 +292,8 @@ async fn a_warp_session_runs_in_its_own_worktree_on_a_warp_cli_branch() {
 
 #[tokio::test]
 async fn a_warp_session_records_the_resume_token_warp_prints_on_exit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_warp_daemon(OnExit::PrintsANewTokenEachRun);
 
@@ -301,6 +309,8 @@ async fn a_warp_session_records_the_resume_token_warp_prints_on_exit() {
 /// deterministically in `tddy-cli-sessions/tests/exit_hook.rs`.
 #[tokio::test]
 async fn resuming_a_warp_session_after_it_exits_continues_the_conversation_it_printed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given: a stub that prints its banner and exits at once
     let daemon = a_warp_daemon(OnExit::PrintsANewTokenEachRun);
     let session_id = daemon.start(a_warp_start_request()).await.unwrap();
@@ -471,6 +481,8 @@ async fn a_warp_session_on_a_provider_account_is_refused() {
 
 #[tokio::test]
 async fn a_warp_session_is_listed_with_its_agent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_warp_daemon(OnExit::PrintsNoToken);
     let session_id = daemon.start(a_warp_start_request()).await.unwrap();
@@ -503,7 +515,7 @@ async fn a_warp_session_is_listed_with_its_agent() {
 // ---------------------------------------------------------------------------
 
 fn the_branch_checked_out_in(worktree: &Path) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(worktree)
         .output()

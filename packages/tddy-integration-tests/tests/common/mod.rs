@@ -121,7 +121,7 @@ pub fn temp_dir_with_git_repo(label: &str) -> (PathBuf, PathBuf) {
     std::fs::create_dir_all(&output_dir).expect("create repo dir");
 
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(&output_dir)
             .output()
@@ -539,7 +539,7 @@ pub fn a_spec_backend(
     for sub in ["tools", "bin", "session", "repo"] {
         std::fs::create_dir(root.join(sub)).expect("workspace dir");
     }
-    let git = std::process::Command::new("git")
+    let git = tddy_workspace_bins::git_stub::command()
         .args(["init", "-q"])
         .current_dir(root.join("repo"))
         .status()

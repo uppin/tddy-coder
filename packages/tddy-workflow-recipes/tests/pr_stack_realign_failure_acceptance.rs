@@ -17,7 +17,6 @@
 mod common;
 
 use std::path::Path;
-use std::process::Command;
 
 use common::{a_stack_github, an_open_node, assert_rejected, parents_of, stack_of, write_stack};
 use tddy_work_queue::item_ops::set_work_item_parents;
@@ -33,7 +32,7 @@ const DEFAULT_BRANCH: &str = "master";
 /// always conflicts, on every platform and every git version.
 fn a_repo_whose_branches_conflict(repo: &Path) {
     let git = |args: &[&str]| {
-        let status = Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo)
             .status()

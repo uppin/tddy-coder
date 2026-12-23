@@ -1,0 +1,151 @@
+$ git init -q -b main
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git checkout -b feature
+[exit 0]
+$ git branch --show-current
+feature
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m on-feature
+[exit 0]
+$ git checkout main
+[exit 0]
+$ git cat-file -p HEAD:a.txt
+one
+[exit 0]
+$ git checkout main
+[exit 0]
+$ git checkout feature
+[exit 0]
+$ git checkout -b feature
+[exit 128]
+$ git checkout -B feature main
+[exit 0]
+$ git branch --show-current
+feature
+[exit 0]
+$ git rev-parse feature
+921ce07b917ad018d65dd40a13924508dcf788a0
+[exit 0]
+$ git checkout -B other
+[exit 0]
+$ git checkout nosuch
+[exit 1]
+$ git switch nosuch
+[exit 128]
+$ git switch feature
+[exit 0]
+$ git checkout main
+M	b.txt
+[exit 0]
+$ git status --porcelain
+ M b.txt
+[exit 0]
+$ git checkout feature
+M	b.txt
+[exit 0]
+$ git status --porcelain
+ M b.txt
+[exit 0]
+$ git checkout main
+M	a.txt
+M	b.txt
+[exit 0]
+$ git status --porcelain
+ M a.txt
+ M b.txt
+[exit 0]
+$ git checkout -f main
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git checkout --detach
+[exit 0]
+$ git branch --show-current
+[exit 0]
+$ git status --porcelain -b
+## HEAD (no branch)
+[exit 0]
+$ git checkout main
+[exit 0]
+$ git switch --detach feature
+[exit 0]
+$ git rev-parse HEAD
+921ce07b917ad018d65dd40a13924508dcf788a0
+[exit 0]
+$ git switch main
+[exit 0]
+$ git switch -c fresh
+[exit 0]
+$ git branch --show-current
+fresh
+[exit 0]
+$ git switch -c fresh
+[exit 128]
+$ git switch -C fresh main
+[exit 0]
+$ git branch --show-current
+fresh
+[exit 0]
+$ git switch -c from-feature feature
+[exit 0]
+$ git rev-parse HEAD
+921ce07b917ad018d65dd40a13924508dcf788a0
+[exit 0]
+$ git switch main
+[exit 0]
+$ git checkout -b from-sha feature~1
+[exit 128]
+$ git rev-parse HEAD
+921ce07b917ad018d65dd40a13924508dcf788a0
+[exit 0]
+$ git checkout main
+[exit 0]
+$ git checkout feature -- a.txt
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git checkout -- a.txt
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git checkout -- b.txt
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git checkout main -- nosuch.txt
+[exit 1]
+$ git checkout HEAD~1
+[exit 1]
+$ git branch --show-current
+main
+[exit 0]
+$ git switch main
+[exit 0]
+$ git switch --orphan clean-slate
+[exit 0]
+$ git branch --show-current
+clean-slate
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git ls-files
+[exit 0]
+$ git log
+[exit 128]
+$ git switch main
+[exit 0]
+$ git checkout --orphan keeps
+[exit 0]
+$ git branch --show-current
+keeps
+[exit 0]
+$ git status --porcelain
+A  a.txt
+A  b.txt
+[exit 0]

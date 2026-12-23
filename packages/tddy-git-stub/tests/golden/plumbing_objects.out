@@ -1,0 +1,388 @@
+$ git init -q -b main
+[exit 0]
+$ git add -A
+[exit 0]
+$ git write-tree
+1a440133681143cad83746d909daf50d221a443f
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git cat-file -t HEAD
+commit
+[exit 0]
+$ git cat-file -t HEAD^{tree}
+tree
+[exit 0]
+$ git cat-file -t HEAD:a.txt
+blob
+[exit 0]
+$ git cat-file -s HEAD:a.txt
+4
+[exit 0]
+$ git cat-file -p HEAD
+tree 1a440133681143cad83746d909daf50d221a443f
+author tddy <tddy@example.com> 1700000000 +0000
+committer tddy <tddy@example.com> 1700000000 +0000
+
+first
+[exit 0]
+$ git cat-file -p HEAD^{tree}
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+[exit 0]
+$ git cat-file -p HEAD:a.txt
+one
+[exit 0]
+$ git cat-file -p HEAD:sub
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	b.txt
+040000 tree 9040a8712461b9b4a947f59f7e8ddc46bfa2273e	deeper
+[exit 0]
+$ git cat-file -e HEAD
+[exit 0]
+$ git cat-file -e HEAD:a.txt
+[exit 0]
+$ git cat-file -e nosuch
+[exit 128]
+$ git cat-file -t nosuch
+[exit 128]
+$ git cat-file blob HEAD:a.txt
+one
+[exit 0]
+$ git cat-file commit HEAD
+tree 1a440133681143cad83746d909daf50d221a443f
+author tddy <tddy@example.com> 1700000000 +0000
+committer tddy <tddy@example.com> 1700000000 +0000
+
+first
+[exit 0]
+$ git cat-file commit HEAD:a.txt
+[exit 128]
+$ git cat-file tree HEAD:a.txt
+[exit 128]
+$ git cat-file nosuchtype HEAD
+[exit 128]
+$ git ls-tree HEAD
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+[exit 0]
+$ git ls-tree -r HEAD
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	sub/b.txt
+100644 blob 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782	sub/deeper/c.txt
+[exit 0]
+$ git ls-tree -r -t HEAD
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	sub/b.txt
+040000 tree 9040a8712461b9b4a947f59f7e8ddc46bfa2273e	sub/deeper
+100644 blob 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782	sub/deeper/c.txt
+[exit 0]
+$ git ls-tree -d HEAD
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+[exit 0]
+$ git ls-tree --name-only HEAD
+a.txt
+link
+run.sh
+sub
+[exit 0]
+$ git ls-tree --name-only -r HEAD
+a.txt
+link
+run.sh
+sub/b.txt
+sub/deeper/c.txt
+[exit 0]
+$ git ls-tree -l HEAD
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171       4	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823       5	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8       3	run.sh
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108       -	sub
+[exit 0]
+$ git ls-tree HEAD sub
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+[exit 0]
+$ git ls-tree HEAD sub/
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	sub/b.txt
+040000 tree 9040a8712461b9b4a947f59f7e8ddc46bfa2273e	sub/deeper
+[exit 0]
+$ git ls-tree -r HEAD sub
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	sub/b.txt
+100644 blob 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782	sub/deeper/c.txt
+[exit 0]
+$ git ls-tree HEAD sub/deeper/c.txt
+100644 blob 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782	sub/deeper/c.txt
+[exit 0]
+$ git ls-tree HEAD a.txt run.sh
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+[exit 0]
+$ git ls-tree HEAD nosuch
+[exit 0]
+$ git ls-tree HEAD^{tree}
+100644 blob 5626abf0f72e58d7a153368ba57db4c673c0e171	a.txt
+120000 blob 8d14cbf983b3fad683171c9418998d9f68340823	link
+100755 blob 4023f20957ff6ce787335815b2dab985d7f2a2c8	run.sh
+040000 tree 9fb7f08545c87ef877a624fe563ace45c5f0d108	sub
+[exit 0]
+$ git ls-tree nosuch
+[exit 128]
+$ git ls-files
+a.txt
+link
+run.sh
+sub/b.txt
+sub/deeper/c.txt
+[exit 0]
+$ git ls-files -s
+100644 5626abf0f72e58d7a153368ba57db4c673c0e171 0	a.txt
+120000 8d14cbf983b3fad683171c9418998d9f68340823 0	link
+100755 4023f20957ff6ce787335815b2dab985d7f2a2c8 0	run.sh
+100644 f719efd430d52bcfc8566a43b2eb655688d38871 0	sub/b.txt
+100644 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782 0	sub/deeper/c.txt
+[exit 0]
+$ git ls-files --stage sub
+100644 f719efd430d52bcfc8566a43b2eb655688d38871 0	sub/b.txt
+100644 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782 0	sub/deeper/c.txt
+[exit 0]
+$ git ls-files -u
+[exit 0]
+$ git ls-files -c
+a.txt
+link
+run.sh
+sub/b.txt
+sub/deeper/c.txt
+[exit 0]
+$ git ls-files -m
+[exit 0]
+$ git ls-files -d
+[exit 0]
+$ git ls-files -o
+[exit 0]
+$ git ls-files -m
+a.txt
+sub/b.txt
+[exit 0]
+$ git ls-files -d
+sub/b.txt
+[exit 0]
+$ git ls-files -m -d
+a.txt
+sub/b.txt
+sub/b.txt
+[exit 0]
+$ git ls-files -o
+new.txt
+[exit 0]
+$ git ls-files --others sub
+[exit 0]
+$ git ls-files sub
+sub/b.txt
+sub/deeper/c.txt
+[exit 0]
+$ git ls-files nosuch
+[exit 0]
+$ git -C sub ls-files
+b.txt
+deeper/c.txt
+[exit 0]
+$ git -C sub ls-files -s
+100644 f719efd430d52bcfc8566a43b2eb655688d38871 0	b.txt
+100644 2bdf67abb163a4ffb2d7f3f0880c9fe5068ce782 0	deeper/c.txt
+[exit 0]
+$ git write-tree
+1a440133681143cad83746d909daf50d221a443f
+[exit 0]
+$ git commit-tree -m manual HEAD^{tree}
+c880d75ddb28b0f7e054501bd51662a35dc4f45f
+[exit 0]
+$ git commit-tree HEAD^{tree} -p HEAD -m child
+ad05bd3906aaac465c1ba65a47d6f05d38de54e5
+[exit 0]
+$ git update-ref refs/heads/manual HEAD
+[exit 0]
+$ git show-ref
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/manual
+[exit 0]
+$ git show-ref --heads
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/manual
+[exit 0]
+$ git show-ref --tags
+[exit 1]
+$ git show-ref -s --heads
+a8daf2378f1e5e7c50dc1a96b459c6278777c433
+a8daf2378f1e5e7c50dc1a96b459c6278777c433
+[exit 0]
+$ git show-ref --hash=8 main
+a8daf237
+[exit 0]
+$ git show-ref --verify refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/main
+[exit 0]
+$ git show-ref --verify main
+[exit 128]
+$ git show-ref --verify -q refs/heads/nosuch
+[exit 1]
+$ git show-ref --verify refs/heads/nosuch
+[exit 128]
+$ git show-ref main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/main
+[exit 0]
+$ git show-ref nosuch
+[exit 1]
+$ git show-ref --head --heads
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 HEAD
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 refs/heads/manual
+[exit 0]
+$ git show-ref --exists refs/heads/main
+[exit 0]
+$ git show-ref --exists refs/heads/nosuch
+[exit 2]
+$ git update-ref refs/tags/v1 HEAD
+[exit 0]
+$ git update-ref refs/heads/other HEAD
+[exit 0]
+$ git update-ref refs/heads/other HEAD HEAD
+[exit 0]
+$ git update-ref refs/heads/other 0000000000000000000000000000000000000000 HEAD
+[exit 0]
+$ git show-ref other
+[exit 1]
+$ git update-ref -d refs/tags/v1
+[exit 0]
+$ git update-ref -d refs/heads/nosuch
+[exit 0]
+$ git update-ref refs/heads/bad nosuchrev
+[exit 128]
+$ git update-ref refs/heads/other 1111111111111111111111111111111111111111 HEAD
+[exit 128]
+$ git update-ref refs/heads/blob HEAD:a.txt
+[exit 128]
+$ git update-ref HEAD HEAD
+[exit 0]
+$ git symbolic-ref HEAD
+refs/heads/main
+[exit 0]
+$ git symbolic-ref --short HEAD
+main
+[exit 0]
+$ git symbolic-ref -q HEAD
+refs/heads/main
+[exit 0]
+$ git symbolic-ref refs/heads/alias refs/heads/main
+[exit 0]
+$ git symbolic-ref refs/heads/alias
+refs/heads/main
+[exit 0]
+$ git symbolic-ref HEAD refs/heads/unborn
+[exit 0]
+$ git symbolic-ref --short HEAD
+unborn
+[exit 0]
+$ git symbolic-ref HEAD nonsense
+[exit 128]
+$ git symbolic-ref HEAD refs/heads/main
+[exit 0]
+$ git checkout -q --detach
+[exit 0]
+$ git symbolic-ref HEAD
+[exit 128]
+$ git symbolic-ref -q HEAD
+[exit 1]
+$ git symbolic-ref nosuch
+[exit 128]
+$ git symbolic-ref -d HEAD
+[exit 128]
+$ git checkout -q main
+[exit 0]
+$ git for-each-ref
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/alias
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/manual
+[exit 0]
+$ git for-each-ref refs/heads
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/alias
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/manual
+[exit 0]
+$ git for-each-ref --format=%(refname) refs/heads
+refs/heads/alias
+refs/heads/main
+refs/heads/manual
+[exit 0]
+$ git for-each-ref --format=%(refname:short)
+alias
+main
+manual
+[exit 0]
+$ git for-each-ref --format=%(refname:lstrip=2)
+alias
+main
+manual
+[exit 0]
+$ git for-each-ref --format=%(refname:rstrip=1)
+refs/heads
+refs/heads
+refs/heads
+[exit 0]
+$ git for-each-ref --format=%(objectname)@SP@%(objecttype)@SP@%(objectsize)
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit 152
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit 152
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit 152
+[exit 0]
+$ git for-each-ref --format=%(objectname:short)@SP@%(objectname:short=9)
+a8daf23 a8daf2378
+a8daf23 a8daf2378
+a8daf23 a8daf2378
+[exit 0]
+$ git for-each-ref --format=%(subject)|%(authorname)|%(authoremail)|%(committername)|%(committeremail)
+first|tddy|<tddy@example.com>|tddy|<tddy@example.com>
+first|tddy|<tddy@example.com>|tddy|<tddy@example.com>
+first|tddy|<tddy@example.com>|tddy|<tddy@example.com>
+[exit 0]
+$ git for-each-ref --format=%(committerdate:iso)|%(authordate:short)|%(creatordate:unix)
+2023-11-14 22:13:20 +0000|2023-11-14|1700000000
+2023-11-14 22:13:20 +0000|2023-11-14|1700000000
+2023-11-14 22:13:20 +0000|2023-11-14|1700000000
+[exit 0]
+$ git for-each-ref --format=%(HEAD)@SP@%(refname:short)
+  alias
+* main
+  manual
+[exit 0]
+$ git for-each-ref --format=%(upstream)|%(symref)|%(parent)|%(tree)|%(numparent)
+|refs/heads/main||1a440133681143cad83746d909daf50d221a443f|0
+|||1a440133681143cad83746d909daf50d221a443f|0
+|||1a440133681143cad83746d909daf50d221a443f|0
+[exit 0]
+$ git for-each-ref --sort=-refname --format=%(refname)
+refs/heads/manual
+refs/heads/main
+refs/heads/alias
+[exit 0]
+$ git for-each-ref --sort=refname --count=2 --format=%(refname)
+refs/heads/alias
+refs/heads/main
+[exit 0]
+$ git for-each-ref --format=%(nosuch)
+[exit 128]
+$ git for-each-ref --format=%(refname:nosuch)
+[exit 128]
+$ git for-each-ref refs/heads/ma*
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/main
+a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/manual
+[exit 0]
+$ git for-each-ref refs/tags
+[exit 0]

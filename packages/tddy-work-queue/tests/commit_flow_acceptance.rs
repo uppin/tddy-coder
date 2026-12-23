@@ -3,14 +3,13 @@
 //! were cut. feat/three rewrote f.txt's first line; the fix rewrites it too.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use tddy_work_queue::commit_flow::{CommitFlow, CommitSource, ItemBranch, Prediction};
 use tddy_work_queue::lineage::LineEndpoint;
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "dev")
@@ -119,6 +118,8 @@ fn subjects_and_sources(flow: &CommitFlow, item: &str) -> Vec<(String, CommitSou
 
 #[test]
 fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed_to_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -137,6 +138,8 @@ fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed
 
 #[test]
 fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -157,6 +160,8 @@ fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
 
 #[test]
 fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -179,6 +184,8 @@ fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
 
 #[test]
 fn trunk_commits_are_an_external_source_listed_first() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "one.txt", "one\nmore\n", "more one");
@@ -201,6 +208,8 @@ fn trunk_commits_are_an_external_source_listed_first() {
 
 #[test]
 fn the_analysis_changes_no_local_branch_index_or_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -233,6 +242,8 @@ fn the_analysis_changes_no_local_branch_index_or_worktree() {
 
 #[test]
 fn unchanged_tips_answer_from_the_cache() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -249,6 +260,8 @@ fn unchanged_tips_answer_from_the_cache() {
 
 #[test]
 fn an_items_own_commits_are_those_beyond_its_line_parent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = AStackedRepo::new();
     let flow = CommitFlow::new(repo.an_analysis_clone());

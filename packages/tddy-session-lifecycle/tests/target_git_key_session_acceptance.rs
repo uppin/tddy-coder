@@ -169,7 +169,7 @@ impl ADaemonWithATarget {
         let repo = self.the_projects_clone_on_the_target();
         std::fs::create_dir_all(&repo).unwrap();
         let run = |args: &[&str]| {
-            let ran = Command::new("git")
+            let ran = tddy_workspace_bins::git_stub::command()
                 .args(args)
                 .env("GIT_AUTHOR_NAME", "Test")
                 .env("GIT_AUTHOR_EMAIL", "t@t.com")
@@ -378,6 +378,8 @@ async fn a_start_whose_target_cannot_reach_its_git_is_refused_before_a_worktree_
 #[tokio::test]
 #[serial_test::serial]
 async fn a_resume_refuses_when_the_target_can_no_longer_reach_its_git() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on a target whose unlocked key let its start through, whose agent was stopped
     let daemon = a_daemon_reaching_a_target_with_a_key(false);
     daemon.the_target_holds_the_projects_clone();

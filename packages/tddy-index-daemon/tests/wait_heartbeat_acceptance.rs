@@ -53,7 +53,7 @@ fn a_host_over_a_server_that_never_becomes_ready() -> tddy_rpc::ServiceEntry {
 /// A git worktree holding one source file and a plan that renames the function in it.
 fn a_workspace_with_a_plan_renaming_foo() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init", "--quiet"])
         .current_dir(workspace.path())
         .status()

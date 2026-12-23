@@ -82,7 +82,7 @@ max_attachment_bytes: {max_attachment_bytes}
 
 fn create_test_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        std::process::Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")
@@ -541,6 +541,8 @@ async fn stream_read_host_document_refuses_a_document_over_the_hosts_configured_
 /// last — a consumer that renders rows depends on all three.
 #[tokio::test]
 async fn stream_start_session_reports_progress_for_each_attachment_then_one_terminal_result() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two completed staged files
     let fixture = a_workspace_service();
     stage_complete_file(&fixture.service, STAGING_ID_A, "spec.md", b"# spec").await;

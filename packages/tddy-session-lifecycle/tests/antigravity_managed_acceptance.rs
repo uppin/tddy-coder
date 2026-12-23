@@ -89,7 +89,7 @@ fn minimal_service_with_manager(
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -188,6 +188,8 @@ fn assert_overlay_files(overlay_dir: &std::path::Path, phase: &str) {
 
 #[tokio::test]
 async fn antigravity_managed_workflow_start_and_resume_wires_mcp_and_prompt_overlay() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a registered project repo, a stub `agy` binary, and a DaemonSessionHost
     let repo_dir = tempfile::tempdir().expect("repo tempdir");
     create_test_repo_with_origin(repo_dir.path());

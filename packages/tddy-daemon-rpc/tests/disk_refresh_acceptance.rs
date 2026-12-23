@@ -110,6 +110,8 @@ fn row_for<'a>(listing: &'a serde_json::Value, worktree: &Path) -> &'a serde_jso
 
 #[tokio::test]
 async fn a_refresh_returns_at_once_and_every_size_arrives_through_list_worktrees() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -129,6 +131,8 @@ async fn a_refresh_returns_at_once_and_every_size_arrives_through_list_worktrees
 
 #[tokio::test]
 async fn refreshing_one_worktree_recalculates_only_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given every worktree sized once
     let world = a_world().await;
     world
@@ -172,6 +176,8 @@ async fn refreshing_one_worktree_recalculates_only_it() {
 
 #[tokio::test]
 async fn an_unknown_worktree_is_refused_naming_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -194,6 +200,8 @@ async fn an_unknown_worktree_is_refused_naming_it() {
 
 #[tokio::test]
 async fn another_hosts_worktrees_are_refreshed_there() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 

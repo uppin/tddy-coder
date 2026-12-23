@@ -11,14 +11,13 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::Command;
 
 use tddy_projects::project_storage::{
     add_project, effective_integration_base_ref_for_project, ProjectData,
 };
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -30,7 +29,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -74,6 +73,8 @@ fn a_projects_dir() -> (tempfile::TempDir, std::path::PathBuf) {
 
 #[test]
 fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_master() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a repo whose only mainline branch is `main` (no `master`), cloned locally, and a legacy
     // project row with no stored default branch.
     let src_dir = tempfile::tempdir().unwrap();
@@ -110,6 +111,8 @@ fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_
 
 #[test]
 fn a_stored_default_branch_wins_over_the_legacy_probe() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a repo that DOES have origin/master (the probe would pick it), but the project stores a
     // different — and slash-containing — branch as its default.
     let src_dir = tempfile::tempdir().unwrap();

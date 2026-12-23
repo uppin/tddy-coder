@@ -18,7 +18,6 @@ mod daemon_rpc_participant;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -681,7 +680,7 @@ fn a_git_project(root: &Path) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()
@@ -1075,6 +1074,8 @@ async fn resolves_a_remote_agent_from_the_daemon_that_defines_it() {
 #[tokio::test]
 #[serial]
 async fn brings_the_owning_daemon_into_the_session_room() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1105,6 +1106,8 @@ async fn brings_the_owning_daemon_into_the_session_room() {
 #[tokio::test]
 #[serial]
 async fn answers_a_prompt_to_a_remote_agent_the_way_a_local_one_answers() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model()
         .saying("<final_answer>src/main.rs</final_answer>")
@@ -1136,6 +1139,8 @@ async fn answers_a_prompt_to_a_remote_agent_the_way_a_local_one_answers() {
 #[tokio::test]
 #[serial]
 async fn cancels_a_remote_agents_conversation_on_the_daemon_that_owns_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model()
         .saying("<final_answer>src/main.rs</final_answer>")
@@ -1252,6 +1257,8 @@ async fn collect_prompt(fleet: &Fleet, conversation_id: &str, prompt: &str) -> P
 #[tokio::test]
 #[serial]
 async fn serves_two_agents_of_one_daemon_from_a_single_clone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer", "linter"])], model.base_url()).await;
@@ -1276,6 +1283,8 @@ async fn serves_two_agents_of_one_daemon_from_a_single_clone() {
 #[tokio::test]
 #[serial]
 async fn gives_each_owning_daemon_its_own_clone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(
@@ -1323,6 +1332,8 @@ async fn gives_each_owning_daemon_its_own_clone() {
 #[tokio::test]
 #[serial]
 async fn reads_a_remote_agents_files_from_its_own_clone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a file that exists ONLY in the clone, written after it was provisioned
     let model = a_stub_model()
         .calling("READ", serde_json::json!({ "path": "only-in-clone.txt" }))
@@ -1375,6 +1386,8 @@ async fn reads_a_remote_agents_files_from_its_own_clone() {
 #[tokio::test]
 #[serial]
 async fn lands_a_remote_agents_write_in_the_authoritative_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model()
         .calling(
@@ -1416,6 +1429,8 @@ async fn lands_a_remote_agents_write_in_the_authoritative_worktree() {
 #[tokio::test]
 #[serial]
 async fn refuses_an_unauthenticated_tool_call_against_a_clone_it_hosts() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a ready clone on daemon B, for a session facilitated by daemon A
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1536,6 +1551,8 @@ async fn leaves_nothing_behind_when_the_owning_daemon_cannot_be_reached() {
 #[tokio::test]
 #[serial]
 async fn fails_only_the_agents_of_a_daemon_that_goes_away() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model()
         .saying("<final_answer>still here</final_answer>")
@@ -1620,6 +1637,8 @@ async fn fails_only_the_agents_of_a_daemon_that_goes_away() {
 #[tokio::test]
 #[serial]
 async fn clones_into_a_checkout_that_is_neither_the_project_nor_a_worktree_in_use() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1655,6 +1674,8 @@ async fn clones_into_a_checkout_that_is_neither_the_project_nor_a_worktree_in_us
 #[tokio::test]
 #[serial]
 async fn shows_a_remote_agent_work_the_main_agent_has_not_committed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1696,6 +1717,8 @@ async fn shows_a_remote_agent_work_the_main_agent_has_not_committed() {
 #[tokio::test]
 #[serial]
 async fn moves_the_clone_to_the_commit_the_session_made() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1740,6 +1763,8 @@ async fn moves_the_clone_to_the_commit_the_session_made() {
 #[tokio::test]
 #[serial]
 async fn restores_a_clone_that_diverged_and_says_so() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1807,6 +1832,8 @@ async fn restores_a_clone_that_diverged_and_says_so() {
 #[tokio::test]
 #[serial]
 async fn removes_the_clone_when_the_last_agent_on_that_host_is_detached() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer", "linter"])], model.base_url()).await;
@@ -1841,6 +1868,8 @@ async fn removes_the_clone_when_the_last_agent_on_that_host_is_detached() {
 #[tokio::test]
 #[serial]
 async fn treats_a_clone_the_peer_already_removed_as_removed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1866,6 +1895,8 @@ async fn treats_a_clone_the_peer_already_removed_as_removed() {
 #[tokio::test]
 #[serial]
 async fn removes_every_clone_when_the_session_is_deleted() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(
@@ -1915,6 +1946,8 @@ async fn removes_every_clone_when_the_session_is_deleted() {
 #[tokio::test]
 #[serial]
 async fn provisions_the_project_on_a_daemon_that_has_never_seen_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — daemon B's registry deliberately does not list the project
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1944,6 +1977,8 @@ async fn provisions_the_project_on_a_daemon_that_has_never_seen_it() {
 #[tokio::test]
 #[serial]
 async fn keeps_the_facilitating_daemon_as_the_identity_file_reads_are_addressed_to() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;

@@ -1,0 +1,47 @@
+# `status --porcelain` and `-s`, across the states a file can be in.
+init -q -b main
+status --porcelain
+status --porcelain -b
+status -s -b
+> keep.txt keep
+> edit.txt before
+> gone.txt bye
+> sub/deep.txt deep
+> moved.txt same content here
+add -A
+commit -q -m base
+status --porcelain
+status -sb
+> edit.txt after
+> new.txt fresh
+> sub/more.txt more
+! rm gone.txt
+add new.txt
+status --porcelain
+status -s
+status --porcelain=v1
+status --porcelain --untracked-files=all
+status --porcelain --untracked-files=no
+status --porcelain -uall
+status --porcelain -uno
+status --porcelain -b
+add -A
+status --porcelain
+! mkdir emptydir
+> edit.txt again
+status --porcelain
+! mv moved.txt renamed.txt
+add -A
+status --porcelain
+> renamed.txt same content here plus more lines
+status --porcelain
+> a@SP@space.txt sp
+> quote"d.txt q
+status --porcelain
+-C sub status --porcelain
+-C sub status -s
+! chmod keep.txt
+status --porcelain
+! rm keep.txt
+! ln edit.txt keep.txt
+status --porcelain

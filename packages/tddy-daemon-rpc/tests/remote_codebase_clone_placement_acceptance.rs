@@ -19,7 +19,6 @@
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host ("Where the agent runs").
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
@@ -79,7 +78,7 @@ fn stub_agent_path() -> PathBuf {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -473,6 +472,8 @@ async fn a_clone_coding_agent_of_a_remote_codebase_session_opens_on_its_conversa
 #[serial]
 async fn a_diff_asked_through_the_relay_is_answered_with_the_conversations_change_from_the_codebase_host(
 ) {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let fixture = a_relay_in_front_of(a_codebase_host_with_a_conversation_change().await);
     let relay_url = serve_over_http(&fixture.relay).await;
@@ -514,6 +515,8 @@ async fn a_diff_asked_through_the_relay_is_answered_with_the_conversations_chang
 #[serial]
 async fn a_pull_asked_through_the_relay_brings_the_conversations_change_into_the_codebase_worktree()
 {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let fixture = a_relay_in_front_of(a_codebase_host_with_a_conversation_change().await);
     let relay_url = serve_over_http(&fixture.relay).await;

@@ -164,6 +164,45 @@ A crate that gains a git spawn gains `tddy-git-exec` in `Cargo.toml` and, when i
 a test-only use). Where a site's function cannot return the error, a bad `TDDY_GIT_BIN` is reported the way that site
 already reports a git that cannot be run.
 
+## The stub git
+
+Every test runs against `tddy-git-stub`, never the host's git, in cargo and in Bazel. The stub is our own Rust binary
+(`packages/tddy-git-stub`) that implements the git CLI contract the workspace uses — local repositories and worktrees
+today — over a real `.git` layout with git's own object ids. It never spawns a process (a guard test scans its source),
+and anything outside the contract exits 2 with `tddy-git-stub: unsupported: git <argv>`: a refusal is loud, never a guess.
+Unknown `GIT_*` environment variables are refused too; `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR` and `GIT_PAGER` are
+honoured because the stub never opens either.
+
+- **cargo**: `./test` builds the stub with the other fixture binaries and exports `TDDY_GIT_BIN`; CI ships it in
+  `rust-fixture-bins` and exports the variable in the shard, archive-run and LiveKit legs. A bare `cargo test` without
+  the variable looks for the stub in `target/<profile>/` through `tddy-workspace-bins` and **panics** naming
+  `cargo build -p tddy-git-stub`; it never uses `git` on `PATH`.
+- **Bazel**: `tddy_rust_crate(git_stub = True)` (the default) adds `//packages/tddy-git-stub:bin-tddy-git-stub` to every test
+  target's `data` and sets `TDDY_GIT_BIN` to its runfiles path. Only `tddy-git-stub` itself sets `git_stub = False`.
+- **In a test**: build commands with `tddy_workspace_bins::git_stub::command()` (re-exported as
+  `tddy_testing_commons::git_stub`). The helper lives in the dependency-free `tddy-workspace-bins` because a crate that
+  `tddy-testing-commons` itself depends on cannot take it as a dev-dependency on Bazel (a dependency cycle).
+- **A test that needs a capability the stub lacks** starts with
+  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge");`
+  and a `// TODO(#bazel-rust-2 <node>): moves to the stub` comment. The guard lends the host git to the process until it
+  drops (one marked test at a time; the variable is process-wide, so an unmarked test running in parallel in the same
+  binary sees the host git too — `./test` and nextest run one test at a time or one process per test). The node
+  named is the one that adds the command; its work deletes the marker. `tddy-testing-commons`'s
+  `host_git_marker_guard` fails any test source that spawns `git` directly without a marker.
+- **A test that brings its own fake `git`** (a script on a child's `PATH`) starts with
+  `let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();`, which unsets `TDDY_GIT_BIN` for that
+  test so `PATH` lookup finds the fake. Not `host_git_until`: that sets `TDDY_GIT_BIN` to the host's absolute `git`
+  and so defeats the fake. It is not a gap in the stub, so it carries no TODO.
+- **Growing the contract**: add the command in `packages/tddy-git-stub/src/commands/`, add a scenario under
+  `tests/scenarios/`, run `packages/tddy-git-stub/record-goldens.sh` (a person's tool, never a test; it records from
+  real git) and commit the golden. Conformance tests compare the stub's stdout and exit code with the golden;
+  error wording is pinned by hand in `tests/local_errors.rs`.
+
+The local contract: `init`, `config`, `add`, `commit`, `status`, `log`, `show`, `rev-parse`, `branch`, `checkout`,
+`switch`, `symbolic-ref`, `for-each-ref`, `update-ref`, `show-ref`, `cat-file`, `ls-files`, `ls-tree`, `write-tree`,
+`commit-tree`, `reset`, `clean`, `mv`, `rm`, `worktree add|list|remove|prune`. Remotes, diffs and merges arrive with
+the `git-stub-remotes`, `git-stub-diff` and `git-stub-merge` nodes.
+
 ## What is not on Bazel
 
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a

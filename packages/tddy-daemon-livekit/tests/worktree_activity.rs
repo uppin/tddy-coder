@@ -364,7 +364,7 @@ fn an_event_of_a_kind_this_build_does_not_know_renders_with_its_raw_wire_value()
 // ---------------------------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -399,7 +399,7 @@ fn a_checkout() -> (tempfile::TempDir, PathBuf) {
 /// `snapshot_worktree` whose git could not run reports `head_commit: ""`, so an unchecked helper
 /// would hand back `""` too and every assertion below would compare one failure against another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()
@@ -437,6 +437,8 @@ fn a_clean_checkout_snapshots_as_its_branch_and_head_with_no_changes() {
 
 #[test]
 fn writing_into_a_tracked_file_snapshots_the_path_and_the_line_counts() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a checkout where a tracked file gained two lines and lost one
     let (_dir, checkout) = a_checkout();
     std::fs::write(checkout.join("tracked.txt"), "one\nthree\nfour\n").expect("edit the checkout");

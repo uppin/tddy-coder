@@ -1,0 +1,63 @@
+# `branch` in its forms: create, list, rename, delete, format and sort.
+init -q -b main
+branch
+branch --show-current
+branch --list
+> a.txt one
+add a.txt
+commit -q -m first
+branch
+branch feature
+branch feature/nested
+branch from-start HEAD
+branch --show-current
+branch --list
+branch -v
+branch --list feat*
+branch --list nomatch*
+branch --format=%(refname:short)
+branch --format=%(refname)
+branch --format=%(refname:short)@SP@%(objectname:short)@SP@%(HEAD)
+branch -r
+branch -a
+branch feature
+branch feature/nested/deeper
+branch bad@SP@name
+branch -f feature HEAD
+branch nostart nosuch
+! date 1700000100
+> a.txt two
+add a.txt
+commit -q -m second
+branch newest
+! date 1700000200
+> a.txt three
+add a.txt
+commit -q -m third
+branch --sort=-committerdate --format=%(refname:short)
+branch --sort=committerdate --format=%(refname:short)
+branch --sort=refname --format=%(refname:short)
+branch --sort=-refname --format=%(refname:short)
+branch -m feature renamed
+branch --list
+branch -m nosuch other
+branch -m renamed from-start
+branch -M renamed from-start
+branch --list
+branch -m main trunk
+branch --show-current
+symbolic-ref HEAD
+branch -m trunk
+branch -m trunk main
+branch -d newest
+branch -d nosuch
+branch -D newest
+branch --list
+branch -d renamed from-start
+branch -d main
+branch -D main
+checkout -q --detach
+branch --show-current
+branch --list
+branch -v
+branch --format=%(refname:short)

@@ -416,7 +416,7 @@ impl AFixtureWorkspace {
                 "untrack",
             ],
         ] {
-            let status = Command::new("git")
+            let status = tddy_workspace_bins::git_stub::command()
                 .args(&arguments)
                 .current_dir(&self.root)
                 .status()
@@ -444,7 +444,7 @@ impl AFixtureWorkspace {
                 "baseline",
             ],
         ] {
-            let status = Command::new("git")
+            let status = tddy_workspace_bins::git_stub::command()
                 .args(&arguments)
                 .current_dir(&self.root)
                 .status()

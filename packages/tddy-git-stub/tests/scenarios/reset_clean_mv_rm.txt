@@ -1,0 +1,96 @@
+# `reset`, `clean`, `mv` and `rm`.
+init -q -b main
+> a.txt one
+> b.txt one
+> sub/c.txt one
+add -A
+commit -q -m first
+> a.txt two
+add a.txt
+commit -q -m second
+> a.txt three
+> b.txt dirty
+> new.txt new
+add new.txt
+status --porcelain
+reset -q
+status --porcelain
+reset
+status --porcelain
+add -A
+reset -- new.txt
+status --porcelain
+reset HEAD new.txt
+reset HEAD -- a.txt
+status --porcelain
+reset --soft HEAD~1
+status --porcelain
+log --format=%s
+reset --mixed HEAD
+status --porcelain
+reset --hard
+status --porcelain
+reset --hard HEAD~1
+log --format=%s
+status --porcelain
+cat-file -p HEAD:a.txt
+reset --hard nosuch
+reset --soft -- a.txt
+reset nosuch
+> junk.txt junk
+> sub/junk2.txt junk
+> untracked/inner.txt inner
+> .gitignore *.tmp
+> keep.tmp ignored
+clean
+clean -n
+clean -nd
+clean -fn
+clean -f
+status --porcelain
+clean -fd
+status --porcelain
+> keep.tmp ignored
+> again.txt again
+clean -fdx
+status --porcelain
+> a.txt dirty
+clean -fq
+add -A
+commit -q -m cleanup
+mv a.txt moved.txt
+status --porcelain
+mv moved.txt a.txt
+mv sub renamed-sub
+status --porcelain
+mv nosuch x
+mv a.txt b.txt
+mv -f a.txt b.txt
+status --porcelain
+mv b.txt renamed-sub
+status --porcelain
+mv renamed-sub/c.txt renamed-sub/d.txt
+mv -v renamed-sub/d.txt c.txt
+rm c.txt
+status --porcelain
+> c.txt changed
+add c.txt
+> c.txt changed again
+rm c.txt
+rm --cached c.txt
+status --porcelain
+rm -f c.txt
+rm -q nosuch
+rm --ignore-unmatch nosuch
+rm renamed-sub
+rm -r renamed-sub
+rm -rq renamed-sub
+status --porcelain
+reset -q --hard
+rm --cached b.txt
+status --porcelain
+ls-files
+rm -f b.txt
+> b.txt edited
+rm b.txt
+status --porcelain

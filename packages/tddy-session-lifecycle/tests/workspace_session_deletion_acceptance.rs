@@ -13,7 +13,6 @@
 //! `git worktree list`, which then blocks re-creating a worktree at the same path.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -48,7 +47,7 @@ fn a_git_repo_with_one_commit() -> tempfile::TempDir {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .status()
@@ -58,7 +57,7 @@ fn run_git(cwd: &Path, args: &[&str]) {
 
 /// Every path `git worktree list --porcelain` currently reports for `repo`.
 fn registered_worktree_paths(repo: &Path) -> Vec<String> {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo)
         .output()
@@ -97,6 +96,8 @@ fn register_project(sessions_base: &Path, repo_path: &Path) {
 
 #[tokio::test]
 async fn deleting_a_workspace_session_removes_its_git_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a workspace session holding a real worktree cut from the project's repo
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -138,6 +139,8 @@ async fn deleting_a_workspace_session_removes_its_git_worktree() {
 
 #[tokio::test]
 async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_one_commit();
     let sessions_tmp = tempfile::tempdir().unwrap();

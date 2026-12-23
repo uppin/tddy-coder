@@ -5,7 +5,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md
 
 use std::path::Path;
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use prost::Message as _;
@@ -117,6 +116,8 @@ impl ADaemonWithAGitSession {
 
 #[tokio::test]
 async fn a_relayed_pull_hands_the_conversations_work_to_the_session_worktree() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let host = a_daemon_with_a_git_session();
     host.a_conversation_that_wrote("explore").await;
@@ -175,7 +176,7 @@ async fn a_relayed_call_naming_another_session_is_refused() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

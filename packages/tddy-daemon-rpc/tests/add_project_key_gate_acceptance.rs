@@ -7,7 +7,6 @@
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-daemon-git-key-prd.md
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -69,7 +68,7 @@ impl GitKeyGate for ARecordingGate {
 }
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -81,7 +80,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -240,6 +239,8 @@ async fn a_refused_key_fails_the_add_project_with_the_gates_reason_and_clones_no
 
 #[tokio::test]
 async fn a_local_remote_is_cloned_without_asking() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose remote is a local path
     let gate = ARecordingGate::answering(Err("must not be asked".to_string()));
     let (service, _data, _repos) = a_host_with(gate.clone());

@@ -30,7 +30,7 @@ fn os_user() -> String {
 
 /// Runs `git` in `dir` with a fixed identity, so a machine with no git config still commits.
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -153,6 +153,8 @@ impl AHostWithNothingWired {
 
 #[tokio::test]
 async fn a_host_built_with_nothing_wired_serves_a_local_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host with every extension port at its null object
     let daemon = a_host_with_nothing_wired();
 

@@ -1,0 +1,68 @@
+# `log` and `show -s` layouts, ranges and limits over a small history with a side branch.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m first
+! date 1700000100
+> a.txt two
+add a.txt
+commit -q -m second -m body@SP@line
+! date 1700000200
+checkout -q -b side
+> s.txt side
+add s.txt
+commit -q -m on-side
+! date 1700000300
+checkout -q main
+> a.txt three
+add a.txt
+commit -q -m third
+log
+log --oneline
+log --format=%H
+log --format=%h@SP@%s
+log --pretty=format:%h@SP@%s
+log --pretty=tformat:%h@SP@%s
+log --pretty=oneline
+log --pretty=medium -1
+log --format=%an@SP@%ae@SP@%ad
+log --format=%cn@SP@%ce@SP@%cd -1
+log --format=%ai|%aI|%as|%at|%aD -1
+log --format=%ci|%cI|%cs|%ct|%cD -1
+log --format=%P|%p|%T|%t -1
+log --format=%B -2
+log --format=%b -2
+log --format=%s%n%b -2
+log --format=%d|%D
+log --format=%h%d
+log --date=iso -1
+log --date=short -1
+log --date=unix --format=%ad
+log --date=raw --format=%ad -1
+log -1
+log -2
+log -n 2 --format=%s
+log -n2 --format=%s
+log --max-count=1 --format=%s
+log --skip=1 --format=%s
+log --reverse --format=%s
+log --reverse -2 --format=%s
+log --first-parent --format=%s
+log side --format=%s
+log main..side --format=%s
+log side..main --format=%s
+log ^side main --format=%s
+log side main --format=%s
+log HEAD~1 --format=%s
+log nosuch
+log --format=%s%x20%x41
+log --format=100%%
+show -s --format=%s
+show -s --format=%H%n%s HEAD~1 side
+show -s
+show -s HEAD~2
+show HEAD:a.txt
+show HEAD^{tree}
+show HEAD~2:a.txt
+show HEAD:nosuch
+show nosuch

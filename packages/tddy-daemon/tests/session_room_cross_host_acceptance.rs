@@ -178,7 +178,7 @@ fn true_bin() -> String {
 // ---------------------------------------------------------------------------
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")
@@ -197,7 +197,7 @@ fn git(dir: &Path, args: &[&str]) {
 /// The sha `HEAD` resolves to in `dir`, checked rather than trusted — a snapshot whose git could not
 /// run reports an empty `head_commit`, so an unchecked helper would compare one failure to another.
 fn head_commit_of(dir: &Path) -> String {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()
@@ -691,6 +691,8 @@ async fn read_file_in_room(
 #[tokio::test]
 #[serial]
 async fn a_participant_reads_a_file_held_by_the_codebase_daemon_through_the_facilitating_daemon() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session, and an agent in the room its facilitating daemon hosts
     let split = SplitSession::start().await;
     let probe = AgentProbe::join(&split, "probe-split-reader").await;
@@ -724,6 +726,8 @@ async fn a_participant_reads_a_file_held_by_the_codebase_daemon_through_the_faci
 #[tokio::test]
 #[serial]
 async fn the_identity_the_split_agent_is_wired_to_address_is_the_one_in_its_room() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session, whose agent was launched with the wiring its daemon minted for it
     let split = SplitSession::start().await;
     let wired_identity = split.agent_wiring().await[SERVER_IDENTITY_ENV].clone();
@@ -741,6 +745,8 @@ async fn the_identity_the_split_agent_is_wired_to_address_is_the_one_in_its_room
 #[tokio::test]
 #[serial]
 async fn a_tool_call_made_as_the_split_agent_is_wired_reads_the_codebase_daemons_file() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session, and a participant addressing exactly what the agent's wiring names
     let split = SplitSession::start().await;
     let wiring = split.agent_wiring().await;
@@ -774,6 +780,8 @@ async fn a_tool_call_made_as_the_split_agent_is_wired_reads_the_codebase_daemons
 #[tokio::test]
 #[serial]
 async fn a_commit_on_the_codebase_daemon_is_broadcast_in_the_facilitating_daemons_room() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session, and an agent watching the room its facilitating daemon hosts
     let split = SplitSession::start().await;
     let mut probe = AgentProbe::join(&split, "probe-split-watcher").await;

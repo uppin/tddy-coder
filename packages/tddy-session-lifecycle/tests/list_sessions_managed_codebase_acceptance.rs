@@ -95,7 +95,7 @@ fn minimal_service_with_manager(
 /// Create a git repo with an origin remote pointing at itself so worktree setup succeeds.
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -193,6 +193,8 @@ async fn the_listed(world: &World, session_id: &str) -> SessionEntry {
 
 #[tokio::test]
 async fn a_managed_session_is_listed_as_managed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -205,6 +207,8 @@ async fn a_managed_session_is_listed_as_managed() {
 
 #[tokio::test]
 async fn an_unmanaged_session_is_listed_as_not_managed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -221,6 +225,8 @@ async fn an_unmanaged_session_is_listed_as_not_managed() {
 
 #[tokio::test]
 async fn an_unconfined_session_is_listed_as_reading_host_paths() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -233,6 +239,8 @@ async fn an_unconfined_session_is_listed_as_reading_host_paths() {
 
 #[tokio::test]
 async fn a_managed_session_is_listed_as_not_reading_host_paths() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 

@@ -313,6 +313,8 @@ fn register_project(projects_dir: &Path, repo: &Path) {
 
 #[tokio::test]
 async fn a_conversation_child_of_a_cursor_cli_session_starts_a_cursor_cli_child() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a cursor-cli grill-me orchestrator on a host with the built-in coding agents
     let orchestrator = an_orchestrator_of("cursor-cli", "grill-me", HostAgents::TheBuiltins);
 

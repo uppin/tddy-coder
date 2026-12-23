@@ -4,7 +4,6 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § `subagent_pull` — take part of the work now
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -139,6 +138,8 @@ impl ADaemonWithASession {
 
 #[tokio::test]
 async fn pull_range_hands_exactly_the_range_to_the_session_worktree() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
     daemon.commit_through_the_conversation("a.txt").await;
@@ -169,6 +170,8 @@ async fn pull_range_hands_exactly_the_range_to_the_session_worktree() {
 
 #[tokio::test]
 async fn pull_range_skips_what_the_caller_already_pulled() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
     let first = daemon.commit_through_the_conversation("a.txt").await;
@@ -197,7 +200,7 @@ async fn pull_range_skips_what_the_caller_already_pulled() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .output()

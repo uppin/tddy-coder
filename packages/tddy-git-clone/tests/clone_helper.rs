@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 const A_CLONE_THAT_HANGS: Duration = Duration::from_secs(60);
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args([
             "-c",
             "user.name=t",
@@ -96,6 +96,8 @@ fn entries_of(dir: &Path) -> Vec<String> {
 
 #[test]
 fn a_clone_goes_into_a_partial_sibling_and_is_renamed_into_place() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let source = tempfile::tempdir().expect("source dir");
     let url = a_bare_repository(source.path());
@@ -142,6 +144,8 @@ fn a_failed_clone_removes_its_partial_directory_and_carries_gits_words() {
 
 #[test]
 fn a_destination_that_already_exists_is_refused_and_left_alone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a destination that is already there
     let source = tempfile::tempdir().expect("source dir");
     let url = a_bare_repository(source.path());

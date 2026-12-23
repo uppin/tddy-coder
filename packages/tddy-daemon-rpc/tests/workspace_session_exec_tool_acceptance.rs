@@ -69,7 +69,7 @@ fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> TestDaemon {
 /// Create a bare git repo that can serve as an origin for worktree creation.
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")
@@ -100,6 +100,8 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
 /// in the worktree, and `ExecuteTool("Read")` on the same path returns the written content.
 #[tokio::test]
 async fn workspace_session_execute_tool_write_then_read_round_trips() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

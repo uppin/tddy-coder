@@ -110,6 +110,8 @@ impl World {
 
 #[tokio::test]
 async fn the_inbox_returns_a_visible_sessions_end_with_its_outcome() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session and a child of its project
     let world = a_world().await;
 
@@ -142,6 +144,8 @@ async fn the_inbox_returns_a_visible_sessions_end_with_its_outcome() {
 
 #[tokio::test]
 async fn the_inbox_does_not_return_the_end_of_a_session_the_caller_cannot_see() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session, and a session of the project owned by another OS user
     let world = a_world().await;
 

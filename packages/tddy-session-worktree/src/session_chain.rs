@@ -509,6 +509,8 @@ mod tests {
     /// Worktree bootstrap integration delegates to `setup_worktree_for_session_with_optional_chain_base`.
     #[test]
     fn unit_integrate_chain_bootstrap_skeleton_succeeds() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let base =
             std::env::temp_dir().join(format!("tddy-chain-integ-skel-{}", std::process::id()));

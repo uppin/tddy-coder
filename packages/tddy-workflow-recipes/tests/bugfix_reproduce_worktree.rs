@@ -6,7 +6,6 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
 
 use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
 use tddy_core::workflow::context::Context;
@@ -59,47 +58,49 @@ fn bugfix_reproduce_stub_sets_worktree_dir_from_output_dir() {
 
 #[test]
 fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("git");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "Test"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "initial").unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "initial"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    std::process::Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "master"])
         .current_dir(&repo)
         .output()
@@ -142,82 +143,84 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
 
 #[test]
 fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_suggestion() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("reuse-existing");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
 
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["init"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.email", "bf@e.com"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["config", "user.name", "bf"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "initial").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "initial"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["branch", "-M", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["remote", "add", "origin", repo.to_str().unwrap()])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
 
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "-b", "bugfix/reuse-existing"])
         .current_dir(&repo)
         .output()
         .unwrap();
     fs::write(repo.join("README"), "bugfix").unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["add", "README"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["commit", "-m", "bugfix"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["push", "-u", "origin", "bugfix/reuse-existing"])
         .current_dir(&repo)
         .output()
         .unwrap();
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(["checkout", "master"])
         .current_dir(&repo)
         .output()
         .unwrap();
 
     let pre_existing = repo.join(".worktrees").join("already-there");
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args([
             "worktree",
             "add",
@@ -267,7 +270,7 @@ fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_sugg
          analyze may suggest a different directory basename — that must not force a second git worktree add"
     );
 
-    let list = Command::new("git")
+    let list = tddy_workspace_bins::git_stub::command()
         .args(["worktree", "list"])
         .current_dir(&repo)
         .output()

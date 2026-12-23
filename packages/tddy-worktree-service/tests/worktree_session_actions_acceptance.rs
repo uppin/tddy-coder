@@ -3,12 +3,11 @@
 //! refused). See docs/ft/web/session-worktree-inspector.md.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_worktree_service::worktrees::{clean_worktree_under_repo, CleanWorktreeError};
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -17,7 +16,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()

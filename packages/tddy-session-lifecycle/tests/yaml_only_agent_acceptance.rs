@@ -49,6 +49,8 @@ fn claude_yaml_without_hooks() -> String {
 #[serial_test::serial]
 async fn a_new_agent_dropped_into_tddyhome_tools_appears_in_the_hosts_agent_list_starts_on_the_host_and_offers_its_declared_capabilities(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml, and nothing else about acme anywhere
     let daemon = a_daemon_with_tools(&[("acme.yaml", ACME_YAML)]);
 
@@ -105,6 +107,8 @@ async fn a_new_agent_dropped_into_tddyhome_tools_appears_in_the_hosts_agent_list
 #[tokio::test]
 #[serial_test::serial]
 async fn removing_hooks_from_an_override_of_claude_yaml_turns_off_hook_based_activity_for_claude() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml overridden without `hooks`; cursor.yaml as built in
     let claude = claude_yaml_without_hooks();
     let daemon = a_daemon_with_tools(&[("claude.yaml", claude.as_str())]);
@@ -147,7 +151,7 @@ fn claude_yaml_without_branch_name_required() -> String {
 
 /// The branch `worktree` has checked out.
 fn the_branch_checked_out_in(worktree: &std::path::Path) -> String {
-    let out = std::process::Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .current_dir(worktree)
         .output()
@@ -163,6 +167,8 @@ fn the_branch_checked_out_in(worktree: &std::path::Path) -> String {
 #[serial_test::serial]
 async fn removing_branch_name_required_from_an_override_of_claude_yaml_lets_a_blank_new_branch_name_generate_one(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml overridden without branch_name_required
     let claude = claude_yaml_without_branch_name_required();
     let daemon = a_daemon_with_tools(&[("claude.yaml", claude.as_str())]);
@@ -195,6 +201,8 @@ fn acme_yaml_with_an_anthropic_env_route() -> String {
 #[serial_test::serial]
 async fn a_new_agent_dropped_into_tddyhome_tools_with_an_anthropic_env_route_starts_on_a_provider_account_with_the_accounts_endpoint_in_its_environment(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml with an anthropic env route, and the owner's Meta account, which serves
     // Anthropic Messages
     let daemon = a_registry_daemon()
@@ -230,6 +238,8 @@ async fn a_new_agent_dropped_into_tddyhome_tools_with_an_anthropic_env_route_sta
 #[serial_test::serial]
 async fn a_new_agent_without_a_route_section_is_refused_on_a_provider_account_naming_the_agent_and_spawns_nothing(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml declaring its product and no route, and the owner's Meta account
     let daemon = a_registry_daemon()
         .with_tool(
@@ -262,6 +272,8 @@ async fn a_new_agent_without_a_route_section_is_refused_on_a_provider_account_na
 #[tokio::test]
 #[serial_test::serial]
 async fn a_harness_profile_naming_a_dropped_in_agent_starts_its_session_type() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a profile running `acme-cli` on the Meta account, and acme.yaml routable to it
     let daemon = a_registry_daemon()
         .with_tool("acme.yaml", &acme_yaml_with_an_anthropic_env_route())
@@ -359,6 +371,8 @@ fn acme_yaml_conversing_by_a_minted_chat() -> String {
 #[serial_test::serial]
 async fn a_dropped_in_agent_declaring_hooks_and_managed_workflow_starts_over_a_managed_codebase_with_its_hooks_file_written_and_the_recipe_prompt_appended(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon =
         a_daemon_with_tools(&[("acme.yaml", &acme_yaml_with_hooks_and_managed_workflow())]);
@@ -397,6 +411,8 @@ async fn a_dropped_in_agent_declaring_hooks_and_managed_workflow_starts_over_a_m
 #[serial_test::serial]
 async fn a_dropped_in_agent_without_managed_workflow_is_refused_a_managed_codebase_naming_the_agent(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml as dropped in: no managed_workflow
     let daemon = a_daemon_with_tools(&[("acme.yaml", ACME_YAML)]);
 
@@ -428,6 +444,8 @@ async fn a_dropped_in_agent_without_managed_workflow_is_refused_a_managed_codeba
 #[serial_test::serial]
 async fn a_start_naming_a_session_type_no_agent_yaml_declares_is_refused_naming_the_declared_types_and_spawns_nothing(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml dropped in beside the built-ins, so `acme-cli` is a declared session type
     let daemon = a_daemon_with_tools(&[("acme.yaml", ACME_YAML)]);
 
@@ -457,6 +475,8 @@ async fn a_start_naming_a_session_type_no_agent_yaml_declares_is_refused_naming_
 #[tokio::test]
 #[serial_test::serial]
 async fn a_dropped_in_agent_whose_conversation_is_the_daemon_session_id_resumes_with_the_same_id() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_tools(&[(
         "acme.yaml",
@@ -503,6 +523,8 @@ async fn a_dropped_in_agent_whose_conversation_is_the_daemon_session_id_resumes_
 #[serial_test::serial]
 async fn a_dropped_in_agent_whose_conversation_is_minted_by_cursor_create_chat_resumes_its_minted_chat(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the stub's `create-chat` prints MINTED_CHAT_ID
     let daemon = a_daemon_with_tools(&[("acme.yaml", &acme_yaml_conversing_by_a_minted_chat())]);
 
@@ -537,6 +559,8 @@ async fn a_dropped_in_agent_whose_conversation_is_minted_by_cursor_create_chat_r
 #[tokio::test]
 #[serial_test::serial]
 async fn the_agent_process_of_a_dropped_in_agent_sees_no_tddy_variable() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a TDDY_ variable in the daemon's own environment, and a dropped-in agent declaring
     // hooks, managed workflow and a daemon-id conversation
     let _leak = agent_registry_support::ATddyVariableInTheDaemon::set("TDDY_LEAK_PROBE", "1");
@@ -557,6 +581,8 @@ async fn the_agent_process_of_a_dropped_in_agent_sees_no_tddy_variable() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_agent_process_of_a_dropped_in_agent_started_in_tmux_sees_no_tddy_variable() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a TDDY_ variable in the daemon's own environment before its private tmux server
     // starts (a pane inherits the server's environment, not the daemon's), and the dropped-in agent
     // declaring hooks, managed workflow and a daemon-id conversation
@@ -607,6 +633,8 @@ fn a_claude_cli_start(
 #[serial_test::serial]
 async fn an_override_of_claude_yaml_with_answer_wait_secs_holds_a_permission_hook_that_long_and_writes_that_timeout_into_the_hooks_file(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude.yaml overridden to wait 2 seconds; acme installed to orchestrate
     let claude = builtin_yaml_run_as_the_stub_waiting(2);
     let daemon = a_daemon_with_tools(&[("claude.yaml", claude.as_str()), ("acme.yaml", ACME_YAML)]);
@@ -682,6 +710,8 @@ fn the_settings_file_of(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_routed_session_pins_its_route_env_but_not_its_key_in_the_worktree_settings() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a claude-cli start on a provider account whose route is the Meta endpoint
     let (daemon, session_id) = a_routed_claude_cli_session().await;
 
@@ -706,6 +736,8 @@ async fn a_routed_session_pins_its_route_env_but_not_its_key_in_the_worktree_set
 #[tokio::test]
 #[serial_test::serial]
 async fn a_routed_session_launches_claude_with_its_settings_file_loaded_explicitly() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a claude-cli start on a provider account
     let (daemon, session_id) = a_routed_claude_cli_session().await;
 
@@ -729,6 +761,8 @@ async fn a_routed_session_launches_claude_with_its_settings_file_loaded_explicit
 #[tokio::test]
 #[serial_test::serial]
 async fn editing_answer_wait_secs_after_a_start_does_not_change_that_sessions_hold() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — started while claude.yaml waited 2 seconds; the operator then raises it to 60 and
     // the daemon restarts
     let daemon = a_daemon_with_tools(&[

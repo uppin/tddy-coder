@@ -14,7 +14,7 @@ use tddy_fs::DiskFs;
 const GIT_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = std::process::Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "Test")

@@ -176,7 +176,7 @@ pub fn committed_as_the_baseline(root: &Path) {
             "baseline",
         ],
     ] {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(&args)
             .current_dir(root)
             .status()

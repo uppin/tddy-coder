@@ -168,6 +168,8 @@ fn result_of(answer: &ExecuteToolResponse) -> Value {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_operators_cancel_returns_the_held_call_answered_cancelled_by_the_user() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose first call named its wait, now holding a fresh call on it
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -223,6 +225,8 @@ async fn the_operators_cancel_returns_the_held_call_answered_cancelled_by_the_us
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_work_queue_pane_lists_the_orchestrators_pending_wait_and_cancelling_empties_the_list()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator holding a wait over its child's prompts
     let world = Arc::new(a_world().await);
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -270,6 +274,8 @@ async fn the_work_queue_pane_lists_the_orchestrators_pending_wait_and_cancelling
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_whose_window_passes_with_nothing_to_hand_answers_timed_out() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator's first call, which named its wait
     let world = a_world().await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;

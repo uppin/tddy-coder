@@ -125,7 +125,7 @@ const LS_FILES_UNMATCHED: i32 = 1;
 /// `--literal-pathspecs`, because a path is a path here and not a pattern: a file named `a[1].rs`
 /// must not be answered for by `a1.rs`.
 fn git_tracks(root: &Path, paths: &[&str], spawns: &SpawnRecorder) -> Result<bool> {
-    let mut command = spawns.command("git");
+    let mut command = spawns.command(git_program()?);
     command
         .args(["--literal-pathspecs", "ls-files", "--error-unmatch", "--"])
         .args(paths)
@@ -141,9 +141,15 @@ fn git_tracks(root: &Path, paths: &[&str], spawns: &SpawnRecorder) -> Result<boo
     }
 }
 
+/// The git every spawn of this module runs: `TDDY_GIT_BIN` when set, else `git` on `PATH`
+/// (`tddy-git-exec`, the workspace's one resolution point).
+fn git_program() -> Result<std::path::PathBuf> {
+    tddy_git_exec::git_program().map_err(|e| RestructureError::MalformedPlan(e.to_string()))
+}
+
 /// Confirm `root` is inside a git worktree. `git mv` is mandatory, so this is checked up front.
 pub fn ensure_git_worktree(root: &Path, spawns: &SpawnRecorder) -> Result<()> {
-    let mut command = spawns.command("git");
+    let mut command = spawns.command(git_program()?);
     command
         .args(["rev-parse", "--is-inside-work-tree"])
         .current_dir(root);
@@ -331,7 +337,7 @@ fn create_tracked_file(
 /// Lives here because this module is the only one that touches the filesystem, and reading a blob out
 /// of a ref is the same kind of access as moving a file into place.
 pub fn git_output(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<String> {
-    let mut command = spawns.command("git");
+    let mut command = spawns.command(git_program()?);
     command.args(args).current_dir(root);
     let output = spawns.output(purpose::GIT, &mut command)?;
     if !output.status.success() {
@@ -345,7 +351,7 @@ pub fn git_output(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<
 }
 
 fn run_git(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<()> {
-    let mut command = spawns.command("git");
+    let mut command = spawns.command(git_program()?);
     command.args(args).current_dir(root);
     let output = spawns.output(purpose::GIT, &mut command)?;
     if output.status.success() {
@@ -590,6 +596,8 @@ mod tests {
 
     #[test]
     fn keeps_history_reachable_from_a_moved_file() {
+        // TODO(#bazel-rust-2 git-stub-diff): moves to the stub — `log --follow` needs rename detection across commits
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
         let workspace = git_workspace();
         let edit = WorkspaceEdit {
             changes: vec![FileEdit::Rename {

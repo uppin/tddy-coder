@@ -328,6 +328,8 @@ fn a_menu_with_the_second_item_inverse() -> ScriptedTui {
 
 #[tokio::test]
 async fn an_inverse_video_menu_row_is_highlighted_and_its_run_is_inverse_over_the_row() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew a menu with its second item in inverse video
     let world = a_world().await;
     let _tui =
@@ -346,6 +348,8 @@ async fn an_inverse_video_menu_row_is_highlighted_and_its_run_is_inverse_over_th
 
 #[tokio::test]
 async fn a_background_bar_wider_than_its_text_is_highlighted_and_its_run_reaches_past_the_text() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI painted a row with a blue background, padded to twenty columns
     let world = a_world().await;
     let _tui = start_main_terminal(
@@ -370,6 +374,8 @@ async fn a_background_bar_wider_than_its_text_is_highlighted_and_its_run_reaches
 
 #[tokio::test]
 async fn a_red_word_and_a_bold_word_in_an_ordinary_row_are_two_runs_and_do_not_highlight_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew one row with a red word and a bold word among plain text
     let world = a_world().await;
     let _tui = start_main_terminal(
@@ -404,6 +410,8 @@ async fn a_red_word_and_a_bold_word_in_an_ordinary_row_are_two_runs_and_do_not_h
 
 #[tokio::test]
 async fn a_red_word_inside_an_inverse_bar_does_not_stop_the_row_being_highlighted() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew a menu row in inverse video with one word of it also red
     let world = a_world().await;
     let _tui = start_main_terminal(
@@ -438,6 +446,8 @@ async fn a_red_word_inside_an_inverse_bar_does_not_stop_the_row_being_highlighte
 
 #[tokio::test]
 async fn a_read_without_styles_answers_the_text_only_shape_and_a_styled_read_only_adds_to_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew a menu with an inverse row
     let world = a_world().await;
     let _tui =
@@ -472,6 +482,8 @@ async fn a_read_without_styles_answers_the_text_only_shape_and_a_styled_read_onl
 
 #[tokio::test]
 async fn a_styled_read_of_a_session_on_another_host_answers_through_the_forward() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project on host-b whose TUI drew a menu with an inverse row; host-a
     // holds no such session at all
     let world = a_world().await;
@@ -533,6 +545,8 @@ fn assert_refused_naming_the_screen(response: &ExecuteToolResponse, why: &str) {
 #[tokio::test]
 async fn a_cropped_styled_read_answers_only_the_boxs_text_and_runs_rebased_and_highlights_inside_it(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew two panes, with the right pane's second item inverse; on the
     // whole screen that row also holds the left pane's text
     let world = a_world().await;
@@ -571,6 +585,8 @@ async fn a_cropped_styled_read_answers_only_the_boxs_text_and_runs_rebased_and_h
 
 #[tokio::test]
 async fn a_cropped_read_without_styles_answers_text_the_region_and_a_box_relative_cursor() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two sessions drawing the two panes, one with its cursor in the right pane's menu and
     // one with it on the screen's top-left cell
     let world = a_world().await;
@@ -632,6 +648,8 @@ async fn a_cropped_read_without_styles_answers_text_the_region_and_a_box_relativ
 
 #[tokio::test]
 async fn a_box_past_the_screen_is_clipped_and_echoed_and_an_empty_or_off_screen_box_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose TUI drew the two panes
     let world = a_world().await;
     let _tui = start_main_terminal(&world.a, &world.on_a, a_two_pane_screen()).await;

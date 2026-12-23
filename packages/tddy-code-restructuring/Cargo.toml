@@ -39,6 +39,7 @@ tddy-task = { path = "../tddy-task" }
 # here rather than inherited: `tokio-util` is a per-crate dependency in this workspace, at 0.7 in
 # every crate that has it.
 tokio-util = { version = "0.7", features = ["rt"] }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
@@ -62,4 +63,3 @@ rstest = { workspace = true }
 # measures functions by. Already in the lock through `tddy-code-analysis`; a scoped build of this
 # package does not unify features with it, so the feature is named here.
 proc-macro2 = { version = "1", features = ["span-locations"] }
-tddy-git-exec = { path = "../tddy-git-exec" }

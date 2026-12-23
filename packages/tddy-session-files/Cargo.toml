@@ -56,6 +56,7 @@ tddy-host-service = { path = "../tddy-host-service" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # `chunking::MAX_CHUNK_FRAME_BYTES`: the frame size is pinned against the transport budget it has to

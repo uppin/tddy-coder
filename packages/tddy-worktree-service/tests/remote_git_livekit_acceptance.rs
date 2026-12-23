@@ -19,7 +19,6 @@
 //! runs serially because a LiveKit container is shared.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -104,7 +103,7 @@ fn git_using(
     cwd: &Path,
     args: &[&str],
 ) -> std::process::Output {
-    Command::new("git")
+    tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_SSH_COMMAND", &project.ssh_command)
@@ -138,7 +137,7 @@ fn assert_git_succeeded(output: &std::process::Output, args: &[&str]) -> String 
 
 /// Plain `git` with no transport wiring — for setting up and inspecting the origin.
 fn local_git(cwd: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Acceptance")
@@ -352,6 +351,8 @@ async fn a_served_project(suffix: &str) -> AServedProject {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_a_daemon_project_onto_the_head_the_origin_is_on() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a daemon serving "my-app"
     let project = a_served_project("clone").await;
     let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
@@ -371,6 +372,8 @@ async fn clones_a_daemon_project_onto_the_head_the_origin_is_on() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_when_git_passes_ssh_options_ahead_of_the_host() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given git's `ssh` variant, which prefixes the argv with its protocol-v2 probe
     // (`-o SendEnv=GIT_PROTOCOL`) rather than passing a bare `<host> <command>`
     let project = a_served_project("clone-ssh-variant").await;
@@ -389,6 +392,8 @@ async fn clones_when_git_passes_ssh_options_ahead_of_the_host() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_binary_content_without_corrupting_a_single_byte() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a repository whose contents include every byte value
     let project = a_served_project("binary").await;
     let expected = std::fs::read(project.repo_path.join("payload.bin")).expect("read origin blob");
@@ -410,6 +415,8 @@ async fn clones_binary_content_without_corrupting_a_single_byte() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn passes_gits_own_integrity_check_on_the_cloned_object_database() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a fresh clone
     let project = a_served_project("fsck").await;
     git_ok(
@@ -433,6 +440,8 @@ async fn passes_gits_own_integrity_check_on_the_cloned_object_database() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn resolves_a_project_by_id_in_the_remote_url_as_well_as_by_name() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a remote written with the project's uuid
     let project = a_served_project("by-id").await;
     let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
@@ -458,6 +467,8 @@ async fn resolves_a_project_by_id_in_the_remote_url_as_well_as_by_name() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_with_a_refresh_token_alone_because_an_access_token_expires_in_five_minutes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a client configured with only the 7-day refresh token — the credential a developer
     // puts in a GIT_SSH_COMMAND once and forgets
     let mut project = a_served_project("refresh-token").await;
@@ -484,6 +495,8 @@ async fn clones_with_a_refresh_token_alone_because_an_access_token_expires_in_fi
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn fetches_a_commit_that_landed_upstream_after_the_clone() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clone taken before an upstream commit
     let project = a_served_project("fetch").await;
     git_ok(
@@ -512,6 +525,8 @@ async fn fetches_a_commit_that_landed_upstream_after_the_clone() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn pushes_a_new_branch_into_the_daemon_side_repository() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clone with a commit on a new branch
     let project = a_served_project("push").await;
     git_ok(
@@ -542,6 +557,8 @@ async fn pushes_a_new_branch_into_the_daemon_side_repository() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn refuses_a_push_to_the_branch_the_daemon_side_repository_has_checked_out() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clone with a commit on the branch the origin itself is sitting on
     let project = a_served_project("deny-current-branch").await;
     git_ok(
@@ -582,6 +599,8 @@ async fn refuses_a_push_to_the_branch_the_daemon_side_repository_has_checked_out
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn surfaces_a_remote_failure_as_a_failing_git_command_rather_than_a_silent_success() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a remote naming a project the daemon does not serve
     let project = a_served_project("unknown-project").await;
 
@@ -619,6 +638,8 @@ async fn surfaces_a_remote_failure_as_a_failing_git_command_rather_than_a_silent
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn refuses_an_unauthenticated_clone_before_any_room_token_is_minted() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a client presenting a token this deployment did not sign
     let mut project = a_served_project("unauthenticated").await;
     project.ssh_command = project.ssh_command_with("--session-token not-a-valid-token");
@@ -646,6 +667,8 @@ async fn refuses_an_unauthenticated_clone_before_any_room_token_is_minted() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn reports_an_unreachable_daemon_within_the_connect_timeout() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a remote naming a daemon that is not in the room
     let mut project = a_served_project("absent-daemon").await;
     project.ssh_command = format!("{} --connect-timeout-secs 2", project.ssh_command);

@@ -470,6 +470,8 @@ fn never_renders_the_token_it_runs_git_with() {
 
 #[test]
 fn restores_the_sessions_uncommitted_edits_while_leaving_head_on_the_sessions_commit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent has written a file it has not committed, published as the
     // session's WIP ref, and a mirror pointed at that repository
     let scratch = tempfile::tempdir().expect("tempdir");
@@ -494,6 +496,8 @@ fn restores_the_sessions_uncommitted_edits_while_leaving_head_on_the_sessions_co
 
 #[test]
 fn discards_a_local_edit_made_inside_the_mirror() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a mirror someone has edited by hand (AC33)
     let scratch = tempfile::tempdir().expect("tempdir");
     let session = scratch.path().join("session");
@@ -577,12 +581,17 @@ fn run_all(cwd: &Path, commands: &[GitInvocation]) {
 /// Run git in `cwd`, returning stdout. A failure panics with git's own stderr — a test that hid it
 /// would report "the mirror is wrong" when the truth is "the fixture never built".
 fn git(cwd: &Path, args: &[&str]) -> String {
-    run_git_process(Command::new("git").args(args).current_dir(cwd), args)
+    run_git_process(
+        tddy_workspace_bins::git_stub::command()
+            .args(args)
+            .current_dir(cwd),
+        args,
+    )
 }
 
 fn git_with_index(cwd: &Path, index: &str, args: &[&str]) -> String {
     run_git_process(
-        Command::new("git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(cwd)
             .env("GIT_INDEX_FILE", index),

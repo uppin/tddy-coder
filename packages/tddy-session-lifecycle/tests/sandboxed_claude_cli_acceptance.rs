@@ -199,7 +199,7 @@ impl tddy_actions::tool::ToolHost for APathHost {
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {
     let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(dir);
         for (k, v) in envs {
             cmd.env(k, v);
@@ -287,6 +287,8 @@ fn sandbox_start_request() -> StartSessionRequest {
 #[cfg(not(target_os = "macos"))]
 #[tokio::test]
 async fn start_session_sandbox_unsupported_on_non_darwin() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -322,6 +324,8 @@ async fn start_session_sandbox_unsupported_on_non_darwin() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -535,7 +539,7 @@ async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
         &["add", "README.md"][..],
         &["commit", "-m", "add readme"][..],
     ] {
-        let mut cmd = std::process::Command::new("git");
+        let mut cmd = tddy_workspace_bins::git_stub::command();
         cmd.args(args).current_dir(repo_dir.path());
         for (k, v) in git_env {
             cmd.env(k, v);

@@ -12,7 +12,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
@@ -37,7 +36,7 @@ const NODE: &str = "n1";
 const NODE_BRANCH: &str = "feature/stack/n1";
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = tddy_workspace_bins::git_stub::command()
         .current_dir(dir)
         .args(args)
         .output()
@@ -211,6 +210,8 @@ async fn repoint(daemon: &TestDaemon) -> Result<(), Status> {
 
 #[tokio::test]
 async fn a_local_gh_sessions_repoint_asks_the_hosts_gh_not_the_vault() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a Local gh project and a host whose gh is logged out
     let world = a_repoint_of_a_started_node_in_a_project(true);
     let gh_dir = tempfile::tempdir().unwrap();
@@ -238,6 +239,8 @@ async fn a_local_gh_sessions_repoint_asks_the_hosts_gh_not_the_vault() {
 
 #[tokio::test]
 async fn a_vault_sessions_repoint_never_asks_the_hosts_gh() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a vault project and a host with no vaults wired, whose gh would record being asked
     let world = a_repoint_of_a_started_node_in_a_project(false);
     let gh_dir = tempfile::tempdir().unwrap();
@@ -262,6 +265,8 @@ async fn a_vault_sessions_repoint_never_asks_the_hosts_gh() {
 
 #[tokio::test]
 async fn a_session_started_as_local_gh_asks_gh_even_when_its_project_row_says_vault() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a vault project, and a session whose start recorded Local gh
     let world = a_repoint_of_a_started_node_in_a_project(false);
     world.started_with(SessionGithubSource::LocalGh);

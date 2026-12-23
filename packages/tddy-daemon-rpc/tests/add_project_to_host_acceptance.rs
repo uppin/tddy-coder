@@ -3,7 +3,6 @@
 //! idempotent and validates its input (PRD docs/ft/web/projects-screen-multi-host.md).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -25,7 +24,7 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 const GIVEN_PROJECT_ID: &str = "11111111-2222-4333-8444-555555555555";
 
 fn require_git() {
-    let ok = Command::new("git")
+    let ok = tddy_workspace_bins::git_stub::command()
         .arg("--version")
         .status()
         .map(|s| s.success())
@@ -37,7 +36,7 @@ fn require_git() {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -126,6 +125,8 @@ fn a_request(project_id: &str, git_url: &str) -> AddProjectToHostRequest {
 
 #[tokio::test]
 async fn add_project_to_host_locally_clones_and_persists_the_row_reusing_the_given_project_id() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();

@@ -239,7 +239,7 @@ impl Drop for ADaemonHoldingItsCut {
 }
 
 fn git(cwd: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
+    let status = tddy_workspace_bins::git_stub::command()
         .current_dir(cwd)
         .args(args)
         .status()
@@ -371,6 +371,8 @@ fn a_missing_repository_url() -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_running_start_is_listed_with_its_project_agent_and_latest_line_before_its_session_exists(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -425,6 +427,8 @@ async fn a_running_start_is_listed_with_its_project_agent_and_latest_line_before
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_is_not_listed_without_include_starts() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -449,6 +453,8 @@ async fn a_start_is_not_listed_without_include_starts() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_succeeded_start_leaves_the_list_once_its_session_is_listed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut, listed while it runs
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -515,6 +521,8 @@ async fn a_failed_start_stays_listed_with_its_error_until_dismissed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut, cancelled there
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -547,6 +555,8 @@ async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn dismissing_a_running_start_is_refused_until_it_is_cancelled() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -598,6 +608,8 @@ async fn dismissing_another_users_start_is_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn dismissing_an_unknown_start_is_refused_naming_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with no start
     let daemon = a_daemon_with_a_project();
 

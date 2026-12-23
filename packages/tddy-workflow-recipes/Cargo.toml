@@ -30,6 +30,7 @@ uuid = { version = "1", features = ["v7"] }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # The suites that exercise the stack operations and the merge journal over a session's stack.

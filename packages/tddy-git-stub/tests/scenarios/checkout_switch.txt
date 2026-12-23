@@ -1,0 +1,71 @@
+# `checkout` and `switch`: branches, detaching, creating, carrying local changes, refusing to lose them.
+init -q -b main
+> a.txt one
+> b.txt one
+add -A
+commit -q -m first
+checkout -b feature
+branch --show-current
+> a.txt feature
+add a.txt
+commit -q -m on-feature
+checkout main
+cat-file -p HEAD:a.txt
+checkout main
+checkout feature
+checkout -b feature
+checkout -B feature main
+branch --show-current
+rev-parse feature
+checkout -B other
+checkout nosuch
+switch nosuch
+switch feature
+> b.txt dirty
+checkout main
+status --porcelain
+checkout feature
+status --porcelain
+> a.txt dirty
+checkout main
+status --porcelain
+checkout -f main
+status --porcelain
+checkout --detach
+branch --show-current
+status --porcelain -b
+checkout main
+switch --detach feature
+rev-parse HEAD
+switch main
+switch -c fresh
+branch --show-current
+switch -c fresh
+switch -C fresh main
+branch --show-current
+switch -c from-feature feature
+rev-parse HEAD
+switch main
+checkout -b from-sha feature~1
+rev-parse HEAD
+checkout main
+checkout feature -- a.txt
+status --porcelain
+checkout -- a.txt
+status --porcelain
+> b.txt local
+checkout -- b.txt
+status --porcelain
+checkout main -- nosuch.txt
+checkout HEAD~1
+branch --show-current
+switch main
+switch --orphan clean-slate
+branch --show-current
+status --porcelain
+ls-files
+log
+switch main
+checkout --orphan keeps
+branch --show-current
+status --porcelain

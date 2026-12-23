@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
 use tddy_core::resolve_chain_integration_base_ref_from_parent_session;
@@ -18,7 +17,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let o = Command::new("git")
+    let o = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(repo)
         .output()
@@ -49,6 +48,8 @@ fn init_origin_master_repo(repo: &Path) {
 /// acceptance tests).
 #[test]
 fn chain_base_resolved_from_parent_session_changeset_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("resolve-base");
     let repo = base.join("repo");
@@ -91,6 +92,8 @@ fn chain_base_resolved_from_parent_session_changeset_branch() {
 /// fallback to default integration base).
 #[test]
 fn chain_rejected_when_parent_has_no_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("no-branch");
     let repo = base.join("repo");
@@ -139,6 +142,8 @@ fn chain_rejected_when_parent_has_no_branch() {
 /// selected project repository; resolver must reject (stricter guard — changeset outstanding).
 #[test]
 fn chain_rejects_when_parent_changeset_omits_repo_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("no-repo-path");
     let repo = base.join("repo");

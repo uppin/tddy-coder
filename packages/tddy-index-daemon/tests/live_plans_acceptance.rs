@@ -75,7 +75,7 @@ fn a_workspace_whose_test_binary_stands_alone() -> tempfile::TempDir {
             "baseline",
         ],
     ] {
-        let status = std::process::Command::new("git")
+        let status = tddy_workspace_bins::git_stub::command()
             .args(&args)
             .current_dir(workspace.path())
             .status()

@@ -12984,6 +12984,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-tool-engine",
  "tddy-workflow-recipes",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -13323,6 +13324,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-testing-commons",
  "tddy-workflow",
+ "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13624,6 +13626,7 @@ dependencies = [
  "tddy-fs",
  "tddy-git-exec",
  "tddy-remote-shell",
+ "tddy-workspace-bins",
  "tokio",
 ]
 
@@ -13632,6 +13635,7 @@ name = "tddy-git-clone"
 version = "0.1.0"
 dependencies = [
  "tddy-fs",
+ "tddy-workspace-bins",
  "tempfile",
 ]
 
@@ -13641,6 +13645,16 @@ version = "0.1.0"
 dependencies = [
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-git-stub"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "pretty_assertions",
+ "sha1 0.10.6",
+ "tempfile",
 ]
 
 [[package]]
@@ -13791,6 +13805,7 @@ dependencies = [
  "tddy-service",
  "tddy-stdio",
  "tddy-task",
+ "tddy-workspace-bins",
  "tddy-zed-extensions",
  "tempfile",
  "tokio",
@@ -13945,6 +13960,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -14158,6 +14174,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-rpc",
  "tddy-service",
+ "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
@@ -14302,6 +14319,7 @@ dependencies = [
  "sha2 0.10.9",
  "tddy-fs",
  "tddy-git-exec",
+ "tddy-workspace-bins",
  "tempfile",
  "walkdir",
 ]
@@ -14685,6 +14703,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-testing-commons",
  "tddy-usage",
+ "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14765,6 +14784,7 @@ dependencies = [
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",
+ "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -14948,6 +14968,7 @@ dependencies = [
  "tddy-service",
  "tddy-testing-commons",
  "tddy-workflow",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -14999,6 +15020,7 @@ dependencies = [
  "tddy-remote-shell",
  "tddy-session-store",
  "tddy-workflow",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -15026,6 +15048,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-usage",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "uuid",
@@ -15067,6 +15090,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-task",
  "tddy-tool-engine",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -15249,6 +15273,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
  "tddy-task",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15393,6 +15418,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-tools",
  "tddy-workflow-recipes",
+ "tddy-workspace-bins",
  "tddy-zed-extensions",
  "tempfile",
  "tokio",
@@ -15574,6 +15600,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-worktree",
  "tddy-workflow",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "uuid",
@@ -15636,6 +15663,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "uuid",
@@ -15682,6 +15710,7 @@ dependencies = [
  "tddy-ssh-key",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15706,6 +15735,7 @@ dependencies = [
  "tddy-lsp",
  "tddy-session-store",
  "tddy-task",
+ "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",

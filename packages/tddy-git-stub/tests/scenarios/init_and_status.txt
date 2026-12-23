@@ -1,0 +1,6 @@
+# A fresh repository: where it is, what HEAD names, and a clean status.
+init -q -b main
+rev-parse --is-inside-work-tree
+rev-parse --show-toplevel
+symbolic-ref HEAD
+status --porcelain

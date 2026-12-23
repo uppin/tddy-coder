@@ -19,6 +19,8 @@ def _without(files, removed):
     gone = {f: True for f in removed}
     return [f for f in files if f not in gone]
 
+_GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
+
 def tddy_rust_crate(
         name,
         deps = [],
@@ -33,6 +35,7 @@ def tddy_rust_crate(
         test_data = [],
         test_run_env = {},
         test_bins = {},
+        git_stub = True,
         build_script = False,
         build_deps = [],
         build_script_srcs = [],
@@ -73,6 +76,9 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        git_stub: whether the tests run against the stub git (`#bazel-rust-2` 8/19): `tddy-git-stub` joins
+            every test target's `data` and `TDDY_GIT_BIN` names it. `False` only on the stub's own
+            targets, which cannot depend on themselves.
         test_run_env: environment variables the tests run with; values take `$(rlocationpath <label>)`
             for a label in `test_data` (a test that runs a tool, with `CARGO` naming the toolchain's
             cargo). Separate from `rustc_env`, which is compile-time.
@@ -153,6 +159,18 @@ def tddy_rust_crate(
     for bin_dir in bin_dirs:
         run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
 
+    # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
+    serial_args = []
+    if git_stub:
+        test_data = test_data + [_GIT_STUB]
+        # `host_git_until` switches TDDY_GIT_BIN for the whole process while a marked test runs, so an
+        # unmarked test running beside it can start the host git on a stub-made repository (the stub
+        # reads git's binary index as text and fails). cargo's runner (nextest) gives each test a
+        # process; a Bazel rust_test runs one process per binary, so the tests run one at a time.
+        # FIXME(#bazel-rust-2 git-stub-merge): drop this when the last marker is gone.
+        serial_args = ["--test-threads=1"]
+        run_env["TDDY_GIT_BIN"] = "../$(rlocationpath %s)" % _GIT_STUB
+
     common = dict(
         edition = edition,
         crate_features = crate_features,
@@ -181,7 +199,7 @@ def tddy_rust_crate(
                 deps = test_deps,
                 proc_macro_deps = test_proc_macros,
                 data = package_files + test_data + bin_data,
-                args = unit_test_args,
+                args = unit_test_args + serial_args,
                 env = run_env,
                 edition = edition,
                 crate_features = crate_features,
@@ -220,6 +238,7 @@ def tddy_rust_crate(
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
             data = package_files + test_data + bin_data,
+            args = serial_args,
             env = run_env,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.

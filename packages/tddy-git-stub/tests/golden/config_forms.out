@@ -1,0 +1,68 @@
+$ git init -q -b main
+[exit 0]
+$ git config user.name Ada
+[exit 0]
+$ git config user.name
+Ada
+[exit 0]
+$ git config --get user.name
+Ada
+[exit 0]
+$ git config --local --get user.name
+Ada
+[exit 0]
+$ git config --get user.missing
+[exit 1]
+$ git config user.name Grace
+[exit 0]
+$ git config --get user.name
+Grace
+[exit 0]
+$ git config --unset user.name
+[exit 0]
+$ git config --unset user.name
+[exit 5]
+$ git config --get user.name
+[exit 1]
+$ git config --add remote.origin.uploadpack first
+[exit 0]
+$ git config --add remote.origin.uploadpack second
+[exit 0]
+$ git config --get-all remote.origin.uploadpack
+first
+second
+[exit 0]
+$ git config --get remote.origin.uploadpack
+second
+[exit 0]
+$ git config remote.origin.uploadpack third
+[exit 5]
+$ git config --unset-all remote.origin.uploadpack
+[exit 0]
+$ git config --get-all remote.origin.uploadpack
+[exit 1]
+$ git config commit.gpgsign false
+[exit 0]
+$ git config --bool commit.gpgsign
+false
+[exit 0]
+$ git config --get --bool commit.gpgsign
+false
+[exit 0]
+$ git config --bool feature.flag yes
+[exit 0]
+$ git config feature.flag
+true
+[exit 0]
+$ git config user.email ada@example.com
+[exit 0]
+$ git config nokey
+[exit 1]
+$ git -c user.name=Over config user.name
+Over
+[exit 0]
+$ git -c user.name=Over config --local user.name
+[exit 1]
+$ git config core.bare
+false
+[exit 0]

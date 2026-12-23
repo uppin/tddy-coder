@@ -64,6 +64,7 @@ members = [
     "packages/tddy-git",
     "packages/tddy-git-exec",
     "packages/tddy-git-clone",
+    "packages/tddy-git-stub",
     "packages/tddy-github",
     "packages/tddy-github-inbox",
     "packages/tddy-daemon",

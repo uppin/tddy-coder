@@ -8,7 +8,6 @@
 //! is an error rather than a zeroed success that would render as "clean".
 
 use std::path::Path;
-use std::process::Command;
 
 use tddy_session_worktree::base_sync::{branch_base_sync, BranchBaseSync};
 
@@ -133,7 +132,7 @@ impl RepoFixture {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let output = Command::new("git")
+        let output = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(self.root())
             .output()
@@ -167,6 +166,8 @@ fn the_failure_message_of(result: Result<BranchBaseSync, String>) -> String {
 
 #[test]
 fn a_branch_that_forked_from_an_unchanged_base_is_ahead_and_not_behind() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — a base that has not moved since the branch forked, and two commits on the branch
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
@@ -199,6 +200,8 @@ fn a_branch_that_forked_from_an_unchanged_base_is_ahead_and_not_behind() {
 
 #[test]
 fn a_branch_whose_base_moved_on_is_behind_by_the_commits_it_lacks() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the branch has one commit, the base gained two after the fork
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
@@ -228,6 +231,8 @@ fn a_branch_whose_base_moved_on_is_behind_by_the_commits_it_lacks() {
 
 #[test]
 fn a_branch_that_touched_the_same_lines_as_its_base_reports_the_conflicting_paths() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — branch and base edited the same file differently after the fork
     let repo = a_repo()
         .with_commit_on("master", "shared.txt", "one")
@@ -253,6 +258,8 @@ fn a_branch_that_touched_the_same_lines_as_its_base_reports_the_conflicting_path
 
 #[test]
 fn a_branch_that_touched_different_files_from_its_base_is_clean_though_behind() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — branch and base moved on, but in different files
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
@@ -285,6 +292,8 @@ fn a_branch_that_touched_different_files_from_its_base_is_clean_though_behind() 
 
 #[test]
 fn the_probe_leaves_the_working_tree_the_index_and_the_head_exactly_as_it_found_them() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — a conflicting pair, so the probe has to do the expensive merge work, plus an
     // uncommitted file so the working tree state is something the probe could destroy
     let repo = a_repo()
@@ -329,6 +338,8 @@ fn the_probe_leaves_the_working_tree_the_index_and_the_head_exactly_as_it_found_
 
 #[test]
 fn the_base_is_compared_against_its_remote_tracking_ref_not_a_stale_local_branch() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — origin/master carries two commits that the stale local master has never seen
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
@@ -356,6 +367,8 @@ fn the_base_is_compared_against_its_remote_tracking_ref_not_a_stale_local_branch
 
 #[test]
 fn a_base_named_with_its_remote_prefix_resolves_to_the_same_ref_as_without_it() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — a published base, named to the probe both ways
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
@@ -384,6 +397,8 @@ fn a_base_named_with_its_remote_prefix_resolves_to_the_same_ref_as_without_it() 
 
 #[test]
 fn a_branch_that_exists_only_on_origin_is_compared_through_its_remote_ref() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the branch was published and its local copy deleted
     let repo = a_repo()
         .with_commit_on("master", "a.txt", "one")
