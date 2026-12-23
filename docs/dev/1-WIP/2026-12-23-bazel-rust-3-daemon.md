@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — top-level daemon lib + bin (45 ws deps, 11 ws dev-deps, 48 integration tests + unit), re-enables tddy-model-registry
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/daemon` · **Title**: `build(bazel): build tddy-daemon with Bazel (#bazel-rust-3 9/10)`
+**PR**: [#1347](https://github.com/uppin/tddy-coder/pull/1347) · **Branch**: `feature/bazel-rust-3/daemon` · **Title**: `build(bazel): build tddy-daemon with Bazel (#bazel-rust-3 9/10)`
 
 ## Initial Discovery
 
@@ -173,7 +173,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/daemon.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
 
-**Red (pass 2):** _Populated in pass 2 after commit 2._
+**Red (pass 2, 2026-12-23):** `bazel/acceptance/daemon.txt` (`2 build`, `44 test`, `7 excluded`): list syntax and `excluded` TODO validation pass (`problems=0` across 1 new crate TODO file(s)); every target crate (`packages/tddy-daemon`) has no `BUILD.bazel` yet (`no such package` under `scripts/bazel-acceptance.sh` on the macOS `/green` host, per operator decision A3).
 
 `bazel/acceptance/daemon.txt`:
 
@@ -247,7 +247,7 @@ test  //packages/tddy-model-registry:test-model_registry_service_acceptance
 
 ### Links revised in pass 2
 
-_Populated in pass 2 (Step 6h)._
+- **No link changed** for `n9 (#1347)`: acceptance list and excluded-test screen confirm the exact crate and ancestor dependencies planned in Pass 1.
 
 ## Decisions & trade-offs
 
@@ -284,10 +284,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
