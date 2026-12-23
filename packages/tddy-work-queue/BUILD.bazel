@@ -17,5 +17,6 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-changeset",
         "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-workspace-bins",
     ],
 )

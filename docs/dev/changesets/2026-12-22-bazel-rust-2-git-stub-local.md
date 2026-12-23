@@ -17,4 +17,4 @@
 - **Bazel:** `tddy_rust_crate(git_stub = True)` (default): the stub joins every test's `data` and `TDDY_GIT_BIN` is its runfiles path. `bazel/acceptance/git-stub-local.txt`. `tddy-git` `branch_worktree_resolution` and
   `tddy-agent-backend` `headless_protocol_unit`, `session_pointer` leave `excluded_tests` and their TODO rows.
 - **Production, cargo-neutral:** `tddy-code-restructuring` routed four `git` spawns (`apply.rs`) through `tddy-git-exec`; they had bypassed `TDDY_GIT_BIN`.
-- Skill lesson 48; guide § The stub git.
+- Skill lesson 48; guide § The stub git. On Bazel the tests of every crate run one at a time (`--test-threads=1`) while any `host_git_until` marker exists — `scripts/bazel-acceptance.sh --all`: 20 lists, 517 tests pass.
