@@ -32,6 +32,8 @@ tddy_rust_crate(
     ],
     test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner"},
     excluded_tests = [
+        # Needs the `tddy-tools` binary (`build tddy-tools first`): `tddy-tools-cli` is not on Bazel yet, and a test finds its workspace binaries in one directory. It also needs the seatbelt profile.
+        "tests/sandbox_session_stdio_acceptance.rs",
         # Each applies or starts a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox (lesson 51).
         "tests/action_sandbox_acceptance.rs",
         "tests/hermetic_build_action_acceptance.rs",
@@ -40,8 +42,6 @@ tddy_rust_crate(
         "tests/declared_tools_workspace_jail_acceptance.rs",
         # The runner binds a unix socket under the test's temp directory, whose path is longer than macOS's 104 bytes.
         "tests/sandbox_runner_stdio_acceptance.rs",
-        # Includes `tddy-agent-launch`'s sources at compile time, and that crate is not on Bazel yet, so there is no filegroup to hand over.
-        "tests/sandbox_session_stdio_acceptance.rs",
     ],
     # The test reads `Cargo.toml` metadata through `cargo`.
     test_data = [

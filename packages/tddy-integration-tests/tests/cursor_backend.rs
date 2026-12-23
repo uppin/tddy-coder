@@ -323,7 +323,10 @@ fn cursor_turn_registers_the_tool_server_in_the_checkout_and_removes_it_after() 
 #[ignore = "inline clarification-questions parsing removed; use tool events or tddy-tools ask"]
 async fn cursor_backend_plan_returns_clarification_needed_when_stream_has_questions() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cursor-clarification-plan");
+    let tmp = std::env::temp_dir().join(format!(
+        "tddy-cursor-clarification-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 
@@ -340,7 +343,10 @@ async fn cursor_backend_plan_returns_clarification_needed_when_stream_has_questi
     let (backend, _workspace) =
         a_spec_backend("cursor", &format!("cat \"{}\"", stream_path.display()));
     let backend = Arc::new(backend);
-    let storage_dir = std::env::temp_dir().join("tddy-cursor-clarification-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-cursor-clarification-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 

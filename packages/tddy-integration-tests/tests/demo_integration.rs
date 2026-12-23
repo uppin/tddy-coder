@@ -62,7 +62,8 @@ async fn setup_session_dir_with_green_complete(
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join(format!("tddy-demo-engine-{}", label));
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-demo-engine-{}-{}", label, std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -284,7 +285,8 @@ async fn evaluate_accepts_green_complete_state() {
 #[tokio::test]
 async fn evaluate_accepts_demo_complete_state() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-demo-eval-accepts-dc");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-demo-eval-accepts-dc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Summary\nTest.").expect("write PRD");
@@ -297,7 +299,8 @@ async fn evaluate_accepts_demo_complete_state() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-demo-eval-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-demo-eval-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

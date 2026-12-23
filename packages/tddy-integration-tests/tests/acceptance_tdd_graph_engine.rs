@@ -124,7 +124,7 @@ async fn graph_builder_supports_conditional_edges() {
 #[tokio::test]
 async fn session_storage_saves_and_loads() {
     // Given
-    let dir = std::env::temp_dir().join("tddy-session-test");
+    let dir = std::env::temp_dir().join(format!("tddy-session-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = FileSessionStorage::new(dir.clone());
 
@@ -151,7 +151,7 @@ async fn session_storage_saves_and_loads() {
 #[tokio::test]
 async fn flow_runner_executes_single_task() {
     // Given
-    let dir = std::env::temp_dir().join("tddy-flowrunner-test");
+    let dir = std::env::temp_dir().join(format!("tddy-flowrunner-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
 
@@ -184,7 +184,7 @@ async fn flow_runner_executes_single_task() {
 #[tokio::test]
 async fn flow_runner_chains_two_tasks() {
     // Given
-    let dir = std::env::temp_dir().join("tddy-flowrunner-chain");
+    let dir = std::env::temp_dir().join(format!("tddy-flowrunner-chain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
 
@@ -245,7 +245,8 @@ async fn build_tdd_workflow_graph_creates_graph() {
 #[tokio::test]
 async fn workflow_engine_run_goal_plan_completes() {
     // Given
-    let storage_dir = std::env::temp_dir().join("tddy-engine-plan-test");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-engine-plan-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let output_dir = storage_dir.join("plan-output");
     std::fs::create_dir_all(&output_dir).unwrap();
@@ -305,7 +306,8 @@ async fn workflow_engine_run_goal_plan_completes() {
 #[tokio::test]
 async fn workflow_engine_run_full_workflow_completes_with_stub() {
     // Given
-    let storage_dir = std::env::temp_dir().join("tddy-engine-full-test");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-engine-full-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let output_dir = storage_dir.join("plan-output");
     std::fs::create_dir_all(&output_dir).unwrap();

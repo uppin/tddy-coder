@@ -25,7 +25,8 @@ fn stub_agent_path() -> PathBuf {
 
 /// Writes a stub scenario JSON to a unique temp file and returns its path.
 fn write_scenario(name: &str, json: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("tddy-acp-host-bridge-test");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-acp-host-bridge-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create scenario dir");
     let path = dir.join(format!("{}-{}.json", std::process::id(), name));
     std::fs::write(&path, json).expect("write scenario");

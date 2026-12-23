@@ -49,7 +49,7 @@ fn stub_agent_path() -> PathBuf {
 }
 
 fn with_an_empty_turn_scenario() {
-    let dir = std::env::temp_dir().join("tddy-opencode-acp-test");
+    let dir = std::env::temp_dir().join(format!("tddy-opencode-acp-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scenario dir");
     let scenario = dir.join("empty.json");
     std::fs::write(

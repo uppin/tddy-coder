@@ -55,7 +55,8 @@ async fn full_workflow_chains_all_steps() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-full-chain-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-full-chain-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -111,7 +112,8 @@ async fn full_workflow_with_stub_backend_reaches_green_complete() {
     let (output_dir, _) = temp_dir_with_git_repo("full-workflow-stub");
 
     let backend = Arc::new(StubBackend::new());
-    let storage_dir = std::env::temp_dir().join("tddy-full-stub-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-full-stub-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -220,7 +222,8 @@ async fn full_workflow_resume_from_planned() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-resume-planned-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-resume-planned-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -249,7 +252,8 @@ async fn full_workflow_resume_from_planned() {
 #[tokio::test]
 async fn full_workflow_resume_from_acceptance_tests_ready() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-full-resume-at");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-full-resume-at-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -268,7 +272,8 @@ async fn full_workflow_resume_from_acceptance_tests_ready() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-resume-at-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-resume-at-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -326,7 +331,8 @@ async fn full_workflow_includes_demo_and_evaluate() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-full-demo-eval-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-full-demo-eval-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -379,7 +385,8 @@ async fn full_workflow_skip_demo_goes_to_evaluate() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-skip-demo-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-skip-demo-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -511,7 +518,10 @@ async fn plain_full_workflow_uses_single_workflow_instance() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-single-instance-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-single-instance-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -604,7 +614,8 @@ async fn full_workflow_chains_all_eight_steps_with_validate_and_refactor() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-full-9-steps-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-full-9-steps-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -657,7 +668,8 @@ async fn full_workflow_chains_all_eight_steps_with_validate_and_refactor() {
 #[tokio::test]
 async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-hooks-elicit-prd");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-hooks-elicit-prd-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# Test PRD\n\nContent here.").expect("write PRD");
@@ -701,7 +713,8 @@ async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
 #[tokio::test]
 async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-hooks-elicit-nonplan");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-hooks-elicit-nonplan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD").expect("write PRD");
@@ -736,7 +749,8 @@ async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
 #[tokio::test]
 async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-hooks-elicit-noprd");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-hooks-elicit-noprd-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
 
@@ -766,7 +780,8 @@ async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
 #[tokio::test]
 async fn full_workflow_returns_elicitation_needed_after_plan() {
     // Given
-    let output_dir = std::env::temp_dir().join("tddy-full-wf-elicit");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-full-wf-elicit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
     let session_dir = session_dir_for_new_session();
@@ -780,7 +795,8 @@ async fn full_workflow_returns_elicitation_needed_after_plan() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-full-elicit-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-full-elicit-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir.clone());
 
@@ -840,7 +856,10 @@ async fn full_workflow_resumes_after_elicitation_approval() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-full-elicit-resume-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-full-elicit-resume-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),
@@ -905,7 +924,8 @@ async fn full_workflow_skip_demo_includes_validate_and_refactor() {
     backend.push_ok(REFACTOR_OUTPUT_COMPLETE);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-skip-demo-8-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-skip-demo-8-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(
         SharedBackend::from_arc(backend.clone()),

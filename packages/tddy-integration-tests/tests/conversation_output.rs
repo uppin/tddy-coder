@@ -23,7 +23,7 @@ const RAW_STREAM: &str = r#"{"type":"system","session_id":"sess-1"}
 /// When conversation_output_path is set, MockBackend writes raw bytes to the file.
 #[tokio::test]
 async fn mock_backend_writes_conversation_to_file_when_path_set() {
-    let tmp = std::env::temp_dir().join("tddy-conv-output-mock");
+    let tmp = std::env::temp_dir().join(format!("tddy-conv-output-mock-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     let output_file = tmp.join("conversation.ndjson");
@@ -31,7 +31,10 @@ async fn mock_backend_writes_conversation_to_file_when_path_set() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok_with_raw_stream(PLAN_OUTPUT, RAW_STREAM);
 
-    let storage_dir = std::env::temp_dir().join("tddy-conv-output-mock-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-conv-output-mock-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -61,7 +64,7 @@ async fn mock_backend_writes_conversation_to_file_when_path_set() {
 #[tokio::test]
 async fn mock_backend_creates_no_file_when_path_not_set() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-conv-output-none");
+    let tmp = std::env::temp_dir().join(format!("tddy-conv-output-none-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     let output_file = tmp.join("conversation.ndjson");
@@ -69,7 +72,10 @@ async fn mock_backend_creates_no_file_when_path_not_set() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-conv-output-none-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-conv-output-none-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

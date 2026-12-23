@@ -17,7 +17,7 @@
 //! avoids for a property that's fully determined by which literal appears in the source.
 
 fn run_rs_source() -> &'static str {
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/run.rs"))
+    include_str!("../src/run.rs")
 }
 
 #[test]

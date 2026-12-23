@@ -34,7 +34,8 @@ fn setup_session_dir_with_red_output(session_dir: &std::path::Path) {
 #[tokio::test]
 async fn reads_progress_md_and_invokes_backend() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-plan-dir-1");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-plan-dir-1-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -42,7 +43,8 @@ async fn reads_progress_md_and_invokes_backend() {
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-1");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -84,14 +86,16 @@ async fn reads_progress_md_and_invokes_backend() {
 #[tokio::test]
 async fn transitions_to_green_complete_when_all_pass() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-plan-dir-2");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-plan-dir-2-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-2");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -134,14 +138,16 @@ async fn transitions_to_green_complete_when_all_pass() {
 #[tokio::test]
 async fn transitions_to_failed_when_tests_fail() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-plan-dir-3");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-plan-dir-3-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_SOME_FAIL);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-3");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-3-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -179,14 +185,20 @@ async fn transitions_to_failed_when_tests_fail() {
 #[tokio::test]
 async fn returns_error_when_progress_md_missing() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-plan-dir-no-progress");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-green-plan-dir-no-progress-{}",
+        std::process::id()
+    ));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-no-progress");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-green-engine-no-progress-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -219,14 +231,18 @@ async fn returns_error_when_progress_md_missing() {
 #[tokio::test]
 async fn returns_error_when_impl_session_missing() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-plan-dir-no-impl-session");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-green-plan-dir-no-impl-session-{}",
+        std::process::id()
+    ));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-no-impl");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-no-impl-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -273,7 +289,10 @@ artifacts: {}
 #[tokio::test]
 async fn updates_progress_md_in_session_dir() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-updates-progress");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-green-updates-progress-{}",
+        std::process::id()
+    ));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -281,7 +300,8 @@ async fn updates_progress_md_in_session_dir() {
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-updates");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-updates-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -319,7 +339,8 @@ async fn updates_progress_md_in_session_dir() {
 #[tokio::test]
 async fn updates_acceptance_tests_md_in_session_dir() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-updates-at");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-updates-at-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
     let at_content = r#"# Acceptance Tests
 
@@ -355,7 +376,10 @@ cargo test
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-updates-at");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-green-engine-updates-at-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -390,7 +414,8 @@ cargo test
 #[tokio::test]
 async fn passes_goal_allowlist_to_invoke_request() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-allowlist");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-allowlist-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -398,7 +423,10 @@ async fn passes_goal_allowlist_to_invoke_request() {
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-allowlist");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-green-engine-allowlist-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -440,7 +468,8 @@ async fn passes_goal_allowlist_to_invoke_request() {
 #[tokio::test]
 async fn resumes_session_from_impl_session_file() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-resume-session");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-resume-session-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -448,7 +477,8 @@ async fn resumes_session_from_impl_session_file() {
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-engine-resume");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-engine-resume-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -499,13 +529,15 @@ async fn resumes_session_from_impl_session_file() {
 #[tokio::test]
 async fn writes_impl_session_file_in_session_dir() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-impl-session");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-impl-session-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-impl-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-impl-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -536,7 +568,8 @@ async fn writes_impl_session_file_in_session_dir() {
 #[tokio::test]
 async fn reports_demo_results() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-green-demo-results");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-green-demo-results-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
     std::fs::write(
         session_dir.join("demo-plan.md"),
@@ -551,7 +584,8 @@ async fn reports_demo_results() {
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_WITH_DEMO);
 
-    let storage_dir = std::env::temp_dir().join("tddy-green-demo-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-green-demo-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

@@ -71,6 +71,7 @@ test  //packages/tddy-daemon-auth:test-vault_unlock_across_restart_acceptance
 excluded packages/tddy-daemon-auth/tests/cross_crate_session_token_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-auth.md
 excluded packages/tddy-daemon-auth/tests/token_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-auth.md
 build //packages/tddy-spawn:tddy-spawn
+test  //packages/tddy-spawn:tddy-spawn-unit
 test  //packages/tddy-spawn:test-agent_def_spawn_argv_unit
 test  //packages/tddy-spawn:test-brokered_user_runner
 test  //packages/tddy-spawn:test-child_exit_acceptance
@@ -85,14 +86,14 @@ test  //packages/tddy-spawn:test-git_progress
 test  //packages/tddy-spawn:test-grpc_spawn_contract
 test  //packages/tddy-spawn:test-os_user_shell
 test  //packages/tddy-spawn:test-os_user_shell_through_a_supervisor
+test  //packages/tddy-spawn:test-pre_exec_safety
 test  //packages/tddy-spawn:test-provider_route_file
 test  //packages/tddy-spawn:test-session_git_environment
+test  //packages/tddy-spawn:test-spawn_session_id_uuid_v7
 test  //packages/tddy-spawn:test-supervised_clone_plan
 test  //packages/tddy-spawn:test-supervisor_routing
 test  //packages/tddy-spawn:test-usage_context_spawn
 test  //packages/tddy-spawn:test-worker_concurrency_acceptance
-excluded packages/tddy-spawn/tests/pre_exec_safety.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-spawn.md
-excluded packages/tddy-spawn/tests/spawn_session_id_uuid_v7.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-spawn.md
 build //packages/tddy-telegram:tddy-telegram
 test  //packages/tddy-telegram:tddy-telegram-unit
 test  //packages/tddy-telegram:test-fs_port

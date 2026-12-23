@@ -23,7 +23,8 @@ const UPDATE_DOCS_OUTPUT: &str =
 #[tokio::test]
 async fn refactor_invokes_backend_with_refactor_goal() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-refactor-goal-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-goal-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_refactoring_plan(&session_dir);
@@ -33,7 +34,8 @@ async fn refactor_invokes_backend_with_refactor_goal() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-refactor-goal-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-goal-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -69,7 +71,8 @@ async fn refactor_invokes_backend_with_refactor_goal() {
 #[tokio::test]
 async fn refactor_requires_refactoring_plan() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-refactor-no-plan");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-no-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     // Deliberately do NOT write refactoring-plan.md
@@ -77,7 +80,10 @@ async fn refactor_requires_refactoring_plan() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-refactor-no-plan-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-refactor-no-plan-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -104,7 +110,8 @@ async fn refactor_requires_refactoring_plan() {
 #[tokio::test]
 async fn refactor_transitions_to_refactor_complete() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-refactor-state-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-state-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_refactoring_plan(&session_dir);
@@ -114,7 +121,8 @@ async fn refactor_transitions_to_refactor_complete() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-refactor-state-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-state-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -145,7 +153,8 @@ async fn refactor_transitions_to_refactor_complete() {
 #[tokio::test]
 async fn refactor_parses_structured_response() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-refactor-parse-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-parse-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_refactoring_plan(&session_dir);
@@ -154,7 +163,8 @@ async fn refactor_parses_structured_response() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-refactor-parse-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-refactor-parse-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

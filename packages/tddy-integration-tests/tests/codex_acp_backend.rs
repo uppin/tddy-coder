@@ -86,7 +86,8 @@ async fn codex_acp_backend_fresh_session_returns_session_id() {
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
-    let scenario_dir = std::env::temp_dir().join("tddy-codex-acp-test");
+    let scenario_dir =
+        std::env::temp_dir().join(format!("tddy-codex-acp-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scenario_dir);
     let scenario_path = scenario_dir.join("empty.json");
     std::fs::write(&scenario_path, scenario).unwrap();
@@ -116,7 +117,8 @@ async fn codex_acp_backend_resume_uses_load_session() {
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
     );
     let scenario = r#"{"responses":[{"chunks":["resumed"],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
-    let scenario_dir = std::env::temp_dir().join("tddy-codex-acp-resume");
+    let scenario_dir =
+        std::env::temp_dir().join(format!("tddy-codex-acp-resume-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scenario_dir);
     let scenario_path = scenario_dir.join("resume.json");
     std::fs::write(&scenario_path, scenario).unwrap();

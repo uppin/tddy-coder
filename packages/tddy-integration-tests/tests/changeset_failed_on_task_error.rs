@@ -17,7 +17,10 @@ use tddy_workflow_recipes::TddWorkflowHooks;
 #[tokio::test]
 async fn changeset_persists_failed_when_runner_task_errors() {
     // Given
-    let dir = std::env::temp_dir().join("tddy-changeset-failed-on-error");
+    let dir = std::env::temp_dir().join(format!(
+        "tddy-changeset-failed-on-error-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -27,7 +30,10 @@ async fn changeset_persists_failed_when_runner_task_errors() {
     // When
     write_changeset(&dir, &cs).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-changeset-failed-storage");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-changeset-failed-storage-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     std::fs::create_dir_all(&storage_dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(storage_dir.clone()));

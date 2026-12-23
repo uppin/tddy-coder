@@ -32,7 +32,8 @@ async fn prompt_includes_context_header_when_prd_exists() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-at-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-ctx-hdr-at-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -81,7 +82,8 @@ async fn prompt_header_lists_prd_md_with_absolute_path() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-at-abs-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-ctx-hdr-at-abs-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -140,7 +142,10 @@ async fn prompt_header_omits_missing_artifacts() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-at-omit-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-ctx-hdr-at-omit-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -186,7 +191,10 @@ async fn prompt_header_is_separated_from_body_by_a_blank_line() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-at-blank-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-ctx-hdr-at-blank-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -236,7 +244,7 @@ async fn prompt_header_is_separated_from_body_by_a_blank_line() {
 #[tokio::test]
 async fn prompt_includes_context_header_when_multiple_artifacts_are_present() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-ctx-hdr-red");
+    let session_dir = std::env::temp_dir().join(format!("tddy-ctx-hdr-red-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -249,7 +257,8 @@ async fn prompt_includes_context_header_when_multiple_artifacts_are_present() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_JSON_VALID);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-red-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-ctx-hdr-red-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -296,13 +305,15 @@ async fn prompt_includes_context_header_when_multiple_artifacts_are_present() {
 #[tokio::test]
 async fn prompt_has_no_context_header_when_output_dir_is_empty() {
     // Given
-    let output_dir = std::env::temp_dir().join("tddy-ctx-hdr-plan-empty");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-ctx-hdr-plan-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON);
 
-    let storage_dir = std::env::temp_dir().join("tddy-ctx-hdr-plan-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-ctx-hdr-plan-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

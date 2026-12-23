@@ -4,7 +4,7 @@
 #[test]
 fn spawner_generates_uuid_v7_session_id() {
     // Given
-    let spawner_rs = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/spawner.rs"));
+    let spawner_rs = include_str!("../src/spawner.rs");
 
     // When / Then
     assert!(

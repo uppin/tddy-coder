@@ -92,7 +92,7 @@ async fn acp_backend_prompt_round_trip_returns_accumulated_text() {
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
-    let scenario_dir = std::env::temp_dir().join("tddy-acp-test");
+    let scenario_dir = std::env::temp_dir().join(format!("tddy-acp-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scenario_dir);
     let scenario_path = scenario_dir.join("one-chunk.json");
     std::fs::write(&scenario_path, scenario).unwrap();
@@ -117,7 +117,7 @@ async fn acp_backend_fresh_session_creates_new_session() {
         "tddy-acp-stub not built. Run: cargo build -p tddy-acp-stub"
     );
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
-    let scenario_dir = std::env::temp_dir().join("tddy-acp-test");
+    let scenario_dir = std::env::temp_dir().join(format!("tddy-acp-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scenario_dir);
     let scenario_path = scenario_dir.join("empty-chunks.json");
     std::fs::write(&scenario_path, scenario).unwrap();
@@ -309,7 +309,7 @@ async fn acp_direct_subprocess_round_trip() {
         }
     }
     let scenario = r#"{"responses":[{"chunks":[],"tool_calls":[],"permission_requests":[],"stop_reason":"end_turn","error":false}]}"#;
-    let scenario_dir = std::env::temp_dir().join("tddy-acp-test");
+    let scenario_dir = std::env::temp_dir().join(format!("tddy-acp-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scenario_dir);
     let scenario_path = scenario_dir.join("empty-chunks.json");
     std::fs::write(&scenario_path, scenario).unwrap();

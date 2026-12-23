@@ -360,7 +360,10 @@ fn invoke_acceptance_tests_with_socket_includes_permission_prompt_and_mcp_config
     // Given
     let mut req = common::stub_invoke_request("User prompt", "acceptance-tests");
     req.system_prompt = Some("System instructions".to_string());
-    req.socket_path = Some(std::env::temp_dir().join("tddy-backend-args-toolcall.sock"));
+    req.socket_path = Some(std::env::temp_dir().join(format!(
+        "tddy-backend-args-toolcall.sock-{}",
+        std::process::id()
+    )));
 
     // When
     let (args, _dir) = run_claude(req);
