@@ -180,6 +180,136 @@ pub async fn target_path_is_present(shell: &dyn RemoteShell, path: &str) -> Resu
     }
 }
 
+/// Outcome of removing a session's worktree through a [`RemoteShell`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorktreeRemovalOutcome {
+    /// Removed cleanly by `git worktree remove`.
+    RemovedByGit,
+    /// Worktree directory was already absent; registration pruned.
+    AlreadyGone,
+    /// `git worktree remove` declined; removed via `rm -rf` fallback and pruned.
+    RemovedByFallback,
+    /// Not a daemon-managed worktree; left intact when git removal declined.
+    LeftIntact,
+}
+
+/// Force-remove `worktree` from `repo` through `shell`, prune registrations, and verify gone.
+///
+/// Unlike [`remove_target_worktree`], takes the project repository path explicitly so nested
+/// worktree layouts (such as `<repo>/.worktrees/<project_id>/homes/<session_id>`) work too.
+pub async fn force_remove_worktree_via_shell(
+    shell: &dyn RemoteShell,
+    repo: &str,
+    worktree: &str,
+) -> Result<(), Status> {
+    if target_path_is_present(shell, worktree).await? {
+        run_on_target(
+            shell,
+            format!(
+                "git -C {} worktree remove --force {}",
+                quoted(repo),
+                quoted(worktree)
+            ),
+        )
+        .await?;
+    }
+    run_on_target(shell, format!("git -C {} worktree prune", quoted(repo))).await?;
+    target_worktree_is_gone(shell, repo, worktree).await
+}
+
+/// Remove a session's worktree on delete / cancelled start through `shell`.
+///
+/// Tries `git -C <repo> worktree remove <worktree>` first when `repo` is known. If that declines
+/// and `allow_rm_fallback` is true, checks presence, runs `rm -rf <worktree>` verifying exit 0
+/// and post-condition absence (never succeeding silently on failure), then prunes registrations.
+pub async fn remove_session_worktree_via_shell(
+    shell: &dyn RemoteShell,
+    repo: Option<&str>,
+    worktree: &str,
+    allow_rm_fallback: bool,
+) -> Result<WorktreeRemovalOutcome, String> {
+    if let Some(repo_root) = repo {
+        let cmd = format!(
+            "git -C {} worktree remove {}",
+            quoted(repo_root),
+            quoted(worktree)
+        );
+        match shell.exec(tddy_remote_shell::ExecRequest::new(cmd)).await {
+            Ok(out) if out.status == 0 => return Ok(WorktreeRemovalOutcome::RemovedByGit),
+            Ok(out) => {
+                log::warn!(
+                    "remove_session_worktree_via_shell: git worktree remove failed for {:?} (exit {}): {}",
+                    worktree,
+                    out.status,
+                    String::from_utf8_lossy(&out.stderr).trim()
+                );
+            }
+            Err(e) => {
+                log::warn!(
+                    "remove_session_worktree_via_shell: git worktree remove transport failed for {:?}: {e}",
+                    worktree
+                );
+            }
+        }
+    }
+
+    if !allow_rm_fallback {
+        return Ok(WorktreeRemovalOutcome::LeftIntact);
+    }
+
+    let present = target_path_is_present(shell, worktree)
+        .await
+        .map_err(|status| status.message().to_string())?;
+    if !present {
+        if let Some(repo_root) = repo {
+            let _ = prune_worktree_registration_via_shell(shell, repo_root).await;
+        }
+        return Ok(WorktreeRemovalOutcome::AlreadyGone);
+    }
+
+    let rm_out = shell
+        .exec(tddy_remote_shell::ExecRequest::new(format!(
+            "rm -rf {}",
+            quoted(worktree)
+        )))
+        .await
+        .map_err(|e| format!("rm -rf {worktree}: {e}"))?;
+    if rm_out.status != 0 {
+        let stderr = String::from_utf8_lossy(&rm_out.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!("rm -rf {worktree} exited with status {}", rm_out.status)
+        } else {
+            format!("rm -rf {worktree} failed: {stderr}")
+        });
+    }
+    if target_path_is_present(shell, worktree)
+        .await
+        .map_err(|status| status.message().to_string())?
+    {
+        return Err(format!("{worktree} is still present after rm -rf"));
+    }
+    if let Some(repo_root) = repo {
+        if let Err(e) = prune_worktree_registration_via_shell(shell, repo_root).await {
+            log::warn!(
+                "remove_session_worktree_via_shell: git worktree prune in {} failed: {e}",
+                repo_root
+            );
+        }
+    }
+    Ok(WorktreeRemovalOutcome::RemovedByFallback)
+}
+
+/// Run `git -C <repo> worktree prune` through `shell`.
+pub async fn prune_worktree_registration_via_shell(
+    shell: &dyn RemoteShell,
+    repo: &str,
+) -> Result<(), String> {
+    run_on_target(shell, format!("git -C {} worktree prune", quoted(repo)))
+        .await
+        .map(|_| ())
+        .map_err(|status| status.message().to_string())
+}
+
 /// Remove a target session's worktree on its target, through `shell`: the worktree, the pointer
 /// inside it, and the clone's registration of it (`git worktree remove`, then `prune`), so the
 /// clone does not keep a dangling entry. Then checked: a worktree still on the target, or still
@@ -191,19 +321,7 @@ pub async fn target_path_is_present(shell: &dyn RemoteShell, path: &str) -> Resu
 /// not list. A worktree whose presence cannot be told ([`target_path_is_present`]) is refused.
 pub async fn remove_target_worktree(shell: &dyn RemoteShell, worktree: &str) -> Result<(), Status> {
     let root = checkout_root_of(worktree)?;
-    if target_path_is_present(shell, worktree).await? {
-        run_on_target(
-            shell,
-            format!(
-                "git -C {} worktree remove --force {}",
-                quoted(&root),
-                quoted(worktree)
-            ),
-        )
-        .await?;
-    }
-    run_on_target(shell, format!("git -C {} worktree prune", quoted(&root))).await?;
-    target_worktree_is_gone(shell, &root, worktree).await
+    force_remove_worktree_via_shell(shell, &root, worktree).await
 }
 
 /// The post-condition of a target removal: `worktree` is neither on the target nor among the
@@ -365,6 +483,126 @@ mod tests {
             )) && run.contains(&format!("git -C '{ROOT}' worktree prune"))
                 && !run.contains("rm -rf"),
             "the clone is told the worktree is gone:\n{run}"
+        );
+    }
+
+    #[tokio::test]
+    async fn force_remove_worktree_via_shell_supports_nested_home_worktree_layout() {
+        // Given — a home worktree nested deeper than `<repo>/.worktrees/<name>`
+        let nested = "/home/alice/repos/app/.worktrees/proj-1/homes/sess-1";
+        let repo = "/home/alice/repos/app";
+        let shell = InMemoryShell::new("alice");
+        let removed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = std::sync::Arc::clone(&removed);
+        shell.answers_when(move |command| {
+            use std::sync::atomic::Ordering;
+            if command.command.contains("worktree remove --force") {
+                seen.store(true, Ordering::SeqCst);
+            }
+            let answer = if !command.command.contains("echo present") {
+                ""
+            } else if seen.load(Ordering::SeqCst) {
+                "absent\n"
+            } else {
+                "present\n"
+            };
+            Some(ExecOutput::succeeded(answer.as_bytes().to_vec()))
+        });
+
+        // When
+        super::force_remove_worktree_via_shell(&shell, repo, nested)
+            .await
+            .expect("explicit-repo removal succeeds");
+
+        // Then
+        let run = shell.commands_run().join("\n");
+        assert!(
+            run.contains(&format!(
+                "git -C '{repo}' worktree remove --force '{nested}'"
+            )) && run.contains(&format!("git -C '{repo}' worktree prune")),
+            "expected git remove --force and prune against explicit repo:\n{run}"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_session_worktree_via_shell_uses_git_remove_and_skips_rm_on_success() {
+        // Given — `git worktree remove` succeeds in the user's shell
+        let shell = InMemoryShell::new("alice");
+        shell.answers(
+            format!("git -C '{ROOT}' worktree remove '{WORKTREE}'"),
+            ExecOutput::succeeded(""),
+        );
+
+        // When
+        let outcome = super::remove_session_worktree_via_shell(&shell, Some(ROOT), WORKTREE, true)
+            .await
+            .expect("git removal succeeds");
+
+        // Then
+        assert_eq!(outcome, super::WorktreeRemovalOutcome::RemovedByGit);
+        let run = shell.commands_run().join("\n");
+        assert!(
+            !run.contains("rm -rf"),
+            "must not fall back to rm -rf:\n{run}"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_session_worktree_via_shell_reports_error_when_rm_fallback_exits_nonzero() {
+        // Given — git remove fails, worktree is present, and `rm -rf` fails with permission denied
+        let shell = InMemoryShell::new("alice");
+        shell.answers_when(|command| {
+            if command.command.contains("worktree remove") {
+                Some(ExecOutput::exited(128, "fatal: contains modified files"))
+            } else if command.command.contains("echo present") {
+                Some(ExecOutput::succeeded("present\n"))
+            } else if command.command.contains("rm -rf") {
+                Some(ExecOutput::exited(
+                    1,
+                    "rm: cannot remove: Permission denied",
+                ))
+            } else {
+                Some(ExecOutput::succeeded(""))
+            }
+        });
+
+        // When
+        let err = super::remove_session_worktree_via_shell(&shell, Some(ROOT), WORKTREE, true)
+            .await
+            .expect_err("failed rm -rf must return Err, never claim removal");
+
+        // Then
+        assert!(
+            err.contains("Permission denied"),
+            "error should report rm stderr, got: {err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_session_worktree_via_shell_leaves_unmanaged_worktree_intact_when_git_declines()
+    {
+        // Given — not a daemon-managed worktree (`allow_rm_fallback = false`)
+        let shell = InMemoryShell::new("alice");
+        shell.answers(
+            format!("git -C '{ROOT}' worktree remove '/home/alice/manual-checkout'"),
+            ExecOutput::exited(128, "fatal: not a working tree"),
+        );
+
+        // When
+        let outcome = super::remove_session_worktree_via_shell(
+            &shell,
+            Some(ROOT),
+            "/home/alice/manual-checkout",
+            false,
+        )
+        .await
+        .expect("unmanaged worktree returns LeftIntact");
+
+        // Then
+        assert_eq!(outcome, super::WorktreeRemovalOutcome::LeftIntact);
+        assert!(
+            !shell.commands_run().iter().any(|c| c.contains("rm -rf")),
+            "must never rm -rf an unmanaged checkout"
         );
     }
 }

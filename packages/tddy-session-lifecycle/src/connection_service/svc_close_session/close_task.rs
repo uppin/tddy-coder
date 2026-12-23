@@ -423,14 +423,12 @@ impl CloseRun {
                 session_worktree,
                 root,
             } => {
-                let (repo, root) = (session_worktree.clone(), root.clone());
-                tokio::task::spawn_blocking(move || {
-                    tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&repo, &root)
-                })
+                super::worktree_reads::remove_conversation_worktree_without_base_for_user(
+                    &self.ctx.os_user,
+                    session_worktree,
+                    root,
+                )
                 .await
-                .map_err(|e| format!("the removal did not finish: {e}"))?
-                .map(|()| "removed; it recorded no base ref".to_string())
-                .map_err(|error| error.to_string())
             }
             Removal::Codebase {
                 daemon_instance_id,

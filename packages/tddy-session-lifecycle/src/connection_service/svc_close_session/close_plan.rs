@@ -20,12 +20,11 @@ use tddy_session_activity::session_deletion::worktree_removal_applies_to;
 use tddy_subagent_worktree::ConversationWorktree;
 use tddy_worktree_service::target_worktrees::target_path_is_present;
 use tddy_worktree_service::worktree_loss::read_target_worktree_loss;
-use tddy_worktree_service::worktrees::path_is_present;
 
 use super::super::DaemonSessionHost;
 use super::CloseContext;
 use crate::connection_service::svc_close_session::conversation_worktrees::conversation_worktrees_in;
-use crate::connection_service::svc_close_session::worktree_reads::read_local_worktree;
+use crate::connection_service::svc_close_session::worktree_reads::read_host_worktree_for_user;
 use crate::connection_service::svc_close_session::worktree_reads::recorded_base;
 use crate::connection_service::svc_close_session::worktree_reads::recorded_branch;
 use crate::connection_service::svc_close_session::worktree_reads::target_branch;
@@ -123,7 +122,8 @@ impl DaemonSessionHost {
                 present: true,
             } = &own.removal
             {
-                worktrees.extend(conversation_worktrees_in(path, &ctx.session_id).await);
+                worktrees
+                    .extend(conversation_worktrees_in(path, &ctx.session_id, &ctx.os_user).await);
             }
             worktrees.push(own);
         }
@@ -177,22 +177,9 @@ impl DaemonSessionHost {
         if self.another_live_session_works_in(ctx, &path).await {
             return None;
         }
-        // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
-        // that holds nothing.
-        let (view, present) = match path_is_present(&path) {
-            Ok(true) => (read_local_worktree(&path, base.as_deref()).await, true),
-            Ok(false) => (
-                CloseSessionWorktree {
-                    branch: recorded_branch(&ctx.session_dir),
-                    ..CloseSessionWorktree::default()
-                },
-                false,
-            ),
-            Err(error) => (
-                unavailable(CloseSessionWorktree::default(), error.to_string()),
-                false,
-            ),
-        };
+        let (view, present) =
+            read_host_worktree_for_user(&path, base.as_deref(), &ctx.session_dir, &ctx.os_user)
+                .await;
         Some(PlannedWorktree {
             view: CloseSessionWorktree {
                 path: recorded,

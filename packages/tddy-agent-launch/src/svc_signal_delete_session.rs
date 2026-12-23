@@ -1,24 +1,12 @@
 use tddy_cli_sessions::tmux::agent_tmux_session_name;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_session_activity::session_deletion;
-
-use tddy_service::proto::session::DeleteSessionResponse;
-
-use tddy_service::proto::session::DeleteSessionRequest;
-
 use tddy_core::read_session_metadata;
-
-use tddy_core::session_lifecycle::unified_session_dir_path;
-
-use tddy_core::session_lifecycle::validate_session_id_segment;
-
-use tddy_rpc::Status;
-
-use tddy_service::proto::session::SignalSessionResponse;
-
-use tddy_rpc::Response;
-
-use tddy_service::proto::session::SignalSessionRequest;
+use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_rpc::{Response, Status};
+use tddy_service::proto::session::{
+    DeleteSessionRequest, DeleteSessionResponse, SignalSessionRequest, SignalSessionResponse,
+};
+use tddy_session_activity::session_deletion;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -394,12 +382,14 @@ impl LaunchSessions {
         // daemon — counts as removed.
         self.remove_the_target_worktree(session_token, session_dir)
             .await?;
-        session_deletion::delete_session_directory(
+        tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
+            os_user,
             &sessions_base,
             session_id,
             projects_dir_opt.as_deref(),
             Some(self.coding_agents.agents()),
-        )?;
+        )
+        .await?;
         log::info!("DeleteSession: successfully removed session {}", session_id);
         Ok(Response::new(DeleteSessionResponse { ok: true }))
     }

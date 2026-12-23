@@ -1,9 +1,11 @@
 use crate::connection_service::svc_close_session::close_plan::PlannedWorktree;
 use crate::connection_service::svc_close_session::close_plan::Removal;
+use crate::connection_service::svc_close_session::worktree_reads::conversation_directory_names_via_shell;
 use crate::connection_service::svc_close_session::worktree_reads::read_local_worktree;
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
 use tddy_service::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
+use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_subagent_worktree::{ConversationId, ConversationWorktrees, SUBAGENT_WORKTREES_DIR};
 
 /// Every clone-placed conversation worktree under the session worktree `session_worktree`, each
@@ -13,12 +15,20 @@ use tddy_subagent_worktree::{ConversationId, ConversationWorktrees, SUBAGENT_WOR
 pub(super) async fn conversation_worktrees_in(
     session_worktree: &Path,
     session_id: &str,
+    os_user: &str,
 ) -> Vec<PlannedWorktree> {
     let directory = session_worktree.join(SUBAGENT_WORKTREES_DIR);
-    let names = match conversation_directory_names(&directory) {
-        Ok(names) => names,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(error) => return vec![unlistable_conversations(&directory, &error)],
+    let names = if let Some(shell) = supervised_shell_for_user(os_user) {
+        match conversation_directory_names_via_shell(&shell, &directory).await {
+            Ok(names) => names,
+            Err(error) => return vec![unlistable_conversations(&directory, &error)],
+        }
+    } else {
+        match conversation_directory_names(&directory) {
+            Ok(names) => names,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+            Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
+        }
     };
     let worktrees = ConversationWorktrees::new(session_worktree, session_id);
     let mut planned = Vec::new();
@@ -124,7 +134,7 @@ pub fn conversation_directory_names_on(
 /// The conversation worktrees' `directory`, which could not be listed: one worktree that could not
 /// be read, which blocks the close. Removed, were the close ever to run, with the session's
 /// worktree it sits in.
-fn unlistable_conversations(directory: &Path, error: &std::io::Error) -> PlannedWorktree {
+fn unlistable_conversations(directory: &Path, error: &str) -> PlannedWorktree {
     PlannedWorktree {
         view: CloseSessionWorktree {
             path: directory.to_string_lossy().into_owned(),

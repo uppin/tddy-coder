@@ -1,6 +1,5 @@
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_session_activity::session_deletion;
 use tddy_session_agents::seed_codebase;
 use tddy_session_agents::workspace_roster::workspace_roster_admits;
 use tddy_session_split::workspace_session;
@@ -129,13 +128,17 @@ impl LaunchSessions {
             .unwind_seeded_roster(session_id, &codebase, &req.session_token, seeded)
             .await;
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
-        if let Err(e) = session_deletion::delete_session_directory(
-            sessions_base,
-            session_id,
-            projects_dir.as_deref(),
-            // A `workspace` session owns its worktree whatever agents the host has.
-            None,
-        ) {
+        if let Err(e) =
+            tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
+                os_user,
+                sessions_base,
+                session_id,
+                projects_dir.as_deref(),
+                // A `workspace` session owns its worktree whatever agents the host has.
+                None,
+            )
+            .await
+        {
             log::warn!(
                 "StartSession: could not remove session {session_id} after its \
                                  jail could not be provisioned: {}",
