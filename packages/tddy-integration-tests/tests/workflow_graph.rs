@@ -469,7 +469,7 @@ async fn stub_backend_fail_parse_returns_malformed() {
 /// Single-task execution: FlowRunner runs one task.
 #[tokio::test]
 async fn flow_runner_single_task_execution() {
-    let dir = std::env::temp_dir().join("tddy-workflow-single");
+    let dir = std::env::temp_dir().join(format!("tddy-workflow-single-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
 
@@ -501,7 +501,7 @@ async fn flow_runner_single_task_execution() {
 /// Session resume: save mid-workflow, load with new FlowRunner, resume.
 #[tokio::test]
 async fn session_resume_after_save() {
-    let dir = std::env::temp_dir().join("tddy-workflow-resume");
+    let dir = std::env::temp_dir().join(format!("tddy-workflow-resume-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
 
@@ -538,7 +538,8 @@ async fn session_resume_after_save() {
 /// PlanTask run writes parsed_planning to context when given feature_input and output_dir.
 #[tokio::test]
 async fn plan_task_run_writes_parsed_planning_to_context() {
-    let output_dir = std::env::temp_dir().join("tddy-plan-task-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-plan-task-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
     let session_dir = create_session_dir_in(&output_dir).expect("pre-create session dir");
@@ -570,7 +571,7 @@ async fn plan_task_run_writes_parsed_planning_to_context() {
 async fn flow_runner_tdd_full_sequence_completes() {
     use tddy_core::workflow::graph::ExecutionStatus;
 
-    let dir = std::env::temp_dir().join("tddy-flowrunner-full-seq");
+    let dir = std::env::temp_dir().join(format!("tddy-flowrunner-full-seq-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create dir");
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -785,7 +786,7 @@ impl RunnerHooks for FailBeforeHooks {
 /// FlowRunner with hooks: before_task and after_task called in correct order.
 #[tokio::test]
 async fn flow_runner_hooks_called_in_order() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-hooks");
+    let dir = std::env::temp_dir().join(format!("tddy-flowrunner-hooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -823,7 +824,8 @@ async fn flow_runner_hooks_called_in_order() {
 /// FlowRunner with None hooks: works without hooks (backward compat).
 #[tokio::test]
 async fn flow_runner_none_hooks_works() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-none-hooks");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-flowrunner-none-hooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -859,7 +861,8 @@ async fn flow_runner_none_hooks_works() {
 /// FlowRunner: before_task error propagates.
 #[tokio::test]
 async fn flow_runner_before_task_error_propagates() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-before-err");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-flowrunner-before-err-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -896,7 +899,7 @@ async fn flow_runner_before_task_error_propagates() {
 /// FlowRunner: on_error called when task fails.
 #[tokio::test]
 async fn flow_runner_on_error_called_when_task_fails() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-on-error");
+    let dir = std::env::temp_dir().join(format!("tddy-flowrunner-on-error-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -952,7 +955,10 @@ async fn elicitation_after_task_default_returns_none() {
 /// FlowRunner returns ElicitationNeeded when hook signals elicitation.
 #[tokio::test]
 async fn flow_runner_returns_elicitation_needed_when_hook_signals() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-elicitation");
+    let dir = std::env::temp_dir().join(format!(
+        "tddy-flowrunner-elicitation-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -1009,7 +1015,8 @@ async fn flow_runner_returns_elicitation_needed_when_hook_signals() {
 /// FlowRunner returns Paused when hook returns None (no elicitation).
 #[tokio::test]
 async fn flow_runner_returns_paused_when_no_elicitation() {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-no-elicit");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-flowrunner-no-elicit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = Arc::new(FileSessionStorage::new(dir.clone()));
@@ -1048,7 +1055,7 @@ async fn flow_runner_returns_paused_when_no_elicitation() {
 async fn engine_returns_elicitation_needed_to_caller() {
     use tddy_core::WorkflowEngine;
 
-    let dir = std::env::temp_dir().join("tddy-engine-elicitation");
+    let dir = std::env::temp_dir().join(format!("tddy-engine-elicitation-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -1061,7 +1068,8 @@ async fn engine_returns_elicitation_needed_to_caller() {
     };
     let _ = write_changeset(&session_dir, &init_cs);
 
-    let storage_dir = std::env::temp_dir().join("tddy-engine-elicit-storage");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-engine-elicit-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
@@ -1104,7 +1112,8 @@ async fn engine_returns_elicitation_needed_to_caller() {
 async fn engine_run_workflow_from_returns_elicitation_needed() {
     use tddy_core::WorkflowEngine;
 
-    let dir = std::env::temp_dir().join("tddy-engine-wf-elicitation");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-engine-wf-elicitation-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -1117,7 +1126,10 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
     };
     let _ = write_changeset(&session_dir, &init_cs);
 
-    let storage_dir = std::env::temp_dir().join("tddy-engine-wf-elicit-storage");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-engine-wf-elicit-storage-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));

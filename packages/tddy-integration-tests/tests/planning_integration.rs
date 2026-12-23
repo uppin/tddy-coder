@@ -42,11 +42,13 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-engine-test");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-planning-engine-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -105,11 +107,15 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-invoke-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-invoke-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-invoke-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-invoke-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -144,11 +150,13 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
 async fn planning_workflow_with_stub_backend_transitions_to_planned() {
     // Given
     let backend = Arc::new(StubBackend::new());
-    let output_dir = std::env::temp_dir().join("tddy-planning-stub-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-stub-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-stub-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-planning-stub-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -208,11 +216,13 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     let backend = Arc::new(MockBackend::new());
     backend.push_err("simulated backend failure");
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-fail-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-fail-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-fail-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-planning-fail-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -250,11 +260,17 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
     let backend = Arc::new(MockBackend::new());
     backend.push_ok_with_questions("", "sess-qa", clarification_questions());
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-questions-test");
+    let output_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-questions-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-questions-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-questions-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -321,11 +337,17 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
         ],
     );
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-structured-qa-test");
+    let output_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-structured-qa-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-structured-qa-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-structured-qa-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -358,11 +380,17 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
     backend.push_ok_with_questions("", "sess-qa", clarification_questions());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-followup-test");
+    let output_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-followup-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-followup-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-followup-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -407,11 +435,15 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
 async fn planning_workflow_stub_backend_clarification_roundtrip() {
     // Given
     let backend = Arc::new(StubBackend::new());
-    let output_dir = std::env::temp_dir().join("tddy-planning-stub-clarify");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-stub-clarify-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-stub-clarify-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-stub-clarify-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
@@ -459,11 +491,17 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(json_noop);
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-noop-prd-test");
+    let output_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-noop-prd-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-noop-prd-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-noop-prd-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),

@@ -38,8 +38,10 @@ const UPDATE_DOCS_OUTPUT: &str =
 #[tokio::test]
 async fn evaluate_workflow_invokes_backend_with_evaluate_goal() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-goal-test");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-goal-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-goal-test-{}", std::process::id()));
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-goal-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -49,7 +51,8 @@ async fn evaluate_workflow_invokes_backend_with_evaluate_goal() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(EVALUATE_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-goal-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-goal-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend.clone()), storage_dir);
 
@@ -79,8 +82,10 @@ async fn evaluate_workflow_invokes_backend_with_evaluate_goal() {
 #[tokio::test]
 async fn evaluate_workflow_transitions_to_evaluated_state() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-state-test");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-state-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-state-test-{}", std::process::id()));
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-state-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -90,7 +95,8 @@ async fn evaluate_workflow_transitions_to_evaluated_state() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(EVALUATE_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-state-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-state-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -117,8 +123,12 @@ async fn evaluate_workflow_transitions_to_evaluated_state() {
 #[tokio::test]
 async fn evaluate_workflow_writes_evaluation_report_to_session_dir() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-writes-working");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-writes-plan");
+    let working_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-writes-working-{}",
+        std::process::id()
+    ));
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-writes-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -131,7 +141,10 @@ async fn evaluate_workflow_writes_evaluation_report_to_session_dir() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-writes-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-writes-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -168,14 +181,18 @@ async fn evaluate_workflow_writes_evaluation_report_to_session_dir() {
 #[tokio::test]
 async fn evaluate_workflow_requires_session_dir() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-no-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-no-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&working_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(EVALUATE_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-no-plan-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-no-plan-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -197,8 +214,14 @@ async fn evaluate_workflow_requires_session_dir() {
 #[tokio::test]
 async fn evaluate_workflow_includes_changed_files_in_report() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-changed-files");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-changed-files-plan");
+    let working_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-changed-files-{}",
+        std::process::id()
+    ));
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-changed-files-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -211,7 +234,10 @@ async fn evaluate_workflow_includes_changed_files_in_report() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-changed-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-changed-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -240,8 +266,14 @@ async fn evaluate_workflow_includes_changed_files_in_report() {
 #[tokio::test]
 async fn evaluate_workflow_includes_affected_tests_in_report() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-affected-tests");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-affected-tests-plan");
+    let working_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-affected-tests-{}",
+        std::process::id()
+    ));
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-affected-tests-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -254,7 +286,10 @@ async fn evaluate_workflow_includes_affected_tests_in_report() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-affected-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-affected-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -285,8 +320,12 @@ async fn evaluate_workflow_includes_affected_tests_in_report() {
 #[tokio::test]
 async fn evaluate_workflow_includes_validity_assessment() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-validity");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-validity-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-validity-{}", std::process::id()));
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-validity-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -299,7 +338,10 @@ async fn evaluate_workflow_includes_validity_assessment() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-validity-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-validity-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -330,8 +372,12 @@ async fn evaluate_workflow_includes_validity_assessment() {
 #[tokio::test]
 async fn evaluate_workflow_includes_session_dir_context_when_provided() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-with-plan-dir");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-plan-context");
+    let working_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-with-plan-dir-{}",
+        std::process::id()
+    ));
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-plan-context-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -347,7 +393,8 @@ async fn evaluate_workflow_includes_session_dir_context_when_provided() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(EVALUATE_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-ctx-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-ctx-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend.clone()), storage_dir);
 
@@ -419,8 +466,12 @@ fn evaluate_allowlist_contains_required_tools() {
 #[tokio::test]
 async fn evaluate_workflow_fails_when_agent_finished_without_submit() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-no-submit");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-no-submit-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-no-submit-{}", std::process::id()));
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-no-submit-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -434,7 +485,10 @@ async fn evaluate_workflow_fails_when_agent_finished_without_submit() {
         backend.push_ok_without_submit("Agent finished; submit never relayed.");
     }
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-no-submit-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-no-submit-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 
@@ -465,8 +519,12 @@ async fn evaluate_workflow_fails_when_agent_finished_without_submit() {
 #[tokio::test]
 async fn evaluate_workflow_returns_parse_error_on_malformed_response() {
     // Given
-    let working_dir = std::env::temp_dir().join("tddy-evaluate-parse-error");
-    let session_dir = std::env::temp_dir().join("tddy-evaluate-parse-error-plan");
+    let working_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-parse-error-{}", std::process::id()));
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-evaluate-parse-error-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&working_dir);
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
@@ -475,7 +533,8 @@ async fn evaluate_workflow_returns_parse_error_on_malformed_response() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok("I evaluated the changes and they look fine. No issues found.");
 
-    let storage_dir = std::env::temp_dir().join("tddy-evaluate-parse-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-evaluate-parse-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = common::tdd_engine(SharedBackend::from_arc(backend), storage_dir);
 

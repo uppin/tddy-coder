@@ -47,13 +47,15 @@ fn setup_red_session_dir(session_dir: &std::path::Path) {
 #[tokio::test]
 async fn reads_prd_and_acceptance_tests_md_invokes_backend() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-plan-dir-1");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-plan-dir-1-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-1");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -92,13 +94,15 @@ async fn reads_prd_and_acceptance_tests_md_invokes_backend() {
 #[tokio::test]
 async fn transitions_through_red_testing_to_ready_states() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-plan-dir-2");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-plan-dir-2-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-2");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -134,7 +138,8 @@ async fn transitions_through_red_testing_to_ready_states() {
 #[tokio::test]
 async fn writes_red_output_md_to_session_dir() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-writes-md");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-writes-md-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -145,7 +150,8 @@ async fn writes_red_output_md_to_session_dir() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-writes");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-writes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -196,13 +202,15 @@ async fn writes_red_output_md_to_session_dir() {
 #[tokio::test]
 async fn writes_progress_md_to_session_dir() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-progress-md");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-progress-md-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(RED_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-progress");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-progress-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -252,14 +260,16 @@ async fn writes_progress_md_to_session_dir() {
 #[tokio::test]
 async fn returns_error_when_acceptance_tests_md_missing() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-plan-dir-no-at");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-plan-dir-no-at-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
     // acceptance-tests.md is NOT created
 
     let backend = Arc::new(MockBackend::new());
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-no-at");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-no-at-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -293,7 +303,8 @@ async fn returns_error_when_acceptance_tests_md_missing() {
 #[tokio::test]
 async fn passes_goal_allowlist_to_invoke_request() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-allowlist-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-allowlist-test-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -304,7 +315,8 @@ async fn passes_goal_allowlist_to_invoke_request() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-allowlist");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -340,7 +352,8 @@ async fn passes_goal_allowlist_to_invoke_request() {
 #[ignore = "BackendInvokeTask does not implement schema validation retry; Workflow does"]
 async fn retries_on_schema_validation_failure_and_succeeds() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-retry-ok");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-retry-ok-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -354,7 +367,8 @@ async fn retries_on_schema_validation_failure_and_succeeds() {
     }));
     backend.push_ok(RED_OUTPUT_VALID);
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-retry");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-retry-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -377,7 +391,8 @@ async fn retries_on_schema_validation_failure_and_succeeds() {
 #[ignore = "BackendInvokeTask does not implement schema validation retry; Workflow does"]
 async fn transitions_to_failed_when_retry_also_fails_validation() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-red-retry-fail");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-red-retry-fail-{}", std::process::id()));
     setup_red_session_dir(&session_dir);
 
     let backend = Arc::new(MockBackend::new());
@@ -398,7 +413,8 @@ async fn transitions_to_failed_when_retry_also_fails_validation() {
         stderr: None,
     }));
 
-    let storage_dir = std::env::temp_dir().join("tddy-red-engine-retry-fail");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-red-engine-retry-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

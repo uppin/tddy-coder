@@ -20,7 +20,7 @@ const PLANNING_OUTPUT: &str = r##"{"goal":"plan","name":"Auth Feature","prd":"# 
 #[test]
 fn create_session_dir_creates_uuid_directory_under_sessions_subdir() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-session-dir-creates");
+    let tmp = std::env::temp_dir().join(format!("tddy-session-dir-creates-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
 
@@ -63,7 +63,7 @@ fn create_session_dir_creates_uuid_directory_under_sessions_subdir() {
 #[test]
 fn create_session_dir_returns_a_different_uuid_on_each_call() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-session-dir-unique");
+    let tmp = std::env::temp_dir().join(format!("tddy-session-dir-unique-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
 
@@ -91,11 +91,15 @@ async fn plan_goal_keeps_the_pre_created_session_dir() {
     backend.push_ok(PLANNING_OUTPUT);
 
     // Use a custom base dir so we don't pollute real $HOME/.tddy
-    let base = std::env::temp_dir().join("tddy-plan-session-dir-test");
+    let base =
+        std::env::temp_dir().join(format!("tddy-plan-session-dir-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-plan-session-dir-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-plan-session-dir-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

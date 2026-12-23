@@ -27,7 +27,8 @@ fn write_minimal_artifacts(session_dir: &std::path::Path) {
 #[tokio::test]
 async fn update_docs_invokes_backend_with_update_docs_goal() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-update-docs-goal-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-update-docs-goal-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_minimal_artifacts(&session_dir);
@@ -36,7 +37,10 @@ async fn update_docs_invokes_backend_with_update_docs_goal() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-update-docs-goal-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-update-docs-goal-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -73,7 +77,10 @@ async fn update_docs_invokes_backend_with_update_docs_goal() {
 #[tokio::test]
 async fn update_docs_transitions_to_docs_updated() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-update-docs-state-test");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-update-docs-state-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_minimal_artifacts(&session_dir);
@@ -82,7 +89,10 @@ async fn update_docs_transitions_to_docs_updated() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-update-docs-state-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-update-docs-state-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -115,7 +125,10 @@ async fn update_docs_transitions_to_docs_updated() {
 #[tokio::test]
 async fn update_docs_parses_structured_response() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-update-docs-parse-test");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-update-docs-parse-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_minimal_artifacts(&session_dir);
@@ -124,7 +137,10 @@ async fn update_docs_parses_structured_response() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-update-docs-parse-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-update-docs-parse-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

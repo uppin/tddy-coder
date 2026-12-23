@@ -37,7 +37,8 @@ const UPDATE_DOCS_OUTPUT: &str =
 /// validate() invokes backend with Goal::Validate.
 #[tokio::test]
 async fn validate_invokes_backend_with_validate_goal() {
-    let session_dir = std::env::temp_dir().join("tddy-vr-goal-plan");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-vr-goal-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -46,7 +47,8 @@ async fn validate_invokes_backend_with_validate_goal() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-vr-goal-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-vr-goal-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -79,7 +81,7 @@ async fn validate_invokes_backend_with_validate_goal() {
 /// or the working directory contains no evaluation-report.md.
 #[tokio::test]
 async fn validate_requires_session_dir_with_evaluation_report() {
-    let session_dir = std::env::temp_dir().join("tddy-vr-no-plan");
+    let session_dir = std::env::temp_dir().join(format!("tddy-vr-no-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     // Deliberately do NOT write evaluation-report.md — validate should fail
@@ -87,7 +89,8 @@ async fn validate_requires_session_dir_with_evaluation_report() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-vr-no-plan-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-vr-no-plan-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -137,7 +140,8 @@ async fn validate_cursor_backend_does_not_reject_goal_before_spawn() {
 /// validate() transitions workflow to ValidateComplete state on success.
 #[tokio::test]
 async fn validate_transitions_to_complete_state() {
-    let session_dir = std::env::temp_dir().join("tddy-vr-state-plan");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-vr-state-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -146,7 +150,8 @@ async fn validate_transitions_to_complete_state() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-vr-state-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-vr-state-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -180,7 +185,8 @@ async fn validate_transitions_to_complete_state() {
 /// validate() correctly parses a structured response with tests/prod/clean-code flags.
 #[tokio::test]
 async fn validate_parses_structured_response() {
-    let session_dir = std::env::temp_dir().join("tddy-vr-parse-plan");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-vr-parse-plan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -189,7 +195,8 @@ async fn validate_parses_structured_response() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-vr-parse-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-vr-parse-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -273,7 +280,8 @@ fn validate_subagents_allowlist_includes_agent_tool() {
 /// validate() produces response with goal="validate".
 #[tokio::test]
 async fn validate_response_has_validate_goal() {
-    let session_dir = std::env::temp_dir().join("tddy-validate-renamed-goal");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-validate-renamed-goal-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -284,7 +292,8 @@ async fn validate_response_has_validate_goal() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(validate_output_with_plan);
 
-    let storage_dir = std::env::temp_dir().join("tddy-validate-goal-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-validate-goal-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -324,7 +333,10 @@ async fn validate_response_has_validate_goal() {
 /// validate produces structured response with refactoring_plan_written field.
 #[tokio::test]
 async fn validate_produces_refactoring_plan() {
-    let session_dir = std::env::temp_dir().join("tddy-validate-refactoring-plan");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-validate-refactoring-plan-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -335,7 +347,10 @@ async fn validate_produces_refactoring_plan() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(validate_output);
 
-    let storage_dir = std::env::temp_dir().join("tddy-validate-refactor-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-validate-refactor-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -493,7 +508,10 @@ async fn validate_without_refactoring_plan_still_creates_file_for_refactor() {
 /// validate transitions to ValidateComplete state.
 #[tokio::test]
 async fn validate_transitions_to_validate_complete() {
-    let session_dir = std::env::temp_dir().join("tddy-validate-complete-state");
+    let session_dir = std::env::temp_dir().join(format!(
+        "tddy-validate-complete-state-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_evaluation_report_to_session_dir(&session_dir);
@@ -504,7 +522,10 @@ async fn validate_transitions_to_validate_complete() {
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-validate-complete-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-validate-complete-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

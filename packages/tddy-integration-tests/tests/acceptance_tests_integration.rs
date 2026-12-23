@@ -35,7 +35,7 @@ async fn acceptance_tests_workflow_reads_session_dir_and_invokes_backend_with_re
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-1");
+    let storage_dir = std::env::temp_dir().join(format!("tddy-at-engine-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -87,7 +87,7 @@ async fn acceptance_tests_workflow_transitions_through_acceptance_testing_to_rea
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-2");
+    let storage_dir = std::env::temp_dir().join(format!("tddy-at-engine-2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -127,7 +127,8 @@ async fn acceptance_tests_workflow_returns_error_when_session_dir_missing_prd() 
     std::fs::write(session_dir.join(".session"), "sess-789").expect("write .session");
 
     let backend = Arc::new(MockBackend::new());
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-no-prd");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-at-engine-no-prd-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -154,7 +155,8 @@ async fn acceptance_tests_workflow_returns_error_when_session_file_missing() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
 
     let backend = Arc::new(MockBackend::new());
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-no-session");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-at-engine-no-session-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -189,7 +191,8 @@ async fn acceptance_tests_workflow_passes_goal_allowlist_to_invoke_request() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-allowlist");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-at-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -224,11 +227,13 @@ async fn plan_workflow_passes_goal_to_invoke_request() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
-    let output_dir = std::env::temp_dir().join("tddy-plan-allowlist-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-plan-allowlist-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-plan-engine-allowlist");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-plan-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -268,7 +273,8 @@ async fn acceptance_tests_workflow_writes_acceptance_tests_md_to_session_dir() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_JSON_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-at-engine-writes-md");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-at-engine-writes-md-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -322,11 +328,15 @@ async fn plan_workflow_writes_session_file_to_output_directory() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_JSON_OUTPUT);
 
-    let output_dir = std::env::temp_dir().join("tddy-planning-session-test");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-planning-session-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).unwrap();
 
-    let storage_dir = std::env::temp_dir().join("tddy-planning-session-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-planning-session-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

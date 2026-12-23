@@ -27,7 +27,8 @@ const GREEN_OUTPUT: &str = r#"{"goal":"green","summary":"Implemented.","tests":[
 /// AC1: ChangesetState has optional session_id field.
 #[test]
 fn changeset_state_has_session_id_field() {
-    let dir = std::env::temp_dir().join("tddy-session-lifecycle-ac1");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-session-lifecycle-ac1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create dir");
 
@@ -87,7 +88,10 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-session-lifecycle-ac3-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-session-lifecycle-ac3-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),
@@ -118,7 +122,8 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
 /// When state.session_id differs from sessions[tag=impl], green must use state.session_id.
 #[tokio::test]
 async fn green_resumes_from_state_session_id() {
-    let output_dir = std::env::temp_dir().join("tddy-session-lifecycle-ac4");
+    let output_dir =
+        std::env::temp_dir().join(format!("tddy-session-lifecycle-ac4-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create");
 
@@ -144,7 +149,10 @@ async fn green_resumes_from_state_session_id() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(GREEN_OUTPUT);
 
-    let storage_dir = std::env::temp_dir().join("tddy-session-lifecycle-ac4-engine");
+    let storage_dir = std::env::temp_dir().join(format!(
+        "tddy-session-lifecycle-ac4-engine-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let engine = WorkflowEngine::new(
         common::tdd_recipe(),

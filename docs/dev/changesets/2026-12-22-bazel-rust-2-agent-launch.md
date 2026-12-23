@@ -1,0 +1,13 @@
+# 2026-12-22 — Bazel: agent-launch
+
+**Type:** Feature (build infrastructure)
+**Streak:** `#bazel-rust-2` 18/19 (`agent-launch`, #1316, stack `sibling-sources` position 9 of 10, on `feature/bazel-rust-2/session-crates`)
+
+- **8 crates on Bazel**, each a `packages/<crate>/BUILD.bazel` of one `tddy_rust_crate` call: `tddy-coder` (`test_bins` for `tddy-acp-stub`), `tddy-agent-launch` (`test_data` for a `tddy-coding-agent-specs` fixture), `tddy-cli-sessions`, `tddy-session-driver` (library and binary),
+  `tddy-session-split`, `tddy-host-roster`, `tddy-demo` (`lib = False`, one binary) and `tddy-demo-vm-service`. They moved from `_OFF_BAZEL` to `_ON_BAZEL` in the root `BUILD.bazel`. No macro change.
+- **109 test targets, 15 test files left out.** Of 50 planned exclusions 35 passed as they were. Left out: five `tddy-cli-sessions` and three `tddy-agent-launch` files that start `tmux`; four `tddy-agent-launch` files that need `sshd` and several binaries from more than one package;
+  `session_git_identity` (reads `tddy-daemon-livekit`'s sources); `host_launch_delivery_acceptance` and `tddy-host-roster`'s `host_launch_tools_shim_acceptance` (the `send` answer is not one JSON line, in and outside the sandbox; cause not found, TODO says the next step). TODOs rewritten for three crates, deleted for `tddy-coder` and `tddy-session-driver`.
+- **What waited for these crates came back (lesson 38):** `tddy-integration-tests` takes `tddy-coder` as a `dev_deps` entry and runs 39 more files (only the 3 host-git files and `tddy_coder_acp_agent_acceptance` stay out); `tddy-spawn` loses `unit_tests = False` and both excluded files (`test_compile_data`), and its TODO is deleted. The lists `daemon-kernel.txt` and `session-crates.txt` are updated.
+- **Rust changes, no behaviour change:** three `tddy-coder` and `tddy-spawn` tests include their own package's source with a relative `include_str!`; 24 `tddy-integration-tests` files add `std::process::id()` to 218 fixed temp-directory names (and four earlier ones use `tempfile`), so parallel runs of a binary no longer share a directory.
+- **List:** `bazel/acceptance/agent-launch.txt` (109 `test` lines, 9 `build`, 15 `excluded`); `scripts/bazel-acceptance.sh --all` passes (26 lists, 1111 tests).
+- **Stressed** (sandboxed, uncached, load 30-55): the node's crates 5x at 8 parallel jobs found seven `tddy-integration-tests` targets failing on shared temp names; after the fix all 55 `tddy-integration-tests` targets pass `--runs_per_test=20` at 8 jobs, and every other crate of the node passed 5x. `fs_port` negative control on `tddy-agent-launch` (fails at `src/lib.rs:172`, restored). Skill lesson 54.
