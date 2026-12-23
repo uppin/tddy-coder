@@ -1,8 +1,30 @@
 #!/usr/bin/env bash
 # Fixture `git` for SSH exec acceptance tests: the stub, never the host's `git`.
+#
+# TDDY_GIT_BIN names the program to run and refuses when unset. One caller points
+# TDDY_GIT_BIN at this shim itself (`host_git_until`, which lends a test the host
+# git found on PATH): running ourselves would exec-loop forever, so in exactly
+# that case run the next `git` on PATH instead — the host git the marker wants.
 set -euo pipefail
 if [[ -z "${TDDY_GIT_BIN:-}" ]]; then
   echo "tddy fixture git: TDDY_GIT_BIN is unset (no fall back to host git)" >&2
   exit 2
+fi
+_self="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)/$(basename "$0")"
+if [[ -e "${TDDY_GIT_BIN:-}" && "$TDDY_GIT_BIN" -ef "$_self" ]]; then
+  _path=""
+  _old_ifs="$IFS"
+  IFS=:
+  for _p in $PATH; do
+    [[ "$_p" == "$(dirname "$_self")" ]] && continue
+    _path="${_path:+$_path:}$_p"
+  done
+  IFS="$_old_ifs"
+  _next="$(PATH="$_path" command -v git || true)"
+  if [[ -z "$_next" ]]; then
+    echo "tddy fixture git: resolving to self with no other git on PATH" >&2
+    exit 2
+  fi
+  exec "$_next" "$@"
 fi
 exec "$TDDY_GIT_BIN" "$@"
