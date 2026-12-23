@@ -183,12 +183,16 @@ honoured because the stub never opens either.
   `tddy_testing_commons::git_stub`). The helper lives in the dependency-free `tddy-workspace-bins` because a crate that
   `tddy-testing-commons` itself depends on cannot take it as a dev-dependency on Bazel (a dependency cycle).
 - **A test that needs a capability the stub lacks** starts with
-  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge");`
+  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge" | "git-stub-local");`
   and a `// TODO(#bazel-rust-2 <node>): moves to the stub` comment. The guard lends the host git to the process until it
   drops (one marked test at a time; the variable is process-wide, so an unmarked test running in parallel in the same
   binary sees the host git too — `./test` and nextest run one test at a time or one process per test). The node
   named is the one that adds the command; its work deletes the marker. `tddy-testing-commons`'s
   `host_git_marker_guard` fails any test source that spawns `git` directly without a marker.
+- **A test that brings its own fake `git`** (a script on a child's `PATH`) starts with
+  `let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();`, which unsets `TDDY_GIT_BIN` for that
+  test so `PATH` lookup finds the fake. Not `host_git_until`: that sets `TDDY_GIT_BIN` to the host's absolute `git`
+  and so defeats the fake. It is not a gap in the stub, so it carries no TODO.
 - **Growing the contract**: add the command in `packages/tddy-git-stub/src/commands/`, add a scenario under
   `tests/scenarios/`, run `packages/tddy-git-stub/record-goldens.sh` (a person's tool, never a test; it records from
   real git) and commit the golden. Conformance tests compare the stub's stdout and exit code with the golden;

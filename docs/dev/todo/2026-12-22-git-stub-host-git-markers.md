@@ -5,13 +5,14 @@
 
 ## Why it was deferred
 
-The stub covers local repositories and worktrees. 449 tests in 17 crates need more and carry `host_git_until(<node>)`, which lends them the host git for the test's duration (`grep -rn 'host_git_until("git-stub-' packages`):
+The stub covers local repositories and worktrees. 785 tests in 27 crates need more and carry `host_git_until(<node>)`, which lends them the host git for the test's duration (`grep -rn 'host_git_until("git-stub-' packages`):
 
 | Node that removes the marker | Markers | What the tests need |
 |---|---|---|
-| `git-stub-remotes` (n11) | 402 in 65 files | `remote`, `fetch`, `push`, `clone`, remote-tracking refs, `branch -r`, upstream tracking in `status` |
-| `git-stub-diff` (n13) | 45 in 8 files | `diff`, `rev-list`, `check-ignore`, `read-tree`, patches and binary files in `log`/`show`/`commit` |
-| `git-stub-local` | 2 in 1 file | `pack-refs` (and reading `packed-refs`); `count-objects` |
+| `git-stub-remotes` (n11) | 641 in 119 files | `remote`, `fetch`, `push`, `clone`, remote-tracking refs, `branch -r`, upstream tracking in `status` |
+| `git-stub-diff` (n13) | 135 in 22 files | `diff`, `rev-list`, `check-ignore`, `read-tree`, patches and binary files in `log`/`show`/`commit` |
+| `git-stub-merge` (n16) | 4 in 3 files | `merge` with a conflict, `merge --abort`, unmerged index entries |
+| `git-stub-local` | 5 in 2 files | `pack-refs` (and reading `packed-refs`); `count-objects` |
 
 Also known: the stub refuses gitlinks in `add`, `@{...}` revisions (no reflog) and `commit` without `-m`.
 
