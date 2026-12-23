@@ -280,11 +280,17 @@ async fn warming_a_root_forwards_the_servers_phases_and_reports_ready_only_once_
 
     // Then the server's own phases reached the caller, named from the moment they began (a begin
     // carries no percentage yet, so 0) and with the percentage each report carried
-    let narrated: Vec<(String, u32)> = progress
+    //
+    // A repeat of the phase just reported is not a different report: the server sends its last
+    // `report`, its `end` and its quiescence within microseconds, so whether the follower wakes
+    // between them (one more message at 75, before or after the phase ends) or after all three (the
+    // ready message alone carries it) is a race the caller must not depend on.
+    let mut narrated: Vec<(String, u32)> = progress
         .iter()
         .filter(|message| !message.phase.is_empty())
         .map(|message| (message.phase.clone(), message.percentage))
         .collect();
+    narrated.dedup();
     assert_eq!(
         narrated,
         vec![

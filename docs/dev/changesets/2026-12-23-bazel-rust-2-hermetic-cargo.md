@@ -43,7 +43,7 @@ Lesson 37 hands a test the toolchain's `cargo` as one file (`current_cargo_files
 
 ## Result
 
-`tddy_rust_crate(test_toolchain = True)` and `tddy_workspace_bins::toolchain::toolchain_on_path()`; the toolchain's `cargo`, `rustc` and `rustfmt` found by runfiles path against `TEST_SRCDIR`. `tddy-index-daemon`'s `code_index_service_acceptance` (44 tests) and `live_plans_acceptance` pass under Bazel's `PATH=/usr/bin:/bin`; the helper's four unit tests pass. `tddy-code-restructuring` is untouched (#1324's).
+`tddy_rust_crate(test_toolchain = True)` and `tddy_workspace_bins::toolchain::toolchain_on_path()`; the toolchain's `cargo`, `rustc` and `rustfmt` found by runfiles path against `TEST_SRCDIR`. `tddy-index-daemon`'s `code_index_service_acceptance` (44 tests) and `live_plans_acceptance` pass under Bazel's `PATH=/usr/bin:/bin`; the helper's four unit tests pass. `--all` found one flake in the newly enabled file (`warming_a_root_forwards_the_servers_phases…`, 5 of 40 solo runs: the fake server's last `report`, `end` and quiescence arrive within microseconds, so the follower's extra 75% message is a race); the test collapses repeats, 100 of 100 and 20 runs at 8 jobs pass. `tddy-code-restructuring` is untouched (#1324's).
 
 ## Draft PR contract
 
