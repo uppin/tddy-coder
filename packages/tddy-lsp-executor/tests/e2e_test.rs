@@ -53,6 +53,18 @@ fn query(target: &str, file: &str) -> LspQuery {
     }
 }
 
+/// `CARGO_BIN_EXE_fake_lsp` as an absolute path. Cargo's is absolute already; under Bazel it is relative to the
+/// runfiles root, where the test starts, and the server runs in another directory (`tddy-workspace-bins`'
+/// `absolute_program` does this, but this crate does not depend on it).
+fn fake_lsp_program() -> String {
+    let program = env!("CARGO_BIN_EXE_fake_lsp");
+    std::env::current_dir()
+        .expect("the test has a working directory")
+        .join(program)
+        .to_string_lossy()
+        .into_owned()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
     // Given a workspace with two Rust targets and an executor over the fake server
@@ -61,10 +73,7 @@ async fn two_targets_in_one_workspace_share_one_server_and_resolve_queries() {
     );
     let repo_path = repo.path().to_path_buf();
     let mut allow = LspAllowList::new();
-    allow.allow(
-        LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
-    );
+    allow.allow(LanguageId::RUST, LaunchSpec::new(fake_lsp_program()));
     let tasks = TaskRegistry::new();
     let executor = Arc::new(TddyLspExecutor::new(
         allow,

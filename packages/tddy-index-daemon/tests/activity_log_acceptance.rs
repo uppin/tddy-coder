@@ -74,9 +74,11 @@ fn a_daemon_whose_log_is_captured() -> CodeIndexServiceImpl {
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-            .with_capabilities(tddy_code_restructuring::client_capabilities())
-            .with_initialization_options(tddy_code_restructuring::server_settings()),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        )))
+        .with_capabilities(tddy_code_restructuring::client_capabilities())
+        .with_initialization_options(tddy_code_restructuring::server_settings()),
     );
     CodeIndexServiceImpl::new(CodeIndexPorts {
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),

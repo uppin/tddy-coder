@@ -1,0 +1,24 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-lsp-executor",
+    deps = [
+        "//packages/tddy-build",
+        "//packages/tddy-core",
+        "//packages/tddy-fs",
+        "//packages/tddy-index-daemon",
+        "//packages/tddy-lsp",
+        "//packages/tddy-task",
+    ],
+    dev_deps = [
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-rpc",
+    ],
+    test_bins = {"fake_lsp": ":bin-fake_lsp"},
+)
+
+# Cargo builds the lsp package's fake server as this package's own `[[bin]]`; Bazel reuses that target.
+alias(
+    name = "bin-fake_lsp",
+    actual = "//packages/tddy-lsp:bin-fake_lsp",
+)

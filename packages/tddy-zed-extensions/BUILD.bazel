@@ -1,0 +1,28 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-zed-extensions",
+    deps = [
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-lsp",
+        "//packages/tddy-session-store",
+    ],
+    dev_deps = [
+        "//packages/tddy-task",
+        "//packages/tddy-workspace-bins",
+    ],
+    crate_features = ["testkit"],
+    # The tests start `fake_lsp` through `CARGO_BIN_EXE_fake_lsp` (the lsp package's fake server).
+    test_bins = {"fake_lsp": ":bin-fake_lsp"},
+    # `testkit` (src/testkit.rs) reads the fixtures of `tests/fixtures` at run time, from tests of other crates too: a library's
+    # `env!("CARGO_MANIFEST_DIR")` is otherwise the compile sandbox's absolute path, gone by then.
+    rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-zed-extensions"},
+)
+
+# Cargo builds the lsp package's fake server as this package's own `[[bin]]`; Bazel reuses that target.
+alias(
+    name = "bin-fake_lsp",
+    actual = "//packages/tddy-lsp:bin-fake_lsp",
+)

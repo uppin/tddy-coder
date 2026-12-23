@@ -20,9 +20,11 @@ use tddy_task::TaskRegistry;
 
 /// A host whose warm servers are the fake, reporting every one it starts to `record`.
 fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
     spec.args = vec!["--loads-crate-graph".to_string()];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
@@ -97,7 +99,10 @@ async fn a_served_warm_appends_the_language_server_it_started_to_the_record_file
     let starts = the_start_lines_of(&record);
     assert_eq!(starts.len(), 1, "expected one start, found {starts:?}");
     assert_eq!(starts[0]["origin"], "lsp");
-    assert_eq!(starts[0]["program"], env!("CARGO_BIN_EXE_fake_lsp"));
+    assert_eq!(
+        starts[0]["program"],
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp"))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

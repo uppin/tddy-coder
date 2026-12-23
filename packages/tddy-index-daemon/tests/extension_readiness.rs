@@ -20,7 +20,10 @@ fn an_extension_language() -> LanguageId {
 /// The fake server as an extension language's launch starts it: no load flags, so it never sends
 /// `experimental/serverStatus`, and no request for one.
 fn a_launch_without_server_status() -> LaunchSpec {
-    LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")).with_capabilities(json!({
+    LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(json!({
         "general": { "positionEncodings": ["utf-8"] }
     }))
 }

@@ -33,7 +33,7 @@ fn a_data_dir_with_a_diagnosing_extension_language() -> tempfile::TempDir {
         "[language_servers.fake-ls]\nlanguages = [\"Demo TOML\"]\n",
     );
     let settings = json!({ "lsp": { "fake-ls": { "binary": {
-        "path": env!("CARGO_BIN_EXE_fake_lsp"),
+        "path": tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
         "arguments": ["--diagnoses", "BROKEN"],
     } } } });
     std::fs::write(
@@ -53,8 +53,9 @@ fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
 
 /// The service a host builds over the extensions installed under `data`.
 fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
-    let mut supports =
-        SupportRegistry::with_builtin_rust(RustSupport::launching(env!("CARGO_BIN_EXE_fake_lsp")));
+    let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+    ));
     let loaded = supports
         .register_installed(&ExtensionsDir::under_data_dir(data))
         .expect("the extensions load");
