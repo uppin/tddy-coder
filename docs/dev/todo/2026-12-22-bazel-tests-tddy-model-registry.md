@@ -17,4 +17,4 @@ checks that this file names it.
 
 ## What would close it
 
-- **uses excluded crate X** — comes back by itself when X is on Bazel (`tddy-daemon` and `tddy-session-lifecycle`, both behind `2026-12-22-bazel-protobuf-codegen-build-scripts.md` and `2026-12-22-bazel-vm-crates.md`): the node that moves the last of them adds it to this crate's `dev_deps`, deletes the `excluded_tests` line and `unit_tests = False`, and moves the file to a `test` line of its list (skill lesson 38)
+- **uses excluded crate X** — comes back by itself when X is on Bazel (`tddy-daemon` and `tddy-session-lifecycle`, both behind `2026-12-22-bazel-rust-3-native-sdks.md`): the node that moves the last of them adds it to this crate's `dev_deps`, deletes the `excluded_tests` line and `unit_tests = False`, and moves the file to a `test` line of its list (skill lesson 38)

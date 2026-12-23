@@ -1,0 +1,31 @@
+# 2026-12-22 — Bazel: the native-SDK crates (LiveKit / webrtc, Tauri)
+
+**Category:** Future enhancement
+**Source:** `#bazel-rust-2` 19/19 (`feature/bazel-rust-2/zed-cmake`, PR #1317) — build(bazel): build tddy-zed-extensions with a hermetic cmake, then index-daemon, lsp-executor, tools and sandbox-app
+
+## Why it was deferred
+
+After `#bazel-rust-2` 19/19 every Rust crate whose dependencies are all non-native is on Bazel. What is left is **20 crates**, and every one of
+them reaches `tddy-livekit` (the LiveKit SDK, whose `webrtc-sys` needs a prebuilt libwebrtc) — or, for `tddy-desktop`, Tauri:
+
+- LiveKit / webrtc: `tddy-livekit`, `tddy-livekit-compat-tests`, `tddy-livekit-screen-capture`, `tddy-livekit-testkit`, `tddy-screenshare`, `tddy-rdp`, `tddy-vnc`,
+  `tddy-ios-emulator`, `tddy-e2e`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`, `tddy-daemon-livekit`,
+  `tddy-room-testkit`, `tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-daemon`.
+- Tauri: `tddy-desktop/src-tauri` (and `tddy-desktop`, which also reaches LiveKit).
+
+The causes are in [`2026-12-22-bazel-livekit-webrtc.md`](./2026-12-22-bazel-livekit-webrtc.md) and [`2026-12-22-bazel-tauri-desktop.md`](./2026-12-22-bazel-tauri-desktop.md); the
+protobuf/codegen and VM causes of `#bazel-rust` 1/11 are closed (`tddy-index-daemon` and the VM libraries are on Bazel).
+
+## What would close it
+
+In this order — each step releases the crates after it:
+
+1. **libwebrtc** — a `crate.annotation` for `webrtc-sys` (an `http_archive` of the libwebrtc this host pins through `LK_CUSTOM_WEBRTC`, `build_script_env`), as `#bazel-rust-2` 19/19
+   did for cmake: a pinned download, no host path. Then `tddy-livekit` (its `build.rs` adds `-ObjC` on macOS: a `select()` linkopt).
+2. **the crates that only wait on `tddy-livekit`**: `tddy-screenshare`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, then `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`.
+   `tddy-tools-cli` also releases the tests that need the `tddy-tools` binary (`tddy-daemon-sandbox`, `tddy-sandbox-app`, `tddy-agent-launch`).
+3. **`tddy-daemon-livekit`, `tddy-session-lifecycle`, `tddy-room-testkit`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-coder-cli`, `tddy-daemon`**, in that order.
+   `tddy-daemon-livekit` also releases `tddy-agent-launch`'s `session_git_identity`.
+4. **the LiveKit server tests** (`tddy-livekit-testkit`, `tddy-livekit-compat-tests`, `tddy-e2e`): a LiveKit container is a host service — run them as
+   `tags = ["requires-network", "no-sandbox"]` or leave them to cargo (an operator decision, as for QEMU).
+5. **Tauri** (`tddy-desktop`): `tauri_build` and `tauri build` drive cargo themselves; at most the Rust library half under Bazel, the web bundle as a filegroup input.

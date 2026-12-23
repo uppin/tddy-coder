@@ -12,6 +12,8 @@ build script (this host pins it through `LK_CUSTOM_WEBRTC` in `~/.cargo/config.t
 
 ## What would close it
 
+The two native SDKs are the whole of what is left of the Rust workspace: see [`2026-12-22-bazel-rust-3-native-sdks.md`](./2026-12-22-bazel-rust-3-native-sdks.md) for the order and what releases each.
+
 A crate_universe annotation for `webrtc-sys` (an `http_archive` of the pinned libwebrtc instead of the
 download, `build_script_env`), the `-ObjC` link flag as a `select()`, then the LiveKit crates; the
 container tests stay outside Bazel or run as `tags = ["requires-network", "no-sandbox"]`.
@@ -23,20 +25,20 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-coder-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon` | 29 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon-livekit` | 24 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-desktop` | 30 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-e2e` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-ios-emulator` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-livekit` | 14 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
+| `tddy-coder-cli` | 25 | root | — |
+| `tddy-daemon` | 29 | root | — |
+| `tddy-daemon-livekit` | 24 | root | — |
+| `tddy-desktop` | 30 | root | `2026-12-22-bazel-tauri-desktop.md` |
+| `tddy-e2e` | 16 | root | — |
+| `tddy-ios-emulator` | 16 | root | — |
+| `tddy-livekit` | 14 | root | — |
 | `tddy-livekit-compat-tests` | 1 | root | — |
-| `tddy-livekit-screen-capture` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
+| `tddy-livekit-screen-capture` | 15 | root | — |
 | `tddy-livekit-testkit` | 1 | root | — |
-| `tddy-rdp` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-remote-git-repo-cli` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-room-testkit` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-screenshare` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-session-sync-cli` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-tools-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-vnc` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
+| `tddy-rdp` | 16 | root | — |
+| `tddy-remote-git-repo-cli` | 15 | root | — |
+| `tddy-room-testkit` | 25 | root | — |
+| `tddy-screenshare` | 15 | root | — |
+| `tddy-session-sync-cli` | 15 | root | — |
+| `tddy-tools-cli` | 25 | root | — |
+| `tddy-vnc` | 16 | root | — |

@@ -5,21 +5,17 @@
 
 ## Why it was deferred
 
-`tddy-sandbox-app` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-sandbox-app`, CI).
+`tddy-sandbox-app` builds under Bazel and its other tests run there. I ran every planned exclusion (skill lesson 34): 1 of 2 passes as it is (`agent_from_spec_acceptance`).
+cargo still runs the other (`./test -p tddy-sandbox-app`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-sandbox-app/tests/agent_from_spec_acceptance.rs` | writes and runs an executable |
-| `packages/tddy-sandbox-app/tests/sandboxed_codebase_seatbelt_acceptance.rs` | spawns a child process; runs a workspace binary; needs a sandbox; writes and runs an executable |
+| `packages/tddy-sandbox-app/tests/sandboxed_codebase_seatbelt_acceptance.rs` | needs the `tddy-sandbox-runner` **and** `tddy-tools` binaries (`build tddy-tools first`) — two packages, and a test finds its workspace binaries in one directory — and applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox (skill lesson 51) |
 
 `bazel/acceptance/zed-cmake.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **runs a workspace binary** — `test_bins` from `#bazel-rust-2` 4/19 (test-bins): the binary as `data`, `CARGO_BIN_EXE_*` / `TDDY_WORKSPACE_BIN_DIR` pointing into the runfiles
-- **needs a sandbox** — the test builds its own sandbox (seatbelt / namespaces): run it with `no-sandbox` (the `test_tags` of `#bazel-rust-2` 5/19 (process-tests, PR #1308))
+- **two binaries** — `tddy-tools-cli` on Bazel (`2026-12-22-bazel-rust-3-native-sdks.md`, step 2), and a `test_bins` that can name binaries of more than one package: a directory holding all of them (a `genrule` or `pkg_files`) as `TDDY_WORKSPACE_BIN_DIR`.
+- **the seatbelt** — run it with `no-sandbox` (the `test_tags` of `#bazel-rust-2` 5/19, PR #1308); a nested seatbelt cannot work, as for `tddy-sandbox-darwin` (`#bazel-rust-2` 12/19).
