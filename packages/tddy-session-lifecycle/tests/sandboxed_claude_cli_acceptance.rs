@@ -364,6 +364,9 @@ async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         eprintln!(
             "SKIP: host forbids unprivileged user namespaces (cannot create the sandbox here)"

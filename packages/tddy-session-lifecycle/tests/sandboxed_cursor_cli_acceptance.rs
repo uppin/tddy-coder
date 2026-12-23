@@ -273,6 +273,9 @@ fn sandbox_cursor_start_request() -> StartSessionRequest {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
@@ -316,6 +319,9 @@ async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
@@ -355,6 +361,9 @@ async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn sandboxed_cursor_cli_terminal_io_round_trips() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
@@ -432,6 +441,9 @@ async fn sandboxed_cursor_cli_terminal_io_round_trips() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;

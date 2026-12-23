@@ -142,7 +142,7 @@ On `master` (or the predecessor in its stack), these crates are on Bazel with th
 Numbered; `/green` works them in order and ticks them here and in the PR's Progress section.
 
 1. [x] Rebase onto n8 (`/pr-stack-rebase`).
-2. [x] `remote add` and remote config; `push` to a bare and to a non-bare repository (refusing a checked-out branch the way git does, if a test relies on it), with `-u` writing `branch.<name>.remote|merge`.
+2. [x] `remote add` and remote config; `push` to a bare and to a non-bare repository (refusing a checked-out branch the way git does, if a test relies on it), with `-u` writing `branch.<name>.remote|merge`. Plus `remote set-url/get-url --push` (pushurl stored, honored at push, shown by `-v`), and `url.<base>.insteadOf` rewriting of `get-url` and `-v` display, all with real-git goldens — the query-branch and orchestrator suites needed pushurl resolution.
 3. [x] `fetch` (remote-tracking refs), `clone` (including `--bare` if the contract uses it), `ls-remote`.
 4. [x] Conformance tests green; refusal tests for `ssh://` and `https://`.
 5. [x] Run the ten files; a refusal that names a diff-family command moves the test to n13 with its row; anything else missing that is a remote command is added here. (All ten green on the stub; the uploadpack four needed stub `uploadpack` honoring, now in.)

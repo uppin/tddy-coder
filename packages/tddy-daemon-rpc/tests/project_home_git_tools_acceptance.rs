@@ -269,6 +269,8 @@ async fn rebase_on_an_active_target_is_refused_naming_the_session() {
 
 #[tokio::test]
 async fn rebase_on_a_stopped_target_moves_its_branch_onto_the_base() {
+    // TODO(#bazel-rust-2 git-stub-diff): git diff --name-only --diff-filter=U moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a stopped sibling with one commit, and a main branch that moved on
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
@@ -297,6 +299,8 @@ async fn rebase_on_a_stopped_target_moves_its_branch_onto_the_base() {
 
 #[tokio::test]
 async fn a_conflicting_rebase_is_aborted_and_reports_the_paths() {
+    // TODO(#bazel-rust-2 git-stub-merge): git rebase (conflict abort and report) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stopped sibling and main both changing the same file differently
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
@@ -510,6 +514,8 @@ impl AnUpstreamProject {
 
 #[tokio::test]
 async fn push_session_branch_pushes_to_the_projects_remote_with_the_account_token() {
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (core.hooksPath set: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a project whose only remote is `upstream`, acting as the host's gh login, and a session
     // of it with a commit on its branch; main is the project's home
     let project = an_upstream_project_on_github();
