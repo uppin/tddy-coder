@@ -589,6 +589,8 @@ mod tests {
     /// Feature: docs/ft/coder/managed-codebase-subagents.md
     #[tokio::test]
     async fn a_conversations_call_runs_in_the_conversations_worktree() {
+        // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
         use tddy_sandbox_runner::HostToolHandler;
 
         // Given a session worktree that is a git checkout

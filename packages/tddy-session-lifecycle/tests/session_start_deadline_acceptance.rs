@@ -322,6 +322,8 @@ async fn an_operator_start_whose_clone_never_finishes_fails_deadline_exceeded_na
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operator_start_that_answers_inside_its_grace_is_undone_by_its_operator_key() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project whose worktree cut outlasts the deadline and then answers with a session
     let daemon = a_daemon_whose_worktree_cut_outlasts_the_deadline();
     let starter = HostSessionStarter::new(Arc::clone(&daemon.service));

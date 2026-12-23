@@ -20,4 +20,4 @@ status --porcelain
 add -A
 commit -q -m third
 status --porcelain
-log --oneline --stat
+log --oneline

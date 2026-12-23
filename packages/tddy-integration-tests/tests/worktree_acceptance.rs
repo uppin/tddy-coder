@@ -287,6 +287,8 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
 /// create_worktree with start_point creates branch from origin/master.
 #[test]
 fn create_worktree_branches_from_origin_master_when_start_point_given() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("create-start-point");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();

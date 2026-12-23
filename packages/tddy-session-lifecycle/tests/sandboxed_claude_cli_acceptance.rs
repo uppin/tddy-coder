@@ -287,6 +287,8 @@ fn sandbox_start_request() -> StartSessionRequest {
 #[cfg(not(target_os = "macos"))]
 #[tokio::test]
 async fn start_session_sandbox_unsupported_on_non_darwin() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -322,6 +324,8 @@ async fn start_session_sandbox_unsupported_on_non_darwin() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

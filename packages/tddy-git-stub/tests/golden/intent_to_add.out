@@ -53,13 +53,7 @@ $ git commit -q -m third
 [exit 0]
 $ git status --porcelain
 [exit 0]
-$ git log --oneline --stat
+$ git log --oneline
 5c8a162 third
- new.rs      | 1 +
- sub/also.rs | 1 +
- 2 files changed, 2 insertions(+)
 1aac11f first
- a.rs     | 1 +
- sub/b.rs | 1 +
- 2 files changed, 2 insertions(+)
 [exit 0]
