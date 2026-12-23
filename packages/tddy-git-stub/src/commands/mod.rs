@@ -14,6 +14,7 @@ mod log;
 mod ls_files;
 mod ls_tree;
 mod mv;
+mod read_tree;
 mod reset;
 mod rev_parse;
 mod rm;
@@ -56,6 +57,7 @@ pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
         Subcommand::Clean => clean::run(cx, args),
         Subcommand::Mv => mv::run(cx, args),
         Subcommand::Rm => rm::run(cx, args),
+        Subcommand::ReadTree => read_tree::run(cx, args),
         Subcommand::Worktree => worktree::run(cx, args),
         Subcommand::Remote
         | Subcommand::Push

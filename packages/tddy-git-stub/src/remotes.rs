@@ -93,12 +93,13 @@ fn open_remote(cx: &Cx, path: &Path) -> R<Repo> {
     Repo::discover(&remote_cx)
 }
 
-/// Copy every loose object from `src` to `dst` that `dst` is missing.
-fn copy_objects(src: &Repo, dst: &Repo) -> R<()> {
+/// Copy every loose object from `src` to `dst` that `dst` is missing, returning how
+/// many objects the destination now holds (the figure `clone` reports as progress).
+fn copy_objects(src: &Repo, dst: &Repo) -> R<usize> {
     let from = src.common_dir.join("objects");
     let to = dst.common_dir.join("objects");
     let Ok(entries) = fs::read_dir(&from) else {
-        return Ok(());
+        return Ok(0);
     };
     for entry in entries {
         let entry = entry?;
@@ -121,7 +122,20 @@ fn copy_objects(src: &Repo, dst: &Repo) -> R<()> {
             fs::copy(file.path(), &dest)?;
         }
     }
-    Ok(())
+    let mut count = 0;
+    if let Ok(entries) = fs::read_dir(&to) {
+        for entry in entries {
+            let Ok(entry) = entry else { continue };
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.len() != 2 || !name.chars().all(|c| c.is_ascii_hexdigit()) {
+                continue;
+            }
+            if let Ok(files) = fs::read_dir(entry.path()) {
+                count += files.filter_map(Result::ok).count();
+            }
+        }
+    }
+    Ok(count)
 }
 
 fn remote_names(repo: &Repo) -> R<Vec<String>> {
@@ -466,7 +480,7 @@ fn push_one(
 ) -> R<()> {
     let src_oid = revparse::resolve_commit(local, src)?
         .ok_or_else(|| Fail::fatal(format!("src refspec {src} does not match any")))?;
-    copy_objects(local, remote_repo)?;
+    let _ = copy_objects(local, remote_repo)?;
     let dst_full = format!("refs/heads/{dst_branch}");
     let existing = refs::resolve(remote_repo, &dst_full)?;
     if let Some(old) = existing {
@@ -598,7 +612,7 @@ fn fetch_remote(
     if let Some(prog) = upload_pack {
         run_upload_pack(cx, &prog, &remote_path)?;
     }
-    copy_objects(&remote_repo, repo)?;
+    let _ = copy_objects(&remote_repo, repo)?;
     if specs.is_empty() {
         for head_ref in refs::list(&remote_repo, "refs/heads/")? {
             let short = head_ref
@@ -611,16 +625,41 @@ fn fetch_remote(
         return Ok(());
     }
     for spec in specs {
-        let branch = short_branch(spec.split(':').next().unwrap_or(spec));
-        let full = format!("refs/heads/{branch}");
+        let (src, dst) = match spec.strip_prefix('+').unwrap_or(spec).split_once(':') {
+            Some((src, dst)) => (src, Some(dst)),
+            None => (spec.strip_prefix('+').unwrap_or(spec), None),
+        };
+        if src.is_empty() {
+            return Err(Fail::Usage("fetch refspec needs a source".into()));
+        }
+        let full = if src.starts_with("refs/") {
+            src.to_string()
+        } else {
+            format!("refs/heads/{src}")
+        };
+        let label = full.strip_prefix("refs/heads/").unwrap_or(&full);
         if let Some(oid) = refs::resolve(&remote_repo, &full)? {
-            let tracking = format!("refs/remotes/{remote_name}/{branch}");
-            refs::write_direct(repo, &tracking, &oid)?;
+            match dst {
+                Some(dst) if !dst.is_empty() => {
+                    let dst_full = if dst.starts_with("refs/") {
+                        dst.to_string()
+                    } else {
+                        format!("refs/heads/{dst}")
+                    };
+                    refs::write_direct(repo, &dst_full, &oid)?;
+                }
+                _ => {
+                    if full.starts_with("refs/heads/") {
+                        let tracking = format!("refs/remotes/{remote_name}/{label}");
+                        refs::write_direct(repo, &tracking, &oid)?;
+                    }
+                }
+            }
             let fetch_head = repo.git_path("FETCH_HEAD");
-            let line = format!("{oid}\tbranch '{branch}' of {url}\n");
+            let line = format!("{oid}\tbranch '{label}' of {url}\n");
             write_atomically(&fetch_head, line.as_bytes())?;
         } else {
-            return Err(Fail::fatal(format!("couldn't find remote ref {branch}")));
+            return Err(Fail::fatal(format!("couldn't find remote ref {src}")));
         }
     }
     Ok(())
@@ -773,6 +812,7 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
     while let Some(tok) = a.next() {
         match tok {
             Tok::Short('q') | Tok::Long("quiet", None) => quiet = true,
+            Tok::Long("progress", None) | Tok::Long("no-progress", None) => {}
             Tok::Long("bare", None) => bare = true,
             Tok::Short('b') => branch = Some(a.short_value('b')?.to_string()),
             Tok::Long("branch", v) => branch = Some(a.long_value("branch", v)?.to_string()),
@@ -829,6 +869,9 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
             )));
         }
     }
+    if !quiet {
+        cx.err(&format!("Cloning into '{}'...\n", dst_path.display()));
+    }
     fs::create_dir_all(&dst_path)?;
     let dst_canon = dst_path.canonicalize().unwrap_or(dst_path.clone());
     let (git_dir, work_tree) = if bare {
@@ -843,7 +886,17 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
         cwd: dst_canon.clone(),
     };
     let dst_repo = Repo::open(&dst_cx, git_dir.clone(), work_tree.clone())?;
-    copy_objects(&remote_repo, &dst_repo)?;
+    let objects = copy_objects(&remote_repo, &dst_repo)?;
+    if !quiet {
+        cx.err(&format!("remote: Enumerating objects: {objects}, done.\n"));
+        cx.err(&format!(
+            "remote: Counting objects: 100% ({objects}/{objects}), done.\n"
+        ));
+        cx.err(&format!(
+            "Receiving objects: 100% ({objects}/{objects}), done.\n"
+        ));
+        cx.err("Resolving deltas: 100% (0/0), done.\n");
+    }
     let remote_head = head::read(&remote_repo).ok();
     let head_branch = match (branch, remote_head) {
         (Some(b), _) => b,
@@ -915,6 +968,9 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
         }
     }
     file.save()?;
+    if !quiet {
+        cx.err("done.\n");
+    }
     Ok(())
 }
 
