@@ -21,6 +21,7 @@ struct Options {
     exclude_standard: bool,
     nul: bool,
     error_unmatch: bool,
+    exclude_from: Vec<String>,
 }
 
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
@@ -38,6 +39,10 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Long("exclude-standard", None) => o.exclude_standard = true,
             Tok::Short('z') => o.nul = true,
             Tok::Long("error-unmatch", None) => o.error_unmatch = true,
+            Tok::Long("exclude-from", v) => {
+                o.exclude_from
+                    .push(a.long_value("exclude-from", v)?.to_string());
+            }
             Tok::DashDash => {}
             Tok::Pos(p) => specs.push(p.to_string()),
             other => return Err(unsupported("ls-files", other)),
@@ -86,7 +91,15 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         }
     }
     if o.others {
-        let ignore = Ignore::new(&repo);
+        if !o.exclude_from.is_empty() && !o.exclude_standard {
+            return Err(Fail::refuse(
+                "`ls-files --exclude-from` without `--exclude-standard` is not in the contract (TODO(git-stub-local))",
+            ));
+        }
+        let mut ignore = Ignore::new(&repo);
+        for file in &o.exclude_from {
+            ignore = ignore.with_exclude_file(&repo.cwd.join(file))?;
+        }
         let found = workdir::untracked(&repo, &idx, o.exclude_standard.then_some(&ignore), true)?;
         for path in found {
             if path.starts_with(&prefix) && pathspec.matches(path.trim_end_matches('/')) {

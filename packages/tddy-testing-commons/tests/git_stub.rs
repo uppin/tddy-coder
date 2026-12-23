@@ -181,3 +181,19 @@ fn a_relative_variable_names_a_program_below_the_working_directory() {
         std::env::current_dir().unwrap().join("bin/the-stub")
     );
 }
+
+#[test]
+fn a_test_with_its_own_fake_git_runs_with_the_variable_unset_and_gets_the_stub_back() {
+    // Given
+    let _env = Env::take().set(GIT_BIN_ENV, "/the/stub");
+    // When
+    let guard = git_stub::path_git_for_this_test();
+    let while_held = std::env::var_os(GIT_BIN_ENV);
+    drop(guard);
+    // Then
+    assert_eq!(while_held, None);
+    assert_eq!(
+        std::env::var_os(GIT_BIN_ENV),
+        Some(OsString::from("/the/stub"))
+    );
+}

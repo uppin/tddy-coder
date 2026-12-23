@@ -63,7 +63,10 @@ fn every_test_that_spawns_git_directly_names_the_node_that_moves_it() {
         .into_iter()
         .filter(|p| {
             let text = fs::read_to_string(p).unwrap();
-            text.contains(DIRECT_SPAWN) && !text.contains(MARKER)
+            text.contains(DIRECT_SPAWN)
+                && !text.contains(MARKER)
+                // Names the literal to scan sources for; it spawns nothing.
+                && !p.ends_with("tddy-git-exec/tests/single_resolution_point.rs")
         })
         .map(|p| p.strip_prefix(&root).unwrap().display().to_string())
         .collect();

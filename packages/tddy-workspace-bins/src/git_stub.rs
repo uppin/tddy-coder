@@ -102,6 +102,25 @@ pub fn host_git_until(node: &'static str) -> HostGitGuard {
     }
 }
 
+/// Run the rest of this test with `TDDY_GIT_BIN` unset, so a `git` a test puts on a child's `PATH`
+/// is the one that runs.
+///
+/// For a test that supplies its own fake `git` — not a test that needs a real one (that is
+/// [`host_git_until`]) and not one that should run the stub. It is a deliberate, named exception,
+/// held under the same one-at-a-time lock so it cannot race a marked test.
+pub fn path_git_for_this_test() -> HostGitGuard {
+    let lock = MARKER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let previous = std::env::var_os(GIT_BIN_ENV);
+    std::env::remove_var(GIT_BIN_ENV);
+    HostGitGuard {
+        previous,
+        node: "path-git",
+        _one_at_a_time: lock,
+    }
+}
+
 fn the_host_git() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)

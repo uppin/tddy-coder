@@ -4,4 +4,6 @@
 //! take `tddy-testing-commons` import it by.
 
 pub use tddy_git_exec::GIT_BIN_ENV;
-pub use tddy_workspace_bins::git_stub::{command, host_git_until, program, HostGitGuard, STUB_BIN};
+pub use tddy_workspace_bins::git_stub::{
+    command, host_git_until, path_git_for_this_test, program, HostGitGuard, STUB_BIN,
+};

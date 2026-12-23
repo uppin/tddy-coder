@@ -427,3 +427,28 @@ fn a_dot_slash_path_after_a_revision_is_relative_to_the_working_directory() {
     assert_eq!(outcome.stdout, "one\n");
     assert_eq!(outside.stdout, "one\n");
 }
+
+#[test]
+fn an_exclude_from_file_hides_the_paths_it_names_from_the_untracked_listing() {
+    // Given
+    let dir = an_unborn_repository();
+    std::fs::write(dir.path().join("kept.txt"), "k\n").unwrap();
+    std::fs::write(dir.path().join("hidden.log"), "h\n").unwrap();
+    std::fs::write(dir.path().join("private-ignores"), "*.log\n").unwrap();
+    // When
+    let listing = git(
+        dir.path(),
+        &[
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--exclude-from",
+            "private-ignores",
+        ],
+    );
+    // Then
+    assert_eq!(listing.code, 0, "{}", listing.stderr);
+    assert_eq!(listing.stdout, "kept.txt\0private-ignores\0");
+}

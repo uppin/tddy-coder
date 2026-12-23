@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
+use crate::fail::{Fail, R};
 use crate::repo::Repo;
 use crate::wildmatch::fnmatch;
 
@@ -103,6 +104,14 @@ impl Ignore {
             exclude,
             per_dir: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// Also apply the patterns of `file` (`--exclude-from`), as one more exclude source.
+    pub fn with_exclude_file(mut self, file: &std::path::Path) -> R<Ignore> {
+        let text = fs::read_to_string(file)
+            .map_err(|_| Fail::fatal(format!("cannot open '{}'", file.display())))?;
+        self.exclude.extend(parse_rules(&text));
+        Ok(self)
     }
 
     /// Whether `rel` (a path from the work tree's top) is ignored, given it is not tracked.

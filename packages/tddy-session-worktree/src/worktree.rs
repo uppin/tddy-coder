@@ -549,6 +549,8 @@ mod integration_base_red_tests {
     /// `fetch_integration_base` runs `git fetch origin <branch>` for a valid remote-tracking ref.
     #[test]
     fn fetch_integration_base_succeeds_for_valid_origin_main_red() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         let base = std::env::temp_dir().join("tddy-core-fetch-int-base-green");
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
