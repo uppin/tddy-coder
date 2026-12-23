@@ -13,7 +13,9 @@
 //! The module keeps its name from before the observer loop left it; it subscribes to nothing
 //! itself.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex as StdMutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::sync::Mutex;
@@ -30,6 +32,16 @@ use crate::question_alert::QuestionAlert;
 use crate::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 use tddy_session_lifecycle::config::DaemonConfig;
 
+/// How long a pending-question alert is held before it reaches a chat.
+///
+/// A harness reports a permission request before its own policy settles it: Muse's hooks
+/// are report-only, so an auto-review or allow-list decision seconds later never reaches the
+/// daemon as a decision — the only signal is the session moving on (its tool running, its turn
+/// ending). Holding the alert for this grace period lets that signal arrive first: a prompt
+/// settled inside it was never waiting on a person, and no chat is told about it. A prompt
+/// still pending when the period ends is sent exactly once, as it was before the hold.
+pub const PENDING_QUESTION_ALERT_GRACE_PERIOD: Duration = Duration::from_secs(15);
+
 /// Shared handles for Telegram + watcher; installed as the daemon's operator channel, and used by
 /// the Telegram-started spawn path the same way.
 pub struct TelegramDaemonHooks {
@@ -39,6 +51,12 @@ pub struct TelegramDaemonHooks {
     /// Last notification text sent per session: the bus re-publishes an unchanged status so an
     /// indicator stays alive, and a chat must not receive the repeats.
     last_alerted: LastDeliveredPerSession,
+    /// The pending questions held alerts wait on, by (session, request): an entry is removed
+    /// when its session settles a question or when its held alert is sent.
+    held_questions: Arc<StdMutex<HashMap<(String, String), ()>>>,
+    /// How long a pending-question alert is held; see
+    /// [`PENDING_QUESTION_ALERT_GRACE_PERIOD`].
+    pending_question_alert_grace_period: Duration,
 }
 
 impl TelegramDaemonHooks {
@@ -53,22 +71,22 @@ impl TelegramDaemonHooks {
             sender,
             watcher,
             last_alerted: LastDeliveredPerSession::default(),
+            held_questions: Arc::new(StdMutex::new(HashMap::new())),
+            pending_question_alert_grace_period: PENDING_QUESTION_ALERT_GRACE_PERIOD,
         }
+    }
+
+    /// Hooks holding pending-question alerts for `grace_period` instead of the default — the
+    /// seam a test drives the hold through (with a paused clock), never a shorter real wait.
+    #[must_use]
+    pub fn with_pending_question_alert_grace_period(mut self, grace_period: Duration) -> Self {
+        self.pending_question_alert_grace_period = grace_period;
+        self
     }
 
     /// Whether the daemon's `telegram:` block is present and switched on.
     fn enabled(&self) -> bool {
         self.config.telegram.as_ref().is_some_and(|tg| tg.enabled)
-    }
-
-    /// The configured broadcast recipients, or empty when Telegram is absent or disabled.
-    fn broadcast_chat_ids(&self) -> Vec<i64> {
-        self.config
-            .telegram
-            .as_ref()
-            .filter(|tg| tg.enabled)
-            .map(|tg| tg.chat_ids.clone())
-            .unwrap_or_default()
     }
 
     /// Who a notification for `session_id` goes to, or `None` when it goes to nobody.
@@ -78,35 +96,7 @@ impl TelegramDaemonHooks {
     /// no chat tracks it — a claude-cli session started from the web UI or `claude` directly — the
     /// daemon's configured broadcast list gets it, so activity alerts still reach operators.
     async fn recipients_of(&self, session_id: &str) -> Option<Vec<i64>> {
-        let tracked_chat_ids = self.watcher.lock().await.chats_tracking_session(session_id);
-        // `None` means the tracking map could not be read, which is not the same as "nobody claimed
-        // this session". Broadcasting on an unknown would announce a session one operator had
-        // claimed to every configured chat, so an unreadable map sends nothing at all.
-        let Some(tracked_chat_ids) = tracked_chat_ids else {
-            log::error!(
-                target: "tddy_daemon::telegram",
-                "tracked chats unreadable for session_id={session_id} — no alert sent"
-            );
-            return None;
-        };
-        let (chat_ids, routing) = if tracked_chat_ids.is_empty() {
-            (self.broadcast_chat_ids(), "configured_broadcast")
-        } else {
-            (tracked_chat_ids, "tracked")
-        };
-        if chat_ids.is_empty() {
-            log::debug!(
-                target: "tddy_daemon::telegram",
-                "no chats tracking session_id={session_id} and no configured chat_ids — no alert"
-            );
-            return None;
-        }
-        log::info!(
-            target: "tddy_daemon::telegram",
-            "sending session notification session_id={session_id} routing={routing} chats={}",
-            chat_ids.len()
-        );
-        Some(chat_ids)
+        resolve_recipients(&self.config, &self.watcher, session_id).await
     }
 
     /// Send `notification`'s text to each of `chat_ids`, failing with how many it missed.
@@ -139,40 +129,15 @@ impl TelegramDaemonHooks {
         Ok(())
     }
 
-    /// Send `messages` to each of `chat_ids`, in order, in Telegram's HTML mode, loudly, failing
-    /// with how many chats it missed. A chat that refuses one message is sent none of the rest: the
-    /// tail of a split question set without its head is worse than none.
-    async fn send_html_to_every_chat(
-        &self,
-        chat_ids: Vec<i64>,
-        session_id: &str,
-        messages: &[String],
-    ) -> anyhow::Result<()> {
-        let total = chat_ids.len();
-        let mut failed = 0_usize;
-        for chat_id in chat_ids {
-            for html in messages {
-                if let Err(e) = self.sender.send_html_message(chat_id, html, false).await {
-                    failed += 1;
-                    log::warn!(
-                        target: "tddy_daemon::telegram",
-                        "send_html_message failed chat_id={chat_id} session_id={session_id}: {e:#}"
-                    );
-                    break;
-                }
-            }
-        }
-        if failed > 0 {
-            anyhow::bail!("telegram send failed for {failed} of {total} chat(s)");
-        }
-        Ok(())
-    }
-
-    /// Tell the chats what a session is asking: one message per request.
+    /// Hold what a session is asking for the grace period, then tell the chats — one message
+    /// per request, and only if the question is still pending when the period ends.
     ///
     /// The bus publishes an unchanged question again, as it does a status, so the request is
-    /// recorded before anything is sent and a repeat is no alert. The record is keyed by the request,
-    /// apart from the texts of status notifications, which share the same per-session memory.
+    /// recorded before anything is held and a repeat holds nothing twice. The record is keyed
+    /// by the request, apart from the texts of status notifications, which share the same
+    /// per-session memory. While held, a notification that settles the session's question
+    /// (see [`settles_a_pending_question`]) removes the hold, and the alert is never sent:
+    /// the harness settled its own prompt, so it was never waiting on a person.
     async fn alert_pending_question(
         &self,
         notification: &SessionNotification,
@@ -180,7 +145,7 @@ impl TelegramDaemonHooks {
         let Some(question) = notification.question.as_ref() else {
             return Ok(());
         };
-        let Some(alert) = QuestionAlert::render(notification) else {
+        if QuestionAlert::render(notification).is_none() {
             return Ok(());
         };
         if !self.last_alerted.record_and_is_new(
@@ -194,11 +159,177 @@ impl TelegramDaemonHooks {
             );
             return Ok(());
         }
-        let Some(chat_ids) = self.recipients_of(&notification.session_id).await else {
-            return Ok(());
-        };
-        self.send_html_to_every_chat(chat_ids, &notification.session_id, alert.messages())
-            .await
+        self.held_questions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(
+                (notification.session_id.clone(), question.request_id.clone()),
+                (),
+            );
+        let held = Arc::clone(&self.held_questions);
+        let config = self.config.clone();
+        let sender = Arc::clone(&self.sender);
+        let watcher = Arc::clone(&self.watcher);
+        let notification = notification.clone();
+        let request_id = question.request_id.clone();
+        let grace_period = self.pending_question_alert_grace_period;
+        tokio::spawn(async move {
+            tokio::time::sleep(grace_period).await;
+            let still_pending = {
+                let mut held = held.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                held.remove(&(notification.session_id.clone(), request_id.clone()))
+                    .is_some()
+            };
+            if !still_pending {
+                return;
+            }
+            if let Err(e) =
+                deliver_pending_question(&config, &sender, &watcher, &notification).await
+            {
+                log::warn!(
+                    target: "tddy_daemon::telegram",
+                    "held pending-question alert failed for session {}: {e:#}",
+                    notification.session_id
+                );
+            }
+        });
+        Ok(())
+    }
+
+    /// Drop the held alert for `session_id`: its question was settled before the grace period
+    /// ended, so no chat is told about it.
+    fn cancel_held_question(&self, session_id: &str) {
+        self.held_questions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|(held_session, _), _| held_session != session_id);
+    }
+
+    /// Whether a pending-question alert for `session_id` is currently held.
+    fn holds_a_question_for(&self, session_id: &str) -> bool {
+        self.held_questions
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .keys()
+            .any(|(held_session, _)| held_session == session_id)
+    }
+}
+
+/// Who a notification for `session_id` goes to, or `None` when it goes to nobody.
+///
+/// Chats explicitly tracking this session take priority: a session started or entered from
+/// Telegram routes only to that operator (the same targeting the workflow keyboards use). When
+/// no chat tracks it — a claude-cli session started from the web UI or `claude` directly — the
+/// daemon's configured broadcast list gets it, so activity alerts still reach operators.
+async fn resolve_recipients(
+    config: &DaemonConfig,
+    watcher: &Mutex<TelegramSessionWatcher>,
+    session_id: &str,
+) -> Option<Vec<i64>> {
+    let tracked_chat_ids = watcher.lock().await.chats_tracking_session(session_id);
+    // `None` means the tracking map could not be read, which is not the same as "nobody claimed
+    // this session". Broadcasting on an unknown would announce a session one operator had
+    // claimed to every configured chat, so an unreadable map sends nothing at all.
+    let Some(tracked_chat_ids) = tracked_chat_ids else {
+        log::error!(
+            target: "tddy_daemon::telegram",
+            "tracked chats unreadable for session_id={session_id} — no alert sent"
+        );
+        return None;
+    };
+    let broadcast_chat_ids = config
+        .telegram
+        .as_ref()
+        .filter(|tg| tg.enabled)
+        .map(|tg| tg.chat_ids.clone())
+        .unwrap_or_default();
+    let (chat_ids, routing) = if tracked_chat_ids.is_empty() {
+        (broadcast_chat_ids, "configured_broadcast")
+    } else {
+        (tracked_chat_ids, "tracked")
+    };
+    if chat_ids.is_empty() {
+        log::debug!(
+            target: "tddy_daemon::telegram",
+            "no chats tracking session_id={session_id} and no configured chat_ids — no alert"
+        );
+        return None;
+    }
+    log::info!(
+        target: "tddy_daemon::telegram",
+        "sending session notification session_id={session_id} routing={routing} chats={}",
+        chat_ids.len()
+    );
+    Some(chat_ids)
+}
+
+/// Send `messages` to each of `chat_ids`, in order, in Telegram's HTML mode, loudly, failing
+/// with how many chats it missed. A chat that refuses one message is sent none of the rest: the
+/// tail of a split question set without its head is worse than none.
+async fn send_html_to_every_chat(
+    sender: &dyn TelegramSender,
+    chat_ids: Vec<i64>,
+    session_id: &str,
+    messages: &[String],
+) -> anyhow::Result<()> {
+    let total = chat_ids.len();
+    let mut failed = 0_usize;
+    for chat_id in chat_ids {
+        for html in messages {
+            if let Err(e) = sender.send_html_message(chat_id, html, false).await {
+                failed += 1;
+                log::warn!(
+                    target: "tddy_daemon::telegram",
+                    "send_html_message failed chat_id={chat_id} session_id={session_id}: {e:#}"
+                );
+                break;
+            }
+        }
+    }
+    if failed > 0 {
+        anyhow::bail!("telegram send failed for {failed} of {total} chat(s)");
+    }
+    Ok(())
+}
+
+/// Send the held alert for `notification` to its session's chats, rendering it as it was when
+/// it was published.
+async fn deliver_pending_question(
+    config: &DaemonConfig,
+    sender: &Arc<dyn TelegramSender + Send + Sync>,
+    watcher: &Mutex<TelegramSessionWatcher>,
+    notification: &SessionNotification,
+) -> anyhow::Result<()> {
+    let Some(alert) = QuestionAlert::render(notification) else {
+        return Ok(());
+    };
+    let Some(chat_ids) = resolve_recipients(config, watcher, &notification.session_id).await else {
+        return Ok(());
+    };
+    send_html_to_every_chat(
+        sender.as_ref(),
+        chat_ids,
+        &notification.session_id,
+        alert.messages(),
+    )
+    .await
+}
+
+/// Whether `notification` says its session's pending question is settled: the agent moved on
+/// (its tool is running, a new turn started, the turn finished, the session ended or became
+/// active again), so the prompt it was waiting on was answered — by its harness's own policy,
+/// an orchestrator, or a person at its terminal — without this channel's help. A still-waiting
+/// report (`WaitingForInput`, with or without the question it carries) settles nothing.
+fn settles_a_pending_question(notification: &SessionNotification) -> bool {
+    match notification.source {
+        SessionNotificationSource::SessionEnded
+        | SessionNotificationSource::BecameActive
+        | SessionNotificationSource::AgentToolCall => true,
+        SessionNotificationSource::ActivityStatus => matches!(
+            notification.activity_status.as_deref(),
+            Some("ExecutingTool" | "Running" | "Started" | "Done" | "Ended")
+        ),
+        _ => false,
     }
 }
 
@@ -233,9 +364,20 @@ impl OperatorChannel for TelegramDaemonHooks {
     ///
     /// The status notification that follows a pending question is declined too: the question
     /// already told the operator, so the generic "needs your input" would say it twice.
+    ///
+    /// One activity class is taken despite the first exclusion: a notification that settles a
+    /// question whose alert is currently held, so the hold can be dropped before it is sent.
+    /// It is consumed by [`Self::on_notification`] and reaches no chat itself.
     fn wants_notification(&self, notification: &SessionNotification) -> bool {
-        self.enabled()
-            && notification.kind == SessionNotificationKind::AttentionRequired
+        if !self.enabled() {
+            return false;
+        }
+        if settles_a_pending_question(notification)
+            && self.holds_a_question_for(&notification.session_id)
+        {
+            return true;
+        }
+        notification.kind == SessionNotificationKind::AttentionRequired
             && match notification.source {
                 SessionNotificationSource::PendingQuestion => true,
                 SessionNotificationSource::ActivityStatus => notification.question.is_none(),
@@ -270,6 +412,17 @@ impl OperatorChannel for TelegramDaemonHooks {
     async fn on_notification(&self, notification: &SessionNotification) -> anyhow::Result<()> {
         if notification.source == SessionNotificationSource::PendingQuestion {
             return self.alert_pending_question(notification).await;
+        }
+        if settles_a_pending_question(notification) {
+            self.cancel_held_question(&notification.session_id);
+            // A settling activity is the agent working again, not news for a chat; the one
+            // attention-worthy settler, `Done`, falls through and is told as it always was.
+            // A session end is likewise only consumed here, never sent (see `wants_notification`).
+            if notification.kind == SessionNotificationKind::Activity
+                || notification.source == SessionNotificationSource::SessionEnded
+            {
+                return Ok(());
+            }
         }
         // An agent's notification is an event of its own, so two identical ones are both delivered;
         // only a re-published status is de-duplicated.

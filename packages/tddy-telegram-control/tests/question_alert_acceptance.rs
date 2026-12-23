@@ -123,6 +123,20 @@ impl QuestionNotificationBuilder {
         }
     }
 
+    /// The `ExecutingTool` activity the same session publishes once the tool it asked permission
+    /// for is actually running — the prompt was settled without a person (an allow-list, an
+    /// auto-review, or a quick terminal answer) and the session has moved on.
+    fn resolved_by_its_tool_running(self) -> SessionNotification {
+        SessionNotification {
+            kind: SessionNotificationKind::Activity,
+            source: SessionNotificationSource::ActivityStatus,
+            text: format!("Session {LABEL}: agent is running a tool"),
+            question: None,
+            activity_status: Some("ExecutingTool".to_string()),
+            ..self.notification
+        }
+    }
+
     fn build(self) -> SessionNotification {
         self.notification
     }
@@ -175,6 +189,20 @@ impl ADaemonWithTelegram {
     }
 }
 
+/// Drive the paused clock past the pending-question alert grace period, so every alert still
+/// held is delivered before a test reads what was sent.
+async fn past_the_alert_grace_period() {
+    // Let the held-alert task start and register its grace-period timer before the clock
+    // moves, then let the woken delivery task run to its send before the outbox is read.
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+    tokio::time::advance(std::time::Duration::from_secs(60)).await;
+    for _ in 0..10 {
+        tokio::task::yield_now().await;
+    }
+}
+
 /// The message the chat is expected to receive: loud, because the session is blocked on its
 /// operator.
 fn an_alert_reading(html: &str) -> RecordedHtmlMessage {
@@ -189,7 +217,7 @@ fn an_alert_reading(html: &str) -> RecordedHtmlMessage {
 // Acceptance
 // ---------------------------------------------------------------------------
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_permission_alert_names_the_tool_and_its_input_summary_once_per_request() {
     // Given a daemon with Telegram on its bus
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
@@ -217,6 +245,7 @@ async fn a_permission_alert_names_the_tool_and_its_input_summary_once_per_reques
                 .build(),
         )
         .await;
+    past_the_alert_grace_period().await;
 
     // Then the chat receives one alert per request, each naming the session, the tool and the
     // input summary — escaped, since it is the session's own text inside Telegram's HTML
@@ -235,7 +264,48 @@ async fn a_permission_alert_names_the_tool_and_its_input_summary_once_per_reques
     assert_eq!(daemon.plain_text_sent(), Vec::<(i64, String)>::new());
 }
 
-#[tokio::test]
+/// A permission an auto-review (or allow-list, or a person at the terminal) settles within
+/// seconds never reaches a chat: by the time the alert's grace period ends, the tool it asked
+/// about is already running, so nothing is waiting on a person.
+#[tokio::test(start_paused = true)]
+async fn a_permission_settled_before_the_grace_period_sends_no_alert() {
+    // Given a daemon with Telegram on its bus
+    let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
+
+    // When a permission is published and its tool is running well within the grace period
+    daemon.publish(a_permission_request().build()).await;
+    daemon
+        .publish(a_permission_request().resolved_by_its_tool_running())
+        .await;
+    past_the_alert_grace_period().await;
+
+    // Then the chat is told nothing: the prompt was never waiting on a person
+    assert_eq!(daemon.html_sent(), Vec::<RecordedHtmlMessage>::new());
+    assert_eq!(daemon.plain_text_sent(), Vec::<(i64, String)>::new());
+}
+
+/// A permission nobody settles is still waiting when the grace period ends, so the chat is told
+/// exactly once, as before — the grace period delays the alert, it does not swallow it.
+#[tokio::test(start_paused = true)]
+async fn a_permission_still_pending_after_the_grace_period_sends_one_alert() {
+    // Given a daemon with Telegram on its bus
+    let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
+
+    // When a permission is published and nothing settles it before the grace period ends
+    daemon.publish(a_permission_request().build()).await;
+    past_the_alert_grace_period().await;
+
+    // Then the chat receives exactly the one alert for that request
+    assert_eq!(
+        daemon.html_sent(),
+        vec![an_alert_reading(&format!(
+            "<i>Session {LABEL} wants to run</i> <code>Bash</code>: <code>cargo publish</code>"
+        ))]
+    );
+    assert_eq!(daemon.plain_text_sent(), Vec::<(i64, String)>::new());
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_question_alert_lists_the_question_and_its_options() {
     // Given a daemon with Telegram on its bus
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
@@ -244,6 +314,7 @@ async fn a_question_alert_lists_the_question_and_its_options() {
     daemon
         .publish(a_question_about_the_language().build())
         .await;
+    past_the_alert_grace_period().await;
 
     // Then the chat receives the question under its header, and each option with its description
     assert_eq!(
@@ -256,7 +327,7 @@ async fn a_question_alert_lists_the_question_and_its_options() {
     assert_eq!(daemon.plain_text_sent(), Vec::<(i64, String)>::new());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn no_needs_your_input_alert_follows_while_the_same_prompt_is_pending() {
     // Given a daemon with Telegram on its bus, which has told its chat about a permission request
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
@@ -266,6 +337,7 @@ async fn no_needs_your_input_alert_follows_while_the_same_prompt_is_pending() {
     daemon
         .publish(a_permission_request().followed_by_its_needs_input_status())
         .await;
+    past_the_alert_grace_period().await;
 
     // Then the chat has the one alert, and was not told a second time that the session needs input
     assert_eq!(
@@ -299,7 +371,7 @@ fn a_question_set_over_the_telegram_limit() -> QuestionNotificationBuilder {
     })
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_question_set_over_the_telegram_limit_is_sent_as_several_well_formed_messages() {
     // Given a daemon with Telegram on its bus
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
@@ -308,6 +380,7 @@ async fn a_question_set_over_the_telegram_limit_is_sent_as_several_well_formed_m
     daemon
         .publish(a_question_set_over_the_telegram_limit().build())
         .await;
+    past_the_alert_grace_period().await;
 
     // Then the chat receives it as several messages, none over the limit, each loud
     let sent = daemon.html_sent();
