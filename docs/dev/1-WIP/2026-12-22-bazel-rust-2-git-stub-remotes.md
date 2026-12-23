@@ -141,10 +141,10 @@ On `master` (or the predecessor in its stack), these crates are on Bazel with th
 
 Numbered; `/green` works them in order and ticks them here and in the PR's Progress section.
 
-1. [ ] Rebase onto n8 (`/pr-stack-rebase`).
-2. [ ] `remote add` and remote config; `push` to a bare and to a non-bare repository (refusing a checked-out branch the way git does, if a test relies on it), with `-u` writing `branch.<name>.remote|merge`.
-3. [ ] `fetch` (remote-tracking refs), `clone` (including `--bare` if the contract uses it), `ls-remote`.
-4. [ ] Conformance tests green; refusal tests for `ssh://` and `https://`.
+1. [x] Rebase onto n8 (`/pr-stack-rebase`).
+2. [x] `remote add` and remote config; `push` to a bare and to a non-bare repository (refusing a checked-out branch the way git does, if a test relies on it), with `-u` writing `branch.<name>.remote|merge`.
+3. [x] `fetch` (remote-tracking refs), `clone` (including `--bare` if the contract uses it), `ls-remote`.
+4. [x] Conformance tests green; refusal tests for `ssh://` and `https://`.
 5. [ ] Run the ten files; a refusal that names a diff-family command moves the test to n13 with its row; anything else missing that is a remote command is added here.
 6. [ ] Cargo: remove every `host_git_until("git-stub-remotes")` marker and move those tests' spawns to `git_stub::command()`; the SSH fixture's `git` is the stub. A refusal for a diff or merge command re-marks the test for n13/n16 (TODO updated). Scoped `./test -p` for the crates whose tests changed, then push and read CI.
 7. [ ] `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt`, then `--all`.

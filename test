@@ -21,6 +21,12 @@ fi
 nix develop --profile ./.nix-profile -c bash -c '
   set -e
   set -o pipefail
+  # The stub first: the SSH exec fixture builds its repo with it, and its `git`
+  # shim refuses when TDDY_GIT_BIN is unset.
+  cargo build -p tddy-git-stub
+  # Every test runs the stub git, never the host git (#bazel-rust-2 8/19). TDDY_GIT_BIN reaches the
+  # production spawn sites (tddy-git-exec) and the tests helper (tddy_workspace_bins::git_stub) alike.
+  export TDDY_GIT_BIN="$PWD/target/debug/tddy-git-stub"
   # SSH exec acceptance tests speak OpenSSH against a local buildbox fixture.
   source scripts/ssh-exec-test-fixture.sh
   # --bins: required alongside --examples so tddy-acp-stub (bin-only, no examples) is built.
@@ -32,8 +38,5 @@ nix develop --profile ./.nix-profile -c bash -c '
   # tddy-askpass is here for the same reason: the clone acceptance suite (tddy-agent-launch) runs the
   # helper from target/debug in a package that does not own it.
   cargo build -p tddy-coder-cli -p tddy-tools-cli -p tddy-sandbox-darwin -p tddy-sandbox-runner -p tddy-askpass -p tddy-build -p tddy-livekit -p tddy-livekit-screen-capture -p tddy-acp-stub -p tddy-demo-tui -p tddy-git-stub --examples --bins
-  # Every test runs the stub git, never the host git (#bazel-rust-2 8/19). TDDY_GIT_BIN reaches the
-  # production spawn sites (tddy-git-exec) and the tests helper (tddy_workspace_bins::git_stub) alike.
-  export TDDY_GIT_BIN="$PWD/target/debug/tddy-git-stub"
   cargo test --no-fail-fast "$@" -- --test-threads=1 2>&1 | tee .verify-result.txt
 ' -- "$@"

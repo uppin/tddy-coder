@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Fixture `git` for SSH exec acceptance tests: the stub, never the host's `git`.
+set -euo pipefail
+if [[ -z "${TDDY_GIT_BIN:-}" ]]; then
+  echo "tddy fixture git: TDDY_GIT_BIN is unset (no fall back to host git)" >&2
+  exit 2
+fi
+exec "$TDDY_GIT_BIN" "$@"

@@ -209,3 +209,60 @@ fn a_global_config_other_than_dev_null_is_refused_because_the_stub_reads_none() 
         outcome.stderr
     );
 }
+
+#[test]
+fn a_network_remote_url_is_refused_because_only_local_paths_are_in_the_contract() {
+    // Given
+    let dir = a_directory();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[],
+        &["clone", "ssh://example.com/repo.git", "copy"],
+    );
+    // Then
+    assert_refused(&outcome, "clone ssh://example.com/repo.git copy");
+    assert!(
+        outcome.stderr.contains("only local paths"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn an_https_remote_url_is_refused_on_ls_remote() {
+    // Given
+    let dir = a_directory();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[],
+        &["ls-remote", "https://example.com/repo.git"],
+    );
+    // Then
+    assert_refused(&outcome, "ls-remote https://example.com/repo.git");
+    assert!(
+        outcome.stderr.contains("only local paths"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn an_ssh_like_scp_path_is_refused_on_remote_add() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[],
+        &["remote", "add", "origin", "git@example.com:repo.git"],
+    );
+    // Then
+    assert_refused(&outcome, "remote add origin git@example.com:repo.git");
+    assert!(
+        outcome.stderr.contains("only local paths"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
