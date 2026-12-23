@@ -154,6 +154,8 @@ fn a_wip_tree_includes_a_file_git_has_never_been_told_about() {
 
 #[test]
 fn a_tick_delta_carries_a_newly_written_untracked_file() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tick before and after the agent writes a new file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -175,6 +177,8 @@ fn a_tick_delta_carries_a_newly_written_untracked_file() {
 
 #[test]
 fn a_tick_delta_carries_a_deletion() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tick before and after the agent deletes a tracked file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -196,6 +200,8 @@ fn a_tick_delta_carries_a_deletion() {
 
 #[test]
 fn a_tick_delta_carries_binary_content_byte_for_byte() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a file that is not valid UTF-8 — the case ReadWorktreeFile cannot express
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -220,6 +226,8 @@ fn a_tick_delta_carries_binary_content_byte_for_byte() {
 #[cfg(unix)]
 #[test]
 fn a_tick_delta_carries_a_mode_change() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     use std::os::unix::fs::PermissionsExt as _;
 
     // Given a committed script that the agent then makes executable **on disk**. Not
@@ -258,6 +266,8 @@ fn a_tick_delta_carries_a_mode_change() {
 
 #[test]
 fn an_idle_tick_produces_an_empty_patch() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given two ticks with nothing between them
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());
@@ -424,6 +434,8 @@ fn a_snapshot_does_not_write_a_tree_because_measuring_is_not_a_side_effect() {
 
 #[test]
 fn scopes_a_calls_delta_to_the_files_that_call_touched() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given one poll window in which two calls each edited their own file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -465,6 +477,8 @@ fn scopes_a_calls_delta_to_the_files_that_call_touched() {
 
 #[test]
 fn scopes_a_rename_by_either_the_name_it_left_or_the_name_it_took() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a window in which the agent renamed a tracked file
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());
@@ -512,6 +526,8 @@ fn scopes_a_rename_by_either_the_name_it_left_or_the_name_it_took() {
 
 #[test]
 fn scopes_a_calls_delta_to_a_file_whose_name_contains_a_space() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a window in which two calls each edited a file, one of them spaced — git terminates a
     // `---`/`+++` name with a tab exactly when it leaves a spaced name unquoted, and a reader that
     // keeps the tab matches no declared path at all
@@ -554,6 +570,8 @@ fn scopes_a_calls_delta_to_a_file_whose_name_contains_a_space() {
 
 #[test]
 fn serves_a_change_no_call_declared_as_the_ticks_residual() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a window in which a declared edit and an undeclared write both landed — the
     // undeclared one being what a `Bash` running a formatter produces
     let repo = tempfile::tempdir().expect("tempdir");
@@ -591,6 +609,8 @@ fn serves_a_change_no_call_declared_as_the_ticks_residual() {
 
 #[test]
 fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a window with one declared and one undeclared change
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -633,6 +653,8 @@ fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
 
 #[test]
 fn gives_a_call_that_declared_nothing_an_empty_delta_rather_than_its_neighbours_changes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a window where one call declared a path and another (a Bash) declared none
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());

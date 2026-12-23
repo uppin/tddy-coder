@@ -129,6 +129,8 @@ fn a_conversation_worktree_request(
 
 #[tokio::test]
 async fn an_execute_tool_carrying_a_conversation_id_writes_to_that_conversations_worktree() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
 
@@ -208,6 +210,8 @@ async fn an_unsafe_conversation_id_is_refused_before_any_tool_runs() {
 
 #[tokio::test]
 async fn pull_hands_the_conversations_changes_to_the_session_worktree() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
     daemon

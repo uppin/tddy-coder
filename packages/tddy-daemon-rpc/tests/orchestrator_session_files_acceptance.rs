@@ -141,6 +141,8 @@ fn result_of(response: &ExecuteToolResponse) -> serde_json::Value {
 
 #[tokio::test]
 async fn an_orchestrator_writes_a_session_file_into_its_own_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let project = Project::new().await;
 
@@ -168,6 +170,8 @@ async fn an_orchestrator_writes_a_session_file_into_its_own_session() {
 
 #[tokio::test]
 async fn a_written_session_file_answers_with_the_attachment_that_hands_it_to_a_child() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let project = Project::new().await;
 
@@ -196,6 +200,8 @@ async fn a_written_session_file_answers_with_the_attachment_that_hands_it_to_a_c
 
 #[tokio::test]
 async fn an_orchestrator_lists_its_session_files() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that wrote two files
     let project = Project::new().await;
     for name in ["plan.md", "brief.md"] {
@@ -229,6 +235,8 @@ async fn an_orchestrator_lists_its_session_files() {
 
 #[tokio::test]
 async fn a_session_file_name_with_a_path_separator_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let project = Project::new().await;
 
@@ -256,6 +264,8 @@ async fn a_session_file_name_with_a_path_separator_is_refused() {
 
 #[tokio::test]
 async fn a_worker_session_cannot_write_a_session_file() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worker session (no orchestrator role)
     let project = Project::new().await;
 

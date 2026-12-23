@@ -431,6 +431,8 @@ impl<T> StackParentAssertions for Result<T, tddy_rpc::Status> {
 
 #[tokio::test]
 async fn a_stack_parent_owned_by_another_host_is_resolved_there() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host that holds the project but no orchestrator of its own
     let daemon = a_host_that_owns_no_orchestrator();
 
@@ -445,6 +447,8 @@ async fn a_stack_parent_owned_by_another_host_is_resolved_there() {
 
 #[tokio::test]
 async fn a_stack_parent_named_on_a_host_outside_the_common_room_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the same host, and an owner id no routing can satisfy
     let daemon = a_host_that_owns_no_orchestrator();
 
@@ -457,6 +461,8 @@ async fn a_stack_parent_named_on_a_host_outside_the_common_room_is_refused() {
 
 #[tokio::test]
 async fn a_stack_parent_no_host_was_named_for_is_still_looked_for_on_this_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host that owns no orchestrator, asked the way every pre-existing caller asks
     let daemon = a_host_that_owns_no_orchestrator();
 
@@ -473,6 +479,8 @@ async fn a_stack_parent_no_host_was_named_for_is_still_looked_for_on_this_one() 
 
 #[tokio::test]
 async fn the_owning_host_answers_a_planned_nodes_base_from_its_own_stack() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the host that holds the orchestrator, its stack, and its checkout of the project
     let daemon = a_host_that_owns_the_orchestrator();
 
@@ -488,6 +496,8 @@ async fn the_owning_host_answers_a_planned_nodes_base_from_its_own_stack() {
 
 #[tokio::test]
 async fn the_owning_host_answers_a_code_session_parents_own_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the host that holds a plain code session on a branch as the parent
     let daemon = a_host_that_owns_the_parent_code_session();
 
@@ -503,6 +513,8 @@ async fn the_owning_host_answers_a_code_session_parents_own_branch() {
 
 #[tokio::test]
 async fn the_owning_host_answers_an_empty_base_when_its_stack_planned_no_such_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose stack has no node for the branch the child creates
     let daemon = a_host_whose_orchestrator_planned_no_such_branch();
 
@@ -522,6 +534,8 @@ async fn the_owning_host_answers_an_empty_base_when_its_stack_planned_no_such_br
 
 #[tokio::test]
 async fn start_session_resolves_a_remote_stack_parent_on_the_host_that_owns_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the reported case: a child started on the host that holds the project, under an
     // orchestrator that lives on another host
     let daemon = a_host_that_owns_no_orchestrator();

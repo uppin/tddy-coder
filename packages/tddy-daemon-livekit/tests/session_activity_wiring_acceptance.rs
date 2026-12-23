@@ -224,6 +224,8 @@ fn agrees_with_the_snapshot_the_poll_loop_takes_of_the_same_checkout() {
 
 #[test]
 fn produces_a_delta_when_the_working_tree_moved() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given two ticks with a write between them
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -312,6 +314,8 @@ fn produces_no_delta_when_the_measurement_failed() {
 
 #[test]
 fn bases_a_delta_on_the_commit_the_tick_ended_at_when_the_agent_committed() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tick across a commit, so HEAD moved between the two measurements
     let repo = tempfile::tempdir().expect("tempdir");
     let first = a_session_worktree(repo.path());
@@ -338,6 +342,8 @@ fn bases_a_delta_on_the_commit_the_tick_ended_at_when_the_agent_committed() {
 
 #[test]
 fn produces_an_unscoped_delta_because_scoping_happens_at_lookup() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tick that moved
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());

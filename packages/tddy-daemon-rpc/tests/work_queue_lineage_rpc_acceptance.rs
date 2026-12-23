@@ -84,6 +84,8 @@ fn needs_of(work_queue_json: &str, item: usize) -> Vec<String> {
 
 #[tokio::test]
 async fn an_items_needs_are_stored_on_the_queue_and_answered() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_two_item_queue();
 
@@ -101,6 +103,8 @@ async fn an_items_needs_are_stored_on_the_queue_and_answered() {
 
 #[tokio::test]
 async fn a_dependency_closing_a_cycle_is_refused_naming_it_and_writes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — n2 already needs n1
     let (host, address) = a_host_holding_a_two_item_queue();
     set_needs(&host, &address, "n2", &["n1"])
@@ -128,6 +132,8 @@ async fn a_dependency_closing_a_cycle_is_refused_naming_it_and_writes_nothing() 
 
 #[tokio::test]
 async fn a_dependency_on_an_unknown_item_is_not_found() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_two_item_queue();
 
@@ -142,6 +148,8 @@ async fn a_dependency_on_an_unknown_item_is_not_found() {
 
 #[tokio::test]
 async fn the_graph_of_an_unknown_queue_is_not_found() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, mut address) = a_host_holding_a_two_item_queue();
     address.queue_id = "no-such-queue".to_string();
@@ -162,6 +170,8 @@ async fn the_graph_of_an_unknown_queue_is_not_found() {
 
 #[tokio::test]
 async fn the_waves_of_a_queue_follow_its_stored_dependencies() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — n2 needs n1
     let (host, address) = a_host_holding_a_two_item_queue();
     set_needs(&host, &address, "n2", &["n1"])
@@ -200,6 +210,8 @@ async fn the_waves_of_a_queue_follow_its_stored_dependencies() {
 
 #[tokio::test]
 async fn an_item_waits_on_nothing_once_the_item_it_needs_has_merged() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — n2 needs n1, and n1's PR has merged
     let (host, address) = a_host_holding_a_two_item_queue();
     set_needs(&host, &address, "n2", &["n1"])

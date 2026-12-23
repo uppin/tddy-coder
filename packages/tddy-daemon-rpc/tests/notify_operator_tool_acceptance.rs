@@ -174,6 +174,8 @@ impl World {
 
 #[tokio::test]
 async fn a_project_home_mains_notify_operator_publishes_one_agent_attention_notification() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the project's main, with news for an operator who is away
     let world = a_world().await;
 
@@ -228,6 +230,8 @@ async fn a_project_home_mains_notify_operator_publishes_one_agent_attention_noti
 
 #[tokio::test]
 async fn a_project_home_main_is_offered_notify_operator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the project's main
     let world = a_world().await;
 
@@ -243,6 +247,8 @@ async fn a_project_home_main_is_offered_notify_operator() {
 
 #[tokio::test]
 async fn a_session_without_a_standing_role_is_not_offered_notify_operator_and_publishes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary claude-cli session, which notifies with `tddy-tools notify` instead
     let world = a_world().await;
 
@@ -270,6 +276,8 @@ async fn a_session_without_a_standing_role_is_not_offered_notify_operator_and_pu
 
 #[tokio::test]
 async fn a_main_with_no_hook_token_is_refused_naming_the_tool_and_why_and_publishes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project-home session that is not a claude-cli or cursor-cli one: it has no hooks
     let world = a_world().await;
 
@@ -297,6 +305,8 @@ async fn a_main_with_no_hook_token_is_refused_naming_the_tool_and_why_and_publis
 
 #[tokio::test]
 async fn a_main_naming_another_session_still_notifies_as_itself() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the project's main and another claude-cli session of the project
     let world = a_world().await;
 

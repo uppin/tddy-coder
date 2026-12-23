@@ -113,6 +113,8 @@ fn session_dir_exists(sessions_base: &Path, session_id: &str) -> bool {
 
 #[tokio::test]
 async fn start_session_is_offered_with_every_eligible_host_and_the_daemons_recipes() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -138,6 +140,8 @@ async fn start_session_is_offered_with_every_eligible_host_and_the_daemons_recip
 
 #[tokio::test]
 async fn start_session_starts_on_the_branch_it_names_linked_to_the_orchestrator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -167,6 +171,8 @@ async fn start_session_starts_on_the_branch_it_names_linked_to_the_orchestrator(
 
 #[tokio::test]
 async fn start_session_on_another_host_creates_the_session_there_linked_to_the_orchestrator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -202,6 +208,8 @@ async fn start_session_on_another_host_creates_the_session_there_linked_to_the_o
 
 #[tokio::test]
 async fn a_start_records_the_orchestrators_durable_host_not_its_routing_id() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator's host mints its routing id per run, so the id it answers the
     // common room under dies with the process it was minted in
     let world = a_world_on_a_per_run_routing_id().await;
@@ -232,6 +240,8 @@ async fn a_start_records_the_orchestrators_durable_host_not_its_routing_id() {
 
 #[tokio::test]
 async fn a_branch_another_session_owns_is_reported_not_suffixed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session already on the branch
     let world = a_world().await;
     let args = serde_json::json!({
@@ -256,6 +266,8 @@ async fn a_branch_another_session_owns_is_reported_not_suffixed() {
 
 #[tokio::test]
 async fn an_argument_the_form_does_not_offer_is_refused_by_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 

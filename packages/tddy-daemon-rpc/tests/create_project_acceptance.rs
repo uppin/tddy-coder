@@ -201,6 +201,8 @@ async fn refusal(daemon: &TestDaemon, request: CreateProjectRequest) -> Code {
 
 #[tokio::test]
 async fn create_project_clones_the_repository_into_the_repos_base_under_its_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host();
     let source = host.a_source_repo();
@@ -223,6 +225,8 @@ async fn create_project_clones_the_repository_into_the_repos_base_under_its_name
 
 #[tokio::test]
 async fn create_project_registers_the_clone_under_the_returned_project_id() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host();
     let source = host.a_source_repo();
@@ -244,6 +248,8 @@ async fn create_project_registers_the_clone_under_the_returned_project_id() {
 
 #[tokio::test]
 async fn create_project_trims_the_name_and_git_url() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host();
     let source = host.a_source_repo();

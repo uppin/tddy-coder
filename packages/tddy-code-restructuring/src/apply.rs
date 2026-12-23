@@ -580,6 +580,8 @@ mod tests {
 
     #[test]
     fn records_a_move_as_a_git_rename() {
+        // TODO(#bazel-rust-2 git-stub-local): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
         let workspace = git_workspace();
         let edit = WorkspaceEdit {
             changes: vec![FileEdit::Rename {
@@ -596,6 +598,8 @@ mod tests {
 
     #[test]
     fn keeps_history_reachable_from_a_moved_file() {
+        // TODO(#bazel-rust-2 git-stub-local): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
         let workspace = git_workspace();
         let edit = WorkspaceEdit {
             changes: vec![FileEdit::Rename {

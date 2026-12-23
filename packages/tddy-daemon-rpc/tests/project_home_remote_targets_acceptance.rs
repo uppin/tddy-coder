@@ -385,6 +385,8 @@ fn session_hosts(listing: &serde_json::Value) -> Vec<(String, String)> {
 
 #[tokio::test]
 async fn list_project_sessions_reports_the_projects_sessions_on_every_host_with_their_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given one session of the project on each host besides the home session
     let world = two_hosts().await;
 
@@ -406,6 +408,8 @@ async fn list_project_sessions_reports_the_projects_sessions_on_every_host_with_
 
 #[tokio::test]
 async fn a_host_that_does_not_answer_is_named_not_dropped() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an eligible host with no daemon answering behind it
     let world = two_hosts().await;
 
@@ -431,6 +435,8 @@ async fn a_host_that_does_not_answer_is_named_not_dropped() {
 
 #[tokio::test]
 async fn read_session_worktree_reads_a_file_from_a_session_on_another_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a file in the worktree of the project's session on host-b
     let world = two_hosts().await;
     std::fs::write(
@@ -457,6 +463,8 @@ async fn read_session_worktree_reads_a_file_from_a_session_on_another_host() {
 
 #[tokio::test]
 async fn diff_session_worktree_diffs_a_session_on_another_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an uncommitted change in the worktree of the project's session on host-b
     let world = two_hosts().await;
     std::fs::write(
@@ -482,6 +490,8 @@ async fn diff_session_worktree_diffs_a_session_on_another_host() {
 
 #[tokio::test]
 async fn commit_session_worktree_commits_on_the_target_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an uncommitted file in the worktree of the project's session on host-b
     let world = two_hosts().await;
     let worktree = world.b.worktree_of(&world.on_b);
@@ -517,6 +527,8 @@ async fn commit_session_worktree_commits_on_the_target_host() {
 
 #[tokio::test]
 async fn a_target_outside_the_callers_project_is_refused_on_the_other_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of another project on host-b
     let world = two_hosts().await;
 
@@ -543,6 +555,8 @@ async fn a_target_outside_the_callers_project_is_refused_on_the_other_host() {
 
 #[tokio::test]
 async fn an_ordinary_session_cannot_reach_another_host_by_addressing_the_request_there() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session on host-a — no project-home role
     let world = two_hosts().await;
 
@@ -568,6 +582,8 @@ async fn an_ordinary_session_cannot_reach_another_host_by_addressing_the_request
 
 #[tokio::test]
 async fn the_home_sessions_own_host_still_answers_for_its_own_sessions() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a file in the worktree of the project's session on host-a
     let world = two_hosts().await;
     std::fs::write(
@@ -620,6 +636,8 @@ impl TwoHosts {
 
 #[tokio::test]
 async fn a_split_agents_activity_is_read_where_the_agent_runs() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the agent half of a split session on host-a, which holds no checkout
     let world = two_hosts().await;
     let agent_half = world.a_split_agent_half_whose_checkout_is_on_b();
@@ -642,6 +660,8 @@ async fn a_split_agents_activity_is_read_where_the_agent_runs() {
 
 #[tokio::test]
 async fn diffing_a_split_agent_diffs_its_codebase_on_the_codebase_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session whose checkout, on host-b, has an uncommitted change
     let world = two_hosts().await;
     let agent_half = world.a_split_agent_half_whose_checkout_is_on_b();
@@ -675,6 +695,8 @@ async fn diffing_a_split_agent_diffs_its_codebase_on_the_codebase_host() {
 
 #[tokio::test]
 async fn reading_a_split_agents_worktree_reads_the_codebase_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session whose checkout, on host-b, holds a file
     let world = two_hosts().await;
     let agent_half = world.a_split_agent_half_whose_checkout_is_on_b();
@@ -698,6 +720,8 @@ async fn reading_a_split_agents_worktree_reads_the_codebase_host() {
 
 #[tokio::test]
 async fn a_session_with_no_worktree_and_no_codebase_is_still_refused_by_worktree_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-a with neither a checkout nor a codebase half
     let world = two_hosts().await;
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(

@@ -129,6 +129,8 @@ fn a_conversation_worktree_request(
 
 #[tokio::test]
 async fn diff_answers_with_the_conversations_changes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_git_session();
     daemon

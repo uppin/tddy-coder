@@ -36,6 +36,13 @@ fn the_first_argument_of(process: &ProcessStart) -> Option<&str> {
     process.args.first().map(String::as_str)
 }
 
+/// The git a run started: the host `git` on PATH, or the stub the tests run against.
+fn is_git(program: &str) -> bool {
+    std::path::Path::new(program)
+        .file_name()
+        .is_some_and(|name| name == "git" || name == "tddy-git-stub")
+}
+
 fn programs_among(processes: &[KeptProcess]) -> Vec<&str> {
     processes
         .iter()
@@ -97,7 +104,7 @@ async fn an_apply_records_every_process_it_starts_with_its_argv_cwd_and_exit_sta
         programs_among(&processes)
     );
     let a_git_worktree_probe = processes.iter().any(|(start, _)| {
-        start.program == "git" && the_first_argument_of(start) == Some("rev-parse")
+        is_git(&start.program) && the_first_argument_of(start) == Some("rev-parse")
     });
     assert!(a_git_worktree_probe, "no `git rev-parse` in {processes:?}");
     let cargo_checks = processes
@@ -443,7 +450,14 @@ fn the_starts_of<'a>(
     processes
         .iter()
         .map(|(start, _)| start)
-        .filter(|start| start.program == program && the_first_argument_of(start) == Some(first))
+        .filter(|start| {
+            let is_program = if program == "git" {
+                is_git(&start.program)
+            } else {
+                start.program == program
+            };
+            is_program && the_first_argument_of(start) == Some(first)
+        })
         .collect()
 }
 

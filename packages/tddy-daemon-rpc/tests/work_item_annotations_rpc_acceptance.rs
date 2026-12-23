@@ -89,6 +89,8 @@ fn item_json(work_queue_json: &str) -> serde_json::Value {
 
 #[tokio::test]
 async fn setting_labels_answers_the_queue_with_them_trimmed_and_deduplicated() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -106,6 +108,8 @@ async fn setting_labels_answers_the_queue_with_them_trimmed_and_deduplicated() {
 
 #[tokio::test]
 async fn setting_a_badge_twice_with_one_key_keeps_the_latest_and_clearing_removes_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -145,6 +149,8 @@ async fn setting_a_badge_twice_with_one_key_keeps_the_latest_and_clearing_remove
 #[tokio::test]
 async fn an_unknown_item_is_not_found_a_bad_tone_or_an_over_limit_set_is_invalid_and_nothing_is_written(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let too_many: Vec<String> = (0..17).map(|n| format!("label-{n}")).collect();

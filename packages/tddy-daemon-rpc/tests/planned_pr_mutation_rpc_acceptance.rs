@@ -408,6 +408,8 @@ impl Refusal {
 
 #[tokio::test]
 async fn reordering_a_session_that_names_no_stack_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a child PR session addressed as though it held the plan
     let repo = a_pr_stack_orchestrator();
     repo.with_a_child_session_that_is_not_an_orchestrator();
@@ -423,6 +425,8 @@ async fn reordering_a_session_that_names_no_stack_is_refused() {
 
 #[tokio::test]
 async fn reordering_without_naming_a_node_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a client bound to a row it never resolved
     let repo = a_pr_stack_orchestrator();
 
@@ -437,6 +441,8 @@ async fn reordering_without_naming_a_node_is_refused() {
 
 #[tokio::test]
 async fn reordering_in_a_direction_that_is_neither_up_nor_down_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_pr_stack_orchestrator();
 
@@ -451,6 +457,8 @@ async fn reordering_in_a_direction_that_is_neither_up_nor_down_is_refused() {
 
 #[tokio::test]
 async fn a_successful_reorder_answers_with_the_reordered_plan() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two rows, n1 above n2
     let repo = a_pr_stack_orchestrator();
 
@@ -472,6 +480,8 @@ async fn a_successful_reorder_answers_with_the_reordered_plan() {
 
 #[tokio::test]
 async fn pulling_into_a_session_that_names_no_stack_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a child PR session addressed as though it held the plan
     let repo = a_pr_stack_orchestrator();
     repo.with_a_child_session_that_is_not_an_orchestrator();
@@ -487,6 +497,8 @@ async fn pulling_into_a_session_that_names_no_stack_is_refused() {
 
 #[tokio::test]
 async fn pulling_without_naming_a_node_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_pr_stack_orchestrator();
 
@@ -501,6 +513,8 @@ async fn pulling_without_naming_a_node_is_refused() {
 
 #[tokio::test]
 async fn pulling_without_naming_a_base_branch_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_pr_stack_orchestrator();
 
@@ -515,6 +529,8 @@ async fn pulling_without_naming_a_base_branch_is_refused() {
 
 #[tokio::test]
 async fn pulling_in_a_session_with_no_recorded_checkout_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — an orchestrator whose session directory names no repository
     let repo = a_pr_stack_orchestrator();
     repo.without_a_recorded_checkout();
@@ -531,6 +547,8 @@ async fn pulling_in_a_session_with_no_recorded_checkout_is_refused() {
 
 #[tokio::test]
 async fn a_successful_pull_answers_with_the_branch_as_it_stands_after_the_pull() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base has landed a commit the node's branch does not have, so the branch is behind
     // by exactly one
     let repo = a_pr_stack_orchestrator();

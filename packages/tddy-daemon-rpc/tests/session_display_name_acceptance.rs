@@ -230,6 +230,8 @@ impl World {
 
 #[tokio::test]
 async fn renaming_a_session_records_its_trimmed_name_and_lists_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -254,6 +256,8 @@ async fn renaming_a_session_records_its_trimmed_name_and_lists_it() {
 
 #[tokio::test]
 async fn renaming_to_nothing_clears_the_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a named session
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -275,6 +279,8 @@ async fn renaming_to_nothing_clears_the_name() {
 
 #[tokio::test]
 async fn a_name_over_the_limit_is_refused_and_the_old_name_stands() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a named session
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -295,6 +301,8 @@ async fn a_name_over_the_limit_is_refused_and_the_old_name_stands() {
 
 #[tokio::test]
 async fn renaming_a_session_this_host_does_not_hold_is_not_found() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-b
     let world = a_world().await;
     let on_b = a_workspace_in(&world.b.daemon, THIS_PROJECT).await;
@@ -313,6 +321,8 @@ async fn renaming_a_session_this_host_does_not_hold_is_not_found() {
 
 #[tokio::test]
 async fn a_rename_with_an_unknown_token_is_unauthenticated() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -338,6 +348,8 @@ async fn a_rename_with_an_unknown_token_is_unauthenticated() {
 
 #[tokio::test]
 async fn a_session_started_with_a_name_is_recorded_and_listed_by_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -360,6 +372,8 @@ async fn a_session_started_with_a_name_is_recorded_and_listed_by_it() {
 
 #[tokio::test]
 async fn a_start_with_an_invalid_name_is_refused_before_anything_is_created() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     let before = world.a.session_ids();
@@ -380,6 +394,8 @@ async fn a_start_with_an_invalid_name_is_refused_before_anything_is_created() {
 
 #[tokio::test]
 async fn main_renames_a_session_and_lists_and_follows_it_by_its_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -420,6 +436,8 @@ async fn main_renames_a_session_and_lists_and_follows_it_by_its_name() {
 
 #[tokio::test]
 async fn an_unnamed_session_is_listed_and_followed_with_no_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an unnamed session of the project
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -446,6 +464,8 @@ async fn an_unnamed_session_is_listed_and_followed_with_no_name() {
 
 #[tokio::test]
 async fn main_clears_a_sessions_name_with_an_empty_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a named session
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -472,6 +492,8 @@ async fn main_clears_a_sessions_name_with_an_empty_one() {
 
 #[tokio::test]
 async fn main_is_refused_a_name_over_the_limit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project
     let world = a_world().await;
     let session = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -491,6 +513,8 @@ async fn main_is_refused_a_name_over_the_limit() {
 
 #[tokio::test]
 async fn main_renames_a_session_on_another_host_and_lists_it_from_there() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project on host-b
     let world = a_world().await;
     let on_b = a_workspace_in(&world.b.daemon, THIS_PROJECT).await;
@@ -526,6 +550,8 @@ async fn main_renames_a_session_on_another_host_and_lists_it_from_there() {
 
 #[tokio::test]
 async fn a_session_main_starts_with_a_name_is_reported_by_it_when_the_start_succeeds() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 

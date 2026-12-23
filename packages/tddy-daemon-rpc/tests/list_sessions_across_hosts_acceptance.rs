@@ -92,6 +92,8 @@ fn unreachable_of(listed: &ListSessionsResponse) -> Vec<&str> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_host_with_no_daemon_is_named_unreachable_and_the_others_are_still_listed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-a and one on host-b, and host-c with no daemon behind it
     let world = a_world().await;
 
@@ -112,6 +114,8 @@ async fn a_host_with_no_daemon_is_named_unreachable_and_the_others_are_still_lis
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_peer_whose_link_is_down_is_named_and_this_hosts_sessions_are_still_listed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-a and one on host-b, and the link to host-b down
     let world = a_world().await;
     world.peers.cut_link(HOST_B);
@@ -131,6 +135,8 @@ async fn a_peer_whose_link_is_down_is_named_and_this_hosts_sessions_are_still_li
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_listing_without_peers_asks_no_peer_and_names_none() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-a and one on host-b
     let world = a_world().await;
 
@@ -153,6 +159,8 @@ async fn a_listing_without_peers_asks_no_peer_and_names_none() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_peer_is_asked_for_its_own_sessions_only_so_a_listing_travels_one_hop() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session on host-a and one on host-b
     let world = a_world().await;
 

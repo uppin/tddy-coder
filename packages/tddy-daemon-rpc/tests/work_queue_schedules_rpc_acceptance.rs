@@ -92,6 +92,8 @@ impl AQueue {
 
 #[tokio::test]
 async fn an_armed_item_is_listed_and_waits_on_facts_it_cannot_read() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let queue = a_queue_of_two_items();
 
@@ -129,6 +131,8 @@ async fn an_armed_item_is_listed_and_waits_on_facts_it_cannot_read() {
 
 #[tokio::test]
 async fn arming_an_item_again_replaces_what_was_armed_and_unscheduling_disarms_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let queue = a_queue_of_two_items();
     for kind in ["merge", "propagate"] {
@@ -166,6 +170,8 @@ async fn arming_an_item_again_replaces_what_was_armed_and_unscheduling_disarms_i
 
 #[tokio::test]
 async fn a_bad_request_is_refused_and_stores_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let queue = a_queue_of_two_items();
 
@@ -220,6 +226,8 @@ async fn a_bad_request_is_refused_and_stores_nothing() {
 
 #[tokio::test]
 async fn arming_a_wave_without_a_readable_github_is_refused_rather_than_guessing_open_prs() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let queue = a_queue_of_two_items();
 

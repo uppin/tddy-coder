@@ -212,6 +212,8 @@ fn assert_refused_as_active(response: &ExecuteToolResponse, session_id: &str) {
 
 #[tokio::test]
 async fn commit_and_push_work_on_an_active_target() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an active sibling with an uncommitted file
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, true).await;
@@ -251,6 +253,8 @@ async fn commit_and_push_work_on_an_active_target() {
 
 #[tokio::test]
 async fn rebase_on_an_active_target_is_refused_naming_the_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, true).await;
@@ -269,6 +273,8 @@ async fn rebase_on_an_active_target_is_refused_naming_the_session() {
 
 #[tokio::test]
 async fn rebase_on_a_stopped_target_moves_its_branch_onto_the_base() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped sibling with one commit, and a main branch that moved on
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
@@ -297,6 +303,8 @@ async fn rebase_on_a_stopped_target_moves_its_branch_onto_the_base() {
 
 #[tokio::test]
 async fn a_conflicting_rebase_is_aborted_and_reports_the_paths() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped sibling and main both changing the same file differently
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
@@ -323,6 +331,8 @@ async fn a_conflicting_rebase_is_aborted_and_reports_the_paths() {
 
 #[tokio::test]
 async fn reset_stash_checkout_and_clean_are_refused_on_an_active_target() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, true).await;
@@ -354,6 +364,8 @@ async fn reset_stash_checkout_and_clean_are_refused_on_an_active_target() {
 
 #[tokio::test]
 async fn reset_on_a_stopped_target_moves_its_head() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped sibling two commits ahead
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
@@ -378,6 +390,8 @@ async fn reset_on_a_stopped_target_moves_its_head() {
 
 #[tokio::test]
 async fn force_with_lease_push_is_refused_on_an_active_target() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, true).await;
@@ -396,6 +410,8 @@ async fn force_with_lease_push_is_refused_on_an_active_target() {
 
 #[tokio::test]
 async fn the_home_worktree_is_never_a_git_target() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -510,6 +526,8 @@ impl AnUpstreamProject {
 
 #[tokio::test]
 async fn push_session_branch_pushes_to_the_projects_remote_with_the_account_token() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose only remote is `upstream`, acting as the host's gh login, and a session
     // of it with a commit on its branch; main is the project's home
     let project = an_upstream_project_on_github();

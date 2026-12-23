@@ -191,6 +191,8 @@ async fn drain_result(
 
 #[tokio::test]
 async fn a_result_larger_than_one_frame_reassembles_byte_for_byte() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a file several frames long in the session's worktree
     let workspace = a_workspace_session().await;
     let content = "abcdefghij".repeat(LARGE_FILE_BYTES / 10);
@@ -246,6 +248,8 @@ async fn a_result_larger_than_one_frame_reassembles_byte_for_byte() {
 
 #[tokio::test]
 async fn a_streamed_tool_result_equals_the_unary_result_for_the_same_call() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a file small enough to fit in a single frame either way
     let workspace = a_workspace_session().await;
     std::fs::write(
@@ -304,6 +308,8 @@ async fn a_streamed_tool_result_equals_the_unary_result_for_the_same_call() {
 
 #[tokio::test]
 async fn a_tool_error_is_reported_on_the_final_frame_rather_than_as_a_stream_error() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a workspace session
     let workspace = a_workspace_session().await;
 

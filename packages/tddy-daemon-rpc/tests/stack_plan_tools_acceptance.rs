@@ -528,6 +528,8 @@ fn names(names: &[&str]) -> Vec<String> {
 
 #[tokio::test]
 async fn main_plans_on_its_own_queue_and_reads_its_status_from_a_read_only_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main, a read-only session of the project, that owns a work queue (made at its start)
     let world = a_world().await;
     let a = &world.a;
@@ -586,6 +588,8 @@ async fn main_plans_on_its_own_queue_and_reads_its_status_from_a_read_only_sessi
 
 #[tokio::test]
 async fn status_carries_each_items_wave_and_binding_needs_and_the_waves_tool_answers_them() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of three items, n2 and n3 each needing the one before
     let world = a_world().await;
     let a = &world.a;
@@ -632,6 +636,8 @@ async fn status_carries_each_items_wave_and_binding_needs_and_the_waves_tool_ans
 
 #[tokio::test]
 async fn a_session_whose_role_is_orchestrator_but_owns_no_queue_is_offered_no_work_tool() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator-role session that was never given a queue (access never reads a role)
     let world = a_world().await;
     let a = &world.a;
@@ -657,6 +663,8 @@ async fn a_session_whose_role_is_orchestrator_but_owns_no_queue_is_offered_no_wo
 
 #[tokio::test]
 async fn addressing_a_session_that_owns_no_queue_is_refused_with_the_hint() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main, owning a queue, and an ordinary session with none
     let world = a_world().await;
     let a = &world.a;
@@ -693,6 +701,8 @@ async fn addressing_a_session_that_owns_no_queue_is_refused_with_the_hint() {
 
 #[tokio::test]
 async fn a_session_acts_on_its_own_stack_without_naming_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose changeset names its own stack, planning one PR, and another
     // stack of the same project
     let world = a_world().await;
@@ -725,6 +735,8 @@ async fn a_session_acts_on_its_own_stack_without_naming_it() {
 
 #[tokio::test]
 async fn a_queue_held_by_another_host_that_addresses_main_is_read_through_forwarding_not_edited() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a queue held by host-b, owned by a session there, whose item n1 links main (on host-a,
     // which owns no queue and holds no record of the one on host-b)
     let world = a_world().await;
@@ -776,6 +788,8 @@ async fn a_queue_held_by_another_host_that_addresses_main_is_read_through_forwar
 
 #[tokio::test]
 async fn a_stack_node_session_is_offered_only_status_and_read_for_its_own_stack() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose node n1 is bound to a session it started, and another
     // stack of the project
     let world = a_world().await;
@@ -841,6 +855,8 @@ async fn a_stack_node_session_is_offered_only_status_and_read_for_its_own_stack(
 
 #[tokio::test]
 async fn an_ordinary_session_is_offered_no_stack_tool_and_is_refused_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session of the project, and a stack of it
     let world = a_world().await;
     let a = &world.a;
@@ -877,6 +893,8 @@ async fn an_ordinary_session_is_offered_no_stack_tool_and_is_refused_one() {
 
 #[tokio::test]
 async fn work_item_update_with_sync_pr_publishes_with_the_project_accounts_token() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stack whose node n1 has an open pull request, #42, and main — a read-only session,
     // which holds no GitHub credential of its own
     let world = a_world().await;
@@ -919,6 +937,8 @@ async fn work_item_update_with_sync_pr_publishes_with_the_project_accounts_token
 
 #[tokio::test]
 async fn a_stack_node_session_in_a_jail_is_listed_its_two_reads_as_the_daemon_lists_them() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose node n1 is bound to a session it started, which runs in a jail
     let world = a_world().await;
     let a = &world.a;
@@ -945,6 +965,8 @@ async fn a_stack_node_session_in_a_jail_is_listed_its_two_reads_as_the_daemon_li
 
 #[tokio::test]
 async fn an_orchestrators_jail_is_listed_every_stack_tool_the_daemon_lists_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator owning a stack, running in a jail
     let world = a_world().await;
     let a = &world.a;
@@ -965,6 +987,8 @@ async fn an_orchestrators_jail_is_listed_every_stack_tool_the_daemon_lists_it() 
 
 #[tokio::test]
 async fn a_stack_node_session_on_another_host_reads_its_stack_where_the_stack_is_held() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator on host-a owning a stack, whose node n1 is bound to a session on host-b
     let world = a_world().await;
     let (orchestrator, own_stack) = world
@@ -1012,6 +1036,8 @@ async fn a_stack_node_session_on_another_host_reads_its_stack_where_the_stack_is
 
 #[tokio::test]
 async fn a_session_on_another_host_bound_to_no_node_there_is_refused_the_stack_reads() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator on host-a owning a stack, and an ordinary session on host-b that no
     // node of it is bound to
     let world = a_world().await;
@@ -1069,6 +1095,8 @@ fn status_links(node: &Value) -> Vec<(String, String)> {
 
 #[tokio::test]
 async fn linking_a_local_and_a_remote_session_then_status_lists_both_with_host_and_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — host-a holds the orchestrator's queue with one branchless item; a worker on each
     // host owns a branch
     let world = a_world().await;
@@ -1127,6 +1155,8 @@ async fn linking_a_local_and_a_remote_session_then_status_lists_both_with_host_a
 
 #[tokio::test]
 async fn an_item_linked_to_a_session_with_a_branch_shows_that_branch_without_recording_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a branchless item linked to a local session that owns a branch
     let world = a_world().await;
     let (orchestrator, queue_id) = world
@@ -1181,6 +1211,8 @@ fn internal_status_of(
 
 #[tokio::test]
 async fn setting_a_status_stamps_an_override_the_status_refresh_keeps() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of one item
     let world = a_world().await;
     let a = &world.a;
@@ -1211,6 +1243,8 @@ async fn setting_a_status_stamps_an_override_the_status_refresh_keeps() {
 
 #[tokio::test]
 async fn a_blocked_status_requires_a_reason_and_stores_it_as_the_note() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of one item
     let world = a_world().await;
     let a = &world.a;
@@ -1253,6 +1287,8 @@ async fn a_blocked_status_requires_a_reason_and_stores_it_as_the_note() {
 
 #[tokio::test]
 async fn an_unsettable_kind_is_refused_naming_every_settable_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of one item
     let world = a_world().await;
     let a = &world.a;
@@ -1281,6 +1317,8 @@ async fn an_unsettable_kind_is_refused_naming_every_settable_one() {
 
 #[tokio::test]
 async fn a_derived_only_kind_is_refused_instead_of_stamped_as_an_override() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of one item
     let world = a_world().await;
     let a = &world.a;
@@ -1302,6 +1340,8 @@ async fn a_derived_only_kind_is_refused_instead_of_stamped_as_an_override() {
 
 #[tokio::test]
 async fn the_kind_derived_clears_an_explicit_status_back_to_derivation() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main's queue of one item carrying an explicit status
     let world = a_world().await;
     let a = &world.a;

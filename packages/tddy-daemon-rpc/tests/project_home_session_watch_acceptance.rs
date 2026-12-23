@@ -238,6 +238,8 @@ fn statuses(watch_events: &Value) -> Vec<String> {
 
 #[tokio::test]
 async fn a_permission_prompt_of_a_watched_session_rides_on_the_orchestrators_next_answer() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator watching the permission prompts of the sessions it started
     let world = a_world().await;
     started_by(&world.a, &world.child, &world.orchestrator);
@@ -255,6 +257,8 @@ async fn a_permission_prompt_of_a_watched_session_rides_on_the_orchestrators_nex
 
 #[tokio::test]
 async fn a_delivered_event_is_not_delivered_again() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that has already received a watched prompt
     let world = a_world().await;
     world
@@ -275,6 +279,8 @@ async fn a_delivered_event_is_not_delivered_again() {
 
 #[tokio::test]
 async fn an_unwatched_kind_or_session_is_not_delivered() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator watching the child's permission prompts only
     let world = a_world().await;
     world
@@ -295,6 +301,8 @@ async fn an_unwatched_kind_or_session_is_not_delivered() {
 
 #[tokio::test]
 async fn a_finished_turn_and_a_wait_for_input_are_told_apart() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given one watch for finished turns and one for waits for input, on the same session
     let world = a_world().await;
     world
@@ -319,6 +327,8 @@ async fn a_finished_turn_and_a_wait_for_input_are_told_apart() {
 
 #[tokio::test]
 async fn the_orchestrators_own_events_are_never_delivered() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator watching everything of the sessions it started — and itself started
     let world = a_world().await;
     started_by(&world.a, &world.orchestrator, &world.orchestrator);
@@ -333,6 +343,8 @@ async fn the_orchestrators_own_events_are_never_delivered() {
 
 #[tokio::test]
 async fn an_error_answer_consumes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a watched prompt waiting
     let world = a_world().await;
     world
@@ -360,6 +372,8 @@ async fn an_error_answer_consumes_nothing() {
 
 #[tokio::test]
 async fn a_watch_is_listed_renewed_and_cancelled() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a watch with one matched event waiting
     let world = a_world().await;
     let watch_id = world
@@ -417,6 +431,8 @@ async fn a_watch_is_listed_renewed_and_cancelled() {
 
 #[tokio::test]
 async fn a_watch_whose_sessions_all_ended_is_reported_ended_once() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a watch naming two sessions
     let world = a_world().await;
     let watch_id = world
@@ -456,6 +472,8 @@ async fn creating_as(world: &World, caller: &str, args: Value) -> String {
 
 #[tokio::test]
 async fn creating_a_watch_is_refused_with_what_to_do() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let world = a_world().await;
     let child = world.child.clone();
     let orchestrator = world.orchestrator.clone();
@@ -515,6 +533,8 @@ async fn creating_a_watch_is_refused_with_what_to_do() {
 
 #[tokio::test]
 async fn an_orchestrator_may_watch_its_own_trunk_and_pr_activity_and_nothing_else_of_itself() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let world = a_world().await;
     let orchestrator = world.orchestrator.clone();
@@ -546,6 +566,8 @@ async fn an_orchestrator_may_watch_its_own_trunk_and_pr_activity_and_nothing_els
 
 #[tokio::test]
 async fn a_session_that_is_not_an_orchestrator_is_refused_the_watch_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session of the project
     let world = a_world().await;
 
@@ -571,6 +593,8 @@ async fn a_session_that_is_not_an_orchestrator_is_refused_the_watch_tools() {
 
 #[tokio::test]
 async fn an_orchestrator_whose_agent_takes_no_turn_is_refused_a_waking_watch_naming_the_agent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose agent declares no turn input
     let world = a_world().await;
     records_session_type(&world.a, &world.orchestrator, "codex-cli");
@@ -592,6 +616,8 @@ async fn an_orchestrator_whose_agent_takes_no_turn_is_refused_a_waking_watch_nam
 
 #[tokio::test]
 async fn an_orchestrator_whose_agent_takes_no_turn_may_hold_a_watch_that_does_not_wake() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose agent declares no turn input
     let world = a_world().await;
     records_session_type(&world.a, &world.orchestrator, "codex-cli");
@@ -615,6 +641,8 @@ async fn an_orchestrator_whose_agent_takes_no_turn_may_hold_a_watch_that_does_no
 
 #[tokio::test]
 async fn the_seventeenth_watch_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator holding sixteen watches
     let world = a_world().await;
     for _ in 0..16 {
@@ -638,6 +666,8 @@ async fn the_seventeenth_watch_is_refused() {
 
 #[tokio::test]
 async fn an_ordinary_session_is_not_offered_the_watch_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an ordinary session of the project
     let world = a_world().await;
 
@@ -719,6 +749,8 @@ fn a_queue_of(world: &World, owner: &str) -> tddy_service::proto::work_queue::Wo
 
 #[tokio::test]
 async fn an_owner_watching_work_queue_is_woken_by_a_user_move_from_the_queue_view() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     use tddy_service::proto::work_queue::{ReorderWorkItemRequest, WorkQueueService as _};
 
     // Given an orchestrator watching its own queue's moves

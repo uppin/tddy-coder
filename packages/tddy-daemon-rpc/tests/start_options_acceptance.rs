@@ -113,6 +113,8 @@ fn strings(value: &serde_json::Value) -> Vec<String> {
 
 #[tokio::test]
 async fn the_agents_offered_are_the_hosts_agent_catalog() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given what the form's agent picker is filled from
     let world = a_world().await;
     let catalog = world
@@ -145,6 +147,8 @@ async fn the_agents_offered_are_the_hosts_agent_catalog() {
 
 #[tokio::test]
 async fn the_subagents_offered_are_qualified_by_their_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given what the form's agent picker is filled from
     let world = a_world().await;
     let catalog = world
@@ -169,6 +173,8 @@ async fn the_subagents_offered_are_qualified_by_their_host() {
 
 #[tokio::test]
 async fn the_models_offered_are_the_catalogs_models_for_the_session_types_agent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given what the form's model picker is filled from for a claude-cli session
     let world = a_world_as_current_user().await;
     let catalog = world
@@ -202,6 +208,8 @@ async fn the_models_offered_are_the_catalogs_models_for_the_session_types_agent(
 
 #[tokio::test]
 async fn another_hosts_branches_are_that_hosts_project_checkout() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a branch only host-b's checkout of the project has
     let world = a_world().await;
     let repo_b = project_repo_of(&world.b);
@@ -239,6 +247,8 @@ async fn another_hosts_branches_are_that_hosts_project_checkout() {
 
 #[tokio::test]
 async fn a_host_with_no_accounts_attached_answers_its_provider_routes_as_unavailable() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host that keeps no credential vaults, so no accounts were attached to it
     let world = a_world().await;
 
@@ -272,6 +282,8 @@ async fn a_host_with_no_accounts_attached_answers_its_provider_routes_as_unavail
 
 #[tokio::test]
 async fn describe_session_start_options_lists_each_agents_levels() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host whose coding agents are the built-in specs
     let world = a_world().await;
 
@@ -307,6 +319,8 @@ async fn describe_session_start_options_lists_each_agents_levels() {
 
 #[tokio::test]
 async fn the_derived_hosts_are_offered_and_the_list_is_answered() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a host whose operator reaches no derived host (no SSH config, no Coder account)
     let world = a_world_reaching_no_derived_host().await;
 

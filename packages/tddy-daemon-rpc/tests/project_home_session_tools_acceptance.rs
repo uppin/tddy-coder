@@ -261,6 +261,8 @@ fn listed_ids(response: &ExecuteToolResponse) -> Vec<String> {
 
 #[tokio::test]
 async fn a_project_home_session_lists_its_projects_sessions_with_status() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -282,6 +284,8 @@ async fn a_project_home_session_lists_its_projects_sessions_with_status() {
 
 #[tokio::test]
 async fn a_project_home_session_starts_a_session_tagged_with_itself_as_orchestrator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -324,6 +328,8 @@ async fn a_project_home_session_starts_a_session_tagged_with_itself_as_orchestra
 /// claude-cli sessions" — however the caller spelled the arguments.
 #[tokio::test]
 async fn a_project_home_session_starts_a_claude_cli_session_on_the_model_it_names() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_claude_capable_project_home_world().await;
 
@@ -358,6 +364,8 @@ async fn a_project_home_session_starts_a_claude_cli_session_on_the_model_it_name
 
 #[tokio::test]
 async fn a_project_home_session_reads_a_file_and_lists_a_directory_in_another_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
     let worktree = world.worktree_of(&world.sibling);
@@ -387,6 +395,8 @@ async fn a_project_home_session_reads_a_file_and_lists_a_directory_in_another_wo
 
 #[tokio::test]
 async fn a_project_home_session_gets_a_target_worktrees_diff_against_its_base() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an uncommitted change in the sibling's worktree
     let world = a_project_home_world().await;
     std::fs::write(
@@ -411,6 +421,8 @@ async fn a_project_home_session_gets_a_target_worktrees_diff_against_its_base() 
 
 #[tokio::test]
 async fn a_target_in_another_project_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -433,6 +445,8 @@ async fn a_target_in_another_project_is_refused() {
 
 #[tokio::test]
 async fn a_path_escaping_the_target_worktree_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -456,6 +470,8 @@ async fn a_path_escaping_the_target_worktree_is_refused() {
 
 #[tokio::test]
 async fn a_session_without_the_project_home_role_cannot_call_the_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
 
@@ -494,6 +510,8 @@ fn sorted_names(names: &[&str]) -> Vec<String> {
 
 #[tokio::test]
 async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_home_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the project's home session, which owns the work queue it was started with
     let world = a_project_home_world().await;
     tddy_core::session_work_queue::SessionWorkQueues::new(world.sessions.path().join("sessions"))
@@ -646,6 +664,8 @@ async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_h
 
 #[tokio::test]
 async fn an_ordinary_session_is_offered_the_catalog_without_the_project_home_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_project_home_world().await;
     let catalog: Vec<String> = tddy_tool_engine::tool_catalog()

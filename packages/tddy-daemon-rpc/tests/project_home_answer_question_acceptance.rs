@@ -289,6 +289,8 @@ impl World {
 
 #[tokio::test]
 async fn answer_session_question_from_the_childs_home_wakes_the_waiting_hook() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child of the home whose hook waits on its two questions
     let world = a_world_whose_child_asks_two_questions().await;
     let hook = world.a.the_hook_of(&world.child).await;
@@ -367,6 +369,8 @@ impl Host {
 
 #[tokio::test]
 async fn answer_session_question_to_a_muse_child_is_refused_naming_the_terminal_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a muse-cli child of the home, waiting with no structured question
     let world = a_world_whose_muse_child_waits().await;
 

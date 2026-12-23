@@ -33,6 +33,8 @@ fn a_host_owning_a_queue() -> (Host, WorkQueueAddress) {
 
 #[tokio::test]
 async fn propagating_without_naming_an_item_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_owning_a_queue();
 
@@ -54,6 +56,8 @@ async fn propagating_without_naming_an_item_is_refused() {
 
 #[tokio::test]
 async fn landing_a_backwards_or_zero_based_wave_range_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_owning_a_queue();
 

@@ -388,6 +388,8 @@ impl Answer {
 #[tokio::test]
 async fn spawning_a_group_session_starts_on_the_first_unmerged_members_branch_and_records_it_on_the_group(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a group whose members n1, n2, n3 all have branches and none has merged
     let world = a_world().await;
     world.the_queue_holds(the_group_and_its_members());
@@ -435,6 +437,8 @@ async fn spawning_a_group_session_starts_on_the_first_unmerged_members_branch_an
 
 #[tokio::test]
 async fn the_group_sessions_brief_lists_every_member_in_group_order() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the same group, whose members are the stack n1, n2 bottom first and the free n3
     let world = a_world().await;
     world.the_queue_holds(the_group_and_its_members());
@@ -476,6 +480,8 @@ async fn the_group_sessions_brief_lists_every_member_in_group_order() {
 
 #[tokio::test]
 async fn spawning_is_refused_for_a_group_with_a_live_session_or_no_unmerged_member() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a group whose session is the live session `THE_GROUP_SESSION`
     let world = a_world().await;
     world.the_queue_holds(the_group_and_its_members());
@@ -524,6 +530,8 @@ async fn spawning_is_refused_for_a_group_with_a_live_session_or_no_unmerged_memb
 
 #[tokio::test]
 async fn the_group_session_gets_a_new_worktree_for_another_member_and_the_same_path_again() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the group's session, recorded on the group, and member n2 whose branch has no worktree
     let world = a_world().await;
     world.the_queue_holds(the_group_and_its_members());
@@ -581,6 +589,8 @@ async fn the_group_session_gets_a_new_worktree_for_another_member_and_the_same_p
 
 #[tokio::test]
 async fn an_existing_worktree_for_the_members_branch_is_reused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the group's session, and member n2 whose branch already has a worktree no live session
     // holds
     let world = a_world().await;
@@ -625,6 +635,8 @@ async fn an_existing_worktree_for_the_members_branch_is_reused() {
 #[tokio::test]
 async fn a_member_worktree_is_refused_for_a_non_member_a_merged_member_a_held_worktree_and_low_disk(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the group's session, member n2 whose worktree a live member session holds, member n3
     // merged, member n4 with a branch and no worktree, and n9 outside the group — on a disk just
     // under the low-space floor
@@ -676,6 +688,8 @@ async fn a_member_worktree_is_refused_for_a_non_member_a_merged_member_a_held_wo
 
 #[tokio::test]
 async fn the_queue_owner_is_not_served_work_group_member_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a group whose session is the group's own, not the owner's
     let world = a_world().await;
     world.the_queue_holds(the_group_and_its_members());

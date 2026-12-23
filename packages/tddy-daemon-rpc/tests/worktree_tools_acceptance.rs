@@ -89,6 +89,8 @@ fn canonical_paths(paths: Vec<String>) -> Vec<String> {
 
 #[tokio::test]
 async fn list_worktrees_lists_the_projects_worktrees_on_this_host_with_their_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -120,6 +122,8 @@ async fn list_worktrees_lists_the_projects_worktrees_on_this_host_with_their_bra
 
 #[tokio::test]
 async fn get_worktree_returns_the_row_the_list_holds_for_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the row the list holds for the session's worktree
     let world = a_world().await;
     let listing = result_of(
@@ -152,6 +156,8 @@ async fn get_worktree_returns_the_row_the_list_holds_for_it() {
 
 #[tokio::test]
 async fn an_unknown_worktree_is_refused_naming_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -174,6 +180,8 @@ async fn an_unknown_worktree_is_refused_naming_it() {
 
 #[tokio::test]
 async fn list_worktrees_lists_another_hosts_worktrees() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session of the project on host-b
     let world = a_world().await;
 
@@ -288,6 +296,8 @@ fn assert_refused_saying(response: &ExecuteToolResponse, reasons: &[&str]) {
 
 #[tokio::test]
 async fn delete_worktree_removes_a_clean_idle_worktree_and_keeps_its_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped session's clean worktree, and its branch
     let world = a_world().await;
     let worktree = world.a.worktree_of(&world.on_a);
@@ -318,6 +328,8 @@ fn canonical_or_raw(path: &Path) -> String {
 
 #[tokio::test]
 async fn delete_worktree_refuses_a_dirty_worktree_naming_commit_and_stash() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped session whose worktree holds an uncommitted file
     let world = a_world().await;
     let worktree = world.a.worktree_of(&world.on_a);
@@ -335,6 +347,8 @@ async fn delete_worktree_refuses_a_dirty_worktree_naming_commit_and_stash() {
 
 #[tokio::test]
 async fn delete_worktree_refuses_the_home_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the project's home worktree — a path of the project's, not the calling session's own
     // worktree, so the refusal holds for main and every orchestrator alike
     let world = a_world().await;
@@ -356,6 +370,8 @@ async fn delete_worktree_refuses_the_home_worktree() {
 
 #[tokio::test]
 async fn delete_worktree_refuses_a_per_session_home_worktree_of_the_project() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a home worktree another session of the project owns — cut detached at the trunk
     // under the project's per-session home area, as a project-home or orchestrator session's
     // own home worktree is
@@ -391,6 +407,8 @@ async fn delete_worktree_refuses_a_per_session_home_worktree_of_the_project() {
 
 #[tokio::test]
 async fn a_worktree_tool_is_refused_while_its_session_is_active() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose process runs, with a file in its worktree
     let world = a_world().await;
     let _process = a_running_process_for(&world.a, &world.on_a).await;
@@ -414,6 +432,8 @@ async fn a_worktree_tool_is_refused_while_its_session_is_active() {
 
 #[tokio::test]
 async fn clear_worktree_and_restore_worktree_do_what_the_screen_does() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped session whose worktree holds a committed file and build output
     let world = a_world().await;
     let worktree = world.a.worktree_of(&world.on_a);

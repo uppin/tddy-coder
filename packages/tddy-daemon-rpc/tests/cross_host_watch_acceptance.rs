@@ -360,6 +360,8 @@ fn kinds_and_hosts(events: &[Value]) -> Vec<(String, String, String)> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_childs_message_lands_in_its_orchestrators_inbox_naming_its_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a and the child it started on host-b
     let world = a_world().await;
 
@@ -395,6 +397,8 @@ async fn a_remote_childs_message_lands_in_its_orchestrators_inbox_naming_its_hos
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_orchestrators_reply_reaches_the_remote_child_by_reply_to_alone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the child's question, which the orchestrator read
     let world = a_world().await;
     let question = message_id_of(
@@ -436,6 +440,8 @@ async fn the_orchestrators_reply_reaches_the_remote_child_by_reply_to_alone() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_orchestrator_messages_a_remote_child_by_naming_its_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator and its child on host-b
     let world = a_world().await;
 
@@ -461,6 +467,8 @@ async fn the_orchestrator_messages_a_remote_child_by_naming_its_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_session_is_found_on_its_host_when_none_is_named() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator and its child on host-b
     let world = a_world().await;
 
@@ -478,6 +486,8 @@ async fn a_remote_session_is_found_on_its_host_when_none_is_named() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_sibling_is_refused_exactly_as_a_sibling_on_the_same_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the child on host-b and its sibling on host-a, neither an orchestrator
     let world = a_world().await;
 
@@ -501,6 +511,8 @@ async fn a_remote_sibling_is_refused_exactly_as_a_sibling_on_the_same_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_to_a_host_the_room_does_not_list_is_refused_naming_the_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator
     let world = a_world().await;
 
@@ -521,6 +533,8 @@ async fn a_message_to_a_host_the_room_does_not_list_is_refused_naming_the_host()
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_sent_while_the_link_is_down_is_delivered_once_it_is_back() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the link to host-a is down
     let world = a_world().await;
     world.peers.cut_link(HOST_A);
@@ -575,6 +589,8 @@ async fn a_message_sent_while_the_link_is_down_is_delivered_once_it_is_back() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_childs_message_question_and_end_arrive_through_the_orchestrators_watch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches the sessions it started
     let world = a_world().await;
     world
@@ -628,6 +644,8 @@ async fn a_remote_childs_message_question_and_end_arrive_through_the_orchestrato
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_local_sessions_watch_event_names_this_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches the sessions it started
     let world = a_world().await;
     world
@@ -652,6 +670,8 @@ async fn a_local_sessions_watch_event_names_this_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_watch_naming_a_remote_session_it_did_not_start_follows_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches a session on host-b that it did not start
     let world = a_world().await;
     accepted(
@@ -705,6 +725,8 @@ async fn a_watch_naming_a_remote_session_it_did_not_start_follows_it() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_watch_naming_a_session_on_no_connected_host_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator
     let world = a_world().await;
 
@@ -733,6 +755,8 @@ async fn a_watch_naming_a_session_on_no_connected_host_is_refused() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_remote_childs_event_wakes_its_idle_orchestrator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator idles in its main terminal, watching its sessions with a wake
     let world = a_world().await;
     let agent = RecordingAgent::on_the_main_terminal_of(&world.a, &world.orchestrator).await;
@@ -760,6 +784,8 @@ async fn a_remote_childs_event_wakes_its_idle_orchestrator() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn events_relayed_after_the_link_comes_back_arrive_once_and_in_order() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches its sessions, and the link to host-a goes down
     let world = a_world().await;
     world
@@ -804,6 +830,8 @@ async fn events_relayed_after_the_link_comes_back_arrive_once_and_in_order() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn events_evicted_before_the_link_came_back_are_reported_lost() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches its sessions, and the link to host-a goes down
     let world = a_world().await;
     world
@@ -891,6 +919,8 @@ fn refused(outcome: &Result<tddy_rpc::Response<ExecuteToolResponse>, tddy_rpc::S
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_agent_calling_the_relay_tools_through_execute_tool_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-b and its orchestrator on host-a
     let world = a_world().await;
 
@@ -948,6 +978,8 @@ fn a_relay_shaped_call(tool: &str, args: Value, token: &str, host: &str) -> Exec
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_peer_call_of_a_relay_tool_that_is_not_a_relay_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given host-a
     let world = a_world().await;
 
@@ -975,6 +1007,8 @@ async fn a_peer_call_of_a_relay_tool_that_is_not_a_relay_is_refused() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_room_participant_without_a_relay_token_is_refused_however_the_call_is_shaped() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-b and its orchestrator on host-a
     let world = a_world().await;
 
@@ -1011,6 +1045,8 @@ async fn a_room_participant_without_a_relay_token_is_refused_however_the_call_is
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_relay_token_minted_for_another_user_does_not_relay_for_this_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a fleet daemon's relay token minted for another GitHub user
     let world = a_world().await;
     let elsewhere = tempfile::tempdir().unwrap();
@@ -1047,6 +1083,8 @@ async fn a_relay_token_minted_for_another_user_does_not_relay_for_this_one() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_relayed_record_that_does_not_concern_its_anchor_is_dropped() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator watches the sessions it started, and a fleet daemon's relay token for
     // the test user
     let world = a_world().await;
@@ -1111,6 +1149,8 @@ async fn a_relayed_record_that_does_not_concern_its_anchor_is_dropped() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn no_tool_listing_offers_the_relay_tools() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator and an ordinary session
     let world = a_world().await;
 
@@ -1144,6 +1184,8 @@ async fn no_tool_listing_offers_the_relay_tools() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_project_sessions_shows_the_remote_child_labelled_with_its_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a and its child on host-b
     let world = a_world().await;
 
@@ -1179,6 +1221,8 @@ async fn list_project_sessions_shows_the_remote_child_labelled_with_its_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_sessions_with_peers_shows_the_remote_child_with_its_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a and its child on host-b
     let world = a_world().await;
 
@@ -1214,6 +1258,8 @@ async fn list_sessions_with_peers_shows_the_remote_child_with_its_host() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_sessions_without_peers_lists_this_host_only() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a and its child on host-b
     let world = a_world().await;
 

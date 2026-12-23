@@ -155,6 +155,8 @@ fn read_args(path: &Path) -> serde_json::Value {
 
 #[tokio::test]
 async fn a_request_waits_in_the_pane_and_raises_an_attention_notification() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let world = a_world().await;
 
@@ -194,6 +196,8 @@ async fn a_request_waits_in_the_pane_and_raises_an_attention_notification() {
 
 #[tokio::test]
 async fn an_allowed_read_request_makes_the_path_readable() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator waiting on a read request
     let world = a_world().await;
     let waiting = world.asks_for("read");
@@ -217,6 +221,8 @@ async fn an_allowed_read_request_makes_the_path_readable() {
 
 #[tokio::test]
 async fn a_denied_request_answers_denied_and_the_path_stays_out_of_reach() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator waiting on a read request
     let world = a_world().await;
     let waiting = world.asks_for("read");
@@ -235,6 +241,8 @@ async fn a_denied_request_answers_denied_and_the_path_stays_out_of_reach() {
 
 #[tokio::test]
 async fn a_write_inside_a_write_grant_succeeds_and_outside_it_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator holding a write grant on the outside directory
     let world = a_world().await;
     PathGrantStore::open(&world.session_dir())
@@ -301,6 +309,8 @@ impl World {
 
 #[tokio::test]
 async fn a_path_already_in_reach_is_answered_at_once_without_asking_the_operator() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that already holds a read grant on the outside directory
     let world = a_world().await;
     world.holds_a_grant(PathGrantMode::Read);
@@ -324,6 +334,8 @@ async fn a_path_already_in_reach_is_answered_at_once_without_asking_the_operator
 
 #[tokio::test]
 async fn a_read_grant_does_not_answer_a_write_request() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator holding only a read grant on the outside directory
     let world = a_world().await;
     world.holds_a_grant(PathGrantMode::Read);

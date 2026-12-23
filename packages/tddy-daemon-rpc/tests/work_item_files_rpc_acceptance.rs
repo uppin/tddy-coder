@@ -167,6 +167,8 @@ fn project_repo_of(host: &Host) -> std::path::PathBuf {
 
 #[tokio::test]
 async fn attaching_a_completed_staged_upload_records_the_file_and_consumes_the_staged_copy() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let staging_id = a_completed_staged_upload(&host, "failure.log", b"# failure log\n");
@@ -201,6 +203,8 @@ async fn attaching_a_completed_staged_upload_records_the_file_and_consumes_the_s
 
 #[tokio::test]
 async fn attaching_a_basename_the_item_already_carries_is_refused_and_writes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let first = a_completed_staged_upload(&host, "spec.md", b"first");
@@ -239,6 +243,8 @@ async fn attaching_a_basename_the_item_already_carries_is_refused_and_writes_not
 
 #[tokio::test]
 async fn attaching_to_an_unknown_item_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let staging_id = a_completed_staged_upload(&host, "spec.md", b"x");
@@ -262,6 +268,8 @@ async fn attaching_to_an_unknown_item_is_refused() {
 
 #[tokio::test]
 async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — chunks arrived but no final one: no `.staged-complete` marker
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let root = staging_root_for(
@@ -290,6 +298,8 @@ async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
 
 #[tokio::test]
 async fn detaching_removes_the_entry_and_the_bytes() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let staging_id = a_completed_staged_upload(&host, "spec.md", b"# the spec\n");
@@ -318,6 +328,8 @@ async fn detaching_removes_the_entry_and_the_bytes() {
 
 #[tokio::test]
 async fn detaching_a_file_the_item_does_not_carry_is_not_found() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -332,6 +344,8 @@ async fn detaching_a_file_the_item_does_not_carry_is_not_found() {
 
 #[tokio::test]
 async fn the_file_after_the_cap_is_refused_naming_the_cap() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the cap is exactly full
     let (host, address) = a_host_holding_a_queue_with_one_item();
     for i in 0..20 {
@@ -374,6 +388,8 @@ async fn the_file_after_the_cap_is_refused_naming_the_cap() {
 
 #[tokio::test]
 async fn attaching_the_owners_own_session_artifact_records_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the owner session has an artifact beside its queue
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let artifacts = host
@@ -412,6 +428,8 @@ async fn attaching_the_owners_own_session_artifact_records_it() {
 
 #[tokio::test]
 async fn attaching_a_repo_file_records_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the project's repo holds a checked-in document
     let (host, address) = a_host_holding_a_queue_with_one_item();
     let repo = project_repo_of(&host);
@@ -440,6 +458,8 @@ async fn attaching_a_repo_file_records_it() {
 
 #[tokio::test]
 async fn a_path_that_escapes_its_source_root_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 

@@ -109,6 +109,8 @@ impl World {
 
 #[tokio::test]
 async fn an_orchestrators_lsp_tool_naming_a_sibling_root_is_not_refused_as_read_only() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator and a sibling session's worktree
     let world = a_world().await;
 
@@ -130,6 +132,8 @@ async fn an_orchestrators_lsp_tool_naming_a_sibling_root_is_not_refused_as_read_
 
 #[tokio::test]
 async fn adding_a_root_inside_reach_lists_it_without_a_request() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator
     let world = a_world().await;
 
@@ -152,6 +156,8 @@ async fn adding_a_root_inside_reach_lists_it_without_a_request() {
 
 #[tokio::test]
 async fn adding_a_root_outside_reach_asks_the_operator_and_allow_adds_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator and a directory outside its reach
     let world = a_world().await;
     let outside = world.outside.path().canonicalize().unwrap();
@@ -210,6 +216,8 @@ async fn adding_a_root_outside_reach_asks_the_operator_and_allow_adds_it() {
 
 #[tokio::test]
 async fn removing_a_root_this_session_added_drops_it_without_asking() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that added a root
     let world = a_world().await;
     world
@@ -235,6 +243,8 @@ async fn removing_a_root_this_session_added_drops_it_without_asking() {
 
 #[tokio::test]
 async fn removing_a_root_this_session_did_not_add_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator that added nothing
     let world = a_world().await;
 

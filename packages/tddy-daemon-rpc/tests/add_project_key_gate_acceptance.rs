@@ -239,6 +239,8 @@ async fn a_refused_key_fails_the_add_project_with_the_gates_reason_and_clones_no
 
 #[tokio::test]
 async fn a_local_remote_is_cloned_without_asking() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose remote is a local path
     let gate = ARecordingGate::answering(Err("must not be asked".to_string()));
     let (service, _data, _repos) = a_host_with(gate.clone());

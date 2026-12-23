@@ -283,6 +283,8 @@ async fn both_sessions_are_listed(world: &World) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_host_that_cannot_follow_is_recorded_rather_than_failing_the_watch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator on host-a, and sessions to watch on host-b (no relay) and host-c
     let world = a_world().await;
     each_host_lists_the_other_two(&world).await;

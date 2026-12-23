@@ -505,6 +505,8 @@ async fn a_forwarded_rpc_to_a_peer_that_stopped_answering_fails_within_its_deadl
 #[tokio::test]
 #[serial]
 async fn a_staged_ref_naming_another_host_materializes_by_fetching_from_that_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a file staged on the peer, and a session about to start on A
     let env = two_daemons().await;
     stage_on_peer(&env.service_a, "remote-spec.md", b"# staged on the peer").await;
@@ -656,6 +658,8 @@ async fn stream_read_host_document_forwards_to_the_peer_that_owns_the_document()
 #[tokio::test]
 #[serial]
 async fn stream_start_session_forwards_to_the_peer_that_runs_the_session() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — two daemons, and a file staged on the peer that will run the session
     let env = two_daemons().await;
     stage_on_peer(&env.service_a, "peer-spec.md", b"# runs on the peer").await;
@@ -739,6 +743,8 @@ async fn stream_start_session_forwards_to_the_peer_that_runs_the_session() {
 #[tokio::test]
 #[serial]
 async fn a_cross_host_staged_attachment_larger_than_the_unary_cap_is_materialized() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a document on the peer, past the unary ceiling but well under the configured cap
     let env = two_daemons().await;
     let size = tddy_session_files::host_documents::MAX_HOST_DOCUMENT_BYTES + 512 * 1024;
@@ -801,6 +807,8 @@ async fn a_cross_host_staged_attachment_larger_than_the_unary_cap_is_materialize
 #[serial]
 async fn stream_start_session_on_the_peer_reports_progress_while_staged_bytes_cross_from_this_host()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a document staged on A, past the unary ceiling so the transfer spans many frames
     let env = two_daemons().await;
     let size = tddy_session_files::host_documents::MAX_HOST_DOCUMENT_BYTES + 512 * 1024;

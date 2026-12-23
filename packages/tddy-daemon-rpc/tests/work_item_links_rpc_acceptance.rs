@@ -78,6 +78,8 @@ async fn link(host: &Host, address: &WorkQueueAddress, item: &str, session: &str
 
 #[tokio::test]
 async fn linking_a_session_twice_links_it_once_and_unlinking_removes_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -106,6 +108,8 @@ async fn linking_a_session_twice_links_it_once_and_unlinking_removes_it() {
 
 #[tokio::test]
 async fn a_link_on_an_unknown_item_is_not_found_and_writes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -128,6 +132,8 @@ async fn a_link_on_an_unknown_item_is_not_found_and_writes_nothing() {
 
 #[tokio::test]
 async fn unassigning_an_item_with_no_pr_is_a_no_op() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
@@ -149,6 +155,8 @@ async fn unassigning_an_item_with_no_pr_is_a_no_op() {
 
 #[tokio::test]
 async fn the_status_stream_says_in_band_when_the_queues_github_cannot_be_read() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a host with no GitHub inbox
     let (host, address) = a_host_holding_a_queue_with_one_item();
 
