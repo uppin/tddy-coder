@@ -5,45 +5,26 @@
 
 ## Why it was deferred
 
-`tddy-agent-launch` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-agent-launch`, CI).
+`tddy-agent-launch` builds under Bazel and its other tests run there. I ran each planned exclusion (skill lesson 34): 17 of 26 pass as they are. `transcript_follower_acceptance` passes with `test_data` for `tddy-coding-agent-specs`' fixture. cargo still runs every one of them (`./test -p tddy-agent-launch`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-agent-launch/tests/agent_env_allow_list.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | spawns a child process; runs a workspace binary |
-| `packages/tddy-agent-launch/tests/agent_token_file_renewal.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs` | spawns a child process; runs a workspace binary |
-| `packages/tddy-agent-launch/tests/daemon_tool_host_unit.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/host_launch_agent_path_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/host_launch_delivery_acceptance.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/host_launch_one_call_pty_acceptance.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/host_launch_one_call_script_acceptance.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/host_launch_worktree_overlay_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs` | spawns a child process; runs a workspace binary |
-| `packages/tddy-agent-launch/tests/per_user_agent_resolve.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/per_user_tab_jail_resolve.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/remote_hook_log_tail_ends.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/session_git_identity.rs` | reads sibling packages |
-| `packages/tddy-agent-launch/tests/session_pointer_sweep.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/target_agent_git_ssh_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/target_back_channel_shell_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs` | spawns a child process; runs a workspace binary; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/target_git_key_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/target_key_passphrase_acceptance.rs` | spawns a child process; writes and runs an executable |
-| `packages/tddy-agent-launch/tests/target_trust_acceptance.rs` | writes and runs an executable |
-| `packages/tddy-agent-launch/tests/termination_capture.rs` | spawns a child process |
-| `packages/tddy-agent-launch/tests/transcript_follower_acceptance.rs` | reads sibling packages |
-| `packages/tddy-agent-launch/tests/user_session_spawn_guard.rs` | spawns a child process |
+| `packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs` | starts `tmux` (`tmux is installed on this host (""): No such file or directory`) |
+| `packages/tddy-agent-launch/tests/target_agent_tab_acceptance.rs` | starts `tmux` (through `tddy-testing-commons`' remote target) |
+| `packages/tddy-agent-launch/tests/target_shell_tab_acceptance.rs` | starts `tmux` (`remote_target.rs`: `tmux runs: No such file or directory`) |
+| `packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs` | needs the host's `sshd`, `ssh-keygen` and `ssh-agent`, and `tddy-askpass` and `tddy-tools` binaries from two packages (`tddy-askpass is not built`; a test finds its workspace binaries in one directory) |
+| `packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs` | starts a real `sshd` and `git clone` over ssh: `kex_exchange_identification: Connection reset by peer` |
+| `packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs` | `tddy-askpass is not built`; also host `sshd` |
+| `packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs` | `tddy-askpass is not built`; also host `sshd` |
+| `packages/tddy-agent-launch/tests/session_git_identity.rs` | reads `tddy-daemon-livekit`'s `src/session_room.rs` at run time through `../tddy-daemon-livekit`, a crate that is not on Bazel (no sources in the runfiles) |
+| `packages/tddy-agent-launch/tests/host_launch_delivery_acceptance.rs` | `send`'s answer is not one JSON line (`expected `,` or `}`, column 111`); the same failure as `tddy-host-roster`'s shim test, in and outside the test sandbox |
 
 `bazel/acceptance/agent-launch.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
-- **runs a workspace binary** — `test_bins` from `#bazel-rust-2` 4/19 (test-bins): the binary as `data`, `CARGO_BIN_EXE_*` / `TDDY_WORKSPACE_BIN_DIR` pointing into the runfiles
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
+- **host `tmux`** — the host's `tmux` inside the test (`test_run_env` with its directory on `PATH`, as for the qemu tests of `#bazel-rust-2` 14/19: an operator call that makes the result depend on the installed tool) or a tmux a Bazel rule fetches and hands over as `data`. The same operator decision as `qemu-img`; sampled: not measured here.
+- **host `sshd` / ssh tools plus several binaries** — the host's ssh tools (`PATH`, an operator call) and a `test_bins` that can name binaries of more than one package: the macro sets `TDDY_WORKSPACE_BIN_DIR` for one package only, so `tddy-askpass`, `tddy-tools` and `tddy-remote-git-repo` need a directory holding all of them (a Bazel `genrule` or `pkg_files` collecting them), and `tddy-tools-cli` on Bazel.
+- **`session_git_identity`** — comes back with `tddy-daemon-livekit` (lesson 38): its `-cargo-files` as `test_data`.
+- **`send` answer** — as for `tddy-host-roster`.

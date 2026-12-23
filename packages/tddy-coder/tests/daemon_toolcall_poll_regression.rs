@@ -6,7 +6,7 @@
 //! block. This test keeps the daemon loop calling `poll_tool_calls()` alongside `poll_workflow()`.
 
 fn run_daemon_source() -> &'static str {
-    let src = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/run.rs"));
+    let src = include_str!("../src/run.rs");
     let start = src
         .find("fn run_daemon(args: &Args")
         .expect("run_daemon must exist");

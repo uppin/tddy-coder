@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-demo-vm-service",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-vm",
+        "//packages/tddy-workflow-recipes",
+    ],
+)

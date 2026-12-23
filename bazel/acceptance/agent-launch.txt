@@ -2,16 +2,16 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/agent-launch.txt
 build //packages/tddy-cli-sessions:tddy-cli-sessions
 test  //packages/tddy-cli-sessions:tddy-cli-sessions-unit
+test  //packages/tddy-cli-sessions:test-agent_end
+test  //packages/tddy-cli-sessions:test-agent_env_allow_list
+test  //packages/tddy-cli-sessions:test-capture_recorder
+test  //packages/tddy-cli-sessions:test-exit_hook
 test  //packages/tddy-cli-sessions:test-exposed_terminals
 test  //packages/tddy-cli-sessions:test-fs_port
 test  //packages/tddy-cli-sessions:test-pty_terminal_service_snapshot
 test  //packages/tddy-cli-sessions:test-supervised_pane_env
 test  //packages/tddy-cli-sessions:test-tmux_brokered_output
 test  //packages/tddy-cli-sessions:test-tmux_exit_hook
-excluded packages/tddy-cli-sessions/tests/agent_end.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/agent_env_allow_list.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/capture_recorder.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/exit_hook.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
 excluded packages/tddy-cli-sessions/tests/tmux_agent_end.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
 excluded packages/tddy-cli-sessions/tests/tmux_clipboard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
 excluded packages/tddy-cli-sessions/tests/tmux_mouse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
@@ -19,28 +19,28 @@ excluded packages/tddy-cli-sessions/tests/tmux_pane_start_and_kill.rs docs/dev/t
 excluded packages/tddy-cli-sessions/tests/tmux_reattach.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
 build //packages/tddy-coder:tddy-coder
 test  //packages/tddy-coder:tddy-coder-unit
+test  //packages/tddy-coder:test-acp_backends_from_spec_acceptance
+test  //packages/tddy-coder:test-agent_registry_cli_acceptance
+test  //packages/tddy-coder:test-claude_headless_from_spec_acceptance
 test  //packages/tddy-coder:test-cli_recipe
 test  //packages/tddy-coder:test-daemon_toolcall_poll_regression
 test  //packages/tddy-coder:test-default_free_prompt_start_slash_acceptance
 test  //packages/tddy-coder:test-fs_port
+test  //packages/tddy-coder:test-headless_cursor_codex_from_spec_acceptance
 test  //packages/tddy-coder:test-participant_host_port
 test  //packages/tddy-coder:test-pending_question_from_mode
+test  //packages/tddy-coder:test-presenter_integration
+test  //packages/tddy-coder:test-prompt_slash_skills_acceptance
+test  //packages/tddy-coder:test-prompt_slash_skills_lower
+test  //packages/tddy-coder:test-remote_bootstrap_acceptance
 test  //packages/tddy-coder:test-remote_run_acceptance
 test  //packages/tddy-coder:test-session_catalog_populate
 test  //packages/tddy-coder:test-session_tool_path_recording
+test  //packages/tddy-coder:test-spec_backend_build
+test  //packages/tddy-coder:test-spec_headless_backend
 test  //packages/tddy-coder:test-two_server_parity_acceptance
 test  //packages/tddy-coder:test-web_server_caller_locality
 test  //packages/tddy-coder:test-web_server_frame_headers
-excluded packages/tddy-coder/tests/acp_backends_from_spec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/agent_registry_cli_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/claude_headless_from_spec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/headless_cursor_codex_from_spec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/presenter_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/prompt_slash_skills_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/prompt_slash_skills_lower.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/remote_bootstrap_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/spec_backend_build.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
-excluded packages/tddy-coder/tests/spec_headless_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-coder.md
 build //packages/tddy-demo-vm-service:tddy-demo-vm-service
 test  //packages/tddy-demo-vm-service:tddy-demo-vm-service-unit
 build //packages/tddy-host-roster:tddy-host-roster
@@ -66,24 +66,35 @@ test  //packages/tddy-session-split:test-split_room_hosting_port
 test  //packages/tddy-session-split:test-supervised_worktree_ops
 build //packages/tddy-agent-launch:tddy-agent-launch
 test  //packages/tddy-agent-launch:tddy-agent-launch-unit
+test  //packages/tddy-agent-launch:test-agent_env_allow_list
+test  //packages/tddy-agent-launch:test-agent_token_file_renewal
 test  //packages/tddy-agent-launch:test-child_back_channel_acceptance
 test  //packages/tddy-agent-launch:test-clone_ssh_env
 test  //packages/tddy-agent-launch:test-coder_agent_launch_acceptance
 test  //packages/tddy-agent-launch:test-coder_agent_launch_on_path_acceptance
+test  //packages/tddy-agent-launch:test-daemon_tool_host_unit
 test  //packages/tddy-agent-launch:test-follow_pacing_acceptance
 test  //packages/tddy-agent-launch:test-fs_port
+test  //packages/tddy-agent-launch:test-host_launch_agent_path_acceptance
 test  //packages/tddy-agent-launch:test-host_launch_one_call_acceptance
+test  //packages/tddy-agent-launch:test-host_launch_one_call_pty_acceptance
+test  //packages/tddy-agent-launch:test-host_launch_one_call_script_acceptance
 test  //packages/tddy-agent-launch:test-host_launch_tools_guidance_acceptance
+test  //packages/tddy-agent-launch:test-host_launch_worktree_overlay_acceptance
 test  //packages/tddy-agent-launch:test-no_callerless_launch_helpers
 test  //packages/tddy-agent-launch:test-opencode_cli_facilitation
 test  //packages/tddy-agent-launch:test-peer_vault_unlock_end_to_end_acceptance
+test  //packages/tddy-agent-launch:test-per_user_agent_resolve
+test  //packages/tddy-agent-launch:test-per_user_tab_jail_resolve
 test  //packages/tddy-agent-launch:test-project_home_prompt_activity_guidance
 test  //packages/tddy-agent-launch:test-remote_hook_follower_acceptance
+test  //packages/tddy-agent-launch:test-remote_hook_log_tail_ends
 test  //packages/tddy-agent-launch:test-remote_hooks_acceptance
 test  //packages/tddy-agent-launch:test-resume_vault_unlock_acceptance
 test  //packages/tddy-agent-launch:test-session_github_token_vault_unlock_acceptance
 test  //packages/tddy-agent-launch:test-session_list_feed_acceptance
 test  //packages/tddy-agent-launch:test-session_list_starts
+test  //packages/tddy-agent-launch:test-session_pointer_sweep
 test  //packages/tddy-agent-launch:test-session_start_deadline
 test  //packages/tddy-agent-launch:test-slot_files_over_shell_acceptance
 test  //packages/tddy-agent-launch:test-spec_launch_acceptance
@@ -93,40 +104,32 @@ test  //packages/tddy-agent-launch:test-start_keepalive
 test  //packages/tddy-agent-launch:test-start_key_unlock_acceptance
 test  //packages/tddy-agent-launch:test-start_task_log_lines
 test  //packages/tddy-agent-launch:test-start_vault_unlock_acceptance
-test  //packages/tddy-agent-launch:test-target_agent_tab_acceptance
-test  //packages/tddy-agent-launch:test-target_shell_tab_acceptance
+test  //packages/tddy-agent-launch:test-supervised_delete_worktree
+test  //packages/tddy-agent-launch:test-supervised_signals
+test  //packages/tddy-agent-launch:test-supervised_start_checks
+test  //packages/tddy-agent-launch:test-target_agent_git_ssh_acceptance
+test  //packages/tddy-agent-launch:test-target_back_channel_shell_acceptance
+test  //packages/tddy-agent-launch:test-target_git_key_acceptance
+test  //packages/tddy-agent-launch:test-target_key_passphrase_acceptance
+test  //packages/tddy-agent-launch:test-target_trust_acceptance
+test  //packages/tddy-agent-launch:test-termination_capture
+test  //packages/tddy-agent-launch:test-transcript_follower_acceptance
+test  //packages/tddy-agent-launch:test-user_session_spawn_guard
 test  //packages/tddy-agent-launch:test-work_item_start_files_acceptance
-excluded packages/tddy-agent-launch/tests/agent_env_allow_list.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/agent_token_file_renewal.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/daemon_tool_host_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/host_launch_agent_path_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/host_launch_delivery_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/host_launch_one_call_pty_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/host_launch_one_call_script_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/host_launch_worktree_overlay_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/per_user_agent_resolve.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/per_user_tab_jail_resolve.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/remote_hook_log_tail_ends.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/session_git_identity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/session_pointer_sweep.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_agent_git_ssh_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_back_channel_shell_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
+excluded packages/tddy-agent-launch/tests/target_agent_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_git_key_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_key_passphrase_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_trust_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/termination_capture.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/transcript_follower_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/user_session_spawn_guard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
+excluded packages/tddy-agent-launch/tests/target_shell_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 build //packages/tddy-session-driver:tddy-session-driver
 build //packages/tddy-session-driver:bin-tddy-session-driver
 test  //packages/tddy-session-driver:tddy-session-driver-unit
+test  //packages/tddy-session-driver:test-coder_live_production
 test  //packages/tddy-session-driver:test-fs_port
-excluded packages/tddy-session-driver/tests/coder_live_production.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-driver.md
-excluded packages/tddy-session-driver/tests/session_driver_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-driver.md
-excluded packages/tddy-session-driver/tests/session_driver_hooks_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-driver.md
-excluded packages/tddy-session-driver/tests/session_driver_one_call_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-driver.md
+test  //packages/tddy-session-driver:test-session_driver_acceptance
+test  //packages/tddy-session-driver:test-session_driver_hooks_acceptance
+test  //packages/tddy-session-driver:test-session_driver_one_call_acceptance

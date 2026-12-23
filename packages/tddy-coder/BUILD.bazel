@@ -1,0 +1,38 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-coder",
+    deps = [
+        "//packages/tddy-acp",
+        "//packages/tddy-actions",
+        "//packages/tddy-bsp",
+        "//packages/tddy-build",
+        "//packages/tddy-build-buildroot",
+        "//packages/tddy-build-docker",
+        "//packages/tddy-build-qemu",
+        "//packages/tddy-build-rust",
+        "//packages/tddy-build-typescript",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-core",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-github",
+        "//packages/tddy-pty",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-catalog",
+        "//packages/tddy-stdio",
+        "//packages/tddy-task",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-tui",
+        "//packages/tddy-workflow-recipes",
+    ],
+    dev_deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+    ],
+    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+)

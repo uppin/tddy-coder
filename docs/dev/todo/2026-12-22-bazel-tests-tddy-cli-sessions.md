@@ -5,26 +5,19 @@
 
 ## Why it was deferred
 
-`tddy-cli-sessions` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-cli-sessions`, CI).
+`tddy-cli-sessions` builds under Bazel and its other tests run there. I ran each planned exclusion (skill lesson 34): 4 of 9 pass as they are. cargo still runs every one of them (`./test -p tddy-cli-sessions`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-cli-sessions/tests/agent_end.rs` | writes and runs an executable |
-| `packages/tddy-cli-sessions/tests/agent_env_allow_list.rs` | writes and runs an executable |
-| `packages/tddy-cli-sessions/tests/capture_recorder.rs` | writes and runs an executable |
-| `packages/tddy-cli-sessions/tests/exit_hook.rs` | writes and runs an executable |
-| `packages/tddy-cli-sessions/tests/tmux_agent_end.rs` | spawns a child process |
-| `packages/tddy-cli-sessions/tests/tmux_clipboard.rs` | spawns a child process |
-| `packages/tddy-cli-sessions/tests/tmux_mouse.rs` | spawns a child process |
-| `packages/tddy-cli-sessions/tests/tmux_pane_start_and_kill.rs` | spawns a child process |
-| `packages/tddy-cli-sessions/tests/tmux_reattach.rs` | spawns a child process |
+| `packages/tddy-cli-sessions/tests/tmux_agent_end.rs` | starts `tmux` (`tmux runs: No such file or directory`), a host tool the sandbox's `PATH` does not have |
+| `packages/tddy-cli-sessions/tests/tmux_clipboard.rs` | starts `tmux` (`tmux runs: No such file or directory`), a host tool the sandbox's `PATH` does not have |
+| `packages/tddy-cli-sessions/tests/tmux_mouse.rs` | starts `tmux` (`tmux runs: No such file or directory`), a host tool the sandbox's `PATH` does not have |
+| `packages/tddy-cli-sessions/tests/tmux_pane_start_and_kill.rs` | starts `tmux` (`tmux runs: No such file or directory`), a host tool the sandbox's `PATH` does not have |
+| `packages/tddy-cli-sessions/tests/tmux_reattach.rs` | starts `tmux` (`tmux runs: No such file or directory`), a host tool the sandbox's `PATH` does not have |
 
 `bazel/acceptance/agent-launch.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **writes and runs an executable** — the darwin sandbox may not let a test run a file it wrote into `TEST_TMPDIR` (skill lesson 31): check the stub in as `data`, or `no-sandbox`
-- **spawns a child process** — give the test its child as a Bazel `data` dependency (or a hermetic tool) and resolve it from runfiles; many pass in the sandbox as they are (skill lesson 34) — try first; the mechanism is `#bazel-rust-2` 5/19 (process-tests, PR #1308)
+- **host `tmux`** — the host's `tmux` inside the test (`test_run_env` with its directory on `PATH`, as for the qemu tests of `#bazel-rust-2` 14/19: an operator call that makes the result depend on the installed tool) or a tmux a Bazel rule fetches and hands over as `data`. The same operator decision as `qemu-img`; sampled: not measured here.
