@@ -200,6 +200,7 @@ fn remote(cx: &Cx, args: &[String]) -> R<()> {
         }
         ["add", name, url] => remote_add(cx, name, url),
         ["remove", name] | ["rm", name] => remote_remove(cx, name),
+        ["rename", old, new] => remote_rename(cx, old, new),
         ["set-url", name, url] => remote_set_url(cx, name, url),
         ["get-url", name] => {
             let repo = Repo::discover(cx)?;
@@ -211,8 +212,15 @@ fn remote(cx: &Cx, args: &[String]) -> R<()> {
                 None => Err(Fail::fatal(format!("No such remote '{name}'"))),
             }
         }
-        [sub, ..] if *sub == "add" || *sub == "remove" || *sub == "rm" || *sub == "set-url" => {
-            Err(Fail::Usage(format!("usage: git remote {sub} <name> <url>")))
+        [sub, ..]
+            if *sub == "add"
+                || *sub == "remove"
+                || *sub == "rm"
+                || *sub == "rename"
+                || *sub == "set-url"
+                || *sub == "get-url" =>
+        {
+            Err(Fail::Usage(format!("usage: git remote {sub} <args>")))
         }
         _ if verbose => {
             let repo = Repo::discover(cx)?;
@@ -282,6 +290,63 @@ fn remote_remove(cx: &Cx, name: &str) -> R<()> {
         }
     }
     file.save()
+}
+
+fn remote_rename(cx: &Cx, old: &str, new: &str) -> R<()> {
+    check_remote_name(new)?;
+    let repo = Repo::discover(cx)?;
+    if repo.config.string(&format!("remote.{old}.url")).is_none() {
+        return Err(Fail::fatal(format!("No such remote '{old}'")));
+    }
+    if repo.config.string(&format!("remote.{new}.url")).is_some() {
+        return Err(Fail::fatal(format!("remote {new} already exists")));
+    }
+    let mut file = ConfigFile::load(&repo.common_dir.join("config"))?;
+    let moved: Vec<(String, Vec<Option<String>>)> = file
+        .entries()
+        .into_iter()
+        .filter(|(k, _)| k.section == "remote" && k.sub.as_deref() == Some(old))
+        .map(|(k, _)| {
+            let values = file.get_all(&k);
+            (k.name.clone(), values)
+        })
+        .collect();
+    for (name, _) in &moved {
+        if let Some(old_key) = Key::parse(&format!("remote.{old}.{name}")) {
+            file.unset(&old_key);
+        }
+    }
+    for (name, values) in &moved {
+        let Some(new_key) = Key::parse(&format!("remote.{new}.{name}")) else {
+            continue;
+        };
+        for value in values {
+            let value = value.clone().unwrap_or_default().replace(
+                &format!("refs/remotes/{old}/"),
+                &format!("refs/remotes/{new}/"),
+            );
+            file.add(&new_key, &value)?;
+        }
+    }
+    file.save()?;
+    for head_ref in refs::list(&repo, &format!("refs/remotes/{old}/"))? {
+        if let Some(rest) = head_ref.name.strip_prefix(&format!("refs/remotes/{old}/")) {
+            refs::write_direct(&repo, &format!("refs/remotes/{new}/{rest}"), &head_ref.oid)?;
+            refs::delete(&repo, &head_ref.name)?;
+        }
+    }
+    let mut branch_file = ConfigFile::load(&repo.common_dir.join("config"))?;
+    let updates: Vec<Key> = branch_file
+        .entries()
+        .into_iter()
+        .filter(|(k, v)| k.section == "branch" && k.name == "remote" && v.as_deref() == Some(old))
+        .map(|(k, _)| k)
+        .collect();
+    for key in &updates {
+        branch_file.set(key, new)?;
+    }
+    branch_file.save()?;
+    Ok(())
 }
 
 fn remote_set_url(cx: &Cx, name: &str, url: &str) -> R<()> {

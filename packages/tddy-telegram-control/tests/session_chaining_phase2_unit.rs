@@ -62,8 +62,6 @@ fn phase2_chain_base_merge_ready_is_false_until_green() {
 
 #[test]
 fn merge_chain_integration_base_returns_ok_for_placeholder_paths_in_green() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     let repo = scratch_repo_with_feature_x(tmp.path());
