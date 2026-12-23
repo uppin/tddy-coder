@@ -14,7 +14,6 @@ still runs every one of them (`./test -p tddy-git`, CI).
 |---|---|
 | `packages/tddy-git/tests/as_user_worktree.rs` | spawns a child process; runs git |
 | `packages/tddy-git/tests/bounded_remote_git.rs` | spawns a child process; runs git |
-| `packages/tddy-git/tests/branch_worktree_resolution.rs` | spawns a child process; runs git |
 
 `bazel/acceptance/restructure-git.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.

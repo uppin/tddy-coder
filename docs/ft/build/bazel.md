@@ -21,7 +21,11 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - A new worktree starts warm: the toolchain and crate downloads and the compiled actions of every
   other worktree are reused (shared caches under `~/.cache`, the action cache capped at 10 GB).
 - One switch decides which git a build or test runs: `TDDY_GIT_BIN`, unset meaning `git` on `PATH`; a bad value is an
-  error, never a fall back. It is how later nodes run tests against a stub git.
+  error, never a fall back.
+- Every test runs against `tddy-git-stub`, our own git CLI over a real `.git` layout, in cargo and in Bazel; no test
+  depends on the host's git. The stub covers local repositories and worktrees and refuses everything else loudly
+  (exit 2, naming the command). A test that needs more — remotes, diffs, merges — carries a `host_git_until` marker
+  naming the stub node that removes it, and a guard fails any test that spawns git without one.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

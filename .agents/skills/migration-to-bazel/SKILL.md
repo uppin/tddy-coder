@@ -487,3 +487,12 @@ Newest last. Each: what happened, the fix, the PR.
     Always count failures over `--runs_per_test=20`, with and without `--spawn_strategy=local`: only then is a flake a flake and not a
     sandbox cause. A crate with an `fs_port.rs` guard gets the negative control (lesson 13): plant `std::fs::read("x")` in
     `src/lib.rs`, expect `src/lib.rs:<line>` in the failure, restore. (#1310)
+48. **Running every test against a stub git: the inventory finds what the stub lacks, and what bypassed the seam.** (a) **Put the test helper in a leaf crate.** `tddy-testing-commons` depends on core, sandbox,
+    task, agent-backend; on Bazel those cannot take it as a dev-dependency (a cycle), so `git_stub::command()` lives in the dependency-free `tddy-workspace-bins` and testing-commons re-exports it. (b) **A grep for
+    `Command::new("git")` is not the inventory.** Four spawns in `tddy-code-restructuring` went through `spawns.command("git")` and ran the host git on a stub-made repo ("inflate: data stream error"); search every
+    spelling (`command("git")`, `"git"` passed to a wrapper) and read each failure's text. (c) **Run the crates, scoped, to find the marker set**: 25 crates, one at a time, with `--test-threads` low; a failure carrying
+    `tddy-git-stub: unsupported: git <cmd>` is a capability to mark (`host_git_until`, one per test, TODO naming the node), a failure on a local command is a stub bug. What the inventory turned up: `git --version` (suites probe it),
+    `GIT_INDEX_FILE` scratch indexes (five production crates), `-c core.hooksPath=/dev/null`, `--literal-pathspecs`, `GIT_EDITOR=true` exported everywhere. (d) **A production caller that swallows a git failure hides the gap**
+    (`check-ignore` returned an empty list): such tests fail with no refusal text, so read the call, not the message. (e) **`host_git_until` mutates a process-wide variable**: one marked test at a time (a mutex), and an
+    unmarked test running in parallel in the same process can see the host git while it lives; nextest and `./test` serialise. (f) **A crate that lends a guard across `.await` is fine for `#[tokio::test]`**, but not for a
+    spawned task: the guard is `!Send`. (g) **Mass edits: rustfmt misplaces a trailing `// TODO` after a long `let`**, putting it on its own line above keeps `rustfmt` stable.
