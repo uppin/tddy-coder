@@ -22,8 +22,7 @@
 //! goes away does not leave an agent running as somebody else's user. A caller that only
 //! half-closes stdin (`SHUT_WR`) gives the child EOF instead and keeps its run.
 
-use std::os::fd::OwnedFd;
-use std::os::unix::io::{AsRawFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -158,7 +157,11 @@ pub fn pump_with_stderr(
         pipe_receiver(stdout)?,
         pipe_receiver(stderr)?,
     );
-    let watch_fd = stream.as_raw_fd();
+    // The watcher polls a descriptor of its own, a duplicate of the stream's: the relay tasks
+    // close theirs whenever they end (or the runtime drops them), and a watcher polling a closed
+    // descriptor number would read `POLLNVAL` forever, or another socket's state once the number
+    // is reused.
+    let watch_fd = stream.as_fd().try_clone_to_owned()?;
     let (mut from_caller, mut to_caller) = stream.into_split();
 
     // Fired at most once, from whichever task first sees the peer fully gone: a failed write to
@@ -177,14 +180,13 @@ pub fn pump_with_stderr(
         drop(from_caller);
     });
     {
-        let (fired, callback, stdout_done) = (
-            Arc::clone(&fired),
-            Arc::clone(&callback),
-            Arc::clone(&stdout_done),
-        );
+        let (fired, callback) = (Arc::clone(&fired), Arc::clone(&callback));
+        // Raised when the task ends however it ends — finished, or dropped with its runtime, even
+        // before it was first polled; built here so the task owns it from the moment it exists.
+        let stdout_done = RaisedOnDrop(Arc::clone(&stdout_done));
         tokio::spawn(async move {
             let copied = tokio::io::copy(&mut stdout, &mut to_caller).await;
-            stdout_done.store(true, Ordering::SeqCst);
+            drop(stdout_done);
             match copied {
                 Ok(_) => {
                     let _ = to_caller.shutdown().await;
@@ -209,6 +211,16 @@ pub fn pump_with_stderr(
     Ok(())
 }
 
+/// Raises its flag when dropped, so a flag that says "this task is over" is raised on every way out
+/// of the task, including its cancellation.
+struct RaisedOnDrop(Arc<AtomicBool>);
+
+impl Drop for RaisedOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
 /// What to do when the caller is fully gone, at most once: `stop` in [`relay`], the test's flag
 /// under test.
 type GoneCallback = Arc<Mutex<Option<Box<dyn FnOnce() + Send + 'static>>>>;
@@ -231,7 +243,7 @@ fn fire_gone(fired: &Arc<AtomicBool>, callback: &GoneCallback) {
 /// child EOF, and the child is still owed its run. `poll` reports hangup level-triggered, so the
 /// first poll after a full disconnect fires even when the child's stdout already ended.
 fn watch_peer_for_hangup(
-    fd: RawFd,
+    fd: OwnedFd,
     fired: Arc<AtomicBool>,
     callback: GoneCallback,
     stdout_done: Arc<AtomicBool>,
@@ -247,14 +259,14 @@ fn watch_peer_for_hangup(
         #[cfg(not(target_os = "linux"))]
         let events = libc::POLLIN | libc::POLLHUP | libc::POLLERR;
         let mut watched = libc::pollfd {
-            fd,
+            fd: fd.as_raw_fd(),
             events: events as _,
             revents: 0,
         };
         loop {
             watched.revents = 0;
             // SAFETY: `watched` is a live single entry that `poll` only writes `revents` into,
-            // and `fd` stays open while the relay tasks hold the socket.
+            // and `fd` is this watcher's own descriptor, open until it returns.
             let ready = unsafe { libc::poll(&mut watched as *mut libc::pollfd, 1, 50) };
             if ready < 0 {
                 if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
@@ -262,10 +274,18 @@ fn watch_peer_for_hangup(
                 }
                 return;
             }
+            // Defence in depth: a descriptor `poll` calls invalid is not a hangup to report, and
+            // polling it again can never change that.
+            if ready > 0 && (watched.revents & libc::POLLNVAL) != 0 {
+                return;
+            }
             if ready > 0 && (watched.revents & (libc::POLLHUP | libc::POLLERR)) != 0 {
                 fire_gone(&fired, &callback);
                 return;
             }
+            // Checked after the poll, never before: a hangup that came first is reported even when
+            // the child's stdout has already ended. `stdout_done` is raised however the stdout task
+            // ends, its cancellation with the runtime included, so this loop cannot outlive it.
             if stdout_done.load(Ordering::SeqCst) || fired.load(Ordering::SeqCst) {
                 return;
             }
@@ -437,6 +457,62 @@ mod tests {
         assert_eq!(&echoed, b"hello agent\n");
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    /// A runtime that ends before the hangup watcher ever ran must not wait for it forever.
+    ///
+    /// Under load the watcher (a blocking task) can start only after the runtime has dropped the
+    /// relay tasks and with them the socket it was told to watch. Polling that closed descriptor
+    /// reports `POLLNVAL`, which is neither hangup nor error, so an unguarded watcher never
+    /// returned — and the runtime's drop waits for every blocking task.
+    #[test]
+    fn a_runtime_that_ends_before_the_hangup_watcher_starts_does_not_wait_for_it() {
+        // Given a runtime whose only blocking thread is taken, so the watcher queues behind it
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .max_blocking_threads(1)
+            .build()
+            .expect("runtime");
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let (taken_sender, taken) = std::sync::mpsc::channel::<()>();
+        runtime.spawn_blocking(move || {
+            taken_sender.send(()).expect("report the thread taken");
+            let _ = held.recv();
+        });
+        taken.recv().expect("the blocking thread is taken");
+
+        // And a relay pumping a `cat` for a caller that stays connected
+        let dir = a_socket_dir();
+        let (caller, mut child) = runtime.block_on(async {
+            let path = dir.path().join("relay.sock");
+            let listener = tokio::net::UnixListener::bind(&path).expect("bind");
+            let supervisor_side = connect_to_callers_socket(&path, this_uid())
+                .await
+                .expect("connect");
+            let (caller, _) = listener.accept().await.expect("accept");
+            let (child, stdio) = a_cat();
+            pump(1, supervisor_side, stdio, || {}).expect("pump");
+            (caller.into_std().expect("a std stream"), child)
+        });
+
+        // When the runtime ends and only then the blocking thread is freed
+        let (ended_sender, ended) = std::sync::mpsc::channel::<()>();
+        let ending = std::thread::spawn(move || {
+            drop(runtime);
+            let _ = ended_sender.send(());
+        });
+        release.send(()).expect("free the blocking thread");
+
+        // Then the runtime ended without the watcher holding it
+        let result = ended.recv_timeout(std::time::Duration::from_secs(10));
+        let _ = child.kill();
+        let _ = child.wait();
+        drop(caller);
+        assert!(
+            result.is_ok(),
+            "the runtime was still waiting for the hangup watcher after its relay was gone"
+        );
+        ending.join().expect("the ending thread");
     }
 
     #[tokio::test]
