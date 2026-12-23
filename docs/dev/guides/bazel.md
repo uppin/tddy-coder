@@ -261,6 +261,12 @@ A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the t
 names it. `test_run_env` is the tests' run-time environment, unlike `rustc_env`. A test that runs cargo over the real
 workspace, or reads sibling crates, takes their cargo files as `test_data` (next paragraph).
 
+A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy, which
+`tddy-index-daemon`'s plan-apply tests reach) sets `test_toolchain = True`: the toolchain's `cargo`, `rustc`, std and
+`rustfmt` join the test data, and the test calls `tddy_workspace_bins::toolchain::toolchain_on_path()` once before it
+starts the code, which makes their directories absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under
+`TEST_TMPDIR`. Never the host's cargo. Lesson 57.
+
 **Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
 `build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:
 `_ON_BAZEL` (crates with a `BUILD.bazel`, each contributing its own filegroup) and `_OFF_BAZEL` (a root glob over the crates

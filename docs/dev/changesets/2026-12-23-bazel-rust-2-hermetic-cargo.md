@@ -1,7 +1,7 @@
 # Changeset: Bazel for the Rust crates, streak 2 — a hermetic cargo for the cargo-gate tests
 
 **Date**: 2026-12-23
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — toolchain files as test data, one run-time helper, two files re-enabled
 **Snapshot mode:** full
@@ -9,7 +9,7 @@
 
 ## Prerequisites
 
-- [`2026-12-22-bazel-tests-tddy-index-daemon.md`](../todo/2026-12-22-bazel-tests-tddy-index-daemon.md) — ✅ RESOLVED HERE when both files run: the cause is proven (the apply's compile gate spawns `cargo check` by name and a Bazel test's `PATH` has no `cargo`).
+- [`2026-12-22-bazel-tests-tddy-index-daemon.md`](../todo/2026-12-22-bazel-tests-tddy-index-daemon.md) — ✅ RESOLVED HERE (both files run, the TODO is deleted): the cause is proven (the apply's compile gate spawns `cargo check` by name and a Bazel test's `PATH` has no `cargo`).
 - Overlap, stated: `#bazel-rust-2` 15/19 (#1324, `restructuring-tests`) plans the same toolchain `cargo` and `rustfmt` for `tddy-code-restructuring`'s 74 files. This node delivers the shared mechanism and **does not touch that crate's `BUILD.bazel`**; #1324 can use the macro option and the helper.
 
 ## Summary and background
@@ -41,20 +41,24 @@ Lesson 37 hands a test the toolchain's `cargo` as one file (`current_cargo_files
 | `n20 (#1336)` crate-sweep | the proven cause and the narrowed index-daemon TODO | takes the two files out of `excluded_tests` | re-diagnose it |
 | `n19 (#1317)` zed-cmake | `tddy-index-daemon` on Bazel | adds `test_toolchain` to its BUILD | touch the cmake toolchain |
 
+## Result
+
+`tddy_rust_crate(test_toolchain = True)` and `tddy_workspace_bins::toolchain::toolchain_on_path()`; the toolchain's `cargo`, `rustc` and `rustfmt` found by runfiles path against `TEST_SRCDIR`. `tddy-index-daemon`'s `code_index_service_acceptance` (44 tests) and `live_plans_acceptance` pass under Bazel's `PATH=/usr/bin:/bin`; the helper's four unit tests pass. `tddy-code-restructuring` is untouched (#1324's).
+
 ## Draft PR contract
 
 The first push: `bazel/acceptance/hermetic-cargo.txt` and this changeset. Red: the two index-daemon labels do not exist (`no such target`) while the files are `excluded`.
 
 ## Green wave
 
-**Wave:** 9 · **Greenable independently:** once n20 is on its branch · **Blocks:** none
+**Wave:** 9 · **Greenable independently:** once n20 is on its branch (done) · **Blocks:** none
 
 ## Scope
 
-- [ ] `test_toolchain` macro option; the helper with unit tests
-- [ ] index-daemon's two files re-enabled and passing under `PATH=/usr/bin:/bin`
-- [ ] `scripts/bazel-acceptance.sh bazel/acceptance/hermetic-cargo.txt`, then `--all`; the stress run
-- [ ] Lesson 57; TODO resolved; guide
+- [x] `test_toolchain` macro option; the helper with unit tests
+- [x] index-daemon's two files re-enabled and passing under `PATH=/usr/bin:/bin`
+- [x] `scripts/bazel-acceptance.sh bazel/acceptance/hermetic-cargo.txt`, then `--all`; the stress run
+- [x] Lesson 57; TODO resolved; guide
 
 ## Acceptance tests
 
