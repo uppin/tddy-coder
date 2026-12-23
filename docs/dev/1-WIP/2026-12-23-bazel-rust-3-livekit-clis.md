@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — 4 CLI crates (64 integration tests), bazel/rust.bzl multi-package TDDY_WORKSPACE_BIN_DIR staging rule, fixed temp-dir cleanup if hit under stress
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/livekit-clis` · **Title**: `build(bazel): build LiveKit client CLIs and multi-package test_bins staging (#bazel-rust-3 3/10)`
+**PR**: [#1341](https://github.com/uppin/tddy-coder/pull/1341) · **Branch**: `feature/bazel-rust-3/livekit-clis` · **Title**: `build(bazel): build LiveKit client CLIs and multi-package test_bins staging (#bazel-rust-3 3/10)`
 
 ## Initial Discovery
 
@@ -180,7 +180,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/livekit-clis.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
 
-**Red (pass 2):** _Populated in pass 2 after commit 2._
+**Red (pass 2, 2026-12-23):** `bazel/acceptance/livekit-clis.txt` (`5 build`, `66 test`, `0 excluded`): list syntax and `excluded` TODO validation pass (`problems=0` across 0 new crate TODO file(s)); every target crate (`packages/tddy-remote-git-repo-cli`, `packages/tddy-session-sync-cli`, `packages/tddy-tools-cli`, `packages/tddy-coder-cli`) has no `BUILD.bazel` yet (`no such package` under `scripts/bazel-acceptance.sh` on the macOS `/green` host, per operator decision A3).
 
 `bazel/acceptance/livekit-clis.txt`:
 
@@ -266,7 +266,7 @@ None planned up front (Lesson 34: `/green` screens every test first and excludes
 
 ### Links revised in pass 2
 
-_Populated in pass 2 (Step 6h)._
+- **No link changed** for `n3 (#1341)`: acceptance list and excluded-test screen confirm the exact crate and ancestor dependencies planned in Pass 1.
 
 ## Decisions & trade-offs
 
@@ -303,10 +303,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
