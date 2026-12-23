@@ -21,6 +21,8 @@ const GOLDEN: &str = "crates/origin/tests/golden.rs";
 const MOVED_GOLDEN: &str = "crates/destination/tests/golden.rs";
 
 fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
+    // Bazel: the toolchain's cargo and rustfmt on PATH for the apply's compile gate; a no-op under cargo.
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,

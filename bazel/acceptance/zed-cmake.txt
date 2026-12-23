@@ -29,8 +29,6 @@ test  //packages/tddy-index-daemon:test-spawn_record_acceptance
 test  //packages/tddy-index-daemon:test-tree_changes_acceptance
 test  //packages/tddy-index-daemon:test-wait_heartbeat_acceptance
 test  //packages/tddy-index-daemon:test-warm_index_production
-excluded packages/tddy-index-daemon/tests/code_index_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
-excluded packages/tddy-index-daemon/tests/live_plans_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-index-daemon.md
 build //packages/tddy-lsp-executor:tddy-lsp-executor
 build //packages/tddy-lsp-executor:bin-fake_lsp
 test  //packages/tddy-lsp-executor:tddy-lsp-executor-unit

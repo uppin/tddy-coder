@@ -35,6 +35,8 @@ type ServedCoordinate = CodeIndexServiceServer<CodeIndexServiceImpl>;
 
 /// A host whose warm servers are the deterministic fake, launched with this crate's own handshake.
 fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
+    // Bazel: the toolchain's cargo and rustfmt on PATH for the apply's compile gate; a no-op under cargo.
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
@@ -57,6 +59,8 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
 /// at once and never claims to load anything — which is what the other forty-odd tests here want,
 /// and the one thing a test about *waiting for a graph* cannot use.
 fn a_host_over_fake_language_servers_that_load_a_graph() -> tddy_rpc::ServiceEntry {
+    // Bazel: the toolchain's cargo and rustfmt on PATH for the apply's compile gate; a no-op under cargo.
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_fake_lsp"
     )))
@@ -276,11 +280,17 @@ async fn warming_a_root_forwards_the_servers_phases_and_reports_ready_only_once_
 
     // Then the server's own phases reached the caller, named from the moment they began (a begin
     // carries no percentage yet, so 0) and with the percentage each report carried
-    let narrated: Vec<(String, u32)> = progress
+    //
+    // A repeat of the phase just reported is not a different report: the server sends its last
+    // `report`, its `end` and its quiescence within microseconds, so whether the follower wakes
+    // between them (one more message at 75, before or after the phase ends) or after all three (the
+    // ready message alone carries it) is a race the caller must not depend on.
+    let mut narrated: Vec<(String, u32)> = progress
         .iter()
         .filter(|message| !message.phase.is_empty())
         .map(|message| (message.phase.clone(), message.percentage))
         .collect();
+    narrated.dedup();
     assert_eq!(
         narrated,
         vec![
@@ -1406,6 +1416,8 @@ async fn a_dirty_plan_reaches_disk_within_the_flush_interval() {
 
 /// A host whose fake language servers report their locations inside the workspace they serve.
 fn a_host_over_fake_language_servers_answering_in_their_workspace() -> tddy_rpc::ServiceEntry {
+    // Bazel: the toolchain's cargo and rustfmt on PATH for the apply's compile gate; a no-op under cargo.
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_fake_lsp"
     )))

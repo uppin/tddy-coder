@@ -21,6 +21,16 @@ def _without(files, removed):
 
 _GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
 
+# What a `cargo check` and the `rustfmt` after it need, all from the one toolchain repository: `bin/{cargo,rustc,rustfmt}` and
+# the libraries `rustc` finds relative to itself.
+_TOOLCHAIN = [
+    "@rules_rust//rust/toolchain:current_cargo_files",
+    "@rules_rust//rust/toolchain:current_rustc_files",
+    "@rules_rust//rust/toolchain:current_rustc_lib_files",
+    "@rules_rust//rust/toolchain:current_rust_stdlib_files",
+    "@rules_rust//rust/toolchain:current_rustfmt_files",
+]
+
 def tddy_rust_crate(
         name,
         deps = [],
@@ -36,6 +46,7 @@ def tddy_rust_crate(
         test_compile_data = [],
         test_run_env = {},
         test_bins = {},
+        test_toolchain = False,
         git_stub = True,
         build_script = False,
         build_deps = [],
@@ -77,6 +88,11 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        test_toolchain: True for tests whose code spawns `cargo` or `rustfmt` by name (the restructure engine's
+            compile gate and tidy): the Rust toolchain's own `cargo`, `rustc`, std and `rustfmt` join the test data and
+            `TDDY_TOOLCHAIN_CARGO`, `_RUSTC` and `_RUSTFMT` name them by runfiles path. The test calls
+            `tddy_workspace_bins::toolchain::toolchain_on_path()` once, which makes that directory absolute and puts it
+            first on `PATH` (a no-op under cargo). Never the host's or nix's tools (`#bazel-rust-2` 21/21).
         git_stub: whether the tests run against the stub git (`#bazel-rust-2` 8/19): `tddy-git-stub` joins
             every test target's `data` and `TDDY_GIT_BIN` names it. `False` only on the stub's own
             targets, which cannot depend on themselves.
@@ -162,6 +178,13 @@ def tddy_rust_crate(
         fail("test_bins: the binaries a test finds with workspace_bin must share one package, got %s" % sorted(bin_dirs))
     for bin_dir in bin_dirs:
         run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
+
+    if test_toolchain:
+        test_data = test_data + _TOOLCHAIN
+        run_env["TDDY_TOOLCHAIN_CARGO"] = "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"
+        run_env["TDDY_TOOLCHAIN_RUSTC"] = "$(rlocationpath @rules_rust//rust/toolchain:current_rustc_files)"
+        # `rustfmt` has no one-file target: every file of it, from which the helper picks `rustfmt`.
+        run_env["TDDY_TOOLCHAIN_RUSTFMT"] = "$(rlocationpaths @rules_rust//rust/toolchain:current_rustfmt_files)"
 
     # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
     serial_args = []

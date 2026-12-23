@@ -19,6 +19,7 @@
 //! ```
 
 pub mod git_stub;
+pub mod toolchain;
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
