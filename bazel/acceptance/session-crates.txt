@@ -31,7 +31,6 @@ test  //packages/tddy-session-files:test-pr_stack_context_docs_acceptance
 test  //packages/tddy-session-files:test-staged_attachment_path_validation
 test  //packages/tddy-session-files:test-work_queue_file_scope_validation
 excluded packages/tddy-session-files/tests/context_file_frames_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-files.md
-test  //packages/tddy-integration-tests:test-chain_pr_base_acceptance
 test  //packages/tddy-integration-tests:test-codex_oauth_web_relay_acceptance
 test  //packages/tddy-integration-tests:test-evaluate_unit
 test  //packages/tddy-integration-tests:test-fixtures
@@ -42,7 +41,6 @@ test  //packages/tddy-integration-tests:test-question_option_serde
 test  //packages/tddy-integration-tests:test-red_markers_production_only
 test  //packages/tddy-integration-tests:test-refactor_unit
 test  //packages/tddy-integration-tests:test-sandbox_egress_relay_tls
-test  //packages/tddy-integration-tests:test-session_chain_acceptance
 test  //packages/tddy-integration-tests:test-stack_child_linking_acceptance
 test  //packages/tddy-integration-tests:test-stream_parsing
 test  //packages/tddy-integration-tests:test-task_remote_ctx_acceptance
@@ -50,7 +48,6 @@ test  //packages/tddy-integration-tests:test-toolcall_relay_presenter_stuck
 test  //packages/tddy-integration-tests:test-validate_refactor_unit
 test  //packages/tddy-integration-tests:test-workflow_goal_conditions_acceptance
 test  //packages/tddy-integration-tests:test-workflow_runner_debug_log
-test  //packages/tddy-integration-tests:test-worktree_acceptance
 excluded packages/tddy-integration-tests/tests/acceptance_async_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/acceptance_tdd_graph_engine.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/acceptance_tests_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
@@ -90,6 +87,9 @@ excluded packages/tddy-integration-tests/tests/validate_refactor_integration.rs 
 excluded packages/tddy-integration-tests/tests/web_session_creation_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/workflow_artifacts_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/workflow_graph.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/chain_pr_base_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/session_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 build //packages/tddy-bsp:tddy-bsp
 test  //packages/tddy-bsp:tddy-bsp-unit
 test  //packages/tddy-bsp:test-bsp_service_acceptance

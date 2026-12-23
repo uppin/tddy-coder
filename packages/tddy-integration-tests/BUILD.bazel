@@ -22,7 +22,8 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-workspace-bins",
     ],
-    # `tests/common/mod.rs` and these tests use `tddy_coder`, which is not on Bazel yet: cargo still runs them.
+    # `tests/common/mod.rs` and these tests use `tddy_coder`, which is not on Bazel yet: cargo still runs them. `chain_pr_base_acceptance`,
+    # `session_chain_acceptance` and `worktree_acceptance` call the host's `git` directly (`Command::new("git")` in a helper, not the stub): host git is never a Bazel test's dependency.
     excluded_tests = [
         "tests/acceptance_async_backend.rs",
         "tests/acceptance_tdd_graph_engine.rs",
@@ -31,6 +32,7 @@ tddy_rust_crate(
         "tests/acp_host_bridge_acceptance.rs",
         "tests/backend_abstraction.rs",
         "tests/backend_args.rs",
+        "tests/chain_pr_base_acceptance.rs",
         "tests/changeset_failed_on_task_error.rs",
         "tests/changeset_integration.rs",
         "tests/changeset_transitional_persistence.rs",
@@ -52,6 +54,7 @@ tddy_rust_crate(
         "tests/planning_integration.rs",
         "tests/red_integration.rs",
         "tests/refactor_integration.rs",
+        "tests/session_chain_acceptance.rs",
         "tests/session_dir_integration.rs",
         "tests/session_lifecycle_integration.rs",
         "tests/session_uuid_v7_contract.rs",
@@ -63,6 +66,7 @@ tddy_rust_crate(
         "tests/web_session_creation_contract.rs",
         "tests/workflow_artifacts_acceptance.rs",
         "tests/workflow_graph.rs",
+        "tests/worktree_acceptance.rs",
     ],
     # `workflow_goal_conditions_acceptance` reads these crates' sources with a relative `include_str!`.
     test_compile_data = [
