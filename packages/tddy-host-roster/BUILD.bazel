@@ -14,6 +14,4 @@ tddy_rust_crate(
         "//packages/tddy-task",
         "//packages/tddy-worktree-service",
     ],
-    # The `send` answer is not one JSON line (`expected `,` or `}``, column 111); 7 of its 8 tests pass, and it fails through `bazel run` too, so not the test sandbox. Cause not found.
-    excluded_tests = ["tests/host_launch_tools_shim_acceptance.rs"],
 )

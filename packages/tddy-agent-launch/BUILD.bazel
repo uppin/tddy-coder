@@ -69,7 +69,5 @@ tddy_rust_crate(
         "tests/target_connection_key_acceptance.rs",
         # Reads `tddy-daemon-livekit`'s sources, and that crate is not on Bazel yet.
         "tests/session_git_identity.rs",
-        # The `send` answer is not one JSON line (`expected `,` or `}``); fails through `bazel run` too, cause not found.
-        "tests/host_launch_delivery_acceptance.rs",
     ],
 )
