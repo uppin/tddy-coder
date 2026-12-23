@@ -498,21 +498,28 @@ fn push_one(
     }
     if set_upstream {
         if let Some(remote) = tracking_remote {
-            let short = short_branch(src);
-            if !short.contains('/') || src.starts_with("refs/heads/") {
-                let branch = short_branch(src);
-                if is_valid_branch_name(&branch) {
-                    let mut file = ConfigFile::load(&local.common_dir.join("config"))?;
-                    file.set(
-                        &Key::parse(&format!("branch.{branch}.remote")).unwrap(),
-                        remote,
-                    )?;
-                    file.set(
-                        &Key::parse(&format!("branch.{branch}.merge")).unwrap(),
-                        &format!("refs/heads/{dst_branch}"),
-                    )?;
-                    file.save()?;
+            let branch = if src == "HEAD" {
+                match head::read(local)? {
+                    head::Head::Branch { name, .. } => name
+                        .strip_prefix("refs/heads/")
+                        .unwrap_or(&name)
+                        .to_string(),
+                    head::Head::Detached(_) => String::new(),
                 }
+            } else {
+                short_branch(src)
+            };
+            if !branch.is_empty() && is_valid_branch_name(&branch) {
+                let mut file = ConfigFile::load(&local.common_dir.join("config"))?;
+                file.set(
+                    &Key::parse(&format!("branch.{branch}.remote")).unwrap(),
+                    remote,
+                )?;
+                file.set(
+                    &Key::parse(&format!("branch.{branch}.merge")).unwrap(),
+                    &format!("refs/heads/{dst_branch}"),
+                )?;
+                file.save()?;
             }
         }
     }
@@ -584,9 +591,10 @@ fn fetch_remote(
     let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
     let remote_path = url_to_path(&url, &base);
     let remote_repo = open_remote(cx, &remote_path)?;
-    let upload_pack = upload_pack_flag
-        .map(str::to_string)
-        .or_else(|| repo.config.string(&format!("remote.{remote_name}.uploadpack")));
+    let upload_pack = upload_pack_flag.map(str::to_string).or_else(|| {
+        repo.config
+            .string(&format!("remote.{remote_name}.uploadpack"))
+    });
     if let Some(prog) = upload_pack {
         run_upload_pack(cx, &prog, &remote_path)?;
     }
@@ -651,9 +659,9 @@ fn run_upload_pack(cx: &Cx, prog: &str, remote_path: &Path) -> R<()> {
     for (k, v) in &cx.ctx.env {
         child.env(k, v);
     }
-    let output = child.output().map_err(|e| {
-        Fail::fatal(format!("cannot run upload-pack '{prog}': {e}"))
-    })?;
+    let output = child
+        .output()
+        .map_err(|e| Fail::fatal(format!("cannot run upload-pack '{prog}': {e}")))?;
     if !output.status.success() {
         return Err(Fail::fatal(
             "Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",

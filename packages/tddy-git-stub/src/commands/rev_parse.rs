@@ -8,7 +8,7 @@ use crate::fail::{Fail, R};
 use crate::head::{self, Head};
 use crate::paths::{relative_to, slash};
 use crate::repo::Repo;
-use crate::revparse::{dwim_ref, resolve, shorten_ref};
+use crate::revparse::{dwim_ref, resolve, shorten_ref, split_upstream, upstream_tracking};
 
 struct Options {
     absolute: bool,
@@ -206,6 +206,13 @@ fn print_ref_name(cx: &Cx, repo: &Repo, rev: &str, opts: &Options) -> R<()> {
             Head::Branch { name, .. } => Some(name),
             Head::Detached(_) => None,
         }
+    } else if let Some(branch) = split_upstream(rev) {
+        let branch = if branch.is_empty() {
+            None
+        } else {
+            Some(branch)
+        };
+        upstream_tracking(repo, branch)?.map(|(full, _)| full)
     } else {
         dwim_ref(repo, rev)?.map(|(name, _)| name)
     };
