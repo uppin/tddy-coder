@@ -10,11 +10,7 @@ unit tests and integration tests that run on ports / in-memory adapters, and lef
 external binaries, git, containers, a sandbox or a nix shell (planning interview, 2026-12-22). cargo
 still runs every one of them (`./test -p tddy-git`, CI).
 
-| Test | Why it is left out |
-|---|---|
-| `packages/tddy-git/tests/bounded_remote_git.rs` | needs `remote.origin.uploadpack` scripts that block and report (a hanging fetch, process-group and ssh-batch checks); the stub never spawns a process, so these three tests still run on host git behind `host_git_until("git-stub-remotes")` |
-
-`as_user_worktree.rs` moved to the stub in #1321 (this node) and its row is closed.
+✅ RESOLVED HERE in #1321. `as_user_worktree.rs` moved to the stub first; then the stub learned to honour `remote.<name>.uploadpack` (spawn and wait: a blocking script blocks the fetch for the bound to kill, a non-zero exit fails the fetch as git does, exit 0 falls through to the local transfer), so `bounded_remote_git.rs` moved too. No row left.
 
 `bazel/acceptance/restructure-git.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.

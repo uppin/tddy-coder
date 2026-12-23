@@ -28,3 +28,7 @@ $ git fetch -q origin
 $ git rev-parse origin/main
 0ee2dc9b83c480f8ad1baaba69d18355462836a9
 [exit 0]
+$ git config remote.origin.uploadpack ../up-fail.sh
+[exit 0]
+$ git fetch origin master
+[exit 128]

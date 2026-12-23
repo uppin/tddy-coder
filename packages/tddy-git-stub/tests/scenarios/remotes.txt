@@ -12,3 +12,8 @@ clone -q ../origin.git ../copy
 -C ../copy log --format=%s
 fetch -q origin
 rev-parse origin/main
+> ../up-fail.sh #!/bin/sh
+>> ../up-fail.sh exit 1
+! chmod ../up-fail.sh
+config remote.origin.uploadpack ../up-fail.sh
+fetch origin master

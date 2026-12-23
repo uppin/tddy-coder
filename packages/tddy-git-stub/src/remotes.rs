@@ -521,6 +521,7 @@ fn push_one(
 
 fn fetch(cx: &Cx, args: &[String]) -> R<()> {
     let (mut quiet, mut all, mut force, mut prune) = (false, false, false, false);
+    let mut upload_pack: Option<String> = None;
     let mut positional: Vec<&str> = Vec::new();
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
@@ -529,6 +530,9 @@ fn fetch(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Long("all", None) => all = true,
             Tok::Short('f') | Tok::Long("force", None) => force = true,
             Tok::Short('p') | Tok::Long("prune", None) => prune = true,
+            Tok::Long("upload-pack", v) => {
+                upload_pack = Some(a.long_value("upload-pack", v)?.to_string())
+            }
             Tok::Pos(p) => positional.push(p),
             Tok::DashDash => positional.extend(a.rest()),
             other => return Err(unsupported("fetch", other)),
@@ -541,7 +545,7 @@ fn fetch(cx: &Cx, args: &[String]) -> R<()> {
             return Err(Fail::Usage("fetch --all takes no remote".into()));
         }
         for name in remote_names(&repo)? {
-            fetch_remote(cx, &repo, &name, &[])?;
+            fetch_remote(cx, &repo, &name, &[], upload_pack.as_deref())?;
         }
         return Ok(());
     }
@@ -556,10 +560,16 @@ fn fetch(cx: &Cx, args: &[String]) -> R<()> {
         }
         [name, specs @ ..] => (name.to_string(), specs.to_vec()),
     };
-    fetch_remote(cx, &repo, &remote_name, &specs)
+    fetch_remote(cx, &repo, &remote_name, &specs, upload_pack.as_deref())
 }
 
-fn fetch_remote(cx: &Cx, repo: &Repo, remote_name: &str, specs: &[&str]) -> R<()> {
+fn fetch_remote(
+    cx: &Cx,
+    repo: &Repo,
+    remote_name: &str,
+    specs: &[&str],
+    upload_pack_flag: Option<&str>,
+) -> R<()> {
     let url = repo
         .config
         .string(&format!("remote.{remote_name}.url"))
@@ -574,6 +584,12 @@ fn fetch_remote(cx: &Cx, repo: &Repo, remote_name: &str, specs: &[&str]) -> R<()
     let base = repo.work_tree.clone().unwrap_or_else(|| cx.cwd.clone());
     let remote_path = url_to_path(&url, &base);
     let remote_repo = open_remote(cx, &remote_path)?;
+    let upload_pack = upload_pack_flag
+        .map(str::to_string)
+        .or_else(|| repo.config.string(&format!("remote.{remote_name}.uploadpack")));
+    if let Some(prog) = upload_pack {
+        run_upload_pack(cx, &prog, &remote_path)?;
+    }
     copy_objects(&remote_repo, repo)?;
     if specs.is_empty() {
         for head_ref in refs::list(&remote_repo, "refs/heads/")? {
@@ -600,6 +616,62 @@ fn fetch_remote(cx: &Cx, repo: &Repo, remote_name: &str, specs: &[&str]) -> R<()
         }
     }
     Ok(())
+}
+
+/// Run a configured upload-pack program and wait for it, the way `git fetch` serves a local
+/// remote through `remote.<name>.uploadpack` (or `--upload-pack`). A program that blocks
+/// blocks the fetch, so the remote-git bound kills it; a non-zero exit fails the fetch the
+/// way git does; exit 0 falls through to the local transfer below.
+fn run_upload_pack(cx: &Cx, prog: &str, remote_path: &Path) -> R<()> {
+    use std::process::{Command, Stdio};
+    // A bare command name resolves on PATH; anything else is a path, relative to the
+    // invocation directory, falling back to the shell when it is not directly executable.
+    let mut child = if !prog.contains('/') {
+        let mut cmd = Command::new(prog);
+        cmd.arg(remote_path);
+        cmd
+    } else {
+        let prog_path = url_to_path(prog, &cx.cwd);
+        if prog_path.is_file() && is_executable(&prog_path) {
+            let mut cmd = Command::new(&prog_path);
+            cmd.arg(remote_path);
+            cmd
+        } else {
+            let mut cmd = Command::new("/bin/sh");
+            cmd.arg("-c")
+                .arg(format!("{prog} {}", remote_path.display()));
+            cmd
+        }
+    };
+    child
+        .current_dir(&cx.cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in &cx.ctx.env {
+        child.env(k, v);
+    }
+    let output = child.output().map_err(|e| {
+        Fail::fatal(format!("cannot run upload-pack '{prog}': {e}"))
+    })?;
+    if !output.status.success() {
+        return Err(Fail::fatal(
+            "Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata()
+        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable(path: &Path) -> bool {
+    path.is_file()
 }
 
 fn ls_remote(cx: &Cx, args: &[String]) -> R<()> {
