@@ -26,6 +26,8 @@ const PASSPHRASE: &str = "correct horse battery staple";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_host_key_confirmation_request_is_refused_and_the_clone_fails_in_seconds() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server whose host key the client has never seen, and is told to ask about
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)
@@ -50,6 +52,8 @@ async fn a_host_key_confirmation_request_is_refused_and_the_clone_fails_in_secon
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreachable_host_fails_within_the_connect_timeout() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server that accepts connections and never speaks SSH, and a 2 s connect timeout
     let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("a silent listener");
     let port = silent.local_addr().expect("its address").port();
@@ -77,6 +81,8 @@ async fn an_unreachable_host_fails_within_the_connect_timeout() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_with_no_passphrase_that_the_server_rejects_fails_with_permission_denied() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a client key the server does not authorize, and no passphrase to ask for
     let sshd = an_sshd().rejecting_the_clients_unprotected_key().started();
     let rig = a_clone_rig(sshd, PASSPHRASE).await;
@@ -131,6 +137,8 @@ fn the_agent_lookup_names_the_os_user_when_it_finds_no_agent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server that only admits a passphrase-protected key, an empty agent, and an operator
     // who knows the passphrase
     let sshd = an_sshd()
@@ -155,6 +163,8 @@ async fn a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_clo
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_already_in_the_agent_is_cloned_without_asking() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a first start that left the key in the agent
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)
@@ -172,6 +182,8 @@ async fn a_key_already_in_the_agent_is_cloned_without_asking() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_wrong_passphrase_is_asked_again_and_the_third_fails_the_start_naming_the_key() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an operator who always types the wrong passphrase
     const WRONG: &str = "definitely not the passphrase";
     let sshd = an_sshd()
@@ -202,6 +214,8 @@ async fn a_wrong_passphrase_is_asked_again_and_the_third_fails_the_start_naming_
 
 #[tokio::test(flavor = "multi_thread")]
 async fn no_reachable_agent_fails_the_clone_without_asking() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a user whose agent socket answers nobody
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)

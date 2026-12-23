@@ -409,6 +409,8 @@ async fn terminal_stream_output_until(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_session_starts_claude_in_fullscreen_by_default() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -437,6 +439,8 @@ async fn a_host_session_starts_claude_in_fullscreen_by_default() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_session_starts_claude_inline_when_an_override_of_claude_yaml_drops_no_flicker() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let _repo = a_registered_project(sessions_tmp.path());
@@ -531,6 +535,8 @@ async fn resuming_a_host_session_relaunches_claude_inline_when_an_override_of_cl
 #[tokio::test]
 #[serial_test::serial]
 async fn a_sandboxed_session_starts_claude_in_fullscreen_by_default() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let repo = a_registered_project(sessions_tmp.path());
@@ -563,6 +569,8 @@ async fn a_sandboxed_session_starts_claude_in_fullscreen_by_default() {
 #[serial_test::serial]
 async fn a_sandboxed_session_starts_claude_inline_when_an_override_of_claude_yaml_drops_no_flicker()
 {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let repo = a_registered_project(sessions_tmp.path());
@@ -597,6 +605,8 @@ async fn a_sandboxed_session_starts_claude_inline_when_an_override_of_claude_yam
 #[tokio::test]
 #[serial_test::serial]
 async fn resuming_a_sandboxed_session_relaunches_claude_in_fullscreen_by_default() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
     let repo = a_registered_project(sessions_tmp.path());
@@ -687,6 +697,8 @@ async fn a_host_start_launch_line(renderer: Renderer) -> String {
 #[serial_test::serial]
 async fn a_claude_cli_start_has_claude_code_no_flicker_from_claude_yaml_and_an_override_without_it_does_not(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — one daemon with claude.yaml as built in, one whose override drops the variable
 
     // When
@@ -732,6 +744,8 @@ mod jailed {
     #[serial_test::serial]
     async fn a_jailed_claude_cli_start_has_claude_code_no_flicker_from_claude_yaml_and_an_override_without_it_does_not(
     ) {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — one daemon with claude.yaml as built in, one whose override drops the variable
 
         // When

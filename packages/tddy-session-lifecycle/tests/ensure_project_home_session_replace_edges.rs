@@ -105,6 +105,8 @@ impl World {
 
 #[tokio::test]
 async fn a_replace_refused_for_an_unknown_recipe_leaves_the_running_main_running_and_recorded() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -126,6 +128,8 @@ async fn a_replace_refused_for_an_unknown_recipe_leaves_the_running_main_running
 #[tokio::test]
 async fn a_replace_refused_for_a_caller_chosen_session_id_leaves_the_running_main_running_and_recorded(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -152,6 +156,8 @@ async fn a_replace_refused_for_a_caller_chosen_session_id_leaves_the_running_mai
 #[tokio::test]
 async fn a_replace_refused_for_a_provider_account_with_no_vault_leaves_the_running_main_running_and_recorded(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main, on a daemon with no credential vault configured
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -172,6 +178,8 @@ async fn a_replace_refused_for_a_provider_account_with_no_vault_leaves_the_runni
 
 #[tokio::test]
 async fn replacing_a_recorded_main_this_daemon_no_longer_serves_starts_and_records_the_new_one() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a recorded main whose agent has stopped
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -193,6 +201,8 @@ async fn replacing_a_recorded_main_this_daemon_no_longer_serves_starts_and_recor
 
 #[tokio::test]
 async fn a_replace_succeeds_even_when_the_outgoing_mains_own_worktree_holds_a_commit() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main whose own home worktree has a commit of its own, and a main branch
     // that moved on since — nothing shared stands between them any more
     let world = a_daemon_with_a_project();
@@ -225,6 +235,8 @@ async fn a_replace_succeeds_even_when_the_outgoing_mains_own_worktree_holds_a_co
 
 #[tokio::test]
 async fn ensuring_a_stopped_main_with_no_recorded_worktree_is_refused_and_does_not_resume() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stopped main whose metadata records no worktree
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -253,6 +265,8 @@ async fn ensuring_a_stopped_main_with_no_recorded_worktree_is_refused_and_does_n
 
 #[tokio::test]
 async fn setting_up_main_on_a_daemon_this_one_does_not_know_is_refused_and_starts_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -270,6 +284,8 @@ async fn setting_up_main_on_a_daemon_this_one_does_not_know_is_refused_and_start
 
 #[tokio::test]
 async fn a_main_whose_id_cannot_be_recorded_is_stopped_and_the_set_up_fails() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose record cannot be rewritten
     let world = a_daemon_with_a_project();
     let _read_only = world.with_a_read_only_projects_dir();

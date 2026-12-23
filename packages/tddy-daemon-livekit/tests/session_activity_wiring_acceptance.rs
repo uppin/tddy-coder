@@ -101,6 +101,8 @@ fn reads_a_detached_head() {
 
 #[test]
 fn reads_a_head_only_packed_refs_still_knows() {
+    // TODO(#bazel-rust-2 git-stub-local): `pack-refs` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
     // Given a checkout whose branch ref has been packed away, which `git gc` does routinely
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());
@@ -147,6 +149,8 @@ fn reads_the_head_of_a_linked_git_worktree() {
 
 #[test]
 fn reads_the_head_of_a_linked_worktree_whose_ref_is_packed_in_the_common_dir() {
+    // TODO(#bazel-rust-2 git-stub-local): `pack-refs` moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
     // Given a linked worktree whose refs live packed in the MAIN repository's packed-refs
     let project = tempfile::tempdir().expect("tempdir");
     a_session_worktree(project.path());

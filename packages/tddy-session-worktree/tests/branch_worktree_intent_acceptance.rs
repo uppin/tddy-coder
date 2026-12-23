@@ -104,6 +104,8 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
 /// `new_branch_name` / base ref (not silently ignore workflow intent).
 #[test]
 fn create_new_branch_intent_uses_base_ref_and_new_branch_name() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("new-branch-intent");
     let repo = base.join("repo");

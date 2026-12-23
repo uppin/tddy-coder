@@ -140,6 +140,8 @@ fn the_proxy_env(report: &AStubReport) -> [String; 4] {
 #[tokio::test]
 async fn a_sandboxed_claude_cli_start_runs_a_stub_claude_whose_argv_home_path_proxy_env_mcp_config_and_credentials_match_the_spec(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
 
@@ -205,6 +207,8 @@ async fn a_sandboxed_claude_cli_start_runs_a_stub_claude_whose_argv_home_path_pr
 #[tokio::test]
 async fn the_agent_process_sees_no_tddy_variable_and_its_tddy_tools_server_carries_the_ones_it_needs(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
 
@@ -249,6 +253,8 @@ async fn the_agent_process_sees_no_tddy_variable_and_its_tddy_tools_server_carri
 
 #[tokio::test]
 async fn a_relaunch_uses_the_same_launcher_and_renders_the_same_spec() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a sandboxed session, as the launcher started it
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
     let (session_id, _started) = daemon.start(false).await;
@@ -278,6 +284,8 @@ fn the_value_of<'a>(argv: &'a [String], flag: &str) -> Option<&'a str> {
 
 #[tokio::test]
 async fn a_jailed_claude_started_at_high_effort_runs_at_it_and_a_resume_relaunches_at_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a sandboxed claude started at high effort (`#orchestrators` 3/11)
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
     let (session_id, _started_jail) = daemon.start_at_effort("high").await;
@@ -311,6 +319,8 @@ fn the_appended_prompt_file(argv: &[String]) -> Option<&str> {
 
 #[tokio::test]
 async fn a_managed_claude_in_a_jail_is_driven_by_its_workflow_and_stays_driven_on_a_resume() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a sandboxed claude started over a managed codebase on the tdd recipe
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
     let (session_id, _started_jail) = daemon.start_managed("tdd").await;
@@ -349,6 +359,8 @@ async fn a_managed_claude_in_a_jail_is_driven_by_its_workflow_and_stays_driven_o
 #[tokio::test]
 async fn claude_in_a_jail_reaches_a_declared_host_through_the_shim_and_is_refused_an_undeclared_one(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — claude declares only the first of two local stand-in hosts
     let declared = a_stub_http_endpoint_answering_ok().await;
     let undeclared = a_stub_http_endpoint_answering_ok().await;
@@ -378,6 +390,8 @@ async fn claude_in_a_jail_reaches_a_declared_host_through_the_shim_and_is_refuse
 
 #[tokio::test]
 async fn a_routed_session_reaches_its_base_url_host_and_carries_no_oauth_token_secret() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a gateway the route is rooted at, a host nobody declares, and an OAuth token the spec
     // delivers to unrouted sessions only
     let gateway = a_stub_http_endpoint_answering_ok().await;
@@ -417,6 +431,8 @@ async fn a_routed_session_reaches_its_base_url_host_and_carries_no_oauth_token_s
 
 #[tokio::test]
 async fn an_existing_sandbox_claude_home_is_migrated_to_homes_claude_once_with_its_credentials() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the home a recipe left at <tddyhome>/sandbox-claude-home, holding credentials
     let daemon = a_jailed_claude_daemon(ADaemonSpec::default());
     let legacy = daemon.tddy_home.join("sandbox-claude-home");
@@ -449,6 +465,8 @@ async fn an_existing_sandbox_claude_home_is_migrated_to_homes_claude_once_with_i
 
 #[tokio::test]
 async fn the_runner_receives_no_claude_specific_flag_on_the_daemon_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_claude_home(ADaemonSpec::default());
 

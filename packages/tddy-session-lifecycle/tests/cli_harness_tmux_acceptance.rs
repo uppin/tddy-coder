@@ -359,6 +359,8 @@ impl HarnessTmuxDaemon {
 #[tokio::test]
 #[serial_test::serial]
 async fn each_cli_harness_starts_in_tmux_as_the_session_os_user() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     for harness in &HARNESSES {
         // Given a daemon whose harnesses are stubs
         let daemon = a_daemon_with_a_private_tmux(false).await;
@@ -389,6 +391,8 @@ async fn each_cli_harness_starts_in_tmux_as_the_session_os_user() {
 #[tokio::test]
 #[serial_test::serial]
 async fn each_cli_harness_resumes_in_a_fresh_tmux_session_with_its_resume_argv() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     for harness in &HARNESSES {
         // Given a tmux-run session whose daemon is gone and whose tmux session was killed
         let daemon = a_daemon_with_a_private_tmux(false).await;
@@ -460,6 +464,8 @@ fn record_the_warp_token_the_first_run_printed(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_live_tmux_run_harness_session_is_reattached_on_resume() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     for harness in &HARNESSES {
         // Given a tmux-run session that outlived its daemon
         let daemon = a_daemon_with_a_private_tmux(false).await;
@@ -489,6 +495,8 @@ async fn a_live_tmux_run_harness_session_is_reattached_on_resume() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_warp_session_in_tmux_records_its_resume_token_from_the_final_screen() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a warp session in tmux whose agent prints its resume banner and exits
     let daemon = a_daemon_with_a_private_tmux(true).await;
     let session_id = daemon.starts_in_tmux("warp-cli").await;
@@ -518,6 +526,8 @@ async fn a_warp_session_in_tmux_records_its_resume_token_from_the_final_screen()
 #[tokio::test]
 #[serial_test::serial]
 async fn a_client_exit_does_not_run_a_harness_exit_hook() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a warp session in tmux whose agent has printed its banner and still runs
     let daemon = a_daemon_with_a_private_tmux(false).await;
     let session_id = daemon.starts_in_tmux("warp-cli").await;
@@ -542,6 +552,8 @@ async fn a_client_exit_does_not_run_a_harness_exit_hook() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_fresh_daemon_reattaches_a_live_harness_session_on_first_stream_without_restarting_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     for session_type in ["opencode-cli", "warp-cli"] {
         // Given a tmux-run harness session that outlived its daemon
         let daemon = a_daemon_with_a_private_tmux(false).await;
@@ -591,6 +603,8 @@ async fn a_fresh_daemon_reattaches_a_live_harness_session_on_first_stream_withou
 #[tokio::test]
 #[serial_test::serial]
 async fn a_warp_agent_that_exits_while_detached_after_a_restart_records_its_resume_token() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a warp session in tmux that outlived its daemon, re-attached by a fresh daemon whose
     // client then detached — no client is attached while the agent runs
     let daemon = a_daemon_with_a_private_tmux(false).await;
@@ -636,6 +650,8 @@ async fn a_warp_agent_that_exits_while_detached_after_a_restart_records_its_resu
 #[tokio::test]
 #[serial_test::serial]
 async fn resuming_a_warp_session_whose_agent_exited_with_no_daemon_continues_the_printed_token() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a warp session in tmux whose daemon is gone, and whose agent then exited — its banner
     // only on the kept pane
     let daemon = a_daemon_with_a_private_tmux(false).await;

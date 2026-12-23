@@ -147,6 +147,8 @@ fn the_queue() -> WorkQueue {
 
 #[tokio::test]
 async fn an_item_behind_its_parent_with_the_parents_commit_in_its_pr_is_flagged_on_both() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — PR #7 (n1) carries `one`; PR #8 (n2, unmergeable) carries n1's `one` and its own `two`
     let repo = the_repo();
     let github = Arc::new(

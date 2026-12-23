@@ -63,6 +63,8 @@ fn init_repo_with_main(repo: &Path) {
 
 #[test]
 fn work_on_selected_reuses_existing_worktree_at_branch_tip_instead_of_second_add() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("prefer");
     let repo = base.join("repo");
@@ -161,6 +163,8 @@ selected_branch_to_work_on: origin/feature/oauth-test
 
 #[test]
 fn optional_chain_base_path_reuses_existing_worktree_for_work_on_selected() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = scratch("optional-chain");
     let repo = base.join("repo");

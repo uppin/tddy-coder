@@ -106,6 +106,8 @@ fn a_store() -> SessionDeltaStore {
 
 #[test]
 fn writes_a_wip_tree_without_touching_the_agents_own_index() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree where the agent has staged one file and left another unstaged
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());
@@ -272,6 +274,8 @@ fn an_idle_tick_produces_an_empty_patch() {
 
 #[test]
 fn publishes_the_uncommitted_state_as_a_ref_an_ordinary_git_fetch_can_reach() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree dirtied several ticks deep
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
@@ -396,6 +400,8 @@ fn writes_a_wip_tree_that_is_a_real_object_holding_the_dirty_file() {
 
 #[test]
 fn a_snapshot_does_not_write_a_tree_because_measuring_is_not_a_side_effect() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a dirty worktree
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());

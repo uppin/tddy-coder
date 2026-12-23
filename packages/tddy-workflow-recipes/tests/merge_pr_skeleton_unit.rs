@@ -137,6 +137,8 @@ fn git_run(args: &[&str], cwd: &std::path::Path) {
 /// happens to be on.
 #[test]
 fn merge_pr_analyze_reads_changeset_branch_intent() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     let bare = tmp.path().join("origin.git");

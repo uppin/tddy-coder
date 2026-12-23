@@ -169,6 +169,8 @@ fn reported(report: &Path, key: &str) -> String {
 
 #[test]
 fn a_fetch_from_a_remote_that_never_answers_is_killed_at_the_bound_and_says_so() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a checkout whose origin never answers, under a two-second bound
     with_the_bound();
     let repo = ARepository::whose_origin_never_answers();
@@ -191,6 +193,8 @@ fn a_fetch_from_a_remote_that_never_answers_is_killed_at_the_bound_and_says_so()
 
 #[test]
 fn a_remote_git_child_runs_in_a_session_of_its_own() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a checkout whose origin reports the process group it was started in
     with_the_bound();
     let (repo, report) = ARepository::whose_origin_reports_to("started-with");
@@ -214,6 +218,8 @@ fn a_remote_git_child_runs_in_a_session_of_its_own() {
 
 #[test]
 fn an_unsettled_remote_git_runs_ssh_in_batch_mode() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a checkout with no settled agent and no configured ssh command
     with_the_bound();
     let (repo, report) = ARepository::whose_origin_reports_to("started-with");

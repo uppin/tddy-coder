@@ -463,6 +463,8 @@ impl<'a> Pull<'a> {
 
 #[test]
 fn merging_the_base_brings_the_branch_up_to_date_and_pushes_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base has landed a commit the branch does not have, and the branch has one of its own
     let repo = a_stacked_repo();
     repo.commit_on_the_branch("feature.txt", "feature\n", "feature commit");
@@ -489,6 +491,8 @@ fn merging_the_base_brings_the_branch_up_to_date_and_pushes_it() {
 
 #[test]
 fn merging_a_branch_that_is_already_up_to_date_changes_nothing_and_pushes_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch already contains every commit on its base
     let repo = a_stacked_repo();
     let head_before = repo.worktree_head();
@@ -510,6 +514,8 @@ fn merging_a_branch_that_is_already_up_to_date_changes_nothing_and_pushes_nothin
 
 #[test]
 fn a_conflicting_merge_is_refused_and_leaves_the_worktree_exactly_as_it_was() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base and the branch have each rewritten the same file
     let repo = a_stacked_repo();
     repo.commit_on_the_branch(SHARED_FILE, "the branch's version\n", "branch edit");
@@ -537,6 +543,8 @@ fn a_conflicting_merge_is_refused_and_leaves_the_worktree_exactly_as_it_was() {
 
 #[test]
 fn a_dirty_worktree_is_refused_before_anything_is_fetched_or_merged() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — somebody else pushed a base commit this clone has not seen, and the operator has
     // uncommitted work in the node's worktree
     let repo = a_stacked_repo();
@@ -566,6 +574,8 @@ fn a_dirty_worktree_is_refused_before_anything_is_fetched_or_merged() {
 
 #[test]
 fn an_untracked_file_does_not_block_the_pull() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base is ahead, and the worktree holds a file git has never tracked
     let repo = a_stacked_repo();
     repo.commit_on_the_base("base.txt", "from the base\n", "base commit");
@@ -585,6 +595,8 @@ fn an_untracked_file_does_not_block_the_pull() {
 
 #[test]
 fn committing_the_outstanding_work_first_lets_the_pull_proceed() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base is ahead and the worktree has an uncommitted edit
     let repo = a_stacked_repo();
     repo.commit_on_the_base("base.txt", "from the base\n", "base commit");
@@ -618,6 +630,8 @@ fn committing_the_outstanding_work_first_lets_the_pull_proceed() {
 
 #[test]
 fn committing_the_outstanding_work_under_no_message_at_all_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base is ahead and the worktree has an uncommitted edit
     let repo = a_stacked_repo();
     repo.commit_on_the_base("base.txt", "from the base\n", "base commit");
@@ -644,6 +658,8 @@ fn committing_the_outstanding_work_under_no_message_at_all_is_refused() {
 
 #[test]
 fn rebasing_replays_the_branch_on_the_base_and_force_pushes_with_a_lease() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — one commit on the branch, one on the base, touching different files
     let repo = a_stacked_repo();
     repo.commit_on_the_branch("feature.txt", "feature\n", "feature commit");
@@ -674,6 +690,8 @@ fn rebasing_replays_the_branch_on_the_base_and_force_pushes_with_a_lease() {
 
 #[test]
 fn a_conflicting_rebase_is_aborted_and_leaves_the_branch_where_it_was() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the base and the branch have each rewritten the same file
     let repo = a_stacked_repo();
     repo.commit_on_the_branch(SHARED_FILE, "the branch's version\n", "branch edit");
@@ -696,6 +714,8 @@ fn a_conflicting_rebase_is_aborted_and_leaves_the_branch_where_it_was() {
 
 #[test]
 fn a_remote_that_moved_under_a_rebase_reports_the_failed_push_rather_than_overwriting_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a rebase-able branch, and then somebody else pushes onto that same branch. The lease is
     // taken against what *this* clone believes origin holds, and a fetch of the base does not move a
     // remote-tracking ref for the branch — so the lease is stale by the time the push runs.
@@ -730,6 +750,8 @@ fn a_remote_that_moved_under_a_rebase_reports_the_failed_push_rather_than_overwr
 
 #[test]
 fn a_rebase_force_pushes_to_the_repositorys_own_default_remote() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a clone whose default remote is `upstream`, not `origin`, and a rebase-able branch
     let repo = a_stacked_repo();
     repo.commit_on_the_branch("feature.txt", "feature\n", "feature commit");
@@ -752,6 +774,8 @@ fn a_rebase_force_pushes_to_the_repositorys_own_default_remote() {
 
 #[test]
 fn a_rebase_pushes_a_branch_this_clone_holds_no_remote_tracking_ref_for() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a branch with no commits of its own, so the rebase fast-forwards it onto the base, and
     // a clone that holds no `refs/remotes/origin/<branch>` — the state a clone that has never
     // fetched this branch is in, and one no lease can be taken against.
@@ -775,6 +799,8 @@ fn a_rebase_pushes_a_branch_this_clone_holds_no_remote_tracking_ref_for() {
 
 #[test]
 fn a_worktree_that_merely_shares_the_branch_head_commit_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a sibling node branched off this node's tip and has not committed yet, so its worktree
     // sits on the same commit; and this node's own worktree is gone, so nothing matches by name
     let repo = a_stacked_repo();
@@ -803,6 +829,8 @@ fn a_worktree_that_merely_shares_the_branch_head_commit_is_refused() {
 
 #[test]
 fn a_node_that_owns_no_branch_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a node that was never started
     let repo = a_stacked_repo();
     repo.with_a_node_that_owns_no_branch("n2");
@@ -816,6 +844,8 @@ fn a_node_that_owns_no_branch_is_refused() {
 
 #[test]
 fn a_branch_with_no_worktree_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a node whose branch exists but is checked out nowhere
     let repo = a_stacked_repo();
     repo.with_a_node_whose_branch_has_no_worktree("n3", "feature/stack/n3");

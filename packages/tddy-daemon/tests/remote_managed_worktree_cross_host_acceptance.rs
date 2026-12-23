@@ -600,6 +600,8 @@ async fn listed_on(
 #[tokio::test]
 #[serial]
 async fn a_split_agent_half_lists_its_codebase_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two hosts and a split session started on the agent host
     let hosts = split_hosts().await;
     let started = hosts
@@ -749,6 +751,8 @@ fn jail_marker_of(
 #[tokio::test]
 #[serial]
 async fn a_split_session_creates_a_workspace_session_on_the_codebase_daemon() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two daemons that can see each other
     let hosts = split_hosts().await;
 
@@ -787,6 +791,8 @@ async fn a_split_session_creates_a_workspace_session_on_the_codebase_daemon() {
 #[tokio::test]
 #[serial]
 async fn a_split_session_records_its_pairing_and_holds_no_local_repo_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let hosts = split_hosts().await;
 
@@ -816,6 +822,8 @@ async fn a_split_session_records_its_pairing_and_holds_no_local_repo_path() {
 #[tokio::test]
 #[serial]
 async fn a_split_session_addresses_tools_at_the_codebase_session_not_its_own() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session
     let hosts = split_hosts().await;
     let started = hosts
@@ -864,6 +872,8 @@ async fn a_split_session_addresses_tools_at_the_codebase_session_not_its_own() {
 #[tokio::test]
 #[serial]
 async fn a_tool_call_from_the_agent_host_reads_back_what_it_wrote_on_the_codebase_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session with a file written through the split path
     let hosts = split_hosts().await;
     let started = hosts
@@ -914,6 +924,8 @@ async fn a_tool_call_from_the_agent_host_reads_back_what_it_wrote_on_the_codebas
 #[tokio::test]
 #[serial]
 async fn deleting_a_split_session_deletes_the_paired_workspace_session_and_its_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session
     let hosts = split_hosts().await;
     let started = hosts
@@ -958,6 +970,8 @@ async fn deleting_a_split_session_deletes_the_paired_workspace_session_and_its_w
 #[serial]
 async fn deleting_a_split_session_succeeds_when_the_codebase_daemon_no_longer_has_its_workspace_session(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a split session whose paired workspace session has already been deleted on the codebase
     // host — what an operator deleting it directly there leaves behind, and equally the state after
     // a DeleteSession that succeeded on the peer and then failed locally
@@ -1058,6 +1072,8 @@ async fn a_failed_agent_spawn_tears_down_the_workspace_session_on_the_codebase_d
 #[tokio::test]
 #[serial]
 async fn a_split_agent_that_exits_during_startup_fails_the_start_with_its_last_output() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent host whose claude says why it cannot go on and exits with code 3 at once —
     // spawned fine, dead before its startup window closes
     let stubs = tempfile::tempdir().unwrap();
@@ -1102,6 +1118,8 @@ async fn a_split_agent_that_exits_during_startup_fails_the_start_with_its_last_o
 #[tokio::test]
 #[serial]
 async fn a_split_agents_terminal_is_recorded_in_its_session_dir() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an agent host whose claude prints a marker and then stays up
     let stubs = tempfile::tempdir().unwrap();
     let talking_claude = a_stub_agent_script(stubs.path(), "talking-claude.sh")
@@ -1164,6 +1182,8 @@ async fn a_split_agents_terminal_is_recorded_in_its_session_dir() {
 #[serial]
 async fn a_split_session_started_with_sandbox_sandboxes_the_codebase_half_and_leaves_the_agent_half_unsandboxed(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a codebase host whose jail is a recording provisioner, so the sandboxed workspace
     // start on B can complete without a kernel sandbox on the host running the test
     let provisioner = Arc::new(RecordingProvisioner::default());
@@ -1215,6 +1235,8 @@ async fn a_split_session_started_with_sandbox_sandboxes_the_codebase_half_and_le
 #[tokio::test]
 #[serial]
 async fn a_tool_call_on_a_sandboxed_split_session_runs_in_the_jail_on_the_codebase_host() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a sandboxed split session whose codebase half on B is confined by a recording jail
     let provisioner = Arc::new(RecordingProvisioner::default());
     let jail = provisioner.sandbox();
@@ -1289,6 +1311,8 @@ async fn a_tool_call_on_a_sandboxed_split_session_runs_in_the_jail_on_the_codeba
 #[tokio::test]
 #[serial]
 async fn a_split_sessions_context_dir_recreates_the_repos_claude_skills_link() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two daemons, and a codebase whose `.claude/skills` links to `.agents/skills`
     let hosts =
         split_hosts_over_a_repo_seeded_with(a_repo_linking_claude_skills_to_agents_skills).await;
@@ -1322,6 +1346,8 @@ async fn a_split_sessions_context_dir_recreates_the_repos_claude_skills_link() {
 #[tokio::test]
 #[serial]
 async fn a_split_sessions_linked_claude_md_still_leads_with_the_managed_codebase_preamble() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two daemons, and a codebase whose `CLAUDE.md` links to `AGENTS.md`
     let hosts =
         split_hosts_over_a_repo_seeded_with(a_repo_linking_claude_skills_to_agents_skills).await;

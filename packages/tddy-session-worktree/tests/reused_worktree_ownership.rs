@@ -115,6 +115,8 @@ fn a_start_on_a_new_branch_from_base(session_dir: &Path) {
 
 #[test]
 fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the branch already checked out in a worktree holding uncommitted work
     let base = scratch("integration-base");
     let repo = base.join("repo");
@@ -163,6 +165,8 @@ fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
 
 #[test]
 fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the same reused worktree, reached through the chain-base entrypoint
     let base = scratch("chain-base");
     let repo = base.join("repo");
@@ -204,6 +208,8 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
 
 #[test]
 fn a_worktree_the_setup_cuts_is_recorded_as_the_sessions_own() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a start on a new branch from the base, whose worktree the setup cuts itself
     let base = scratch("cut-control");
     let repo = base.join("repo");
