@@ -107,7 +107,9 @@ tddy_send() {
   # Bytes, not characters: at most 8 KiB, as PostSessionMessage holds.
   [ "${#text}" -le 8192 ] || tddy_fail "send: the message is larger than 8 KiB (${#text} bytes)"
   local now message_id payload
-  now="$(date +%s%3N)"
+  # POSIX `date +%s` scaled to milliseconds: `%N` is GNU's, and any other `date` (macOS's)
+  # prints it literally, which broke the JSON answer below. Whole-second resolution.
+  now="$(( $(date +%s) * 1000 ))"
   message_id="m-${now}-$$-${RANDOM}${RANDOM}"
   payload="{\"text\":\"$(tddy_escaped "$text")\",\"to_session_id\":\"$(tddy_escaped "$to")\",\"message_id\":\"${message_id}\""
   if [ -n "$reply_to" ]; then

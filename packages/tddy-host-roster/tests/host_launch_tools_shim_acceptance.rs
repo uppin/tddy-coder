@@ -106,6 +106,49 @@ fn send_prints_the_desktop_answer_and_appends_the_message_event_to_the_hook_log(
     assert_eq!(payload["to_session_id"], "orchestrator-1");
 }
 
+/// A `date` that knows only what POSIX specifies (`+%s`) and, like macOS's, prints any other
+/// conversion specification literally — the `date` of a host without GNU coreutils.
+fn a_posix_only_date_first_on_the_path(world: &ShimWorld) -> String {
+    use std::os::unix::fs::PermissionsExt as _;
+    let bin = world._dir.path().join("posix-bin");
+    std::fs::create_dir_all(&bin).expect("a bin dir");
+    let date = bin.join("date");
+    std::fs::write(
+        &date,
+        "#!/bin/sh\nif [ \"$1\" = \"+%s\" ]; then echo 1700000000; else echo \"${1#+}\"; fi\n",
+    )
+    .expect("the date stub is written");
+    std::fs::set_permissions(&date, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    )
+}
+
+#[test]
+fn send_needs_no_gnu_date_to_print_one_json_answer() {
+    // Given an installed shim, on a host whose `date` is POSIX-only
+    let world = a_shim_world();
+    let path = a_posix_only_date_first_on_the_path(&world);
+
+    // When the agent sends a message
+    let output = Command::new("bash")
+        .arg(&world.shim)
+        .args(["send", "--to", "orchestrator-1", "green is done"])
+        .env("PATH", path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("the shim runs");
+
+    // Then the answer is one JSON line with a millisecond timestamp
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let answer: serde_json::Value =
+        serde_json::from_str(stdout.trim()).expect("the answer is one JSON line");
+    assert!(answer["sent_at_unix_ms"].as_u64().is_some(), "{answer}");
+}
+
 #[test]
 fn send_reads_the_text_from_stdin_for_a_dash_and_records_a_reply() {
     // Given an installed shim

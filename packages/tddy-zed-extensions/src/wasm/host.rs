@@ -16,7 +16,7 @@ use std::thread;
 use std::time::Duration;
 
 use wasmtime::component::{Component, HasSelf, Linker, Resource};
-use wasmtime::{Config, Engine, Store, Trap};
+use wasmtime::{Engine, Store, Trap};
 
 use crate::index::IndexEntry;
 use crate::manifest::LibEntry;
@@ -81,7 +81,7 @@ impl WasmHost {
     /// A host with the component model and epoch interruption on, every import of
     /// [`super::imports`] in its linker, and a [`CALL_DEADLINE`] deadline.
     pub fn new(fs: std::sync::Arc<dyn tddy_fs::Fs>) -> wasmtime::Result<Self> {
-        let mut config = Config::new();
+        let mut config = crate::wasm_config::engine_config();
         config.wasm_component_model(true).epoch_interruption(true);
         let engine = Engine::new(&config)?;
         let mut linker = Linker::new(&engine);

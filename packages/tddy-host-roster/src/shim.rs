@@ -15,7 +15,8 @@ pub fn shim_dir_in_worktree(worktree: &std::path::Path) -> std::path::PathBuf {
 /// The shim script for one session, with its hook token, hook log and message file
 /// baked in at install time. `send` accepts `--to`, `--host` and `--reply-to`, takes
 /// the text as its last argument or `-` for stdin (at most 8 KiB), prints one JSON
-/// line with `message_id`, `to_session_id` and `sent_at_unix_ms`, and exits non-zero
+/// line with `message_id`, `to_session_id` and `sent_at_unix_ms` (whole-second resolution: POSIX `date`;
+/// the daemon stamps the message's own time in milliseconds on receipt), and exits non-zero
 /// with the reason on stderr otherwise — the Desktop contract. `monitor` prints each
 /// new line of the message file in order, streaming by default, once with `--once`.
 /// Any other subcommand fails naming that it is not available on a target.
