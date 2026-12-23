@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — Tauri build.rs Bazel staging (with cargo test), nested package path in root BUILD.bazel, 100% workspace on Bazel + closing all 3 cause TODOs
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/tauri-desktop` · **Title**: `build(bazel): build tddy-desktop with Bazel and finish the workspace migration (#bazel-rust-3 10/10)`
+**PR**: [#1348](https://github.com/uppin/tddy-coder/pull/1348) · **Branch**: `feature/bazel-rust-3/tauri-desktop` · **Title**: `build(bazel): build tddy-desktop with Bazel and finish the workspace migration (#bazel-rust-3 10/10)`
 
 ## Initial Discovery
 
@@ -165,7 +165,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
 
-**Red (pass 2):** _Populated in pass 2 after commit 2._
+**Red (pass 2, 2026-12-23):** `bazel/acceptance/tauri-desktop.txt` (`2 build`, `5 test`, `0 excluded`): list syntax passes (`problems=0`) and `packages/tddy-desktop/src-tauri/BUILD.bazel` does not exist yet (`no such package` on the macOS `/green` host, per operator decision A3). Published `tddy_desktop::build_staging` surface (`packages/tddy-desktop/src-tauri/src/build_staging.rs`, exported in `src/lib.rs`) passes `./dev cargo fmt --all --check`, `./dev cargo clippy -p tddy-desktop --tests -- -D warnings`, and `./dev cargo test -p tddy-desktop --lib` (`61 passed; 0 failed`); `./dev cargo test -p tddy-desktop --test build_staging_unit` fails `0 passed; 5 failed` (exit 101) on `not yet implemented: tauri-desktop: implement {needs_bazel_staging, stage_manifest_dir, copy_acl_outputs_back}`.
 
 `bazel/acceptance/tauri-desktop.txt`:
 
@@ -187,7 +187,7 @@ None planned up front (Lesson 34: `/green` screens every test first and excludes
 
 ### Links revised in pass 2
 
-_Populated in pass 2 (Step 6h)._
+- **No link changed** for `n10 (#1348)`: `build_staging` is self-contained inside `tddy-desktop` (`std`-only), and `bazel/acceptance/tauri-desktop.txt` confirms the exact `n5 (#1343)` and `n9 (#1347)` dependencies planned in Pass 1.
 
 ## Decisions & trade-offs
 
@@ -224,10 +224,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [x] TDD Red — write failing unit/integration tests (5 failing tests in `packages/tddy-desktop/src-tauri/tests/build_staging_unit.rs`)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

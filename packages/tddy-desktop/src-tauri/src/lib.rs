@@ -12,6 +12,7 @@
 
 pub mod app_debug_evaluator;
 mod bounded_shutdown;
+pub mod build_staging;
 mod config_source;
 mod daemon_host;
 mod file_drop;

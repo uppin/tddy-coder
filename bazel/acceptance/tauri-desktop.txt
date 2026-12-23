@@ -1,0 +1,9 @@
+# build(bazel): build tddy-desktop with Bazel and finish the workspace migration (#bazel-rust-3 10/10)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt
+build //packages/tddy-desktop/src-tauri:tddy-desktop
+build //packages/tddy-desktop/src-tauri:bin-tddy-desktop
+test  //packages/tddy-desktop/src-tauri:tddy-desktop-unit
+test  //packages/tddy-desktop/src-tauri:test-build_staging_unit
+test  //packages/tddy-desktop/src-tauri:test-native_notifications_acceptance
+test  //packages/tddy-desktop/src-tauri:test-native_notifications_unit
+test  //packages/tddy-desktop/src-tauri:test-quit_flow_terminations
