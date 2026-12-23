@@ -13,7 +13,8 @@ use crate::tree::Flat;
 use crate::workdir;
 
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
-    let (mut all, mut update, mut force, mut verbose) = (false, false, false, false);
+    let (mut all, mut update, mut force, mut verbose, mut intent) =
+        (false, false, false, false, false);
     let mut specs: Vec<String> = Vec::new();
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
@@ -22,6 +23,7 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Short('u') | Tok::Long("update", None) => update = true,
             Tok::Short('f') | Tok::Long("force", None) => force = true,
             Tok::Short('v') | Tok::Long("verbose", None) => verbose = true,
+            Tok::Short('N') | Tok::Long("intent-to-add", None) => intent = true,
             Tok::DashDash => {}
             Tok::Pos(p) => specs.push(p.to_string()),
             other => return Err(unsupported("add", other)),
@@ -36,6 +38,9 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let pathspec = Pathspec::parse(&repo, &specs)?;
     let mut idx = index::load(&repo)?;
     let mut touched = Vec::new();
+    if intent {
+        return intend(&repo, &pathspec, &specs, &idx, force);
+    }
     refresh_tracked(&repo, &pathspec, &mut idx, &mut touched)?;
     let mut candidates: BTreeSet<String> = idx.keys().cloned().collect();
     if !update {
@@ -156,4 +161,24 @@ fn check_matched(repo: &Repo, pathspec: &Pathspec, candidates: &BTreeSet<String>
         }
     }
     Ok(())
+}
+
+/// `git add -N`: record that the untracked files the pathspec names will be added later. Tracked
+/// paths are left alone, as git leaves them.
+fn intend(repo: &Repo, pathspec: &Pathspec, specs: &[String], idx: &Flat, force: bool) -> R<()> {
+    let ignore = Ignore::new(repo);
+    let found = workdir::untracked(repo, idx, (!force).then_some(&ignore), true)?;
+    let (wanted, ignored) = split_ignored(repo, pathspec, specs, found, &ignore, force)?;
+    report_ignored(&ignored)?;
+    if let Some(dir) = wanted.iter().find(|p| p.ends_with('/')) {
+        return Err(Fail::refuse(format!(
+            "`{dir}` is a nested repository; adding it as a gitlink is not in the contract (TODO(git-stub-local))"
+        )));
+    }
+    let mut candidates: BTreeSet<String> = idx.keys().cloned().collect();
+    candidates.extend(wanted.iter().cloned());
+    check_matched(repo, pathspec, &candidates)?;
+    let mut waiting = index::load_intent(repo, idx)?;
+    waiting.extend(wanted);
+    index::save_intent(repo, &waiting)
 }

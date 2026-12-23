@@ -175,3 +175,13 @@ fn the_calls_the_workspace_tests_make_answer_like_git() {
     // Then
     assert_eq!(transcript, golden("client_flow"));
 }
+
+#[test]
+fn intent_to_add_and_error_unmatch_answer_like_git() {
+    // Given
+    let steps = scenario("intent_to_add");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("intent_to_add"));
+}

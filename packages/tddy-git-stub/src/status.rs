@@ -78,11 +78,18 @@ pub fn compute(repo: &Repo, head: &Flat, index: &Flat, untracked: Untracked) -> 
                 .unstaged = unstaged;
         }
     }
+    // `git add -N` paths are known to git: shown as added in the work tree, never as untracked.
+    let known = crate::index::with_intent(repo, index)?;
+    for path in known.keys().filter(|p| !index.contains_key(*p)) {
+        rows.entry(path.clone())
+            .or_insert_with(|| blank(path))
+            .unstaged = Some(Delta::Added);
+    }
     let untracked = match untracked {
         Untracked::No => Vec::new(),
         mode => {
             let ignore = Ignore::new(repo);
-            workdir::untracked(repo, index, Some(&ignore), mode == Untracked::All)?
+            workdir::untracked(repo, &known, Some(&ignore), mode == Untracked::All)?
         }
     };
     Ok(Status {

@@ -2,7 +2,7 @@
 
 use crate::args::{unsupported, Args, Tok};
 use crate::cx::Cx;
-use crate::fail::R;
+use crate::fail::{Fail, R};
 use crate::ignore::Ignore;
 use crate::index;
 use crate::pathspec::Pathspec;
@@ -20,6 +20,7 @@ struct Options {
     others: bool,
     exclude_standard: bool,
     nul: bool,
+    error_unmatch: bool,
 }
 
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
@@ -36,6 +37,7 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Short('o') | Tok::Long("others", None) => o.others = true,
             Tok::Long("exclude-standard", None) => o.exclude_standard = true,
             Tok::Short('z') => o.nul = true,
+            Tok::Long("error-unmatch", None) => o.error_unmatch = true,
             Tok::DashDash => {}
             Tok::Pos(p) => specs.push(p.to_string()),
             other => return Err(unsupported("ls-files", other)),
@@ -45,7 +47,8 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     repo.work_tree()?;
     let prefix = repo.prefix().unwrap_or_default();
     let pathspec = Pathspec::parse(&repo, &specs)?;
-    let idx = index::load(&repo)?;
+    let staged = index::load(&repo)?;
+    let idx = index::with_intent(&repo, &staged)?;
     let mut lines: Vec<String> = Vec::new();
     let only_state = o.modified || o.deleted || o.others || o.unmerged;
     let listing_cached = o.cached || o.stage || !only_state;
@@ -94,6 +97,17 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let end = if o.nul { '\0' } else { '\n' };
     for line in lines {
         cx.out(&format!("{line}{end}"));
+    }
+    if o.error_unmatch {
+        let tracked: Vec<&str> = idx.keys().map(String::as_str).collect();
+        if let Some(raw) = pathspec.unmatched(&tracked).first() {
+            return Err(Fail::Raw(
+                1,
+                format!(
+                    "error: pathspec '{raw}' did not match any file(s) known to git\nDid you forget to 'git add'?\n"
+                ),
+            ));
+        }
     }
     Ok(())
 }

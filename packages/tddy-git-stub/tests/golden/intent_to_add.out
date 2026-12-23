@@ -1,0 +1,65 @@
+$ git init -q -b main
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git add -N new.rs
+[exit 0]
+$ git status --porcelain
+ A new.rs
+?? sub/also.rs
+[exit 0]
+$ git ls-files
+a.rs
+new.rs
+sub/b.rs
+[exit 0]
+$ git ls-files -o --exclude-standard
+sub/also.rs
+[exit 0]
+$ git --literal-pathspecs ls-files --error-unmatch -- a.rs new.rs
+a.rs
+new.rs
+[exit 0]
+$ git --literal-pathspecs ls-files --error-unmatch -- a.rs sub/also.rs
+a.rs
+[exit 1]
+$ git ls-files --error-unmatch -- nothing.rs
+[exit 1]
+$ git add -N sub
+[exit 0]
+$ git status --porcelain
+ A new.rs
+ A sub/also.rs
+[exit 0]
+$ git commit -q -m second
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	new file:   new.rs
+	new file:   sub/also.rs
+
+no changes added to commit (use "git add" and/or "git commit -a")
+[exit 1]
+$ git status --porcelain
+ A new.rs
+ A sub/also.rs
+[exit 0]
+$ git add -A
+[exit 0]
+$ git commit -q -m third
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git log --oneline --stat
+5c8a162 third
+ new.rs      | 1 +
+ sub/also.rs | 1 +
+ 2 files changed, 2 insertions(+)
+1aac11f first
+ a.rs     | 1 +
+ sub/b.rs | 1 +
+ 2 files changed, 2 insertions(+)
+[exit 0]
