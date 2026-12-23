@@ -15570,6 +15570,7 @@ dependencies = [
  "tddy-github",
  "tddy-github-inbox",
  "tddy-rpc",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-worktree",
  "tddy-workflow",

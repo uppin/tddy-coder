@@ -1,0 +1,17 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-github",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-fs",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+    ],
+    # git_plumbing_shape reads `tddy-git`'s manifest and sources and `tddy-session-worktree/src/worktree.rs`.
+    test_data = [
+        "//packages/tddy-git:tddy-git-cargo-files",
+        "//packages/tddy-session-worktree:tddy-session-worktree-cargo-files",
+    ],
+)

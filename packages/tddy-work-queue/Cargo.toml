@@ -33,6 +33,8 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
+# `write_executable_script`: the upload-pack stub bounded_queue_fetch writes is exec'd once, warm, before the timed fetch.
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 tempfile = "3"
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
