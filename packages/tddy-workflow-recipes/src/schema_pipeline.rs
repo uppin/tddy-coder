@@ -4,10 +4,7 @@
 use log::{debug, info};
 use std::path::{Path, PathBuf};
 
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/generated/proto_basenames.rs"
-));
+include!("../generated/proto_basenames.rs");
 
 /// Root directory for workflow `.proto` files (single source of truth, PRD F1).
 pub fn proto_root() -> PathBuf {

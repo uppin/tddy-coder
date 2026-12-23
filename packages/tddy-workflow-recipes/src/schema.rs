@@ -14,10 +14,7 @@ use std::sync::OnceLock;
 
 static SCHEMAS_DIR: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/generated");
 
-include!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/generated/goal_registry.rs"
-));
+include!("../generated/goal_registry.rs");
 
 /// Common schema files (under `tdd/common/` subdir) with their `$id` URIs.
 const COMMON_SCHEMAS: &[(&str, &str)] = &[

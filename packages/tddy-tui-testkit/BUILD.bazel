@@ -5,7 +5,8 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-service",
     ],
-    dev_deps = ["//packages/tddy-core"],
-    # virtual_tui drives `tddy-workflow-recipes`, which is not on Bazel yet (#bazel-rust-2 10/19).
-    excluded_tests = ["tests/virtual_tui.rs"],
+    dev_deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-workflow-recipes",
+    ],
 )

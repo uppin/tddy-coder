@@ -1,0 +1,30 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# No `build_script`: `build.rs` rewrites `generated/` in the source tree, which a Bazel action cannot do. The
+# files stay committed (cargo policy) and the library compiles them (`include_dir!` and `include!` of
+# `$CARGO_MANIFEST_DIR/generated`, which the macro ships as `compile_data`). `tests/generated_files_are_current.rs`
+# runs the generator (`build/generate.rs`, the function `build.rs` calls) into a temporary directory and compares
+# the result with the committed files, so a stale `generated/` fails on Bazel as `build.rs` would have changed it
+# under cargo.
+tddy_rust_crate(
+    name = "tddy-workflow-recipes",
+    deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-github",
+        "//packages/tddy-rpc",
+        "//packages/tddy-workflow",
+    ],
+    dev_deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-stdio",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-work-queue",
+        "//packages/tddy-workspace-bins",
+    ],
+    # `schema_pipeline` reads `proto/` and `generated/schema-manifest.json` through `env!("CARGO_MANIFEST_DIR")`
+    # at run time, from inside the library (lesson 40): the package path, which the tests' runfiles root holds.
+    # `include_dir!("$CARGO_MANIFEST_DIR/generated")` reads it at compile time, relative to rustc's working directory.
+    rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-workflow-recipes"},
+)

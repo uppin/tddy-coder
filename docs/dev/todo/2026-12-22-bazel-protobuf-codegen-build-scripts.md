@@ -26,20 +26,20 @@ dependencies), as of `#bazel-rust` 12/12.
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-agent-launch` | 26 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-cli-sessions` | 24 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-coder` | 24 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-coder-cli` | 25 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon` | 29 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon-rpc` | 28 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-demo` | 25 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-desktop` | 30 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-agent-launch` | 26 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-cli-sessions` | 24 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-coder` | 24 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-coder-cli` | 25 | depends on it | `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-daemon` | 29 | depends on it | `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-daemon-rpc` | 28 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-demo` | 25 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-desktop` | 30 | depends on it | `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md` |
 | `tddy-index-daemon` | 14 | root | — |
 | `tddy-lsp-executor` | 15 | depends on it | — |
 | `tddy-sandbox-app` | 23 | depends on it | `2026-12-22-bazel-vm-crates.md` |
-| `tddy-session-driver` | 27 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-session-lifecycle` | 27 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-session-split` | 25 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-telegram-control` | 28 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-tools` | 24 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-tools-cli` | 25 | depends on it | `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-session-driver` | 27 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-session-lifecycle` | 27 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-session-split` | 25 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-telegram-control` | 28 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-tools` | 24 | depends on it | `2026-12-22-bazel-vm-crates.md` |
+| `tddy-tools-cli` | 25 | depends on it | `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |

@@ -99,6 +99,7 @@ _ON_BAZEL = [
     "tddy-work-queue",
     "tddy-workflow",
     "tddy-workflow-engine",
+    "tddy-workflow-recipes",
     "tddy-workspace-bins",
     "tddy-worktree-service",
 ]
@@ -156,7 +157,6 @@ _OFF_BAZEL = [
     "tddy-vm-build",
     "tddy-vm-testkit",
     "tddy-vnc",
-    "tddy-workflow-recipes",
     "tddy-zed-extensions",
 ]
 

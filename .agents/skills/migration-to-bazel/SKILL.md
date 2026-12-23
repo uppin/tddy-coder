@@ -509,3 +509,17 @@ Newest last. Each: what happened, the fix, the PR.
     puts it in the reader's `test_data`, and the `excluded` line moves from the old list to this node's. (f) **Three parallel `--runs_per_test=3` over four crates at load 120-245 failed one test 3 of 3**
     (`tddy-host-service-unit`, a fake `gh` script "did not answer within 5s"; macOS first-exec slowness, lesson 44) and it passed alone: the failure is load, but "flaky is red" still needs the
     `--runs_per_test=20` count at normal load before the node is called done. (#1311)
+50. **A build script that rewrites committed files is split into a generator function and a test that compares, and a library that reads `CARGO_MANIFEST_DIR` at compile *and* run time needs both
+    answers at once.** (a) `tddy-workflow-recipes`'s `build.rs` validates `generated/` and rewrites `schema-manifest.json` and two `.rs` files next to the sources; a Bazel action cannot write there. The
+    generator became `pub fn generate_into(manifest_dir, out_dir)` in `build/generate.rs`; `build.rs` is its caller over `generated/` (`#[path = "build/generate.rs"] mod generate;`, so cargo behaves as
+    before and `cargo build` still regenerates), and `tests/generated_files_are_current.rs` includes the same file by `#[path = "../build/generate.rs"]`, generates into a `tempfile` directory and
+    compares byte for byte. The macro gets no `build_script`; the test is the Bazel check, and it runs under cargo too. (b) **Negative control** as for any guard: append a line to a committed generated
+    file, expect the test to name `generated/<file> is out of date`, `git checkout` it. (c) **The library compiled fine and its own `-unit` target did not**: the macro gives test targets a
+    runfiles-relative `CARGO_MANIFEST_DIR`, and `include!(concat!(env!("CARGO_MANIFEST_DIR"), "/generated/x.rs"))` then resolved against the source file's directory (`src/packages/.../generated/x.rs`).
+    Lesson 32's answer, `include!("../generated/x.rs")`, is the same file for cargo and Bazel and settles lesson 4's open question for non-test targets too. `include_dir!("$CARGO_MANIFEST_DIR/generated")`
+    needs no edit: it expands the variable and reads relative to rustc's working directory, the execroot, where the package path is right. (d) **The same library's run-time reads** (`proto_root()` and
+    `generated_manifest_path()` build a path from `env!("CARGO_MANIFEST_DIR")`) are baked in at the *library's* compile, an absolute sandbox path that is gone when a test runs: `rustc_env =
+    {"CARGO_MANIFEST_DIR": "packages/<crate>"}` on the crate (lesson 40), which every target, tests included, then shares. (e) **All six planned exclusions passed**: the five `bugfix`/`merge_pr`/`pr_stack` ones
+    run git, and they pass on the stub git from #1320 (some under a `host_git_until` marker); the planned exclusion list was a grep screen of the old world, lesson 34's rule held again, and the crate has no TODO of its own. (f) **A crate that
+    waited for this one comes back in this node's list**: `tddy-service`'s unit tests (`unit_tests = False` removed, `tddy-workflow-recipes` a `dev_deps` entry) and `tddy-tui-testkit`'s `virtual_tui`
+    (`excluded_tests` removed), their old `excluded` lines deleted from the earlier lists and their TODO files with them (lesson 38). (#1312)
