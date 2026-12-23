@@ -90,7 +90,9 @@ pub fn host_git_until(node: &'static str) -> HostGitGuard {
     let host = the_host_git().unwrap_or_else(|| {
         panic!("host_git_until({node:?}): no `git` executable on PATH to lend this test")
     });
-    let lock = MARKER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let lock = MARKER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let previous = std::env::var_os(GIT_BIN_ENV);
     std::env::set_var(GIT_BIN_ENV, host);
     HostGitGuard {
