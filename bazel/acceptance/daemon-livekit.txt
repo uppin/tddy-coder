@@ -1,0 +1,27 @@
+# build(bazel): build tddy-daemon-livekit and tddy-room-testkit (#bazel-rust-3 2/10)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/daemon-livekit.txt
+build //packages/tddy-daemon-livekit:tddy-daemon-livekit
+test  //packages/tddy-daemon-livekit:tddy-daemon-livekit-unit
+test  //packages/tddy-daemon-livekit:test-daemon_advertisement_attachment_cap
+test  //packages/tddy-daemon-livekit:test-dependency_boundary_unit
+test  //packages/tddy-daemon-livekit:test-fs_port
+test  //packages/tddy-daemon-livekit:test-plugin_holds_only_livekit_work
+test  //packages/tddy-daemon-livekit:test-room_outbox_acceptance
+test  //packages/tddy-daemon-livekit:test-room_tokens
+test  //packages/tddy-daemon-livekit:test-session_activity_attribution_acceptance
+test  //packages/tddy-daemon-livekit:test-session_activity_delta_acceptance
+test  //packages/tddy-daemon-livekit:test-session_activity_frame_acceptance
+test  //packages/tddy-daemon-livekit:test-session_activity_wiring_acceptance
+test  //packages/tddy-daemon-livekit:test-session_room_not_a_repository_acceptance
+test  //packages/tddy-daemon-livekit:test-session_room_wiring_acceptance
+test  //packages/tddy-daemon-livekit:test-session_rooms_port
+test  //packages/tddy-daemon-livekit:test-split_rooms
+test  //packages/tddy-daemon-livekit:test-stream_livekit_rooms_rpc
+test  //packages/tddy-daemon-livekit:test-worktree_activity
+build //packages/tddy-room-testkit:tddy-room-testkit
+test  //packages/tddy-room-testkit:tddy-room-testkit-unit
+test  //packages/tddy-room-testkit:test-hub_room
+test  //packages/tddy-daemon-auth:tddy-daemon-auth-unit
+test  //packages/tddy-daemon-auth:test-cross_crate_session_token_acceptance
+test  //packages/tddy-daemon-auth:test-token_service_acceptance
+test  //packages/tddy-agent-launch:test-session_git_identity
