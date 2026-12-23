@@ -68,7 +68,6 @@ test  //packages/tddy-session-sync:test-mirror_acceptance
 test  //packages/tddy-session-sync:test-sync_acceptance
 build //packages/tddy-tui-testkit:tddy-tui-testkit
 test  //packages/tddy-tui-testkit:tddy-tui-testkit-unit
-excluded packages/tddy-tui-testkit/tests/virtual_tui.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tui-testkit.md
 build //packages/tddy-github-inbox:tddy-github-inbox
 test  //packages/tddy-github-inbox:tddy-github-inbox-unit
 test  //packages/tddy-github-inbox:test-inbox_feed_acceptance

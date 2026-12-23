@@ -23,11 +23,11 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-coder-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon` | 29 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-daemon-livekit` | 24 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-desktop` | 30 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md` |
-| `tddy-e2e` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md` |
+| `tddy-coder-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-daemon` | 29 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-daemon-livekit` | 24 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-desktop` | 30 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-e2e` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
 | `tddy-ios-emulator` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
 | `tddy-livekit` | 14 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
 | `tddy-livekit-compat-tests` | 1 | root | — |
@@ -35,8 +35,8 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-livekit-testkit` | 1 | root | — |
 | `tddy-rdp` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
 | `tddy-remote-git-repo-cli` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-room-testkit` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-room-testkit` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
 | `tddy-screenshare` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
 | `tddy-session-sync-cli` | 15 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |
-| `tddy-tools-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-tools-cli` | 25 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-vm-crates.md` |
 | `tddy-vnc` | 16 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md` |

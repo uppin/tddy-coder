@@ -6,15 +6,19 @@ test  //packages/tddy-workflow-recipes:test-backend_invoke_no_tddy_tools_submit
 test  //packages/tddy-workflow-recipes:test-bugfix_analyze_persistence
 test  //packages/tddy-workflow-recipes:test-bugfix_interview_acceptance
 test  //packages/tddy-workflow-recipes:test-bugfix_interview_granular
+test  //packages/tddy-workflow-recipes:test-bugfix_reproduce_worktree
 test  //packages/tddy-workflow-recipes:test-demo_plan_recipe_unit
 test  //packages/tddy-workflow-recipes:test-free_prompting_activity_pane_hooks
 test  //packages/tddy-workflow-recipes:test-free_prompting_agent_invoke
 test  //packages/tddy-workflow-recipes:test-fs_port
+test  //packages/tddy-workflow-recipes:test-generated_files_are_current
 test  //packages/tddy-workflow-recipes:test-github_rest_call_carries_the_session_hosts_token
 test  //packages/tddy-workflow-recipes:test-github_tools_recipe_prompt_acceptance
 test  //packages/tddy-workflow-recipes:test-goals_contract
 test  //packages/tddy-workflow-recipes:test-grill_me_repo_plan
+test  //packages/tddy-workflow-recipes:test-merge_pr_git_integration
 test  //packages/tddy-workflow-recipes:test-merge_pr_recipe_acceptance
+test  //packages/tddy-workflow-recipes:test-merge_pr_skeleton_unit
 test  //packages/tddy-workflow-recipes:test-module_shape
 test  //packages/tddy-workflow-recipes:test-plan_task_submit_retry
 test  //packages/tddy-workflow-recipes:test-pr_stack_branch_link_acceptance
@@ -24,6 +28,8 @@ test  //packages/tddy-workflow-recipes:test-pr_stack_internal_status_table
 test  //packages/tddy-workflow-recipes:test-pr_stack_pr_adoption_acceptance
 test  //packages/tddy-workflow-recipes:test-pr_stack_pr_insight_acceptance
 test  //packages/tddy-workflow-recipes:test-pr_stack_pr_sync_acceptance
+test  //packages/tddy-workflow-recipes:test-pr_stack_pull_base_acceptance
+test  //packages/tddy-workflow-recipes:test-pr_stack_realign_failure_acceptance
 test  //packages/tddy-workflow-recipes:test-pr_stack_repoint_acceptance
 test  //packages/tddy-workflow-recipes:test-pr_stack_repoint_dead_end_acceptance
 test  //packages/tddy-workflow-recipes:test-pr_stack_set_parents_acceptance
@@ -34,17 +40,12 @@ test  //packages/tddy-workflow-recipes:test-recipe_hook_on_enter_exit_sinks
 test  //packages/tddy-workflow-recipes:test-recipe_policy_red
 test  //packages/tddy-workflow-recipes:test-review_recipe_artifact_acceptance
 test  //packages/tddy-workflow-recipes:test-review_recipe_unit
+test  //packages/tddy-workflow-recipes:test-schema_validation_tests
 test  //packages/tddy-workflow-recipes:test-tdd_demo_workflow_config
 test  //packages/tddy-workflow-recipes:test-tdd_interview_acceptance
 test  //packages/tddy-workflow-recipes:test-tdd_interview_handoff_unit
 test  //packages/tddy-workflow-recipes:test-tdd_small_acceptance
 test  //packages/tddy-workflow-recipes:test-tdd_small_hooks_smoke
 test  //packages/tddy-workflow-recipes:test-workflow_recipe_acceptance
-excluded packages/tddy-workflow-recipes/tests/bugfix_reproduce_worktree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
-excluded packages/tddy-workflow-recipes/tests/merge_pr_git_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
-excluded packages/tddy-workflow-recipes/tests/merge_pr_skeleton_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
-excluded packages/tddy-workflow-recipes/tests/pr_stack_pull_base_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
-excluded packages/tddy-workflow-recipes/tests/pr_stack_realign_failure_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
-excluded packages/tddy-workflow-recipes/tests/schema_validation_tests.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-workflow-recipes.md
 test  //packages/tddy-service:tddy-service-unit
 test  //packages/tddy-tui-testkit:test-virtual_tui

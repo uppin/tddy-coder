@@ -209,15 +209,17 @@ The aim is that all of the repository's code ends up on Bazel: everything below 
 resting state, and each TODO says what it would take.
 
 The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO in `docs/dev/todo/`:
-`2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-workflow-recipes-build-script.md`,
+`2026-12-22-bazel-protobuf-codegen-build-scripts.md`,
 `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md`.
 `tddy-zed-extensions` is out too (`2026-12-22-bazel-tests-tddy-zed-extensions.md`): `tree-sitter`'s wasm
 support builds `wasmtime-c-api-impl`, whose build script runs `cmake`, and the runner has none. A build
 script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an annotation.
+A build script that writes into its own source tree (`tddy-workflow-recipes`'s regenerates the committed `generated/`) is not run by Bazel: the
+generator is a function in `build/generate.rs`, `build.rs` calls it, and a test calls it into a temporary directory and compares with the committed files.
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, service, tui-testkit, daemon-auth, spawn, tool-engine, worktree-service.
+subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, workflow-recipes.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with
