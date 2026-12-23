@@ -322,7 +322,18 @@ fn dispatch(
             | Subcommand::LsRemote
             | Subcommand::Pull
     ) {
-        return remotes::run(sub, globals, args, ctx);
+        let outcome = Cx::new(ctx, globals).and_then(|cx| remotes::run_cx(sub, &cx, args));
+        let Err(fail) = outcome else {
+            return 0;
+        };
+        return match fail {
+            Fail::Fatal(message) => report(ctx, &format!("fatal: {message}\n"), 128),
+            Fail::Error(code, message) => report(ctx, &format!("error: {message}\n"), code),
+            Fail::Raw(code, text) => report(ctx, &text, code),
+            Fail::Silent(code) => code,
+            Fail::Usage(message) => report(ctx, &format!("error: {message}\n"), 129),
+            Fail::Refuse(why) => refuse(ctx, argv, &why),
+        };
     }
     let outcome = Cx::new(ctx, globals).and_then(|cx| commands::run(sub, &cx, args));
     let Err(fail) = outcome else {

@@ -57,5 +57,11 @@ pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
         Subcommand::Mv => mv::run(cx, args),
         Subcommand::Rm => rm::run(cx, args),
         Subcommand::Worktree => worktree::run(cx, args),
+        Subcommand::Remote
+        | Subcommand::Push
+        | Subcommand::Fetch
+        | Subcommand::Clone
+        | Subcommand::LsRemote
+        | Subcommand::Pull => crate::remotes::run_cx(sub, cx, args),
     }
 }

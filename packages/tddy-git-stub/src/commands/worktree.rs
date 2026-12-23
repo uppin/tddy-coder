@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::args::{unsupported, Args, Tok};
 use crate::checkout::switch_tree;
+use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
 use crate::head::{self, Head};
@@ -146,7 +147,28 @@ fn decide(
         Some(spec) if refs::resolve(repo, &format!("refs/heads/{spec}"))?.is_some() => {
             Ok((existing_branch(spec)?, "checking out".into()))
         }
-        Some(spec) => Ok((Checkout::Detached(commit(spec)?), "detached".into())),
+        Some(spec) => {
+            if let Some((remote, start)) = dwim_remote_tracking(repo, spec)? {
+                let mut file = ConfigFile::load(&repo.common_dir.join("config"))?;
+                file.set(
+                    &Key::parse(&format!("branch.{spec}.remote")).unwrap(),
+                    &remote,
+                )?;
+                file.set(
+                    &Key::parse(&format!("branch.{spec}.merge")).unwrap(),
+                    &format!("refs/heads/{spec}"),
+                )?;
+                file.save()?;
+                return Ok((
+                    Checkout::NewBranch {
+                        name: spec.to_string(),
+                        start,
+                    },
+                    "new".into(),
+                ));
+            }
+            Ok((Checkout::Detached(commit(spec)?), "detached".into()))
+        }
         None => {
             let name = path
                 .file_name()
@@ -158,6 +180,34 @@ fn decide(
             let start = start_or_head(None)?;
             Ok((Checkout::NewBranch { name, start }, "new".into()))
         }
+    }
+}
+
+/// The remote-tracking branch a bare branch name abbreviates, when exactly one
+/// remote carries it — the `git checkout <branch>` DWIM that `worktree add` shares.
+fn dwim_remote_tracking(repo: &Repo, spec: &str) -> R<Option<(String, Oid)>> {
+    if spec.starts_with("refs/") || spec == "HEAD" || spec.starts_with('-') {
+        return Ok(None);
+    }
+    if !is_valid_branch_name(spec) {
+        return Ok(None);
+    }
+    let mut found = Vec::new();
+    for r in refs::list(repo, "refs/remotes/")? {
+        if let Some(rest) = r.name.strip_prefix("refs/remotes/") {
+            if let Some((remote, branch)) = rest.split_once('/') {
+                if branch == spec {
+                    found.push((remote.to_string(), r.oid));
+                }
+            }
+        }
+    }
+    match found.len() {
+        0 => Ok(None),
+        1 => Ok(Some(found.into_iter().next().expect("exactly one"))),
+        _ => Err(Fail::fatal(format!(
+            "multiple remote-tracking branches match '{spec}'"
+        ))),
     }
 }
 
