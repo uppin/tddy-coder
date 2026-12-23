@@ -82,9 +82,9 @@ policies:
 #[serial]
 fn output_file_writes_log_to_path_with_target_in_format() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-log-config-file");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
     let log_file = tmp.join("test.log");
 
     let mut loggers = HashMap::new();
@@ -119,8 +119,6 @@ fn output_file_writes_log_to_path_with_target_in_format() {
         "format should include target, got: {}",
         content
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]
@@ -153,9 +151,9 @@ fn output_mute_discards_logs() {
 #[serial]
 fn log_rotation_renames_existing_file_with_timestamp() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-log-rotation");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
     let log_file = tmp.join("debug.log");
     std::fs::write(&log_file, "old content\n").unwrap();
 
@@ -200,17 +198,15 @@ fn log_rotation_renames_existing_file_with_timestamp() {
 
     let new_content = std::fs::read_to_string(&log_file).unwrap_or_default();
     assert!(new_content.contains("new content"));
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]
 #[serial]
 fn log_rotation_prunes_beyond_max_rotated() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-log-rotation-prune");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
     let log_file = tmp.join("x.log");
     std::fs::write(&log_file, "current").unwrap();
 
@@ -261,8 +257,6 @@ fn log_rotation_prunes_beyond_max_rotated() {
         "should keep at most 3 rotated files, got {}",
         rotated_count
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]

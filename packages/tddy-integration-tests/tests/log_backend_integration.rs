@@ -10,9 +10,9 @@ use tddy_core::{redirect_debug_output, resolve_log_defaults};
 #[serial]
 fn resolve_log_defaults_returns_conversation_path_when_none() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-resolve-log-defaults");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
 
     // When
     let result = resolve_log_defaults(None, None::<&std::path::Path>, &tmp);
@@ -34,17 +34,15 @@ fn resolve_log_defaults_returns_conversation_path_when_none() {
         log::LevelFilter::Debug,
         "resolve_log_defaults should bump log level to Debug when no explicit debug_output_path"
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]
 #[serial]
 fn resolve_log_defaults_returns_explicit_path_when_set() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-resolve-log-explicit");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
 
     let explicit = tmp.join("custom.jsonl");
 
@@ -57,16 +55,15 @@ fn resolve_log_defaults_returns_explicit_path_when_set() {
         Some(explicit),
         "should return explicit path when set"
     );
-    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]
 #[serial]
 fn redirect_debug_output_writes_to_file() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-redirect-debug");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
 
     let log_file = tmp.join("debug.log");
     tddy_core::init_tddy_logger_legacy(true, None, None);
@@ -82,6 +79,4 @@ fn redirect_debug_output_writes_to_file() {
         "log should be written to file, got: {}",
         content
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }
