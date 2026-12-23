@@ -26,7 +26,12 @@ use std::process::Command;
 /// a normal dependency's kind as JSON `null`, which is exactly the distinction M2's
 /// `tddy-supervisor` case turned on.
 fn resolved_dependencies(crate_name: &str) -> Vec<(String, String)> {
-    let output = Command::new(env!("CARGO"))
+    // Read at run time: cargo sets `CARGO` for a test process, and so does the Bazel target. It is
+    // made absolute because the child runs in another directory.
+    let cargo = tddy_workspace_bins::absolute_program(
+        &std::env::var("CARGO").expect("`CARGO` names the cargo that runs this test"),
+    );
+    let output = Command::new(cargo)
         .args(["metadata", "--format-version", "1", "--no-deps"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

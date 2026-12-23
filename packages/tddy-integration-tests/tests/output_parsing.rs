@@ -8,9 +8,9 @@ use tddy_workflow_recipes::{
 
 #[test]
 fn parse_planning_response_resolves_prd_path_to_file_content() {
-    let session_dir = std::env::temp_dir().join("tddy-parse-prd-path-test");
-    let _ = std::fs::remove_dir_all(&session_dir);
-    std::fs::create_dir_all(&session_dir).expect("create dir");
+    // A directory of its own per test, so parallel runs of this binary never share one.
+    let session = tempfile::tempdir().expect("create a temp dir");
+    let session_dir = session.path().to_path_buf();
 
     let prd_content = "# PRD\n\n## Summary\nFeature from file\n\n## TODO\n\n- [ ] Task 1";
     std::fs::write(session_dir.join("PRD.md"), prd_content).expect("write PRD.md");
@@ -23,8 +23,6 @@ fn parse_planning_response_resolves_prd_path_to_file_content() {
         "prd should contain file content, got: {}",
         out.prd
     );
-
-    let _ = std::fs::remove_dir_all(&session_dir);
 }
 
 /// When the agent submits `"prd": "PRD.md"` (a file path reference) but the file doesn't exist
@@ -37,9 +35,9 @@ fn parse_planning_response_resolves_prd_path_to_file_content() {
 #[test]
 fn parse_planning_response_rejects_unresolvable_prd_file_path() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-parse-prd-missing-file-test");
-    let _ = std::fs::remove_dir_all(&session_dir);
-    std::fs::create_dir_all(&session_dir).expect("create dir");
+    // A directory of its own per test, so parallel runs of this binary never share one.
+    let session = tempfile::tempdir().expect("create a temp dir");
+    let session_dir = session.path().to_path_buf();
 
     let json = r##"{"goal":"plan","prd":"PRD.md"}"##;
 
@@ -53,8 +51,6 @@ fn parse_planning_response_rejects_unresolvable_prd_file_path() {
          but got Ok with prd={:?} — the literal filename became PRD content",
         result.as_ref().ok().map(|o| &o.prd)
     );
-
-    let _ = std::fs::remove_dir_all(&session_dir);
 }
 
 #[test]
@@ -131,9 +127,9 @@ fn write_artifacts_rejects_empty_prd() {
     use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
 
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-write-empty-prd-test");
-    let _ = std::fs::remove_dir_all(&session_dir);
-    std::fs::create_dir_all(&session_dir).expect("create dir");
+    // A directory of its own per test, so parallel runs of this binary never share one.
+    let session = tempfile::tempdir().expect("create a temp dir");
+    let session_dir = session.path().to_path_buf();
 
     let planning = PlanningOutput {
         prd: String::new(),
@@ -151,8 +147,6 @@ fn write_artifacts_rejects_empty_prd() {
         result.is_err(),
         "write_artifacts should reject empty prd, got Ok"
     );
-
-    let _ = std::fs::remove_dir_all(&session_dir);
 }
 
 /// write_artifacts rejects PlanningOutput with whitespace-only prd.
@@ -161,9 +155,9 @@ fn write_artifacts_rejects_whitespace_only_prd() {
     use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
 
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-write-ws-prd-test");
-    let _ = std::fs::remove_dir_all(&session_dir);
-    std::fs::create_dir_all(&session_dir).expect("create dir");
+    // A directory of its own per test, so parallel runs of this binary never share one.
+    let session = tempfile::tempdir().expect("create a temp dir");
+    let session_dir = session.path().to_path_buf();
 
     let planning = PlanningOutput {
         prd: "   \n   ".to_string(),
@@ -181,8 +175,6 @@ fn write_artifacts_rejects_whitespace_only_prd() {
         result.is_err(),
         "write_artifacts should reject whitespace-only prd, got Ok"
     );
-
-    let _ = std::fs::remove_dir_all(&session_dir);
 }
 
 /// Generated markdown files contain relative links to peer documents.
@@ -191,9 +183,9 @@ fn markdown_cross_references_added() {
     use tddy_workflow_recipes::{write_artifacts, PlanningOutput};
 
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-crossref-test");
-    let _ = std::fs::remove_dir_all(&session_dir);
-    std::fs::create_dir_all(&session_dir).expect("create dir");
+    // A directory of its own per test, so parallel runs of this binary never share one.
+    let session = tempfile::tempdir().expect("create a temp dir");
+    let session_dir = session.path().to_path_buf();
 
     let planning = PlanningOutput {
         prd: "# PRD\n## Summary\nFeature.\n\n## TODO\n\n- [ ] Task 1".to_string(),
@@ -215,8 +207,6 @@ fn markdown_cross_references_added() {
         prd_content.contains("## TODO") && prd_content.contains("Task 1"),
         "PRD.md should contain TODO content as last section"
     );
-
-    let _ = std::fs::remove_dir_all(&session_dir);
 }
 
 /// parse_evaluate_response() extracts summary, risk_level, issues, and build_results correctly.

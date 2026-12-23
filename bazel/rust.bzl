@@ -33,6 +33,7 @@ def tddy_rust_crate(
         unit_test_skips = [],
         unit_tests = True,
         test_data = [],
+        test_compile_data = [],
         test_run_env = {},
         test_bins = {},
         git_stub = True,
@@ -48,7 +49,7 @@ def tddy_rust_crate(
     Targets, for a package named `name` (its Cargo name, dashes kept):
 
     - `name` — the `rust_library` (crate name with `_`); for a bin-only package (`lib = False`), the
-      `rust_binary` of its single `[[bin]]`.
+      `rust_binary` of its single `[[bin]]`. A package with neither (`lib = False`, no `bins`) has only its `test-<stem>` targets.
     - `bin-<bin>` — a `rust_binary` per entry of `bins` (Cargo `[[bin]]` name → its source file).
     - `<name>-unit` — the in-crate `#[cfg(test)]` tests (`cargo test --lib`).
     - `test-<stem>` — one `rust_test` per `tests/<stem>.rs` (`cargo test --test <stem>`); files under
@@ -97,6 +98,7 @@ def tddy_rust_crate(
             and the files it `include_str!`s, which Cargo finds beside `build.rs`.
         protoc: True when the build script compiles .proto files: `PROTOC` names the protoc of the
             registered proto toolchain (`//bazel:protoc`), so no protoc comes from nix or `PATH`.
+        test_compile_data: files an integration test reads at compile time with `include_str!`/`include_bytes!` from outside the package (a sibling's `-cargo-files` filegroup), given to the `test-<stem>` targets only.
         rustc_env: extra compile-time environment for every target.
         edition: the Rust edition.
         visibility: visibility of the library and binaries.
@@ -115,7 +117,7 @@ def tddy_rust_crate(
         visibility = ["//visibility:public"],
     )
 
-    srcs = native.glob(["src/**/*.rs"])
+    srcs = native.glob(["src/**/*.rs"], allow_empty = not lib and not bins)
     package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
     compile_data = _without(package_files, srcs)
 
@@ -151,6 +153,8 @@ def tddy_rust_crate(
     for bin_name, bin_label in test_bins.items():
         bin_data.append(bin_label)
         test_env["CARGO_BIN_EXE_" + bin_name] = "$(rootpath %s)" % bin_label
+        # A test that reads it with `std::env::var_os` at run time (not `env!`) needs it in the run environment too.
+        run_env["CARGO_BIN_EXE_" + bin_name] = "$(rootpath %s)" % bin_label
         bin_target = native.package_relative_label(bin_label)
         if bin_target.name == bin_name:
             bin_dirs[bin_target.package] = bin_name
@@ -207,8 +211,10 @@ def tddy_rust_crate(
             )
         lib_deps = [":" + name]
     else:
-        if len(bins) != 1:
-            fail("a bin-only package (lib = False) needs exactly one entry in bins")
+        # A package with neither a library nor a binary (`tddy-integration-tests`) is tests only: its
+        # `tests/*.rs` get the package's normal dependencies and its dev-dependencies together.
+        if len(bins) > 1:
+            fail("a bin-only package (lib = False) takes at most one entry in bins")
         lib_deps = []
 
     for bin_name, bin_src in bins.items():
@@ -243,7 +249,7 @@ def tddy_rust_crate(
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
-            compile_data = _without(package_files, test_srcs),
+            compile_data = _without(package_files, test_srcs) + test_compile_data,
             rustc_env = test_env,
         )
 

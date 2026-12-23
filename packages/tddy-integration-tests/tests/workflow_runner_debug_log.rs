@@ -16,9 +16,9 @@ use tddy_workflow_recipes::TddRecipe;
 #[cfg(unix)]
 fn debug_log_written_to_session_dir_when_plan_fails() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-debug-log-on-plan-fail");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).unwrap();
+    // A directory of its own per run, so parallel runs of this binary never share one.
+    let tmp_dir = tempfile::tempdir().unwrap();
+    let tmp = tmp_dir.path().to_path_buf();
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok("not valid plan json");
@@ -78,6 +78,4 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
         session_dir.display(),
         error_msg,
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }

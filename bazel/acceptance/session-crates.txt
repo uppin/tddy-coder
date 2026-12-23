@@ -1,0 +1,169 @@
+# build(bazel): build daemon-sandbox, session-activity and the other session crates with Bazel (#bazel-rust-2 17/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/session-crates.txt
+build //packages/tddy-daemon-sandbox:tddy-daemon-sandbox
+test  //packages/tddy-daemon-sandbox:tddy-daemon-sandbox-unit
+test  //packages/tddy-daemon-sandbox:test-action_service_acceptance
+test  //packages/tddy-daemon-sandbox:test-fs_port
+test  //packages/tddy-daemon-sandbox:test-jail_main_recording
+test  //packages/tddy-daemon-sandbox:test-jail_terminal_snapshot_acceptance
+test  //packages/tddy-daemon-sandbox:test-sandbox_app_dependency_reverses
+test  //packages/tddy-daemon-sandbox:test-sandbox_runner_inspect
+test  //packages/tddy-daemon-sandbox:test-sandbox_stdio_seatbelt_acceptance
+test  //packages/tddy-daemon-sandbox:test-task_service_log_acceptance
+test  //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
+test  //packages/tddy-daemon-sandbox:test-tool_catalog_sync
+test  //packages/tddy-daemon-sandbox:test-tool_egress_allowlist_acceptance
+test  //packages/tddy-daemon-sandbox:test-workspace_tool_sandbox_plan_unit
+excluded packages/tddy-daemon-sandbox/tests/action_sandbox_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+excluded packages/tddy-daemon-sandbox/tests/declared_tools_workspace_jail_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+excluded packages/tddy-daemon-sandbox/tests/hermetic_build_action_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+excluded packages/tddy-daemon-sandbox/tests/sandbox_runner_spawn_smoke.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+excluded packages/tddy-daemon-sandbox/tests/sandbox_runner_stdio_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+excluded packages/tddy-daemon-sandbox/tests/sandbox_session_stdio_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
+build //packages/tddy-session-files:tddy-session-files
+test  //packages/tddy-session-files:tddy-session-files-unit
+test  //packages/tddy-session-files:test-context_files_acceptance
+test  //packages/tddy-session-files:test-context_read_deadline_acceptance
+test  //packages/tddy-session-files:test-fs_port
+test  //packages/tddy-session-files:test-opencode_context_files
+test  //packages/tddy-session-files:test-pr_stack_child_doc_attachment_acceptance
+test  //packages/tddy-session-files:test-pr_stack_context_docs_acceptance
+test  //packages/tddy-session-files:test-staged_attachment_path_validation
+test  //packages/tddy-session-files:test-work_queue_file_scope_validation
+excluded packages/tddy-session-files/tests/context_file_frames_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-files.md
+test  //packages/tddy-integration-tests:test-codex_oauth_web_relay_acceptance
+test  //packages/tddy-integration-tests:test-evaluate_unit
+test  //packages/tddy-integration-tests:test-fixtures
+test  //packages/tddy-integration-tests:test-log_backend_integration
+test  //packages/tddy-integration-tests:test-log_config_acceptance
+test  //packages/tddy-integration-tests:test-output_parsing
+test  //packages/tddy-integration-tests:test-question_option_serde
+test  //packages/tddy-integration-tests:test-red_markers_production_only
+test  //packages/tddy-integration-tests:test-refactor_unit
+test  //packages/tddy-integration-tests:test-sandbox_egress_relay_tls
+test  //packages/tddy-integration-tests:test-stack_child_linking_acceptance
+test  //packages/tddy-integration-tests:test-stream_parsing
+test  //packages/tddy-integration-tests:test-task_remote_ctx_acceptance
+test  //packages/tddy-integration-tests:test-toolcall_relay_presenter_stuck
+test  //packages/tddy-integration-tests:test-validate_refactor_unit
+test  //packages/tddy-integration-tests:test-workflow_goal_conditions_acceptance
+test  //packages/tddy-integration-tests:test-workflow_runner_debug_log
+excluded packages/tddy-integration-tests/tests/acceptance_async_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/acceptance_tdd_graph_engine.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/acceptance_tests_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/acp_backend_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/acp_host_bridge_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/backend_abstraction.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/backend_args.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/changeset_failed_on_task_error.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/changeset_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/changeset_transitional_persistence.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/codex_acp_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/codex_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/context_header_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/conversation_output.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/cursor_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/daemon_sessions_layout_regression.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/demo_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/evaluate_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/exploration_artifact_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/full_workflow_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/green_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/green_new_agent_session_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/green_submit_remediation_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/opencode_acp_backend.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/plan_hook_session_allocation_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/planning_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/red_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/refactor_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/session_dir_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/session_lifecycle_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/session_uuid_v7_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/single_session_lifecycle_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/tddy_coder_acp_agent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/tool_session_provider_route.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/update_docs_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/validate_refactor_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/web_session_creation_contract.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/workflow_artifacts_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/workflow_graph.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/chain_pr_base_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/session_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+excluded packages/tddy-integration-tests/tests/worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+build //packages/tddy-bsp:tddy-bsp
+test  //packages/tddy-bsp:tddy-bsp-unit
+test  //packages/tddy-bsp:test-bsp_service_acceptance
+test  //packages/tddy-bsp:test-fs_port
+build //packages/tddy-demo-runner:tddy-demo-runner
+test  //packages/tddy-demo-runner:tddy-demo-runner-unit
+test  //packages/tddy-demo-runner:test-demo_orchestrator_acceptance
+test  //packages/tddy-demo-runner:test-qemu_args_unit
+test  //packages/tddy-demo-runner:test-qemu_vm_unit
+build //packages/tddy-session-activity:tddy-session-activity
+test  //packages/tddy-session-activity:tddy-session-activity-unit
+test  //packages/tddy-session-activity:test-activity_watch_unit
+test  //packages/tddy-session-activity:test-answer_refusal_messages
+test  //packages/tddy-session-activity:test-answer_wait_unit
+test  //packages/tddy-session-activity:test-antigravity_hooks_activity_acceptance
+test  //packages/tddy-session-activity:test-antigravity_orchestrator_guard_acceptance
+test  //packages/tddy-session-activity:test-claude_cli_transcript_messages
+test  //packages/tddy-session-activity:test-clear_answered_question_unit
+test  //packages/tddy-session-activity:test-codebase_connection_acceptance
+test  //packages/tddy-session-activity:test-codebase_connection_offer_does_not_block
+test  //packages/tddy-session-activity:test-conversation_rotation_record
+test  //packages/tddy-session-activity:test-cross_host_presence_unit
+test  //packages/tddy-session-activity:test-cursor_transcript_activity
+test  //packages/tddy-session-activity:test-follow_unreachable_record
+test  //packages/tddy-session-activity:test-fs_port
+test  //packages/tddy-session-activity:test-group_stack_changed_activity
+test  //packages/tddy-session-activity:test-hook_decision_question_permission
+test  //packages/tddy-session-activity:test-idle_transition_events_acceptance
+test  //packages/tddy-session-activity:test-idle_transition_watch_kinds_acceptance
+test  //packages/tddy-session-activity:test-idle_transitions_unit
+test  //packages/tddy-session-activity:test-model_report_record
+test  //packages/tddy-session-activity:test-notification_relay_unit
+test  //packages/tddy-session-activity:test-operator_channel_subscriber_acceptance
+test  //packages/tddy-session-activity:test-operator_notification_acceptance
+test  //packages/tddy-session-activity:test-own_session_rename_acceptance
+test  //packages/tddy-session-activity:test-own_session_ssh_key_acceptance
+test  //packages/tddy-session-activity:test-pending_answers_unit
+test  //packages/tddy-session-activity:test-pending_question_capture_acceptance
+test  //packages/tddy-session-activity:test-pending_question_notice
+test  //packages/tddy-session-activity:test-permission_answer_acceptance
+test  //packages/tddy-session-activity:test-permission_request_view
+test  //packages/tddy-session-activity:test-pr_activity_acceptance
+test  //packages/tddy-session-activity:test-project_notification_log_acceptance
+test  //packages/tddy-session-activity:test-project_notification_log_storage
+test  //packages/tddy-session-activity:test-project_notification_log_unit
+test  //packages/tddy-session-activity:test-project_notification_started_by
+test  //packages/tddy-session-activity:test-question_answer_acceptance
+test  //packages/tddy-session-activity:test-question_answer_unit
+test  //packages/tddy-session-activity:test-question_decision_unit
+test  //packages/tddy-session-activity:test-session_liveness_states
+test  //packages/tddy-session-activity:test-session_messages_unit
+test  //packages/tddy-session-activity:test-session_notification_event_unit
+test  //packages/tddy-session-activity:test-session_room_closing
+test  //packages/tddy-session-activity:test-session_usage_stream_acceptance
+test  //packages/tddy-session-activity:test-session_waits_unit
+test  //packages/tddy-session-activity:test-session_watch_stream_unit
+test  //packages/tddy-session-activity:test-session_watch_wake_and_pick_unit
+test  //packages/tddy-session-activity:test-session_watches_unit
+test  //packages/tddy-session-activity:test-stack_plan_json_from_store
+test  //packages/tddy-session-activity:test-trunk_watch_acceptance
+test  //packages/tddy-session-activity:test-work_queue_activity_acceptance
+test  //packages/tddy-session-activity:test-worktree_removal_eligibility
+build //packages/tddy-session-agents:tddy-session-agents
+test  //packages/tddy-session-agents:tddy-session-agents-unit
+test  //packages/tddy-session-agents:test-agent_conversation_system_prompt
+test  //packages/tddy-session-agents:test-agent_session_status_inference_unit
+test  //packages/tddy-session-agents:test-clone_placement_reattach_acceptance
+test  //packages/tddy-session-agents:test-conversation_transcript_record
+test  //packages/tddy-session-agents:test-fs_port
+test  //packages/tddy-session-agents:test-headless_coding_agent_opens_as_a_headless_conversation
+test  //packages/tddy-session-agents:test-opened_room
+test  //packages/tddy-session-agents:test-permission_record_stream_acceptance
+test  //packages/tddy-session-agents:test-permission_request_frames
+test  //packages/tddy-session-agents:test-permission_transcript_frames_acceptance
+test  //packages/tddy-session-agents:test-remote_answer_forward_acceptance
+test  //packages/tddy-session-agents:test-roster_ports
+test  //packages/tddy-session-agents:test-workspace_roster_admission
