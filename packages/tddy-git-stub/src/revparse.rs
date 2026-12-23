@@ -105,13 +105,46 @@ pub fn resolve_commit(repo: &Repo, spec: &str) -> R<Option<Oid>> {
 }
 
 fn index_entry(repo: &Repo, path: &str) -> R<Option<Oid>> {
-    Ok(index::load(repo)?.get(path).map(|e| e.oid))
+    let path = relative_to_root(repo, path)?;
+    Ok(index::load(repo)?.get(&path).map(|e| e.oid))
+}
+
+/// `./name` and `../name` after `<rev>:` or `:` are relative to the working directory, not the
+/// repository root; anything else is already root-relative.
+fn relative_to_root(repo: &Repo, path: &str) -> R<String> {
+    if !(path.starts_with("./") || path.starts_with("../")) {
+        return Ok(path.to_string());
+    }
+    let mut parts: Vec<&str> = repo
+        .prefix()
+        .unwrap_or_default()
+        .split('/')
+        .filter(|p| !p.is_empty())
+        .collect();
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.pop().is_none() {
+                    return Err(Fail::fatal(format!(
+                        "'{path}' is outside repository at '{}'",
+                        repo.work_tree()
+                            .map(|w| w.display().to_string())
+                            .unwrap_or_default()
+                    )));
+                }
+            }
+            name => parts.push(name),
+        }
+    }
+    Ok(parts.join("/"))
 }
 
 fn path_in_tree(repo: &Repo, rev: &Oid, path: &str) -> R<Option<Oid>> {
     let Some(root) = peel(repo, rev, "tree")? else {
         return Ok(None);
     };
+    let path = relative_to_root(repo, path)?;
     let path = path.trim_end_matches('/');
     if path.is_empty() {
         return Ok(Some(root));

@@ -321,6 +321,8 @@ fn renders_how_far_a_plans_journal_got_when_asked_for_its_status() {
 
 #[test]
 fn holds_a_tree_against_the_ref_it_was_committed_as() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree whose statements are exactly those of its last commit
     let workspace = a_committed_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
 
@@ -358,6 +360,8 @@ fn holds_a_tree_against_the_ref_it_was_committed_as() {
 /// service returns the comparison as a value and the caller decides what it means.
 #[test]
 fn exits_non_zero_when_the_tree_no_longer_holds_against_the_ref() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree that has changed a statement since its last commit
     let workspace = a_committed_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
     std::fs::write(
@@ -462,6 +466,8 @@ async fn the_daemon_verifying(
 #[tokio::test]
 async fn verify_carries_a_declared_retarget_through_the_cli_and_the_daemon_and_both_render_the_same_lines(
 ) {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed tree whose call through `Host` now reads through `Roster`, and the binary serving gRPC
     let workspace = a_committed_workspace_holding("pub fn run() {\n    Host::build(1);\n}\n");
     std::fs::write(
@@ -528,6 +534,8 @@ async fn the_daemon_verifying_repoints(
 #[tokio::test]
 async fn verify_carries_a_declared_repoint_through_the_cli_and_the_daemon_and_both_render_the_same_lines(
 ) {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed tree whose call `h.slot(1)` now reads `h.peer.slot(1)`, and the binary serving gRPC
     let workspace = a_committed_workspace_holding("pub fn run(h: &Host) {\n    h.slot(1);\n}\n");
     std::fs::write(
@@ -595,6 +603,8 @@ async fn the_daemon_verifying_rebinds(
 #[tokio::test]
 async fn verify_carries_a_declared_rebind_through_the_cli_and_the_daemon_and_both_render_the_same_lines(
 ) {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed tree whose method now reads its field through `state`, and the binary serving gRPC
     let workspace = a_committed_workspace_holding(
         "impl Host {\n    fn total(&self) -> u32 {\n        let a = self.n + 1;\n        a\n    }\n}\n",

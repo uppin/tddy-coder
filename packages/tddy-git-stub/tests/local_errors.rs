@@ -410,3 +410,20 @@ fn a_hooks_path_of_dev_null_means_no_hook_runs_even_when_one_is_installed() {
     // Then
     assert_eq!(outcome.code, 0, "{}", outcome.stderr);
 }
+
+#[test]
+fn a_dot_slash_path_after_a_revision_is_relative_to_the_working_directory() {
+    // Given
+    let dir = an_unborn_repository();
+    std::fs::create_dir_all(dir.path().join("sub")).unwrap();
+    std::fs::write(dir.path().join("sub/a.txt"), "one\n").unwrap();
+    git(dir.path(), &["add", "sub/a.txt"]);
+    git(dir.path(), &["commit", "-q", "-m", "first"]);
+    // When
+    let outcome = git(&dir.path().join("sub"), &["show", "HEAD:./a.txt"]);
+    let outside = git(&dir.path().join("sub"), &["show", "HEAD:../sub/a.txt"]);
+    // Then
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+    assert_eq!(outcome.stdout, "one\n");
+    assert_eq!(outside.stdout, "one\n");
+}

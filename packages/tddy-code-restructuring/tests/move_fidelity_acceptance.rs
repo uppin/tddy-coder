@@ -403,6 +403,8 @@ fn a_crate_whose_audit_module_reads(audit_text: &str) -> AFixtureWorkspace {
 /// B3 — a link in an item's doc comment follows the moved item.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_doc_link_to_the_moved_item_follows_it() {
+    // TODO(#bazel-rust-2 git-stub-local): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
     // Given a doc comment linking `crate::pairing::peer_has_no_such_session`
     let workspace = a_crate_whose_audit_module_reads(concat!(
         "/// See [`crate::pairing::peer_has_no_such_session`].\n",
@@ -434,6 +436,8 @@ async fn a_doc_link_to_the_moved_item_follows_it() {
 /// B3 — the same, in a module's own `//!` documentation.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_module_doc_link_follows_it() {
+    // TODO(#bazel-rust-2 git-stub-local): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
     // Given a module doc comment linking the predicate
     let workspace = a_crate_whose_audit_module_reads(concat!(
         "//! See [`crate::pairing::peer_has_no_such_session`].\n",
@@ -501,6 +505,8 @@ async fn leaves_prose_and_fenced_examples_alone() {
 /// B3 — `reparent_module` shares the behaviour.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reparented_modules_doc_link_follows_it() {
+    // TODO(#bazel-rust-2 git-stub-local): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-local");
     // Given a doc comment linking `crate::host::attachments::materialize`
     let workspace = an_app_holding(&[
         (
