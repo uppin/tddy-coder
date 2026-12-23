@@ -73,7 +73,7 @@ fn a_data_dir_running_fake_ls_with(arguments: &[&str]) -> tempfile::TempDir {
     std::fs::write(&manifest, text).expect("declare the server");
     let settings = json!({
         "lsp": { "fake-ls": { "binary": {
-            "path": env!("CARGO_BIN_EXE_fake_lsp"),
+            "path": tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
             "arguments": arguments,
         } } }
     });
@@ -101,8 +101,9 @@ fn an_extension_only_worktree() -> tempfile::TempDir {
 /// The built-ins — Rust launching the fake server — then the extensions installed under `data`: the
 /// registry a host builds.
 fn the_supports_installed_under(data: &Path) -> SupportRegistry {
-    let mut supports =
-        SupportRegistry::with_builtin_rust(RustSupport::launching(env!("CARGO_BIN_EXE_fake_lsp")));
+    let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+    ));
     let failures = supports
         .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
         .expect("the extensions register");

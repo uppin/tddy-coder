@@ -10,6 +10,14 @@ bazel_dep(name = "rules_rust", version = "0.75.0")
 bazel_dep(name = "toolchains_protoc", version = "0.6.1")
 bazel_dep(name = "rules_proto", version = "7.1.0")
 
+# cmake comes from here, not nix: `wasmtime-c-api-impl`'s build script (tree-sitter's `wasm` feature, through
+# `tddy-zed-extensions`) spawns it, and nix is where cargo's cmake lives. `rules_foreign_cc` downloads Kitware's
+# prebuilt cmake for the execution platform, and `crate.annotation` below hands it to that one build script.
+# The version is pinned, so a registry update cannot change the cmake the build runs.
+bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
+tools = use_extension("@rules_foreign_cc//foreign_cc:extensions.bzl", "tools")
+tools.cmake(mode = "binary", version = "3.31.12")
+
 protoc = use_extension("@toolchains_protoc//protoc:extensions.bzl", "protoc")
 protoc.toolchain(version = "v27.3")
 use_repo(protoc, "toolchains_protoc_hub")
@@ -38,5 +46,15 @@ crate.from_cargo(
         "aarch64-unknown-linux-gnu",
         "x86_64-unknown-linux-gnu",
     ],
+)
+
+# `wasmtime-c-api-impl`'s build.rs runs `Command::new("cmake") -P cmake/install-headers.cmake`: a bare `cmake` from `PATH`
+# (it does not read `CMAKE`), in script mode, so no make or ninja. Without this the build fails with
+# "failed to spawn `cmake`". `//bazel:cmake` is the hermetic cmake above; `CMAKE_DIR` is the directory holding it.
+crate.annotation(
+    crate = "wasmtime-c-api-impl",
+    build_script_data = ["@@//bazel:cmake"],
+    build_script_env = {"PATH": "$${pwd}/$(CMAKE_DIR)"},
+    build_script_toolchains = ["@@//bazel:cmake"],
 )
 use_repo(crate, "crates")

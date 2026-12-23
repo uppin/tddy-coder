@@ -1,0 +1,34 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-sandbox-app",
+    deps = [
+        "//packages/tddy-actions",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-lsp",
+        "//packages/tddy-lsp-executor",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-darwin",
+        "//packages/tddy-sandbox-runner",
+        "//packages/tddy-service",
+        "//packages/tddy-stdio",
+        "//packages/tddy-task",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-usage",
+    ],
+    dev_deps = [
+        "//packages/tddy-session-tool-client",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+    ],
+    bins = {"tddy-sandbox-app": "src/main.rs"},
+    # `sandboxed_codebase_seatbelt_acceptance` needs the `tddy-sandbox-runner` and `tddy-tools` binaries (two packages; a test finds its workspace
+    # binaries in one directory, and `tddy-tools-cli` is not on Bazel) and applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox.
+    excluded_tests = ["tests/sandboxed_codebase_seatbelt_acceptance.rs"],
+)

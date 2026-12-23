@@ -33,9 +33,11 @@ const A_PROGRESS_STEP: Duration = Duration::from_secs(5);
 
 /// A host whose language server is `fake_lsp` started with `args`.
 fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
     spec.args = args;
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);

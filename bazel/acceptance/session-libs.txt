@@ -1,7 +1,7 @@
 # build(bazel): build changeset, session-catalog, zed-extensions and the session crates with Bazel (#bazel-rust 8/11)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/session-libs.txt
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
-# tddy-zed-extensions is not on Bazel: see docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
+# tddy-zed-extensions is built by bazel/acceptance/zed-cmake.txt (#bazel-rust-2 19/19)
 build //packages/tddy-changeset:tddy-changeset
 test //packages/tddy-changeset:tddy-changeset-unit
 test //packages/tddy-changeset:test-agent_activity_coalesced_times

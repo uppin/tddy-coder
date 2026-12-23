@@ -208,18 +208,22 @@ the `git-stub-remotes`, `git-stub-diff` and `git-stub-merge` nodes.
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
 resting state, and each TODO says what it would take.
 
-The crates the `#bazel-rust` streak leaves out are recorded one cause per TODO in `docs/dev/todo/`:
-`2026-12-22-bazel-protobuf-codegen-build-scripts.md`,
-`2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-tauri-desktop.md`, `2026-12-22-bazel-vm-crates.md`.
-`tddy-zed-extensions` is out too (`2026-12-22-bazel-tests-tddy-zed-extensions.md`): `tree-sitter`'s wasm
-support builds `wasmtime-c-api-impl`, whose build script runs `cmake`, and the runner has none. A build
-script that runs a host tool, unlike a `cc` one, needs a hermetic tool, not an annotation.
+What is left of the Rust workspace after `#bazel-rust-2` is 20 crates that all reach `tddy-livekit` (the LiveKit SDK: `webrtc-sys` needs a prebuilt
+libwebrtc) or Tauri: `2026-12-22-bazel-rust-3-native-sdks.md` has the order and what releases each, and
+`2026-12-22-bazel-livekit-webrtc.md` and `2026-12-22-bazel-tauri-desktop.md` the causes.
+
+**A third-party build script that spawns a host tool needs the tool from Bazel, not from `PATH`.** `tree-sitter`'s `wasm` feature builds
+`wasmtime-c-api-impl`, whose build script runs a bare `cmake -P cmake/install-headers.cmake` (it ignores `CMAKE`; script mode, so no make or ninja). The cmake
+is `rules_foreign_cc`'s prebuilt one (`bazel_dep` and `tools.cmake(mode = "binary", version = …)` in `MODULE.bazel`); `//bazel:cmake` (`bazel/cmake.bzl`)
+stages it and exposes its directory as the make variable `CMAKE_DIR`; a `crate.annotation` puts that directory on the script's `PATH`
+(`build_script_env = {"PATH": "$${pwd}/$(CMAKE_DIR)"}`, `build_script_toolchains`). In an annotation a label of this repo is spelled `@@//bazel:cmake`.
+Without the annotation the build fails with ``failed to spawn `cmake` ``. `bazel aquery` on the script's `CargoBuildScriptRun` shows the toolchain's directory as `PATH` and the cmake binary as an input.
 A build script that writes into its own source tree (`tddy-workflow-recipes`'s regenerates the committed `generated/`) is not run by Bazel: the
 generator is a function in `build/generate.rs`, `build.rs` calls it, and a test calls it into a temporary directory and compares with the committed files.
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, host-roster, agent-launch.
+subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, host-roster, agent-launch, index-daemon, sandbox-app.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with

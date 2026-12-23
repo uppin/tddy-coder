@@ -38,9 +38,11 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-            .with_capabilities(tddy_code_restructuring::client_capabilities())
-            .with_initialization_options(tddy_code_restructuring::server_settings()),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        )))
+        .with_capabilities(tddy_code_restructuring::client_capabilities())
+        .with_initialization_options(tddy_code_restructuring::server_settings()),
     );
     build_code_index_entry(CodeIndexPorts {
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
@@ -55,9 +57,11 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
 /// at once and never claims to load anything — which is what the other forty-odd tests here want,
 /// and the one thing a test about *waiting for a graph* cannot use.
 fn a_host_over_fake_language_servers_that_load_a_graph() -> tddy_rpc::ServiceEntry {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
     spec.args = vec!["--loads-crate-graph".to_string()];
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
@@ -1402,9 +1406,11 @@ async fn a_dirty_plan_reaches_disk_within_the_flush_interval() {
 
 /// A host whose fake language servers report their locations inside the workspace they serve.
 fn a_host_over_fake_language_servers_answering_in_their_workspace() -> tddy_rpc::ServiceEntry {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
     spec.args = vec![
         "--answers-in-its-workspace".to_string(),
         "--loads-crate-graph".to_string(),

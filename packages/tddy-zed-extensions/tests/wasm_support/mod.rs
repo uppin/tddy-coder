@@ -180,7 +180,7 @@ impl AWorktree {
         let dir = tempfile::TempDir::new().expect("temp worktree");
         fs::create_dir_all(dir.path().join("bin")).expect("the worktree's bin dir");
         std::os::unix::fs::symlink(
-            env!("CARGO_BIN_EXE_fake_lsp"),
+            tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
             dir.path().join("bin").join(FAKE_LS),
         )
         .expect("link fake-ls to the fake server");

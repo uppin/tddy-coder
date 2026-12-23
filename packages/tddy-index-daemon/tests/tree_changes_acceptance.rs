@@ -24,7 +24,9 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp")),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        ))),
     );
     WorkspaceIndex::new(LspRegistry::new(
         allow,

@@ -1,0 +1,49 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-index-daemon",
+    deps = [
+        "//packages/tddy-code-analysis",
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-core",
+        "//packages/tddy-fs",
+        "//packages/tddy-lsp",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-stdio",
+        "//packages/tddy-task",
+        "//packages/tddy-zed-extensions",
+    ],
+    dev_deps = [
+        "//packages/tddy-workspace-bins",
+    ],
+    bins = {"tddy-index-daemon": "src/main.rs"},
+    # build.rs: a prost pass with the RpcService generator, a tonic pass and a descriptor set for `code_index.proto`.
+    build_script = True,
+    build_deps = ["//packages/tddy-codegen"],
+    protoc = True,
+    # The tests start `fake_lsp` and the daemon itself.
+    test_bins = {"fake_lsp": ":bin-fake_lsp", "tddy-index-daemon": ":bin-tddy-index-daemon"},
+    # `extension_anchors` and `extension_references` copy `tddy-zed-extensions`'s test fixtures (also through its `testkit`).
+    test_data = ["//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files"],
+    # These two apply plans end to end (`cargo check` as the compile gate, git for tracked files) and fail in Bazel, with and without its sandbox,
+    # and with `cargo` on `PATH`: `a_test_binary_move_in_plan_a_moves_plan_bs_file_hint`, `a_second_plan_applies_after_a_first_ran_under_the_same_root`,
+    # `fails_an_apply_that_leaves_a_tree_the_compiler_rejects` and `refuses_a_move_of_a_file_git_does_not_track_before_writing_anything` — cause not found.
+    excluded_tests = [
+        "tests/code_index_service_acceptance.rs",
+        "tests/live_plans_acceptance.rs",
+    ],
+)
+
+# Cargo builds the lsp package's fake server as this package's own `[[bin]]`; Bazel reuses that target.
+alias(
+    name = "bin-fake_lsp",
+    actual = "//packages/tddy-lsp:bin-fake_lsp",
+)
+
+# The `.proto` alone, for tests of other crates that read it.
+filegroup(
+    name = "proto",
+    srcs = glob(["proto/*.proto"]),
+    visibility = ["//visibility:public"],
+)

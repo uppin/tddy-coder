@@ -1,33 +1,23 @@
-# 2026-12-22 — Bazel: `tddy-zed-extensions` is not built by Bazel
+# 2026-12-22 — Bazel: `tddy-zed-extensions` tests left out of the Bazel build
 
 **Category:** Future enhancement
-**Source:** `#bazel-rust` 8/11 (PR #1299, `feature/bazel-rust/session-libs`)
+**Source:** `#bazel-rust-2` 19/19 (`feature/bazel-rust-2/zed-cmake`, PR #1317) — build(bazel): build tddy-zed-extensions with a hermetic cmake, then index-daemon, lsp-executor, tools and sandbox-app
 
 ## Why it was deferred
 
-The whole crate is left out of the Bazel build: it has no `BUILD.bazel`, and neither it nor its tests are in
-`bazel/acceptance/session-libs.txt`. cargo still builds and tests it (`./test -p tddy-zed-extensions`, CI).
+`tddy-zed-extensions` builds under Bazel (its `tree-sitter` wasm build runs the hermetic cmake) and 2 of its 3 planned exclusions pass as they are. One file stays out. cargo still runs it (`./test -p tddy-zed-extensions`, CI).
 
-Its dependency `tree-sitter` (feature `wasm`) pulls `wasmtime-c-api-impl` 36, whose `build.rs` runs
-`cmake -P cmake/install-headers.cmake` to install the C API headers (and to configure `wasmtime/conf.h`
-from `conf.h.in`), and tree-sitter's own build script compiles its wasm support against those headers.
-`cmake` is not on the runner's PATH — `scripts/bazel-acceptance.sh` runs under `env -i` with a nix-free
-PATH — so the build script fails with `failed to spawn cmake: No such file or directory`.
+| Test | Why it is left out |
+|---|---|
+| `packages/tddy-zed-extensions/tests/language_server_acceptance.rs` | the test process **aborts (SIGABRT)** about 1 run in 20 when the host is loaded (load average 60-80; `--runs_per_test=20 --local_test_jobs=8`; twice in two stress runs, once alone at 20 runs, never in 40 or 120 runs of the target alone). The macOS crash report puts the abort in `wasmtime::runtime::vm::sys::unix::machports::handler_thread` (wasmtime 36.0.19's Mach-port trap-handler thread, `abort()` at its `mach_msg` failure or unexpected-message branches), with the main thread inside a signal frame in `Stdout::flush`; no message reached `test.log`. |
 
-That is more than a `crate.annotation`: a hermetic cmake (BCR `rules_foreign_cc` prebuilt cmake, handed to the
-build script as a tool) is a new dependency the operator has not approved, and the other way — replacing the
-build script with a hand-written `conf.h` and `DEP_WASMTIME_C_API_INCLUDE` — has to track the crate's feature
-list. Decision, 2026-12-22 (the planning rule for native builds): leave the crate out and record it here.
-
-Dependents that are blocked the same way: `tddy-tools-cli` and `tddy-index-daemon` (both depend on `tddy-zed-extensions`).
+`bazel/acceptance/zed-cmake.txt` lists the file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
+checks that this file names it.
 
 ## What would close it
 
-- **Provide cmake hermetically** — add `rules_foreign_cc` (its prebuilt cmake toolchain) as a `bazel_dep`, expose the cmake
-  binary as `build_script_tools` of `wasmtime-c-api-impl` through a `crate.annotation`, and set
-  `CMAKE` / `PATH` for that build script. Then add `packages/tddy-zed-extensions/BUILD.bazel`.
-- **Tests left out once it builds** — `tests/code_actions.rs`, `tests/language_server_acceptance.rs`
-  (both start the `fake_lsp` binary and, through `tddy-code-restructuring`, may run git/rust-analyzer) and
-  `tests/wasm_command_acceptance.rs` (runs a workspace binary): give the crate `test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"}` (`#bazel-rust-2` 4/19, skill lesson 46)
-  and hand the path through `tddy_workspace_bins::absolute_program` where the test gives the child another working directory. Its `[[bin]] fake_lsp` is `tddy-lsp`'s `tests/bin/fake_lsp.rs`: an `alias` to
-  `//packages/tddy-lsp:bin-fake_lsp`, as `tddy-code-restructuring` does.
+The cause is not found, and it may be a real crash on macOS rather than a test one: the daemon and Tddy Desktop load the same wasm grammars through the same wasmtime. `./test` runs cargo with `--test-threads=1`, which would hide it; Bazel runs a test binary's tests on threads.
+
+- Reproduce: `bazel test //packages/tddy-zed-extensions:all --runs_per_test=20 --nocache_test_results --local_test_jobs=8 --test_env=RUST_BACKTRACE=1` while the host is busy; the reports are in `~/Library/Logs/DiagnosticReports/test-language_server_acceptance-*.ips`.
+- Try `Config::macos_use_mach_ports(false)` (wasmtime's signal-handler mode) on both engines — `src/grammar.rs` (`tree_sitter::wasmtime::Engine::default()`) and `src/wasm/host.rs` (`Engine::new(&config)`) must agree, wasmtime asserts it — and one shared process-wide engine instead of one per grammar load; run it 100 times at 8 jobs.
+- If it still aborts, file it upstream with the crash report. Then drop the `excluded` line.

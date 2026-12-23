@@ -218,7 +218,7 @@ fn a_data_dir_serving_demo_toml_with(arguments: &[&str]) -> tempfile::TempDir {
     std::fs::write(&manifest, text).expect("declare the server");
     let settings = json!({
         "lsp": { "fake-ls": { "binary": {
-            "path": env!("CARGO_BIN_EXE_fake_lsp"),
+            "path": tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
             "arguments": arguments,
         } } }
     });
@@ -233,8 +233,9 @@ fn a_data_dir_serving_demo_toml_with(arguments: &[&str]) -> tempfile::TempDir {
 /// A host as production builds one: the built-in Rust support, then the extensions installed under
 /// `data`, every server `fake_lsp`, the allow-list taken from that registry.
 fn a_host_with_the_extensions_under(data: &Path) -> AHost {
-    let mut supports =
-        SupportRegistry::with_builtin_rust(RustSupport::launching(env!("CARGO_BIN_EXE_fake_lsp")));
+    let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+    ));
     let failures = supports
         .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
         .expect("the extensions register");
@@ -260,9 +261,11 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
 /// A Rust-only host whose server loads its crate graph at once and answers definitions in its own
 /// workspace, its registry letting a server go after `idle_limit` unused.
 fn a_rust_host_letting_servers_go_after(idle_limit: Duration) -> AHost {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
     spec.args = vec![
         "--answers-in-its-workspace".to_string(),
         "--loads-crate-graph".to_string(),

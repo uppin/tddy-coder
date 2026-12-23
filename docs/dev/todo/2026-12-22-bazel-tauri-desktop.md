@@ -11,6 +11,8 @@ signing; there is no maintained Bazel rule.
 
 ## What would close it
 
+The two native SDKs are the whole of what is left of the Rust workspace: see [`2026-12-22-bazel-rust-3-native-sdks.md`](./2026-12-22-bazel-rust-3-native-sdks.md) for the order and what releases each.
+
 Keep the Tauri build on cargo; at most build the Rust library half under Bazel once its LiveKit
 dependency builds, with the web bundle as a filegroup input.
 
@@ -21,4 +23,4 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-desktop` | 30 | root | `2026-12-22-bazel-protobuf-codegen-build-scripts.md`, `2026-12-22-bazel-livekit-webrtc.md`, `2026-12-22-bazel-vm-crates.md` |
+| `tddy-desktop` | 30 | root | `2026-12-22-bazel-livekit-webrtc.md` |

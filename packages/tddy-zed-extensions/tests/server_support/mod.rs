@@ -31,8 +31,8 @@ use crate::outline_support::{AFixtureExtension, AnExtensionsDir};
 pub const FAKE_LS: &str = "fake-ls";
 
 /// The deterministic fake server — what `lsp.fake-ls.binary.path` names.
-pub fn the_fake_server() -> &'static str {
-    env!("CARGO_BIN_EXE_fake_lsp")
+pub fn the_fake_server() -> String {
+    tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp"))
 }
 
 impl AnExtensionsDir {

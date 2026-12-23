@@ -2190,7 +2190,7 @@ mod tests {
     #[serial]
     fn approval_prompt_pre_allows_paths_in_repo_dir() {
         // Given
-        let dir = std::env::temp_dir().join("tddy-preallow-test");
+        let dir = std::env::temp_dir().join(format!("tddy-preallow-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let repo = std::fs::canonicalize(&dir).unwrap();
         let subdir = repo.join("packages").join("tddy-core");
@@ -2222,7 +2222,7 @@ mod tests {
     #[serial]
     fn approval_prompt_pre_allows_mkdir_for_nonexistent_path_in_repo() {
         // Given
-        let dir = std::env::temp_dir().join("tddy-mkdir-preallow");
+        let dir = std::env::temp_dir().join(format!("tddy-mkdir-preallow-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let repo = std::fs::canonicalize(&dir).unwrap();
         let packages = repo.join("packages");
@@ -2254,7 +2254,7 @@ mod tests {
     #[serial]
     fn approval_prompt_pre_allows_write_in_repo_dir() {
         // Given
-        let dir = std::env::temp_dir().join("tddy-write-preallow");
+        let dir = std::env::temp_dir().join(format!("tddy-write-preallow-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let repo = std::fs::canonicalize(&dir).unwrap();
         let file_path = repo.join("src").join("lib.rs");
@@ -2286,7 +2286,7 @@ mod tests {
     #[serial]
     fn approval_prompt_pre_allows_exit_plan_mode() {
         // Given
-        let dir = std::env::temp_dir().join("tddy-exitplan");
+        let dir = std::env::temp_dir().join(format!("tddy-exitplan-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let repo = std::fs::canonicalize(&dir).unwrap();
 
@@ -2321,7 +2321,7 @@ mod tests {
     #[serial]
     fn approval_prompt_pre_allows_ask_user_question() {
         // Given
-        let dir = std::env::temp_dir().join("tddy-askuser");
+        let dir = std::env::temp_dir().join(format!("tddy-askuser-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let repo = std::fs::canonicalize(&dir).unwrap();
 

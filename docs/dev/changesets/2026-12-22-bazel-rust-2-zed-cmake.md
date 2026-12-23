@@ -1,0 +1,13 @@
+# 2026-12-22 — Bazel: zed-cmake
+
+**Type:** Feature (build infrastructure)
+**Streak:** `#bazel-rust-2` 19/19 (`zed-cmake`, #1317, stack `sibling-sources` position 10 of 10, on `feature/bazel-rust-2/agent-launch`)
+
+- **A hermetic cmake.** `MODULE.bazel` takes `rules_foreign_cc` 0.17.0 and pins `tools.cmake(mode = "binary", version = "3.31.12")`; `bazel/cmake.bzl` (`//bazel:cmake`) exposes the toolchain's cmake directory as `CMAKE_DIR`;
+  a `crate.annotation` on `wasmtime-c-api-impl` puts it on that build script's `PATH` (it runs a bare `cmake -P`, ignoring `CMAKE`). Own commit. Proven with `bazel aquery` (the action's `PATH` is the toolchain's directory, the binary an input) and by the build failing without the annotation (``failed to spawn `cmake` ``).
+- **5 crates on Bazel**, each a `packages/<crate>/BUILD.bazel` of one `tddy_rust_crate` call: `tddy-zed-extensions` (feature `testkit`, `fake_lsp` alias, `rustc_env` for `CARGO_MANIFEST_DIR`), `tddy-index-daemon` (prost/tonic build script with `tddy-codegen` and protoc, `fake_lsp` alias, `test_data` for `tddy-zed-extensions`' fixtures),
+  `tddy-lsp-executor`, `tddy-tools` and `tddy-sandbox-app`. They moved from `_OFF_BAZEL` to `_ON_BAZEL` in the root `BUILD.bazel`. No macro change.
+- **73 test targets, 3 test files left out.** Of 27 planned exclusions 23 passed as they were. Left out: `tddy-index-daemon`'s `code_index_service_acceptance` and `live_plans_acceptance` (plan applies; fail in and outside the sandbox, cause not found) `tddy-sandbox-app`'s `sandboxed_codebase_seatbelt_acceptance` (two binaries from two packages, nested seatbelt) and `tddy-zed-extensions`' `language_server_acceptance` (SIGABRT from wasmtime's Mach-port handler thread about 1 run in 20 under load). TODOs rewritten for the three crates, deleted for `tddy-tools` and `tddy-lsp-executor`.
+- **Rust changes, no behaviour change:** 20 `env!("CARGO_BIN_EXE_fake_lsp")` sites in 13 `tddy-zed-extensions` and `tddy-index-daemon` test files go through `tddy_workspace_bins::absolute_program` (a no-op under cargo, where the path is absolute); `tddy-zed-extensions`' `the_fake_server()` returns a `String`; `tddy-lsp-executor`'s `e2e_test` has a local helper for the same. Checked by Bazel's compile of the same targets; cargo is CI's.
+- **Backlog:** `2026-12-22-bazel-protobuf-codegen-build-scripts.md` and `2026-12-22-bazel-vm-crates.md` are deleted (no cause left); `2026-12-22-bazel-rust-3-native-sdks.md` orders the 20 crates behind LiveKit/webrtc and Tauri.
+- **List:** `bazel/acceptance/zed-cmake.txt` (73 `test` lines, 11 `build`, 4 `excluded`); `scripts/bazel-acceptance.sh --all` — see the PR for its run. Skill lesson 55.
