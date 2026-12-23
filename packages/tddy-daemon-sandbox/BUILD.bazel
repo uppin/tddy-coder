@@ -1,0 +1,54 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-daemon-sandbox",
+    deps = [
+        "//packages/tddy-actions",
+        "//packages/tddy-build",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-cgroups",
+        "//packages/tddy-sandbox-darwin",
+        "//packages/tddy-sandbox-qemu",
+        "//packages/tddy-sandbox-recipes",
+        "//packages/tddy-sandbox-runner",
+        "//packages/tddy-service",
+        "//packages/tddy-stdio",
+        "//packages/tddy-subagent-worktree",
+        "//packages/tddy-task",
+        "//packages/tddy-tool-engine",
+    ],
+    dev_deps = [
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-session-tool-client",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+    ],
+    test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner"},
+    excluded_tests = [
+        # Each applies or starts a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox (lesson 51).
+        "tests/action_sandbox_acceptance.rs",
+        "tests/hermetic_build_action_acceptance.rs",
+        "tests/sandbox_runner_spawn_smoke.rs",
+        # Needs `rg` (ripgrep) from the host, and a seatbelt profile.
+        "tests/declared_tools_workspace_jail_acceptance.rs",
+        # The runner binds a unix socket under the test's temp directory, whose path is longer than macOS's 104 bytes.
+        "tests/sandbox_runner_stdio_acceptance.rs",
+        # Includes `tddy-agent-launch`'s sources at compile time, and that crate is not on Bazel yet, so there is no filegroup to hand over.
+        "tests/sandbox_session_stdio_acceptance.rs",
+    ],
+    # The test reads `Cargo.toml` metadata through `cargo`.
+    test_data = [
+        "//:workspace-cargo-files",
+        "@rules_rust//rust/toolchain:current_cargo_files",
+    ],
+    test_run_env = {
+        "CARGO": "../$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)",
+    },
+)

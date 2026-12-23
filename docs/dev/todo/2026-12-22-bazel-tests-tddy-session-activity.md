@@ -1,22 +1,12 @@
-# 2026-12-22 — Bazel: `tddy-session-activity` tests left out of the Bazel build
+# 2026-12-22 — Bazel: `tddy-session-activity` unit test skipped under Bazel
 
 **Category:** Future enhancement
 **Source:** `#bazel-rust-2` 17/19 (`feature/bazel-rust-2/session-crates`, PR #1315) — build(bazel): build daemon-sandbox, session-activity and the other session crates with Bazel
 
 ## Why it was deferred
 
-`tddy-session-activity` builds under Bazel, but these tests do not run there yet. The list was screened by grep when the node was
-planned; the node's implementer runs each one before keeping it here (skill lesson 34). cargo still runs every one of
-them (`./test -p tddy-session-activity`, CI).
-
-| Test | Why it is left out |
-|---|---|
-| `packages/tddy-session-activity/tests/antigravity_orchestrator_guard_acceptance.rs` | reads sibling packages |
-| `packages/tddy-session-activity/tests/cursor_transcript_activity.rs` | reads sibling packages |
-
-`bazel/acceptance/session-crates.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
-checks that this file names it.
+Both planned exclusions (`antigravity_orchestrator_guard_acceptance`, `cursor_transcript_activity`) pass; the second with `test_data` for the sibling fixture. One in-crate test is skipped (`unit_test_skips`): `hook_request::tests::cursor_post_tool_use_parses_the_string_tool_output_into_the_result` expects sorted JSON keys, and crate_universe resolves features for the whole workspace, where tauri's build dependencies turn on serde_json's `preserve_order`; cargo `-p tddy-session-activity` does not. cargo still runs it.
 
 ## What would close it
 
-- **reads sibling packages** — the sibling's `-cargo-files` filegroup as `test_data` (`#bazel-rust-2` 1/19 (sibling-sources, PR #1306))
+Make the test independent of key order (compare parsed `serde_json::Value`s, not strings), then drop the skip. Alternatively resolve serde_json per package in crate_universe.

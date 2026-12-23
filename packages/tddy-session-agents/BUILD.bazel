@@ -1,0 +1,32 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-session-agents",
+    deps = [
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-coding-subagent",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-github",
+        "//packages/tddy-host-service",
+        "//packages/tddy-model-registry",
+        "//packages/tddy-projects",
+        "//packages/tddy-room-client",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-files",
+        "//packages/tddy-session-sync",
+        "//packages/tddy-subagent-worktree",
+        "//packages/tddy-usage",
+        "//packages/tddy-worktree-service",
+    ],
+    dev_deps = [
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+    ],
+)
