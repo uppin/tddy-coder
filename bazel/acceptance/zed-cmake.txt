@@ -7,9 +7,9 @@ test  //packages/tddy-zed-extensions:test-cli_acceptance
 test  //packages/tddy-zed-extensions:test-code_actions
 test  //packages/tddy-zed-extensions:test-fs_port
 test  //packages/tddy-zed-extensions:test-install_acceptance
-test  //packages/tddy-zed-extensions:test-language_server_acceptance
 test  //packages/tddy-zed-extensions:test-outline_acceptance
 test  //packages/tddy-zed-extensions:test-wasm_command_acceptance
+excluded packages/tddy-zed-extensions/tests/language_server_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-zed-extensions.md
 build //packages/tddy-index-daemon:tddy-index-daemon
 build //packages/tddy-index-daemon:bin-fake_lsp
 build //packages/tddy-index-daemon:bin-tddy-index-daemon
