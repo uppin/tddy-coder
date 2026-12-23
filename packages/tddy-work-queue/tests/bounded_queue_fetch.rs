@@ -16,10 +16,12 @@ use std::time::{Duration, Instant};
 use tddy_work_queue::commit_flow::CommitFlow;
 use tddy_work_queue::git_ops::fetch_ref;
 
-/// The bound every test in this binary runs remote git under (process-wide, set once).
-const THE_BOUND: Duration = Duration::from_secs(2);
+/// The bound every test in this binary runs remote git under (process-wide, set once). Wide enough
+/// that a starved host (20 sandboxed runs in parallel) still gets git to the upload-pack stub
+/// before the bound kills the fetch: `queue_fetches_run_ssh_in_batch_mode` reads what the stub wrote.
+const THE_BOUND: Duration = Duration::from_secs(10);
 /// Far past the bound: a fetch still running here was never bounded.
-const AN_UNBOUNDED_FETCH: Duration = Duration::from_secs(30);
+const AN_UNBOUNDED_FETCH: Duration = Duration::from_secs(60);
 
 fn with_the_bound() {
     tddy_git::set_git_network_timeout(THE_BOUND);
@@ -134,7 +136,7 @@ fn a_fetch_that_must_end<T: Send + 'static>(
 
 #[test]
 fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
-    // Given a queue clone whose origin never answers, under a two-second bound
+    // Given a queue clone whose origin never answers, under the bound
     with_the_bound();
     let repo = AQueueClone::whose_origin_never_answers();
     let clone = repo.clone.clone();
@@ -145,7 +147,8 @@ fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
     // Then it fails at the bound, saying the fetch was killed for not answering
     let refusal = fetched.expect_err("a fetch nobody answers must fail").0;
     assert!(
-        refusal.contains("no answer within 2 s") && refusal.contains("killed"),
+        refusal.contains(&format!("no answer within {} s", THE_BOUND.as_secs()))
+            && refusal.contains("killed"),
         "{refusal}"
     );
     assert!(
@@ -156,7 +159,7 @@ fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
 
 #[test]
 fn a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
-    // Given a queue clone whose origin never answers, under a two-second bound
+    // Given a queue clone whose origin never answers, under the bound
     with_the_bound();
     let repo = AQueueClone::whose_origin_never_answers();
     let clone = repo.clone.clone();
@@ -166,7 +169,10 @@ fn a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
 
     // Then it fails at the bound
     let refusal = format!("{}", fetched.expect_err("a fetch nobody answers must fail"));
-    assert!(refusal.contains("no answer within 2 s"), "{refusal}");
+    assert!(
+        refusal.contains(&format!("no answer within {} s", THE_BOUND.as_secs())),
+        "{refusal}"
+    );
 }
 
 #[test]
