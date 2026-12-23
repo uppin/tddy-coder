@@ -32,17 +32,25 @@ fn a_closing_signal(request: &RpcRequest) -> RpcResponse {
 }
 
 #[test]
-fn assigns_increasing_request_ids_starting_at_one() {
-    // Given a fresh engine
-    let engine = ClientEngine::new("client-1");
+fn assigns_increasing_request_ids_across_engines() {
+    // Given two engines — request ids are process-global, so what other tests in this process
+    // already took decides where the counter stands, and only the order is the engine's to promise
+    let one = ClientEngine::new("client-1");
+    let another = ClientEngine::new("client-2");
 
-    // When beginning two unary calls
-    let (first, _first_rx) = engine.begin_unary("test.EchoService", "Echo", b"a".to_vec());
-    let (second, _second_rx) = engine.begin_unary("test.EchoService", "Echo", b"b".to_vec());
+    // When beginning calls on them in turn
+    let (first, _first_rx) = one.begin_unary("test.EchoService", "Echo", b"a".to_vec());
+    let (second, _second_rx) = another.begin_unary("test.EchoService", "Echo", b"b".to_vec());
+    let (third, _third_rx) = one.begin_unary("test.EchoService", "Echo", b"c".to_vec());
 
-    // Then request ids increase monotonically, starting at 1
-    assert_eq!(first.request_id, 1);
-    assert_eq!(second.request_id, 2);
+    // Then every id is higher than the one before, so no two in-flight calls share one
+    assert!(
+        first.request_id < second.request_id && second.request_id < third.request_id,
+        "ids were {}, {}, {}",
+        first.request_id,
+        second.request_id,
+        third.request_id
+    );
 }
 
 #[tokio::test]
