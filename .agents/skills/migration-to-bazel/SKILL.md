@@ -479,7 +479,11 @@ Newest last. Each: what happened, the fix, the PR.
     sources of `tddy-git` and `tddy-session-worktree` and needed `test_data = [<crate>-cargo-files, …]` for each (the same fix as lesson
     40's sibling sources; a test that names another crate's path in its source is the tell); and one, `tddy-work-queue`'s
     `bounded_queue_fetch`, hits the cold first exec of a script it writes (lesson 44): 17 of 20 sandboxed and 10 of 20 unsandboxed
-    runs fail at a load near 60; writing its stub through `write_executable_script` cured it (20 parallel sandboxed runs, 0 failures) and it is **not** tagged `no-sandbox`.
+    runs fail at a load near 60. Writing its stub through `write_executable_script` was not the whole cure (3 to 7 of 20 still failed): one of its
+    three tests asserts on what the stub wrote, so it needs git to start the stub *inside the fetch bound* the other two tests set short, and on a
+    starved host a spawn can stall for seconds (a plain `git push` took 5 s in the trace). The cure was to move that test into a binary of its own
+    that sets no bound, so nothing in it is timed; widening the bound did not help. It is **not** tagged `no-sandbox`. A test that reads what a
+    bounded child did must not run under the bound meant to kill it.
     Always count failures over `--runs_per_test=20`, with and without `--spawn_strategy=local`: only then is a flake a flake and not a
     sandbox cause. A crate with an `fs_port.rs` guard gets the negative control (lesson 13): plant `std::fs::read("x")` in
     `src/lib.rs`, expect `src/lib.rs:<line>` in the failure, restore. (#1310)

@@ -129,6 +129,7 @@ test  //packages/tddy-discovery:test-yield_conditions_acceptance
 build //packages/tddy-work-queue:tddy-work-queue
 test  //packages/tddy-work-queue:tddy-work-queue-unit
 test  //packages/tddy-work-queue:test-bounded_queue_fetch
+test  //packages/tddy-work-queue:test-queue_fetch_batch_mode
 test  //packages/tddy-work-queue:test-chain_health_reads_acceptance
 test  //packages/tddy-work-queue:test-chain_health_unit
 test  //packages/tddy-work-queue:test-commit_flow_acceptance
