@@ -1,0 +1,56 @@
+# build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/10)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt
+build //packages/tddy-e2e:tddy-e2e
+test  //packages/tddy-e2e:tddy-e2e-unit
+test  //packages/tddy-e2e:test-askpass_helper_shipping
+test  //packages/tddy-e2e:test-clone_helper_shipping
+test  //packages/tddy-e2e:test-desktop_dev_script
+test  //packages/tddy-e2e:test-dev_livekit_script
+test  //packages/tddy-e2e:test-dev_process_script
+test  //packages/tddy-e2e:test-dev_runtime_binaries
+test  //packages/tddy-e2e:test-grpc_clarification
+test  //packages/tddy-e2e:test-grpc_concurrent_resize
+test  //packages/tddy-e2e:test-grpc_full_workflow
+test  //packages/tddy-e2e:test-grpc_reconnect_acceptance
+test  //packages/tddy-e2e:test-grpc_terminal_rpc
+test  //packages/tddy-e2e:test-install_script
+test  //packages/tddy-e2e:test-install_supervisor
+test  //packages/tddy-e2e:test-pty_clarification
+test  //packages/tddy-e2e:test-pty_full_workflow
+test  //packages/tddy-e2e:test-rpc_frontend_resize
+test  //packages/tddy-e2e:test-sandbox_runner_shipping_acceptance
+test  //packages/tddy-e2e:test-stdio_remote_control_acceptance
+test  //packages/tddy-e2e:test-virtual_tui_sessions
+test  //packages/tddy-e2e:test-virtual_tui_snapshot
+test  //packages/tddy-e2e:test-web_dev_script
+test  //packages/tddy-e2e:test-tddy_image_chain_acceptance
+test  //packages/tddy-e2e:test-vm_cgroups_acceptance
+test  //packages/tddy-e2e:test-vm_workspace_tool_sandbox_acceptance
+build //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests
+test  //packages/tddy-livekit-compat-tests:tddy-livekit-compat-tests-unit
+test  //packages/tddy-livekit-compat-tests:test-livekit_test_placement
+excluded packages/tddy-livekit-compat-tests/tests/acp_session_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/broadcast_and_room_metadata.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/coder_publishes_session_metadata_to_participant.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/coder_serves_connection_service_from_participant.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/common_room_duplicate_identity_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/common_room_integration_status.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/common_room_rpc_participant_rejoin_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/common_room_set_metadata_handshake_repro.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/failed_join_signalling.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/forward_to_peer_shared_registry.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/forwarded_rpc_is_stamped_by_the_receiver.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/livekit_integration_status.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/livekit_peer_daemons_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/livekit_terminal_rpc.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/participant_metadata_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/room_connector.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/room_roster_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/rpc_client_factory.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/rpc_scenarios.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/rpc_three_participant_forward.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/session_room_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/terminal_service_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/token_generation_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/token_service_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+excluded packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md

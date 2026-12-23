@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — 2 crates (tddy-e2e with unified livekit feature + 24 tests; tddy-livekit-compat-tests lib + placement guard + 25 excluded container suites)
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/livekit-e2e-compat` · **Title**: `build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/10)`
+**PR**: [#1344](https://github.com/uppin/tddy-coder/pull/1344) · **Branch**: `feature/bazel-rust-3/livekit-e2e-compat` · **Title**: `build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/10)`
 
 ## Initial Discovery
 
@@ -164,7 +164,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
 
-**Red (pass 2):** _Populated in pass 2 after commit 2._
+**Red (pass 2, 2026-12-23):** `bazel/acceptance/livekit-e2e-compat.txt` (`2 build`, `27 test`, `25 excluded`): list syntax and `excluded` TODO validation pass (`problems=0` across 1 new crate TODO file(s)); every target crate (`packages/tddy-e2e`, `packages/tddy-livekit-compat-tests`) has no `BUILD.bazel` yet (`no such package` under `scripts/bazel-acceptance.sh` on the macOS `/green` host, per operator decision A3).
 
 `bazel/acceptance/livekit-e2e-compat.txt`:
 
@@ -257,7 +257,7 @@ excluded packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs docs
 
 ### Links revised in pass 2
 
-_Populated in pass 2 (Step 6h)._
+- **No link changed** for `n6 (#1344)`: acceptance list and excluded-test screen confirm the exact crate and ancestor dependencies planned in Pass 1.
 
 ## Decisions & trade-offs
 
@@ -294,10 +294,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
