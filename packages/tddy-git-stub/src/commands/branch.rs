@@ -1,6 +1,7 @@
 //! `git branch`: list, create, rename (`-m`/`-M`), delete (`-d`/`-D`), `--show-current`.
 
 use crate::args::{unsupported, Args, Tok};
+use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
 use crate::head::{self, Head};
@@ -25,6 +26,7 @@ struct Options {
     quiet: bool,
     format: Option<String>,
     sort: Vec<String>,
+    set_upstream_to: Option<String>,
     names: Vec<String>,
 }
 
@@ -53,6 +55,9 @@ fn parse(args: &[String]) -> R<Options> {
             Tok::Short('q') | Tok::Long("quiet", None) => o.quiet = true,
             Tok::Long("format", v) => o.format = Some(a.long_value("format", v)?.to_string()),
             Tok::Long("sort", v) => o.sort.push(a.long_value("sort", v)?.to_string()),
+            Tok::Long("set-upstream-to", v) => {
+                o.set_upstream_to = Some(a.long_value("set-upstream-to", v)?.to_string())
+            }
             Tok::Pos(p) => o.names.push(p.to_string()),
             other => return Err(unsupported("branch", other)),
         }
@@ -63,6 +68,9 @@ fn parse(args: &[String]) -> R<Options> {
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let o = parse(args)?;
     let repo = Repo::discover(cx)?;
+    if let Some(upstream) = o.set_upstream_to.clone() {
+        return set_upstream_to(cx, &repo, &upstream, &o.names);
+    }
     if o.show_current {
         return show_current(cx, &repo);
     }
@@ -78,6 +86,53 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         return list(cx, &repo, &o);
     }
     create(&repo, &o)
+}
+
+/// `git branch --set-upstream-to=<remote>/<branch> [<local>]`: point the local
+/// branch at the remote-tracking branch, like `git push -u` does.
+fn set_upstream_to(cx: &Cx, repo: &Repo, upstream: &str, names: &[String]) -> R<()> {
+    let Some((remote, branch)) = upstream.split_once('/') else {
+        return Err(Fail::fatal(format!(
+            "cannot set upstream to '{upstream}': supply <remote>/<branch>"
+        )));
+    };
+    if remote.is_empty() || !is_valid_branch_name(branch) {
+        return Err(Fail::fatal(format!(
+            "cannot set upstream to '{upstream}': supply <remote>/<branch>"
+        )));
+    }
+    let local = match names {
+        [] => head::read(repo)?
+            .branch()
+            .map(str::to_string)
+            .ok_or_else(|| Fail::fatal("cannot set an upstream on a detached HEAD".to_string()))?,
+        [one] => one.clone(),
+        _ => {
+            return Err(Fail::Usage(
+                "usage: git branch --set-upstream-to=<remote>/<branch> [<branch>]".into(),
+            ));
+        }
+    };
+    if !is_valid_branch_name(&local) {
+        return Err(Fail::fatal(format!("'{local}' is not a valid branch name")));
+    }
+    if refs::resolve(repo, &format!("refs/heads/{local}"))?.is_none() {
+        return Err(Fail::fatal(format!("no such branch '{local}'")));
+    }
+    let mut file = ConfigFile::load(&repo.common_dir.join("config"))?;
+    file.set(
+        &Key::parse(&format!("branch.{local}.remote")).unwrap(),
+        remote,
+    )?;
+    file.set(
+        &Key::parse(&format!("branch.{local}.merge")).unwrap(),
+        &format!("refs/heads/{branch}"),
+    )?;
+    file.save()?;
+    cx.out(&format!(
+        "Branch '{local}' set up to track remote branch '{remote}/{branch}' from '{remote}'.\n"
+    ));
+    Ok(())
 }
 
 fn show_current(cx: &Cx, repo: &Repo) -> R<()> {

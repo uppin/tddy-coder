@@ -17,8 +17,6 @@ use tddy_service::gen::{
 
 #[tokio::test]
 async fn clarification_flow_submit_answer_select_workflow_completes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     // Use initial_prompt so workflow starts immediately (matches presenter_integration).
     // SubmitFeatureInput path is covered by grpc_full_workflow.

@@ -35,8 +35,6 @@ const PASSPHRASE: &str = "correct horse battery staple";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a server that admits only a passphrase-protected key, an empty agent, an owner who
     // knows the passphrase, and the session's host answering its agent's toolcall socket
     let sshd = an_sshd()
@@ -70,8 +68,6 @@ async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_compl
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_context() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose agent needs a locked key
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)
@@ -107,8 +103,6 @@ async fn the_owner_is_asked_for_ten_minutes_with_the_session_and_agent_git_conte
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_usable_key_goes_straight_to_ssh_without_a_prompt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a key the session's agent already unlocked once
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)
@@ -140,8 +134,6 @@ impl OperatorPassphrase for AnOwnerWhoCancels {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_prompt_fails_the_agents_git_at_once() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an owner who cancels the prompt
     let sshd = an_sshd()
         .authorizing_a_passphrase_protected_key(PASSPHRASE)

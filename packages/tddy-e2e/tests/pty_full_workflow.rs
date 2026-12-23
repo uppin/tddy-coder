@@ -67,8 +67,6 @@ const EXPECTED_WITHOUT_DEMO: &[(&str, &str)] = &[
 /// gRPC events drive the flow; after each StateChanged, UI buffer is asserted.
 #[tokio::test]
 async fn pty_full_workflow_asserts_each_state_transition() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     // None: do not auto-start the workflow — avoids broadcast events before the gRPC stream
     // subscribes (same as grpc_full_workflow). Feature text is sent via SubmitFeatureInput below.
