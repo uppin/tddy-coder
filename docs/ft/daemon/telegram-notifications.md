@@ -110,6 +110,17 @@ A question set longer than Telegram's 4,096-byte limit is split into several mes
 well-formed HTML on its own, with the splitter agent-written notifications use. A chat that refuses
 one is sent none of the rest. No "needs your input" line follows for the same prompt.
 
+**Held for a grace period first.** A harness reports a permission request before its own policy
+settles it — Muse's report-only hooks never carry Muse Code's Auto-review or allow-list
+decision, a Claude Code prompt may be answered by its orchestrator, and any prompt may be
+answered quickly at the terminal — so the alert is held for
+`PENDING_QUESTION_ALERT_GRACE_PERIOD` (15 seconds) before it is sent. If the session settles the
+question in that time (its tool runs, a new turn starts, the turn finishes, the session ends or
+becomes active), the held alert is dropped and no message is sent: the prompt was never waiting
+on a person. Still pending when the period ends, it is sent exactly once per request, as above.
+No hook payload carries a "settled by the harness" signal; the session moving on is the signal,
+and the grace period is what lets it arrive first.
+
 ### Routing
 
 Routing prefers the **tracked session** binding — the same `SharedTelegramTrackedSessionCoordinator`

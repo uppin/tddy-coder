@@ -52,6 +52,8 @@ tddy-telegram = { path = "../tddy-telegram" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 
 [dev-dependencies]
+# `test-util`: paused tokio time drives the pending-question alert grace period in tests.
+tokio = { version = "1", features = ["test-util"] }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs = { path = "../tddy-fs", features = ["testing"] }
