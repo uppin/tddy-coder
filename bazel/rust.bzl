@@ -162,8 +162,7 @@ def tddy_rust_crate(
     # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
     if git_stub:
         test_data = test_data + [_GIT_STUB]
-        test_run_env = dict(test_run_env)
-        test_run_env["TDDY_GIT_BIN"] = "../$(rlocationpath %s)" % _GIT_STUB
+        run_env["TDDY_GIT_BIN"] = "../$(rlocationpath %s)" % _GIT_STUB
 
     common = dict(
         edition = edition,
