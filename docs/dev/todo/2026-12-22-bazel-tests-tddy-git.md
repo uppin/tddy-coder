@@ -12,8 +12,9 @@ still runs every one of them (`./test -p tddy-git`, CI).
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-git/tests/as_user_worktree.rs` | spawns a child process; runs git |
-| `packages/tddy-git/tests/bounded_remote_git.rs` | spawns a child process; runs git |
+| `packages/tddy-git/tests/bounded_remote_git.rs` | needs `remote.origin.uploadpack` scripts that block and report (a hanging fetch, process-group and ssh-batch checks); the stub never spawns a process, so these three tests still run on host git behind `host_git_until("git-stub-remotes")` |
+
+`as_user_worktree.rs` moved to the stub in #1321 (this node) and its row is closed.
 
 `bazel/acceptance/restructure-git.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
