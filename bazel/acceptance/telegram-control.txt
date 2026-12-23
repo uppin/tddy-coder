@@ -1,0 +1,30 @@
+# build(bazel): build tddy-telegram-control with Bazel (#bazel-rust-3 8/10)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/telegram-control.txt
+build //packages/tddy-telegram-control:tddy-telegram-control
+test  //packages/tddy-telegram-control:tddy-telegram-control-unit
+test  //packages/tddy-telegram-control:test-agent_notification_telegram_acceptance
+test  //packages/tddy-telegram-control:test-agent_notification_telegram_unit
+test  //packages/tddy-telegram-control:test-fs_port
+test  //packages/tddy-telegram-control:test-question_alert_acceptance
+test  //packages/tddy-telegram-control:test-question_alert_render
+test  //packages/tddy-telegram-control:test-session_chaining_phase2_acceptance
+test  //packages/tddy-telegram-control:test-session_chaining_phase2_unit
+test  //packages/tddy-telegram-control:test-session_notifications_acceptance
+test  //packages/tddy-telegram-control:test-telegram_agent_choices_unit
+test  //packages/tddy-telegram-control:test-telegram_branch_conflict_acceptance
+test  //packages/tddy-telegram-control:test-telegram_chain_workflow_dispatch_acceptance
+test  //packages/tddy-telegram-control:test-telegram_claude_cli_activity_alert_acceptance
+test  //packages/tddy-telegram-control:test-telegram_concurrent_elicitation_integration
+test  //packages/tddy-telegram-control:test-telegram_deleted_project_picker
+test  //packages/tddy-telegram-control:test-telegram_github_link
+test  //packages/tddy-telegram-control:test-telegram_multi_select_acceptance
+test  //packages/tddy-telegram-control:test-telegram_notification_subscriber_unit
+test  //packages/tddy-telegram-control:test-telegram_notifier
+test  //packages/tddy-telegram-control:test-telegram_operator_channel_acceptance
+test  //packages/tddy-telegram-control:test-telegram_reads_no_agent_config
+test  //packages/tddy-telegram-control:test-telegram_session_control_integration
+test  //packages/tddy-telegram-control:test-telegram_start_agent_from_spec
+test  //packages/tddy-telegram-control:test-telegram_start_claude_acceptance
+test  //packages/tddy-telegram-control:test-telegram_start_cursor_acceptance
+test  //packages/tddy-telegram-control:test-telegram_tracked_session_acceptance
+test  //packages/tddy-telegram-control:test-telegram_workflow_launch_acceptance
