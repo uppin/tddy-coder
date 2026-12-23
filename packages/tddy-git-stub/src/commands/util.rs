@@ -11,10 +11,15 @@ use crate::repo::Repo;
 /// Refuse when one of the hooks `names` is installed: the stub never runs a program, so a hook
 /// would silently not run.
 pub fn refuse_if_hooks(repo: &Repo, names: &[&str]) -> R<()> {
-    if let Some(path) = repo.config.string("core.hookspath") {
-        return Err(Fail::refuse(format!(
-            "core.hooksPath ({path}) is set and the stub does not run hooks"
-        )));
+    match repo.config.string("core.hookspath") {
+        // `-c core.hooksPath=/dev/null` is how callers say "run no hooks": exactly what the stub does.
+        Some(path) if path == "/dev/null" => return Ok(()),
+        Some(path) => {
+            return Err(Fail::refuse(format!(
+                "core.hooksPath ({path}) is set and the stub does not run hooks"
+            )))
+        }
+        None => {}
     }
     for name in names {
         if fs::metadata(repo.common_dir.join("hooks").join(name)).is_ok() {

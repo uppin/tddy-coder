@@ -54,10 +54,7 @@ pub const UNSUPPORTED_EXIT: i32 = 2;
 
 /// Environment variables git honours that the contract does not: their presence is refused, because
 /// silently ignoring one would make the stub answer a different question than git would.
-pub const REFUSED_ENV: &[&str] = &[
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-];
+pub const REFUSED_ENV: &[&str] = &["GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"];
 
 /// `GIT_*` variables that change what git answers and that the stub does not implement.
 /// Any `GIT_*` variable outside [`HONOURED_ENV`] is refused too: ignoring one silently would make
@@ -258,6 +255,8 @@ fn parse_globals(args: &[String]) -> Result<(GlobalOptions, &[String]), String> 
                 globals.config.push((k.to_string(), v.to_string()));
                 i += 2;
             }
+            // Pathspec magic is refused wholesale, so "paths are literal" is already the stub's only mode.
+            "--literal-pathspecs" | "--no-pager" | "--no-optional-locks" => i += 1,
             flag if flag.starts_with('-') => {
                 return Err(format!("global option `{flag}` is not in the contract"))
             }

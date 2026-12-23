@@ -4,11 +4,11 @@ tddy_rust_crate(
     name = "tddy-code-restructuring",
     deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
         "//packages/tddy-lsp",
         "//packages/tddy-task",
     ],
     dev_deps = [
-        "//packages/tddy-git-exec",
         "//packages/tddy-workspace-bins",
     ],
     test_bins = {"fake_lsp": ":bin-fake_lsp"},

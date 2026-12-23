@@ -381,5 +381,32 @@ fn a_scratch_index_is_used_instead_of_the_worktrees_own_and_leaves_it_alone() {
     assert_eq!(tree.code, 0, "{}", tree.stderr);
     assert_eq!(tree.stdout.trim().len(), 40, "tree id: {}", tree.stdout);
     assert!(scratch.is_file(), "the scratch index was written");
-    assert_eq!(status.stdout, "?? a.txt\n", "the worktree's own index is untouched");
+    assert_eq!(
+        status.stdout, "?? a.txt\n",
+        "the worktree's own index is untouched"
+    );
+}
+
+#[test]
+fn a_hooks_path_of_dev_null_means_no_hook_runs_even_when_one_is_installed() {
+    // Given
+    let dir = an_unborn_repository();
+    let hooks = dir.path().join(".git/hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nexit 1\n").unwrap();
+    // When
+    let outcome = git(
+        dir.path(),
+        &[
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "x",
+        ],
+    );
+    // Then
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
 }
