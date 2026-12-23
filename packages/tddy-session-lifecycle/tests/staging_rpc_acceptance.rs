@@ -230,6 +230,8 @@ fn host_doc_ref(
 #[tokio::test]
 async fn a_staged_attachment_referenced_by_start_session_lands_under_artifacts_attachments_before_the_agent_runs(
 ) {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a workspace project and a staged file "spec.md"
     let (_repo, sessions_tmp, _staging, service) = a_workspace_service();
     stage_one_file(&service, "", STAGING_ID_A, "spec.md", b"# spec\nplan body")
@@ -355,6 +357,8 @@ fn any_attachments_dir_has_files(root: &std::path::Path) -> bool {
 /// `artifacts/attachments/<basename>`.
 #[tokio::test]
 async fn a_host_document_ref_to_a_session_artifact_copies_the_bytes_into_attachments() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a workspace project
     let (_repo, sessions_tmp, _staging, service) = a_workspace_service();
 
@@ -401,6 +405,8 @@ async fn a_host_document_ref_to_a_session_artifact_copies_the_bytes_into_attachm
 /// `INVALID_ARGUMENT` and writes no attachment.
 #[tokio::test]
 async fn a_host_document_ref_with_a_relative_path_escaping_the_scope_root_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a workspace project and a prior session A with an artifact
     let (_repo, sessions_tmp, _staging, service) = a_workspace_service();
     let session_a = start_workspace(&service, vec![])
@@ -438,6 +444,8 @@ async fn a_host_document_ref_with_a_relative_path_escaping_the_scope_root_is_ref
 /// refused with `INVALID_ARGUMENT` (not truncated).
 #[tokio::test]
 async fn a_host_document_ref_to_a_file_over_the_cap_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a prior session A with an artifact larger than the cap
     let (_repo, sessions_tmp, _staging, service) = a_workspace_service();
     let session_a = start_workspace(&service, vec![])

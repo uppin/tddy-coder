@@ -402,6 +402,8 @@ fn a_changeset_reading_instruction(command_line: &str) -> Option<&str> {
 
 #[tokio::test]
 async fn a_conversation_the_agent_spawned_commits_as_the_account_its_orchestrators_owner_holds() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose owner holds the account its project is assigned
     let orchestrator = a_pr_stack_orchestrator()
         .with_the_project_assigned_to_an_account_its_owner_holds("acct-ada");
@@ -427,6 +429,8 @@ async fn a_conversation_the_agent_spawned_commits_as_the_account_its_orchestrato
 
 #[tokio::test]
 async fn a_child_started_from_the_dialog_is_told_to_read_its_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let orchestrator = a_pr_stack_orchestrator()
         .with_shared_documents()
@@ -455,6 +459,8 @@ async fn a_child_started_from_the_dialog_is_told_to_read_its_changeset() {
 
 #[tokio::test]
 async fn a_child_started_before_its_documents_were_written_is_told_nothing() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the docs pass has not reached this node; only the stack-level pair exists
     let orchestrator = a_pr_stack_orchestrator().with_shared_documents();
 
@@ -493,6 +499,8 @@ async fn conversation_start_record(
 
 #[tokio::test]
 async fn a_conversation_of_any_session_type_is_started_through_the_universal_start() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator whose agent spawns conversations
     let orchestrator = a_pr_stack_orchestrator();
     let handler = orchestrator.conversation_spawn_handler();

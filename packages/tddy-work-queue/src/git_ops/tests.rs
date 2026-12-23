@@ -115,6 +115,8 @@ fn assert_write_failed<T: std::fmt::Debug>(result: Result<T, tddy_core::Workflow
 /// modification there is, so a commit the repository refuses must not leave that staging behind.
 #[test]
 fn a_refused_commit_leaves_nothing_staged() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — outstanding work in the tree, and a repository that will not accept a commit
     let repo = a_working_copy();
     repo.with_an_unstaged_edit_to("README.md", "the operator's edit\n");
@@ -133,6 +135,8 @@ fn a_refused_commit_leaves_nothing_staged() {
 /// its own work deliberately.
 #[test]
 fn a_refused_commit_leaves_work_that_was_already_staged_staged() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — an agent has staged one file, the operator has edited another, and the repository
     // will not accept a commit
     let repo = a_working_copy();
@@ -233,6 +237,8 @@ fn init_repo_with_commit(dir: &std::path::Path) -> String {
 /// `master` share an initial commit, `merge_base` must return that commit's SHA.
 #[test]
 fn merge_base_returns_common_ancestor_in_real_repo() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let base_sha = init_repo_with_commit(root);
@@ -273,6 +279,8 @@ fn merge_base_returns_common_ancestor_in_real_repo() {
 /// cleanly rebased onto a new base.
 #[test]
 fn rebase_onto_succeeds_for_clean_rebase() {
+    // TODO(#bazel-rust-2 git-stub-merge): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     init_repo_with_commit(root);

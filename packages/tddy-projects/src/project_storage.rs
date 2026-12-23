@@ -504,6 +504,8 @@ mod project_integration_base_acceptance_tests {
     /// repository (legacy-only probe), not from a hardcoded constant.
     #[test]
     fn legacy_project_without_base_ref_resolves_live_from_repository() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         fn git(cwd: &Path, args: &[&str]) {
             let st = tddy_git_exec::git_command()
                 .expect("TDDY_GIT_BIN names a usable git")
@@ -549,6 +551,8 @@ mod project_integration_base_acceptance_tests {
     /// not `origin`.
     #[test]
     fn effective_remote_name_prefers_the_main_worktree_upstream() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         fn git(cwd: &Path, args: &[&str]) {
             let st = tddy_git_exec::git_command()
                 .expect("TDDY_GIT_BIN names a usable git")
@@ -601,6 +605,8 @@ mod project_integration_base_acceptance_tests {
     /// back to the project config's `remote_name`.
     #[test]
     fn effective_remote_name_falls_back_to_project_config_when_no_upstream() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         fn git(cwd: &Path, args: &[&str]) {
             let st = tddy_git_exec::git_command()
                 .expect("TDDY_GIT_BIN names a usable git")
@@ -649,6 +655,8 @@ mod project_integration_base_acceptance_tests {
     /// `effective_remote_name_for_project` falls back to `origin` as the last resort.
     #[test]
     fn effective_remote_name_falls_back_to_origin_when_neither_signal_present() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         fn git(cwd: &Path, args: &[&str]) {
             let st = tddy_git_exec::git_command()
                 .expect("TDDY_GIT_BIN names a usable git")

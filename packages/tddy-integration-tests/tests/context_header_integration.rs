@@ -22,6 +22,8 @@ const ACCEPTANCE_TESTS_JSON: &str = r#"{"goal":"acceptance-tests","summary":"Cre
 /// Acceptance-tests prompt must start with the context header when PRD.md exists.
 #[tokio::test]
 async fn prompt_includes_context_header_when_prd_exists() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("ctx-hdr-at-prd");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -69,6 +71,8 @@ async fn prompt_includes_context_header_when_prd_exists() {
 /// Context header must list PRD.md with an absolute path.
 #[tokio::test]
 async fn prompt_header_lists_prd_md_with_absolute_path() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("ctx-hdr-at-abs");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -126,6 +130,8 @@ async fn prompt_header_lists_prd_md_with_absolute_path() {
 /// Context header must NOT mention artifacts that don't exist yet.
 #[tokio::test]
 async fn prompt_header_omits_missing_artifacts() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("ctx-hdr-at-omit");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");
@@ -170,6 +176,8 @@ async fn prompt_header_omits_missing_artifacts() {
 /// Header block must be followed by a blank line before the original prompt content.
 #[tokio::test]
 async fn prompt_header_is_separated_from_body_by_a_blank_line() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("ctx-hdr-at-blank");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Testing Plan").expect("write PRD");

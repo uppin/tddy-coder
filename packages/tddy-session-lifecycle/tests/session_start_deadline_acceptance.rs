@@ -273,6 +273,8 @@ fn a_deadline_exceeded(result: Result<impl std::fmt::Debug, Status>) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_unary_start_whose_clone_never_finishes_fails_deadline_exceeded_naming_the_clone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project whose clone never finishes, under a one-second session start deadline
     let daemon = a_daemon_whose_clone_never_finishes();
 
@@ -295,6 +297,8 @@ async fn a_unary_start_whose_clone_never_finishes_fails_deadline_exceeded_naming
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operator_start_whose_clone_never_finishes_fails_deadline_exceeded_naming_the_clone() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project whose clone never finishes, started by an operator
     let daemon = a_daemon_whose_clone_never_finishes();
     let starter = HostSessionStarter::new(Arc::clone(&daemon.service));

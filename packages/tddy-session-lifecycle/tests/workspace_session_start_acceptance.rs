@@ -191,6 +191,8 @@ fn paired_agent_of(sessions_base: &Path, session_id: &str) -> (Option<String>, O
 
 #[tokio::test]
 async fn a_workspace_session_is_created_under_the_session_id_the_caller_chose() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -222,6 +224,8 @@ async fn a_workspace_session_is_created_under_the_session_id_the_caller_chose() 
 
 #[tokio::test]
 async fn a_caller_chosen_session_id_that_is_already_taken_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a workspace session already occupying the id
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -263,6 +267,8 @@ async fn a_caller_chosen_session_id_that_is_already_taken_is_refused() {
 
 #[tokio::test]
 async fn a_caller_chosen_session_id_is_refused_for_a_session_type_that_does_not_support_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -298,6 +304,8 @@ async fn a_caller_chosen_session_id_is_refused_for_a_session_type_that_does_not_
 
 #[tokio::test]
 async fn a_caller_chosen_session_id_that_is_not_a_safe_path_segment_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -330,6 +338,8 @@ async fn a_caller_chosen_session_id_that_is_not_a_safe_path_segment_is_refused()
 
 #[tokio::test]
 async fn a_workspace_session_asking_for_a_new_branch_without_a_name_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -364,6 +374,8 @@ async fn a_workspace_session_asking_for_a_new_branch_without_a_name_is_refused()
 
 #[tokio::test]
 async fn a_workspace_session_with_an_unrecognized_branch_intent_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -398,6 +410,8 @@ async fn a_workspace_session_with_an_unrecognized_branch_intent_is_refused() {
 
 #[tokio::test]
 async fn a_workspace_session_with_no_branch_intent_still_gets_a_generated_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — the pre-existing default: a session created purely to hold a checkout
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -426,6 +440,8 @@ async fn a_workspace_session_with_no_branch_intent_still_gets_a_generated_branch
 
 #[tokio::test]
 async fn a_workspace_session_cuts_its_new_branch_from_the_projects_configured_default_branch() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose default branch is not the repository's own default
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -460,6 +476,8 @@ async fn a_workspace_session_cuts_its_new_branch_from_the_projects_configured_de
 
 #[tokio::test]
 async fn a_workspace_session_records_the_agent_session_it_holds_the_worktree_for() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -488,6 +506,8 @@ async fn a_workspace_session_records_the_agent_session_it_holds_the_worktree_for
 
 #[tokio::test]
 async fn a_workspace_session_nobody_named_an_agent_for_is_paired_with_none() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -512,6 +532,8 @@ async fn a_workspace_session_nobody_named_an_agent_for_is_paired_with_none() {
 
 #[tokio::test]
 async fn a_split_agent_placement_is_refused_for_a_session_type_that_does_not_support_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -547,6 +569,8 @@ async fn a_split_agent_placement_is_refused_for_a_session_type_that_does_not_sup
 
 #[tokio::test]
 async fn a_split_agent_placement_naming_a_daemon_but_no_session_is_refused() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo = a_git_repo_with_two_branches();
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -587,6 +611,8 @@ async fn a_split_agent_placement_naming_a_daemon_but_no_session_is_refused() {
 
 #[tokio::test]
 async fn a_workspace_start_that_fails_after_seeding_leaves_no_agent_on_the_roster() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the codebase half of a split session — the shape that has a paired agent, so a
     // withdrawal is enforceable and the seed goes through — asking for a semantic index the fixture
     // has no embedder for: the seed succeeds, and the step after it is the one that fails

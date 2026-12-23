@@ -25,6 +25,8 @@ fn temp_dir(label: &str) -> PathBuf {
 /// setup_worktree_for_session creates worktree from origin/master and updates changeset.
 #[test]
 fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("setup-session");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
@@ -191,6 +193,8 @@ fn prepend_context_header_includes_repo_dir() {
 /// setup_worktree_for_session retries with suffixed branch/worktree names when branch exists.
 #[test]
 fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("retry-suffix");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
@@ -362,6 +366,8 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
 /// the new worktree's HEAD must match `git rev-parse origin/main` in the main repo after fetch.
 #[test]
 fn worktree_uses_configured_project_base_ref() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let base = temp_dir("configured-base-ref");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();

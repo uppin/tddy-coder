@@ -315,6 +315,8 @@ fn attributes(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_streamed_start_is_a_kept_task_with_a_line_log_and_its_owner_labels() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_project();
     let request = StartSessionRequest {
@@ -350,6 +352,8 @@ async fn a_streamed_start_is_a_kept_task_with_a_line_log_and_its_owner_labels() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_start_log_tells_each_step_beginning_and_ending_in_the_order_the_stream_sent_them() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_project();
 
@@ -368,6 +372,8 @@ async fn the_start_log_tells_each_step_beginning_and_ending_in_the_order_the_str
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_start_log_ends_with_the_session_it_created_and_the_task_result_names_it() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_project();
 
@@ -460,6 +466,8 @@ async fn a_cancelled_start_ends_its_log_cancelled() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_refused_for_a_taken_branch_ends_failed_naming_the_branch_and_its_owner() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a session that owns `feature/taken`
     let daemon = a_daemon_with_a_project();
     let owner = a_start_run_to_its_end(&daemon.service, a_start_on_branch("feature/taken", ""))

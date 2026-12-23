@@ -34,6 +34,8 @@ fn first_parent_subjects(worktree: &ConversationWorktree) -> Vec<String> {
 
 #[tokio::test]
 async fn a_caller_edit_is_merged_into_the_conversation_worktree() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\n")
@@ -61,6 +63,8 @@ async fn a_caller_edit_is_merged_into_the_conversation_worktree() {
 
 #[tokio::test]
 async fn the_subagents_unpulled_commits_survive_the_sync() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("subagent.txt", "mine\n")]).await;
@@ -81,6 +85,8 @@ async fn the_subagents_unpulled_commits_survive_the_sync() {
 
 #[tokio::test]
 async fn the_merge_has_the_subagents_tip_as_its_first_parent() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -102,6 +108,8 @@ async fn the_merge_has_the_subagents_tip_as_its_first_parent() {
 
 #[tokio::test]
 async fn changes_the_caller_already_pulled_merge_without_conflict() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the caller took the subagent's edit, then changed another line of the same file
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -129,6 +137,8 @@ async fn changes_the_caller_already_pulled_merge_without_conflict() {
 
 #[tokio::test]
 async fn a_caller_that_has_not_changed_merges_nothing() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_untracked_file("notes.md", "draft\n")
@@ -148,6 +158,8 @@ async fn a_caller_that_has_not_changed_merges_nothing() {
 
 #[tokio::test]
 async fn a_second_sync_with_nothing_new_from_the_caller_merges_nothing() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -167,6 +179,8 @@ async fn a_second_sync_with_nothing_new_from_the_caller_merges_nothing() {
 
 #[tokio::test]
 async fn a_sync_merges_against_the_last_caller_state_taken_in() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the caller rewrites the same line twice, with a sync in between; the subagent never
     // touched it. Against the conversation's start this would conflict; against the last sync it is
     // the caller's change alone.
@@ -190,6 +204,8 @@ async fn a_sync_merges_against_the_last_caller_state_taken_in() {
 
 #[tokio::test]
 async fn a_commit_the_caller_made_since_the_start_is_merged() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -206,6 +222,8 @@ async fn a_commit_the_caller_made_since_the_start_is_merged() {
 
 #[tokio::test]
 async fn a_conflict_merges_nothing_and_names_the_paths() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the subagent's unpulled commit and the caller both rewrote line two
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -237,6 +255,8 @@ async fn a_conflict_merges_nothing_and_names_the_paths() {
 
 #[tokio::test]
 async fn the_sync_reports_what_the_merge_changed() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\n")
@@ -275,6 +295,8 @@ async fn the_sync_reports_what_the_merge_changed() {
 
 #[tokio::test]
 async fn paths_past_the_limit_are_counted_not_listed() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -297,6 +319,8 @@ async fn paths_past_the_limit_are_counted_not_listed() {
 
 #[tokio::test]
 async fn uncommitted_conversation_changes_are_committed_as_subagent_work_first() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — a background job wrote into the conversation worktree after the last tool call
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -325,6 +349,8 @@ async fn uncommitted_conversation_changes_are_committed_as_subagent_work_first()
 
 #[tokio::test]
 async fn a_sync_leaves_the_callers_index_branch_and_files_untouched() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\n")
@@ -359,6 +385,8 @@ async fn a_sync_leaves_the_callers_index_branch_and_files_untouched() {
 
 #[tokio::test]
 async fn a_conflicted_sync_leaves_the_subagents_uncommitted_work_uncommitted() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — a background job rewrote line two after the last tool call; the caller rewrote it too
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -408,6 +436,8 @@ async fn a_conversation_whose_work_the_caller_pulled() -> (CallerWorktree, Conve
 
 #[tokio::test]
 async fn a_caller_that_only_pulled_merges_no_file() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let (_caller, worktree) = a_conversation_whose_work_the_caller_pulled().await;
 
@@ -420,6 +450,8 @@ async fn a_caller_that_only_pulled_merges_no_file() {
 
 #[tokio::test]
 async fn a_caller_that_only_pulled_still_has_the_merge_recorded() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let (_caller, worktree) = a_conversation_whose_work_the_caller_pulled().await;
     let tip = rev_parse(worktree.root(), "HEAD");
@@ -439,6 +471,8 @@ async fn a_caller_that_only_pulled_still_has_the_merge_recorded() {
 
 #[tokio::test]
 async fn after_a_recorded_merge_a_subagent_edit_of_a_pulled_line_merges_without_conflict() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — merged against the conversation's start, the subagent's `One` and the caller's
     // pulled `ONE` would conflict; against the recorded merge, `ONE` is common ground
     let (caller, worktree) = a_conversation_whose_work_the_caller_pulled().await;

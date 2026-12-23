@@ -187,6 +187,8 @@ impl SeededWorkspace {
 /// the larger hole of the two, because the agent's loop is the thing that decides what to write.
 #[tokio::test]
 async fn a_roster_agents_mutation_on_a_sandboxed_workspace_session_goes_through_the_jail() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_sandboxed_workspace_session(true).await;
 
@@ -213,6 +215,8 @@ async fn a_roster_agents_mutation_on_a_sandboxed_workspace_session_goes_through_
 /// the kernel boundary rather than the tool engine's own.
 #[tokio::test]
 async fn a_roster_agents_shell_on_a_sandboxed_workspace_session_goes_through_the_jail() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_sandboxed_workspace_session(true).await;
 
@@ -235,6 +239,8 @@ async fn a_roster_agents_shell_on_a_sandboxed_workspace_session_goes_through_the
 /// directly, so the assertions above are about the sandbox flag and not about roster agents.
 #[tokio::test]
 async fn a_roster_agents_mutation_on_an_unsandboxed_workspace_session_reaches_the_host_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let workspace = a_sandboxed_workspace_session(false).await;
 

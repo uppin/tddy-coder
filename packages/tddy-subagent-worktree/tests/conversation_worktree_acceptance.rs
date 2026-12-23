@@ -249,6 +249,8 @@ async fn two_sessions_can_hold_conversations_of_the_same_name() {
 
 #[tokio::test]
 async fn a_change_is_committed_with_its_created_updated_and_removed_counts() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\n")
@@ -286,6 +288,8 @@ async fn a_change_is_committed_with_its_created_updated_and_removed_counts() {
 
 #[tokio::test]
 async fn each_commit_is_named_after_the_tool_that_made_it() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller
@@ -315,6 +319,8 @@ async fn each_commit_is_named_after_the_tool_that_made_it() {
 
 #[tokio::test]
 async fn a_call_that_changed_nothing_makes_no_commit() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller
@@ -336,6 +342,8 @@ async fn a_call_that_changed_nothing_makes_no_commit() {
 
 #[tokio::test]
 async fn a_binary_file_counts_as_a_file_and_adds_no_lines() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller
@@ -368,6 +376,8 @@ async fn a_binary_file_counts_as_a_file_and_adds_no_lines() {
 
 #[tokio::test]
 async fn the_subagents_commits_are_not_attributed_to_the_developer() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller
@@ -389,6 +399,8 @@ async fn the_subagents_commits_are_not_attributed_to_the_developer() {
 
 #[tokio::test]
 async fn pulling_applies_everything_since_the_base_as_uncommitted_changes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\n")
@@ -430,6 +442,8 @@ async fn pulling_applies_everything_since_the_base_as_uncommitted_changes() {
 
 #[tokio::test]
 async fn pulling_does_not_reapply_the_callers_own_inherited_changes() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\n")
@@ -455,6 +469,8 @@ async fn pulling_does_not_reapply_the_callers_own_inherited_changes() {
 
 #[tokio::test]
 async fn a_pull_over_the_callers_own_edit_leaves_conflict_markers_and_names_the_path() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -487,6 +503,8 @@ async fn a_pull_over_the_callers_own_edit_leaves_conflict_markers_and_names_the_
 
 #[tokio::test]
 async fn pulling_never_moves_the_callers_head() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let head = caller.head();
@@ -541,6 +559,8 @@ async fn removing_deletes_the_worktree_and_its_branch() {
 
 #[tokio::test]
 async fn a_deleted_worktree_directory_is_recreated_on_its_surviving_branch() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let conversations = caller.conversations();
@@ -577,6 +597,8 @@ async fn a_deleted_worktree_directory_is_recreated_on_its_surviving_branch() {
 
 #[tokio::test]
 async fn a_surviving_branch_whose_base_was_lost_starts_the_conversation_afresh() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let conversations = caller.conversations();
@@ -638,6 +660,8 @@ async fn two_concurrent_ensures_of_one_conversation_create_it_once() {
 
 #[tokio::test]
 async fn two_concurrent_commits_in_one_conversation_both_succeed_and_keep_every_file() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller
@@ -669,6 +693,8 @@ async fn two_concurrent_commits_in_one_conversation_both_succeed_and_keep_every_
 
 #[tokio::test]
 async fn a_developers_post_commit_hook_does_not_run_for_a_subagents_commit() {
+    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     caller.install_post_commit_hook_leaving_hook_ran();

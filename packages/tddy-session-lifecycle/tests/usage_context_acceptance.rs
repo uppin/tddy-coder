@@ -58,6 +58,8 @@ fn the_recorded_context(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_terminal_session_records_the_os_users_home() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_claude_copy();
 
@@ -82,6 +84,8 @@ async fn a_host_terminal_session_records_the_os_users_home() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_resumed_session_keeps_its_usage_context() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_claude_copy();
     let (session_id, _host) = daemon

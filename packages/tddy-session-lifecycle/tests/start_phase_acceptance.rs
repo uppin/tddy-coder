@@ -243,6 +243,8 @@ async fn next_item<T>(
 
 #[tokio::test]
 async fn starting_a_session_streams_worktree_then_agent_phases_before_the_result() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that can start a claude-cli session on a registered project
     let daemon = a_daemon_with_a_project();
 
@@ -269,6 +271,8 @@ async fn starting_a_session_streams_worktree_then_agent_phases_before_the_result
 
 #[tokio::test]
 async fn semantic_index_phase_is_streamed_when_enabled() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that can start a claude-cli session, built without a local embedding model
     let daemon = a_daemon_with_a_project();
 
@@ -355,6 +359,8 @@ fn a_daemon_whose_project_is_not_cloned_yet() -> ADaemonThatMustClone {
 
 #[tokio::test]
 async fn a_start_that_clones_reports_the_clone_step_and_its_progress_before_the_worktree() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project this host has not cloned yet
     let daemon = a_daemon_whose_project_is_not_cloned_yet();
 

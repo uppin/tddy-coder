@@ -114,6 +114,8 @@ async fn setup_session_dir_with_green_complete(
 /// Demo should parse the structured response and return DemoOutput.
 #[tokio::test]
 async fn demo_completes_and_returns_demo_output() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (session_dir, engine, backend) = setup_session_dir_with_green_complete("demo-output").await;
 
@@ -158,6 +160,8 @@ async fn demo_completes_and_returns_demo_output() {
 /// After demo completes, state should be DemoComplete.
 #[tokio::test]
 async fn demo_sets_state_to_demo_complete() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (session_dir, engine, backend) = setup_session_dir_with_green_complete("demo-state").await;
 
@@ -247,6 +251,8 @@ fn default_models_includes_demo() {
 /// evaluate() should accept GreenComplete state (needed for full workflow).
 #[tokio::test]
 async fn evaluate_accepts_green_complete_state() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (session_dir, engine, backend) =
         setup_session_dir_with_green_complete("eval-from-green").await;
@@ -362,6 +368,8 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
 /// Demo backend invocation should use goal_id "demo".
 #[tokio::test]
 async fn demo_backend_invocation_uses_goal_demo() {
+    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (session_dir, engine, backend) = setup_session_dir_with_green_complete("goal-demo").await;
 

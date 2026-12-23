@@ -613,6 +613,8 @@ mod integration_base_red_tests {
     /// RED: session setup with explicit `origin/main` must complete worktree creation (skeleton returns Err).
     #[test]
     fn setup_worktree_with_integration_base_completes_red() {
+        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
+        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         let base = std::env::temp_dir().join("tddy-core-setup-int-base-red");
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
