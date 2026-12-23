@@ -64,6 +64,12 @@ impl UsersWatch {
                         return;
                     }
                 };
+                // `notify`'s inotify watch reports a file being opened, and
+                // checking an edit opens the file — acting on an access event
+                // would make every check trigger the next one, forever.
+                if matches!(event.kind, notify::EventKind::Access(_)) {
+                    return;
+                }
                 let touches_the_file = event.paths.is_empty()
                     || event
                         .paths
@@ -240,6 +246,37 @@ mod tests {
             "got {report:?}"
         );
         assert_eq!(file.watch.current(), expected);
+    }
+
+    #[test]
+    fn an_invalid_edit_is_refused_once_not_in_a_self_retriggering_loop() {
+        // Given a watch on a mapping of alice
+        let file = AWatchedFile::mapping(ALICE);
+
+        // When the file is saved mapping a login to root, the refusal is reported
+        let report = file.is_saved_as(A_MAPPING_TO_ROOT).next_report();
+        assert!(
+            matches!(&report, Seen::Refused(why) if why.contains("root")),
+            "got {report:?}"
+        );
+
+        // Then re-reading the file to check it must not re-trigger the watch:
+        // the reload opens the file, and that open must not be treated as
+        // another edit. One save may legitimately be reported a handful of
+        // times (several filesystem events for one write), so first let
+        // those settle — then require silence. A watch that re-fires on its
+        // own reads never goes quiet: it reports the same refusal forever
+        // (and spins a core doing it).
+        let settle_deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while std::time::Instant::now() < settle_deadline {
+            if file.seen.recv_timeout(Duration::from_millis(500)).is_err() {
+                break;
+            }
+        }
+        assert!(
+            file.seen.recv_timeout(Duration::from_secs(1)).is_err(),
+            "the watch kept reporting after one invalid save: it is re-triggering itself"
+        );
     }
 
     #[test]
