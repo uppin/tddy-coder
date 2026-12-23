@@ -5,7 +5,7 @@
 **Type**: Feature (build infrastructure)
 **Complexity**: 4 — new MODULE.bazel http_archive + crate.annotation for webrtc-sys (4 host triples), macOS -ObjC select(), 2 crates + 3 unblocked crates
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/libwebrtc-livekit` · **Title**: `build(bazel): pin prebuilt libwebrtc and build tddy-livekit and tddy-livekit-testkit (#bazel-rust-3 1/10)`
+**PR**: [#1339](https://github.com/uppin/tddy-coder/pull/1339) · **Branch**: `feature/bazel-rust-3/libwebrtc-livekit` · **Title**: `build(bazel): pin prebuilt libwebrtc and build tddy-livekit and tddy-livekit-testkit (#bazel-rust-3 1/10)`
 
 ## Initial Discovery
 
@@ -157,9 +157,9 @@ On `master`, `tddy-livekit`, `tddy-livekit-testkit` are in `_OFF_BAZEL` in root 
 
 Numbered; `/green` works them in order and ticks them here and in the PR's Progress section.
 
-1. [ ] Confirm baseline on `master`: `./dev bun test scripts/webrtc-prebuilt.test.ts` fails only on the new Bazel pin-drift test; `scripts/bazel-acceptance.sh bazel/acceptance/libwebrtc-livekit.txt` fails on missing `//packages/tddy-livekit` and `//packages/tddy-livekit-testkit` packages (and `excluded` check passes).
-2. [ ] `MODULE.bazel` (own commit): add `bazel_dep` for `platforms` and `rules_cc` (operator-approved 2026-12-23), and `use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")` for the 4 pinned `webrtc-a545de4` archives (`mac-arm64`, `mac-x64`, `linux-x64`, `linux-arm64`) with their verified SHA256 digests and `build_file_content` exposing `files` (`glob(["**"])`) and `webrtc_static` (`cc_import(static_library = "lib/libwebrtc.a")`).
-3. [ ] `bazel/libwebrtc.bzl` + `bazel/BUILD.bazel`: define `WEBRTC_TAG = "webrtc-a545de4"` (matching `scripts/webrtc-prebuilt.test.ts`), `//bazel:libwebrtc` rule exposing `WEBRTC_DIR` via `TemplateVariableInfo` (`select()` over `@platforms//os` + `@platforms//cpu`, following `bazel/cmake.bzl` Lesson 55), and `//bazel:libwebrtc_lib` `alias` selecting the platform's `@libwebrtc_*//:webrtc_static`. Verify `./dev bun test scripts/webrtc-prebuilt.test.ts` passes.
+1. [ ] Confirm baseline on `master`: `./dev bun test ./scripts/webrtc-prebuilt.test.ts` fails only on the two new Bazel pin-drift tests; `scripts/bazel-acceptance.sh bazel/acceptance/libwebrtc-livekit.txt` fails on missing `//packages/tddy-livekit` and `//packages/tddy-livekit-testkit` packages (and `excluded` check passes).
+2. [ ] `MODULE.bazel` (own commit): add `bazel_dep` for `platforms` and `rules_cc` (operator-approved 2026-12-23), and invoke the module extension `libwebrtc = use_extension("//bazel:libwebrtc.bzl", "libwebrtc"); use_repo(libwebrtc, "libwebrtc_mac_arm64", "libwebrtc_mac_x64", "libwebrtc_linux_x64", "libwebrtc_linux_arm64")`.
+3. [ ] `bazel/libwebrtc.bzl` + `bazel/BUILD.bazel`: define `WEBRTC_TAG = "webrtc-a545de4"` (matching `scripts/webrtc-prebuilt.test.ts`), the 4 pinned `http_archive`s (`mac-arm64`, `mac-x64`, `linux-x64`, `linux-arm64` with verified SHA256 digests and `build_file_content` exposing `files` + `cc_import(name = "webrtc_static", static_library = "lib/libwebrtc.a")`), `//bazel:libwebrtc` exposing `WEBRTC_DIR` via `TemplateVariableInfo` (`select()` over `@platforms//os` + `@platforms//cpu`, following `bazel/cmake.bzl` Lesson 55), and `//bazel:libwebrtc_lib` `alias` selecting `@libwebrtc_*//:webrtc_static`. Verify `./dev bun test ./scripts/webrtc-prebuilt.test.ts` passes (6/6).
 4. [ ] `MODULE.bazel` `crate.annotation(crate = "webrtc-sys", ...)`: pass `build_script_data = ["@@//bazel:libwebrtc"]`, `build_script_toolchains = ["@@//bazel:libwebrtc"]`, `build_script_env = {"LK_CUSTOM_WEBRTC": "$${pwd}/$(WEBRTC_DIR)"}`, and `deps = ["@@//bazel:libwebrtc_lib"]` so `libwebrtc.a` reaches downstream linker sandboxes. Verify with `bazel aquery 'mnemonic("CargoBuildScriptRun", ...)'` that `LK_CUSTOM_WEBRTC` points into the pinned external repo and never downloads from the network; confirm negative control (removing `LK_CUSTOM_WEBRTC` fails cleanly without network).
 5. [ ] macOS `-ObjC`: ensure binaries and tests linking `tddy-livekit` receive `-C link-arg=-ObjC` on macOS (`select({"@platforms//os:macos": ["-C", "link-arg=-ObjC"], "//conditions:default": []})` via `crate.annotation` or `bazel/rust.bzl`, matching `.cargo/config.toml` and `packages/tddy-livekit/build.rs`).
 6. [ ] Write `packages/tddy-livekit/BUILD.bazel` (`build_script = True`, deps/dev_deps from Delta) and `packages/tddy-livekit-testkit/BUILD.bazel` (export `.config/livekit-server.image` in root `BUILD.bazel`, `compile_data`, `test_data = ["//:workspace-cargo-files"]` for `livekit_tests_use_unique_rooms`, `excluded_tests = ["tests/livekit_testkit_integration.rs"]`).
@@ -168,7 +168,7 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 9. [ ] Negative control on `tddy-livekit:test-fs_port` (Lesson 13): plant `std::fs::read("x")` in `packages/tddy-livekit/src/lib.rs`, verify failure names the line, restore. Diff `bazel query 'kind(rust_test, //packages/tddy-livekit:all)'` and `tddy-livekit-testkit` against the acceptance list (Lessons 27, 28).
 10. [ ] Run `scripts/bazel-acceptance.sh bazel/acceptance/libwebrtc-livekit.txt` (plus `--runs_per_test=20` on `tddy-livekit:test-signal_tls` and `test-room_roster_deadline`), then `scripts/bazel-acceptance.sh --all`.
 11. [ ] Update `docs/dev/todo/2026-12-22-bazel-livekit-webrtc.md` and `2026-12-22-bazel-rust-3-native-sdks.md` (drop moved crate rows), document Linux `webrtc-sys` prerequisites (`clang++ >= 21`, `glib-2.0`/`gobject-2.0`/`gio-2.0` headers) in `docs/dev/guides/bazel.md`, and record lessons in `.agents/skills/migration-to-bazel/SKILL.md`.
-12. [ ] Run `./dev bun test scripts/webrtc-prebuilt.test.ts` and `./test -p tddy-livekit -p tddy-livekit-testkit`, commit, and push.
+12. [ ] Run `./dev bun test ./scripts/webrtc-prebuilt.test.ts` and `./test -p tddy-livekit -p tddy-livekit-testkit`, commit, and push.
 
 ## Testing plan
 
@@ -180,7 +180,9 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/libwebrtc-livekit.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
 
-**Red (pass 2):** _Populated in pass 2 after commit 2._
+**Red (pass 2, 2026-12-23):**
+- `./dev bun test ./scripts/webrtc-prebuilt.test.ts` → `4 pass, 2 fail`: both new Bazel pin-drift tests fail at `expect(existsSync(bzlPath)).toBe(true)` (`Expected: true, Received: false`) because `bazel/libwebrtc.bzl` does not exist yet.
+- `bazel/acceptance/libwebrtc-livekit.txt` (`2 build`, `11 test`, `1 excluded`): syntax and `excluded` TODO validation pass (`problems=0` against `docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-testkit.md`); `packages/tddy-livekit/BUILD.bazel` and `packages/tddy-livekit-testkit/BUILD.bazel` do not exist yet (`no such package` under `scripts/bazel-acceptance.sh` on the macOS `/green` host, per operator decision A3).
 
 `bazel/acceptance/libwebrtc-livekit.txt`:
 
@@ -209,7 +211,7 @@ test  //packages/tddy-worktree-service:tddy-worktree-service-unit
 
 ### Links revised in pass 2
 
-_Populated in pass 2 (Step 6h)._
+- **No link changed** for `n1` (`#1339`): verified root node on `master` with all workspace dependencies already on Bazel; the Bun pin-drift tests and acceptance list introduce no new dependency edge. Note refined in Green steps 2–3: Bazel 9 bzlmod cannot `load()` workspace `.bzl` files from `MODULE.bazel`, so `bazel/libwebrtc.bzl` is wired via `use_extension("//bazel:libwebrtc.bzl", "libwebrtc")`.
 
 ## Decisions & trade-offs
 
@@ -246,10 +248,10 @@ _Populated during development._
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] USER REVIEW — acceptance tests (approved by operator, 2026-12-23)
+- [x] TDD Red — write failing unit/integration tests (Bun pin-drift tests in `scripts/webrtc-prebuilt.test.ts` + Bazel acceptance list)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

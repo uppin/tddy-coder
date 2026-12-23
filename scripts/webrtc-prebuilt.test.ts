@@ -68,4 +68,33 @@ describe("prebuilt libwebrtc action", () => {
     expect(ci.split("uses: ./.github/actions/webrtc-prebuilt").length - 1).toBeGreaterThanOrEqual(6);
     expect(vm).toContain("uses: ./.github/actions/webrtc-prebuilt");
   });
+
+  test("Bazel pins the same prebuilt libwebrtc tag as the prebuilt action", () => {
+    // Given the WEBRTC_TAG pinned by action.yml (checked against Cargo.lock above)
+    const expectedTag = pinned("WEBRTC_TAG");
+    const bzlPath = join(REPO_ROOT, "bazel", "libwebrtc.bzl");
+
+    // When Bazel's libwebrtc definition is read
+    expect(existsSync(bzlPath)).toBe(true);
+    const bzl = readFileSync(bzlPath, "utf8");
+    const match = /^WEBRTC_TAG\s*=\s*"([^"]+)"/m.exec(bzl);
+
+    // Then Bazel pins the exact same tag so cargo and Bazel cannot drift
+    expect(match?.[1]).toBe(expectedTag);
+  });
+
+  test("Bazel pins all four host prebuilt libwebrtc archives", () => {
+    // Given the Bazel libwebrtc module extension file
+    const bzlPath = join(REPO_ROOT, "bazel", "libwebrtc.bzl");
+
+    // When its pinned archive table is read
+    expect(existsSync(bzlPath)).toBe(true);
+    const bzl = readFileSync(bzlPath, "utf8");
+
+    // Then all four supported developer host triples are pinned
+    expect(bzl).toContain("webrtc-mac-arm64-release.zip");
+    expect(bzl).toContain("webrtc-mac-x64-release.zip");
+    expect(bzl).toContain("webrtc-linux-x64-release.zip");
+    expect(bzl).toContain("webrtc-linux-arm64-release.zip");
+  });
 });

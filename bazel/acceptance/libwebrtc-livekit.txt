@@ -1,0 +1,16 @@
+# build(bazel): pin prebuilt libwebrtc and build tddy-livekit and tddy-livekit-testkit (#bazel-rust-3 1/10)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/libwebrtc-livekit.txt
+build //packages/tddy-livekit:tddy-livekit
+test  //packages/tddy-livekit:tddy-livekit-unit
+test  //packages/tddy-livekit:test-fs_port
+test  //packages/tddy-livekit:test-participant_metadata_unit
+test  //packages/tddy-livekit:test-room_roster_deadline
+test  //packages/tddy-livekit:test-signal_tls
+build //packages/tddy-livekit-testkit:tddy-livekit-testkit
+test  //packages/tddy-livekit-testkit:tddy-livekit-testkit-unit
+test  //packages/tddy-livekit-testkit:test-livekit_tests_use_unique_rooms
+test  //packages/tddy-livekit-testkit:test-unique_room
+excluded packages/tddy-livekit-testkit/tests/livekit_testkit_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-testkit.md
+test  //packages/tddy-screen-sharing:tddy-screen-sharing-unit
+test  //packages/tddy-session-files:test-context_file_frames_unit
+test  //packages/tddy-worktree-service:tddy-worktree-service-unit
