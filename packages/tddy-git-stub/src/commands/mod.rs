@@ -8,12 +8,14 @@ mod checkout;
 mod clean;
 mod commit;
 mod config;
+mod count_objects;
 mod for_each_ref;
 mod init;
 mod log;
 mod ls_files;
 mod ls_tree;
 mod mv;
+mod pack_refs;
 mod read_tree;
 mod reset;
 mod rev_parse;
@@ -23,6 +25,7 @@ mod status;
 mod switch;
 mod symbolic_ref;
 mod tree_plumbing;
+mod update_index;
 mod update_ref;
 mod util;
 mod worktree;
@@ -30,6 +33,8 @@ mod worktree;
 use crate::cx::Cx;
 use crate::fail::R;
 use crate::Subcommand;
+
+pub(crate) use log::unknown_revision;
 
 pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
     match sub {
@@ -47,6 +52,9 @@ pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
         Subcommand::SymbolicRef => symbolic_ref::run(cx, args),
         Subcommand::ForEachRef => for_each_ref::run(cx, args),
         Subcommand::UpdateRef => update_ref::run(cx, args),
+        Subcommand::UpdateIndex => update_index::run(cx, args),
+        Subcommand::PackRefs => pack_refs::run(cx, args),
+        Subcommand::CountObjects => count_objects::run(cx, args),
         Subcommand::ShowRef => show_ref::run(cx, args),
         Subcommand::CatFile => cat_file::run(cx, args),
         Subcommand::LsFiles => ls_files::run(cx, args),
@@ -59,6 +67,12 @@ pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
         Subcommand::Rm => rm::run(cx, args),
         Subcommand::ReadTree => read_tree::run(cx, args),
         Subcommand::Worktree => worktree::run(cx, args),
+        Subcommand::Diff
+        | Subcommand::Apply
+        | Subcommand::CheckIgnore
+        | Subcommand::RevList
+        | Subcommand::MergeBase
+        | Subcommand::DiffTree => crate::diffs::run_cx(sub, cx, args),
         Subcommand::Remote
         | Subcommand::Push
         | Subcommand::Fetch

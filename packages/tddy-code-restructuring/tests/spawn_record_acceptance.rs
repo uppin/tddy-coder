@@ -218,8 +218,6 @@ fn a_program_that_cannot_be_started_is_recorded_as_a_failed_spawn() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_compile_gate_records_the_cargo_it_killed_as_signalled() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub — cargo cannot read the stub's `.git/index`
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a workspace whose origin crate has a build script that never finishes
     let workspace = a_workspace_whose_origin_build_script_never_finishes();
     let spawns = CollectedSpawns::default();

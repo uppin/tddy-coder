@@ -20,6 +20,8 @@ pub struct Repo {
     pub cwd: PathBuf,
     /// `GIT_INDEX_FILE`: a scratch index used instead of this worktree's own.
     pub index_file: Option<PathBuf>,
+    /// False only for the stand-in `Repo::no_repo` builds for a plain directory.
+    pub in_repo: bool,
     pub store: Store,
     pub config: Config,
 }
@@ -85,7 +87,24 @@ impl Repo {
             work_tree: if bare { None } else { work_tree },
             cwd: cx.cwd.clone(),
             index_file: cx.env("GIT_INDEX_FILE").map(|f| normalize(&cx.absolute(f))),
+            in_repo: true,
             config,
+        })
+    }
+
+    /// A stand-in for "no repository": `git apply` works in a plain directory, applying
+    /// to the working directory with an empty index and no object store.
+    pub fn no_repo(cx: &Cx) -> R<Repo> {
+        let git_dir = cx.cwd.join(".git");
+        Ok(Repo {
+            store: Store::new(git_dir.join("objects")),
+            common_dir: git_dir.clone(),
+            git_dir,
+            work_tree: Some(cx.cwd.clone()),
+            cwd: cx.cwd.clone(),
+            index_file: None,
+            in_repo: false,
+            config: Config::new(&cx.globals.config, None)?,
         })
     }
 

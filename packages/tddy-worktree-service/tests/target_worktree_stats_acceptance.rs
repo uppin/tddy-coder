@@ -101,8 +101,6 @@ fn sized(row: &WorktreeRow) -> bool {
 
 #[tokio::test]
 async fn the_stream_holds_a_target_sessions_worktree_with_its_branch_diff_and_size() {
-    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a target session whose agent changed a file in its worktree there
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.agent_changed_a_file();
@@ -167,8 +165,6 @@ async fn an_unreachable_targets_row_is_stale_without_numbers() {
 
 #[tokio::test]
 async fn calculating_a_target_worktrees_size_measures_it_on_the_target() {
-    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an open stream whose own measurement of the target worktree has arrived, after which
     // the agent changed a file there
     let daemon = a_daemon_with_a_target_session(reachable);
@@ -206,8 +202,6 @@ async fn calculating_a_target_worktrees_size_measures_it_on_the_target() {
 
 #[tokio::test]
 async fn a_target_worktrees_row_carries_the_free_space_of_the_filesystem_holding_it() {
-    // TODO(#bazel-rust-2 git-stub-diff): git diff --numstat moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a target session whose worktree lives on the target
     let daemon = a_daemon_with_a_target_session(reachable);
 

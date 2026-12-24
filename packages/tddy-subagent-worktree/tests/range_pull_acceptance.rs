@@ -46,8 +46,6 @@ fn range(from: Option<&String>, to: Option<&String>) -> PullRange {
 
 #[tokio::test]
 async fn with_no_bounds_every_unpulled_commit_is_applied_in_order() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -68,8 +66,6 @@ async fn with_no_bounds_every_unpulled_commit_is_applied_in_order() {
 
 #[tokio::test]
 async fn from_and_to_are_both_inclusive() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_committed(
@@ -106,8 +102,6 @@ async fn from_and_to_are_both_inclusive() {
 
 #[tokio::test]
 async fn a_commit_already_pulled_is_skipped_and_reported() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -131,8 +125,6 @@ async fn a_commit_already_pulled_is_skipped_and_reported() {
 
 #[tokio::test]
 async fn the_default_lower_bound_is_the_first_commit_not_yet_pulled() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_committed(
@@ -159,8 +151,6 @@ async fn the_default_lower_bound_is_the_first_commit_not_yet_pulled() {
 
 #[tokio::test]
 async fn a_range_with_nothing_left_to_pull_applies_nothing() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -180,8 +170,6 @@ async fn a_range_with_nothing_left_to_pull_applies_nothing() {
 
 #[tokio::test]
 async fn each_commit_is_applied_three_way_and_conflicts_are_named() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -212,8 +200,6 @@ async fn each_commit_is_applied_three_way_and_conflicts_are_named() {
 
 #[tokio::test]
 async fn a_commit_not_on_the_branch_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -232,8 +218,6 @@ async fn a_commit_not_on_the_branch_is_refused() {
 
 #[tokio::test]
 async fn a_from_after_to_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -253,8 +237,6 @@ async fn a_from_after_to_is_refused() {
 
 #[tokio::test]
 async fn pulling_leaves_the_conversation_branch_and_worktree_untouched() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) =

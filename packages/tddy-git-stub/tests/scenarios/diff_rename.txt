@@ -1,0 +1,12 @@
+# Rename detection in `diff`: a moved file is one rename pair in every format, and
+# `--no-renames` splits it back into a deletion and an addition.
+init -q -b main
+> before.txt one
+add .
+commit -q -m base
+mv before.txt after.txt
+diff --cached
+diff --cached --name-status
+diff --cached --numstat
+diff --cached --name-status --no-renames
+diff --cached --stat

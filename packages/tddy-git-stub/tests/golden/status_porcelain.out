@@ -143,3 +143,12 @@ A  sub/more.txt
 ?? "a space.txt"
 ?? "quote\"d.txt"
 [exit 0]
+$ git status --porcelain -- renamed.txt
+AM renamed.txt
+[exit 0]
+$ git status --porcelain renamed.txt
+AM renamed.txt
+[exit 0]
+$ git status --porcelain -- ren*
+AM renamed.txt
+[exit 0]

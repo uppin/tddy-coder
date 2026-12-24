@@ -457,8 +457,6 @@ async fn read_session_worktree_reads_a_file_from_a_session_on_another_host() {
 
 #[tokio::test]
 async fn diff_session_worktree_diffs_a_session_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-diff): git read-tree HEAD (bare; only -u --reset is in the contract) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an uncommitted change in the worktree of the project's session on host-b
     let world = two_hosts().await;
     std::fs::write(
@@ -484,8 +482,6 @@ async fn diff_session_worktree_diffs_a_session_on_another_host() {
 
 #[tokio::test]
 async fn commit_session_worktree_commits_on_the_target_host() {
-    // TODO(#bazel-rust-2 git-stub-diff): git show --name-only --format= HEAD moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an uncommitted file in the worktree of the project's session on host-b
     let world = two_hosts().await;
     let worktree = world.b.worktree_of(&world.on_b);
@@ -646,8 +642,6 @@ async fn a_split_agents_activity_is_read_where_the_agent_runs() {
 
 #[tokio::test]
 async fn diffing_a_split_agent_diffs_its_codebase_on_the_codebase_host() {
-    // TODO(#bazel-rust-2 git-stub-diff): git read-tree HEAD (bare; only -u --reset is in the contract) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a split session whose checkout, on host-b, has an uncommitted change
     let world = two_hosts().await;
     let agent_half = world.a_split_agent_half_whose_checkout_is_on_b();

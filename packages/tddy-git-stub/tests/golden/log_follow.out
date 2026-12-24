@@ -1,0 +1,25 @@
+$ git init -q -b main
+[exit 0]
+$ git add .
+[exit 0]
+$ git commit -q -m baseline
+[exit 0]
+$ git commit -q -a -m change
+[exit 0]
+$ git mv src/shapes.ts src/geometry/shapes.ts
+[exit 0]
+$ git commit -q -m move
+[exit 0]
+$ git log --follow --oneline -- src/geometry/shapes.ts
+2076cdf move
+8a32841 change
+fbb76a5 baseline
+[exit 0]
+$ git log --oneline -- src/geometry/shapes.ts
+2076cdf move
+[exit 0]
+$ git log --oneline -- src/shapes.ts
+2076cdf move
+8a32841 change
+fbb76a5 baseline
+[exit 0]

@@ -1,0 +1,15 @@
+# `pack-refs --all` moves every ref into packed-refs; reads keep working through it,
+# a branch written afterwards is loose again, and deleting a packed branch removes it.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m first
+branch side
+pack-refs --all
+rev-parse HEAD
+branch
+show-ref
+log --format=%s -1
+branch newer
+update-ref -d refs/heads/side
+show-ref

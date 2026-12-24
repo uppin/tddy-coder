@@ -596,8 +596,6 @@ mod tests {
 
     #[test]
     fn keeps_history_reachable_from_a_moved_file() {
-        // TODO(#bazel-rust-2 git-stub-diff): moves to the stub — `log --follow` needs rename detection across commits
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
         let workspace = git_workspace();
         let edit = WorkspaceEdit {
             changes: vec![FileEdit::Rename {

@@ -174,6 +174,9 @@ pub enum Subcommand {
     Clone,
     LsRemote,
     Pull,
+    UpdateIndex,
+    PackRefs,
+    CountObjects,
 }
 
 impl Subcommand {
@@ -219,6 +222,9 @@ impl Subcommand {
             "clone" => Clone,
             "ls-remote" => LsRemote,
             "pull" => Pull,
+            "update-index" => UpdateIndex,
+            "pack-refs" => PackRefs,
+            "count-objects" => CountObjects,
             _ => return None,
         })
     }
@@ -328,17 +334,6 @@ fn dispatch(
     ctx: &Context,
     argv: &[String],
 ) -> i32 {
-    if matches!(
-        sub,
-        Subcommand::Diff
-            | Subcommand::Apply
-            | Subcommand::CheckIgnore
-            | Subcommand::RevList
-            | Subcommand::MergeBase
-            | Subcommand::DiffTree
-    ) {
-        return diffs::run(sub, globals, args, ctx);
-    }
     if matches!(
         sub,
         Subcommand::Remote

@@ -113,6 +113,23 @@ refs/heads/main
 $ git rev-parse --symbolic-full-name main
 refs/heads/main
 [exit 0]
+$ git config branch.main.remote origin
+[exit 0]
+$ git config branch.main.merge refs/heads/main
+[exit 0]
+$ git config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*
+[exit 0]
+$ git update-ref refs/remotes/origin/main HEAD
+[exit 0]
+$ git rev-parse --abbrev-ref @{upstream}
+origin/main
+[exit 0]
+$ git rev-parse --symbolic-full-name @{upstream}
+refs/remotes/origin/main
+[exit 0]
+$ git rev-parse --abbrev-ref --symbolic-full-name @{upstream}
+origin/main
+[exit 0]
 $ git rev-parse nosuch
 nosuch
 [exit 128]

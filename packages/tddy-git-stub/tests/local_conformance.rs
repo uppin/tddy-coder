@@ -147,6 +147,26 @@ fn log_and_show_lay_out_history_like_git() {
 }
 
 #[test]
+fn packed_refs_stay_readable_like_git() {
+    // Given
+    let steps = scenario("packed_refs");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("packed_refs"));
+}
+
+#[test]
+fn log_follow_tracks_a_file_through_its_rename_like_git() {
+    // Given
+    let steps = scenario("log_follow");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("log_follow"));
+}
+
+#[test]
 fn plumbing_reads_objects_refs_and_the_index_like_git() {
     // Given
     let steps = scenario("plumbing_objects");

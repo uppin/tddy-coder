@@ -269,3 +269,26 @@ $ git show HEAD:nosuch
 [exit 128]
 $ git show nosuch
 [exit 128]
+$ git log --topo-order --format=%s --all
+third
+on-side
+second
+first
+[exit 0]
+$ git log --reverse --topo-order --format=%s --all
+first
+second
+on-side
+third
+[exit 0]
+$ git show --name-only --format= HEAD
+a.txt
+[exit 0]
+$ git show --name-status --format= HEAD
+M	a.txt
+[exit 0]
+$ git show --name-only --format=%s HEAD
+third
+
+a.txt
+[exit 0]

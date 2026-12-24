@@ -45,3 +45,6 @@ status --porcelain
 ! rm keep.txt
 ! ln edit.txt keep.txt
 status --porcelain
+status --porcelain -- renamed.txt
+status --porcelain renamed.txt
+status --porcelain -- ren*

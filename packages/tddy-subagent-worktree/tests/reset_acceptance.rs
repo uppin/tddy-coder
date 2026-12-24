@@ -30,8 +30,6 @@ async fn a_conversation_that_wrote(
 
 #[tokio::test]
 async fn resetting_to_a_commit_drops_the_commits_after_it() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -65,8 +63,6 @@ async fn resetting_to_a_commit_drops_the_commits_after_it() {
 
 #[tokio::test]
 async fn resetting_to_the_base_drops_every_subagent_commit() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_wrote(&caller, &["a.txt", "b.txt"]).await;
@@ -83,8 +79,6 @@ async fn resetting_to_the_base_drops_every_subagent_commit() {
 
 #[tokio::test]
 async fn a_reset_removes_untracked_files_but_keeps_ignored_ones() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_ignored_file("target/keep.log", "build output\n")
@@ -108,8 +102,6 @@ async fn a_reset_removes_untracked_files_but_keeps_ignored_ones() {
 
 #[tokio::test]
 async fn resetting_to_the_tip_drops_nothing() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_wrote(&caller, &["a.txt"]).await;
@@ -126,8 +118,6 @@ async fn resetting_to_the_tip_drops_nothing() {
 
 #[tokio::test]
 async fn a_commit_outside_the_conversation_is_refused_and_nothing_moves() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_wrote(&caller, &["a.txt"]).await;

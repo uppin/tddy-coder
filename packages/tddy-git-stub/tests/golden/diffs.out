@@ -30,6 +30,14 @@ $ git merge-base main feature
 $ git rev-list --count main..feature
 1
 [exit 0]
+$ git update-ref refs/remotes/origin/main main
+[exit 0]
+$ git rev-list --count HEAD --not --remotes --
+1
+[exit 0]
+$ git log --format=%s HEAD --not --remotes --
+change
+[exit 0]
 $ git check-ignore target
 target
 [exit 0]

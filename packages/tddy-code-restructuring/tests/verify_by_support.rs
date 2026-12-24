@@ -92,8 +92,6 @@ fn a_verify_against_head_with(verify: Arc<ATomlVerify>) -> Options {
 
 #[test]
 fn a_changed_extension_file_is_handed_to_its_languages_verify() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree whose TOML config and Rust source both changed since HEAD
     let tree = a_committed_worktree();
     std::fs::write(
@@ -131,8 +129,6 @@ fn a_changed_extension_file_is_handed_to_its_languages_verify() {
 
 #[test]
 fn with_no_verify_registered_a_changed_extension_file_has_no_findings() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a changed TOML file, and a run that registered no verify beyond Rust's
     let tree = a_committed_worktree();
     std::fs::write(
@@ -157,8 +153,6 @@ fn with_no_verify_registered_a_changed_extension_file_has_no_findings() {
 
 #[test]
 fn a_root_below_the_repositorys_top_level_hands_over_its_files_relative_to_itself() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree whose `config/` directory is the root, and whose TOML config there changed
     let tree = a_committed_worktree();
     let root = tree.path().join("config");

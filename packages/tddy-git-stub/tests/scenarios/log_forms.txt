@@ -66,3 +66,8 @@ show HEAD^{tree}
 show HEAD~2:a.txt
 show HEAD:nosuch
 show nosuch
+log --topo-order --format=%s --all
+log --reverse --topo-order --format=%s --all
+show --name-only --format= HEAD
+show --name-status --format= HEAD
+show --name-only --format=%s HEAD

@@ -12,6 +12,9 @@ diff --name-only main feature
 diff --stat main feature
 merge-base main feature
 rev-list --count main..feature
+update-ref refs/remotes/origin/main main
+rev-list --count HEAD --not --remotes --
+log --format=%s HEAD --not --remotes --
 check-ignore target
 checkout -q main
 diff main feature --binary --output=../change.patch

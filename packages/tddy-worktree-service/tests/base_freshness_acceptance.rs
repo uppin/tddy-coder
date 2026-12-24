@@ -107,8 +107,6 @@ impl Trunk {
 
 #[test]
 fn a_current_home_is_zero_behind() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a home at the trunk tip
     let trunk = Trunk::new();
 
@@ -122,8 +120,6 @@ fn a_current_home_is_zero_behind() {
 
 #[test]
 fn freshness_reports_the_home_behind_after_the_remote_trunk_moves() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given two commits landed on the remote trunk since the home was cut
     let trunk = Trunk::new();
     trunk.lands("one");
@@ -145,8 +141,6 @@ fn freshness_reports_the_home_behind_after_the_remote_trunk_moves() {
 
 #[test]
 fn refresh_fast_forwards_the_home_to_the_remote_tip() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given the remote trunk moved
     let trunk = Trunk::new();
     let tip = trunk.lands("landed");
@@ -160,8 +154,6 @@ fn refresh_fast_forwards_the_home_to_the_remote_tip() {
 
 #[test]
 fn refresh_refuses_a_diverged_home_and_leaves_it_untouched() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a home with a commit of its own, and a remote trunk that moved too
     let trunk = Trunk::new();
     git(

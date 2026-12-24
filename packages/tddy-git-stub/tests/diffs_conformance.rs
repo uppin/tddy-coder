@@ -15,3 +15,23 @@ fn a_branch_change_diffs_applies_and_counts_like_git() {
     // Then
     assert_eq!(transcript, golden("diffs"));
 }
+
+#[test]
+fn a_rename_diff_pairs_the_move_like_git() {
+    // Given
+    let steps = scenario("diff_rename");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("diff_rename"));
+}
+
+#[test]
+fn a_relative_diff_limits_and_strips_like_git() {
+    // Given
+    let steps = scenario("diff_relative");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("diff_relative"));
+}

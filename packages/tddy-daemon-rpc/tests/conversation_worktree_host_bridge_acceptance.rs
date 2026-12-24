@@ -116,8 +116,6 @@ impl ADaemonWithAGitSession {
 
 #[tokio::test]
 async fn a_relayed_pull_hands_the_conversations_work_to_the_session_worktree() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let host = a_daemon_with_a_git_session();
     host.a_conversation_that_wrote("explore").await;

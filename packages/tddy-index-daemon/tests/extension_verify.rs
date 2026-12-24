@@ -94,8 +94,6 @@ async fn verifying(service: &CodeIndexServiceImpl, workspace: &Path) -> VerifyRe
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_error_diagnostic_in_an_extension_file_is_a_finding_and_the_verify_does_not_hold() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed TOML file the extension's server is happy with, changed to a value it
     // reports as an error though it parses
     let data = a_data_dir_with_a_diagnosing_extension_language();
@@ -124,8 +122,6 @@ async fn a_new_error_diagnostic_in_an_extension_file_is_a_finding_and_the_verify
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clean_change_to_an_extension_file_has_no_findings_and_holds() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed TOML file changed to another value the server has no complaint about
     let data = a_data_dir_with_a_diagnosing_extension_language();
     let workspace = a_committed_worktree_holding_the_app_config();

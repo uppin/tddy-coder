@@ -141,8 +141,6 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 /// the chosen `origin/...` ref (here `origin/feature/pr-base`), not only `origin/master`.
 #[test]
 fn chain_pr_worktree_branches_from_selected_origin_ref() {
-    // TODO(#bazel-rust-2 git-stub-diff): git merge-base --is-ancestor moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let base = temp_dir("branch-from-selected");
     let repo = base.join("repo");

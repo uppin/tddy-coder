@@ -185,8 +185,6 @@ fn reopens_a_destination_it_already_owns() {
 
 #[test]
 fn applies_a_delta_that_follows_the_last_one() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror at seq 0
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
@@ -212,8 +210,6 @@ fn applies_a_delta_that_follows_the_last_one() {
 
 #[test]
 fn applies_one_delta_once_when_several_calls_share_a_tick() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror that has applied tick 1
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
@@ -237,8 +233,6 @@ fn applies_one_delta_once_when_several_calls_share_a_tick() {
 
 #[test]
 fn reconciles_when_a_sequence_number_is_missing() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror at tick 1
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(
@@ -272,8 +266,6 @@ fn reconciles_when_a_sequence_number_is_missing() {
 
 #[test]
 fn reconciles_when_a_delta_was_cut_from_another_commit() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror on one commit
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
@@ -304,8 +296,6 @@ fn reconciles_when_a_delta_was_cut_from_another_commit() {
 
 #[test]
 fn reconciles_when_a_patch_does_not_apply() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror whose file has drifted from what the patch expects
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
@@ -333,8 +323,6 @@ fn reconciles_when_a_patch_does_not_apply() {
 
 #[test]
 fn leaves_the_mirror_untouched_when_a_patch_is_rejected() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror with a file the incoming patch will collide with
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());
@@ -397,8 +385,6 @@ fn names_the_expected_and_actual_values_of_every_divergence() {
 
 #[test]
 fn records_progress_in_the_marker_so_a_restart_resumes_rather_than_replays() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a mirror that has applied a delta
     let dest = tempfile::tempdir().expect("tempdir");
     let head = a_mirror_this_syncer_owns(dest.path(), a_marker());

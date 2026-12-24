@@ -570,8 +570,8 @@ fn head_of(worktree: &Path) -> String {
 
 #[tokio::test]
 async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it_was() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+// TODO(#bazel-rust-2 git-stub-merge): the refresh under test fast-forwards with `git merge --ff-only`, a merge verb
+let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a project whose two orchestrators each run in their own home worktree, and a commit
     // that landed on the trunk after both were cut. The host signs session tokens: an
     // orchestrator is managed, and its agent's tool calls are authenticated with a credential
@@ -620,8 +620,6 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
 
 #[tokio::test]
 async fn a_git_tool_targeting_another_orchestrator_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): git status --porcelain -- <path> (-- separator and pathspec) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an orchestrator with an uncommitted file in its worktree
     let world = a_project_with_main_and_an_orchestrator().await;
     let worktree = world.a.worktree_of(&world.orchestrator);

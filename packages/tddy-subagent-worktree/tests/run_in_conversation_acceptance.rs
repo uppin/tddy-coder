@@ -85,8 +85,6 @@ async fn a_read_before_any_write_reads_the_session_worktree_and_creates_nothing(
 
 #[tokio::test]
 async fn a_write_lands_in_the_conversation_worktree_and_reports_its_commit() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let conversation = a_conversation_over(&caller);
@@ -157,8 +155,6 @@ async fn a_read_after_a_write_sees_the_subagents_own_write() {
 
 #[tokio::test]
 async fn a_shell_call_that_creates_files_reports_them() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let conversation = a_conversation_over(&caller);
@@ -190,8 +186,6 @@ async fn a_shell_call_that_creates_files_reports_them() {
 
 #[tokio::test]
 async fn a_delete_reports_a_removed_file() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/old.rs", "one\ntwo\n")
@@ -228,8 +222,6 @@ async fn a_delete_reports_a_removed_file() {
 
 #[tokio::test]
 async fn await_is_treated_as_mutating_and_commits_what_the_background_job_wrote() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the job writes only once the Shell call that started it has returned (and committed
     // what it saw), so the write is the Await's to commit, never the Shell call's
     let caller = a_caller_worktree().build();
@@ -287,8 +279,6 @@ async fn a_read_only_call_carries_no_worktree_change() {
 
 #[tokio::test]
 async fn a_mutating_call_that_changed_nothing_reports_zero_counts_without_a_commit() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let conversation = a_conversation_over(&caller);

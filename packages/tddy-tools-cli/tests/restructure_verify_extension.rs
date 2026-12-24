@@ -40,8 +40,6 @@ fn verifying_cold(workspace: &Path, data: &Path) -> assert_cmd::assert::Assert {
 
 #[test]
 fn a_parse_error_in_a_changed_extension_file_is_shown_and_fails_the_verify() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed TOML file changed to text its grammar cannot parse
     let data = a_data_dir_with_demo_toml_installed();
     let workspace = a_committed_worktree_holding_the_app_config();
@@ -59,8 +57,6 @@ fn a_parse_error_in_a_changed_extension_file_is_shown_and_fails_the_verify() {
 
 #[test]
 fn a_clean_change_to_an_extension_file_shows_no_finding_and_holds() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a committed TOML file changed to another valid value
     let data = a_data_dir_with_demo_toml_installed();
     let workspace = a_committed_worktree_holding_the_app_config();

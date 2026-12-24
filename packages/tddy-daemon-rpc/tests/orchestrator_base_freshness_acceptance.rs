@@ -163,8 +163,6 @@ impl Project {
 
 #[tokio::test]
 async fn check_base_freshness_reports_the_orchestrators_home_behind_after_the_trunk_moves() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an orchestrator, and a commit that landed on the trunk after its worktree was cut
     let project = Project::new().await;
     let tip = project.a_commit_lands_on_the_trunk("landed");
@@ -191,8 +189,8 @@ async fn check_base_freshness_reports_the_orchestrators_home_behind_after_the_tr
 
 #[tokio::test]
 async fn refresh_home_brings_the_orchestrators_home_to_the_tip() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+// TODO(#bazel-rust-2 git-stub-merge): the fixture under test fast-forwards with `git merge --ff-only`, a merge verb
+let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given an orchestrator behind its trunk
     let project = Project::new().await;
     let tip = project.a_commit_lands_on_the_trunk("landed");
