@@ -38,6 +38,30 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let pathspec = Pathspec::parse(&repo, &specs)?;
     let mut idx = index::load(&repo)?;
     let mut touched = Vec::new();
+    // Adding a conflicted path marks its resolution: the work-tree bytes (or the
+    // deletion) become stage 0 and the stages go away, as with any other path here.
+    let mut conflicts = crate::unmerged::load(&repo)?;
+    if !conflicts.is_empty() {
+        let resolved: Vec<String> = conflicts
+            .keys()
+            .filter(|path| pathspec.matches(path))
+            .cloned()
+            .collect();
+        for path in resolved {
+            match workdir::store_entry(&repo, &path)? {
+                Some(entry) => {
+                    idx.insert(path.clone(), entry);
+                    touched.push(("add", path.clone()));
+                }
+                None => {
+                    idx.remove(&path);
+                    touched.push(("remove", path.clone()));
+                }
+            }
+            conflicts.remove(&path);
+        }
+        crate::unmerged::save(&repo, &conflicts)?;
+    }
     if intent {
         return intend(&repo, &pathspec, &specs, &idx, force);
     }
