@@ -21,11 +21,13 @@ pub struct StandInTree {
 
 impl StandInTree {
     pub async fn start() -> Self {
-        // `cat <&0`: the background cat must keep the pipe, not the stdin the shell
-        // hands a background job (EOF at once), or the tree is gone before the capture.
+        // The pipe is duplicated to fd 3 first: dash hands a background job /dev/null as
+        // its stdin even under an explicit `<&0` (that redirect names the very fd it
+        // replaces), so `cat <&0 &` sees EOF at once and the tree is gone before the
+        // capture; `<&3` names the duplicated pipe and survives on dash and bash alike.
         let mut root = Command::new("sh")
             .arg("-c")
-            .arg("cat <&0 & echo $!; wait")
+            .arg("exec 3<&0; cat <&3 & echo $!; wait")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .kill_on_drop(true)

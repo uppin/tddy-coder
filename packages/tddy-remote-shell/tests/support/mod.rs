@@ -17,6 +17,10 @@ pub struct StandInSsh {
 pub fn an_ssh_that_runs_commands_here() -> StandInSsh {
     StandInSsh::running(
         "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/calls\"\n\
+         here=\"$(dirname \"$0\")\"\n\
+         mkdir -p \"$here/workspace-sh\"\n\
+         ln -sf \"$(command -v bash)\" \"$here/workspace-sh/sh\"\n\
+         PATH=\"$here/workspace-sh:$PATH\"; export PATH\n\
          for last; do :; done\n\
          exec sh -c \"$last\"\n",
     )
@@ -28,6 +32,10 @@ pub fn an_ssh_that_runs_commands_here() -> StandInSsh {
 pub fn an_ssh_that_connects_through_its_proxy_and_runs_commands_here() -> StandInSsh {
     StandInSsh::running(
         "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/calls\"\n\
+         here=\"$(dirname \"$0\")\"\n\
+         mkdir -p \"$here/workspace-sh\"\n\
+         ln -sf \"$(command -v bash)\" \"$here/workspace-sh/sh\"\n\
+         PATH=\"$here/workspace-sh:$PATH\"; export PATH\n\
          proxy=\n\
          for argument; do\n\
            case \"$argument\" in ProxyCommand=*) proxy=\"${argument#ProxyCommand=}\";; esac\n\

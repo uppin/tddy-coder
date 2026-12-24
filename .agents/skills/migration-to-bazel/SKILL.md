@@ -568,3 +568,21 @@ Newest last. Each: what happened, the fix, the PR.
     into toolchain detection), so run the Bazel server from a clean env and forward only the tool
     directories; and a `PATH` without `qemu-img` makes `image_import_unit` fail with
     `qemu-img must be on PATH`, the loud failure the set promises. (feature/bazel-nonhermetic/qemu-tests)
+62. **On Linux the test fixture's `sh` is dash, and dash without a tty is a different shell.** Two
+    suites that pass on macOS (where `/bin/sh` is bash) failed on this Linux board for fixture
+    reasons, not sandbox ones — both also failed with `--spawn_strategy=local`, which is the
+    five-minute check that separates the two. (a) `tddy-remote-shell`'s one-shot wrapper runs
+    `set -m` in the workspace shell the production argv names as `sh`; dash with no controlling
+    tty prints `set: can't access tty; job control turned off` into the command's stderr and
+    leaves the background command in the shell's own process group, so the watchdog and the
+    drop-stop kill by `-pgid` miss (14 of 23 failed). A real workspace shell has a pty
+    (`coder ssh`, `ssh -tt`) where dash job control works; the stand-ins now put a
+    `workspace-sh/sh` resolving to `bash` first on `PATH`, a shell workspaces also ship as
+    `sh`, making the simulated workspace shell deterministic across hosts — no production
+    change. (b) `tddy-process-capture`'s stand-in tree was `cat <&0 &`: dash hands a background
+    job `/dev/null` as stdin even under that explicit redirect (it names the fd being
+    replaced), so the cat saw EOF and the tree died before the capture (`[sh] <defunct>` was
+    all `ps` had left). Duplicating the pipe to fd 3 first (`exec 3<&0; cat <&3 &`) survives on
+    dash and bash alike. Both targets pass 20/20 sandboxed runs here; the neighbouring
+    `capture_budget` wall-clock assertion still flakes under `--runs_per_test=20` parallel load
+    (2 of 20, untouched, not this lesson's scope). (fix/bazel-linux-sandbox-remote-shell-capture)
