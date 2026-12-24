@@ -105,6 +105,32 @@ fn load_binary(bytes: &[u8]) -> R<Flat> {
 }
 
 pub fn save(repo: &Repo, index: &Flat) -> R<()> {
+    // The index lock is the one piece of git's locking the stub honours: a held
+    // `index.lock` (another process mid-write) refuses every index write, as git's
+    // does, and the write below takes the lock for its own duration.
+    let mut lock_os = repo.index_path().into_os_string();
+    lock_os.push(".lock");
+    let lock = std::path::PathBuf::from(lock_os);
+    if lock.exists() {
+        return Err(Fail::Raw(
+            128,
+            format!(
+                "fatal: Unable to create '{}': File exists.\n\nAnother git process seems to be running in this repository, e.g.\nan editor opened by 'git commit'. Please make sure all processes\nare terminated then try again. If it still fails, a git process\nmay have crashed in this repository earlier:\nremove the file manually to continue.\n",
+                lock.display()
+            ),
+        ));
+    }
+    if let Some(parent) = lock.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&lock, b"")?;
+    struct LockGuard(std::path::PathBuf);
+    impl Drop for LockGuard {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+    let _guard = LockGuard(lock);
     let mut out = Vec::new();
     out.extend_from_slice(b"DIRC");
     out.extend_from_slice(&2u32.to_be_bytes());

@@ -154,8 +154,6 @@ fn a_refused_commit_leaves_work_that_was_already_staged_staged() {
 /// worktree the pull is touching is exactly the case this exists for.
 #[test]
 fn an_abort_that_cannot_run_is_reported_rather_than_read_as_a_clean_worktree() {
-    // TODO(#bazel-rust-2 git-stub-merge): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a merge stopped on a conflict, and another git process holding the index lock
     let repo = a_working_copy();
     repo.with_a_conflicting_merge_in_progress();
@@ -275,8 +273,6 @@ fn merge_base_returns_common_ancestor_in_real_repo() {
 /// cleanly rebased onto a new base.
 #[test]
 fn rebase_onto_succeeds_for_clean_rebase() {
-    // TODO(#bazel-rust-2 git-stub-merge): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     init_repo_with_commit(root);
