@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-livekit-testkit",
+    # `livekit_testkit.rs` pins the server image with `include_str!("../../../.config/livekit-server.image")`.
+    lib_compile_data = ["//:.config/livekit-server.image"],
+    # `livekit_tests_use_unique_rooms` scans every crate's tests for a LiveKit test that skips `unique_room`.
+    test_data = ["//:workspace-cargo-files"],
+    # Starts a LiveKit server in a Docker container: docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-testkit.md.
+    excluded_tests = ["tests/livekit_testkit_integration.rs"],
+)

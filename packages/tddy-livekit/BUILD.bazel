@@ -1,0 +1,23 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-livekit",
+    # `build.rs` only asks the linker for `-ObjC` on macOS; the third-party `webrtc-sys` build script is what needs
+    # the pinned libwebrtc (`crate.annotation` in MODULE.bazel).
+    build_script = True,
+    deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-fs",
+        "//packages/tddy-limits",
+        "//packages/tddy-room-client",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+    ],
+    # `tddy-fs`, `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has
+    # already unified (`tddy-fs` is built with `testing` and `tokio` for the whole workspace).
+    dev_deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workflow-recipes",
+    ],
+)

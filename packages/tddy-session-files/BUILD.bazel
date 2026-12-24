@@ -17,8 +17,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-livekit",
         "//packages/tddy-workspace-bins",
     ],
-    # `tddy_livekit` is not on Bazel yet.
-    excluded_tests = ["tests/context_file_frames_unit.rs"],
 )

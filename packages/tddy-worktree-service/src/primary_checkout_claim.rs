@@ -154,13 +154,14 @@ mod tests {
         let projects = vec![a_project_at(dir.path())];
         let sessions = TheSessions(vec![a_claim("the-holder", dir.path())]);
 
-        // When
+        // When the holder is asked about the checkout's canonical spelling (macOS's temp
+        // directory is reached through the `/var` symlink, so `dir.path()` is not canonical)
         let holder = primary_checkout_holder(
             &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
-            dir.path(),
+            &dir.path().canonicalize().unwrap(),
         );
 
         // Then
@@ -264,13 +265,13 @@ mod tests {
         let projects = vec![a_project_at(dir.path())];
         let sessions = TheSessions(vec![a_claim("the-holder", &link)]);
 
-        // When
+        // When the holder is asked about the checkout's canonical spelling
         let holder = primary_checkout_holder(
             &tddy_fs::DiskFs,
             &projects,
             &LiveSessions::of(["the-holder"]),
             &sessions,
-            dir.path(),
+            &dir.path().canonicalize().unwrap(),
         );
 
         // Then
