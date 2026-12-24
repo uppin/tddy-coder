@@ -8,7 +8,7 @@
 After `#bazel-rust-2` 19/19 every Rust crate whose dependencies are all non-native is on Bazel. What is left is **20 crates**, and every one of
 them reaches `tddy-livekit` (the LiveKit SDK, whose `webrtc-sys` needs a prebuilt libwebrtc) — or, for `tddy-desktop`, Tauri:
 
-- LiveKit / webrtc: `tddy-livekit`, `tddy-livekit-compat-tests`, `tddy-livekit-screen-capture`, `tddy-livekit-testkit`, `tddy-screenshare`, `tddy-rdp`, `tddy-vnc`,
+- LiveKit / webrtc: `tddy-livekit-compat-tests`, `tddy-livekit-screen-capture`, `tddy-screenshare`, `tddy-rdp`, `tddy-vnc`,
   `tddy-ios-emulator`, `tddy-e2e`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`, `tddy-daemon-livekit`,
   `tddy-room-testkit`, `tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-daemon`.
 - Tauri: `tddy-desktop/src-tauri` (and `tddy-desktop`, which also reaches LiveKit).
@@ -20,7 +20,7 @@ protobuf/codegen and VM causes of `#bazel-rust` 1/11 are closed (`tddy-index-dae
 
 In this order — each step releases the crates after it:
 
-1. **libwebrtc** — a `crate.annotation` for `webrtc-sys` (an `http_archive` of the libwebrtc this host pins through `LK_CUSTOM_WEBRTC`, `build_script_env`), as `#bazel-rust-2` 19/19
+1. **libwebrtc** — ✅ done in `#bazel-rust-3` 1/10 (PR #1339): `tddy-livekit` and `tddy-livekit-testkit` are on Bazel. Originally: a `crate.annotation` for `webrtc-sys` (an `http_archive` of the libwebrtc this host pins through `LK_CUSTOM_WEBRTC`, `build_script_env`), as `#bazel-rust-2` 19/19
    did for cmake: a pinned download, no host path. Then `tddy-livekit` (its `build.rs` adds `-ObjC` on macOS: a `select()` linkopt).
 2. **the crates that only wait on `tddy-livekit`**: `tddy-screenshare`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, then `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`.
    `tddy-tools-cli` also releases the tests that need the `tddy-tools` binary (`tddy-daemon-sandbox`, `tddy-sandbox-app`, `tddy-agent-launch`).
