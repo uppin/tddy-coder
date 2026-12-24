@@ -16,9 +16,22 @@ pub const SESSION_TOKEN: &str = "adas-coder-session-token";
 /// Records the arguments of each call on a line of `calls`, and the two variables the CLI reads
 /// its deployment and token from on a line of `environment`.
 const RECORD_THE_CALL: &str = "here=\"$(dirname \"$0\")\"\n\
+     mkdir -p \"$here/workspace-sh\"\n\
+     ln -sf \"$(command -v bash)\" \"$here/workspace-sh/sh\"\n\
+     PATH=\"$here/workspace-sh:$PATH\"; export PATH\n\
      printf '%s\\n' \"$*\" >> \"$here/calls\"\n\
      printf 'CODER_URL=%s CODER_SESSION_TOKEN=%s\\n' \"${CODER_URL-}\" \"${CODER_SESSION_TOKEN-}\" \
      >> \"$here/environment\"\n";
+
+/// Every stand-in puts a `workspace-sh/sh` that resolves to `bash` first on `PATH` (see
+/// [`RECORD_THE_CALL`]): the remote command's shell is the `sh` the production argv names,
+/// and an unqualified host `sh` is bash on macOS but dash on Ubuntu. Dash without a
+/// controlling tty refuses job control (`set: can't access tty; job control turned off`),
+/// printing that refusal into the command's stderr and leaving the command in the shell's
+/// own process group, so nothing can stop it by group. A real workspace shell has a pty
+/// (`coder ssh` / `ssh -tt`), where job control works in either shell; bash — a shell
+/// workspaces also ship as `sh` — gives the stand-in the same semantics (own process group
+/// per background command, no diagnostic) deterministically on both hosts.
 
 /// An executable `coder` stand-in and the directory it lives in.
 pub struct StandInCoder {
