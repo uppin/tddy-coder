@@ -164,6 +164,7 @@ impl LaunchSessions {
             ..
         } = provision_cli_worktree(
             &*self.fs,
+            &self.worktree_cut,
             &CliWorktreeStart {
                 session_type: kind.name,
                 session_role: req.session_role.trim(),

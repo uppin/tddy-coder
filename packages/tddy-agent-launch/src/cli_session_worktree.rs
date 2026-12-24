@@ -3,6 +3,7 @@
 //! checkout named by `repo_path`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_projects::project_storage::ProjectData;
@@ -59,6 +60,7 @@ pub(crate) struct CliWorktree {
 /// daemon-managed; never removed on session end).
 pub(crate) async fn provision_cli_worktree(
     fs: &dyn tddy_fs::Fs,
+    worktree_cut: &Arc<dyn tddy_core::WorktreeCut>,
     start: &CliWorktreeStart<'_>,
     work_queue_parent: &SpawnWorkQueueParent<'_>,
     progress: &AttachmentProgressSink,
@@ -102,6 +104,7 @@ pub(crate) async fn provision_cli_worktree(
             progress.begin_phase(StartStep::Worktree);
             let path = cut_worktree(
                 fs,
+                worktree_cut,
                 start,
                 &repo_root,
                 &project.git_url,
@@ -287,6 +290,7 @@ async fn cut_session_home_worktree(
 
 async fn cut_worktree(
     fs: &dyn tddy_fs::Fs,
+    worktree_cut: &Arc<dyn tddy_core::WorktreeCut>,
     start: &CliWorktreeStart<'_>,
     repo_root: &Path,
     git_url: &str,
@@ -300,6 +304,7 @@ async fn cut_worktree(
         remote_worktree_through(fs, start, git_url, &recorded, worktree_base_ref, progress).await?
     } else if start.ssh_alias.is_empty() {
         let cut = tddy_session_split::service_util::create_session_worktree(
+            Arc::clone(worktree_cut),
             start.timeout,
             start.cut_label,
             repo_root,
@@ -1040,6 +1045,7 @@ mod remote_cut_tests {
         // When the session's worktree is cut, with no stack parent to base it on
         cut_worktree(
             &tddy_fs::DiskFs,
+            &(Arc::new(tddy_core::GitWorktreeCut) as Arc<dyn tddy_core::WorktreeCut>),
             &start,
             project_checkout.path(),
             QAPE_HQ,
@@ -1116,6 +1122,7 @@ mod provision_tests {
     async fn provisioned(start: &CliWorktreeStart<'_>) -> Result<CliWorktree, tddy_rpc::Status> {
         provision_cli_worktree(
             &tddy_fs::DiskFs,
+            &(Arc::new(tddy_core::GitWorktreeCut) as Arc<dyn tddy_core::WorktreeCut>),
             start,
             &SpawnWorkQueueParent::NoParent,
             &AttachmentProgressSink::discarding(),

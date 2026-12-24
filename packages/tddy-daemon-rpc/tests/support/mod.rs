@@ -691,6 +691,18 @@ pub fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
     host_built_by(instance_id, peers, test_config())
 }
 
+/// [`a_host`] whose session worktrees are cut through `cut` — for a suite that holds a start inside
+/// its worktree step (`tddy_testing_commons::held_worktree_cut`, `#bazel-rust-2` 16/19).
+pub fn a_host_cutting_worktrees_through(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    cut: Arc<dyn tddy_core::WorktreeCut>,
+) -> Host {
+    host_built_with(instance_id, peers, test_config(), |host, _sessions| {
+        host.with_worktree_cut(cut)
+    })
+}
+
 /// [`a_host`] over `config` — for a suite that sets what it tests, such as a short
 /// `session_stop.grace_secs` (`#hard-stop` 1/5).
 pub fn a_host_configured(

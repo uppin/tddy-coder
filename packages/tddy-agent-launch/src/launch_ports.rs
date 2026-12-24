@@ -207,6 +207,13 @@ pub struct LaunchSessions {
     /// The filesystem launches read and write through — `DiskFs` in production, `MemFs` in a
     /// test that drives a launch without touching disk.
     pub fs: Arc<dyn tddy_fs::Fs>,
+    /// What cuts a session's worktree on this host — git ([`tddy_core::GitWorktreeCut`]) in
+    /// production; a test wraps it to hold a start inside its worktree step.
+    pub worktree_cut: Arc<dyn tddy_core::WorktreeCut>,
+    /// The clock a start's deadline is measured on — the runtime's
+    /// ([`crate::start_deadline::RuntimeStartClock`]) in production; a test moves its own past a
+    /// deadline.
+    pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
     /// The one `WatchSessions` feed per OS user, shared by every watcher and built from this
     /// handle's fields on first use.
     pub session_list_feeds: Arc<crate::session_list_feed_ports::SessionListFeeds>,

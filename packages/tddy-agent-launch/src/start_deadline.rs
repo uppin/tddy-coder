@@ -14,6 +14,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::Status;
@@ -29,11 +30,47 @@ use tokio::time::Instant;
 /// created so it can be undone. A start still running after this is dropped.
 pub const START_CANCEL_GRACE: Duration = Duration::from_secs(30);
 
+/// The time a start's deadline and grace are measured on: the runtime's clock in production
+/// ([`RuntimeStartClock`]). A test of what happens past a deadline gives the host a clock it moves
+/// itself, so the deadline passes when the test says, not after a real-time wait
+/// (`#bazel-rust-2` 16/19).
+pub trait StartClock: Send + Sync {
+    /// Now, on this clock.
+    fn now(&self) -> Instant;
+
+    /// Resolves once this clock reads `until` or later.
+    fn sleep_until(&self, until: Instant) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+}
+
+/// The runtime's clock (`tokio::time`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RuntimeStartClock;
+
+impl StartClock for RuntimeStartClock {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    fn sleep_until(&self, until: Instant) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(tokio::time::sleep_until(until))
+    }
+}
+
 /// The bound one session start runs under.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone)]
 pub struct StartDeadline {
     deadline: Duration,
     cancel_grace: Duration,
+    clock: Arc<dyn StartClock>,
+}
+
+impl std::fmt::Debug for StartDeadline {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StartDeadline")
+            .field("deadline", &self.deadline)
+            .field("cancel_grace", &self.cancel_grace)
+            .finish_non_exhaustive()
+    }
 }
 
 impl StartDeadline {
@@ -43,7 +80,14 @@ impl StartDeadline {
         StartDeadline {
             deadline,
             cancel_grace: START_CANCEL_GRACE,
+            clock: Arc::new(RuntimeStartClock),
         }
+    }
+
+    /// This deadline measured on `clock` instead of the runtime's.
+    pub fn on_clock(mut self, clock: Arc<dyn StartClock>) -> StartDeadline {
+        self.clock = clock;
+        self
     }
 
     /// This deadline with `grace` instead of [`START_CANCEL_GRACE`].
@@ -87,8 +131,9 @@ impl StartDeadline {
         // Boxed so that dropping a start that ignores its cancel is an explicit `drop` below.
         let mut start = Box::pin(start(AttachmentProgressSink::streaming(events)));
 
-        let expires_at = Instant::now() + self.deadline;
-        let finished = run_until(start.as_mut(), expires_at, &mut relay, cancel).await;
+        let clock = &*self.clock;
+        let expires_at = clock.now() + self.deadline;
+        let finished = run_until(clock, start.as_mut(), expires_at, &mut relay, cancel).await;
         relay.drain();
         match finished {
             Until::Finished(result) => result,
@@ -98,8 +143,9 @@ impl StartDeadline {
                 // what it made can be undone; a start that ignores the cancel is dropped, which
                 // stops what it still runs (a dropped Coder call stops its command on the
                 // workspace).
-                let grace_ends_at = Instant::now() + self.cancel_grace;
+                let grace_ends_at = clock.now() + self.cancel_grace;
                 let outcome = run_until(
+                    clock,
                     start.as_mut(),
                     grace_ends_at,
                     &mut relay,
@@ -126,8 +172,9 @@ impl StartDeadline {
                 let running_detail = std::mem::take(&mut relay.running_detail);
                 let in_flight = relay.in_flight.last().cloned();
                 cancel.cancel();
-                let grace_ends_at = Instant::now() + self.cancel_grace;
+                let grace_ends_at = clock.now() + self.cancel_grace;
                 match run_until(
+                    clock,
                     start.as_mut(),
                     grace_ends_at,
                     &mut relay,
@@ -175,6 +222,7 @@ enum Until<T, E> {
 /// any outcome are on the relay's channel and the phase the relay tracks is current when this
 /// returns.
 async fn run_until<T, SF>(
+    clock: &dyn StartClock,
     mut start: Pin<&mut SF>,
     until: Instant,
     relay: &mut Relay<'_>,
@@ -183,7 +231,7 @@ async fn run_until<T, SF>(
 where
     SF: Future<Output = Result<T, Status>>,
 {
-    let mut timer = std::pin::pin!(tokio::time::sleep_until(until));
+    let mut timer = clock.sleep_until(until);
     loop {
         tokio::select! {
             biased;

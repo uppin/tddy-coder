@@ -3,8 +3,8 @@
 //!
 //! A slow clone needs no fake: the project's URL is an SSH remote at an address nothing answers on
 //! (TEST-NET-1, RFC 5737), so `ssh` waits out its connect timeout — long enough to cancel inside.
-//! A slow worktree cut needs none either: the project's repository carries a `post-checkout` hook,
-//! which `git worktree add` runs, that says it began and then sleeps.
+//! A slow worktree cut is the start's own cut, held through the host's cut port
+//! (`with_worktree_cut`): it says it began and returns when the test releases it — no git hook.
 //!
 //! Feature docs: docs/ft/daemon/background-tasks.md (§ Session starts run as tasks)
 
@@ -21,6 +21,7 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_testing_commons::held_worktree_cut::{a_held_worktree_cut, HeldCuts};
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -107,32 +108,23 @@ fn a_daemon_cloning_from(git_url: &str) -> ADaemon {
     }
 }
 
-/// A daemon whose project is already on disk, at a repository whose worktree cut is slow: its
-/// `post-checkout` hook leaves an untracked file in the new worktree (as an agent would, and which
-/// makes `git worktree remove` refuse it), touches `cut_began`, and then sleeps.
-struct ADaemonWithASlowCut {
+/// A daemon whose project is already on disk, at a repository whose worktree cut is held: the cut
+/// leaves an untracked file in the new worktree (as an agent would, and which makes `git worktree
+/// remove` refuse it), says it began, and returns only when the test releases it.
+struct ADaemonWithAHeldCut {
     service: DaemonSessionHost,
     repo: tempfile::TempDir,
-    cut_began: PathBuf,
+    held: HeldCuts,
     sessions: tempfile::TempDir,
     _config: tempfile::TempDir,
 }
 
-fn a_daemon_whose_worktree_cut_is_slow() -> ADaemonWithASlowCut {
+fn a_daemon_whose_worktree_cut_is_held() -> ADaemonWithAHeldCut {
     let repo = tempfile::tempdir().expect("a repository directory");
     a_repository_whose_origin_is_itself(repo.path());
-    let cut_began = repo.path().join(".git").join("cut-began");
-    let hook = repo.path().join(".git").join("hooks").join("post-checkout");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\ntouch scratch-the-agent-left\ntouch '{}'\nsleep 3\n",
-            cut_began.display()
-        ),
-    )
-    .expect("write the hook");
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-        .expect("make the hook executable");
+    let (cut, held) = a_held_worktree_cut()
+        .leaving_in_the_worktree("scratch-the-agent-left")
+        .build();
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let projects = sessions.path().join("projects");
     std::fs::create_dir_all(&projects).unwrap();
@@ -145,12 +137,21 @@ fn a_daemon_whose_worktree_cut_is_slow() -> ADaemonWithASlowCut {
     )
     .unwrap();
     let (config_dir, config) = a_config_for_the_current_user();
-    ADaemonWithASlowCut {
-        service: a_session_host(config, sessions.path().to_path_buf()),
+    ADaemonWithAHeldCut {
+        service: a_session_host(config, sessions.path().to_path_buf()).with_worktree_cut(cut),
         repo,
-        cut_began,
+        held,
         sessions,
         _config: config_dir,
+    }
+}
+
+impl ADaemonWithAHeldCut {
+    /// Waits until the start is held at its cut.
+    async fn a_start_is_held_at_its_cut(&self) {
+        tokio::time::timeout(Duration::from_secs(30), self.held.began())
+            .await
+            .expect("the start reaches its worktree cut within 30 s");
     }
 }
 
@@ -181,14 +182,6 @@ fn worktrees_of(repo: &Path) -> Vec<String> {
         .lines()
         .filter_map(|line| line.strip_prefix("worktree ").map(str::to_string))
         .collect()
-}
-
-async fn wait_for(path: &Path) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !path.exists() {
-        assert!(Instant::now() < deadline, "{path:?} within 30 s");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
 }
 
 async fn the_task_it_named(
@@ -330,7 +323,7 @@ async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repo
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_worktree() {
     // Given — a start whose worktree is being cut
-    let daemon = a_daemon_whose_worktree_cut_is_slow();
+    let daemon = a_daemon_whose_worktree_cut_is_held();
     let mut stream = daemon
         .service
         .stream_start_session(Request::direct(a_claude_cli_start()))
@@ -338,7 +331,7 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    daemon.a_start_is_held_at_its_cut().await;
 
     // When
     assert!(
@@ -349,6 +342,7 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
             .await,
         "the start's task is cancellable"
     );
+    daemon.held.release();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, and neither the session nor its worktree survived it
@@ -378,7 +372,7 @@ fn local_branches(repo: &Path) -> Vec<String> {
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
     // Given — a start whose worktree is being cut for a branch the start creates
-    let daemon = a_daemon_whose_worktree_cut_is_slow();
+    let daemon = a_daemon_whose_worktree_cut_is_held();
     let mut stream = daemon
         .service
         .stream_start_session(Request::direct(a_claude_cli_start()))
@@ -386,7 +380,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    daemon.a_start_is_held_at_its_cut().await;
 
     // When
     assert!(
@@ -397,6 +391,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
             .await,
         "the start's task is cancellable"
     );
+    daemon.held.release();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, and the branch the cut created is gone with its worktree
@@ -411,7 +406,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
     // Given — an existing branch the start is asked to work on, and its worktree cut held
-    let daemon = a_daemon_whose_worktree_cut_is_slow();
+    let daemon = a_daemon_whose_worktree_cut_is_held();
     git(daemon.repo.path(), &["branch", "feature/keep"]);
     let mut stream = daemon
         .service
@@ -424,7 +419,14 @@ async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    let cut = tokio::time::timeout(Duration::from_secs(30), daemon.held.began())
+        .await
+        .expect("the start reaches its worktree cut within 30 s");
+    assert!(
+        cut.ends_with(".worktrees/feature-keep"),
+        "the start cut a worktree of its own for the selected branch, not a reused checkout: {}",
+        cut.display()
+    );
 
     // When
     assert!(
@@ -435,6 +437,7 @@ async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
             .await,
         "the start's task is cancellable"
     );
+    daemon.held.release();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, its session gone, and the branch it worked on is still there

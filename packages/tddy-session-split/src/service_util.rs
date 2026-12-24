@@ -458,7 +458,11 @@ pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
 /// daemon's own environment carries no agent above all under a supervisor, so inheriting it
 /// offered ssh only the encrypted key file it cannot unlock — the clone had settled the key
 /// into the agent, and the fetch that followed it never reached that agent.
+///
+/// An OS user without a supervisor is cut on this host through `cut` ([`tddy_core::WorktreeCut`]).
+#[allow(clippy::too_many_arguments)]
 pub async fn create_session_worktree(
+    cut: std::sync::Arc<dyn tddy_core::WorktreeCut>,
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
@@ -481,12 +485,12 @@ pub async fn create_session_worktree(
         // Resolved here, not on the async runtime: looking for the agent probes sockets,
         // and a slow one must not park a runtime worker outside the spawn deadline.
         let ssh_env = git_remote_ssh_env_for(&os_user);
-        tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
-            &repo_root,
-            &session_dir,
-            base_ref.as_deref(),
-            &ssh_env,
-        )
+        cut.cut(&tddy_core::WorktreeCutRequest {
+            repo_root: &repo_root,
+            session_dir: &session_dir,
+            chain_base_ref: base_ref.as_deref(),
+            ssh_env: &ssh_env,
+        })
         .map_err(|e| anyhow::anyhow!("worktree setup failed: {e}"))
     })
     .await

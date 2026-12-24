@@ -57,6 +57,8 @@ pub(crate) struct CliSessionStart<'a> {
     pub route_sources: &'a RouteSources,
     /// The filesystem the start reads and writes through.
     pub fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    /// What cuts the session's worktree on this host.
+    pub worktree_cut: std::sync::Arc<dyn tddy_core::WorktreeCut>,
     pub progress: &'a AttachmentProgressSink,
     /// Run the harness inside a tmux session as the session's OS user
     /// (`StartSessionRequest.run_in_tmux`, `#tmux-agent` 3/3).

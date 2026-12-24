@@ -65,6 +65,7 @@ pub(crate) async fn start_cli_harness_session(
 ) -> Result<Response<StartSessionResponse>, Status> {
     let CliSessionStart {
         fs,
+        worktree_cut,
         kind,
         agent,
         config,
@@ -165,6 +166,7 @@ pub(crate) async fn start_cli_harness_session(
         project,
     } = provision_cli_worktree(
         &*fs,
+        &worktree_cut,
         &CliWorktreeStart {
             session_type: kind.name,
             session_role: role.name,

@@ -161,6 +161,13 @@ pub(crate) struct HostInstalls {
     /// `#session-liveness` 6/8).
     pub(super) tab_target_shell:
         Option<Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>>,
+    /// What cuts a session's worktree on this host in place of git; `None` (git,
+    /// [`tddy_core::GitWorktreeCut`]) but on a host a test gave a double
+    /// ([`DaemonSessionHost::with_worktree_cut`]).
+    pub(super) worktree_cut: Option<Arc<dyn tddy_core::WorktreeCut>>,
+    /// The clock start deadlines are measured on in place of the runtime's; `None` but on a host
+    /// a test gave its own ([`DaemonSessionHost::with_start_clock`]).
+    pub(super) start_clock: Option<Arc<dyn tddy_agent_launch::start_deadline::StartClock>>,
 }
 
 #[derive(Clone)]

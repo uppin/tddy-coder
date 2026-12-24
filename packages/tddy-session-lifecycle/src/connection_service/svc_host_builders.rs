@@ -232,6 +232,24 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Cut every session worktree on this host through `cut` instead of git (builder pattern) —
+    /// lets a test hold a start inside its worktree step for as long as it needs, with no git hook
+    /// (`#bazel-rust-2` 16/19).
+    pub fn with_worktree_cut(mut self, cut: Arc<dyn tddy_core::WorktreeCut>) -> Self {
+        self.installs.worktree_cut = Some(cut);
+        self
+    }
+
+    /// Measure every start's deadline on `clock` instead of the runtime's (builder pattern) — lets
+    /// a test move past a deadline when it chooses, with no real-time wait (`#bazel-rust-2` 16/19).
+    pub fn with_start_clock(
+        mut self,
+        clock: Arc<dyn tddy_agent_launch::start_deadline::StartClock>,
+    ) -> Self {
+        self.installs.start_clock = Some(clock);
+        self
+    }
+
     /// Substitute the pre-session attachment staging base (builder pattern) — lets a test point
     /// staging at a `TempDir` it owns and assert *where* staged bytes land, instead of sharing the
     /// process temp dir with every other test run.

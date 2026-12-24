@@ -80,6 +80,7 @@ impl LaunchSessions {
             self.coder_credentials.as_ref(),
             progress,
             self.config.spawn_worker_request_timeout(),
+            std::sync::Arc::clone(&self.worktree_cut),
         )
         .await?;
         let started = workspace_session::start_workspace_session(

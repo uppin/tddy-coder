@@ -284,6 +284,14 @@ impl DaemonSessionHost {
             session_closes: Arc::clone(&self.registries.session_closes) as _,
             metrics: self.metrics(),
             fs: Arc::new(tddy_fs::DiskFs),
+            worktree_cut: self
+                .installs
+                .worktree_cut
+                .clone()
+                .unwrap_or_else(|| Arc::new(tddy_core::GitWorktreeCut)),
+            start_clock: self.installs.start_clock.clone().unwrap_or_else(|| {
+                Arc::new(tddy_agent_launch::start_deadline::RuntimeStartClock)
+            }),
             session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
             session_notification_bus: self.installs.session_notification_bus.clone(),
             vaults: self.installs.credential_vaults.clone(),

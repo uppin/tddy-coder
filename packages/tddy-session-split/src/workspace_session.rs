@@ -65,8 +65,11 @@ pub trait RemoteWorkspaceCut: Send + Sync {
 /// on this host or on the target — and two adopt a directory the daemon did not create, which
 /// needs nothing looked up and is never removed by the daemon.
 pub enum WorkspacePlacement {
-    /// A worktree cut on this host from the project's repository.
-    Cut,
+    /// A worktree cut on this host from the project's repository, through `cut` (an OS user
+    /// under a supervisor is cut in the supervisor's shell instead).
+    Cut {
+        cut: std::sync::Arc<dyn tddy_core::WorktreeCut>,
+    },
     /// A worktree cut on the start's target through `cut`.
     CutOnTarget {
         on: OnTarget,
@@ -147,7 +150,7 @@ pub async fn start_workspace_session_on(
     // default branch is a new branch's base. An adopted directory and the home directory resolve
     // neither — the daemon did not create them, and nothing about them is looked up.
     let (cut_from, workflow) = match placement {
-        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {
+        WorkspacePlacement::Cut { .. } | WorkspacePlacement::CutOnTarget { .. } => {
             if project_id.is_empty() {
                 return Err(Status::invalid_argument(
                     "project_id is required for workspace sessions",
@@ -193,14 +196,14 @@ pub async fn start_workspace_session_on(
         WorkspacePlacement::Adopt(adopted) | WorkspacePlacement::Home { path: adopted, .. } => {
             cs.repo_path = Some(adopted.to_string_lossy().into_owned());
         }
-        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {}
+        WorkspacePlacement::Cut { .. } | WorkspacePlacement::CutOnTarget { .. } => {}
     }
     tddy_core::write_changeset(&session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
 
     // The checkout the session runs in: cut for it, or adopted as it is.
     let repo_path = match placement {
-        WorkspacePlacement::Cut => {
+        WorkspacePlacement::Cut { cut } => {
             let repo_root = cut_from
                 .as_ref()
                 .map(|(_, repo_root)| repo_root.clone())
@@ -221,14 +224,15 @@ pub async fn start_workspace_session_on(
                 .await?
             } else {
                 let os_user = os_user.to_string();
+                let cut = std::sync::Arc::clone(cut);
                 tokio::task::spawn_blocking(move || {
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
-                    tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
-                        &repo_root,
-                        &session_dir_clone,
-                        base_ref.as_deref(),
-                        &ssh_env,
-                    )
+                    cut.cut(&tddy_core::WorktreeCutRequest {
+                        repo_root: &repo_root,
+                        session_dir: &session_dir_clone,
+                        chain_base_ref: base_ref.as_deref(),
+                        ssh_env: &ssh_env,
+                    })
                     .map_err(|e| anyhow::anyhow!("worktree setup failed: {}", e))
                 })
                 .await
@@ -255,7 +259,7 @@ pub async fn start_workspace_session_on(
     let on = match placement {
         WorkspacePlacement::CutOnTarget { on, .. } => Some(on),
         WorkspacePlacement::Home { on, .. } => on.as_ref(),
-        WorkspacePlacement::Cut | WorkspacePlacement::Adopt(_) => None,
+        WorkspacePlacement::Cut { .. } | WorkspacePlacement::Adopt(_) => None,
     };
     let meta = tddy_core::SessionMetadata {
         repo_path: Some(repo_path.to_string_lossy().to_string()),

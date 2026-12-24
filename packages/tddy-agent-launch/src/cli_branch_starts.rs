@@ -215,6 +215,7 @@ impl LaunchSessions {
         crate::opencode_cli_spawn::start_cli_harness_session(
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
+                worktree_cut: std::sync::Arc::clone(&self.worktree_cut),
                 kind: session_agent.kind.clone(),
                 agent: &session_agent.agent,
                 config: &self.config,
@@ -332,6 +333,7 @@ impl LaunchSessions {
         crate::opencode_cli_spawn::start_cli_harness_session(
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
+                worktree_cut: std::sync::Arc::clone(&self.worktree_cut),
                 kind: session_agent.kind.clone(),
                 agent: &session_agent.agent,
                 config: &self.config,
