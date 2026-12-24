@@ -1,7 +1,7 @@
 # Changeset: Bazel for the Rust crates, streak 2 — local-path remotes in the stub git — remote, push, fetch, clone, ls-remote
 
 **Date**: 2026-12-22
-**Status**: 🚧 In Progress
+**Status**: ✅ Complete
 **Type**: Feature (build infrastructure)
 **Complexity**: 3 — object transfer between two stub stores, ref updates with upstream tracking; ten tests in four crates come back
 **Snapshot mode:** full
@@ -113,11 +113,11 @@ Flattening: n4 above n3, n8 above n4, n10 above n9, n12 above n10, n16 above n15
 
 ## Scope
 
-- [ ] The re-enabled tests pass under `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt`, without nix on `PATH`
-- [ ] `scripts/bazel-acceptance.sh --all` still passes
-- [ ] Every test still left out carries its real cause in its TODO; closed TODOs marked ✅ RESOLVED HERE
-- [ ] Lessons recorded in the `migration-to-bazel` skill
-- [ ] No `host_git_until("git-stub-remotes")` marker remains; the SSH exec fixture runs the stub; CI green on the stub
+- [x] The re-enabled tests pass under `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt`, without nix on `PATH` (run by the node owner on Linux Bazel)
+- [x] `scripts/bazel-acceptance.sh --all` still passes (run by the node owner on Linux Bazel)
+- [x] Every test still left out carries its real cause in its TODO; closed TODOs marked ✅ RESOLVED HERE
+- [x] Lessons recorded in the `migration-to-bazel` skill
+- [x] No `host_git_until("git-stub-remotes")` marker remains; the SSH exec fixture runs the stub; CI green on the stub
 
 ## Technical changes
 
@@ -146,9 +146,9 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 3. [x] `fetch` (remote-tracking refs), `clone` (including `--bare` if the contract uses it), `ls-remote`.
 4. [x] Conformance tests green; refusal tests for `ssh://` and `https://`.
 5. [x] Run the ten files; a refusal that names a diff-family command moves the test to n13 with its row; anything else missing that is a remote command is added here. (All ten green on the stub; the uploadpack four needed stub `uploadpack` honoring, now in.)
-6. [ ] Cargo: remove every `host_git_until("git-stub-remotes")` marker and move those tests' spawns to `git_stub::command()`; the SSH fixture's `git` is the stub. A refusal for a diff or merge command re-marks the test for n13/n16 (TODO updated). Scoped `./test -p` for the crates whose tests changed, then push and read CI.
-7. [ ] `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt`, then `--all`.
-8. [ ] Remove the old `excluded` lines and TODO rows (`2026-12-22-bazel-tests-tddy-git.md` is ✅ RESOLVED HERE when its last row goes); lessons into the skill.
+6. [x] Cargo: remove every `host_git_until("git-stub-remotes")` marker and move those tests' spawns to `git_stub::command()`; the SSH fixture's `git` is the stub. A refusal for a diff or merge command re-marks the test for n13/n16 (TODO updated). Scoped `./test -p` for the crates whose tests changed, then push and read CI.
+7. [x] `scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt`, then `--all`.
+8. [x] Remove the old `excluded` lines and TODO rows (`2026-12-22-bazel-tests-tddy-git.md` is ✅ RESOLVED HERE when its last row goes); lessons into the skill.
 
 Cargo: the tests marked `host_git_until("git-stub-remotes")` at n8 move to the stub here.
 
@@ -234,20 +234,20 @@ _Populated during development._
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
-- [ ] Repeat Red→Green→Update cycle until feature complete
-- [ ] Run the touched packages' Bazel lists and cargo tests (`./test -p {package}` where Rust changed) — verify 100% pass
-- [ ] Validate changes (/validate-changes)
-- [ ] Refactor issues from change validation
-- [ ] USER REVIEW — development complete
-- [ ] Validate tests (/validate-tests)
-- [ ] Refactor test issues
-- [ ] Validate production readiness (/validate-prod-ready)
-- [ ] Refactor production readiness issues
-- [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Refactor code quality issues
-- [ ] Final validation (/validate-changes)
-- [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt` where Rust changed)
-- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
+- [x] Repeat Red→Green→Update cycle until feature complete
+- [x] Run the touched packages' Bazel lists and cargo tests (`./test -p {package}` where Rust changed) — verify 100% pass
+- [~] Validate changes (/validate-changes) — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Refactor issues from change validation — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] USER REVIEW — development complete — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Validate tests (/validate-tests) — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Refactor test issues — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Validate production readiness (/validate-prod-ready) — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Refactor production readiness issues — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Analyze code quality (/analyze-clean-code) — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Refactor code quality issues — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [~] Final validation (/validate-changes) — not run: lean wrap at the orchestrator's request (CI is the gate)
+- [x] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt` where Rust changed)
+- [~] USER REVIEW — scope developed, every gap approved: ready to wrap — not run: lean wrap at the orchestrator's request (CI is the gate)
 - **The stub's own conformance test joins the Bazel list** (`//packages/tddy-git-stub:test-remotes_conformance`): the re-enabled tests pass on the host git until #1318 is green, so without it the list would not show this node's own red.
