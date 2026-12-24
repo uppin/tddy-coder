@@ -141,6 +141,20 @@ pub fn requires_inactive_target(op: &GitOp) -> bool {
     }
 }
 
+/// Runs a [`GitOp`] on a target session's worktree under its [`PushIdentity`].
+///
+/// Production leaves the host's slot unwired and calls [`run_git_op`] directly; a test installs a
+/// double (or a recording wrapper delegating to [`run_git_op`]) to observe the resolved identity
+/// without a git hook.
+pub trait SessionGitOpRunner: Send + Sync {
+    fn run_git_op(
+        &self,
+        target: &SessionTarget,
+        op: GitOp,
+        push_identity: &PushIdentity,
+    ) -> Result<GitOpOutcome, GitOpError>;
+}
+
 /// Run `op` on `target`, applying the activity gate first.
 ///
 /// The gate is checked before any git process starts, so a refused operation changes nothing.
@@ -297,5 +311,57 @@ mod tests {
 
         // Then its debug form does not show it
         assert!(!format!("{identity:?}").contains("gho_secret"));
+    }
+
+    #[test]
+    fn a_push_with_an_account_token_wires_its_credential_helper_and_token_env() {
+        let token = "gho_push_credential_test";
+        let (cfg_args, cfg_env) = run::push_credential_wiring(token);
+        assert_eq!(cfg_args[0], "-c");
+        assert!(cfg_args[1].starts_with("credential.helper=!"));
+        assert!(!cfg_args[1].contains(token), "token must never be in argv");
+        assert!(cfg_env.contains(&(run::PUSH_TOKEN_ENV, token.to_string())));
+        assert!(cfg_env.contains(&("GIT_CONFIG_COUNT", "1".to_string())));
+        assert!(cfg_env.contains(&("GIT_CONFIG_KEY_0", "credential.helper".to_string())));
+        assert!(cfg_env.contains(&("GIT_CONFIG_VALUE_0", run::CREDENTIAL_HELPER.to_string())));
+
+        // And executing the credential helper script with the token env yields git's credential
+        // lines with the exact token.
+        let helper_script = run::CREDENTIAL_HELPER
+            .strip_prefix('!')
+            .expect("shell helper starts with !");
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", helper_script])
+            .env(run::PUSH_TOKEN_ENV, token)
+            .output()
+            .expect("sh runs credential helper");
+        assert!(out.status.success(), "{:?}", out.status);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout.contains("username=x-access-token\n"), "{stdout}");
+        assert!(stdout.contains(&format!("password={token}\n")), "{stdout}");
+    }
+
+    #[test]
+    fn a_push_with_an_account_token_lands_on_the_configured_remote() {
+        let (_tmp, worktree, bare) = a_worktree_whose_only_remote_is_upstream();
+        let identity = PushIdentity {
+            remote_name: Some("upstream".to_string()),
+            account_token: Some("gho_secret".to_string()),
+            ..PushIdentity::default()
+        };
+
+        let pushed = run_git_op(
+            &a_target_at(&worktree),
+            GitOp::Push {
+                force_with_lease: false,
+            },
+            &identity,
+        );
+
+        assert!(pushed.is_ok(), "{pushed:?}");
+        assert_eq!(
+            git_in(&bare, &["rev-parse", "refs/heads/feature"]),
+            git_in(&worktree, &["rev-parse", "HEAD"])
+        );
     }
 }

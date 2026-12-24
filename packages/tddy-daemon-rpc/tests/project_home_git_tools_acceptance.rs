@@ -423,26 +423,57 @@ mod support;
 /// The token a Local gh project's account resolves to: what the host's `gh` stub answers.
 const PROJECTS_ACCOUNT_TOKEN: &str = "gho_the_projects_account";
 
+/// Records every [`PushIdentity`] handed to a git op while running the real
+/// [`tddy_worktree_service::session_git_ops::run_git_op`] on `tddy-git-stub`.
+#[derive(Default)]
+struct RecordingGitOpRunner {
+    pushes: std::sync::Mutex<Vec<tddy_worktree_service::session_git_ops::PushIdentity>>,
+}
+
+impl tddy_worktree_service::session_git_ops::SessionGitOpRunner for RecordingGitOpRunner {
+    fn run_git_op(
+        &self,
+        target: &tddy_worktree_service::session_target::SessionTarget,
+        op: tddy_worktree_service::session_git_ops::GitOp,
+        push_identity: &tddy_worktree_service::session_git_ops::PushIdentity,
+    ) -> Result<
+        tddy_worktree_service::session_git_ops::GitOpOutcome,
+        tddy_worktree_service::session_git_ops::GitOpError,
+    > {
+        if matches!(
+            op,
+            tddy_worktree_service::session_git_ops::GitOp::Push { .. }
+        ) {
+            self.pushes.lock().unwrap().push(push_identity.clone());
+        }
+        tddy_worktree_service::session_git_ops::run_git_op(target, op, push_identity)
+    }
+}
+
 /// A host whose project is on GitHub as the host's `gh` login (Local gh), its repository's only
-/// remote a bare `upstream` the project's row names, and a `pre-push` hook recording into
-/// `credential_record` the credential git can obtain for github.com from inside that push. The hook
-/// reads no user or system git config, so only what the daemon hands its git can answer.
+/// remote a bare `upstream` the project's row names, and a recording git-op runner observing the
+/// [`PushIdentity`] passed to `PushSessionBranch` while running the real push against `upstream`.
 struct AnUpstreamProject {
     host: support::Host,
     upstream: tempfile::TempDir,
-    credential_record: PathBuf,
+    runner: std::sync::Arc<RecordingGitOpRunner>,
     _scratch: tempfile::TempDir,
 }
 
 fn an_upstream_project_on_github() -> AnUpstreamProject {
-    use std::os::unix::fs::PermissionsExt;
     let scratch = tempfile::tempdir().unwrap();
     let gh = tddy_testing_commons::gh_cli::a_gh_cli(scratch.path())
         .logged_in_as("acme-bot", 7)
         .with_token(PROJECTS_ACCOUNT_TOKEN)
         .build();
     let peers = std::sync::Arc::new(support::InProcessPeers::default());
-    let host = support::a_host_as_current_user_with_gh_at(support::HOST_A, &peers, &gh);
+    let runner = std::sync::Arc::new(RecordingGitOpRunner::default());
+    let host = support::a_host_as_current_user_with_gh_and_git_op_runner_at(
+        support::HOST_A,
+        &peers,
+        &gh,
+        std::sync::Arc::clone(&runner) as _,
+    );
     let projects_dir = host.sessions.path().join("projects");
     let mut rows = tddy_projects::project_storage::read_projects(&projects_dir).unwrap();
     let row = rows
@@ -470,48 +501,26 @@ fn an_upstream_project_on_github() -> AnUpstreamProject {
     row.local_gh = true;
     write_projects(&projects_dir, &rows).unwrap();
 
-    let hooks = repo.join(".git").join("hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    git(
-        &repo,
-        &["config", "core.hooksPath", hooks.to_str().unwrap()],
-    );
-    let credential_record = scratch.path().join("credential.txt");
-    let isolated_home = scratch.path().join("home");
-    std::fs::create_dir_all(&isolated_home).unwrap();
-    let hook = hooks.join("pre-push");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\nprintf 'protocol=https\\nhost=github.com\\n\\n' | HOME='{home}' XDG_CONFIG_HOME='{home}' GIT_CONFIG_NOSYSTEM=1 git credential fill > '{record}' 2>/dev/null\nexit 0\n",
-            home = isolated_home.display(),
-            record = credential_record.display()
-        ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     AnUpstreamProject {
         host,
         upstream,
-        credential_record,
+        runner,
         _scratch: scratch,
     }
 }
 
 impl AnUpstreamProject {
-    /// Whether the push's git could obtain the project account's token for github.com.
+    /// Whether the push's git was handed the project account's token for github.com.
     fn the_push_could_authenticate_as_the_projects_account(&self) -> bool {
-        std::fs::read_to_string(&self.credential_record)
-            .unwrap_or_default()
-            .lines()
-            .any(|line| line == format!("password={PROJECTS_ACCOUNT_TOKEN}"))
+        self.runner.pushes.lock().unwrap().iter().any(|identity| {
+            identity.remote_name.as_deref() == Some("upstream")
+                && identity.account_token.as_deref() == Some(PROJECTS_ACCOUNT_TOKEN)
+        })
     }
 }
 
 #[tokio::test]
 async fn push_session_branch_pushes_to_the_projects_remote_with_the_account_token() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (core.hooksPath set: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a project whose only remote is `upstream`, acting as the host's gh login, and a session
     // of it with a commit on its branch; main is the project's home
     let project = an_upstream_project_on_github();

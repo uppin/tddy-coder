@@ -1,96 +1,275 @@
-//! Acceptance: a daemon project used as a git remote, end to end.
+//! Acceptance: a daemon project used as a git remote, end to end — admission, project resolution,
+//! the `tddy-remote-git-repo` shim's argv and credentials, stderr and exit propagation — with no
+//! `git` at either end.
+//!
+//! Real `tddy-remote-git-repo` binary, over a real LiveKit server, against the real
+//! `remote_git.RemoteGitService`, with the real `auth.LiveKitTokenService` minting the room token
+//! over a real Connect-HTTP server. Admitted pack verbs are answered through the service's
+//! [`PackSpawner`] port rather than spawning host `git`. The real-git pack-protocol round trips
+//! live in `real_git_interop.rs`.
 //!
 //! PRD: docs/ft/daemon/remote-git-repo.md § End to end (AC5, AC6, AC20–AC23).
-//!
-//! Real `git`, driving the real `tddy-remote-git-repo` binary as its `GIT_SSH_COMMAND`, over a real
-//! LiveKit server, against the real `remote_git.RemoteGitService`, with the real
-//! `auth.LiveKitTokenService` minting the room token over a real Connect-HTTP server. Nothing here
-//! is stubbed: these are the tests that would have caught the pack corruption that rules out
-//! serving git over the terminal RPC, because only a genuine `git clone` verifies a pack byte for
-//! byte.
-//!
-//! The client holds a daemon token and a daemon URL and nothing else. It cannot mint a LiveKit
-//! token, because `livekit.api_secret` admits its holder to any room under any identity — a
-//! daemon's included — so the daemon mints the client's room JWT itself, under an identity of its
-//! choosing. (Session tokens are signed with the daemon's own key, not with that secret.)
-//!
-//! Requires a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`, or Docker for the testcontainers path) and
-//! a built `tddy-remote-git-repo`. Each test gets its own room and daemon identity; the suite still
-//! runs serially because a LiveKit container is shared.
 
 #[allow(dead_code)]
 mod remote_git_livekit_support;
 
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use remote_git_livekit_support::*;
 use serial_test::serial;
+use tddy_rpc::Status;
+use tddy_worktree_service::remote_git_service::{
+    GitChildRelay, GitServerFrames, PackExecution, PackSpawner,
+};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+#[derive(Debug, Clone)]
+struct SpawnedPack {
+    execution: PackExecution,
+    argv: Vec<String>,
+}
+
+/// An in-process [`PackSpawner`] that records every admitted pack verb, reads client stdin to EOF,
+/// emits scripted stdout/stderr, and exits with `exit_code`.
+struct ScriptedPackSpawner {
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+    exit_code: i32,
+    calls: Mutex<Vec<SpawnedPack>>,
+    received_stdin: Arc<Mutex<Vec<u8>>>,
+}
+
+impl ScriptedPackSpawner {
+    fn succeeding(stdout: &[u8]) -> Arc<Self> {
+        Arc::new(Self {
+            stdout: stdout.to_vec(),
+            stderr: Vec::new(),
+            exit_code: 0,
+            calls: Mutex::new(Vec::new()),
+            received_stdin: Arc::new(Mutex::new(Vec::new())),
+        })
+    }
+
+    fn failing(stderr: &[u8], exit_code: i32) -> Arc<Self> {
+        Arc::new(Self {
+            stdout: Vec::new(),
+            stderr: stderr.to_vec(),
+            exit_code,
+            calls: Mutex::new(Vec::new()),
+            received_stdin: Arc::new(Mutex::new(Vec::new())),
+        })
+    }
+
+    fn calls(&self) -> Vec<SpawnedPack> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    fn received_stdin(&self) -> Vec<u8> {
+        self.received_stdin.lock().unwrap().clone()
+    }
+}
+
+#[async_trait::async_trait]
+impl PackSpawner for ScriptedPackSpawner {
+    async fn spawn_pack_verb(
+        &self,
+        execution: &PackExecution,
+        argv: Vec<String>,
+        _env: Vec<(String, String)>,
+    ) -> Result<(GitChildRelay, GitServerFrames), Status> {
+        self.calls.lock().unwrap().push(SpawnedPack {
+            execution: execution.clone(),
+            argv,
+        });
+        let (stdin_writer, mut stdin_reader) = tokio::io::duplex(64 * 1024);
+        let (mut stdout_writer, stdout_reader) = tokio::io::duplex(64 * 1024);
+        let (mut stderr_writer, stderr_reader) = tokio::io::duplex(64 * 1024);
+        let (exit_tx, exit_rx) = tokio::sync::oneshot::channel();
+        let stdout_bytes = self.stdout.clone();
+        let stderr_bytes = self.stderr.clone();
+        let exit_code = self.exit_code;
+        let received = Arc::clone(&self.received_stdin);
+
+        tokio::spawn(async move {
+            let mut buf = Vec::new();
+            let _ = stdin_reader.read_to_end(&mut buf).await;
+            received.lock().unwrap().extend_from_slice(&buf);
+            if !stdout_bytes.is_empty() {
+                let _ = stdout_writer.write_all(&stdout_bytes).await;
+            }
+            let _ = stdout_writer.shutdown().await;
+            drop(stdout_writer);
+            if !stderr_bytes.is_empty() {
+                let _ = stderr_writer.write_all(&stderr_bytes).await;
+            }
+            let _ = stderr_writer.shutdown().await;
+            drop(stderr_writer);
+            let _ = exit_tx.send(Ok(exit_code));
+        });
+
+        Ok(GitChildRelay::from_streamed(
+            tddy_remote_shell::StreamedExec {
+                stdin: Box::new(stdin_writer),
+                stdout: Box::new(stdout_reader),
+                stderr: Box::new(stderr_reader),
+                exit: tddy_remote_shell::StreamedExit::new(async move {
+                    exit_rx.await.unwrap_or(Ok(1))
+                }),
+            },
+        ))
+    }
+}
+
+/// Run the real `tddy-remote-git-repo` binary with `args`, piping `stdin_bytes` and closing stdin.
+async fn run_shim(args: Vec<String>, stdin_bytes: Vec<u8>) -> Output {
+    tokio::task::spawn_blocking(move || {
+        let mut child = Command::new(remote_git_repo_binary())
+            .args(&args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("tddy-remote-git-repo must spawn");
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(&stdin_bytes);
+        }
+        child
+            .wait_with_output()
+            .expect("tddy-remote-git-repo must exit")
+    })
+    .await
+    .expect("shim task must finish")
+}
+
+fn access_args(project: &AServedProject, tail: &[&str]) -> Vec<String> {
+    let mut args = vec![
+        "--daemon-url".to_string(),
+        project.daemon_url.clone(),
+        "--session-token".to_string(),
+        an_access_token_for(&project.tokens, GITHUB_USER),
+    ];
+    args.extend(tail.iter().map(|s| s.to_string()));
+    args
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_a_daemon_project_onto_the_head_the_origin_is_on() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
-    // Given a daemon serving "my-app"
-    let project = a_served_project("clone").await;
-    let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
+    // Given a daemon serving "my-app" behind its PackSpawner port
+    let spawner = ScriptedPackSpawner::succeeding(b"0032pack-advertisement\n");
+    let project = a_served_project_with_pack_spawner("clone", Arc::clone(&spawner) as _).await;
 
-    // When
-    git_ok(
-        &project,
-        &project.workspace,
-        &["clone", &project.remote_url(), "clone-a"],
+    // When the real shim opens git-upload-pack for "my-app"
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                &project.daemon_instance_id,
+                &format!("git-upload-pack '{PROJECT_NAME}'"),
+            ],
+        ),
+        b"0000".to_vec(),
+    )
+    .await;
+
+    // Then stdout and stdin round-trip cleanly against the resolved local repo path
+    assert!(
+        output.status.success(),
+        "shim failed ({}): {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
     );
-
-    // Then
-    let clone = project.workspace.join("clone-a");
-    assert_eq!(local_git(&clone, &["rev-parse", "HEAD"]), origin_head);
+    assert_eq!(output.stdout, b"0032pack-advertisement\n");
+    assert_eq!(spawner.received_stdin(), b"0000");
+    let calls = spawner.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].execution,
+        PackExecution::Local {
+            repo_path: project.repo_path.clone()
+        }
+    );
+    assert!(
+        calls[0].argv.iter().any(|a| a == "upload-pack"),
+        "{calls:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_when_git_passes_ssh_options_ahead_of_the_host() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given git's `ssh` variant, which prefixes the argv with its protocol-v2 probe
     // (`-o SendEnv=GIT_PROTOCOL`) rather than passing a bare `<host> <command>`
-    let project = a_served_project("clone-ssh-variant").await;
-    let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
+    let spawner = ScriptedPackSpawner::succeeding(b"001eprotocol-v2-ok\n");
+    let project =
+        a_served_project_with_pack_spawner("clone-ssh-variant", Arc::clone(&spawner) as _).await;
 
     // When
-    let args = ["clone", &project.remote_url(), "clone-ssh-variant"];
-    let output = git_using(&project, "ssh", &project.workspace, &args);
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                "-o",
+                "SendEnv=GIT_PROTOCOL",
+                &project.daemon_instance_id,
+                &format!("git-upload-pack '{PROJECT_NAME}'"),
+            ],
+        ),
+        b"0000".to_vec(),
+    )
+    .await;
 
-    // Then the options are dropped rather than mistaken for the host, and the clone lands
-    assert_git_succeeded(&output, &args);
-    let clone = project.workspace.join("clone-ssh-variant");
-    assert_eq!(local_git(&clone, &["rev-parse", "HEAD"]), origin_head);
+    // Then the options are dropped rather than mistaken for the host, and the stream succeeds
+    assert!(
+        output.status.success(),
+        "shim failed ({}): {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, b"001eprotocol-v2-ok\n");
+    assert_eq!(spawner.calls().len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn resolves_a_project_by_id_in_the_remote_url_as_well_as_by_name() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a remote written with the project's uuid
-    let project = a_served_project("by-id").await;
-    let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
+    let spawner = ScriptedPackSpawner::succeeding(b"resolved-by-id\n");
+    let project = a_served_project_with_pack_spawner("by-id", Arc::clone(&spawner) as _).await;
 
     // When
-    git_ok(
-        &project,
-        &project.workspace,
-        &[
-            "clone",
-            &format!("{}:{PROJECT_ID}", project.daemon_instance_id),
-            "clone-by-id",
-        ],
-    );
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                &project.daemon_instance_id,
+                &format!("git-upload-pack '{PROJECT_ID}'"),
+            ],
+        ),
+        b"0000".to_vec(),
+    )
+    .await;
 
-    // Then
-    let clone = project.workspace.join("clone-by-id");
-    assert_eq!(local_git(&clone, &["rev-parse", "HEAD"]), origin_head);
+    // Then the service resolved the UUID to the project's local checkout path
+    assert!(
+        output.status.success(),
+        "shim failed ({}): {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, b"resolved-by-id\n");
+    let calls = spawner.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].execution,
+        PackExecution::Local {
+            repo_path: project.repo_path.clone()
+        }
+    );
 }
 
 // --- AC5: credentials -------------------------------------------------------------------------
@@ -98,70 +277,80 @@ async fn resolves_a_project_by_id_in_the_remote_url_as_well_as_by_name() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn clones_with_a_refresh_token_alone_because_an_access_token_expires_in_five_minutes() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a client configured with only the 7-day refresh token — the credential a developer
     // puts in a GIT_SSH_COMMAND once and forgets
-    let mut project = a_served_project("refresh-token").await;
-    project.ssh_command = project.ssh_command_with(&format!(
-        "--refresh-token {}",
-        a_refresh_token_for(&project.tokens, GITHUB_USER)
-    ));
-    let origin_head = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
+    let spawner = ScriptedPackSpawner::succeeding(b"refresh-ok\n");
+    let project =
+        a_served_project_with_pack_spawner("refresh-token", Arc::clone(&spawner) as _).await;
+    let refresh = a_refresh_token_for(&project.tokens, GITHUB_USER);
 
     // When
-    git_ok(
-        &project,
-        &project.workspace,
-        &["clone", &project.remote_url(), "clone-refresh"],
+    let output = run_shim(
+        vec![
+            "--daemon-url".to_string(),
+            project.daemon_url.clone(),
+            "--refresh-token".to_string(),
+            refresh,
+            project.daemon_instance_id.clone(),
+            format!("git-upload-pack '{PROJECT_NAME}'"),
+        ],
+        b"0000".to_vec(),
+    )
+    .await;
+
+    // Then the exchange, the mint and the stream all happened on the one configured credential
+    assert!(
+        output.status.success(),
+        "shim failed ({}): {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
     );
-
-    // Then the exchange, the mint and the clone all happened on the one configured credential
-    let clone = project.workspace.join("clone-refresh");
-    assert_eq!(local_git(&clone, &["rev-parse", "HEAD"]), origin_head);
+    assert_eq!(output.stdout, b"refresh-ok\n");
+    assert_eq!(spawner.calls().len(), 1);
 }
-
-// --- AC21: fetch ------------------------------------------------------------------------------
 
 // --- AC22 / AC23: push ------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn refuses_a_push_to_the_branch_the_daemon_side_repository_has_checked_out() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
-    // Given a clone with a commit on the branch the origin itself is sitting on
-    let project = a_served_project("deny-current-branch").await;
-    git_ok(
-        &project,
-        &project.workspace,
-        &["clone", &project.remote_url(), "clone-deny"],
-    );
-    let clone = project.workspace.join("clone-deny");
-    std::fs::write(clone.join("CONFLICT.md"), "would clobber\n").expect("write CONFLICT.md");
-    local_git(&clone, &["add", "."]);
-    local_git(
-        &clone,
-        &["commit", "-m", "would clobber the checked-out tree"],
-    );
-    let origin_head_before = local_git(&project.repo_path, &["rev-parse", "HEAD"]);
+    // Given a daemon whose receive-pack refuses a push to the checked-out branch with stderr and
+    // a non-zero exit code
+    let refusal = b"remote: error: refusing to update checked out branch: refs/heads/main\n\
+                    ! [remote rejected] main -> main (branch is currently checked out)\n";
+    let spawner = ScriptedPackSpawner::failing(refusal, 1);
+    let project =
+        a_served_project_with_pack_spawner("deny-current-branch", Arc::clone(&spawner) as _).await;
 
-    // When
-    let output = git(&project, &clone, &["push", "origin", "main"]);
+    // When the real shim opens git-receive-pack for "my-app"
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                &project.daemon_instance_id,
+                &format!("git-receive-pack '{PROJECT_NAME}'"),
+            ],
+        ),
+        b"0000".to_vec(),
+    )
+    .await;
 
-    // Then git's own protection refuses it, and the working tree is untouched
-    assert!(
-        !output.status.success(),
-        "a push to the checked-out branch must not succeed"
+    // Then the non-zero exit and verbatim stderr reach the client
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "a refused receive-pack must propagate its non-zero exit code"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         stderr.contains("checked out"),
-        "the daemon must surface git's denyCurrentBranch message verbatim, got:\n{stderr}"
+        "the daemon must surface receive-pack's refusal verbatim, got:\n{stderr}"
     );
-    assert_eq!(
-        local_git(&project.repo_path, &["rev-parse", "HEAD"]),
-        origin_head_before
+    let calls = spawner.calls();
+    assert_eq!(calls.len(), 1);
+    assert!(
+        calls[0].argv.iter().any(|a| a == "receive-pack"),
+        "{calls:?}"
     );
 }
 
@@ -170,26 +359,28 @@ async fn refuses_a_push_to_the_branch_the_daemon_side_repository_has_checked_out
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn surfaces_a_remote_failure_as_a_failing_git_command_rather_than_a_silent_success() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a remote naming a project the daemon does not serve
-    let project = a_served_project("unknown-project").await;
+    let spawner = ScriptedPackSpawner::succeeding(b"never-reached\n");
+    let project =
+        a_served_project_with_pack_spawner("unknown-project", Arc::clone(&spawner) as _).await;
 
     // When
-    let output = git(
-        &project,
-        &project.workspace,
-        &[
-            "clone",
-            &format!("{}:no-such-project", project.daemon_instance_id),
-            "clone-missing",
-        ],
-    );
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                &project.daemon_instance_id,
+                "git-upload-pack 'no-such-project'",
+            ],
+        ),
+        Vec::new(),
+    )
+    .await;
 
-    // Then git fails, and the reason reaches the user rather than being swallowed
+    // Then the shim fails naming the unknown project and nothing is spawned
     assert!(
         !output.status.success(),
-        "cloning an unknown project must fail"
+        "opening an unknown project must fail"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -197,60 +388,70 @@ async fn surfaces_a_remote_failure_as_a_failing_git_command_rather_than_a_silent
         "the failure must name the project that could not be resolved, got:\n{stderr}"
     );
     assert!(
-        !project
-            .workspace
-            .join("clone-missing")
-            .join(".git")
-            .exists(),
-        "a failed clone must leave no repository behind"
+        spawner.calls().is_empty(),
+        "refused open must spawn nothing"
     );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn refuses_an_unauthenticated_clone_before_any_room_token_is_minted() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a client presenting a token this deployment did not sign
-    let mut project = a_served_project("unauthenticated").await;
-    project.ssh_command = project.ssh_command_with("--session-token not-a-valid-token");
+    let spawner = ScriptedPackSpawner::succeeding(b"never-reached\n");
+    let project =
+        a_served_project_with_pack_spawner("unauthenticated", Arc::clone(&spawner) as _).await;
 
     // When
-    let output = git(
-        &project,
-        &project.workspace,
-        &["clone", &project.remote_url(), "clone-unauth"],
-    );
+    let output = run_shim(
+        vec![
+            "--daemon-url".to_string(),
+            project.daemon_url.clone(),
+            "--session-token".to_string(),
+            "not-a-valid-token".to_string(),
+            project.daemon_instance_id.clone(),
+            format!("git-upload-pack '{PROJECT_NAME}'"),
+        ],
+        Vec::new(),
+    )
+    .await;
 
     // Then it fails *naming the authentication refusal*. A bare non-zero exit would pass here
     // whether the token was rejected or the whole feature was broken.
     assert!(
         !output.status.success(),
-        "an unauthenticated clone must fail"
+        "an unauthenticated open must fail"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         stderr.contains("unauthenticated") && stderr.contains("MintLiveKitToken"),
         "the failure must say the daemon refused to authenticate the token, got:\n{stderr}"
     );
+    assert!(spawner.calls().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn reports_an_unreachable_daemon_within_the_connect_timeout() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (daemon-side upload-pack serving); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a remote naming a daemon that is not in the room
-    let mut project = a_served_project("absent-daemon").await;
-    project.ssh_command = format!("{} --connect-timeout-secs 2", project.ssh_command);
+    let spawner = ScriptedPackSpawner::succeeding(b"never-reached\n");
+    let project =
+        a_served_project_with_pack_spawner("absent-daemon", Arc::clone(&spawner) as _).await;
 
     // When
     let started = std::time::Instant::now();
-    let output = git(
-        &project,
-        &project.workspace,
-        &["clone", "absent-daemon:my-app", "clone-absent"],
-    );
+    let output = run_shim(
+        access_args(
+            &project,
+            &[
+                "--connect-timeout-secs",
+                "2",
+                "absent-daemon",
+                &format!("git-upload-pack '{PROJECT_NAME}'"),
+            ],
+        ),
+        Vec::new(),
+    )
+    .await;
 
     // Then it fails promptly, naming the participant it waited for
     assert!(!output.status.success(), "an absent daemon must fail");
@@ -259,13 +460,11 @@ async fn reports_an_unreachable_daemon_within_the_connect_timeout() {
         stderr.contains("daemon-absent-daemon") && stderr.contains("not in the room"),
         "the failure must name the daemon it waited for, got:\n{stderr}"
     );
-    // 10s ceiling for a 2s wait: the mint round trip, the LiveKit room connect and git's own
-    // process spawn all sit either side of it, and none of them is the thing under test.
+    // 10s ceiling for a 2s wait: the mint round trip and LiveKit room connect sit either side of
+    // it, and none of them is the thing under test.
     assert!(
         started.elapsed() < Duration::from_secs(10),
         "the connect timeout must bound the wait, took {:?}",
         started.elapsed()
     );
 }
-
-// --- Throughput probe -------------------------------------------------------------------------

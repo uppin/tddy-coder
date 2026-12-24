@@ -6,7 +6,6 @@
 //! Real: `sshd`, `ssh-keygen`, `ssh-agent`, `tddy-askpass`, `AskpassEndpoint`,
 //! `DaemonOwnSessionSshKeys`. Scripted: the owner answering the passphrase prompt.
 
-#[allow(dead_code)]
 mod support;
 
 use std::path::{Path, PathBuf};

@@ -1009,7 +1009,7 @@ fn side_content(
     let mut out: Vec<(Vec<u8>, bool)> = Vec::new();
     let mut pos = start;
     for span in spans {
-        if span.end <= start || span.start >= end {
+        if span.end < start || span.start > end {
             continue;
         }
         for line in &base[pos..span.start.max(start)] {

@@ -173,8 +173,6 @@ impl Drop for AbortOnDrop {
 /// `suffix` names this test's own session, and therefore its own room, so one test's ticks and
 /// broadcasts can never be mistaken for another's on a shared server.
 async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
-    the_git_transport_is_on_path();
-
     let testkit = LiveKitTestkit::start()
         .await
         .expect("LiveKit testkit (Docker, or LIVEKIT_TESTKIT_WS_URL)");
@@ -365,8 +363,23 @@ impl AMirroredSession {
             .unwrap_or_else(|e| panic!("the syncer must attach to {}: {e}", self.session_id));
 
         let failure = Arc::clone(&self.syncer_failure);
+        let repo_path = self.repo.clone();
+        struct LocalRepoRemote(PathBuf);
+        impl tddy_session_sync::sync::RemoteUrlResolver for LocalRepoRemote {
+            fn remote_url(&self, address: &tddy_session_sync::attach::SessionAddress) -> String {
+                assert_eq!(address.daemon_instance_id, INSTANCE_ID);
+                assert_eq!(address.project_id, PROJECT_ID);
+                self.0.to_string_lossy().into_owned()
+            }
+        }
         self._syncer = Some(AbortOnDrop(tokio::spawn(async move {
-            if let Err(e) = tddy_session_sync::sync::run(&credentials, attached).await {
+            if let Err(e) = tddy_session_sync::sync::run_with_remote(
+                &credentials,
+                attached,
+                Arc::new(LocalRepoRemote(repo_path)),
+            )
+            .await
+            {
                 let _ = failure.set(e.to_string());
             }
         })));
@@ -745,29 +758,6 @@ fn every_byte_value() -> Vec<u8> {
     (0..=255u8).cycle().take(4096).collect()
 }
 
-/// Put the git transport where git looks for it: `GIT_SSH_COMMAND` is the bare name
-/// `tddy-remote-git-repo`, resolved on `PATH`, exactly as an operator's shell resolves it.
-///
-/// Mutating the process environment is safe here only because this whole suite is `#[serial]` and
-/// every test wants the same value; it is done once and never undone.
-fn the_git_transport_is_on_path() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let mut dir = std::env::current_exe().expect("test executable path");
-        dir.pop(); // deps/
-        if dir.ends_with("deps") {
-            dir.pop();
-        }
-        assert!(
-            dir.join("tddy-remote-git-repo").exists(),
-            "tddy-remote-git-repo is not built at {}; build it before running this suite",
-            dir.display()
-        );
-        let path = std::env::var("PATH").unwrap_or_default();
-        std::env::set_var("PATH", format!("{}:{path}", dir.display()));
-    });
-}
-
 // ---------------------------------------------------------------------------
 // Probes
 // ---------------------------------------------------------------------------
@@ -827,9 +817,6 @@ fn head_commit_of(root: &Path) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_a_file_the_agent_wrote_without_a_commit() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("write").await;
 
@@ -846,9 +833,6 @@ async fn mirrors_a_file_the_agent_wrote_without_a_commit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_an_edit_to_an_existing_file() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("edit").await;
 
@@ -864,9 +848,6 @@ async fn mirrors_an_edit_to_an_existing_file() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn removes_a_file_the_agent_deleted() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("delete").await;
 
@@ -881,9 +862,6 @@ async fn removes_a_file_the_agent_deleted() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn mirrors_binary_content_byte_for_byte() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose worktree is being mirrored
     let session = a_mirrored_session("binary").await;
     let bytes = every_byte_value();
@@ -902,9 +880,6 @@ async fn mirrors_binary_content_byte_for_byte() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn follows_the_session_head_when_the_agent_commits() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose worktree is being mirrored, with work in it to commit
     let session = a_mirrored_session("commit").await;
     session.the_agent_edits(
@@ -928,9 +903,6 @@ async fn follows_the_session_head_when_the_agent_commits() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[serial]
 async fn restores_a_mirror_that_was_corrupted_by_hand() {
-    // TODO(#bazel-rust-2 git-stub-merge): session-sync mirrors over an SSH-style host:path
-    // remote (fetch +refs/tddy/...); the stub serves local paths only and refuses transports
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a mirror somebody has overwritten a tracked file in, so no patch cut against the
     // session's copy of it can apply there any more
     let session = a_mirrored_session("corrupted").await;

@@ -4,10 +4,12 @@
 //! The two ways in are the unary `StartSession` a client makes and the operator start a satellite
 //! makes (`HostSessionStarter`). Both reach the one generic start, so both run under the deadline.
 //!
-//! A clone that never finishes needs no fake: the project's URL is an SSH remote at an address
-//! nothing answers on (TEST-NET-1, RFC 5737), so `ssh` waits until the deadline cancels the clone.
-//! The undo needs a start that answers inside its grace: a worktree cut whose `post-checkout` hook
-//! outlasts the deadline and then returns, so the session it made is removed by the operator's undo.
+//! A clone that never finishes uses the host's
+//! [`ProjectCloner`](tddy_agent_launch::project_cloner::ProjectCloner) port, waiting until the
+//! deadline cancels it. The undo uses the host's
+//! [`WorktreeCut`](tddy_session_split::worktree_cut::WorktreeCut) port held while the deadline
+//! passes on an injected [`StartClock`](tddy_agent_launch::start_deadline::StartClock), then
+//! released inside its grace — no git hooks and no real-time waits.
 //!
 //! These live in this crate rather than in `tddy-agent-launch` because the host that builds the
 //! `LaunchSessions` a start runs on is `DaemonSessionHost`, and this crate owns it.
@@ -16,9 +18,15 @@
 
 #![cfg(unix)]
 
+use std::collections::BTreeMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
+
+use tddy_agent_launch::start_deadline::StartClock;
+use tokio::time::Instant;
 
 use tddy_daemon_extensions::{
     OperatorBranchChoice, OperatorSessionStart, OperatorStartOutcome, SessionStarter,
@@ -113,17 +121,33 @@ fn write_projects(sessions: &tempfile::TempDir, git_url: &str, main_repo_path: &
     .expect("write the projects");
 }
 
-/// A project whose clone never finishes: it is cloned from a remote nothing answers on. The
-/// remote is HTTPS so the key loader has nothing to settle — a locked-or-missing SSH key is
-/// refused readably before the clone could hang, and the deadline is what a hanging *clone*
-/// proves.
+struct NeverFinishingProjectCloner;
+
+impl tddy_agent_launch::project_cloner::ProjectCloner for NeverFinishingProjectCloner {
+    fn clone_repo(
+        &self,
+        _git_url: &str,
+        _dest: &Path,
+        _env: &BTreeMap<String, String>,
+        cancel: &tddy_task::CancellationToken,
+        _on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
+    ) -> Result<(), String> {
+        tokio::runtime::Handle::current().block_on(cancel.cancelled());
+        Err("clone cancelled".to_string())
+    }
+}
+
+/// A project whose clone never finishes until the deadline cancels it.
 fn a_daemon_whose_clone_never_finishes() -> ADaemon {
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let repo = sessions.path().join("repos").join(PROJECT);
     write_projects(&sessions, "https://192.0.2.1/nobody/nothing.git", &repo);
     let (config_dir, config) = a_config_with_a_one_second_start_deadline();
     ADaemon {
-        service: Arc::new(a_session_host(config, sessions.path().to_path_buf())),
+        service: Arc::new(
+            a_session_host(config, sessions.path().to_path_buf())
+                .with_project_cloner(Arc::new(NeverFinishingProjectCloner)),
+        ),
         repo,
         sessions,
         _config: config_dir,
@@ -131,42 +155,140 @@ fn a_daemon_whose_clone_never_finishes() -> ADaemon {
     }
 }
 
-/// Written by the worktree cut's `post-checkout` hook as the cut reaches it.
-fn cut_began_marker(repo: &Path) -> PathBuf {
-    repo.join(".git").join("cut-began")
+/// A start clock this suite moves itself: a deadline passes when the test advances it past, never
+/// after a real-time wait. It also says when a start has begun waiting on it for an instant still
+/// ahead — the grace a start is given once its deadline has expired.
+struct ManualStartClock {
+    now: tokio::sync::watch::Sender<Instant>,
+    sleeps: tokio::sync::watch::Sender<Vec<Instant>>,
 }
 
-/// A project whose worktree cut outlasts the deadline: its `post-checkout` hook leaves a file in
-/// the new worktree (as an agent would, which `git worktree remove` refuses), marks that the cut
-/// began, then sleeps past the one-second deadline and returns.
-fn a_daemon_whose_worktree_cut_outlasts_the_deadline() -> ADaemon {
+impl ManualStartClock {
+    fn new() -> Arc<ManualStartClock> {
+        Arc::new(ManualStartClock {
+            now: tokio::sync::watch::channel(Instant::now()).0,
+            sleeps: tokio::sync::watch::channel(Vec::new()).0,
+        })
+    }
+
+    fn advance(&self, by: Duration) {
+        self.now.send_modify(|now| *now += by);
+    }
+
+    /// Waits until a start sleeps on this clock until an instant after now — after the deadline
+    /// has expired, that is the start being given its grace.
+    async fn a_start_waits_past_now(&self) {
+        let now = StartClock::now(self);
+        let mut sleeps = self.sleeps.subscribe();
+        sleeps
+            .wait_for(|sleeps| sleeps.iter().any(|until| *until > now))
+            .await
+            .expect("the clock outlives the wait");
+    }
+}
+
+impl StartClock for ManualStartClock {
+    fn now(&self) -> Instant {
+        *self.now.borrow()
+    }
+
+    fn sleep_until(&self, until: Instant) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        self.sleeps.send_modify(|sleeps| sleeps.push(until));
+        let mut now = self.now.subscribe();
+        Box::pin(async move {
+            let _ = now.wait_for(|now| *now >= until).await;
+        })
+    }
+}
+
+struct HeldWorktreeCut {
+    began_tx: tokio::sync::watch::Sender<bool>,
+    release_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl HeldWorktreeCut {
+    fn new() -> Arc<Self> {
+        let (began_tx, _) = tokio::sync::watch::channel(false);
+        let (release_tx, _) = tokio::sync::watch::channel(false);
+        Arc::new(Self {
+            began_tx,
+            release_tx,
+        })
+    }
+
+    async fn began(&self) {
+        let mut rx = self.began_tx.subscribe();
+        let _ = rx.wait_for(|began| *began).await;
+    }
+
+    fn release(&self) {
+        self.release_tx.send_replace(true);
+    }
+}
+
+#[async_trait::async_trait]
+impl tddy_session_split::worktree_cut::WorktreeCut for HeldWorktreeCut {
+    async fn cut(
+        &self,
+        timeout: Duration,
+        op_label: &'static str,
+        repo_root: &Path,
+        session_dir: &Path,
+        base_ref: Option<String>,
+        os_user: &str,
+    ) -> Result<PathBuf, Status> {
+        let wt = tddy_session_split::service_util::create_session_worktree(
+            timeout,
+            op_label,
+            repo_root,
+            session_dir,
+            base_ref,
+            os_user,
+        )
+        .await?;
+        std::fs::write(wt.join("scratch-the-agent-left"), "").expect("write scratch file");
+        self.began_tx.send_replace(true);
+        let mut rx = self.release_tx.subscribe();
+        let _ = rx.wait_for(|released| *released).await;
+        Ok(wt)
+    }
+}
+
+struct ADaemonWithAHeldCut {
+    daemon: ADaemon,
+    held: Arc<HeldWorktreeCut>,
+    clock: Arc<ManualStartClock>,
+}
+
+impl Drop for ADaemonWithAHeldCut {
+    fn drop(&mut self) {
+        self.held.release();
+    }
+}
+
+/// A project whose worktree cut is held while the deadline passes on a manual clock, then released
+/// inside its grace.
+fn a_daemon_whose_worktree_cut_outlasts_the_deadline() -> ADaemonWithAHeldCut {
     let repository = tempfile::tempdir().expect("a repository directory");
     a_repository_whose_origin_is_itself(repository.path());
-    let cut_began = cut_began_marker(repository.path());
-    let hook = repository
-        .path()
-        .join(".git")
-        .join("hooks")
-        .join("post-checkout");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\ntouch scratch-the-agent-left\ntouch '{}'\nsleep 3\n",
-            cut_began.display()
-        ),
-    )
-    .expect("write the hook");
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-        .expect("make the hook executable");
+    let held = HeldWorktreeCut::new();
+    let clock = ManualStartClock::new();
     let sessions = tempfile::tempdir().expect("a sessions directory");
     write_projects(&sessions, "", repository.path());
     let (config_dir, config) = a_config_with_a_one_second_start_deadline();
-    ADaemon {
-        service: Arc::new(a_session_host(config, sessions.path().to_path_buf())),
-        repo: repository.path().to_path_buf(),
-        sessions,
-        _config: config_dir,
-        _repository: Some(repository),
+    let host = a_session_host(config, sessions.path().to_path_buf())
+        .with_worktree_cut(Arc::clone(&held) as _)
+        .with_start_clock(Arc::clone(&clock) as Arc<dyn StartClock>);
+    ADaemonWithAHeldCut {
+        daemon: ADaemon {
+            service: Arc::new(host),
+            repo: repository.path().to_path_buf(),
+            sessions,
+            _config: config_dir,
+            _repository: Some(repository),
+        },
+        held,
+        clock,
     }
 }
 
@@ -273,8 +395,6 @@ fn a_deadline_exceeded(result: Result<impl std::fmt::Debug, Status>) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_unary_start_whose_clone_never_finishes_fails_deadline_exceeded_naming_the_clone() {
-    // TODO(#bazel-rust-2 git-stub-merge): clone over https (the stub refuses transports; the never-finishing clone needs real git) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a project whose clone never finishes, under a one-second session start deadline
     let daemon = a_daemon_whose_clone_never_finishes();
 
@@ -297,8 +417,6 @@ async fn a_unary_start_whose_clone_never_finishes_fails_deadline_exceeded_naming
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operator_start_whose_clone_never_finishes_fails_deadline_exceeded_naming_the_clone() {
-    // TODO(#bazel-rust-2 git-stub-merge): clone over https (the stub refuses transports; the never-finishing clone needs real git) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a project whose clone never finishes, started by an operator
     let daemon = a_daemon_whose_clone_never_finishes();
     let starter = HostSessionStarter::new(Arc::clone(&daemon.service));
@@ -322,28 +440,33 @@ async fn an_operator_start_whose_clone_never_finishes_fails_deadline_exceeded_na
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operator_start_that_answers_inside_its_grace_is_undone_by_its_operator_key() {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
-    // Given — a project whose worktree cut outlasts the deadline and then answers with a session
-    let daemon = a_daemon_whose_worktree_cut_outlasts_the_deadline();
-    let starter = HostSessionStarter::new(Arc::clone(&daemon.service));
+    // Given — a project whose worktree cut is held, an operator workspace start on it that has
+    // reached the cut, and its one-second deadline then passed on the manual clock
+    let held = a_daemon_whose_worktree_cut_outlasts_the_deadline();
+    let starter = HostSessionStarter::new(Arc::clone(&held.daemon.service));
+    let start = tokio::spawn(async move {
+        starter
+            .start_for_operator(an_operator_workspace_start())
+            .await
+    });
+    tokio::time::timeout(A_START_THAT_HANGS, held.held.began())
+        .await
+        .expect("the start reached its worktree cut");
+    held.clock.advance(Duration::from_secs(2));
+    held.clock.a_start_waits_past_now().await;
 
-    // When — an operator's workspace session is started on it
-    let answered: Result<OperatorStartOutcome, Status> = tokio::time::timeout(
-        A_START_THAT_HANGS,
-        starter.start_for_operator(an_operator_workspace_start()),
-    )
-    .await
-    .expect("the operator start ended with no deadline of its own");
+    // When — the cut answers with the session, inside the start's grace
+    held.held.release();
+    let answered: Result<OperatorStartOutcome, Status> =
+        tokio::time::timeout(A_START_THAT_HANGS, start)
+            .await
+            .expect("the operator start ended with no deadline of its own")
+            .expect("the start task did not panic");
 
-    // Then — DEADLINE_EXCEEDED naming the worktree, and the session and the branch it cut are gone.
-    // The cut began (the marker), so the branch and the worktree existed before they were removed.
+    // Then — DEADLINE_EXCEEDED naming the worktree, and the session and the branch it cut are gone
+    let daemon = &held.daemon;
     let message = a_deadline_exceeded(answered);
     assert!(message.contains("worktree"), "{message}");
-    assert!(
-        cut_began_marker(&daemon.repo).exists(),
-        "the start reached its worktree cut"
-    );
     assert!(
         entries_under(&daemon.sessions.path().join("sessions")).is_empty(),
         "no session directory left behind"

@@ -5,6 +5,8 @@
 //! calls its askpass helper, whether `AddKeysToAgent` fires — are exactly what a hand-written fake
 //! would encode as an assumption. Only the human is replaced, by [`operator::ScriptedOperator`].
 
+#![allow(dead_code)]
+
 pub mod operator;
 pub mod rig;
 pub mod ssh_agent;

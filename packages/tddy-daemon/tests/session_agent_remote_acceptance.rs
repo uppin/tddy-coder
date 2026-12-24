@@ -16,7 +16,7 @@
 
 mod daemon_rpc_participant;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -225,6 +225,65 @@ impl Fleet {
     }
 }
 
+/// Clones a facilitator-addressed project (`<facilitator>:<project_id>`) from the local test repo
+/// using `tddy-git-stub`, asserting the AC37 `GIT_SSH_COMMAND` wiring and pointing `origin` back
+/// at the local repo via `url.<path>.insteadOf` so `CloneMirror`'s WIP-ref fetch stays on the stub.
+struct FacilitatorLocalCloner {
+    source_repo: PathBuf,
+}
+
+impl tddy_session_lifecycle::connection_service::project_cloner::ProjectCloner
+    for FacilitatorLocalCloner
+{
+    fn clone_repo(
+        &self,
+        git_url: &str,
+        dest: &Path,
+        env: &BTreeMap<String, String>,
+        _cancel: &tddy_task::CancellationToken,
+        _on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
+    ) -> Result<(), String> {
+        let ssh_cmd = env
+            .get("GIT_SSH_COMMAND")
+            .ok_or_else(|| "facilitator clone must set GIT_SSH_COMMAND".to_string())?;
+        if !ssh_cmd.contains("tddy-remote-git-repo")
+            || !ssh_cmd.contains("--daemon-url")
+            || !ssh_cmd.contains("--session-token")
+        {
+            return Err(format!("unexpected facilitator GIT_SSH_COMMAND: {ssh_cmd}"));
+        }
+        if !git_url.ends_with(&format!(":{PROJECT_ID}")) {
+            return Err(format!("unexpected facilitator git_url: {git_url}"));
+        }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let run = |cwd: Option<&Path>, args: &[&str]| -> Result<(), String> {
+            let mut cmd = tddy_workspace_bins::git_stub::command();
+            if let Some(dir) = cwd {
+                cmd.current_dir(dir);
+            }
+            let out = cmd.args(args).output().map_err(|e| e.to_string())?;
+            if !out.status.success() {
+                return Err(format!(
+                    "git {args:?} failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                ));
+            }
+            Ok(())
+        };
+        let src = self.source_repo.to_string_lossy();
+        let dst = dest.to_string_lossy();
+        run(None, &["clone", src.as_ref(), dst.as_ref()])?;
+        run(Some(dest), &["config", "remote.origin.url", git_url])?;
+        run(
+            Some(dest),
+            &["config", &format!("url.{src}.insteadOf"), git_url],
+        )?;
+        Ok(())
+    }
+}
+
 /// Stand up daemon A with a managed session, and one peer daemon per `(instance_id, agents)` pair.
 /// Each peer's agents directory holds the named defs, pointed at `model_base_url`.
 async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> Fleet {
@@ -280,7 +339,10 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
             tddy_agent_launch::host_coding_agents::no_coding_agents(),
-        );
+        )
+        .with_project_cloner(Arc::new(FacilitatorLocalCloner {
+            source_repo: project.path().to_path_buf(),
+        }));
         let service = daemon_rpc_participant::with_the_livekit_room_ports(
             service,
             Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new()),
@@ -1914,8 +1976,6 @@ async fn removes_every_clone_when_the_session_is_deleted() {
 #[tokio::test]
 #[serial]
 async fn provisions_the_project_on_a_daemon_that_has_never_seen_it() {
-    // TODO(#bazel-rust-2 git-stub-merge): ssh-transport clone (host:path): the stub refuses ssh by scope; the last stub node decides transport or reshape
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — daemon B's registry deliberately does not list the project
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;

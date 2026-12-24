@@ -97,9 +97,9 @@ fn start_dir() -> &'static Path {
 }
 
 /// The git program to run now: [`GIT_BIN_ENV`] read on every call, so a test that changes it for its
-/// own duration (`tddy-testing-commons::git_stub::host_git_until`) does not leak the change into the
-/// next test of the same process. A relative value resolves against the directory the process
-/// started in, captured once at first use.
+/// own duration (`tddy-testing-commons::git_stub::real_git_interop` or `path_git_for_this_test`)
+/// does not leak the change into the next test of the same process. A relative value resolves
+/// against the directory the process started in, captured once at first use.
 pub fn git_program() -> Result<PathBuf, GitProgramError> {
     resolve_git_program(std::env::var_os(GIT_BIN_ENV), start_dir())
 }

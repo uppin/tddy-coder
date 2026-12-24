@@ -178,9 +178,10 @@ impl LaunchSessions {
         // The instant the deadline expires, for a key prompt to end before it (`StartKeyAsker`).
         let bounds = crate::start_key_unlock::StartBounds {
             cancel,
-            expires_at: tokio::time::Instant::now() + deadline,
+            expires_at: self.start_clock.now() + deadline,
         };
         StartDeadline::new(deadline)
+            .on_clock(std::sync::Arc::clone(&self.start_clock))
             .run(
                 progress,
                 cancel,

@@ -811,6 +811,37 @@ fn host_built_by(
     host_built_with(instance_id, peers, config, |host, _sessions| host)
 }
 
+/// [`a_host`] with a custom [`WorktreeCut`](tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut) port.
+pub fn a_host_with_worktree_cut(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    worktree_cut: Arc<dyn tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut>,
+) -> Host {
+    host_built_with(instance_id, peers, test_config(), move |host, _sessions| {
+        host.with_worktree_cut(worktree_cut)
+    })
+}
+
+/// [`a_host_as_current_user_with_gh_at`] with a custom
+/// [`SessionGitOpRunner`](tddy_worktree_service::session_git_ops::SessionGitOpRunner).
+pub fn a_host_as_current_user_with_gh_and_git_op_runner_at(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    gh: &Path,
+    runner: Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>,
+) -> Host {
+    let gh = gh.to_path_buf();
+    host_built_with(
+        instance_id,
+        peers,
+        config_mapping_test_user_to(&current_os_user()),
+        move |host, _sessions| {
+            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
+                .with_session_git_op_runner(runner)
+        },
+    )
+}
+
 /// [`a_host_as_current_user`], whose `gh` is the executable at `gh` — a stub the suite writes — so a
 /// Local gh project's token is the one that stub answers (`#orchestrators` 7/11).
 pub fn a_host_as_current_user_with_gh_at(

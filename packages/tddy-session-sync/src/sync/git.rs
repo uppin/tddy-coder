@@ -53,6 +53,25 @@ impl GitTransport {
     }
 }
 
+/// Resolves the `origin` URL a mirror configures on first attach.
+///
+/// Production uses [`DaemonRemoteUrl`], which formats `{daemon_instance_id}:{project_id}` for
+/// `tddy-remote-git-repo`. A test may substitute a local repository path so the sync loop runs end
+/// to end on `tddy-git-stub`.
+pub trait RemoteUrlResolver: Send + Sync {
+    fn remote_url(&self, address: &SessionAddress) -> String;
+}
+
+/// Production [`RemoteUrlResolver`]: `{daemon_instance_id}:{project_id}`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DaemonRemoteUrl;
+
+impl RemoteUrlResolver for DaemonRemoteUrl {
+    fn remote_url(&self, address: &SessionAddress) -> String {
+        remote_url(&address.daemon_instance_id, &address.project_id)
+    }
+}
+
 /// The remote a project is reached at over the existing git transport: `{daemon}:{project}`.
 ///
 /// The right-hand side is a project **name or id** in the daemon's registry, never a filesystem
@@ -79,6 +98,15 @@ pub fn first_attach_commands(
     address: &SessionAddress,
     transport: &GitTransport,
 ) -> Vec<GitInvocation> {
+    first_attach_commands_with_remote(address, transport, &DaemonRemoteUrl)
+}
+
+/// [`first_attach_commands`] with an explicit [`RemoteUrlResolver`].
+pub fn first_attach_commands_with_remote(
+    address: &SessionAddress,
+    transport: &GitTransport,
+    remote: &dyn RemoteUrlResolver,
+) -> Vec<GitInvocation> {
     let mut commands = vec![
         GitInvocation {
             args: vec!["init".to_string(), "--quiet".to_string()],
@@ -89,7 +117,7 @@ pub fn first_attach_commands(
                 "remote".to_string(),
                 "add".to_string(),
                 ORIGIN.to_string(),
-                remote_url(&address.daemon_instance_id, &address.project_id),
+                remote.remote_url(address),
             ],
             env: Vec::new(),
         },

@@ -532,9 +532,11 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
             tracking_remote.as_deref(),
             &branch,
             &branch,
-            force,
-            upstream,
-            &lease,
+            PushFlags {
+                force,
+                set_upstream: upstream,
+                lease: &lease,
+            },
         )?;
         return Ok(());
     }
@@ -555,9 +557,11 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
                     tracking_remote.as_deref(),
                     &src,
                     &dst,
-                    forced,
-                    upstream,
-                    &lease,
+                    PushFlags {
+                        force: forced,
+                        set_upstream: upstream,
+                        lease: &lease,
+                    },
                 )?;
             }
         }
@@ -680,23 +684,27 @@ fn check_lease(
     Ok(())
 }
 
+struct PushFlags<'a> {
+    force: bool,
+    set_upstream: bool,
+    lease: &'a Option<Option<String>>,
+}
+
 fn push_one(
     local: &Repo,
     remote_repo: &Repo,
     tracking_remote: Option<&str>,
     src: &str,
     dst_branch: &str,
-    force: bool,
-    set_upstream: bool,
-    lease: &Option<Option<String>>,
+    flags: PushFlags<'_>,
 ) -> R<()> {
     let src_oid = revparse::resolve_commit(local, src)?
         .ok_or_else(|| Fail::fatal(format!("src refspec {src} does not match any")))?;
     let _ = copy_objects(local, remote_repo)?;
     let dst_full = format!("refs/heads/{dst_branch}");
     let existing = refs::resolve(remote_repo, &dst_full)?;
-    let force = force || lease.is_some();
-    if let Some(lease) = lease {
+    let force = flags.force || flags.lease.is_some();
+    if let Some(lease) = flags.lease {
         check_lease(local, remote_repo, tracking_remote, &dst_full, lease)?;
     }
     if let Some(old) = existing {
@@ -726,7 +734,7 @@ fn push_one(
             &src_oid,
         );
     }
-    if set_upstream {
+    if flags.set_upstream {
         if let Some(remote) = tracking_remote {
             let branch = if src == "HEAD" {
                 match head::read(local)? {

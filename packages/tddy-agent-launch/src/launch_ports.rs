@@ -195,6 +195,17 @@ pub struct LaunchSessions {
     /// ([`crate::tab_target_shell`], `#session-liveness` 6/8); `None` on every host but one a test
     /// gave a double.
     pub tab_target_shell: Option<Arc<dyn crate::tab_target_shell::TabTargetShell>>,
+    /// What clones a project during `STEP_CLONE` in place of [`crate::clone_backend::CloneBackend`];
+    /// `None` in production.
+    pub project_cloner: Option<Arc<dyn crate::project_cloner::ProjectCloner>>,
+    /// What cuts a local session worktree in place of `create_session_worktree`; `None` in production.
+    pub worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// What runs project-home session git ops in place of `run_git_op`; `None` in production.
+    pub session_git_op_runner:
+        Option<Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>>,
+    /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
+    /// production.
+    pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
     /// What ends a session's tabs beside its main, and the conversations open on it, when the
     /// session is deleted (docs/ft/daemon/session-liveness.md § Closing a session).
     pub session_tabs: Arc<dyn SessionTabEnding>,

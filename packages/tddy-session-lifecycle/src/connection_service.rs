@@ -169,13 +169,13 @@ pub use tddy_session_split::{
     as_user_project_git, attached_initial_prompt, service_util, split_ports, split_start,
     svc_provision_workspace_tool_sandbox, svc_resolve_tddy_tools_path, svc_resume_split_wiring,
     svc_spawn_split_agent, svc_split_context_from_codebase_host,
-    svc_start_sandboxed_codebase_session,
+    svc_start_sandboxed_codebase_session, worktree_cut,
 };
 
 pub use tddy_agent_launch::{
     claude_cli_spawn, conversation_spawn, conversation_spawn_handler, conversation_worktree_op,
     family_proto_bridge, hooks_and_urls, host_session_socket, jail_relaunch, launch_ports,
-    managed_launch, session_acting_identity, session_coordinate_handlers,
+    managed_launch, project_cloner, session_acting_identity, session_coordinate_handlers,
     svc_ensure_project_available_for_start, svc_index_workspace_worktree, svc_pr_status_for_caller,
     svc_relaunch_sandboxed_runner, svc_resume_claude_cli_session, svc_start_claude_cli_session,
     svc_start_sandboxed_claude_cli_session, svc_start_session_core, work_queue_parent,

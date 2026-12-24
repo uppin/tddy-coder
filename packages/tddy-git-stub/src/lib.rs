@@ -266,10 +266,17 @@ pub fn run(args: &[String], ctx: &Context) -> i32 {
         (ctx.stdout)(format!("git version {STUB_GIT_VERSION} (tddy-git-stub)\n").as_bytes());
         return 0;
     }
-    let (globals, rest) = match parse_globals(args) {
+    let (mut globals, rest) = match parse_globals(args) {
         Ok(parsed) => parsed,
         Err(why) => return refuse(ctx, args, &why),
     };
+    match config::env_config_entries(&ctx.env) {
+        Ok(mut env_cfg) => {
+            env_cfg.extend(globals.config);
+            globals.config = env_cfg;
+        }
+        Err(why) => return refuse(ctx, args, &why),
+    }
     let Some((word, sub_args)) = rest.split_first() else {
         return refuse(ctx, args, "no subcommand");
     };
@@ -322,7 +329,10 @@ fn refuse(ctx: &Context, args: &[String], why: &str) -> i32 {
 /// Why the environment is outside the contract, if it is.
 fn unsupported_env(ctx: &Context) -> Option<String> {
     for (name, _) in &ctx.env {
-        if !name.starts_with("GIT_") || HONOURED_ENV.contains(&name.as_str()) {
+        if !name.starts_with("GIT_")
+            || HONOURED_ENV.contains(&name.as_str())
+            || config::is_config_env_var(name)
+        {
             continue;
         }
         return Some(format!("environment variable {name} is not supported"));

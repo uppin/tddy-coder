@@ -11,7 +11,6 @@
 //! PRDs: docs/dev/1-WIP/2026-12-09-key-unlock-agent-git-key-prd.md (the agent's git),
 //! docs/ft/daemon/clone-ssh-passphrase.md (the start clone).
 
-#[allow(dead_code)]
 mod support;
 
 use std::sync::Arc;

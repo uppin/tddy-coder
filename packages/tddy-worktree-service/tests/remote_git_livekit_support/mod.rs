@@ -12,7 +12,7 @@ use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_projects::project_storage::{write_projects, ProjectData};
 use tddy_service::RemoteGitServiceServer;
 use tddy_worktree_service::remote_git_service::{
-    ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
+    PackSpawner, ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
 };
 
 pub const GITHUB_USER: &str = "testuser";
@@ -189,6 +189,22 @@ pub fn a_refresh_token_for(tokens: &SessionTokens, login: &str) -> String {
 /// `suffix` names this test's own room and daemon instance, so one test's participants cannot be
 /// mistaken for another's.
 pub async fn a_served_project(suffix: &str) -> AServedProject {
+    a_served_project_inner(suffix, None).await
+}
+
+/// [`a_served_project`], with `spawner` answering admitted pack verbs instead of spawning host
+/// `git-upload-pack` / `git-receive-pack`.
+pub async fn a_served_project_with_pack_spawner(
+    suffix: &str,
+    spawner: Arc<dyn PackSpawner>,
+) -> AServedProject {
+    a_served_project_inner(suffix, Some(spawner)).await
+}
+
+async fn a_served_project_inner(
+    suffix: &str,
+    pack_spawner: Option<Arc<dyn PackSpawner>>,
+) -> AServedProject {
     let testkit = LiveKitTestkit::start()
         .await
         .expect("LiveKit testkit must start");
@@ -281,11 +297,12 @@ pub async fn a_served_project(suffix: &str) -> AServedProject {
     let projects_dir_resolver: ProjectsDirResolver =
         Arc::new(move |os_user| (os_user == serving_os_user()).then(|| resolver_dir.clone()));
 
-    let service = RemoteGitServiceServer::new(RemoteGitServiceImpl::new(
-        user_resolver,
-        projects_dir_resolver,
-        Arc::new(config),
-    ));
+    let mut remote_git =
+        RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config));
+    if let Some(spawner) = pack_spawner {
+        remote_git = remote_git.with_pack_spawner(spawner);
+    }
+    let service = RemoteGitServiceServer::new(remote_git);
     let daemon_token = testkit
         .generate_token(&room, &format!("daemon-{daemon_instance_id}"))
         .expect("daemon token");

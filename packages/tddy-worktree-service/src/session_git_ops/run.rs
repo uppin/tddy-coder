@@ -9,13 +9,29 @@ use super::{GitOp, GitOpError, GitOpOutcome, PushIdentity, ResetMode};
 
 /// The environment variable a push's credential helper reads the account token from. The token
 /// itself is only ever in this variable — never in an argument or a log line.
-const PUSH_TOKEN_ENV: &str = "TDDY_PUSH_ACCOUNT_TOKEN";
+pub(super) const PUSH_TOKEN_ENV: &str = "TDDY_PUSH_ACCOUNT_TOKEN";
 
 /// A credential helper that answers with the token in [`PUSH_TOKEN_ENV`]. Handed to git per
 /// command (`-c credential.helper=…` and the `GIT_CONFIG_*` environment), so it also answers a
 /// `git credential fill` run by a push hook.
-const CREDENTIAL_HELPER: &str =
+pub(super) const CREDENTIAL_HELPER: &str =
     "!f() { echo username=x-access-token; echo \"password=$TDDY_PUSH_ACCOUNT_TOKEN\"; }; f";
+
+/// The extra `-c` arguments and environment variables handed to `git push` when `token` is set.
+pub(super) fn push_credential_wiring(token: &str) -> ([String; 2], [(&'static str, String); 4]) {
+    (
+        [
+            "-c".to_string(),
+            format!("credential.helper={CREDENTIAL_HELPER}"),
+        ],
+        [
+            (PUSH_TOKEN_ENV, token.to_string()),
+            ("GIT_CONFIG_COUNT", "1".to_string()),
+            ("GIT_CONFIG_KEY_0", "credential.helper".to_string()),
+            ("GIT_CONFIG_VALUE_0", CREDENTIAL_HELPER.to_string()),
+        ],
+    )
+}
 
 /// Run `op` in `worktree` with `identity` applied to every git command it starts.
 pub(super) fn run(
@@ -80,12 +96,11 @@ impl Git<'_> {
             .map_err(|e| GitOpError::Git(format!("git {}: {e}", args.join(" "))))?;
         if credential {
             if let Some(token) = self.account_token {
-                command
-                    .args(["-c", &format!("credential.helper={CREDENTIAL_HELPER}")])
-                    .env(PUSH_TOKEN_ENV, token)
-                    .env("GIT_CONFIG_COUNT", "1")
-                    .env("GIT_CONFIG_KEY_0", "credential.helper")
-                    .env("GIT_CONFIG_VALUE_0", CREDENTIAL_HELPER);
+                let (cfg_args, cfg_env) = push_credential_wiring(token);
+                command.args(&cfg_args);
+                for (key, value) in &cfg_env {
+                    command.env(key, value);
+                }
             }
         }
         let output = command

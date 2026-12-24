@@ -19,7 +19,7 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_core::session_metadata::is_orchestrator_role;
-use tddy_worktree_service::session_git_ops::{run_git_op, GitOp, GitOpOutcome, ResetMode};
+use tddy_worktree_service::session_git_ops::{GitOp, GitOpOutcome, ResetMode};
 use tddy_worktree_service::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;
@@ -189,11 +189,9 @@ pub async fn execute_project_home_git_tool(
         }
     };
     let session_id = target.session_id.clone();
-    let run = tokio::task::spawn_blocking(move || run_git_op(&target, op, &identity)).await;
-    match run {
-        Ok(Ok(outcome)) => outcome_of(&session_id, outcome),
-        Ok(Err(e)) => ToolOutcome::err(format!("{tool_name}: {e}")),
-        Err(e) => ToolOutcome::err(format!("{tool_name}: git task failed: {e}")),
+    match port.run_git_op(target, op, identity).await {
+        Ok(outcome) => outcome_of(&session_id, outcome),
+        Err(e) => ToolOutcome::err(format!("{tool_name}: {e}")),
     }
 }
 

@@ -2,8 +2,9 @@
 //! polls the start with `GetSessionStart` and can stop it with `CancelSessionStart`
 //! (`#start-parity` 4/9).
 //!
-//! The project's repository carries a `post-checkout` hook that blocks until the test releases it,
-//! so the start is held inside its worktree step for as long as a test needs.
+//! Both hosts install a [`WorktreeCut`](tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut) port that
+//! holds the cut until the test releases it, so the start stays inside its worktree step for as
+//! long as a test needs.
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 //! Changeset: docs/dev/1-WIP/2026-10-25-start-parity-async-start.md
@@ -12,15 +13,70 @@ mod support;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use support::{
-    a_host, a_workspace_in, git_stdout, Host, InProcessPeers, HOST_A, HOST_B, THIS_PROJECT,
+    a_host_with_worktree_cut, a_workspace_in, git_stdout, Host, InProcessPeers, HOST_A, HOST_B,
+    THIS_PROJECT,
 };
-use tddy_rpc::Request;
+use tddy_rpc::{Request, Status};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+
+/// Cuts the real worktree on `tddy-git-stub`, then holds until released when `armed` is set.
+struct HeldWorktreeCut {
+    armed: AtomicBool,
+    release_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl HeldWorktreeCut {
+    fn new() -> Self {
+        let (release_tx, _) = tokio::sync::watch::channel(false);
+        Self {
+            armed: AtomicBool::new(false),
+            release_tx,
+        }
+    }
+
+    fn arm(&self) {
+        self.armed.store(true, Ordering::SeqCst);
+    }
+
+    fn release(&self) {
+        self.release_tx.send_replace(true);
+    }
+}
+
+#[async_trait::async_trait]
+impl WorktreeCut for HeldWorktreeCut {
+    async fn cut(
+        &self,
+        timeout: Duration,
+        op_label: &'static str,
+        repo_root: &Path,
+        session_dir: &Path,
+        base_ref: Option<String>,
+        os_user: &str,
+    ) -> Result<PathBuf, Status> {
+        let wt = tddy_session_lifecycle::connection_service::service_util::create_session_worktree(
+            timeout,
+            op_label,
+            repo_root,
+            session_dir,
+            base_ref,
+            os_user,
+        )
+        .await?;
+        if self.armed.load(Ordering::SeqCst) {
+            let mut rx = self.release_tx.subscribe();
+            let _ = rx.wait_for(|released| *released).await;
+        }
+        Ok(wt)
+    }
+}
 
 struct World {
     a: Host,
@@ -28,8 +84,7 @@ struct World {
     home: String,
     repo: PathBuf,
     b_repo: PathBuf,
-    release: PathBuf,
-    _release_dir: tempfile::TempDir,
+    cut_gate: Arc<HeldWorktreeCut>,
 }
 
 fn project_repo_of(host: &Host) -> PathBuf {
@@ -42,45 +97,23 @@ fn project_repo_of(host: &Host) -> PathBuf {
     PathBuf::from(project.main_repo_path)
 }
 
-/// Every checkout in `repo` waits until `release` exists — or until the directory holding it is
-/// gone. The world deletes that directory when it is dropped, so a checkout still in flight then (a
-/// test that released and returned before the hook's next look, or one that panicked while held)
-/// is let go instead of holding the git child, and the test process, forever.
-fn hold_checkouts_until(repo: &Path, release: &Path) {
-    let hook = repo.join(".git/hooks/post-checkout");
-    let release_dir = release.parent().expect("the release file has a directory");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\nwhile [ -d '{}' ] && [ ! -f '{}' ]; do sleep 0.1; done\n",
-            release_dir.display(),
-            release.display()
-        ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
-}
-
 async fn a_world_whose_checkouts_are_held() -> World {
     let peers = Arc::new(InProcessPeers::default());
-    let a = a_host(HOST_A, &peers);
-    let b = a_host(HOST_B, &peers);
+    let cut_gate = Arc::new(HeldWorktreeCut::new());
+    let a = a_host_with_worktree_cut(HOST_A, &peers, Arc::clone(&cut_gate) as _);
+    let b = a_host_with_worktree_cut(HOST_B, &peers, Arc::clone(&cut_gate) as _);
     let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&home);
     let repo = project_repo_of(&a);
     let b_repo = project_repo_of(&b);
-    let release_dir = tempfile::tempdir().unwrap();
-    let release = release_dir.path().join("release");
-    hold_checkouts_until(&repo, &release);
-    hold_checkouts_until(&b_repo, &release);
+    cut_gate.arm();
     World {
         a,
         b,
         home,
         repo,
         b_repo,
-        release,
-        _release_dir: release_dir,
+        cut_gate,
     }
 }
 
@@ -102,7 +135,7 @@ impl World {
     }
 
     fn release_checkouts(&self) {
-        std::fs::write(&self.release, "").unwrap();
+        self.cut_gate.release();
     }
 
     /// Start a workspace on `branch`, on `host` (`""` for the home session's own host).
@@ -169,7 +202,7 @@ impl World {
 /// A test that ends on any path — a failed assertion included — lets every held checkout go.
 impl Drop for World {
     fn drop(&mut self) {
-        let _ = std::fs::write(&self.release, "");
+        self.cut_gate.release();
     }
 }
 
@@ -191,8 +224,6 @@ fn result_of(response: &ExecuteToolResponse) -> serde_json::Value {
 
 #[tokio::test]
 async fn start_session_returns_a_handle_while_the_worktree_is_still_being_cut() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given checkouts that are held
     let world = a_world_whose_checkouts_are_held().await;
 
@@ -210,8 +241,6 @@ async fn start_session_returns_a_handle_while_the_worktree_is_still_being_cut() 
 
 #[tokio::test]
 async fn once_released_the_start_reads_succeeded_with_its_session_branch_and_worktree() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in its worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let start_id = world.start_a_workspace_on("async/released", "").await;
@@ -239,8 +268,6 @@ async fn once_released_the_start_reads_succeeded_with_its_session_branch_and_wor
 
 #[tokio::test]
 async fn cancelling_a_held_start_leaves_no_session_and_no_branch() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in its worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let sessions_before = world.session_ids();
@@ -321,8 +348,6 @@ async fn an_unknown_start_is_refused_naming_it() {
 
 #[tokio::test]
 async fn a_start_on_another_host_is_followed_from_the_orchestrator_until_it_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given checkouts held on host-b too
     let world = a_world_whose_checkouts_are_held().await;
 
@@ -349,8 +374,6 @@ async fn a_start_on_another_host_is_followed_from_the_orchestrator_until_it_succ
 
 #[tokio::test]
 async fn cancelling_a_start_on_another_host_stops_it_there() {
-    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in host-b's worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let sessions_on_b_before = session_ids_on(&world.b);

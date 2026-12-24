@@ -10,7 +10,6 @@
 //!
 //! PRD: docs/dev/1-WIP/2026-12-09-key-unlock-agent-git-key-prd.md
 
-#[allow(dead_code)]
 mod support;
 
 use std::sync::Arc;

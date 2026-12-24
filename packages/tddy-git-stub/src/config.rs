@@ -285,6 +285,41 @@ pub fn parse_bool(value: Option<&str>) -> Option<bool> {
     }
 }
 
+/// Whether `name` is one of git's `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_<n>` /
+/// `GIT_CONFIG_VALUE_<n>` variables.
+pub fn is_config_env_var(name: &str) -> bool {
+    if name == "GIT_CONFIG_COUNT" {
+        return true;
+    }
+    name.strip_prefix("GIT_CONFIG_KEY_")
+        .or_else(|| name.strip_prefix("GIT_CONFIG_VALUE_"))
+        .is_some_and(|idx| !idx.is_empty() && idx.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Config entries carried in `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_<i>` / `GIT_CONFIG_VALUE_<i>`.
+pub fn env_config_entries(env: &[(String, String)]) -> Result<Vec<(String, String)>, String> {
+    let get = |name: &str| {
+        env.iter()
+            .rfind(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+    };
+    let Some(raw_count) = get("GIT_CONFIG_COUNT") else {
+        return Ok(Vec::new());
+    };
+    let count: usize = raw_count
+        .parse()
+        .map_err(|_| format!("invalid GIT_CONFIG_COUNT={raw_count:?}"))?;
+    let mut entries = Vec::with_capacity(count);
+    for i in 0..count {
+        let key_var = format!("GIT_CONFIG_KEY_{i}");
+        let val_var = format!("GIT_CONFIG_VALUE_{i}");
+        let key = get(&key_var).ok_or_else(|| format!("missing {key_var}"))?;
+        let val = get(&val_var).unwrap_or("");
+        entries.push((key.to_string(), val.to_string()));
+    }
+    Ok(entries)
+}
+
 /// The config an invocation sees: `-c` overrides over one repository's file.
 pub struct Config {
     overrides: Vec<(Key, String)>,
@@ -407,5 +442,47 @@ mod tests {
         // Then
         assert_eq!(file.lines[1].raw, "\tb = \"x # y\"");
         assert_eq!(file.get_all(&key("a.b")), vec![Some("x # y".into())]);
+    }
+
+    #[test]
+    fn recognises_git_config_count_key_and_value_env_variables() {
+        // Then
+        assert!(is_config_env_var("GIT_CONFIG_COUNT"));
+        assert!(is_config_env_var("GIT_CONFIG_KEY_0"));
+        assert!(is_config_env_var("GIT_CONFIG_VALUE_12"));
+        assert!(!is_config_env_var("GIT_CONFIG_KEY_"));
+        assert!(!is_config_env_var("GIT_CONFIG_KEY_abc"));
+        assert!(!is_config_env_var("GIT_CONFIG_GLOBAL"));
+    }
+
+    #[test]
+    fn parses_numbered_git_config_env_entries_in_index_order() {
+        // Given
+        let env = vec![
+            ("GIT_CONFIG_COUNT".into(), "2".into()),
+            ("GIT_CONFIG_KEY_0".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_0".into(), "".into()),
+            ("GIT_CONFIG_KEY_1".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_1".into(), "/bin/helper".into()),
+        ];
+        // When
+        let entries = env_config_entries(&env).unwrap();
+        // Then
+        assert_eq!(
+            entries,
+            vec![
+                ("credential.helper".into(), "".into()),
+                ("credential.helper".into(), "/bin/helper".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_count_or_missing_key_in_git_config_env() {
+        let bad_count = vec![("GIT_CONFIG_COUNT".into(), "nope".into())];
+        assert!(env_config_entries(&bad_count).is_err());
+
+        let missing_key = vec![("GIT_CONFIG_COUNT".into(), "1".into())];
+        assert!(env_config_entries(&missing_key).is_err());
     }
 }

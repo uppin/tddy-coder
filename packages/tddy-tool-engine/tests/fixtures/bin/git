@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fixture `git` for SSH exec acceptance tests: the stub, never the host's `git`.
 #
-# TDDY_GIT_BIN names the program to run and refuses when unset. One caller points
-# TDDY_GIT_BIN at this shim itself (`host_git_until`, which lends a test the host
-# git found on PATH): running ourselves would exec-loop forever, so in exactly
-# that case run the next `git` on PATH instead — the host git the marker wants.
+# TDDY_GIT_BIN names the program to run and refuses when unset. A test in the
+# real-git interop set points TDDY_GIT_BIN at the host git on PATH; if that ever
+# resolves to this shim itself, running ourselves would exec-loop forever, so in
+# exactly that case run the next `git` on PATH instead.
 set -euo pipefail
 if [[ -z "${TDDY_GIT_BIN:-}" ]]; then
   echo "tddy fixture git: TDDY_GIT_BIN is unset (no fall back to host git)" >&2
@@ -13,8 +13,8 @@ fi
 # Pack-serving verbs (upload-pack, receive-pack, pack-objects, index-pack) are not served
 # here and never fall back to host git: the stub does not speak the pack protocol, and a silent
 # fall back would hide a test's dependence on host git. TDDY_GIT_BIN names the program below, so
-# a pack verb fails loudly as the stub's own `unsupported` — the test that needs it carries an
-# explicit `host_git_until("git-stub-merge")` marker instead, which #1325 resolves.
+# a pack verb fails loudly as the stub's own `unsupported`; real pack wire tests live in the
+# explicit `REAL_GIT_INTEROP_TESTS` set.
 _self="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)/$(basename "$0")"
 if [[ -e "${TDDY_GIT_BIN:-}" && "$TDDY_GIT_BIN" -ef "$_self" ]]; then
   _path=""

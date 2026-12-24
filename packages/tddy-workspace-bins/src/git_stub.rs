@@ -4,9 +4,9 @@
 //! workspace bin dir of the running test's profile. A missing stub panics naming
 //! `cargo build -p tddy-git-stub`; there is no fall back to `git` on `PATH`.
 //!
-//! [`host_git_until`] is the transitional marker for a test whose git use the stub does not cover
-//! yet: it points `TDDY_GIT_BIN` at the host `git` for that test and names the stub node that moves
-//! it. The last stub node deletes it.
+//! [`real_git_interop`] lends the host `git` only to the small named real-git interop set
+//! ([`REAL_GIT_INTEROP_TESTS`]), guarded call site for call site by `tddy-testing-commons`. Every
+//! other test runs the stub.
 //!
 //! This lives in `tddy-workspace-bins`, which has no dependencies, rather than in
 //! `tddy-testing-commons` (which re-exports it): `tddy-testing-commons` depends on `tddy-core`,
@@ -120,13 +120,6 @@ pub fn real_git_interop(test: &'static str) -> HostGitGuard {
     lend_the_host_git(test)
 }
 
-/// Run the rest of this test against the host `git` until stub node `node` lands.
-///
-/// The host git is the first executable file named `git` on `PATH`; a host without one panics.
-pub fn host_git_until(node: &'static str) -> HostGitGuard {
-    lend_the_host_git(node)
-}
-
 fn lend_the_host_git(node: &'static str) -> HostGitGuard {
     let host = the_host_git()
         .unwrap_or_else(|| panic!("{node:?}: no `git` executable on PATH to lend this test"));
@@ -146,8 +139,8 @@ fn lend_the_host_git(node: &'static str) -> HostGitGuard {
 /// is the one that runs.
 ///
 /// For a test that supplies its own fake `git` — not a test that needs a real one (that is
-/// [`host_git_until`]) and not one that should run the stub. It is a deliberate, named exception,
-/// held under the same one-at-a-time lock so it cannot race a marked test.
+/// [`real_git_interop`]) and not one that should run the stub. It is a deliberate, named exception,
+/// held under the same one-at-a-time lock so it cannot race an interop test.
 pub fn path_git_for_this_test() -> HostGitGuard {
     let lock = MARKER
         .lock()
