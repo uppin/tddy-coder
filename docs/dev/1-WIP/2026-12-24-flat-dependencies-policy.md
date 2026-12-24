@@ -5,7 +5,7 @@
 **Type**: Feature (build & architecture infrastructure)
 **Complexity**: 4 — policy guide, 136-crate classification & shrink-only baseline allowlist, `tddy_rust_api` / `tddy_rust_crate(has_api, bin_deps)` macro support, Python guard + Bazel test + runner, and real-crate proof (`tddy-credential-sync` → `tddy-accounts`)
 **Snapshot mode:** full
-**Branch**: `feature/bazel-rust-3/flat-dependencies-policy` · **Title**: `build(bazel): adopt flat-dependency policy, :api subpackage support, and guard`
+**PR**: [#1357](https://github.com/uppin/tddy-coder/pull/1357) · **Branch**: `feature/bazel-rust-3/flat-dependencies-policy` · **Title**: `build(bazel): adopt flat-dependency policy, :api subpackage support, and guard`
 
 ## Initial Discovery
 
@@ -179,8 +179,8 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation (`PRD-2026-12-24-flat-dependencies-policy.md`)
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (`tools/flat-dependencies/guard_test.py`, `scripts/flat-dependencies-check.sh`, `bazel/acceptance/flat-dependencies-policy.txt`)
+- [x] Run acceptance tests (verify they fail — `guard_test`: 12/13 errors on `NotImplementedError`; `flat-dependencies-check.sh`: exit 3; `bazel-acceptance.sh`: exit 1 on missing `:api` targets and `api_diamond_wiring_test`)
 - [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; awaiting operator review)
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code (Green steps 1–8)
