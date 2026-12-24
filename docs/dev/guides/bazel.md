@@ -246,9 +246,19 @@ The full contract:
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
 resting state, and each TODO says what it would take.
 
-What is left of the Rust workspace after `#bazel-rust-2` is 20 crates that all reach `tddy-livekit` (the LiveKit SDK: `webrtc-sys` needs a prebuilt
-libwebrtc) or Tauri: `2026-12-22-bazel-rust-3-native-sdks.md` has the order and what releases each, and
+What is left of the Rust workspace after `#bazel-rust-2` reaches the native SDKs or Tauri: `tddy-livekit` and `tddy-livekit-testkit` moved in `#bazel-rust-3` 1/10
+(the prebuilt libwebrtc, below), and `2026-12-22-bazel-rust-3-native-sdks.md` has the order and what releases each of the others,
 `2026-12-22-bazel-livekit-webrtc.md` and `2026-12-22-bazel-tauri-desktop.md` the causes.
+
+**`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
+(`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;
+`//bazel:libwebrtc` selects the one for the host (`@platforms`) and exposes its directory as the make variable `WEBRTC_DIR`; the `webrtc-sys` annotation in `MODULE.bazel` hands it to the build script as
+`LK_CUSTOM_WEBRTC` and to the crate's own compile as `compile_data` (rustc bundles `libwebrtc.a` into the rlib, so it must not also be a link input of whatever depends on it). Also in the annotation:
+`CXXFLAGS=-std=c++20` (the toolchain's `-std=c++17` is placed before the build script's, and rules_rust appends this variable last), and a patch that drops two symlinks the `cxx` bridge leaves in `OUT_DIR`
+(Bazel rejects a tree artifact holding a dangling link). Two more things are particular to this crate: `cxx`'s own `cxx_cc` library is overridden in the `crate.annotation` for `cxx`, because Bazel's include
+check rejects its compile whenever the active Xcode SDK is not the Command Line Tools one; and a macOS link needs `-ObjC`, which `tddy-livekit`'s `build.rs` emits.
+Without `LK_CUSTOM_WEBRTC` the script **downloads** the archive; the sandbox allows network by default, so that succeeds silently: `--sandbox_default_allow_network=false` turns it into a failure naming the URL.
+**On Linux** building any of this needs `clang++` **21 or newer** and the `glib-2.0`, `gobject-2.0` and `gio-2.0` development headers on the host.
 
 **A third-party build script that spawns a host tool needs the tool from Bazel, not from `PATH`.** `tree-sitter`'s `wasm` feature builds
 `wasmtime-c-api-impl`, whose build script runs a bare `cmake -P cmake/install-headers.cmake` (it ignores `CMAKE`; script mode, so no make or ninja). The cmake
@@ -261,7 +271,7 @@ generator is a function in `build/generate.rs`, `build.rs` calls it, and a test 
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
+subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with

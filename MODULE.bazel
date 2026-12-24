@@ -18,6 +18,15 @@ bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
 tools = use_extension("@rules_foreign_cc//foreign_cc:extensions.bzl", "tools")
 tools.cmake(mode = "binary", version = "3.31.12")
 
+# `webrtc-sys` (LiveKit's WebRTC FFI, through `tddy-livekit`) links a prebuilt libwebrtc that its build script downloads from
+# GitHub unless `LK_CUSTOM_WEBRTC` names one. `bazel/libwebrtc.bzl` pins the four host archives by SHA-256 (the tag is the one
+# cargo's `webrtc-sys-build` hard-codes, guarded by `scripts/webrtc-prebuilt.test.ts`); the annotation below hands one to the
+# build script. `platforms` selects the archive per host, `rules_cc` supplies the `cc_library` rule the `cxx` override below loads.
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.18")
+libwebrtc = use_extension("//bazel:libwebrtc.bzl", "libwebrtc")
+use_repo(libwebrtc, "libwebrtc_linux_arm64", "libwebrtc_linux_x64", "libwebrtc_mac_arm64", "libwebrtc_mac_x64")
+
 protoc = use_extension("@toolchains_protoc//protoc:extensions.bzl", "protoc")
 protoc.toolchain(version = "v27.3")
 use_repo(protoc, "toolchains_protoc_hub")
@@ -56,5 +65,61 @@ crate.annotation(
     build_script_data = ["@@//bazel:cmake"],
     build_script_env = {"PATH": "$${pwd}/$(CMAKE_DIR)"},
     build_script_toolchains = ["@@//bazel:cmake"],
+)
+
+# `webrtc-sys`'s build script compiles the C++ bridge against a prebuilt libwebrtc, which `webrtc-sys-build` downloads from GitHub
+# unless `LK_CUSTOM_WEBRTC` names a directory; an action has no network. `//bazel:libwebrtc` is the pinned archive of the execution
+# platform: its directory is `LK_CUSTOM_WEBRTC` (`$${pwd}` is the action's execroot, made absolute by the runner). The build script
+# asks for `-l static=webrtc`, which rustc bundles into the `webrtc_sys` rlib (as under cargo), so `libwebrtc.a` must be an input of
+# that one compile (`compile_data`) and of nothing that links: handing it to the linker as a `cc_import` dependency put it into the
+# link of every test that merely depends on `tddy-livekit` (where `-ObjC` then loads its Objective-C objects without the frameworks
+# only `webrtc_sys` records) and, where `webrtc_sys` is linked, a second copy beside the bundled one (hundreds of duplicate symbols).
+# libwebrtc's headers need C++20 (`requires`, `std::span`); the bridge asks for it with `.flag("-std=c++20")`, but the cc toolchain's
+# `CXXFLAGS` (rules_rust hands them to cc-rs) carry `-std=c++17` and cc-rs puts the environment last, so the annotation appends
+# `-std=c++20` to `CXXFLAGS` (rules_rust appends `build_script_env` `CXXFLAGS` after the toolchain's own).
+# `cxx-build` also leaves two symlinks in OUT_DIR that point outside it (`cxxbridge/crate/webrtc-sys` into the manifest directory
+# rules_rust empties afterwards, `cxxbridge/include/rust/cxx.h` into a scratch directory of another action), and Bazel rejects an
+# output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` deletes both at the end of the script. rules_rust 0.75 has no
+# per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
+# A label of this repository is `@@//bazel:…` here (lesson 55).
+crate.annotation(
+    crate = "webrtc-sys",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:webrtc-sys-out-dir.patch"],
+    build_script_data = ["@@//bazel:libwebrtc"],
+    build_script_env = {
+        "CXXFLAGS": "-std=c++20",
+        "LK_CUSTOM_WEBRTC": "$${pwd}/$(WEBRTC_DIR)",
+    },
+    build_script_toolchains = ["@@//bazel:libwebrtc"],
+    compile_data = ["@@//bazel:libwebrtc"],
+)
+
+# `cxx`: crate_universe compiles `src/cxx.cc` with a native `cc_library` (`cxx_cc`), and Bazel's include check rejects that compile on
+# a host whose active Xcode SDK is not the Command Line Tools one: clang lists `<sdk>/SDKSettings.json` in the dependency file, an
+# absolute path outside every builtin include directory of the unix toolchain ("absolute path inclusion(s) found"). This is the
+# crate's default `cxx_cc` with the dependency file switched off for that one target (`no_dotd_file`): the compile still runs in the
+# sandbox with every header declared, it only stops reporting which headers it read. The same file is compiled through cc-rs for
+# every other native third-party crate here, which the check never sees.
+crate.annotation(
+    crate = "cxx",
+    additive_build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "cxx_cc",
+    srcs = ["src/cxx.cc"],
+    hdrs = ["include/cxx.h"],
+    features = [
+        "-dependency_file",
+        "no_dotd_file",
+    ],
+    include_prefix = "rust",
+    includes = ["include"],
+    linkstatic = True,
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+)
+""",
 )
 use_repo(crate, "crates")

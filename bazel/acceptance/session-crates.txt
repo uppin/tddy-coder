@@ -30,7 +30,6 @@ test  //packages/tddy-session-files:test-pr_stack_child_doc_attachment_acceptanc
 test  //packages/tddy-session-files:test-pr_stack_context_docs_acceptance
 test  //packages/tddy-session-files:test-staged_attachment_path_validation
 test  //packages/tddy-session-files:test-work_queue_file_scope_validation
-excluded packages/tddy-session-files/tests/context_file_frames_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-files.md
 build //packages/tddy-bsp:tddy-bsp
 test  //packages/tddy-bsp:tddy-bsp-unit
 test  //packages/tddy-bsp:test-bsp_service_acceptance

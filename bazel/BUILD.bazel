@@ -1,8 +1,12 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
 load(":cmake.bzl", "cmake")
+load(":libwebrtc.bzl", "libwebrtc_dir")
 load(":protoc.bzl", "protoc")
 
-exports_files(["rust.bzl"])
+exports_files([
+    "rust.bzl",
+    "webrtc-sys-out-dir.patch",
+])
 
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
 cmake(
@@ -13,5 +17,38 @@ cmake(
 # The prebuilt protoc of the execution platform, for build scripts that compile .proto files.
 protoc(
     name = "protoc",
+    visibility = ["//visibility:public"],
+)
+
+# The prebuilt libwebrtc of the execution platform (the archive `webrtc-sys-build` would download), for the `webrtc-sys`
+# build script: `WEBRTC_DIR` is its root, the value of `LK_CUSTOM_WEBRTC`. Four host triples are pinned (bazel/libwebrtc.bzl).
+config_setting(
+    name = "mac_arm64",
+    constraint_values = ["@platforms//os:macos", "@platforms//cpu:arm64"],
+)
+
+config_setting(
+    name = "mac_x64",
+    constraint_values = ["@platforms//os:macos", "@platforms//cpu:x86_64"],
+)
+
+config_setting(
+    name = "linux_arm64",
+    constraint_values = ["@platforms//os:linux", "@platforms//cpu:arm64"],
+)
+
+config_setting(
+    name = "linux_x64",
+    constraint_values = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+)
+
+libwebrtc_dir(
+    name = "libwebrtc",
+    archive = select({
+        ":linux_arm64": "@libwebrtc_linux_arm64//:files",
+        ":linux_x64": "@libwebrtc_linux_x64//:files",
+        ":mac_arm64": "@libwebrtc_mac_arm64//:files",
+        ":mac_x64": "@libwebrtc_mac_x64//:files",
+    }),
     visibility = ["//visibility:public"],
 )

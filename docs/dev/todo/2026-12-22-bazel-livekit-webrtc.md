@@ -10,6 +10,12 @@ build script (this host pins it through `LK_CUSTOM_WEBRTC` in `~/.cargo/config.t
 `build.rs` adds `-ObjC` on macOS, and the LiveKit test crates (`tddy-livekit-testkit`,
 `tddy-livekit-compat-tests`) need a LiveKit server container.
 
+## What is closed
+
+`#bazel-rust-3` 1/10 pinned the prebuilt libwebrtc (`bazel/libwebrtc.bzl`, the `webrtc-sys` `crate.annotation` in `MODULE.bazel`),
+added the macOS `-ObjC` link argument, and moved `tddy-livekit` and `tddy-livekit-testkit` onto Bazel. What remains here is the crates
+that reach them and the LiveKit *server* tests (a container is a host service).
+
 ## What would close it
 
 The two native SDKs are the whole of what is left of the Rust workspace: see [`2026-12-22-bazel-rust-3-native-sdks.md`](./2026-12-22-bazel-rust-3-native-sdks.md) for the order and what releases each.
@@ -31,10 +37,8 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-desktop` | 30 | root | `2026-12-22-bazel-tauri-desktop.md` |
 | `tddy-e2e` | 16 | root | — |
 | `tddy-ios-emulator` | 16 | root | — |
-| `tddy-livekit` | 14 | root | — |
 | `tddy-livekit-compat-tests` | 1 | root | — |
 | `tddy-livekit-screen-capture` | 15 | root | — |
-| `tddy-livekit-testkit` | 1 | root | — |
 | `tddy-rdp` | 16 | root | — |
 | `tddy-remote-git-repo-cli` | 15 | root | — |
 | `tddy-room-testkit` | 25 | root | — |
