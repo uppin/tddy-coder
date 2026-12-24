@@ -5,5 +5,6 @@
 
 pub use tddy_git_exec::GIT_BIN_ENV;
 pub use tddy_workspace_bins::git_stub::{
-    command, host_git_until, path_git_for_this_test, program, HostGitGuard, STUB_BIN,
+    command, host_git_until, path_git_for_this_test, program, real_git_interop, HostGitGuard,
+    REAL_GIT_INTEROP_TESTS, STUB_BIN,
 };

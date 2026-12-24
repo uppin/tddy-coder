@@ -83,13 +83,53 @@ impl Drop for HostGitGuard {
     }
 }
 
+/// The real-git interop set: the only tests that run the host `git`, by test function name.
+///
+/// Each proves something a stub cannot — that a real git client and a real git server negotiate the
+/// pack protocol through our relay, shim or ssh environment — so moving it onto the stub would
+/// delete its subject. Every other test reaches git through a port or the stub. The set is
+/// non-hermetic (it needs the host `git`, and `sshd` or LiveKit besides), lives only in files named
+/// `real_git_interop.rs`, and `tddy-testing-commons`' marker guard holds it to this list, call site
+/// for call site.
+pub const REAL_GIT_INTEROP_TESTS: &[&str] = &[
+    // tddy-worktree-service: a real git client through tddy-remote-git-repo, LiveKit and the
+    // daemon's RemoteGitService to a real upload-pack / receive-pack.
+    "clones_binary_content_without_corrupting_a_single_byte",
+    "passes_gits_own_integrity_check_on_the_cloned_object_database",
+    "fetches_a_commit_that_landed_upstream_after_the_clone",
+    "pushes_a_new_branch_into_the_daemon_side_repository",
+    // …and its opt-in throughput probe (`#[ignore]`), the same transfer at tens of megabytes.
+    "clones_a_large_repository_with_every_byte_intact",
+    // tddy-agent-launch: a real git over our ssh environment against a user-mode sshd.
+    "an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes",
+    "a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode",
+];
+
+/// Run the rest of this real-git interop test against the host `git`.
+///
+/// `test` is the calling test function's name and must be one of [`REAL_GIT_INTEROP_TESTS`]; any
+/// other name panics, so the set cannot grow by a call site alone. The host git is the first
+/// executable file named `git` on `PATH`; a host without one panics.
+pub fn real_git_interop(test: &'static str) -> HostGitGuard {
+    if !REAL_GIT_INTEROP_TESTS.contains(&test) {
+        panic!(
+            "real_git_interop({test:?}): not in the real-git interop set {REAL_GIT_INTEROP_TESTS:?} \
+             — reach git through a port or the stub instead"
+        );
+    }
+    lend_the_host_git(test)
+}
+
 /// Run the rest of this test against the host `git` until stub node `node` lands.
 ///
 /// The host git is the first executable file named `git` on `PATH`; a host without one panics.
 pub fn host_git_until(node: &'static str) -> HostGitGuard {
-    let host = the_host_git().unwrap_or_else(|| {
-        panic!("host_git_until({node:?}): no `git` executable on PATH to lend this test")
-    });
+    lend_the_host_git(node)
+}
+
+fn lend_the_host_git(node: &'static str) -> HostGitGuard {
+    let host = the_host_git()
+        .unwrap_or_else(|| panic!("{node:?}: no `git` executable on PATH to lend this test"));
     let lock = MARKER
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());

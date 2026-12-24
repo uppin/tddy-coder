@@ -114,26 +114,19 @@ fn a_daemon_reaching_a_target_with_a_key(locked: bool) -> ADaemonWithATarget {
     let target = StandInSshTarget::behind_ssh();
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
     // `ssh -G`, as the target's own ssh config would answer: its one identity file, `~/` and all.
-    // A `git-upload-pack` invocation is served from the target's own clone, so the cut's fetch
-    // never reaches the network; anything else refuses — nothing else on the target reaches out.
+    // Anything else refuses — nothing on the target reaches out: the cut's fetch is served from
+    // the target's own clone through its `insteadOf` (`the_target_holds_the_projects_clone`).
     write_executable(
         &target.agents_dir().join("ssh"),
-        &format!(
-            "#!/bin/sh\n\
-             for command; do :; done\n\
-             case \" $* \" in *\" -G \"*)\n\
-               echo 'user git'\n\
-               echo 'hostname github.com'\n\
-               echo 'identityfile ~/.ssh/id_ed25519'\n\
-               exit 0;;\n\
-             esac\n\
-             case \"$command\" in\n\
-               git-upload-pack*) exec git upload-pack '{clone}';;\n\
-             esac\n\
-             echo 'nothing but ssh -G and git-upload-pack are stood in for' >&2\n\
-             exit 255\n",
-            clone = the_projects_clone_on(&target).display()
-        ),
+        "#!/bin/sh\n\
+         case \" $* \" in *\" -G \"*)\n\
+           echo 'user git'\n\
+           echo 'hostname github.com'\n\
+           echo 'identityfile ~/.ssh/id_ed25519'\n\
+           exit 0;;\n\
+         esac\n\
+         echo 'nothing but ssh -G is stood in for' >&2\n\
+         exit 255\n",
     );
     // The key the target's ssh config names, made by `ssh-keygen` — locked or not.
     std::fs::create_dir_all(target.root.join(".ssh")).unwrap();
@@ -163,8 +156,9 @@ fn a_daemon_reaching_a_target_with_a_key(locked: bool) -> ADaemonWithATarget {
 
 impl ADaemonWithATarget {
     /// The target's clone of the project, as an earlier start would have left it: a repo with one
-    /// commit on `master`, its `origin` the project's ssh URL, and the remote-tracking ref a new
-    /// branch is cut from — so the start's clone step has nothing to reach the network for.
+    /// commit on `master`, its `origin` the project's ssh URL (rewritten to the clone itself), and
+    /// the remote-tracking ref a new branch is cut from — so the start's clone step has nothing to
+    /// reach the network for.
     fn the_target_holds_the_projects_clone(&self) {
         let repo = self.the_projects_clone_on_the_target();
         std::fs::create_dir_all(&repo).unwrap();
@@ -189,6 +183,10 @@ impl ADaemonWithATarget {
         run(&["commit", "--allow-empty", "-m", "init"]);
         run(&["remote", "add", "origin", SSH_PROJECT_REMOTE]);
         run(&["update-ref", "refs/remotes/origin/master", "master"]);
+        // The project's ssh URL resolves to this clone itself, so a fetch the start or resume
+        // runs on the target never reaches the network (nor needs a git that speaks ssh).
+        let instead_of = format!("url.{}.insteadOf", repo.display());
+        run(&["config", &instead_of, SSH_PROJECT_REMOTE]);
     }
 
     /// Where the project's clone lives on the target: under its login's home, named for the URL.
@@ -378,9 +376,6 @@ async fn a_start_whose_target_cannot_reach_its_git_is_refused_before_a_worktree_
 #[tokio::test]
 #[serial_test::serial]
 async fn a_resume_refuses_when_the_target_can_no_longer_reach_its_git() {
-    // TODO(#bazel-rust-2 git-stub-merge): fetch --all over SSH with the target's key moves to the
-    // stub (local-path remotes only; SSH refusals stay loud)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session on a target whose unlocked key let its start through, whose agent was stopped
     let daemon = a_daemon_reaching_a_target_with_a_key(false);
     daemon.the_target_holds_the_projects_clone();
