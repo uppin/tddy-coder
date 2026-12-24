@@ -1,0 +1,16 @@
+$ git init -q -b main
+[exit 0]
+$ git add .
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git diff --name-only --relative HEAD
+deep/b.txt
+sub/a.txt
+[exit 0]
+$ git diff --name-only --relative=sub HEAD
+a.txt
+[exit 0]
+$ git -C sub diff --name-only --relative HEAD
+a.txt
+[exit 0]

@@ -124,3 +124,12 @@ for-each-ref --format=%(nosuch)
 for-each-ref --format=%(refname:nosuch)
 for-each-ref refs/heads/ma*
 for-each-ref refs/tags
+
+> a.txt staged-change
+add a.txt
+diff --cached --name-only
+read-tree HEAD
+diff --cached --name-only
+-C sub ls-tree -r --name-only HEAD
+-C sub ls-tree HEAD
+-C sub/deeper ls-tree --name-only -r HEAD

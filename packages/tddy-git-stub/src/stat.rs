@@ -2,7 +2,7 @@
 //! and the ` create mode 100644 a.txt` summary lines, between two trees. Per-file stat rows and
 //! patches are the diff capability and are not here.
 
-use crate::fail::{Fail, R};
+use crate::fail::R;
 use crate::rename;
 use crate::repo::Repo;
 use crate::tree::{Entry, Flat};
@@ -134,7 +134,7 @@ fn is_binary(bytes: &[u8]) -> bool {
 }
 
 /// `pprint_rename`: `dir/{old => new}/file`, or `old => new`.
-fn rename_name(from: &str, to: &str) -> String {
+pub(crate) fn rename_name(from: &str, to: &str) -> String {
     let prefix_len = from
         .bytes()
         .zip(to.bytes())
@@ -176,11 +176,9 @@ fn line_totals(repo: &Repo, changes: &[FileChange]) -> R<(usize, usize)> {
     let (mut insertions, mut deletions) = (0, 0);
     for change in changes {
         let (old, new) = (content(&change.old)?, content(&change.new)?);
+        // A binary file counts as changed but adds no lines, as in git's shortstat.
         if is_binary(&old) || is_binary(&new) {
-            return Err(Fail::refuse(format!(
-                "`{}` is binary: its shortstat is not in the contract (TODO(git-stub-diff))",
-                change.path
-            )));
+            continue;
         }
         let (added, deleted) = count_lines(&old, &new);
         insertions += added;

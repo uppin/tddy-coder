@@ -39,7 +39,7 @@ fn a_refused_invocation_reads_no_stdin_so_it_cannot_block_on_it() {
     };
     // When the subcommand is outside the contract, or its flag is
     for argv in [
-        ["rev-list", "--count", "HEAD", "--not", "--remotes", "--"].as_slice(),
+        ["rev-list", "--count", "HEAD", "--boundary", "--"].as_slice(),
         ["status", "--bogus"].as_slice(),
         ["--bare", "status"].as_slice(),
     ] {

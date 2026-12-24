@@ -1,0 +1,28 @@
+$ git init -q -b main
+[exit 0]
+$ git add .
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git mv before.txt after.txt
+[exit 0]
+$ git diff --cached
+diff --git a/before.txt b/after.txt
+similarity index 100%
+rename from before.txt
+rename to after.txt
+[exit 0]
+$ git diff --cached --name-status
+R100	before.txt	after.txt
+[exit 0]
+$ git diff --cached --numstat
+0	0	before.txt => after.txt
+[exit 0]
+$ git diff --cached --name-status --no-renames
+A	after.txt
+D	before.txt
+[exit 0]
+$ git diff --cached --stat
+ before.txt => after.txt | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+[exit 0]

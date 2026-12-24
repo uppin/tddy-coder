@@ -19,6 +19,7 @@ mod commit;
 mod config;
 mod cx;
 mod date;
+mod diffs;
 mod fail;
 mod format;
 mod head;
@@ -161,12 +162,21 @@ pub enum Subcommand {
     Rm,
     ReadTree,
     Worktree,
+    Diff,
+    Apply,
+    CheckIgnore,
+    RevList,
+    MergeBase,
+    DiffTree,
     Remote,
     Push,
     Fetch,
     Clone,
     LsRemote,
     Pull,
+    UpdateIndex,
+    PackRefs,
+    CountObjects,
 }
 
 impl Subcommand {
@@ -200,12 +210,21 @@ impl Subcommand {
             "rm" => Rm,
             "read-tree" => ReadTree,
             "worktree" => Worktree,
+            "diff" => Diff,
+            "apply" => Apply,
+            "check-ignore" => CheckIgnore,
+            "rev-list" => RevList,
+            "merge-base" => MergeBase,
+            "diff-tree" => DiffTree,
             "remote" => Remote,
             "push" => Push,
             "fetch" => Fetch,
             "clone" => Clone,
             "ls-remote" => LsRemote,
             "pull" => Pull,
+            "update-index" => UpdateIndex,
+            "pack-refs" => PackRefs,
+            "count-objects" => CountObjects,
             _ => return None,
         })
     }

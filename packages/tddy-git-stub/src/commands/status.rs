@@ -20,6 +20,7 @@ enum Format {
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let (mut format, mut branch, mut nul) = (Format::Long, false, false);
     let mut mode: Option<Untracked> = None;
+    let mut spec_args: Vec<String> = Vec::new();
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
         match tok {
@@ -33,6 +34,8 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
                 mode = Some(parse_mode(a.cluster_rest().filter(|r| !r.is_empty()))?);
             }
             Tok::Long("untracked-files", v) => mode = Some(parse_mode(v)?),
+            Tok::Pos(path) => spec_args.push(path.to_string()),
+            Tok::DashDash => spec_args.extend(a.rest().iter().map(|s| s.to_string())),
             other => return Err(unsupported("status", other)),
         }
     }
@@ -44,7 +47,44 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     };
     let idx = index::load(&repo)?;
     let head_flat = head::head_flat(&repo)?;
-    let report = status::compute(&repo, &head_flat, &idx, mode)?;
+    let mut report = status::compute(&repo, &head_flat, &idx, mode)?;
+    if !spec_args.is_empty() {
+        let specs = crate::pathspec::Pathspec::parse(&repo, &spec_args)?;
+        // A rename is only shown as one when both sides match; one side alone is
+        // an addition (the destination) or a deletion (the source), as git shows it.
+        let mut entries = Vec::new();
+        for mut entry in report.entries {
+            match &entry.from {
+                None => {
+                    if specs.matches(&entry.path) {
+                        entries.push(entry);
+                    }
+                }
+                Some(from) => {
+                    let (to_matches, from_matches) =
+                        (specs.matches(&entry.path), specs.matches(from));
+                    if to_matches && from_matches {
+                        entries.push(entry);
+                    } else if to_matches {
+                        entry.from = None;
+                        entry.staged = Some(crate::status::Delta::Added);
+                        entries.push(entry);
+                    } else if from_matches {
+                        entries.push(crate::status::StatusEntry {
+                            path: from.clone(),
+                            staged: Some(crate::status::Delta::Deleted),
+                            unstaged: None,
+                            from: None,
+                        });
+                    }
+                }
+            }
+        }
+        report.entries = entries;
+        report
+            .untracked
+            .retain(|p| specs.matches(p.trim_end_matches('/')));
+    }
     let head = head::read(&repo)?;
     if format == Format::Long {
         if mode == Untracked::No {

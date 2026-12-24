@@ -1654,8 +1654,6 @@ async fn clones_into_a_checkout_that_is_neither_the_project_nor_a_worktree_in_us
 #[tokio::test]
 #[serial]
 async fn shows_a_remote_agent_work_the_main_agent_has_not_committed() {
-    // TODO(#bazel-rust-2 git-stub-diff): git apply moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;
@@ -1741,8 +1739,6 @@ async fn moves_the_clone_to_the_commit_the_session_made() {
 #[tokio::test]
 #[serial]
 async fn restores_a_clone_that_diverged_and_says_so() {
-    // TODO(#bazel-rust-2 git-stub-diff): git apply moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let model = a_stub_model().saying("ok").start().await;
     let fleet = a_fleet_with_peers(&[(DAEMON_B, &["explorer"])], model.base_url()).await;

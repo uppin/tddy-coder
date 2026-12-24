@@ -148,8 +148,8 @@ impl AQueueOverRealBranches {
 
 #[tokio::test]
 async fn an_items_inbox_lists_what_an_ancestor_pushed_after_the_cut_attributed_to_it() {
-    // TODO(#bazel-rust-2 git-stub-diff): git log --reverse --topo-order moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+    // TODO(#bazel-rust-2 git-stub-merge): the queue queries under test run `git merge-tree --write-tree`, a merge verb
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let queue = a_queue_over_real_branches();
     queue.push_to("feat/one", "one.txt", "fix\n", "fix one");
@@ -183,8 +183,8 @@ async fn an_items_inbox_lists_what_an_ancestor_pushed_after_the_cut_attributed_t
 
 #[tokio::test]
 async fn an_items_outbox_lists_what_each_successor_lacks() {
-    // TODO(#bazel-rust-2 git-stub-diff): git log --reverse --topo-order moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+    // TODO(#bazel-rust-2 git-stub-merge): the queue queries under test run `git merge-tree --write-tree`, a merge verb
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let queue = a_queue_over_real_branches();
     queue.push_to("feat/one", "one.txt", "fix\n", "fix one");
@@ -219,8 +219,8 @@ async fn an_items_outbox_lists_what_each_successor_lacks() {
 
 #[tokio::test]
 async fn the_queue_rows_counts_cover_every_item_with_a_branch() {
-    // TODO(#bazel-rust-2 git-stub-diff): git log --reverse --topo-order moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+    // TODO(#bazel-rust-2 git-stub-merge): the queue queries under test run `git merge-tree --write-tree`, a merge verb
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let queue = a_queue_over_real_branches();
     queue.push_to("feat/one", "one.txt", "fix\n", "fix one");

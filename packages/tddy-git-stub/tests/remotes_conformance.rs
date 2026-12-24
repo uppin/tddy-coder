@@ -15,3 +15,13 @@ fn pushing_to_a_bare_remote_then_cloning_and_fetching_it_matches_git() {
     // Then
     assert_eq!(transcript, golden("remotes"));
 }
+
+#[test]
+fn a_worktree_cut_from_a_remote_branch_tracks_it_like_git_does() {
+    // Given
+    let steps = scenario("worktree_tracking");
+    // When
+    let transcript = stub_transcript(&steps);
+    // Then
+    assert_eq!(transcript, golden("worktree_tracking"));
+}

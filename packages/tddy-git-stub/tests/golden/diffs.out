@@ -1,0 +1,54 @@
+$ git init -q -b main
+[exit 0]
+$ git add .gitignore a.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git checkout -q -b feature
+[exit 0]
+$ git commit -q -a -m change
+[exit 0]
+$ git diff main feature
+diff --git a/a.txt b/a.txt
+index 5626abf..f719efd 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1 +1 @@
+-one
++two
+[exit 0]
+$ git diff --name-only main feature
+a.txt
+[exit 0]
+$ git diff --stat main feature
+ a.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[exit 0]
+$ git merge-base main feature
+778f97d1b5f1020bc9735abcdd4dff80b7b54b56
+[exit 0]
+$ git rev-list --count main..feature
+1
+[exit 0]
+$ git update-ref refs/remotes/origin/main main
+[exit 0]
+$ git rev-list --count HEAD --not --remotes --
+1
+[exit 0]
+$ git log --format=%s HEAD --not --remotes --
+change
+[exit 0]
+$ git check-ignore target
+target
+[exit 0]
+$ git checkout -q main
+[exit 0]
+$ git diff main feature --binary --output=../change.patch
+[exit 0]
+$ git apply --check ../change.patch
+[exit 0]
+$ git apply ../change.patch
+[exit 0]
+$ git status --porcelain
+ M a.txt
+[exit 0]

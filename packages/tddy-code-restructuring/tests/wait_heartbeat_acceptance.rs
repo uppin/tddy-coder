@@ -448,8 +448,6 @@ async fn applying_the_move_of_the_test_binary_beating_every(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cargo_check_that_does_not_finish_is_narrated_with_its_pid() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub — cargo (libgit2) cannot read the stub's `.git/index`
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an apply whose baseline `cargo check` blocks on a build script that never finishes,
     // beating every 200 ms
     let workspace = a_workspace_whose_origin_build_script_never_finishes();

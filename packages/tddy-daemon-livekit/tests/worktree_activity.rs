@@ -437,8 +437,6 @@ fn a_clean_checkout_snapshots_as_its_branch_and_head_with_no_changes() {
 
 #[test]
 fn writing_into_a_tracked_file_snapshots_the_path_and_the_line_counts() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a checkout where a tracked file gained two lines and lost one
     let (_dir, checkout) = a_checkout();
     std::fs::write(checkout.join("tracked.txt"), "one\nthree\nfour\n").expect("edit the checkout");

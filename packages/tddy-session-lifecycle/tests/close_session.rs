@@ -57,8 +57,6 @@ fn dirty_files_of_the_only_worktree(preview: &CloseSessionPreview) -> Vec<CloseS
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_of_a_clean_session_needs_no_confirmation() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a running session that changed nothing in its worktree
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -81,8 +79,6 @@ async fn the_preview_of_a_clean_session_needs_no_confirmation() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_names_the_sessions_own_worktree_and_branch() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -150,8 +146,6 @@ async fn the_preview_lists_a_tmux_wrapped_tab_beside_main() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_lists_uncommitted_files_by_their_change_and_needs_confirmation() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose agent left a file, and changed and deleted nothing else
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -173,8 +167,6 @@ async fn the_preview_lists_uncommitted_files_by_their_change_and_needs_confirmat
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_does_not_list_ignored_files() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose worktree ignores `*.log`, holding one ignored and one untracked file
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -198,8 +190,6 @@ async fn the_preview_does_not_list_ignored_files() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_lists_a_commit_no_remote_holds_and_needs_confirmation() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose agent committed work it pushed nowhere
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -229,8 +219,6 @@ async fn the_preview_lists_a_commit_no_remote_holds_and_needs_confirmation() {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_fingerprint_changes_when_the_worktree_does() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a dirty session's preview
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -285,8 +273,6 @@ async fn the_preview_of_a_session_this_daemon_does_not_hold_is_refused() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_starts_by_naming_its_task_and_ends_ok() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clean running session
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -319,8 +305,6 @@ async fn a_close_ends_with_exactly_one_terminal_event() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_streams_a_done_step_for_the_tab_the_worktree_and_the_record() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -349,8 +333,6 @@ async fn a_close_streams_a_done_step_for_the_tab_the_worktree_and_the_record() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_ends_the_sessions_tmux_session_and_its_agent() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -374,8 +356,6 @@ async fn a_close_ends_the_sessions_tmux_session_and_its_agent() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_removes_the_worktree_and_unregisters_it_from_the_project() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -394,8 +374,6 @@ async fn a_close_removes_the_worktree_and_unregisters_it_from_the_project() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_keeps_the_session_record() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -417,8 +395,6 @@ async fn a_close_keeps_the_session_record() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_keeps_the_sessions_branch() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -437,8 +413,6 @@ async fn a_close_keeps_the_sessions_branch() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_records_the_removal_in_the_session_directory() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -457,8 +431,6 @@ async fn a_close_records_the_removal_in_the_session_directory() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_closed_session_is_listed_inactive_and_holding_no_worktree() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -474,8 +446,6 @@ async fn a_closed_session_is_listed_inactive_and_holding_no_worktree() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_ends_a_tmux_wrapped_tab_of_the_session() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a running session with a tmux-wrapped agent tab open
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -501,8 +471,6 @@ async fn a_close_ends_a_tmux_wrapped_tab_of_the_session() {
 #[tokio::test]
 #[serial_test::serial]
 async fn closing_a_closed_session_again_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session already closed
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -577,8 +545,6 @@ async fn a_session_whose_directory_records_the_removal_holds_no_worktree() {
 #[tokio::test]
 #[serial_test::serial]
 async fn an_unconfirmed_close_of_a_dirty_session_asks_with_the_dirty_files() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose agent left a file
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -623,8 +589,6 @@ async fn an_unconfirmed_close_of_a_dirty_session_leaves_the_session_running_and_
 #[tokio::test]
 #[serial_test::serial]
 async fn an_unconfirmed_close_of_a_session_with_an_unpushed_commit_asks() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -646,8 +610,6 @@ async fn an_unconfirmed_close_of_a_session_with_an_unpushed_commit_asks() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_confirming_the_previews_fingerprint_removes_the_dirty_worktree() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a dirty session, and its preview
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -671,8 +633,6 @@ async fn a_close_confirming_the_previews_fingerprint_removes_the_dirty_worktree(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_confirming_a_stale_fingerprint_asks_again_and_removes_nothing() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a dirty session's preview, after which the agent wrote another file
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -732,8 +692,6 @@ async fn a_confirmed_close_carrying_no_fingerprint_asks_again() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tab_that_survives_termination_skips_every_removal_and_fails_the_close() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clean session whose tmux session nothing can end
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -766,8 +724,6 @@ async fn a_tab_that_survives_termination_skips_every_removal_and_fails_the_close
 #[tokio::test]
 #[serial_test::serial]
 async fn a_second_close_of_a_session_whose_close_is_running_is_refused_naming_the_task() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a close under way, its agent holding it in the terminate's grace
     let daemon =
         a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)
@@ -801,8 +757,6 @@ async fn a_second_close_of_a_session_whose_close_is_running_is_refused_naming_th
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_of_another_session_starts_while_one_is_running() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a close of one session under way, its agent holding it in the terminate's grace
     let daemon =
         a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)
@@ -837,8 +791,6 @@ async fn a_close_of_another_session_starts_while_one_is_running() {
 #[tokio::test]
 #[serial_test::serial]
 async fn two_sessions_closed_at_once_both_close() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given two clean running sessions
     let daemon = a_daemon_with_a_private_tmux().await;
     let (one, _one_tmux) = daemon.a_running_tmux_session().await;
@@ -900,8 +852,6 @@ async fn a_conversation_worktree_of(
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_lists_a_conversation_worktree_with_its_dirty_files() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a running session whose subagent left a file in its conversation's worktree
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -954,8 +904,6 @@ async fn the_preview_lists_a_conversation_worktree_with_its_dirty_files() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_confirmed_close_removes_a_conversation_worktree_with_its_branch_and_base_ref() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session with a dirty conversation worktree, and its preview
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -1045,8 +993,6 @@ async fn a_close_keeps_a_worktree_another_live_session_works_in() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_worktree_only_its_own_session_still_uses_is_removed_by_its_close() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose worktree another session worked in, and that other session is closed
     let daemon = a_daemon_with_a_private_tmux().await;
     let (home, squatter, worktree) = a_session_and_one_running_in_its_worktree(&daemon).await;
@@ -1129,8 +1075,6 @@ async fn the_preview_lists_the_codebase_halfs_checkout_after_the_sessions_own_wo
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_closes_the_codebase_half_and_removes_its_checkout() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let (daemon, split, workspace) = a_split_session_whose_codebase_half_is_on_this_daemon().await;
     let checkout = daemon.worktree_of(&workspace);
@@ -1156,8 +1100,6 @@ async fn a_close_closes_the_codebase_half_and_removes_its_checkout() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_codebase_half_its_daemon_no_longer_holds_has_no_checkout_left_to_remove() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a split session whose workspace session is gone from its daemon
     let daemon = a_daemon_with_a_private_tmux().await;
     let (split, _tmux) = daemon.a_running_tmux_session().await;
@@ -1270,8 +1212,6 @@ fn refused_as_closing<T>(result: Result<T, tddy_rpc::Status>) -> Option<(Code, b
 #[tokio::test]
 #[serial_test::serial]
 async fn while_a_session_is_being_closed_its_resume_a_new_tab_and_its_delete_are_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a close under way, its agent holding it in the terminate's grace
     let daemon =
         a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)
@@ -1526,8 +1466,6 @@ async fn the_preview_lists_the_checkout_the_peer_previews_as_the_codebase_half_o
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_closes_the_codebase_half_on_its_peer_confirming_the_peers_preview() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let peer = a_peer_closing_its_checkout_ok();
     let (daemon, split) = a_split_session_whose_codebase_half_is_on(peer.clone()).await;
@@ -1564,8 +1502,6 @@ async fn a_close_closes_the_codebase_half_on_its_peer_confirming_the_peers_previ
 #[tokio::test]
 #[serial_test::serial]
 async fn a_peer_that_no_longer_holds_the_codebase_half_has_no_checkout_left_to_close() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a peer that holds no such workspace session
     let peer = ScriptedPeer::in_the_room();
     peer.answers::<CloseSessionPreview>(
@@ -1639,8 +1575,6 @@ async fn a_session_with_a_recorded_clone() -> (TmuxAgentDaemon, String, std::syn
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_tears_down_a_clone_the_record_names_on_the_daemon_holding_it() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let (daemon, session_id, peer) = a_session_with_a_recorded_clone().await;
 
@@ -1667,8 +1601,6 @@ async fn a_close_tears_down_a_clone_the_record_names_on_the_daemon_holding_it() 
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_forgets_the_clone_it_tore_down_from_the_sessions_record() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let (daemon, session_id, _peer) = a_session_with_a_recorded_clone().await;
 
@@ -1685,8 +1617,6 @@ async fn a_close_forgets_the_clone_it_tore_down_from_the_sessions_record() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_closed_session_whose_clone_was_torn_down_needs_no_common_room() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a closed session whose clone went with the close, and a common room that is down
     let (daemon, session_id, peer) = a_session_with_a_recorded_clone().await;
     let closed = daemon.closes(&session_id).await;
@@ -1709,8 +1639,6 @@ async fn deleting_a_closed_session_whose_clone_was_torn_down_needs_no_common_roo
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_whose_clone_cannot_be_reached_fails_that_removal_and_records_nothing() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose clone's daemon cannot be reached
     let (daemon, session_id, peer) = a_session_with_a_recorded_clone().await;
     peer.leaves_the_room();
@@ -1794,8 +1722,6 @@ async fn a_session_with_a_conversation_on(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_cancels_a_conversation_on_the_daemon_running_its_turn_loop() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let peer = ScriptedPeer::in_the_room();
     peer.answers(
@@ -1833,8 +1759,6 @@ async fn a_close_cancels_a_conversation_on_the_daemon_running_its_turn_loop() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_whose_conversation_cannot_be_cancelled_removes_no_worktree() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose conversation's daemon refuses the cancel
     let peer = ScriptedPeer::in_the_room();
     peer.answers::<CancelAgentConversationResponse>(
@@ -1900,8 +1824,6 @@ const WRITTEN_AS_IT_ENDED: &str = "late-notes.md";
 #[tokio::test]
 #[serial_test::serial]
 async fn an_agent_that_writes_as_it_is_ended_makes_the_close_ask_and_removes_nothing() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a clean session whose agent saves a file as it is ended
     let daemon =
         a_daemon_whose_agent(AgentTemperament::LeavesAFileWhenEnded(WRITTEN_AS_IT_ENDED)).await;
@@ -1934,8 +1856,6 @@ async fn an_agent_that_writes_as_it_is_ended_makes_the_close_ask_and_removes_not
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_cancelled_while_it_ends_the_tabs_skips_every_removal() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a close under way, its agent holding it in the terminate's grace
     let daemon =
         a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)
@@ -1992,8 +1912,6 @@ async fn a_close_cancelled_while_it_ends_the_tabs_skips_every_removal() {
 #[tokio::test]
 #[serial_test::serial]
 async fn close_kills_a_main_that_ignores_sigterm_after_the_grace() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session whose agent ignores SIGHUP and SIGTERM, so only a SIGKILL ends it
     let daemon =
         a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndTerminationAndNeverReadsItsPane)

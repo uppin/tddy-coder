@@ -39,17 +39,27 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         }
     }
     let repo = Repo::discover(cx)?;
-    if !full_tree && repo.prefix().is_some_and(|p| !p.is_empty()) {
-        return Err(Fail::refuse(
-            "`ls-tree` from a subdirectory is not in the contract; pass --full-tree",
-        ));
-    }
     let Some((spec, paths)) = positional.split_first() else {
         return Err(Fail::fatal("Not a valid object name"));
     };
     let oid = resolve(&repo, spec)?
         .ok_or_else(|| Fail::fatal(format!("Not a valid object name {spec}")))?;
-    let root = peel(&repo, &oid, "tree")?.ok_or_else(|| Fail::fatal("not a tree object"))?;
+    let mut root = peel(&repo, &oid, "tree")?.ok_or_else(|| Fail::fatal("not a tree object"))?;
+    // From a subdirectory without --full-tree, git lists that directory's subtree with
+    // paths relative to it: walk from the subtree the cwd names.
+    if !full_tree {
+        if let Some(prefix) = repo.prefix().filter(|p| !p.is_empty()) {
+            for part in prefix.trim_end_matches('/').split('/') {
+                let Some(entry) = read_tree(&repo.store, &root)?
+                    .into_iter()
+                    .find(|e| e.name == part && e.is_tree())
+                else {
+                    return Ok(());
+                };
+                root = entry.oid;
+            }
+        }
+    }
     let mut lines = Vec::new();
     walk(&repo, &root, "", paths, &o, &mut lines)?;
     let end = if o.nul { '\0' } else { '\n' };

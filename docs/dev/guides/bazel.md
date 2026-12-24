@@ -227,8 +227,11 @@ honoured because the stub never opens either.
 
 The local contract: `init`, `config`, `add`, `commit`, `status`, `log`, `show`, `rev-parse`, `branch`, `checkout`,
 `switch`, `symbolic-ref`, `for-each-ref`, `update-ref`, `show-ref`, `cat-file`, `ls-files`, `ls-tree`, `write-tree`,
-`commit-tree`, `reset`, `clean`, `mv`, `rm`, `worktree add|list|remove|prune`. Remotes, diffs and merges arrive with
-the `git-stub-remotes`, `git-stub-diff` and `git-stub-merge` nodes.
+`commit-tree`, `reset`, `clean`, `mv`, `rm`, `worktree add|list|remove|prune`. Remotes arrive with the
+`git-stub-remotes` node; diffs, patches, ignore rules and history queries with `git-stub-diff` (`diff` in every
+format with rename and binary patches, `apply` including binary and rename patches and repo-less directories,
+`check-ignore`, `merge-base`, `rev-list`, `pack-refs`, `count-objects`, `update-index --index-info`, git's binary
+v2 index format and `packed-refs` reads); merges remain for the `git-stub-merge` node.
 
 ## What is not on Bazel
 

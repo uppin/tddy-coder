@@ -77,6 +77,13 @@ fn add(cx: &Cx, args: &[String]) -> R<()> {
     // git creates the new branch (a `git branch` of its own) before it validates the path.
     if let Checkout::NewBranch { name, start } = &plan {
         refs::write_direct(&repo, &format!("refs/heads/{name}"), start)?;
+        let tracked = match commitish {
+            Some(spec) => super::branch::track_remote_start(&repo, name, spec)?,
+            None => None,
+        };
+        if let (Some(upstream), false) = (tracked, quiet) {
+            cx.out(&format!("branch '{name}' set up to track '{upstream}'.\n"));
+        }
     }
     if path.exists() && (!path.is_dir() || fs::read_dir(&path)?.next().is_some()) {
         return Err(Fail::fatal(format!("'{}' already exists", path.display())));

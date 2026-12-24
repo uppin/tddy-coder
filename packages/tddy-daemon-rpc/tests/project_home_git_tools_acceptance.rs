@@ -269,8 +269,8 @@ async fn rebase_on_an_active_target_is_refused_naming_the_session() {
 
 #[tokio::test]
 async fn rebase_on_a_stopped_target_moves_its_branch_onto_the_base() {
-    // TODO(#bazel-rust-2 git-stub-diff): git diff --name-only --diff-filter=U moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+    // TODO(#bazel-rust-2 git-stub-merge): the tool under test rebases the target's branch, a merge-node verb
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stopped sibling with one commit, and a main branch that moved on
     let world = a_project_home_world().await;
     world.set_active(&world.sibling, false).await;
