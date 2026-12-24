@@ -141,6 +141,8 @@ fn freshness_reports_the_home_behind_after_the_remote_trunk_moves() {
 
 #[test]
 fn refresh_fast_forwards_the_home_to_the_remote_tip() {
+    // TODO(#bazel-rust-2 git-stub-merge): the refresh runs `git merge --ff-only`, a merge verb the stub's contract lacks
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given the remote trunk moved
     let trunk = Trunk::new();
     let tip = trunk.lands("landed");
