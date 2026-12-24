@@ -40,6 +40,7 @@ def tddy_rust_crate(
         bins = {},
         lib = True,
         excluded_tests = [],
+        nonhermetic_tests = [],
         unit_test_skips = [],
         unit_tests = True,
         test_data = [],
@@ -82,6 +83,12 @@ def tddy_rust_crate(
         bins: Cargo `[[bin]]` name → source file, for a package that has a library too.
         lib: False for a bin-only package; `bins` then holds its one binary.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
+        nonhermetic_tests: `tests/<stem>.rs` files that spawn a host tool Bazel must not fetch (today:
+            `qemu-img` / `qemu-system-*` from the nix dev shell). Each gets a separate
+            `nonhermetic-test-<stem>` target tagged `external` (never cached), `no-sandbox` and
+            `qemu`, run with `bazel test --config=qemu` from the dev shell (`.bazelrc` forwards the
+            shell's `PATH`); no hermetic `test-<stem>` is declared for the file. A missing tool fails
+            the test loudly — the tests `expect` on the spawn — and never skips.
         unit_test_skips: in-crate test names (substring filters) skipped under Bazel; each in a TODO.
         unit_tests: False when the in-crate tests cannot build under Bazel (they import a crate that is
             not on Bazel): no `<name>-unit` target; the integration tests are unaffected. Name it in a TODO.
@@ -255,7 +262,7 @@ def tddy_rust_crate(
     support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
     integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
     for test_src in integration_tests:
-        if test_src in excluded_tests:
+        if test_src in excluded_tests or test_src in nonhermetic_tests:
             continue
         stem = test_src[len("tests/"):-len(".rs")]
         test_srcs = [test_src] + support_srcs
@@ -279,3 +286,36 @@ def tddy_rust_crate(
     for excluded in excluded_tests:
         if excluded not in integration_tests:
             fail("excluded_tests names %s, which is not a tests/*.rs file of %s" % (excluded, native.package_name()))
+
+    # Non-hermetic tests apart from the hermetic set: their own targets, tagged `external` so Bazel
+    # never caches a result (the host tool's version is an input no action key sees), `no-sandbox`
+    # so the host's qemu, firmware and /dev/kvm stay reachable, and `qemu` so `--config=qemu`
+    # selects exactly this set. Bazel fetches nothing for them: qemu comes from the dev shell's
+    # PATH, forwarded by `--config=qemu` in .bazelrc.
+    for test_src in nonhermetic_tests:
+        if test_src not in integration_tests:
+            fail("nonhermetic_tests names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
+        stem = test_src[len("tests/"):-len(".rs")]
+        test_srcs = [test_src] + support_srcs
+        rust_test(
+            name = "nonhermetic-test-" + stem,
+            crate_name = stem.replace("-", "_"),
+            srcs = test_srcs,
+            crate_root = test_src,
+            deps = lib_deps + normal_deps + test_deps,
+            proc_macro_deps = normal_proc_macros + test_proc_macros,
+            data = package_files + test_data + bin_data,
+            args = serial_args,
+            env = run_env,
+            edition = edition,
+            crate_features = crate_features,
+            compile_data = _without(package_files, test_srcs),
+            rustc_env = test_env,
+            tags = [
+                "external",
+                "no-sandbox",
+                "nonhermetic",
+                "qemu",
+            ],
+            timeout = "long",
+        )

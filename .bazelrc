@@ -18,5 +18,12 @@ common --experimental_convenience_symlinks=ignore
 
 test --test_output=errors
 
+# Non-hermetic qemu tests (`nonhermetic-test-*`, tagged external/no-sandbox/qemu): they spawn the
+# qemu of the nix dev shell (flake.nix ships pkgs.qemu), which Bazel must never fetch. Run them
+# from the dev shell so its PATH is the one forwarded: `./dev bazel test --config=qemu
+# //packages/tddy-vm:nonhermetic-test-library_unit …`. Without qemu on that PATH they fail loudly.
+test:qemu --test_env=PATH
+test:qemu --test_tag_filters=qemu
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc
