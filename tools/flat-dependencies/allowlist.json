@@ -1,0 +1,1562 @@
+{
+  "schema_version": 1,
+  "description": "Shrink-only baseline allowlist of pre-existing flat-dependency violations and legacy >10,000-line package ceilings. Adding a new entry is forbidden; stale entries fail the guard.",
+  "max_prod_lines_default": 10000,
+  "max_test_lines_default": 10000,
+  "edge_violations": [
+    {
+      "from": "//packages/tddy-accounts:tddy-accounts",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-accounts:tddy-accounts",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-acp:tddy-acp",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-acp:tddy-acp",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-agent-backend:tddy-agent-backend",
+      "to": "//packages/tddy-toolcall:tddy-toolcall"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-cli-sessions:tddy-cli-sessions"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-daemon-auth:tddy-daemon-auth"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-host-roster:tddy-host-roster"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-sandbox-recipes:tddy-sandbox-recipes"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-semantic-index:tddy-semantic-index"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-session-agents:tddy-session-agents"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-session-split:tddy-session-split"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-subagent-worktree:tddy-subagent-worktree"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-work-queue:tddy-work-queue"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-agent-launch:tddy-agent-launch",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-app-debug:tddy-app-debug",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-app-debug:tddy-app-debug",
+      "to": "//packages/tddy-daemon-auth:tddy-daemon-auth"
+    },
+    {
+      "from": "//packages/tddy-app-debug:tddy-app-debug",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-app-debug:tddy-app-debug",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-app-debug:tddy-app-debug",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build-buildroot:tddy-build-buildroot"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build-docker:tddy-build-docker"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build-qemu:tddy-build-qemu"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build-rust:tddy-build-rust"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build-typescript:tddy-build-typescript"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-bsp:tddy-bsp",
+      "to": "//packages/tddy-session-catalog:tddy-session-catalog"
+    },
+    {
+      "from": "//packages/tddy-build-buildroot:tddy-build-buildroot",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-build-docker:tddy-build-docker",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-build-qemu:tddy-build-qemu",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-build-rust:tddy-build-rust",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-build-typescript:tddy-build-typescript",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-cli-sessions:tddy-cli-sessions",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-code-restructuring:tddy-code-restructuring",
+      "to": "//packages/tddy-lsp:tddy-lsp"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-acp:tddy-acp"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-bsp:tddy-bsp"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build-buildroot:tddy-build-buildroot"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build-docker:tddy-build-docker"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build-qemu:tddy-build-qemu"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build-rust:tddy-build-rust"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build-typescript:tddy-build-typescript"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-session-catalog:tddy-session-catalog"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-tui:tddy-tui"
+    },
+    {
+      "from": "//packages/tddy-coder:tddy-coder",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-coding-subagent:tddy-coding-subagent",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-coding-subagent:tddy-coding-subagent",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-coding-subagent:tddy-coding-subagent",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-agent-skills:tddy-agent-skills"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-presenter:tddy-presenter"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-session-actions:tddy-session-actions"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-session-worktree:tddy-session-worktree"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-toolcall:tddy-toolcall"
+    },
+    {
+      "from": "//packages/tddy-core:tddy-core",
+      "to": "//packages/tddy-workflow-engine:tddy-workflow-engine"
+    },
+    {
+      "from": "//packages/tddy-credential-sync:tddy-credential-sync",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-daemon-auth:tddy-daemon-auth",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-daemon-auth:tddy-daemon-auth",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-daemon-auth:tddy-daemon-auth",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-daemon-auth:tddy-daemon-auth",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-daemon-kernel:tddy-daemon-kernel",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-daemon-kernel:tddy-daemon-kernel",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-daemon-kernel:tddy-daemon-kernel",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-daemon-kernel:tddy-daemon-kernel",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-daemon-kernel:tddy-daemon-kernel",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-credential-sync:tddy-credential-sync"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-livekit:tddy-livekit"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-daemon-livekit:tddy-daemon-livekit",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-agent-launch:tddy-agent-launch"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-app-debug:tddy-app-debug"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-automations:tddy-automations"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-code-restructuring:tddy-code-restructuring"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-coding-subagent:tddy-coding-subagent"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-daemon-auth:tddy-daemon-auth"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-github-inbox:tddy-github-inbox"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-host-roster:tddy-host-roster"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-index-daemon:tddy-index-daemon"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-metrics-store:tddy-metrics-store"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-model-registry:tddy-model-registry"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-session-lifecycle:tddy-session-lifecycle"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-session-tool-client:tddy-session-tool-client"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-work-queue:tddy-work-queue"
+    },
+    {
+      "from": "//packages/tddy-daemon-rpc:tddy-daemon-rpc",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-sandbox-darwin:tddy-sandbox-darwin"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-sandbox-qemu:tddy-sandbox-qemu"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-sandbox-recipes:tddy-sandbox-recipes"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-subagent-worktree:tddy-subagent-worktree"
+    },
+    {
+      "from": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-demo-vm-service:tddy-demo-vm-service",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-demo-vm-service:tddy-demo-vm-service",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-demo-vm-service:tddy-demo-vm-service",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-demo-vm-service:tddy-demo-vm-service",
+      "to": "//packages/tddy-vm:tddy-vm"
+    },
+    {
+      "from": "//packages/tddy-demo-vm-service:tddy-demo-vm-service",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-discovery:tddy-discovery",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-discovery:tddy-discovery",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-discovery:tddy-discovery",
+      "to": "//packages/tddy-session-tool-client:tddy-session-tool-client"
+    },
+    {
+      "from": "//packages/tddy-discovery:tddy-discovery",
+      "to": "//packages/tddy-subagent-worktree:tddy-subagent-worktree"
+    },
+    {
+      "from": "//packages/tddy-git:tddy-git",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-github-inbox:tddy-github-inbox",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-github:tddy-github",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-github:tddy-github",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-host-roster:tddy-host-roster",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-host-service:tddy-host-service",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-index-daemon:tddy-index-daemon",
+      "to": "//packages/tddy-code-analysis:tddy-code-analysis"
+    },
+    {
+      "from": "//packages/tddy-index-daemon:tddy-index-daemon",
+      "to": "//packages/tddy-code-restructuring:tddy-code-restructuring"
+    },
+    {
+      "from": "//packages/tddy-index-daemon:tddy-index-daemon",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-index-daemon:tddy-index-daemon",
+      "to": "//packages/tddy-lsp:tddy-lsp"
+    },
+    {
+      "from": "//packages/tddy-index-daemon:tddy-index-daemon",
+      "to": "//packages/tddy-zed-extensions:tddy-zed-extensions"
+    },
+    {
+      "from": "//packages/tddy-ios-emulator:tddy-ios-emulator",
+      "to": "//packages/tddy-screenshare:tddy-screenshare"
+    },
+    {
+      "from": "//packages/tddy-livekit:tddy-livekit",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-lsp-executor:tddy-lsp-executor",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-lsp-executor:tddy-lsp-executor",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-lsp-executor:tddy-lsp-executor",
+      "to": "//packages/tddy-index-daemon:tddy-index-daemon"
+    },
+    {
+      "from": "//packages/tddy-lsp-executor:tddy-lsp-executor",
+      "to": "//packages/tddy-lsp:tddy-lsp"
+    },
+    {
+      "from": "//packages/tddy-model-registry:tddy-model-registry",
+      "to": "//packages/tddy-acp:tddy-acp"
+    },
+    {
+      "from": "//packages/tddy-model-registry:tddy-model-registry",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-model-registry:tddy-model-registry",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-model-registry:tddy-model-registry",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-agent-skills:tddy-agent-skills"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-session-worktree:tddy-session-worktree"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-toolcall:tddy-toolcall"
+    },
+    {
+      "from": "//packages/tddy-presenter:tddy-presenter",
+      "to": "//packages/tddy-workflow-engine:tddy-workflow-engine"
+    },
+    {
+      "from": "//packages/tddy-projects:tddy-projects",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-rdp:tddy-rdp",
+      "to": "//packages/tddy-screenshare:tddy-screenshare"
+    },
+    {
+      "from": "//packages/tddy-remote-shell:tddy-remote-shell",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-sandbox-darwin:tddy-sandbox-darwin",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-sandbox-qemu:tddy-sandbox-qemu",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-sandbox-recipes:tddy-sandbox-recipes",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-sandbox-runner:tddy-sandbox-runner",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-sandbox-runner:tddy-sandbox-runner",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-sandbox-runner:tddy-sandbox-runner",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-sandbox-runner:tddy-sandbox-runner",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-screen-sharing:tddy-screen-sharing",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-screen-sharing:tddy-screen-sharing",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-screen-sharing:tddy-screen-sharing",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-screen-sharing:tddy-screen-sharing",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-screen-sharing:tddy-screen-sharing",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-screenshare:tddy-screenshare",
+      "to": "//packages/tddy-livekit:tddy-livekit"
+    },
+    {
+      "from": "//packages/tddy-service:tddy-service",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-service:tddy-service",
+      "to": "//packages/tddy-tui:tddy-tui"
+    },
+    {
+      "from": "//packages/tddy-session-actions:tddy-session-actions",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-session-activity:tddy-session-activity",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-coding-subagent:tddy-coding-subagent"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-model-registry:tddy-model-registry"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-session-sync:tddy-session-sync"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-subagent-worktree:tddy-subagent-worktree"
+    },
+    {
+      "from": "//packages/tddy-session-agents:tddy-session-agents",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-work-queue:tddy-work-queue"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-session-files:tddy-session-files",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-accounts:tddy-accounts"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-agent-launch:tddy-agent-launch"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-automations:tddy-automations"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-cli-sessions:tddy-cli-sessions"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-coder:tddy-coder"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-coding-subagent:tddy-coding-subagent"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-credentials:tddy-credentials"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-daemon-auth:tddy-daemon-auth"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-demo-vm-service:tddy-demo-vm-service"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-github-inbox:tddy-github-inbox"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-metrics-store:tddy-metrics-store"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-model-registry:tddy-model-registry"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-semantic-index:tddy-semantic-index"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-session-agents:tddy-session-agents"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-session-split:tddy-session-split"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-session-sync:tddy-session-sync"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-subagent-worktree:tddy-subagent-worktree"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-supervisor:tddy-supervisor"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-test-hosts:tddy-test-hosts"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-work-queue:tddy-work-queue"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-session-lifecycle:tddy-session-lifecycle",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-cli-sessions:tddy-cli-sessions"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-daemon-auth:tddy-daemon-auth"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-daemon-sandbox:tddy-daemon-sandbox"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-semantic-index:tddy-semantic-index"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-session-agents:tddy-session-agents"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-session-files:tddy-session-files"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-session-split:tddy-session-split",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-session-tool-client:tddy-session-tool-client",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-session-tool-client:tddy-session-tool-client",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-session-worktree:tddy-session-worktree",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-session-worktree:tddy-session-worktree",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-spawn:tddy-spawn",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-spawn:tddy-spawn",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-spawn:tddy-spawn",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-spawn:tddy-spawn",
+      "to": "//packages/tddy-supervisor:tddy-supervisor"
+    },
+    {
+      "from": "//packages/tddy-ssh-key:tddy-ssh-key",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-ssh-key:tddy-ssh-key",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-session-lifecycle:tddy-session-lifecycle"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-spawn:tddy-spawn"
+    },
+    {
+      "from": "//packages/tddy-telegram-control:tddy-telegram-control",
+      "to": "//packages/tddy-telegram:tddy-telegram"
+    },
+    {
+      "from": "//packages/tddy-telegram:tddy-telegram",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-telegram:tddy-telegram",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-telegram:tddy-telegram",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-terminal-rpc:tddy-terminal-rpc",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-automations:tddy-automations"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-tool-engine:tddy-tool-engine",
+      "to": "//packages/tddy-worktree-service:tddy-worktree-service"
+    },
+    {
+      "from": "//packages/tddy-toolcall:tddy-toolcall",
+      "to": "//packages/tddy-session-actions:tddy-session-actions"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-code-restructuring:tddy-code-restructuring"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-discovery:tddy-discovery"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-index-daemon:tddy-index-daemon"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-lsp-executor:tddy-lsp-executor"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-sandbox-runner:tddy-sandbox-runner"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-session-activity:tddy-session-activity"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-session-tool-client:tddy-session-tool-client"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-terminal-rpc:tddy-terminal-rpc"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-tool-engine:tddy-tool-engine"
+    },
+    {
+      "from": "//packages/tddy-tools:tddy-tools",
+      "to": "//packages/tddy-workflow-recipes:tddy-workflow-recipes"
+    },
+    {
+      "from": "//packages/tddy-tui:tddy-tui",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-vm:tddy-vm",
+      "to": "//packages/tddy-build-qemu:tddy-build-qemu"
+    },
+    {
+      "from": "//packages/tddy-vm:tddy-vm",
+      "to": "//packages/tddy-build:tddy-build"
+    },
+    {
+      "from": "//packages/tddy-vm:tddy-vm",
+      "to": "//packages/tddy-host-service:tddy-host-service"
+    },
+    {
+      "from": "//packages/tddy-vnc:tddy-vnc",
+      "to": "//packages/tddy-screenshare:tddy-screenshare"
+    },
+    {
+      "from": "//packages/tddy-work-queue:tddy-work-queue",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-work-queue:tddy-work-queue",
+      "to": "//packages/tddy-git:tddy-git"
+    },
+    {
+      "from": "//packages/tddy-work-queue:tddy-work-queue",
+      "to": "//packages/tddy-github-inbox:tddy-github-inbox"
+    },
+    {
+      "from": "//packages/tddy-work-queue:tddy-work-queue",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-work-queue:tddy-work-queue",
+      "to": "//packages/tddy-session-worktree:tddy-session-worktree"
+    },
+    {
+      "from": "//packages/tddy-workflow-engine:tddy-workflow-engine",
+      "to": "//packages/tddy-agent-backend:tddy-agent-backend"
+    },
+    {
+      "from": "//packages/tddy-workflow-engine:tddy-workflow-engine",
+      "to": "//packages/tddy-changeset:tddy-changeset"
+    },
+    {
+      "from": "//packages/tddy-workflow-engine:tddy-workflow-engine",
+      "to": "//packages/tddy-toolcall:tddy-toolcall"
+    },
+    {
+      "from": "//packages/tddy-workflow-recipes:tddy-workflow-recipes",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-workflow-recipes:tddy-workflow-recipes",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-core:tddy-core"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-daemon-kernel:tddy-daemon-kernel"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-github-inbox:tddy-github-inbox"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-github:tddy-github"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-projects:tddy-projects"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-remote-shell:tddy-remote-shell"
+    },
+    {
+      "from": "//packages/tddy-worktree-service:tddy-worktree-service",
+      "to": "//packages/tddy-ssh-key:tddy-ssh-key"
+    },
+    {
+      "from": "//packages/tddy-zed-extensions:tddy-zed-extensions",
+      "to": "//packages/tddy-code-restructuring:tddy-code-restructuring"
+    },
+    {
+      "from": "//packages/tddy-zed-extensions:tddy-zed-extensions",
+      "to": "//packages/tddy-lsp:tddy-lsp"
+    }
+  ],
+  "size_caps": {
+    "tddy-agent-backend": {
+      "max_prod_lines": 10598,
+      "max_test_lines": 10000
+    },
+    "tddy-agent-launch": {
+      "max_prod_lines": 36212,
+      "max_test_lines": 35947
+    },
+    "tddy-code-restructuring": {
+      "max_prod_lines": 52597,
+      "max_test_lines": 58222
+    },
+    "tddy-coder": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 11249
+    },
+    "tddy-daemon": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 23220
+    },
+    "tddy-daemon-rpc": {
+      "max_prod_lines": 28722,
+      "max_test_lines": 62310
+    },
+    "tddy-discovery": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 12134
+    },
+    "tddy-git-stub": {
+      "max_prod_lines": 17615,
+      "max_test_lines": 10000
+    },
+    "tddy-host-service": {
+      "max_prod_lines": 13643,
+      "max_test_lines": 13928
+    },
+    "tddy-integration-tests": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 17630
+    },
+    "tddy-session-activity": {
+      "max_prod_lines": 15537,
+      "max_test_lines": 19467
+    },
+    "tddy-session-lifecycle": {
+      "max_prod_lines": 17301,
+      "max_test_lines": 78106
+    },
+    "tddy-tool-engine": {
+      "max_prod_lines": 14987,
+      "max_test_lines": 13768
+    },
+    "tddy-tools": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 11263
+    },
+    "tddy-tools-cli": {
+      "max_prod_lines": 10000,
+      "max_test_lines": 13822
+    },
+    "tddy-workflow-recipes": {
+      "max_prod_lines": 10170,
+      "max_test_lines": 10204
+    }
+  }
+}

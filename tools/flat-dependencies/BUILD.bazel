@@ -1,0 +1,17 @@
+load("//bazel:python_test.bzl", "python_test")
+
+exports_files([
+    "allowlist.json",
+    "crates.json",
+    "guard.py",
+])
+
+python_test(
+    name = "guard_test",
+    main = "guard_test.py",
+    data = [
+        "allowlist.json",
+        "crates.json",
+        "guard.py",
+    ],
+)

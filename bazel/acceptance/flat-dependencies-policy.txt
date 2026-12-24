@@ -1,0 +1,26 @@
+# build(bazel): adopt flat-dependency policy, :api subpackage support, and guard (PR #1357)
+# Checked with:
+#   scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt
+#   scripts/flat-dependencies-check.sh
+
+# Guard self-tests
+test  //tools/flat-dependencies:guard_test
+
+# Real-crate proof of Cargo + Bazel :api subpackages (tddy-credentials/api -> tddy-credential-sync/api -> tddy-accounts)
+build //packages/tddy-credentials/api:api
+build //packages/tddy-credential-sync/api:api
+build //packages/tddy-credentials:tddy-credentials
+build //packages/tddy-credential-sync:tddy-credential-sync
+build //packages/tddy-accounts:tddy-accounts
+test  //packages/tddy-credentials:tddy-credentials-unit
+test  //packages/tddy-credential-sync:tddy-credential-sync-unit
+test  //packages/tddy-credential-sync:test-credential_propagation_acceptance
+test  //packages/tddy-credential-sync:test-fs_port
+test  //packages/tddy-credential-sync:test-peer_admission_unit
+test  //packages/tddy-credential-sync:test-reconciliation_unit
+test  //packages/tddy-credential-sync:test-sync_journal_unit
+test  //packages/tddy-credential-sync:test-wrapped_payload_unit
+test  //packages/tddy-accounts:tddy-accounts-unit
+test  //packages/tddy-accounts:test-accounts_service_acceptance
+test  //tools/flat-dependencies:api_diamond_wiring_test
+test  //packages/tddy-fs:tddy-fs-unit
