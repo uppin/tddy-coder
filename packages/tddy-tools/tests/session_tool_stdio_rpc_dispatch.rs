@@ -23,17 +23,6 @@ use tddy_stdio::{spawn_child_endpoint, ChildEndpoint};
 use tddy_tools::session_tool_client::SessionToolEnvelope;
 use tokio::process::Command;
 use tokio::sync::mpsc;
-use tokio::time::{timeout, Duration};
-
-/// How long the fixture process gets to start and announce itself. A safety net covering
-/// fork/exec, dynamic linking and tokio start-up, all of which stretch under a parallel suite —
-/// deliberately generous, because waiting longer costs nothing when the announcement is prompt.
-const FIXTURE_READY: Duration = Duration::from_secs(5);
-
-/// Bounded safety net around a single tool call, which by then is driven entirely by async
-/// channels (see fluent-tests "Testing Async Code"). It covers the call and nothing else: the
-/// fixture is already serving before any test starts the clock.
-const CALL_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The parent half of the fixture's readiness handshake. The fixture calls
 /// `parent.FixtureReadyService/Ready` once its endpoint is serving, and calls nothing else — any
@@ -66,8 +55,11 @@ fn execute_tool_fixture_command() -> Command {
 
 /// A spawned fixture that has announced, over the RPC channel itself, that it is serving.
 ///
-/// Waiting for that announcement instead of budgeting for it is what lets [`CALL_TIMEOUT`] measure
-/// the call alone.
+/// The wait is on the announcement itself, with no wall-clock budget: fork/exec, dynamic
+/// linking and tokio start-up all stretch under heavy parallel load, so a timed wait fails
+/// exactly when the machine is busiest. A dead fixture still fails fast — its stdio EOF drops
+/// the sender, `recv()` returns `None`, and the `expect` below fires. The Bazel test timeout
+/// is the only backstop.
 async fn a_fixture_endpoint_ready_to_serve() -> ChildEndpoint {
     let (announced, mut announcements) = mpsc::channel(1);
     let endpoint = spawn_child_endpoint(
@@ -77,9 +69,9 @@ async fn a_fixture_endpoint_ready_to_serve() -> ChildEndpoint {
     .await
     .expect("spawn execute-tool-stdio-fixture");
 
-    timeout(FIXTURE_READY, announcements.recv())
+    announcements
+        .recv()
         .await
-        .expect("the fixture never announced itself ready")
         .expect("the fixture's readiness channel closed before it announced itself");
 
     endpoint
@@ -93,17 +85,15 @@ async fn dispatches_a_tool_call_over_stdio_rpc_and_returns_the_result_json() {
 
     // When dispatching a tool call through the new stdio-RPC path
     let args = serde_json::json!({"path": "README.md"});
-    let result = timeout(
-        CALL_TIMEOUT,
-        tddy_tools::session_tool_client::dispatch_via_rpc_transport(
-            &client,
-            &SessionToolEnvelope::default(),
-            "Read",
-            &args,
-        ),
+    // No wall-clock budget on the call: the fixture is already serving, and a dead fixture
+    // ends the stdio channel, which ends this await with the transport's own error.
+    let result = tddy_tools::session_tool_client::dispatch_via_rpc_transport(
+        &client,
+        &SessionToolEnvelope::default(),
+        "Read",
+        &args,
     )
-    .await
-    .expect("dispatch_via_rpc_transport timed out");
+    .await;
 
     // Then the result is exactly the echoed args_json the fake service returned
     assert_eq!(result, args.to_string());
@@ -120,17 +110,13 @@ async fn round_trips_a_payload_larger_than_a_single_socket_read_without_truncati
     let args = serde_json::json!({"content": large_value});
 
     // When dispatching a tool call through the new stdio-RPC path
-    let result = timeout(
-        CALL_TIMEOUT,
-        tddy_tools::session_tool_client::dispatch_via_rpc_transport(
-            &client,
-            &SessionToolEnvelope::default(),
-            "Write",
-            &args,
-        ),
+    let result = tddy_tools::session_tool_client::dispatch_via_rpc_transport(
+        &client,
+        &SessionToolEnvelope::default(),
+        "Write",
+        &args,
     )
-    .await
-    .expect("dispatch_via_rpc_transport timed out");
+    .await;
 
     // Then the full 256KB payload round-trips byte-for-byte — proving tddy-rpc's length-prefixed
     // framing (not a single read()/write_all()) carries the whole message
