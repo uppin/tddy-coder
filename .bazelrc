@@ -38,5 +38,12 @@ test:host-root --test_tag_filters=host-root
 # Run with `bazel test --config=cgroups <label>` inside a delegated cgroup v2 subtree (or as root).
 test:cgroups --test_tag_filters=cgroups
 
+# Non-hermetic seatbelt tests (`nonhermetic-test-*`, tagged external/no-sandbox/seatbelt): they apply
+# a macOS seatbelt profile of their own, which macOS refuses inside Bazel's darwin-sandbox, so they
+# run unsandboxed against the host's /usr/bin/sandbox-exec. Nothing comes from nix, so the
+# acceptance runner runs them itself on macOS: `bazel test --config=seatbelt
+# //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance …`.
+test:seatbelt --test_tag_filters=seatbelt
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc

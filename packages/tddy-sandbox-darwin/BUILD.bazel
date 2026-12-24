@@ -16,14 +16,18 @@ tddy_rust_crate(
         "//packages/tddy-session-tool-client",
         "//packages/tddy-workspace-bins",
     ],
-    test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner"},
-    # Two start `sandbox-exec`, which applies a seatbelt profile: macOS refuses a second one inside Bazel's own
-    # darwin-sandbox (`sandbox_apply: Operation not permitted`). In `sandbox_runner_behavior_acceptance`, 2 of 3 tests
-    # pass and `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` fails with no text; see its TODO.
-    # cargo still runs them.
-    excluded_tests = [
+    test_bins = {
+        "tddy-demo-tui": "//packages/tddy-demo-tui",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+    },
+    # Each applies a seatbelt profile of its own (`sandbox-exec`, or the runner's jail), which macOS refuses inside Bazel's
+    # darwin-sandbox (`sandbox_apply: Operation not permitted`): separate non-hermetic targets, run with --config=seatbelt.
+    nonhermetic_tag = "seatbelt",
+    nonhermetic_tests = [
         "tests/profile_loopback_validity.rs",
-        "tests/sandbox_runner_behavior_acceptance.rs",
         "tests/seatbelt_confinement_acceptance.rs",
     ],
+    # `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` still fails outside Bazel's sandbox too (2 of 3 pass
+    # under --config=seatbelt): not a nesting cause; see its TODO. cargo still runs it.
+    excluded_tests = ["tests/sandbox_runner_behavior_acceptance.rs"],
 )

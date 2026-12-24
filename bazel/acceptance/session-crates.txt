@@ -14,9 +14,9 @@ test  //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
 test  //packages/tddy-daemon-sandbox:test-tool_catalog_sync
 test  //packages/tddy-daemon-sandbox:test-tool_egress_allowlist_acceptance
 test  //packages/tddy-daemon-sandbox:test-workspace_tool_sandbox_plan_unit
+nonhermetic-test seatbelt //packages/tddy-daemon-sandbox:nonhermetic-test-hermetic_build_action_acceptance
 excluded packages/tddy-daemon-sandbox/tests/action_sandbox_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
 excluded packages/tddy-daemon-sandbox/tests/declared_tools_workspace_jail_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
-excluded packages/tddy-daemon-sandbox/tests/hermetic_build_action_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
 excluded packages/tddy-daemon-sandbox/tests/sandbox_runner_spawn_smoke.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
 excluded packages/tddy-daemon-sandbox/tests/sandbox_runner_stdio_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
 excluded packages/tddy-daemon-sandbox/tests/sandbox_session_stdio_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md
