@@ -13,5 +13,5 @@ test  //packages/tddy-remote-shell:test-ssh_shell_acceptance
 test  //packages/tddy-agent-backend:test-spec_headless_turn_deadline
 test  //packages/tddy-agent-backend:test-conversation_id_adapter_unit
 test  //packages/tddy-sandbox-cgroups:test-cgroups_spawn
-test  //packages/tddy-sandbox-cgroups:test-jail_smoke
-test  //packages/tddy-sandbox-cgroups:test-stdio_piping_acceptance
+nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke
+nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-stdio_piping_acceptance

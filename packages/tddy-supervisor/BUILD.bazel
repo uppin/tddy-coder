@@ -19,12 +19,60 @@ tddy_rust_crate(
         "//:supervisor.yaml.production",
         "//packages/tddy-coding-agent-specs:specs",
     ],
+    test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"},
     # Fails the same way under cargo on this host (macOS: a half-closed socket reports the caller gone).
     unit_test_skips = [
         "relay::tests::half_closing_stdin_delivers_eof_and_lets_child_finish_without_reporting_caller_gone",
     ],
-    # They run the `tddy-supervisor` binary through `env!("CARGO_BIN_EXE_tddy-supervisor")` and write into
-    # `env!("CARGO_TARGET_TMPDIR")`, neither of which Bazel defines: they do not compile. cargo still runs them.
+    # Real OS ancestor-ownership checks walk up to `/` expecting uid 0 or euid. Bazel's
+    # `linux-sandbox` runs inside an unprivileged user namespace where host uid 0 is unmapped
+    # (`uid 65534` / `nobody`), which `tddy-supervisor` must refuse. Run these outside the sandbox
+    # with `bazel test --config=host-root` instead of weakening the security check.
+    nonhermetic_tag = "host-root",
+    nonhermetic_unit_tests = [
+        "config::tests::loads_a_policy_file_named_by_a_relative_path",
+        "config::tests::loads_a_policy_file_that_only_the_supervisor_can_write",
+        "host_socket::tests::creates_a_socket_owned_by_the_user_and_closed_to_everybody_else",
+        "host_socket::tests::hands_back_a_listener_that_accepts_connections",
+        "host_socket::tests::narrows_a_directory_that_was_left_wider",
+        "host_socket::tests::never_removes_a_file_that_is_not_a_socket",
+        "host_socket::tests::refuses_a_directory_that_is_a_symlink_and_leaves_its_target_alone",
+        "host_socket::tests::replaces_a_socket_a_previous_run_left_behind",
+        "policy::tests::a_binary_an_exec_root_names_as_a_file_is_run_and_its_sibling_is_not",
+        "policy::tests::a_binary_outside_every_exec_root_is_refused",
+        "policy::tests::a_binary_under_a_trusted_prefix_root_whose_own_directory_is_group_writable_and_sticky_runs",
+        "policy::tests::a_binary_under_an_exec_root_directory_owned_by_the_supervisor_is_run",
+        "policy::tests::a_binary_whose_file_or_any_parent_is_writable_by_others_is_refused::case_1_group_writable_file",
+        "policy::tests::a_binary_whose_file_or_any_parent_is_writable_by_others_is_refused::case_2_world_writable_file",
+        "policy::tests::a_binary_whose_file_or_any_parent_is_writable_by_others_is_refused::case_3_group_writable_parent",
+        "policy::tests::a_binary_whose_file_or_any_parent_is_writable_by_others_is_refused::case_4_world_writable_parent",
+        "policy::tests::a_binary_whose_file_or_any_parent_is_writable_by_others_is_refused::case_5_sticky_world_writable_parent_like_tmp",
+        "policy::tests::a_file_swapped_after_the_check_is_not_what_is_execd",
+        "policy::tests::a_group_writable_directory_below_a_trusted_prefix_is_still_refused",
+        "policy::tests::a_symlink_outside_every_root_to_a_file_a_root_names_runs_that_file",
+        "policy::tests::a_symlink_under_a_root_to_a_file_outside_every_root_is_refused",
+        "policy::tests::the_same_store_root_without_the_trusted_prefix_mark_is_refused",
+        "supervisor::tests::creates_every_mapped_users_daemon_socket_when_it_is_built",
+        "supervisor::tests::hands_the_service_its_own_socket_first_and_every_user_socket_after_it",
+        "supervisor::tests::refuses_to_be_built_when_a_mapped_users_socket_cannot_be_created",
+        "user_sockets::tests::a_mapped_os_user_gets_one_daemon_socket_at_its_derived_path",
+        "user_sockets::tests::a_rebuild_drops_the_listener_of_a_user_no_longer_mapped",
+        "user_sockets::tests::a_rebuild_keeps_the_listener_of_a_user_the_new_mapping_still_names",
+        "users_file::tests::loads_a_users_yaml_only_the_supervisor_can_write",
+        "users_watch::tests::a_blank_file_seen_mid_save_is_not_applied",
+        "users_watch::tests::a_save_that_truncates_in_place_is_reported_as_the_new_mapping_and_nothing_else",
+        "users_watch::tests::a_saved_edit_becomes_the_current_mapping_and_is_reported",
+        "users_watch::tests::an_explicitly_empty_mapping_is_applied",
+        "users_watch::tests::an_invalid_edit_is_refused_once_not_in_a_self_retriggering_loop",
+        "users_watch::tests::an_invalid_users_yaml_edit_keeps_the_running_mapping",
+    ],
+    nonhermetic_tests = [
+        "tests/supervisor_service_environment.rs",
+        "tests/supervisor_socket_handoff.rs",
+        "tests/supervisor_user_sockets.rs",
+    ],
+    # Remaining real-binary integration tests left excluded until screened under `--config=host-root`
+    # (see docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md). cargo still runs them.
     excluded_tests = [
         "tests/relayed_io.rs",
         "tests/spawn_pty.rs",

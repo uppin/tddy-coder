@@ -25,5 +25,18 @@ test --test_output=errors
 test:qemu --test_env=PATH
 test:qemu --test_tag_filters=qemu
 
+# Non-hermetic host-root tests (`nonhermetic-*`, tagged external/no-sandbox/host-root): tests
+# (`tddy-supervisor`) that check real OS ancestor ownership all the way up to root-owned `/`.
+# Bazel's `linux-sandbox` enters an unprivileged user namespace that maps only the caller's uid,
+# leaving host uid 0 unmapped (`65534` / `nobody`), which the supervisor's trust checks must
+# refuse. Run with `bazel test --config=host-root <label>` (needs no nix and no root).
+test:host-root --test_tag_filters=host-root
+
+# Non-hermetic cgroups tests (`nonhermetic-test-*`, tagged external/no-sandbox/cgroups): Linux
+# rootless jail tests (`tddy-sandbox-cgroups`) that require a writable delegated cgroup v2 subtree
+# (`Delegate=yes` or root) plus user/net/mount namespaces, which `linux-sandbox` mounts read-only.
+# Run with `bazel test --config=cgroups <label>` inside a delegated cgroup v2 subtree (or as root).
+test:cgroups --test_tag_filters=cgroups
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc
