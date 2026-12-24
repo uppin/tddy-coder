@@ -1,0 +1,17 @@
+# A worktree cut with -b from a remote-tracking branch tracks it (git's default autoSetupMerge); a local start point does not.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m base
+init -q --bare -b main ../origin.git
+remote add origin ../origin.git
+push -q origin main
+fetch -q origin
+worktree add -b tracking ../wt-tracking origin/main
+worktree add -q -b quiet-tracking ../wt-quiet origin/main
+worktree add -q -b plain ../wt-plain main
+config --get branch.tracking.remote
+config --get branch.tracking.merge
+config --get branch.quiet-tracking.merge
+config --get branch.plain.remote
+-C ../wt-tracking rev-parse --abbrev-ref @{upstream}

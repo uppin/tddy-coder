@@ -1,0 +1,36 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git init -q --bare -b main ../origin.git
+[exit 0]
+$ git remote add origin ../origin.git
+[exit 0]
+$ git push -q origin main
+[exit 0]
+$ git fetch -q origin
+[exit 0]
+$ git worktree add -b tracking ../wt-tracking origin/main
+branch 'tracking' set up to track 'origin/main'.
+HEAD is now at 0ee2dc9 base
+[exit 0]
+$ git worktree add -q -b quiet-tracking ../wt-quiet origin/main
+[exit 0]
+$ git worktree add -q -b plain ../wt-plain main
+[exit 0]
+$ git config --get branch.tracking.remote
+origin
+[exit 0]
+$ git config --get branch.tracking.merge
+refs/heads/main
+[exit 0]
+$ git config --get branch.quiet-tracking.merge
+refs/heads/main
+[exit 0]
+$ git config --get branch.plain.remote
+[exit 1]
+$ git -C ../wt-tracking rev-parse --abbrev-ref @{upstream}
+origin/main
+[exit 0]

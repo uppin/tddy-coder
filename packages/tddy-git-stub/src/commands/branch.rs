@@ -135,6 +135,33 @@ fn set_upstream_to(cx: &Cx, repo: &Repo, upstream: &str, names: &[String]) -> R<
     Ok(())
 }
 
+/// git's default `branch.autoSetupMerge`: a branch created from a remote-tracking branch tracks it.
+/// Records `branch.<name>.remote|merge` when `start` names `refs/remotes/<remote>/<branch>` (and no
+/// local branch or tag of the same name wins the lookup) and returns `<remote>/<branch>`; any other
+/// start point sets nothing.
+pub fn track_remote_start(repo: &Repo, name: &str, start: &str) -> R<Option<String>> {
+    if refs::resolve(repo, &format!("refs/heads/{start}"))?.is_some()
+        || refs::resolve(repo, &format!("refs/tags/{start}"))?.is_some()
+        || refs::resolve(repo, &format!("refs/remotes/{start}"))?.is_none()
+    {
+        return Ok(None);
+    }
+    let Some((remote, branch)) = start.split_once('/') else {
+        return Ok(None);
+    };
+    let mut file = ConfigFile::load(&repo.common_dir.join("config"))?;
+    file.set(
+        &Key::parse(&format!("branch.{name}.remote")).unwrap(),
+        remote,
+    )?;
+    file.set(
+        &Key::parse(&format!("branch.{name}.merge")).unwrap(),
+        &format!("refs/heads/{branch}"),
+    )?;
+    file.save()?;
+    Ok(Some(start.to_string()))
+}
+
 fn show_current(cx: &Cx, repo: &Repo) -> R<()> {
     if let Some(name) = head::read(repo)?.branch() {
         cx.out(&format!("{name}\n"));
