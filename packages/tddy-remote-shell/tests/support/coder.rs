@@ -32,7 +32,6 @@ const RECORD_THE_CALL: &str = "here=\"$(dirname \"$0\")\"\n\
 /// (`coder ssh` / `ssh -tt`), where job control works in either shell; bash — a shell
 /// workspaces also ship as `sh` — gives the stand-in the same semantics (own process group
 /// per background command, no diagnostic) deterministically on both hosts.
-
 /// An executable `coder` stand-in and the directory it lives in.
 pub struct StandInCoder {
     dir: tempfile::TempDir,
