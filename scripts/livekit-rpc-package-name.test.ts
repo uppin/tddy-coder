@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { realGitPath } from "./real-git";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,7 +33,7 @@ function importsOfTheOldName(): Array<[string, string[]]> {
   let files: string[] = [];
   try {
     files = execFileSync(
-      "git",
+      realGitPath(),
       ["grep", "-l", "-E", "from ['\"]tddy-livekit-web['\"]", "--", "packages/*/src/**", "packages/*/cypress/**"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     )
