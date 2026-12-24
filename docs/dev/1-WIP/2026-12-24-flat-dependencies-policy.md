@@ -3,7 +3,7 @@
 **Date**: 2026-12-24
 **Status**: 🚧 In Progress
 **Type**: Feature (build & architecture infrastructure)
-**Complexity**: 4 — policy guide, 136-crate classification & shrink-only baseline allowlist, `tddy_rust_api` / `tddy_rust_crate(has_api, bin_deps)` macro support, Python guard + Bazel test + runner, and real-crate proof (`tddy-credential-sync` → `tddy-accounts`)
+**Complexity**: 4 — policy guide faithful to tinker-studio, 136-crate classification & shrink-only allowlist with its lock, `tddy_rust_api` / `tddy_rust_crate(has_api, testonly)` macro support, Python guard over a `genquery` + line counter, and real-crate proof (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts`)
 **Snapshot mode:** full
 **PR**: [#1357](https://github.com/uppin/tddy-coder/pull/1357) · **Branch**: `feature/bazel-rust-3/flat-dependencies-policy` · **Title**: `build(bazel): adopt flat-dependency policy, :api subpackage support, and guard`
 
@@ -17,41 +17,50 @@ State A below is distilled from that file. Do not duplicate grep traces or file 
 
 Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 
-- [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **ℹ INFORMATIVE**: Lists the 18 remaining `_OFF_BAZEL` crates whose pre-existing violation edges are baselined in `tools/flat-dependencies/allowlist.json` so `#1340`–`#1348` never add an allowlist entry.
+- [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **ℹ INFORMATIVE**: Lists the 18 remaining `_OFF_BAZEL` crates; their rows in `tools/flat-dependencies/allowlist.json` carry `waits_for` the PR of `#1340`–`#1348` that brings them onto Bazel, so those PRs never add a row.
+- [`2026-12-25-flat-dependencies-split-order.md`](../todo/2026-12-25-flat-dependencies-split-order.md) — **➕ RECORDED HERE**: the order of the splits of the 11 packages over 10,000 lines.
 - **Code issues:** `packages/tddy-credential-sync/docs/code-issues/`, `packages/tddy-accounts/docs/code-issues/`, and `packages/tddy-fs/docs/code-issues/` contain **0 claimed issues** blocking this change.
 - **Lesson numbering coordination:** Highest lesson on `origin/master` (`aeca289a4`) is **65** (`#1339`). Open PR `#1354` holds **66**, and open PR `#1355` reserves **67**. This PR reserves **Lesson 68** (verify against `origin/master` at `/green`).
 
 ## Flat-dependency classification & edges
 
-Per the policy introduced by this PR:
+Per the policy this PR introduces ([guide](../guides/flat-dependencies.md), planning rules 1, 10 and 11):
 
-| Crate / Target | Class | Role in this PR |
+| Package / target | Class | Role in this PR |
 |---|---|---|
-| `tddy-credential-sync` (`//packages/tddy-credential-sync:tddy-credential-sync`) | `deep_module` | Proof crate: exposes `//packages/tddy-credential-sync/api:api` (`interface`) |
-| `//packages/tddy-credential-sync/api:api` | `interface` | New `:api` subpackage (`AccountSyncSummary`, `PeerTransport`, wire value types & `TransportError`) |
-| `tddy-accounts` (`//packages/tddy-accounts:tddy-accounts`) | `deep_module` | Consumer switched from `//packages/tddy-credential-sync` to `//packages/tddy-credential-sync/api` |
-| `tddy-fs` (`//packages/tddy-fs:tddy-fs`) | `library` | `production_code_in` extended to scan `api/` alongside `src/` |
-| `//tools/flat-dependencies:guard_test`, `:api_diamond_wiring_test` | `testonly` | Guard test suite and diamond wiring proof test |
+| `tddy-credentials` | deep module | Gains `//packages/tddy-credentials/api` (`AccountId`, `ProviderId`: two newtypes, no crypto) |
+| `//packages/tddy-credentials/api` | interface (by its name) | New |
+| `tddy-credential-sync` | deep module | Gains `//packages/tddy-credential-sync/api` |
+| `//packages/tddy-credential-sync/api` | interface (by its name) | New: `AccountSyncSummary`, `PeerTransport`, `PeerId`, `RecordKey`, `PeerAdvertisement`, `SignedAdvertisement`, `WrappedRecords`, `Ack`, `TransportError` |
+| `tddy-accounts` | deep module | Its library **and its tests** depend on `//packages/tddy-credential-sync/api` only (they use `AccountSyncSummary` alone) |
+| `tddy-fs` | library | `testing::production_code_in` scans `api/` beside `src/` |
+| `//tools/flat-dependencies:*` | outside `packages/`; Python tests | Guard and line counter |
 
-- **Edges added:**
-  - `//packages/tddy-credential-sync:tddy-credential-sync` (`deep_module`) → `//packages/tddy-credential-sync/api:api` (`interface`) — **allowed**.
-  - `//packages/tddy-credential-sync/api:api` (`interface`) → `//packages/tddy-credentials:tddy-credentials` (`deep_module` — Wait: see allowlist note below! `RecordKey` carries `tddy_credentials::{AccountId, ProviderId}` until `tddy-credentials/api` is carved out; alternatively `tddy-credential-sync/api` carries `RecordKey` with `tddy_credentials` OR `tddy-accounts` cuts `tddy-accounts -> tddy-credential-sync` and `tddy-credential-sync/api -> tddy-credentials` is evaluated before green — see § Open design decision below!).
-  - `//packages/tddy-accounts:tddy-accounts` (`deep_module`) → `//packages/tddy-credential-sync/api:api` (`interface`) — **allowed**.
-- **Allowlist impact:** Establishes the shrink-only baseline (372 edges after cutting `//packages/tddy-accounts:tddy-accounts -> //packages/tddy-credential-sync:tddy-credential-sync` from the 373 pre-existing baseline; 16 legacy >10,000-line ceilings). **Adds 0 new implementation-to-implementation edges.**
+- **Edges added** (rule 11 — each names an `:api`):
+  - `//packages/tddy-credentials:tddy-credentials` → `//packages/tddy-credentials/api` — its own interface.
+  - `//packages/tddy-credential-sync:tddy-credential-sync` → `//packages/tddy-credential-sync/api` — its own interface.
+  - `//packages/tddy-credential-sync/api` → `//packages/tddy-credentials/api` — interface → interface.
+  - `//packages/tddy-accounts:tddy-accounts` (and its tests) → `//packages/tddy-credential-sync/api`, replacing the edge to
+    the implementation.
+- **Edges cut:** `tddy-accounts` → `tddy-credential-sync` (production). It has no row in the allowlist, which is State B.
+- **This PR adds no edge from a deep module to the implementation of another, and it adds no allowlist row.** The
+  baseline it establishes is the measured graph (§ Where the debt is), not an addition.
+- **Size (rule 10)** — production lines before (2026-12-25), and the treatment:
 
-> **Important check on `//packages/tddy-credential-sync/api` → `//packages/tddy-credentials`:**
-> `RecordKey` in `tddy-credential-sync/src/transport.rs` uses `tddy_credentials::{AccountId, ProviderId}`, and `tddy-credentials` is classified `deep_module` (it holds Argon2id/AEAD vault implementation). An `interface` (`:api`) may **not** depend on a `deep_module`! Therefore, during `/green`, **either**:
-> 1. Split `//packages/tddy-credentials/api` (`AccountId`, `ProviderId` value types — 2 tiny newtypes with zero crypto logic!) in the same proof PR so `//packages/tddy-credential-sync/api` depends only on `//packages/tddy-credentials/api` (`interface -> interface`, 100% pure!), **or**
-> 2. Keep `RecordKey`/`PeerTransport` on `tddy-credentials/api` so ZERO `interface -> deep_module` edge ever exists in the allowlist!
-> Option (1) (`tddy-credentials/api` for `AccountId`, `ProviderId`, `VaultError`, `CredentialStore`) is 100% pure, adds zero allowlist entries, and keeps `interface -> deep_module` at **0** workspace-wide! Plan for Option (1) in Green steps below!
+  | Target | Production lines before | After | Treatment |
+  |---|---|---|---|
+  | `tddy-credentials` | 1,756 | about 1,700 (+ `:api` ~60) | none |
+  | `tddy-credential-sync` | 725 | about 550 (+ `:api` ~180) | none |
+  | `tddy-accounts` | 2,362 | ~2,362 | none |
+  | `tddy-fs` | 1,478 | ~1,485 | none |
 
 ## Affected packages
 
 - [`tddy-credential-sync`](../../../packages/tddy-credential-sync/) (adds `api/` subpackage)
-- [`tddy-credentials`](../../../packages/tddy-credentials/) (adds `api/` subpackage for pure identity/store contract types `AccountId`, `ProviderId` so `tddy-credential-sync/api` has zero `deep_module` deps!)
-- [`tddy-accounts`](../../../packages/tddy-accounts/) (switches `//packages/tddy-credential-sync` → `//packages/tddy-credential-sync/api`)
+- [`tddy-credentials`](../../../packages/tddy-credentials/) (adds `api/` subpackage for `AccountId`, `ProviderId`)
+- [`tddy-accounts`](../../../packages/tddy-accounts/) (switches to `//packages/tddy-credential-sync/api`)
 - [`tddy-fs`](../../../packages/tddy-fs/) (`testing::production_code_in` scans `api/` alongside `src/`)
-- Bazel & tooling layer: `docs/dev/guides/flat-dependencies.md`, `tools/flat-dependencies/{BUILD.bazel,crates.json,allowlist.json,guard.py,guard_test.py,api_diamond_wiring_test.rs}`, `bazel/{rust.bzl,python_test.bzl}`, `bazel/acceptance/flat-dependencies-policy.txt`, `scripts/flat-dependencies-check.sh`, `AGENTS.md`, `.agents/skills/migration-to-bazel/SKILL.md`
+- Bazel & tooling: `docs/dev/guides/flat-dependencies.md`, `tools/flat-dependencies/{BUILD.bazel,crates.json,allowlist.json,guard.py,guard_test.py,lines.py,lines_test.py,api_diamond_wiring_test.rs}`, root `BUILD.bazel` (`FLAT_DEPENDENCY_PACKAGES`, genquery `//:flat_dependency_rules`), `bazel/{rust.bzl,python_test.bzl}`, `bazel/acceptance/flat-dependencies-policy.txt`, `scripts/flat-dependencies-check.sh`, `AGENTS.md`, `.agents/skills/migration-to-bazel/SKILL.md`, `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`
 
 ## Related feature documentation
 
@@ -61,21 +70,24 @@ Per the policy introduced by this PR:
 
 ## Summary and background
 
-Adopt a flat-dependency architecture policy modelled on `tinker-studio` across all 136 Rust workspace crates in `tddy-coder`, add Cargo+Bazel `:api` subpackage support to `bazel/rust.bzl`, prove the mechanism on a real workspace crate pair (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts` + diamond wiring), and ship the host-only Bazel guard (`tools/flat-dependencies/guard.py` + `scripts/flat-dependencies-check.sh` beside `scripts/bazel-acceptance.sh`) so every subsequent PR — starting with `#1340`–`#1348` — is mechanically prevented from adding implementation-to-implementation edges, growing packages past 10,000 lines, or adding allowlist entries.
+Adopt the flat-dependency policy of `tinker-studio` (`docs/architecture/flat-dependencies.md` and `tools/flat-dependencies/` there) across all 136 Rust workspace crates of `tddy-coder`, adapted to this repository: the `api/` of a package as a Cargo module and a Bazel target, Bazel on developer hosts only, no CI job. Add `:api` support to `bazel/rust.bzl`, prove it on a real crate pair, and ship the guard as a Bazel test over a `genquery`, so that every later PR — starting with `#1340`–`#1348` — cannot add an edge from a deep module to another's implementation or an allowlist row without a red test.
+
+**2026-12-25 — re-made faithful to the source.** The first version was planned from a summary, without the source. § Gaps fixed against the source lists what changed.
 
 ## Responsibility
 
-- `docs/dev/guides/flat-dependencies.md`: complete policy specification (5 classes, allowed-edge matrix, per-target rule, Cargo+Bazel `:api` subpackage layout & `mod _api_dispatch` pattern, 10k-line caps, shrink-only allowlist, guard usage, changeset planning rule)
-- `tools/flat-dependencies/crates.json`: classification of all 136 workspace crates + 10 explicit per-target overrides
-- `tools/flat-dependencies/allowlist.json`: shrink-only baseline allowlist of pre-existing edge violations and 16 legacy >10,000-line package ceilings
-- `bazel/rust.bzl`: `tddy_rust_api(...)`, `tddy_rust_crate(has_api = True, bin_deps = [...])`, `api-cargo-files` wiring, and `_drop_upgraded_apis` (`E0464` prevention when `dev_deps`/`bin_deps` upgrades an `:api` dep to the impl)
-- `bazel/python_test.bzl`: zero-external-dep Starlark `python_test` rule for Bazel 9
-- `tools/flat-dependencies/guard.py`, `guard_test.py`, `BUILD.bazel`, `api_diamond_wiring_test.rs`: Python 3.9+ stdlib guard reading `bazel query --output=streamed_jsonproto`, complete unit/acceptance test suite, and diamond wiring proof test
-- `scripts/flat-dependencies-check.sh`: host-only guard runner beside `scripts/bazel-acceptance.sh` (clean env, nix-free `PATH`, `--nohome_rc`)
-- `bazel/acceptance/flat-dependencies-policy.txt`: acceptance list
-- Real-crate proof: `packages/tddy-credentials/api/`, `packages/tddy-credential-sync/api/`, `packages/tddy-accounts` consuming `//packages/tddy-credential-sync/api`, plus `packages/tddy-fs/src/testing.rs` scanning `api/` alongside `src/`
-- `AGENTS.md` pointer to `docs/dev/guides/flat-dependencies.md` and `scripts/flat-dependencies-check.sh`
-- `.agents/skills/migration-to-bazel/SKILL.md`: Lesson 68 (or next free after `#1354`/`#1355`)
+- `docs/dev/guides/flat-dependencies.md`: the policy — the operator's two rules, the classes, the rule per target, interfaces, size (treatments, parts of a crate, `whole`, tests-only parts, packages over the limit), depth target, allowlist and its lock, edges no row may hold, classification with its judgement calls and corrections, metrics, planning rules 1–11, the guard
+- `tools/flat-dependencies/crates.json`: the class of every one of the 136 crates, by path; no per-target overrides
+- `tools/flat-dependencies/allowlist.json`: 411 `P` rows and 55 `T` rows of deep → deep edges, numbered, with `waits_for` on the rows of crates still off Bazel
+- `tools/flat-dependencies/guard_test.py`: `MAY_STAY`, the lock of the allowlist (row number + edge), the repository tests and the rule on small graphs
+- `tools/flat-dependencies/guard.py`: the guard (red stub in this commit)
+- `tools/flat-dependencies/lines.py` + `lines_test.py`: the line counter of § Size (ported, implemented: the numbers of this changeset come from it)
+- Root `BUILD.bazel`: `FLAT_DEPENDENCY_PACKAGES` and `genquery(name = "flat_dependency_rules")`, which the guard test reads
+- `bazel/python_test.bzl`: `deps` and `env` (with `$(rootpath …)`) on the zero-dependency Python test rule
+- `bazel/rust.bzl`: `tddy_rust_api(...)`, `tddy_rust_crate(has_api = True, testonly = True)`, `api-cargo-files` wiring, `_drop_upgraded_apis`
+- `scripts/flat-dependencies-check.sh`: runs the guard and line tests nix-free, and lists the packages over or near the limit (information only)
+- Real-crate proof: `packages/tddy-credentials/api/`, `packages/tddy-credential-sync/api/`, `tddy-accounts` on `//packages/tddy-credential-sync/api`, `tddy-fs` scanning `api/`
+- `AGENTS.md` pointer; `.agents/skills/migration-to-bazel/SKILL.md` lesson
 
 ## Boundaries
 
@@ -83,7 +95,8 @@ Adopt a flat-dependency architecture policy modelled on `tinker-studio` across a
 - Does not move any of the 18 `_OFF_BAZEL` crates onto Bazel (`#1340`–`#1348` own them)
 - Does not add any CI workflow job (Bazel stays host-only; cargo stays the build of record)
 - Does not add any external dependency to `MODULE.bazel`, `Cargo.toml`, or `Cargo.lock`
-- Does not refactor or shrink the 16 legacy >10,000-line crates — freezes them at their current baseline ceilings
+- Does not split the 11 packages over 10,000 lines: the size rule is a planning rule, and the order of their splits is a TODO record
+- Does not cut the edges no row may hold (guide § Edges no row may hold); see § Open decision
 
 ## Placement
 
@@ -91,7 +104,7 @@ Adopt a flat-dependency architecture policy modelled on `tinker-studio` across a
 **Unit:** standalone
 **Base:** `master`
 **Snapshot mode:** full — touches Bazel, tooling, and proof Rust crates (`scripts/ci-web-only.ts` classifies as `full`)
-**Why standalone:** lands first on `master` so all of `#1340`–`#1348` can rebase onto `master` and consume `tddy_rust_api`, `tddy_rust_crate(has_api, bin_deps)`, `crates.json`, `allowlist.json`, and `scripts/flat-dependencies-check.sh` without unstacking `gh stack #1349`.
+**Why standalone:** lands first on `master` so all of `#1340`–`#1348` can rebase onto `master` and consume `tddy_rust_api`, `tddy_rust_crate(has_api, testonly)`, `crates.json`, `allowlist.json`, and `scripts/flat-dependencies-check.sh` without unstacking `gh stack #1349`.
 
 ## Dependencies
 
@@ -105,10 +118,10 @@ None — standalone PR off `master`.
 
 The first push of this PR (Commit 2 — never this PR's deliverable):
 
-- Complete policy document (`docs/dev/guides/flat-dependencies.md`), 136-crate classification table (`tools/flat-dependencies/crates.json`), and baseline allowlist (`tools/flat-dependencies/allowlist.json`) for operator review
+- Complete policy document (`docs/dev/guides/flat-dependencies.md`), 136-crate classification (`tools/flat-dependencies/crates.json`), numbered baseline allowlist (`tools/flat-dependencies/allowlist.json`) and its lock `MAY_STAY`, for operator review
 - Public API stub in `tools/flat-dependencies/guard.py` raising `NotImplementedError("TODO(flat-dependencies-policy): implement")`
-- Fully implemented failing test suite `tools/flat-dependencies/guard_test.py` (12 fluent Given-When-Then tests covering classification completeness, every allowed/forbidden edge pair, intra-package per-target enforcement, stale allowlist detection, allowlist growth refusal, and 10,000-line prod/test caps) wired via `tools/flat-dependencies/BUILD.bazel` + `bazel/python_test.bzl`
-- Failing runner `scripts/flat-dependencies-check.sh` and failing acceptance list `bazel/acceptance/flat-dependencies-policy.txt` (red on `guard_test`, missing `//packages/tddy-credentials/api:api`, `//packages/tddy-credential-sync/api:api`, and `//tools/flat-dependencies:api_diamond_wiring_test`)
+- Fully implemented failing test suite `tools/flat-dependencies/guard_test.py` (43 tests, ported from tinker-studio's) and the implemented line counter `lines.py` + `lines_test.py`, wired via `tools/flat-dependencies/BUILD.bazel`, `bazel/python_test.bzl` and the root `genquery`
+- Failing runner `scripts/flat-dependencies-check.sh` and failing acceptance list `bazel/acceptance/flat-dependencies-policy.txt` (red on `guard_test`, and on the missing `//packages/tddy-credentials/api`, `//packages/tddy-credential-sync/api` and `//tools/flat-dependencies:api_diamond_wiring_test`)
 - **STOP at Step 6e** for operator acceptance-test review before `/green`!
 
 ## Green wave
@@ -118,60 +131,111 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 **Concurrent with:** standalone off `master`
 **Blocks:** `#1340`–`#1348` (`gh stack #1349`), which rebase onto `master` after this PR merges
 
-## State A (current state at `origin/master` `aeca289a4`)
+## State A (current state at `origin/master` `23d90ad3d`)
 
 - 118/136 Rust workspace crates build and test under Bazel; 18 remain `_OFF_BAZEL` (`#1340`–`#1348`).
-- `bazel/rust.bzl` has `tddy_rust_crate` with no `:api` subpackage macro, no `has_api`, no `bin_deps`, and no `_drop_upgraded_apis`.
-- No flat-dependency policy, crate classification table, allowlist, or `bazel query` guard exists.
-- Across all 136 crates, 373 pre-existing production edges violate the flat-dependency rule (282 live on Bazel, 91 on `_OFF_BAZEL` crates) and 16 packages exceed 10,000 production or 10,000 test lines.
+- `bazel/rust.bzl` has `tddy_rust_crate` with no `:api` subpackage macro, no `has_api`, no `testonly` and no `_drop_upgraded_apis`.
+- No flat-dependency policy, class table, allowlist or guard exists.
+- Measured with the source's rules: 411 deep → deep production edges between packages (95 involve a crate off Bazel) and 55 test-only ones (21), plus 11 edges no row may hold. 11 packages are over 10,000 production or test lines, counted without blank lines and comments.
 - `packages/tddy-fs/src/testing.rs::production_code_in` walks only `crate_dir/src`.
 
 ## State B (target state when green)
 
 - `docs/dev/guides/flat-dependencies.md` published and linked from `AGENTS.md`.
-- `tools/flat-dependencies/crates.json` classifies all 136 crates + 10 target overrides; `tools/flat-dependencies/allowlist.json` holds the verified shrink-only baseline (372 edges after cutting `tddy-accounts -> tddy-credential-sync`, 16 frozen >10k ceilings).
-- `bazel/rust.bzl` provides `tddy_rust_api`, `tddy_rust_crate(has_api = True, bin_deps = [...])`, `api-cargo-files`, and `_drop_upgraded_apis`.
-- `packages/tddy-credentials/api/` (`AccountId`, `ProviderId`) and `packages/tddy-credential-sync/api/` (`AccountSyncSummary`, `PeerTransport`, wire value types, `TransportError`) prove `:api` end-to-end with `tddy-accounts` depending only on `//packages/tddy-credential-sync/api` and `//tools/flat-dependencies:api_diamond_wiring_test` proving diamond type unification.
-- `packages/tddy-fs/src/testing.rs::production_code_in` scans `api/` alongside `src/` (pinned by a unit test in `tddy-fs`).
-- `tools/flat-dependencies/guard.py` passes all 12 tests in `//tools/flat-dependencies:guard_test`, and `scripts/flat-dependencies-check.sh` passes exit 0 over the live workspace graph.
-- `.agents/skills/migration-to-bazel/SKILL.md` records Lesson 68 (or next free after `#1354`/`#1355`).
+- `crates.json` classifies all 136 crates; `allowlist.json` holds 411 `P` and 55 `T` rows, equal to `MAY_STAY`, none stale.
+- Every target of a library for tests or a wiring node (tests only) on Bazel is `testonly = True`.
+- The edges no row may hold that are on Bazel are cut, or the operator decided otherwise (§ Open decision).
+- `bazel/rust.bzl` provides `tddy_rust_api`, `tddy_rust_crate(has_api = True, testonly = True)`, `api-cargo-files` and `_drop_upgraded_apis`.
+- `packages/tddy-credentials/api/` and `packages/tddy-credential-sync/api/` prove `:api` end-to-end; `tddy-accounts` and its tests depend only on `//packages/tddy-credential-sync/api`; `//tools/flat-dependencies:api_diamond_wiring_test` proves type unification across the diamond.
+- `tddy_fs::testing::production_code_in` scans `api/` beside `src/` (pinned by a unit test in `tddy-fs`).
+- `guard.py` passes every test of `//tools/flat-dependencies:guard_test` (43), `lines_test` passes (5), and `scripts/flat-dependencies-check.sh` exits 0.
+- `.agents/skills/migration-to-bazel/SKILL.md` records the lesson (next free number at `/green`).
 
 ## Green steps
 
-1. **Implement `bazel/rust.bzl` `:api` support:** add `tddy_rust_api(...)`, `has_api = False`, `bin_deps = []`, `api-cargo-files` wiring into `<name>-cargo-files` and `package_files`, and `_drop_upgraded_apis` (handling `select()` safely and preventing `E0464` on `-unit`, `test-*`, `nonhermetic-test-*`, and `bin-*` targets).
-2. **Extend `tddy-fs` `fs_port` scanner:** update `packages/tddy-fs/src/testing.rs::production_code_in` to walk `crate_dir/api` alongside `crate_dir/src` and add a unit test in `tddy-fs` proving direct disk I/O inside `api/` is caught.
-3. **Prove `:api` on real crates (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts`):**
-   - Split `packages/tddy-credentials/api/` (`AccountId`, `ProviderId`) with `tddy_rust_api(crate_name = "tddy_credentials", crates = ["serde"])` and wire `mod _api_dispatch` in `packages/tddy-credentials/src/lib.rs` (re-exporting at root for existing callers).
-   - Split `packages/tddy-credential-sync/api/` (`AccountSyncSummary`, `PeerTransport`, `PeerId`, `RecordKey`, `PeerAdvertisement`, `SignedAdvertisement`, `WrappedRecords`, `Ack`, `TransportError`) with `tddy_rust_api(crate_name = "tddy_credential_sync", crates = ["serde", "thiserror"], deps = ["//packages/tddy-credentials/api"])` — zero `deep_module` deps!
-   - Update `packages/tddy-accounts` (`BUILD.bazel` → `//packages/tddy-credential-sync/api`, 3 imports → `tddy_credential_sync::api::AccountSyncSummary`).
-   - Add `tools/flat-dependencies/api_diamond_wiring_test.rs` + `rust_test(name = "api_diamond_wiring_test")` proving diamond link & trait/type unification across `//packages/tddy-credential-sync` and `//packages/tddy-accounts`.
-4. **Implement `tools/flat-dependencies/guard.py`:** Python 3.9+ stdlib only; parse `streamed_jsonproto`, classify every target (respecting `target_overrides`, `api` targets → `interface`, `rust_test` → `testonly`, `*-build-script`/`*-build-script_` → `build_script`), verify 100% crate coverage against `Cargo.toml`, check all edges against the class matrix and `allowlist.json`, verify `_OFF_BAZEL` allowlist entries against `Cargo.toml`, reject stale allowlist entries, check `--base-allowlist` shrink-only diff when supplied, and verify production/test line counts against the 10,000-line default and `size_caps` ceilings (rejecting stale ceilings once a crate drops ≤ 10,000).
-5. **Verify `guard_test` and live runner:** run `scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt` and `scripts/flat-dependencies-check.sh` (both exit 0). Re-check `allowlist.json` has zero stale entries.
-6. **Run negative controls:**
-   - Plant `crate::crypto::hmac_sha256` inside `packages/tddy-credential-sync/api/summary.rs` → verify `bazel build //packages/tddy-credential-sync/api` fails with `E0433`; restore.
-   - Plant `std::fs::read("x")` inside `packages/tddy-credential-sync/api/summary.rs` → verify `//packages/tddy-credential-sync:test-fs_port` fails naming `api/summary.rs`; restore.
-   - Plant a temporary forbidden edge or stale allowlist entry → verify `scripts/flat-dependencies-check.sh` exits non-zero; restore.
-7. **Update `AGENTS.md` and `migration-to-bazel` skill:** add concise `AGENTS.md` pointer to `docs/dev/guides/flat-dependencies.md` and `scripts/flat-dependencies-check.sh`; add Lesson 68 (verify next free number against `origin/master` first!) to `.agents/skills/migration-to-bazel/SKILL.md`.
-8. **Run Bazel regression + scoped Cargo gates:** run `scripts/bazel-acceptance.sh --all`, scoped `cargo clippy -p tddy-fs -p tddy-credentials -p tddy-credential-sync -p tddy-accounts -- -D warnings`, `cargo fmt --all --check`, and `./test -p tddy-fs -p tddy-credentials -p tddy-credential-sync -p tddy-accounts`.
-9. **Wrap & mark ready:** `/validate-changes` → `/pr-wrap`, verify CI green (including Cargo clippy `-D warnings` and all Rust shards).
+1. **`bazel/rust.bzl` `:api` support:** `tddy_rust_api(...)`, `has_api = False`, `testonly = False` passed to every target of the crate, `api-cargo-files` wiring into `<name>-cargo-files` and `package_files`, and `_drop_upgraded_apis` (E0464 when `dev_deps` swaps an `:api` for the implementation — needed only where a `T` row stands; the proof needs none). **No `bin_deps`**: a program that joins implementations is in a wiring package.
+2. **`testonly = True`** on every target of the libraries for tests and wiring nodes (tests only) on Bazel (`tddy-acp-stub`, `tddy-demo-tui`, `tddy-git-stub`, `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons`, `tddy-tui-testkit`, `tddy-workspace-bins`, `tddy-integration-tests`, `tddy-sandbox-testkit`, `tddy-vm-testkit`), and on the fixture binaries `bin-fake_lsp`, `bin-stdio-echo-fixture`, `bin-execute-tool-stdio-fixture`.
+3. **Cut the edges no row may hold that are on Bazel** (guide § Edges no row may hold), as the operator decides (§ Open decision).
+4. **Extend `tddy-fs`:** `production_code_in` walks `crate_dir/api` beside `crate_dir/src`, with a unit test.
+5. **Prove `:api` on real crates:** `packages/tddy-credentials/api/` (`AccountId`, `ProviderId`) and `packages/tddy-credential-sync/api/` (deps `//packages/tddy-credentials/api` only), each re-exported by its implementation through `mod _api_dispatch`; `tddy-accounts` (library and tests) on `//packages/tddy-credential-sync/api`; `tools/flat-dependencies/api_diamond_wiring_test.rs` + `rust_test(name = "api_diamond_wiring_test")`.
+6. **Implement `guard.py`** as the port of tinker-studio's guard (`edges`, `node_of`, `by_crate`, `reached_from`, `classes`, `allowlist`, `members`, `problems`), adapted: packages below `packages/`, the `api/` subpackage as `<crate>:api`, `crates.json` / `allowlist.json` instead of Markdown tables, Cargo members for the crates off Bazel, the texts and tools outside `packages/` of `TEXTS` / `TOOLS`. Python 3.9 standard library only.
+7. **Verify:** `scripts/flat-dependencies-check.sh` and `scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt` exit 0.
+8. **Negative controls:** `crate::crypto::hmac_sha256` in `tddy-credential-sync/api/summary.rs` fails `bazel build //packages/tddy-credential-sync/api` (E0433); `std::fs::read("x")` there fails `//packages/tddy-credential-sync:test-fs_port`; a new row, a reused row number and a forbidden edge each fail `guard_test`. Restore each.
+9. **`AGENTS.md` and the `migration-to-bazel` lesson** (next free number against `origin/master`).
+10. **Bazel regression + scoped gates:** `scripts/bazel-acceptance.sh --all`; cargo gates are CI's.
+11. **Wrap & mark ready:** `/validate-changes` → `/pr-wrap`; record the metrics of the guide § Metrics in the PR body, before and after.
 
 ## Acceptance tests (red contract)
 
-- `tools/flat-dependencies/guard_test.py` (`//tools/flat-dependencies:guard_test`, 12 tests):
-  1. `test_rejects_unclassified_workspace_crate`
-  2. `test_allows_deep_module_depending_on_api_and_library`
-  3. `test_rejects_unallowlisted_deep_module_to_deep_module_edge`
-  4. `test_rejects_intra_package_deep_module_to_deep_module_edge`
-  5. `test_allows_intra_package_wiring_binary_override`
-  6. `test_rejects_interface_depending_on_deep_module`
-  7. `test_rejects_library_depending_on_deep_module`
-  8. `test_rejects_production_depending_on_testonly`
-  9. `test_allows_baseline_allowlisted_edge_and_rejects_stale_allowlist_entry`
-  10. `test_rejects_new_allowlist_entry_against_base_allowlist`
-  11. `test_rejects_package_exceeding_10000_prod_or_test_lines`
-  12. `test_rejects_grandfathered_package_growing_or_stale_size_cap`
+- `tools/flat-dependencies/guard_test.py` (`//tools/flat-dependencies:guard_test`, 43 tests; red on `NotImplementedError` from `guard.py`):
+  - `Repository` (3): the live graph follows the policy; every workspace crate has one known class; the allowlist and `MAY_STAY` say the same.
+  - `Reading` (7): edges between targets of two packages; `:api` stands apart (`//packages/<crate>/api:api` is `<crate>:api`); the `api/` subpackage belongs to its crate, a part is a package of its own; inside a package only library and `:api` edges count; test-only when only tests have it; what a dependency's tests have is not reached; `crates.json`, `allowlist.json` and Cargo members are read.
+  - `Rule` (33): every permitted and forbidden pair of classes in production and in tests; `:api` and interface crates; two implementations in one package; a program in a deep module judged as its package; parts and a `whole` part; a wiring-level test of a deep module; a package the query does not read; aliases; targets outside `packages/` (texts and tools); libraries for tests; rows permit only their kind; rows that no row may hold; stale rows; rows waiting for a PR; the lock; **a deleted row's number never used again**; classes of crates on and off Bazel.
+- `tools/flat-dependencies/lines_test.py` (`:lines_test`, 5 tests; green — the counter is implemented in this commit)
 - `bazel/acceptance/flat-dependencies-policy.txt` (checked with `scripts/bazel-acceptance.sh`)
-- `scripts/flat-dependencies-check.sh` (live workspace `bazel query --output=streamed_jsonproto` check)
+- `scripts/flat-dependencies-check.sh`
+
+## Gaps fixed against the source (2026-12-25)
+
+| Area | Before (planned from a summary) | Now (as tinker-studio has it) |
+|---|---|---|
+| Classes | 5: `library`, `testonly`, `interface`, `deep_module`, `wiring`, plus an invented `build_script` | library / contract, library for tests, interface, deep module, wiring node, wiring node (tests only). Build scripts and proc macros are judged as their package |
+| What a library may depend on | libraries **and interfaces** | libraries and contracts only |
+| Tests | `testonly` and every `rust_test` "may depend on any class" | **A test follows the rule**: a deep module's tests use libraries, contracts, interfaces, libraries for tests and its own fakes; a test that needs a real second module is a wiring-level test in a tests-only wiring package. The baseline gains the 55 `T` rows it had left out |
+| Library for tests | "any class" | libraries and contracts only, `testonly = True` everywhere, no program may depend on it |
+| Per-target rule | per target, but with 10 `target_overrides` reclassifying `bin-*` targets | class from the package and from the name `api` only; no overrides; a program joining implementations lives in a wiring package (`-cli` crate or `whole` part) |
+| Interfaces | layout and "no logic" | + re-export by the implementation, no forwarding functions, methods only the implementation needs stay there, `alias` is no API, interface crates `tddy-<module>-interface` need a deep module; the Cargo-module + Bazel-subpackage mechanism kept, and the deviation from the source (`api/Cargo.toml`) stated with its consequence (Cargo does not isolate `api/`; Bazel does) |
+| Allowlist | label pairs, "shrink-only" checked against an optional `--base-allowlist` | numbered `P`/`T` rows between packages; `MAY_STAY` lock in `guard_test.py` with the row number, so a new row **and a reused number** fail; `waits_for` for crates off Bazel instead of checking `Cargo.toml`; a list of edges no row may hold |
+| Size | frozen `size_caps` ceilings failing the guard | a planning rule (rule 10) with **ground-softening** and **sweep**, 9,000 near the limit, split-PR contents, `lines.py` (blank lines and comments not counted, `api/` apart), *Packages over the limit* (11, not 16) and a TODO for their order |
+| Parts of a crate, `whole` | absent | `packages/<crate>/<part>/` registration, `whole` wiring part, tests-only parts |
+| Depth target | absent | ≤ 1 deep implementation per chain, ≤ 5 hops, ≤ 2 library hops; today 24, 29, 3 |
+| Planning rules | one combined rule | rules 1–11 (rule 9 has no counterpart here; its number is kept) |
+| Corrections | absent | a class change needs a reason; § Corrections records four |
+| Metrics | absent | baseline table, recorded in a PR body before and after |
+| The guard's input | a shell pipe of `bazel query` into a CLI | a `genquery` the Bazel test reads, as the source does; the script runs the tests |
+
+## Where the debt is (edge clusters)
+
+Rows by the package they point at — the implementations others reach into (`P` / `T`):
+
+| Reached package | `P` rows | Fix that clears the cluster |
+|---|---|---|
+| `tddy-service` | 40 | Its services behind an `:api` (or the shared types down into a contract) |
+| `tddy-core` | 39 | `tddy-core` is a facade; its consumers move to the crates it re-exports, or to their `:api` |
+| `tddy-daemon-kernel` | 23 | `tddy-daemon-kernel/api` |
+| `tddy-github` | 16 (+2 `T`) | `tddy-github/api` |
+| `tddy-discovery` | 14 | `tddy-discovery/api` |
+| `tddy-host-service`, `tddy-remote-shell`, `tddy-worktree-service` | 11 each | an `:api` each |
+| `tddy-coding-agent-specs`, `tddy-session-activity`, `tddy-build` | 10 each | an `:api` each |
+| `tddy-changeset` (tests) | 8 `T` | an in-memory fake or a library for tests |
+
+Rows by the package they come from — the deep modules that reach most (`P`): `tddy-session-lifecycle` 38, `tddy-daemon-rpc` 33, `tddy-agent-launch` 31, `tddy-session-split` 19, `tddy-coder` 18, `tddy-session-agents` 15, `tddy-tools` 13, `tddy-session-activity` 12. Three of the top four are also over the size limit, and two (`tddy-session-lifecycle`, `tddy-daemon-rpc`) come onto Bazel in `#1343` and `#1345`, whose re-plans can start the cuts.
+
+## Classification concerns
+
+- **`tddy-service` was a library that hid 40 rows.** It holds service implementations and depends on `tddy-core` and `tddy-tui`. Corrected to deep module (guide § Corrections): the correction adds 42 `P` rows and one `T` row.
+- **`testonly` lumped two classes together** and let test kits depend on deep modules. Split per the source; three test kits that build real modules are wiring nodes (tests only), and the deep-module tests that use them are wiring-level tests (edges no row may hold).
+- **Libraries that hold state or do I/O** — `tddy-fs` (60 deep dependents), `tddy-task` (26), `tddy-git-exec` (19), `tddy-sandbox` (13), `tddy-stdio` (12), `tddy-session-store` (9), `tddy-actions` (9), `tddy-metrics` (5), `tddy-pty` (5), `tddy-log`, `tddy-process-capture`, `tddy-connectrpc`, `tddy-tauri-rpc`. The source says a library does no I/O and keeps no state. **Not changed here:** each correction would add a row per deep dependent (about 160 together), and several are ports with adapters that may split into a contract plus an adapter. Listed as judgement calls in the guide for the operator.
+- **Wiring nodes that may hold behaviour** — `tddy-demo-runner` ("orchestrator"), `tddy-daemon` (6,167 production lines), `tddy-tools-cli`. The guard cannot see behaviour in a wiring node; reviewers should.
+- **Libraries chain 3 hops** (`tddy-stdio` → `tddy-rpc` → `tddy-metrics` → `tddy-limits`): one library is doing a deep module's job (likely `tddy-metrics`, which serves a listener).
+
+## Open decision (for the operator, at 6e)
+
+The guard cannot pass while an edge no row may hold exists. Eleven do (guide § Edges no row may hold); eight are on Bazel now, three arrive with `#1340`/`#1343`/`#1345`/`#1347`. Either `/green` of this PR cuts the eight on Bazel (small: move `tddy-testing-commons`' use of `tddy-core` into the crates that need it, move three test files into tests-only wiring parts, rewrite two library tests onto fakes), or a ground-softening PR does it first. The wave-3 PRs that bring the other three onto Bazel cut them (§ Changes for the wave-3 re-plan).
+
+## Changes for the wave-3 re-plan
+
+What `#1340`–`#1348` must do differently from their current plans (also in the PR body):
+
+1. **Allowlist format:** rows are between packages, not labels, and numbered — `{"row": "P12", "from": "tddy-x", "to": "tddy-y", "waits_for": "#1343"}`. A cut deletes the row **and** its `MAY_STAY` line in `guard_test.py`; numbers are never reused. The rows of the crate a PR brings onto Bazel carry its number in `waits_for`; when the crate arrives, each such row must match a live edge or be deleted.
+2. **Tests follow the rule.** A crate brought onto Bazel must not get a `dev_deps` on another deep module's implementation unless a `T` row already stands for that edge. A test that needs real modules goes to a tests-only wiring part (`packages/<crate>/whole/<name>/`), class `wiring_tests_only`.
+3. **No `bin_deps`, no target overrides.** A `rust_binary` in a deep module's package is judged as that package. A program that joins implementations moves to a wiring package (an existing `-cli` crate or a `packages/<crate>/whole` part).
+4. **`testonly = True`** on every target of a library for tests or a wiring node (tests only) a PR brings onto Bazel: `tddy-room-testkit` (#1340), `tddy-e2e` and `tddy-livekit-compat-tests` (#1344).
+5. **Edges no row may hold that arrive with a crate:** `tddy-daemon-rpc` → `tddy-room-testkit` (tests; #1345 and #1340), `tddy-session-lifecycle` → `tddy-test-hosts` (production `pub mod test_util`; #1343 — `testonly` on `tddy-test-hosts` makes Bazel itself refuse it), `tddy-model-registry` → `tddy-daemon` (tests; #1347). The PR that brings the edge onto Bazel cuts it.
+6. **Class names:** `testonly` is gone — `library_for_tests` or `wiring_tests_only`; `contract` exists; `crates.json` rows are matched by `path`. `tddy-service` is a deep module.
+7. **The `:api` mechanism is unchanged** (`packages/<crate>/api` Bazel subpackage, `tddy_rust_api`, `mod _api_dispatch`), and its target is named `//packages/<crate>/api`. A new `api/` subpackage or part is added to `FLAT_DEPENDENCY_PACKAGES` in the root `BUILD.bazel` (with the crate's move from `_OFF_BAZEL`), or the guard names it as unread.
+8. **Guard names:** `//tools/flat-dependencies:guard_test` (reads `//:flat_dependency_rules`) and `:lines_test`; `scripts/flat-dependencies-check.sh` runs both. There is no `guard.py` CLI, no `--base-allowlist` and no `size_caps`.
+9. **Each changeset states** classes, edges as targets, the two confirmations, and the production lines before/after with the treatment (rules 1, 10, 11). `tddy-session-lifecycle` (18,982) and `tddy-daemon-rpc` (24,803) are over the limit: their PRs say which treatment applies. The PR body records the metrics before and after.
 
 ## TODO
 
@@ -180,11 +244,11 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 - [x] Create/update PRD documentation (`PRD-2026-12-24-flat-dependencies-policy.md`)
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests (`tools/flat-dependencies/guard_test.py`, `scripts/flat-dependencies-check.sh`, `bazel/acceptance/flat-dependencies-policy.txt`)
-- [x] Run acceptance tests (verify they fail — `guard_test`: 12/13 errors on `NotImplementedError`; `flat-dependencies-check.sh`: exit 3; `bazel-acceptance.sh`: exit 1 on missing `:api` targets and `api_diamond_wiring_test`)
-- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; awaiting operator review)
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code (Green steps 1–8)
+- [x] Re-make the policy and tests faithful to tinker-studio (2026-12-25; § Gaps fixed against the source)
+- [x] Run acceptance tests (verify they fail for the right reason)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; awaiting operator review, incl. § Open decision)
+- [ ] TDD Green — Green steps 1–10
 - [ ] Update documentation with progress
-- [ ] Run `scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt`, `scripts/flat-dependencies-check.sh`, `scripts/bazel-acceptance.sh --all`, and scoped cargo gates — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Final wrap & mark ready (/pr-wrap)
+

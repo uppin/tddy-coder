@@ -4,14 +4,34 @@ exports_files([
     "allowlist.json",
     "crates.json",
     "guard.py",
+    "lines.py",
 ])
 
+# Compares the edges between the targets of packages/, as Bazel has them, with the policy
+# (docs/dev/guides/flat-dependencies.md): the classes in crates.json and the rows of allowlist.json.
 python_test(
     name = "guard_test",
+    size = "small",
     main = "guard_test.py",
+    deps = ["guard.py"],
     data = [
         "allowlist.json",
         "crates.json",
-        "guard.py",
+        "//:Cargo.toml",
+        "//:flat_dependency_rules",
     ],
+    env = {
+        "ALLOWLIST": "$(rootpath allowlist.json)",
+        "CARGO_TOML": "$(rootpath //:Cargo.toml)",
+        "CLASSES": "$(rootpath crates.json)",
+        "RULES": "$(rootpath //:flat_dependency_rules)",
+    },
+)
+
+# The counter of lines behind the numbers that a changeset states (§ Size).
+python_test(
+    name = "lines_test",
+    size = "small",
+    main = "lines_test.py",
+    deps = ["lines.py"],
 )
