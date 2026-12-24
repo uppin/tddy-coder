@@ -1,5 +1,6 @@
 //! Which git a test runs: the stub through `TDDY_GIT_BIN` or the workspace bin dir, never `git` on
-//! `PATH` — and the transitional marker that lends a test the host git (`#bazel-rust-2` 8/19).
+//! `PATH` — and the named real-git interop set, the only tests lent the host git (`#bazel-rust-2`
+//! 8/19, 16/19).
 
 use std::ffi::OsString;
 use std::fs;
@@ -127,8 +128,14 @@ fn the_command_runs_the_program() {
     assert_eq!(PathBuf::from(command.get_program()), stub);
 }
 
+/// A name from the real-git interop set; these tests stand a fake `git` on `PATH`, so nothing real
+/// runs.
+fn an_interop_test() -> &'static str {
+    git_stub::REAL_GIT_INTEROP_TESTS[0]
+}
+
 #[test]
-fn the_marker_lends_the_host_git_found_on_path() {
+fn an_interop_test_is_lent_the_host_git_found_on_path() {
     // Given
     let path_dir = tempfile::tempdir().unwrap();
     let host_git = an_executable(path_dir.path(), "git");
@@ -136,30 +143,60 @@ fn the_marker_lends_the_host_git_found_on_path() {
         .set(GIT_BIN_ENV, "/the/stub")
         .set("PATH", path_dir.path());
     // When
-    let marker = git_stub::host_git_until("test-node");
+    let guard = git_stub::real_git_interop(an_interop_test());
     // Then
     assert_eq!(
         std::env::var_os(GIT_BIN_ENV),
         Some(host_git.into_os_string())
     );
-    assert_eq!(marker.node(), "test-node");
+    assert_eq!(guard.node(), an_interop_test());
 }
 
 #[test]
-fn dropping_the_marker_restores_the_stub() {
+fn dropping_the_interop_guard_restores_the_stub() {
     // Given
     let path_dir = tempfile::tempdir().unwrap();
     an_executable(path_dir.path(), "git");
     let _env = Env::take()
         .set(GIT_BIN_ENV, "/the/stub")
         .set("PATH", path_dir.path());
-    let marker = git_stub::host_git_until("test-node");
+    let guard = git_stub::real_git_interop(an_interop_test());
     // When
-    drop(marker);
+    drop(guard);
     // Then
     assert_eq!(
         std::env::var_os(GIT_BIN_ENV),
         Some(OsString::from("/the/stub"))
+    );
+}
+
+#[test]
+#[should_panic(expected = "not in the real-git interop set")]
+fn a_test_outside_the_interop_set_is_refused_the_host_git() {
+    // Given
+    let path_dir = tempfile::tempdir().unwrap();
+    an_executable(path_dir.path(), "git");
+    let _env = Env::take()
+        .set(GIT_BIN_ENV, "/the/stub")
+        .set("PATH", path_dir.path());
+    // When
+    let _guard = git_stub::real_git_interop("a_test_that_only_happens_to_use_git");
+}
+
+#[test]
+fn the_interop_set_is_small_and_names_each_test_once() {
+    // Given
+    let set = git_stub::REAL_GIT_INTEROP_TESTS;
+    // When
+    let mut distinct = set.to_vec();
+    distinct.sort_unstable();
+    distinct.dedup();
+    // Then
+    assert_eq!(distinct.len(), set.len(), "{set:?}");
+    assert!(
+        set.len() <= 7,
+        "the real-git interop set grew to {}: {set:?}",
+        set.len()
     );
 }
 
