@@ -874,6 +874,18 @@ struct Span {
 /// Merge `ours` and `theirs` against `base`, with `ours`/`theirs` conflict markers. Change
 /// spans that overlap or abut join one unit; equal replacements merge cleanly.
 fn merge3(base: &[u8], ours: &[u8], theirs: &[u8]) -> (Vec<u8>, bool) {
+    merge3_labeled(base, ours, theirs, "ours", "theirs")
+}
+
+/// [`merge3`] with the marker labels named, as `git merge` writes them (`HEAD`, the merged
+/// ref). Also the content engine of the merge family's tree merge.
+pub(crate) fn merge3_labeled(
+    base: &[u8],
+    ours: &[u8],
+    theirs: &[u8],
+    our_label: &str,
+    their_label: &str,
+) -> (Vec<u8>, bool) {
     let base_lines = xdiff::split_lines(base);
     let ours_lines = xdiff::split_lines(ours);
     let theirs_lines = xdiff::split_lines(theirs);
@@ -931,11 +943,11 @@ fn merge3(base: &[u8], ours: &[u8], theirs: &[u8]) -> (Vec<u8>, bool) {
             _ if ours_content == theirs_content => merged.extend(ours_content),
             _ => {
                 conflicted = true;
-                merged.push((b"<<<<<<< ours".to_vec(), true));
+                merged.push((format!("<<<<<<< {our_label}").into_bytes(), true));
                 merged.extend(ours_content.into_iter().map(|(b, _)| (b, true)));
                 merged.push((b"=======".to_vec(), true));
                 merged.extend(theirs_content.into_iter().map(|l| (l.0, true)));
-                merged.push((b">>>>>>> theirs".to_vec(), true));
+                merged.push((format!(">>>>>>> {their_label}").into_bytes(), true));
             }
         }
         pos = end;
@@ -997,7 +1009,7 @@ fn side_content(
     let mut out: Vec<(Vec<u8>, bool)> = Vec::new();
     let mut pos = start;
     for span in spans {
-        if span.end <= start || span.start >= end {
+        if span.end < start || span.start > end {
             continue;
         }
         for line in &base[pos..span.start.max(start)] {

@@ -237,6 +237,26 @@ impl ProjectHomePort for DaemonProjectHome {
         })
     }
 
+    async fn run_git_op(
+        &self,
+        target: SessionTarget,
+        op: tddy_worktree_service::session_git_ops::GitOp,
+        identity: PushIdentity,
+    ) -> Result<
+        tddy_worktree_service::session_git_ops::GitOpOutcome,
+        tddy_worktree_service::session_git_ops::GitOpError,
+    > {
+        let custom = self.launch.session_git_op_runner.clone();
+        tokio::task::spawn_blocking(move || match custom {
+            Some(runner) => runner.run_git_op(&target, op, &identity),
+            None => tddy_worktree_service::session_git_ops::run_git_op(&target, op, &identity),
+        })
+        .await
+        .map_err(|e| {
+            tddy_worktree_service::session_git_ops::GitOpError::Git(format!("git task failed: {e}"))
+        })?
+    }
+
     /// The worktrees of `project_id` on this host, from the snapshot the Worktrees screen's stream
     /// opens with, so the tool and the screen cannot disagree (`#start-parity` 3/9).
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>> {

@@ -3,17 +3,21 @@
 //! `read-tree` stays in [`crate::commands`] (the remotes node owns it); this node extends its flags
 //! there when the index-based diffs need more than `read-tree -u --reset`.
 
-mod apply;
+pub(crate) mod apply;
 pub(crate) mod binpatch;
 mod check_ignore;
 mod diff;
-mod merge_base;
+pub(crate) mod merge_base;
 mod rev_list;
-mod xdiff;
+pub(crate) mod xdiff;
 
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
 use crate::Subcommand;
+
+pub(crate) use apply::merge3_labeled;
+pub(crate) use diff::stat_between;
+pub(crate) use xdiff::is_binary;
 
 pub(crate) fn run_cx(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
     match sub {

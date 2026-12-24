@@ -96,6 +96,8 @@ pub(crate) struct CliSessionStart<'a> {
     pub session_tool_token: Option<String>,
     /// What begins the session's token file and its renewal.
     pub renewal_site: crate::agent_token_renewal::TokenRenewalSite,
+    /// Optional local worktree cut override (`None` in production).
+    pub worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 }
 
 /// The shell that reaches `target`, resolved as `subject`: an ssh target's transport, or a

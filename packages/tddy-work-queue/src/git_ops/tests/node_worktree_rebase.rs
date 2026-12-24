@@ -70,8 +70,6 @@ impl ANodeInItsOwnWorktree {
 
 #[test]
 fn rebase_onto_runs_in_the_worktree_that_holds_the_branch() {
-    // TODO(#bazel-rust-2 git-stub-merge): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given `feature` checked out in a node's own worktree, the repository's checkout on master
     let node = a_node_in_its_own_worktree();
 

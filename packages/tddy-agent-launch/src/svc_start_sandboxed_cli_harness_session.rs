@@ -187,6 +187,7 @@ impl LaunchSessions {
             },
             &work_queue_parent,
             progress,
+            self.worktree_cut.as_ref(),
         )
         .await?;
 

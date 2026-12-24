@@ -40,6 +40,9 @@ pub struct StatusEntry {
     pub unstaged: Option<Delta>,
     /// The old path of a staged rename.
     pub from: Option<String>,
+    /// The porcelain code of an unmerged path (`UU`, `DU`, …), when a merge, rebase or
+    /// stash apply stopped on it.
+    pub unmerged: Option<(char, char)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -85,13 +88,28 @@ pub fn compute(repo: &Repo, head: &Flat, index: &Flat, untracked: Untracked) -> 
             .or_insert_with(|| blank(path))
             .unstaged = Some(Delta::Added);
     }
-    let untracked = match untracked {
+    // A conflicted path reports its stage code, nothing else: it is neither staged,
+    // unstaged nor untracked, whatever the stage-0 index says about it.
+    let conflicts = crate::unmerged::load(repo)?;
+    if !conflicts.is_empty() {
+        for (path, stages) in &conflicts {
+            let row = rows.entry(path.clone()).or_insert_with(|| blank(path));
+            row.staged = None;
+            row.unstaged = None;
+            row.from = None;
+            row.unmerged = Some(stages.code());
+        }
+    }
+    let mut untracked = match untracked {
         Untracked::No => Vec::new(),
         mode => {
             let ignore = Ignore::new(repo);
             workdir::untracked(repo, &known, Some(&ignore), mode == Untracked::All)?
         }
     };
+    if !conflicts.is_empty() {
+        untracked.retain(|p| !conflicts.contains_key(p.trim_end_matches('/')));
+    }
     Ok(Status {
         entries: rows.into_values().collect(),
         untracked,
@@ -104,6 +122,7 @@ fn blank(path: &str) -> StatusEntry {
         staged: None,
         unstaged: None,
         from: None,
+        unmerged: None,
     }
 }
 

@@ -1,13 +1,15 @@
 //! Acceptance: a streamed session start runs as a task, names it first, and cancelling that task ends
-//! the start CANCELLED — its clone killed, nothing left behind.
+//! the start CANCELLED — its clone stopped, nothing left behind.
 //!
-//! A slow clone needs no fake: the project's URL is an SSH remote at an address nothing answers on
-//! (TEST-NET-1, RFC 5737), so `ssh` waits out its connect timeout — long enough to cancel inside.
-//! A slow worktree cut needs none either: the project's repository carries a `post-checkout` hook,
-//! which `git worktree add` runs, that says it began and then sleeps.
+//! A held clone uses the host's [`ProjectCloner`](tddy_agent_launch::project_cloner::ProjectCloner)
+//! port (waiting until cancelled), and a held worktree cut uses the host's
+//! [`WorktreeCut`](tddy_session_split::worktree_cut::WorktreeCut) port (cutting a real worktree on
+//! `tddy-git-stub`, leaving an untracked file in it, and waiting until released) — no network
+//! hangs, no git hooks and no sleeps.
 //!
 //! Feature docs: docs/ft/daemon/background-tasks.md (§ Session starts run as tasks)
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -77,12 +79,50 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     )
 }
 
+/// A [`ProjectCloner`] that reports it began and blocks until the start's token is cancelled.
+struct HoldingProjectCloner {
+    began_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl HoldingProjectCloner {
+    fn new() -> Self {
+        let (began_tx, _) = tokio::sync::watch::channel(false);
+        Self { began_tx }
+    }
+}
+
+impl tddy_agent_launch::project_cloner::ProjectCloner for HoldingProjectCloner {
+    fn clone_repo(
+        &self,
+        _git_url: &str,
+        _dest: &Path,
+        _env: &BTreeMap<String, String>,
+        cancel: &tddy_task::CancellationToken,
+        _on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
+    ) -> Result<(), String> {
+        self.began_tx.send_replace(true);
+        tokio::runtime::Handle::current().block_on(cancel.cancelled());
+        Err("clone cancelled".to_string())
+    }
+}
+
 /// A daemon whose project must be cloned from `git_url` into `<sessions>/repos/<project>`.
 struct ADaemon {
     service: DaemonSessionHost,
     working_copy: PathBuf,
     sessions: tempfile::TempDir,
+    cloner: Arc<HoldingProjectCloner>,
     _config: tempfile::TempDir,
+}
+
+impl ADaemon {
+    async fn wait_for_clone_began(&self) {
+        let mut rx = self.cloner.began_tx.subscribe();
+        tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|began| *began))
+            .await
+            .expect("the clone begins within 30 s")
+            .expect("the clone gate stays open");
+    }
 }
 
 fn a_daemon_cloning_from(git_url: &str) -> ADaemon {
@@ -99,40 +139,96 @@ fn a_daemon_cloning_from(git_url: &str) -> ADaemon {
     )
     .unwrap();
     let (config_dir, config) = a_config_for_the_current_user();
+    let cloner = Arc::new(HoldingProjectCloner::new());
     ADaemon {
-        service: a_session_host(config, sessions.path().to_path_buf()),
+        service: a_session_host(config, sessions.path().to_path_buf())
+            .with_project_cloner(Arc::clone(&cloner) as _),
         working_copy,
         sessions,
+        cloner,
         _config: config_dir,
     }
 }
 
-/// A daemon whose project is already on disk, at a repository whose worktree cut is slow: its
-/// `post-checkout` hook leaves an untracked file in the new worktree (as an agent would, and which
-/// makes `git worktree remove` refuse it), touches `cut_began`, and then sleeps.
+/// Cuts a real worktree on `tddy-git-stub`, leaves an untracked file in it (as an agent would,
+/// making `git worktree remove` require `--force`), signals that the cut began, and waits for
+/// release.
+struct SlowWorktreeCut {
+    began_tx: tokio::sync::watch::Sender<bool>,
+    release_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl SlowWorktreeCut {
+    fn new() -> Self {
+        let (began_tx, _) = tokio::sync::watch::channel(false);
+        let (release_tx, _) = tokio::sync::watch::channel(false);
+        Self {
+            began_tx,
+            release_tx,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl tddy_session_split::worktree_cut::WorktreeCut for SlowWorktreeCut {
+    async fn cut(
+        &self,
+        timeout: Duration,
+        op_label: &'static str,
+        repo_root: &Path,
+        session_dir: &Path,
+        base_ref: Option<String>,
+        os_user: &str,
+    ) -> Result<PathBuf, Status> {
+        let wt = tddy_session_split::service_util::create_session_worktree(
+            timeout,
+            op_label,
+            repo_root,
+            session_dir,
+            base_ref,
+            os_user,
+        )
+        .await?;
+        std::fs::write(wt.join("scratch-the-agent-left"), "").expect("write scratch file");
+        self.began_tx.send_replace(true);
+        let mut rx = self.release_tx.subscribe();
+        let _ = rx.wait_for(|released| *released).await;
+        Ok(wt)
+    }
+}
+
+/// A daemon whose project is already on disk, with a held worktree cut.
 struct ADaemonWithASlowCut {
     service: DaemonSessionHost,
     repo: tempfile::TempDir,
-    cut_began: PathBuf,
+    cut_gate: Arc<SlowWorktreeCut>,
     sessions: tempfile::TempDir,
     _config: tempfile::TempDir,
+}
+
+impl ADaemonWithASlowCut {
+    async fn wait_for_cut_began(&self) {
+        let mut rx = self.cut_gate.began_tx.subscribe();
+        tokio::time::timeout(Duration::from_secs(30), rx.wait_for(|began| *began))
+            .await
+            .expect("the cut begins within 30 s")
+            .expect("the cut gate stays open");
+    }
+
+    fn release_cut(&self) {
+        self.cut_gate.release_tx.send_replace(true);
+    }
+}
+
+impl Drop for ADaemonWithASlowCut {
+    fn drop(&mut self) {
+        self.cut_gate.release_tx.send_replace(true);
+    }
 }
 
 fn a_daemon_whose_worktree_cut_is_slow() -> ADaemonWithASlowCut {
     let repo = tempfile::tempdir().expect("a repository directory");
     a_repository_whose_origin_is_itself(repo.path());
-    let cut_began = repo.path().join(".git").join("cut-began");
-    let hook = repo.path().join(".git").join("hooks").join("post-checkout");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\ntouch scratch-the-agent-left\ntouch '{}'\nsleep 3\n",
-            cut_began.display()
-        ),
-    )
-    .expect("write the hook");
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-        .expect("make the hook executable");
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let projects = sessions.path().join("projects");
     std::fs::create_dir_all(&projects).unwrap();
@@ -145,10 +241,12 @@ fn a_daemon_whose_worktree_cut_is_slow() -> ADaemonWithASlowCut {
     )
     .unwrap();
     let (config_dir, config) = a_config_for_the_current_user();
+    let cut_gate = Arc::new(SlowWorktreeCut::new());
     ADaemonWithASlowCut {
-        service: a_session_host(config, sessions.path().to_path_buf()),
+        service: a_session_host(config, sessions.path().to_path_buf())
+            .with_worktree_cut(Arc::clone(&cut_gate) as _),
         repo,
-        cut_began,
+        cut_gate,
         sessions,
         _config: config_dir,
     }
@@ -181,14 +279,6 @@ fn worktrees_of(repo: &Path) -> Vec<String> {
         .lines()
         .filter_map(|line| line.strip_prefix("worktree ").map(str::to_string))
         .collect()
-}
-
-async fn wait_for(path: &Path) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !path.exists() {
-        assert!(Instant::now() < deadline, "{path:?} within 30 s");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
 }
 
 async fn the_task_it_named(
@@ -284,10 +374,8 @@ async fn a_streamed_start_names_its_task_first() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repository() {
-    // TODO(#bazel-rust-2 git-stub-merge): ssh:// clone hold; #1325 ProjectCloner port replaces it
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
-    // Given — a start whose clone is waiting on an address nothing answers
-    let daemon = a_daemon_cloning_from("ssh://git@192.0.2.1/nobody/nothing.git");
+    // Given — a start whose clone is held in flight
+    let daemon = a_daemon_cloning_from("https://192.0.2.1/nobody/nothing.git");
     let mut stream = daemon
         .service
         .stream_start_session(Request::direct(a_claude_cli_start()))
@@ -295,7 +383,7 @@ async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repo
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    daemon.wait_for_clone_began().await;
     let cancelled_at = Instant::now();
 
     // When
@@ -331,8 +419,6 @@ async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repo
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_worktree() {
-    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a start whose worktree is being cut
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     let mut stream = daemon
@@ -342,7 +428,7 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    daemon.wait_for_cut_began().await;
 
     // When
     assert!(
@@ -353,6 +439,7 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
             .await,
         "the start's task is cancellable"
     );
+    daemon.release_cut();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, and neither the session nor its worktree survived it
@@ -381,8 +468,6 @@ fn local_branches(repo: &Path) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
-    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a start whose worktree is being cut for a branch the start creates
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     let mut stream = daemon
@@ -392,7 +477,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    daemon.wait_for_cut_began().await;
 
     // When
     assert!(
@@ -403,6 +488,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
             .await,
         "the start's task is cancellable"
     );
+    daemon.release_cut();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, and the branch the cut created is gone with its worktree
@@ -416,8 +502,6 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
-    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — an existing branch the start is asked to work on, and its worktree cut held
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     git(daemon.repo.path(), &["branch", "feature/keep"]);
@@ -432,7 +516,7 @@ async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
         .expect("the start is accepted")
         .into_inner();
     let task_id = the_task_it_named(&mut stream).await;
-    wait_for(&daemon.cut_began).await;
+    daemon.wait_for_cut_began().await;
 
     // When
     assert!(
@@ -443,6 +527,7 @@ async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
             .await,
         "the start's task is cancellable"
     );
+    daemon.release_cut();
     let status = how_it_ended(&mut stream).await;
 
     // Then — cancelled, its session gone, and the branch it worked on is still there

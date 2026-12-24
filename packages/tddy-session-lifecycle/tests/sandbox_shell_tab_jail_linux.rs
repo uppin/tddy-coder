@@ -46,9 +46,6 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_jailed_shell_tab_works_in_the_worktree_and_cannot_write_outside_its_grants() {
-    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
-    // host git fails identically, so this marker only records the environmental gate.
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
     }

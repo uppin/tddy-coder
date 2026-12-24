@@ -193,47 +193,53 @@ already reports a git that cannot be run.
 
 ## The stub git
 
-Every test runs against `tddy-git-stub`, never the host's git, in cargo and in Bazel. The stub is our own Rust binary
-(`packages/tddy-git-stub`) that implements the git CLI contract the workspace uses — local repositories and worktrees
-today — over a real `.git` layout with git's own object ids. It never spawns a process (a guard test scans its source),
-and anything outside the contract exits 2 with `tddy-git-stub: unsupported: git <argv>`: a refusal is loud, never a guess.
-Unknown `GIT_*` environment variables are refused too; `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR` and `GIT_PAGER` are
-honoured because the stub never opens either.
+Every test runs against `tddy-git-stub`, never the host's git, in cargo and in Bazel (outside the fixed 7-test
+`REAL_GIT_INTEROP_TESTS` set described below). The stub is our own Rust binary (`packages/tddy-git-stub`) that
+implements the git CLI contract the workspace uses over a real `.git` layout with git's own object ids. It never spawns
+a process (a guard test scans its source), and anything outside the contract exits 2 with
+`tddy-git-stub: unsupported: git <argv>`: a refusal is loud, never a guess. Unknown `GIT_*` environment variables are
+refused too; `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_PAGER`, and `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_<i>` /
+`GIT_CONFIG_VALUE_<i>` are honoured.
 
 - **cargo**: `./test` builds the stub with the other fixture binaries and exports `TDDY_GIT_BIN`; CI ships it in
   `rust-fixture-bins` and exports the variable in the shard, archive-run and LiveKit legs. A bare `cargo test` without
   the variable looks for the stub in `target/<profile>/` through `tddy-workspace-bins` and **panics** naming
   `cargo build -p tddy-git-stub`; it never uses `git` on `PATH`.
 - **Bazel**: `tddy_rust_crate(git_stub = True)` (the default) adds `//packages/tddy-git-stub:bin-tddy-git-stub` to every test
-  target's `data` and sets `TDDY_GIT_BIN` to its runfiles path. Only `tddy-git-stub` itself sets `git_stub = False`.
-  Code that inspects the spawned git program's basename (such as `tddy-code-restructuring`'s spawn-record allow-list)
-  recognises `bin-tddy-git-stub` alongside `tddy-git-stub` and `git`.
+  target's `data` and sets `TDDY_GIT_BIN` to its runfiles path (running tests in parallel now that `host_git_until` is
+  gone). Only `tddy-git-stub` itself sets `git_stub = False`, so its own tests drive the stub in-process through
+  `tddy_git_stub::run`. Code that inspects the spawned git program's basename (such as `tddy-code-restructuring`'s
+  spawn-record allow-list) recognises `bin-tddy-git-stub` alongside `tddy-git-stub` and `git`.
 - **In a test**: build commands with `tddy_workspace_bins::git_stub::command()` (re-exported as
   `tddy_testing_commons::git_stub`). The helper lives in the dependency-free `tddy-workspace-bins` because a crate that
   `tddy-testing-commons` itself depends on cannot take it as a dev-dependency on Bazel (a dependency cycle).
-- **A test that needs a capability the stub lacks** starts with
-  `let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes" | "git-stub-diff" | "git-stub-merge");`
-  and a `// TODO(#bazel-rust-2 <node>): moves to the stub` comment. The guard lends the host git to the process until it
-  drops (one marked test at a time; the variable is process-wide, so an unmarked test running in parallel in the same
-  binary sees the host git too — `./test` and nextest run one test at a time or one process per test). The node
-  named is the one that adds the command; its work deletes the marker. `tddy-testing-commons`'s
-  `host_git_marker_guard` fails any test source that spawns `git` directly without a marker.
+- **Strict guard & real-git interop set**: the transitional `host_git_until` marker is deleted.
+  `tddy-testing-commons`'s `host_git_marker_guard` fails if any `tests/` or `src/` file outside `tddy-git-exec` spawns
+  `Command::new("git")` directly or carries a `host_git_until(` marker. Exactly **7** tests whose literal subject is
+  real git wire/SSH/askpass/pack interop live in dedicated `tests/real_git_interop.rs` files and acquire
+  `tddy_workspace_bins::git_stub::real_git_interop(<name>)`, verified against `REAL_GIT_INTEROP_TESTS` by the same
+  guard.
 - **A test that brings its own fake `git`** (a script on a child's `PATH`) starts with
   `let _fake_git = tddy_workspace_bins::git_stub::path_git_for_this_test();`, which unsets `TDDY_GIT_BIN` for that
-  test so `PATH` lookup finds the fake. Not `host_git_until`: that sets `TDDY_GIT_BIN` to the host's absolute `git`
-  and so defeats the fake. It is not a gap in the stub, so it carries no TODO.
+  test so `PATH` lookup finds the fake. It is not a gap in the stub, so it carries no TODO.
 - **Growing the contract**: add the command in `packages/tddy-git-stub/src/commands/`, add a scenario under
   `tests/scenarios/`, run `packages/tddy-git-stub/record-goldens.sh` (a person's tool, never a test; it records from
   real git) and commit the golden. Conformance tests compare the stub's stdout and exit code with the golden;
   error wording is pinned by hand in `tests/local_errors.rs`.
 
-The local contract: `init`, `config`, `add`, `commit`, `status`, `log`, `show`, `rev-parse`, `branch`, `checkout`,
-`switch`, `symbolic-ref`, `for-each-ref`, `update-ref`, `show-ref`, `cat-file`, `ls-files`, `ls-tree`, `write-tree`,
-`commit-tree`, `reset`, `clean`, `mv`, `rm`, `worktree add|list|remove|prune`. Remotes arrive with the
-`git-stub-remotes` node; diffs, patches, ignore rules and history queries with `git-stub-diff` (`diff` in every
-format with rename and binary patches, `apply` including binary and rename patches and repo-less directories,
-`check-ignore`, `merge-base`, `rev-list`, `pack-refs`, `count-objects`, `update-index --index-info`, git's binary
-v2 index format and `packed-refs` reads); merges remain for the `git-stub-merge` node.
+The full contract:
+- **Local:** `init`, `config` (including `GIT_CONFIG_COUNT`/`KEY`/`VALUE`), `add`, `commit`, `status`, `log`, `show`,
+  `rev-parse`, `branch`, `checkout` (including remote-tracking DWIM), `switch`, `symbolic-ref`, `for-each-ref`,
+  `update-ref`, `show-ref`, `cat-file`, `ls-files`, `ls-tree`, `write-tree`, `commit-tree`, `reset`, `clean`, `mv`,
+  `rm`, `worktree add|list|remove|prune`, and index lock enforcement.
+- **Remotes:** `remote`, `fetch`, `push` (including `--force-with-lease`), `clone`, `ls-remote`, `url.insteadOf`,
+  pushurls, and `remote.<name>.uploadpack`.
+- **Diffs & history:** `diff` (all formats, renames, binary patches), `apply` (3-way, binary, renames, repo-less),
+  `check-ignore`, `merge-base`, `rev-list`, `pack-refs`, `count-objects`, `update-index --index-info`, git's binary
+  v2 index format, and `packed-refs` reads.
+- **Merges:** `merge` (fast-forward, `--no-ff`, `--ff-only`, 3-way conflict markers, `--abort`/`--continue`/`--quit`),
+  `merge-tree --write-tree`, `rebase` (`--onto`, stop on conflict, `--abort`/`--continue`/`--skip`), and `stash`
+  (`push -u -m`, `list`, `apply`, `drop`, `pop`, `show`, `clear`).
 
 ## What is not on Bazel
 

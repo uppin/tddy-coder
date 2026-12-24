@@ -57,6 +57,7 @@ pub(crate) async fn resolve(
     coder_credentials: &dyn tddy_host_service::coder_workspaces::CoderCredentialSource,
     progress: &AttachmentProgressSink,
     worktree_budget: Duration,
+    worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 ) -> Result<WorkspacePlacement, Status> {
     if req.home_directory {
         if !req.repo_path.trim().is_empty() {
@@ -178,7 +179,13 @@ pub(crate) async fn resolve(
                 worktree_budget,
             )),
         }),
-        None => Ok(WorkspacePlacement::Cut),
+        None => match worktree_cut {
+            Some(cut) => Ok(WorkspacePlacement::CutLocal {
+                cut,
+                timeout: worktree_budget,
+            }),
+            None => Ok(WorkspacePlacement::Cut),
+        },
     }
 }
 

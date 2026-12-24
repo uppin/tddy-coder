@@ -145,6 +145,26 @@ pub trait ProjectHomePort: Send + Sync {
     /// identity (`#project-home` 7/7). Empty when that identity does not resolve.
     async fn push_identity(&self, target: &SessionTarget) -> anyhow::Result<PushIdentity>;
 
+    /// Run `op` on `target` under `identity` (`#project-home` 7/7). Defaults to
+    /// [`tddy_worktree_service::session_git_ops::run_git_op`] on the blocking pool.
+    async fn run_git_op(
+        &self,
+        target: SessionTarget,
+        op: tddy_worktree_service::session_git_ops::GitOp,
+        identity: PushIdentity,
+    ) -> Result<
+        tddy_worktree_service::session_git_ops::GitOpOutcome,
+        tddy_worktree_service::session_git_ops::GitOpError,
+    > {
+        tokio::task::spawn_blocking(move || {
+            tddy_worktree_service::session_git_ops::run_git_op(&target, op, &identity)
+        })
+        .await
+        .map_err(|e| {
+            tddy_worktree_service::session_git_ops::GitOpError::Git(format!("git task failed: {e}"))
+        })?
+    }
+
     /// Every worktree of `project_id` on this host, as the Worktrees screen's snapshot has them
     /// (`#start-parity` 3/9).
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>>;

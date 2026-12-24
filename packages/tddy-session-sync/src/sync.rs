@@ -76,7 +76,8 @@ const ORIGIN: &str = "origin";
 pub const MIRROR_DELTA_SCOPE: DeltaScope = DeltaScope::Tick;
 
 pub use crate::sync::git::{
-    first_attach_commands, reconcile_commands, wip_ref, GitInvocation, GitTransport,
+    first_attach_commands, first_attach_commands_with_remote, reconcile_commands, wip_ref,
+    DaemonRemoteUrl, GitInvocation, GitTransport, RemoteUrlResolver,
 };
 
 pub use crate::sync::delta::{
@@ -175,6 +176,15 @@ impl From<DeltaError> for SyncError {
 /// Returns only on failure: a session being mirrored has no completion, so every exit from here is
 /// an error and the process exits non-zero on all of them.
 pub async fn run(credentials: &Credentials, attached: AttachedSession) -> Result<(), SyncError> {
+    run_with_remote(credentials, attached, Arc::new(DaemonRemoteUrl)).await
+}
+
+/// [`run`] with an explicit [`RemoteUrlResolver`] for `origin`.
+pub async fn run_with_remote(
+    credentials: &Credentials,
+    attached: AttachedSession,
+    remote: Arc<dyn RemoteUrlResolver>,
+) -> Result<(), SyncError> {
     let AttachedSession {
         address,
         session_token,
@@ -186,7 +196,13 @@ pub async fn run(credentials: &Credentials, attached: AttachedSession) -> Result
     // nothing further while failing at nothing.
     let _room = Arc::clone(&connection);
 
-    let mut syncer = Syncer::open(credentials, address, session_token, connection.rpc())?;
+    let mut syncer = Syncer::open(
+        credentials,
+        address,
+        session_token,
+        connection.rpc(),
+        remote,
+    )?;
     syncer.first_attach_if_empty().await?;
 
     loop {
@@ -214,6 +230,7 @@ struct Syncer {
     fs: Arc<dyn tddy_fs::Fs>,
     dest: PathBuf,
     transport: GitTransport,
+    remote: Arc<dyn RemoteUrlResolver>,
     /// How long the daemon may say nothing on a stream before it is declared gone.
     rpc_timeout: Duration,
 }
@@ -224,6 +241,7 @@ impl Syncer {
         address: SessionAddress,
         session_token: String,
         client: Arc<dyn tddy_rpc::RpcClientTransport>,
+        remote: Arc<dyn RemoteUrlResolver>,
     ) -> Result<Self, SyncError> {
         // Ownership is settled before a single byte is written: an unmarked non-empty destination
         // and one marked for another session are both refused here (AC26).
@@ -250,6 +268,7 @@ impl Syncer {
                 daemon_url: credentials.daemon_url.clone(),
                 token: credentials.token.clone(),
             },
+            remote,
             rpc_timeout: credentials.connect_timeout,
         })
     }
@@ -268,8 +287,12 @@ impl Syncer {
             self.address.project_id,
             self.address.daemon_instance_id
         );
-        self.run_all(&first_attach_commands(&self.address, &self.transport))
-            .await?;
+        self.run_all(&first_attach_commands_with_remote(
+            &self.address,
+            &self.transport,
+            &*self.remote,
+        ))
+        .await?;
         // Whatever tick the fetched WIP ref belongs to, it is not one this mirror applied a patch
         // for, so the applied sequence stays where it is.
         let seq = self.mirror.marker().last_seq;

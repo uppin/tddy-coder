@@ -58,8 +58,6 @@ fn full(worktree: &ConversationWorktree, short: &str) -> String {
 
 #[tokio::test]
 async fn the_subagents_commits_leave_out_the_merge_and_the_callers_snapshot() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -78,8 +76,6 @@ async fn the_subagents_commits_leave_out_the_merge_and_the_callers_snapshot() {
 
 #[tokio::test]
 async fn a_range_pull_after_a_sync_applies_only_the_subagents_commits() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -107,8 +103,6 @@ async fn a_range_pull_after_a_sync_applies_only_the_subagents_commits() {
 
 #[tokio::test]
 async fn pull_into_caller_never_hands_the_caller_its_own_changes_back() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -136,8 +130,6 @@ async fn pull_into_caller_never_hands_the_caller_its_own_changes_back() {
 
 #[tokio::test]
 async fn a_reset_never_lists_the_merge_as_dropped() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -154,8 +146,6 @@ async fn a_reset_never_lists_the_merge_as_dropped() {
 
 #[tokio::test]
 async fn a_reset_past_a_sync_drops_it_and_the_next_sync_takes_the_caller_in_again() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
     synced
@@ -179,8 +169,6 @@ async fn a_reset_past_a_sync_drops_it_and_the_next_sync_takes_the_caller_in_agai
 
 #[tokio::test]
 async fn a_merge_commit_is_refused_as_a_reset_target() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
     let tip = rev_parse(synced.worktree.root(), "HEAD");
@@ -210,8 +198,6 @@ async fn a_merge_commit_is_refused_as_a_reset_target() {
 
 #[tokio::test]
 async fn a_merge_commit_is_refused_as_a_diff_bound() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -231,8 +217,6 @@ async fn a_merge_commit_is_refused_as_a_diff_bound() {
 
 #[tokio::test]
 async fn a_diff_spanning_a_sync_says_it_includes_caller_changes() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -250,8 +234,6 @@ async fn a_diff_spanning_a_sync_says_it_includes_caller_changes() {
 /// Guards the plain case: a range with no sync in it is the subagent's alone.
 #[tokio::test]
 async fn a_diff_with_no_sync_in_its_range_does_not() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let synced = a_conversation_with_a_sync_between_two_commits().await;
 
@@ -268,8 +250,6 @@ async fn a_diff_with_no_sync_in_its_range_does_not() {
 
 #[tokio::test]
 async fn a_diff_with_no_upper_bound_runs_to_a_tip_that_is_a_sync() {
-    // TODO(#bazel-rust-2 git-stub-merge): lineage setup syncs via git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let (_caller, worktree, _c1, merge) = a_conversation_whose_tip_is_a_sync().await;
 

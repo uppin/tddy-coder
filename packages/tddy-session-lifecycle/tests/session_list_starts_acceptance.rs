@@ -5,9 +5,10 @@
 //! start, and an unknown task.
 //!
 //! The daemon runs in-process (`DaemonSessionHost`, claude-cli with `/bin/cat` as its binary). A
-//! failing clone needs no fake: the project's URL is a `file://` path that does not exist. A start is
-//! held mid-way by the project repository's `post-checkout` hook, which says it began on one named
-//! pipe and waits for the test's release on another — no sleeps.
+//! failing clone needs no fake: the project's URL is a `file://` path that does not exist. A start
+//! is held mid-way by an injected [`WorktreeCut`](tddy_session_split::worktree_cut::WorktreeCut)
+//! port, which says it began on a watch channel and waits for the test's release — no hooks or
+//! sleeps.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-20-start-list-starts.md
 
@@ -153,88 +154,90 @@ fn a_repository_whose_origin_is_itself(dir: &Path) {
     git(dir, &["push", "-q", "-u", "origin", "main"]);
 }
 
-/// A daemon whose project repository holds every start at its worktree cut until released.
+struct HeldWorktreeCut {
+    began_tx: tokio::sync::watch::Sender<bool>,
+    release_tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl HeldWorktreeCut {
+    fn new() -> Self {
+        let (began_tx, _) = tokio::sync::watch::channel(false);
+        let (release_tx, _) = tokio::sync::watch::channel(false);
+        Self {
+            began_tx,
+            release_tx,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl tddy_session_split::worktree_cut::WorktreeCut for HeldWorktreeCut {
+    async fn cut(
+        &self,
+        timeout: Duration,
+        op_label: &'static str,
+        repo_root: &Path,
+        session_dir: &Path,
+        base_ref: Option<String>,
+        os_user: &str,
+    ) -> Result<PathBuf, Status> {
+        let wt = tddy_session_split::service_util::create_session_worktree(
+            timeout,
+            op_label,
+            repo_root,
+            session_dir,
+            base_ref,
+            os_user,
+        )
+        .await?;
+        self.began_tx.send_replace(true);
+        let mut rx = self.release_tx.subscribe();
+        let _ = rx.wait_for(|released| *released).await;
+        Ok(wt)
+    }
+}
+
+/// A daemon whose host holds every start at its worktree cut until released.
 fn a_daemon_holding_starts_at_the_cut() -> ADaemonHoldingItsCut {
     let repo = tempfile::tempdir().expect("a repository directory");
     a_repository_whose_origin_is_itself(repo.path());
-    let git_dir = repo.path().join(".git");
-    let began = git_dir.join("cut-began");
-    let release = git_dir.join("cut-release");
-    for fifo in [&began, &release] {
-        let made = std::process::Command::new("mkfifo")
-            .arg(fifo)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success(), "mkfifo {fifo:?}");
-    }
-    let hook = git_dir.join("hooks").join("post-checkout");
-    std::fs::write(
-        &hook,
-        format!(
-            "#!/bin/sh\n[ -e '{held}' ] && exit 0\ntouch '{held}'\necho began > '{began}'\nread _ < '{release}'\n",
-            held = git_dir.join("cut-held").display(),
-            began = began.display(),
-            release = release.display(),
-        ),
-    )
-    .expect("write the hook");
-    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-        .expect("make the hook executable");
-    let daemon = a_daemon_registering(
+    let gate = Arc::new(HeldWorktreeCut::new());
+    let mut daemon = a_daemon_registering(
         &format!(
             "    git_url: \"\"\n    main_repo_path: {}\n",
             repo.path().display()
         ),
         Some(repo),
     );
-    ADaemonHoldingItsCut {
-        daemon,
-        began,
-        release,
-    }
+    daemon.service = daemon.service.with_worktree_cut(Arc::clone(&gate) as _);
+    ADaemonHoldingItsCut { daemon, gate }
 }
 
 struct ADaemonHoldingItsCut {
     daemon: ADaemon,
-    began: PathBuf,
-    release: PathBuf,
+    gate: Arc<HeldWorktreeCut>,
 }
 
 impl ADaemonHoldingItsCut {
     /// Waits until a start is held at its cut.
     async fn a_start_is_held(&self) {
-        let began = self.began.clone();
-        tokio::time::timeout(
-            AN_EVENT_IS_DUE_WITHIN,
-            tokio::task::spawn_blocking(move || std::fs::read_to_string(began)),
-        )
-        .await
-        .expect("a start reaches its cut within the wait")
-        .expect("the reader ran")
-        .expect("the hook said it began");
+        let mut rx = self.gate.began_tx.subscribe();
+        tokio::time::timeout(AN_EVENT_IS_DUE_WITHIN, rx.wait_for(|began| *began))
+            .await
+            .expect("a start reaches its cut within the wait")
+            .expect("the cut gate stays open");
     }
 
     /// Lets the held start go on.
     async fn releases_it(&self) {
-        let release = self.release.clone();
-        tokio::task::spawn_blocking(move || std::fs::write(release, "go\n"))
-            .await
-            .expect("the writer ran")
-            .expect("the hook is released");
+        self.gate.release_tx.send_replace(true);
     }
 }
 
 impl Drop for ADaemonHoldingItsCut {
-    /// A test that failed while a start was held must not leave its hook waiting forever.
+    /// A test that failed while a start was held must not leave its cut waiting forever.
     fn drop(&mut self) {
-        use std::os::unix::fs::OpenOptionsExt;
-        if let Ok(mut release) = std::fs::OpenOptions::new()
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(&self.release)
-        {
-            let _ = std::io::Write::write_all(&mut release, b"go\n");
-        }
+        self.gate.release_tx.send_replace(true);
     }
 }
 
@@ -371,8 +374,6 @@ fn a_missing_repository_url() -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_running_start_is_listed_with_its_project_agent_and_latest_line_before_its_session_exists(
 ) {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks moves to the stub (the hold fixture is a post-checkout hook; the stub runs no programs)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -427,8 +428,6 @@ async fn a_running_start_is_listed_with_its_project_agent_and_latest_line_before
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_is_not_listed_without_include_starts() {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks moves to the stub (the hold fixture is a post-checkout hook; the stub runs no programs)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -453,8 +452,6 @@ async fn a_start_is_not_listed_without_include_starts() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_succeeded_start_leaves_the_list_once_its_session_is_listed() {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks moves to the stub (the hold fixture is a post-checkout hook; the stub runs no programs)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held at its worktree cut, listed while it runs
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -521,8 +518,6 @@ async fn a_failed_start_stays_listed_with_its_error_until_dismissed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks moves to the stub (the hold fixture is a post-checkout hook; the stub runs no programs)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held at its worktree cut, cancelled there
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
@@ -555,8 +550,6 @@ async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn dismissing_a_running_start_is_refused_until_it_is_cancelled() {
-    // TODO(#bazel-rust-2 git-stub-merge): worktree add with hooks moves to the stub (the hold fixture is a post-checkout hook; the stub runs no programs)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held at its worktree cut
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;

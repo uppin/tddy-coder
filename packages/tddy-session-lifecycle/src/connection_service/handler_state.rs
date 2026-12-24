@@ -280,6 +280,14 @@ impl DaemonSessionHost {
             tab_jails: Arc::clone(&self.registries.tab_jails),
             tab_jail_spawn: self.installs.tab_jail_spawn.clone(),
             tab_target_shell: self.installs.tab_target_shell.clone(),
+            project_cloner: self.installs.project_cloner.clone(),
+            worktree_cut: self.installs.worktree_cut.clone(),
+            session_git_op_runner: self.installs.session_git_op_runner.clone(),
+            start_clock: self
+                .installs
+                .start_clock
+                .clone()
+                .unwrap_or_else(|| Arc::new(tddy_agent_launch::start_deadline::RuntimeStartClock)),
             session_tabs: Arc::new(self.clone()),
             session_closes: Arc::clone(&self.registries.session_closes) as _,
             metrics: self.metrics(),

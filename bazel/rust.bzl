@@ -194,15 +194,8 @@ def tddy_rust_crate(
         run_env["TDDY_TOOLCHAIN_RUSTFMT"] = "$(rlocationpaths @rules_rust//rust/toolchain:current_rustfmt_files)"
 
     # The tests run against the stub git, never the host's: TDDY_GIT_BIN names it (tddy-git-exec).
-    serial_args = []
     if git_stub:
         test_data = test_data + [_GIT_STUB]
-        # `host_git_until` switches TDDY_GIT_BIN for the whole process while a marked test runs, so an
-        # unmarked test running beside it can start the host git on a stub-made repository (the stub
-        # reads git's binary index as text and fails). cargo's runner (nextest) gives each test a
-        # process; a Bazel rust_test runs one process per binary, so the tests run one at a time.
-        # FIXME(#bazel-rust-2 git-stub-merge): drop this when the last marker is gone.
-        serial_args = ["--test-threads=1"]
         run_env["TDDY_GIT_BIN"] = "../$(rlocationpath %s)" % _GIT_STUB
 
     common = dict(
@@ -233,7 +226,7 @@ def tddy_rust_crate(
                 deps = test_deps,
                 proc_macro_deps = test_proc_macros,
                 data = package_files + test_data + bin_data,
-                args = unit_test_args + serial_args,
+                args = unit_test_args,
                 env = run_env,
                 edition = edition,
                 crate_features = crate_features,
@@ -274,7 +267,6 @@ def tddy_rust_crate(
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
             data = package_files + test_data + bin_data,
-            args = serial_args,
             env = run_env,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
@@ -305,7 +297,6 @@ def tddy_rust_crate(
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
             data = package_files + test_data + bin_data,
-            args = serial_args,
             env = run_env,
             edition = edition,
             crate_features = crate_features,

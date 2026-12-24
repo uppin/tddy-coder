@@ -92,31 +92,36 @@ async fn serve_without_ssh_config_host_still_packs_the_local_repo() {
 
 #[tokio::test]
 async fn serve_upload_pack_with_ssh_config_host_packs_the_remote_repo() {
-    // TODO(#bazel-rust-2 git-stub-merge): pack protocol verbs (upload-pack serving over ssh); the stub copies objects, it does not speak the pack protocol
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
-    // Given — the bits live on T, not on this daemon's disk
-    let execution = PackExecution::Remote {
-        ssh_config_host: "buildbox".to_string(),
-        remote_repo_path: "/home/dev/repo/.worktrees/sess".to_string(),
-    };
+    // Given — the bits live on T (reached through the RemoteShell port), not on this daemon's disk
+    let shell = tddy_remote_shell::InMemoryShell::new("buildbox");
+    let upload_pack = shell.streams("git upload-pack -- '/home/dev/repo/.worktrees/sess'");
     let argv = vec![
         "git".to_string(),
         "upload-pack".to_string(),
         "--".to_string(),
-        "/home/dev/repo/.worktrees/sess".to_string(),
+        "/local/repo".to_string(),
     ];
 
     // When
-    let (relay, frames) = GitChildRelay::spawn_pack_verb(&execution, argv, host_path_env())
-        .await
-        .expect("remote spawn");
+    let (relay, frames) =
+        GitChildRelay::spawn_remote_pack_verb(&shell, argv, "/home/dev/repo/.worktrees/sess")
+            .await
+            .expect("remote spawn");
+    upload_pack.prints(b"from-the-ssh-target\n").await;
+    upload_pack.ends_with(0).await;
     let stdout = stdout_of(frames).await;
     drop(relay);
 
-    // Then — pack advertisement from the SSH target, not this host
+    // Then — pack advertisement from the SSH target, on the authorized checkout path
     assert!(
-        stdout.contains("from-the-ssh-target") || stdout.contains("refs/heads"),
+        stdout.contains("from-the-ssh-target"),
         "upload-pack over RemoteShell must advertise the target repo; got {stdout:?}"
+    );
+    assert_eq!(
+        shell.calls(),
+        vec![tddy_remote_shell::ShellCall::ExecStreamed(
+            "git upload-pack -- '/home/dev/repo/.worktrees/sess'".to_string()
+        )]
     );
 }
 

@@ -31,6 +31,7 @@ pub(super) struct ProjectClone {
     spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
     runtime: tokio::runtime::Handle,
     planner: ClonePlanner,
+    project_cloner: Option<std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
     facilitating_remote_url: Option<String>,
     progress: AttachmentProgressSink,
     cancel: tddy_task::CancellationToken,
@@ -49,6 +50,7 @@ pub(super) fn spawn_project_clone(
         spawn_backend,
         runtime,
         planner,
+        project_cloner,
         facilitating_remote_url,
         progress,
         cancel,
@@ -61,7 +63,15 @@ pub(super) fn spawn_project_clone(
             runtime,
         };
         let cloner = |git_url: &str, dest: &Path| {
-            clone_as_a_start_step(&backend, &planner, &progress, &cancel, git_url, dest)
+            clone_as_a_start_step(
+                &backend,
+                project_cloner.as_ref(),
+                &planner,
+                &progress,
+                &cancel,
+                git_url,
+                dest,
+            )
         };
         let provisioned = if let Some(remote_url) = facilitating_remote_url {
             tddy_projects::project_provision::ensure_project_available_from_facilitator(
@@ -106,6 +116,7 @@ pub(super) fn spawn_project_clone(
 /// present never reaches the cloner that calls this.
 fn clone_as_a_start_step(
     backend: &CloneBackend,
+    project_cloner: Option<&std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
     planner: &ClonePlanner,
     progress: &AttachmentProgressSink,
     cancel: &tddy_task::CancellationToken,
@@ -113,6 +124,14 @@ fn clone_as_a_start_step(
     dest: &Path,
 ) -> Result<(), String> {
     progress.begin_phase(StartStep::Clone);
+    if let Some(custom) = project_cloner {
+        let env = planned_env(planner, git_url)?;
+        custom.clone_repo(git_url, dest, &env, cancel, &mut |line| {
+            progress.clone_progress(clone_progress_event(line))
+        })?;
+        progress.end_phase(StartStep::Clone);
+        return Ok(());
+    }
     // The key is settled before anything of the clone runs (`#key-unlock` 1/7): a locked key is
     // asked for here, its passphrase never reaching this clone's ssh, and a refusal stops the start
     // with the status that fits. The URL is only known inside this closure, which runs on the
@@ -235,6 +254,7 @@ impl LaunchSessions {
 
         let handle = spawn_project_clone(ProjectClone {
             planner: ClonePlanner::for_launch(self, ssh_command, &os_user_owned, session_token),
+            project_cloner: self.project_cloner.clone(),
             repos_base_dir,
             spawn_client,
             os_user_owned,

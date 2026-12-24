@@ -4,9 +4,9 @@
 //! workspace bin dir of the running test's profile. A missing stub panics naming
 //! `cargo build -p tddy-git-stub`; there is no fall back to `git` on `PATH`.
 //!
-//! [`host_git_until`] is the transitional marker for a test whose git use the stub does not cover
-//! yet: it points `TDDY_GIT_BIN` at the host `git` for that test and names the stub node that moves
-//! it. The last stub node deletes it.
+//! [`real_git_interop`] lends the host `git` only to the small named real-git interop set
+//! ([`REAL_GIT_INTEROP_TESTS`]), guarded call site for call site by `tddy-testing-commons`. Every
+//! other test runs the stub.
 //!
 //! This lives in `tddy-workspace-bins`, which has no dependencies, rather than in
 //! `tddy-testing-commons` (which re-exports it): `tddy-testing-commons` depends on `tddy-core`,
@@ -83,13 +83,46 @@ impl Drop for HostGitGuard {
     }
 }
 
-/// Run the rest of this test against the host `git` until stub node `node` lands.
+/// The real-git interop set: the only tests that run the host `git`, by test function name.
 ///
-/// The host git is the first executable file named `git` on `PATH`; a host without one panics.
-pub fn host_git_until(node: &'static str) -> HostGitGuard {
-    let host = the_host_git().unwrap_or_else(|| {
-        panic!("host_git_until({node:?}): no `git` executable on PATH to lend this test")
-    });
+/// Each proves something a stub cannot — that a real git client and a real git server negotiate the
+/// pack protocol through our relay, shim or ssh environment — so moving it onto the stub would
+/// delete its subject. Every other test reaches git through a port or the stub. The set is
+/// non-hermetic (it needs the host `git`, and `sshd` or LiveKit besides), lives only in files named
+/// `real_git_interop.rs`, and `tddy-testing-commons`' marker guard holds it to this list, call site
+/// for call site.
+pub const REAL_GIT_INTEROP_TESTS: &[&str] = &[
+    // tddy-worktree-service: a real git client through tddy-remote-git-repo, LiveKit and the
+    // daemon's RemoteGitService to a real upload-pack / receive-pack.
+    "clones_binary_content_without_corrupting_a_single_byte",
+    "passes_gits_own_integrity_check_on_the_cloned_object_database",
+    "fetches_a_commit_that_landed_upstream_after_the_clone",
+    "pushes_a_new_branch_into_the_daemon_side_repository",
+    // …and its opt-in throughput probe (`#[ignore]`), the same transfer at tens of megabytes.
+    "clones_a_large_repository_with_every_byte_intact",
+    // tddy-agent-launch: a real git over our ssh environment against a user-mode sshd.
+    "an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes",
+    "a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode",
+];
+
+/// Run the rest of this real-git interop test against the host `git`.
+///
+/// `test` is the calling test function's name and must be one of [`REAL_GIT_INTEROP_TESTS`]; any
+/// other name panics, so the set cannot grow by a call site alone. The host git is the first
+/// executable file named `git` on `PATH`; a host without one panics.
+pub fn real_git_interop(test: &'static str) -> HostGitGuard {
+    if !REAL_GIT_INTEROP_TESTS.contains(&test) {
+        panic!(
+            "real_git_interop({test:?}): not in the real-git interop set {REAL_GIT_INTEROP_TESTS:?} \
+             — reach git through a port or the stub instead"
+        );
+    }
+    lend_the_host_git(test)
+}
+
+fn lend_the_host_git(node: &'static str) -> HostGitGuard {
+    let host = the_host_git()
+        .unwrap_or_else(|| panic!("{node:?}: no `git` executable on PATH to lend this test"));
     let lock = MARKER
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -106,8 +139,8 @@ pub fn host_git_until(node: &'static str) -> HostGitGuard {
 /// is the one that runs.
 ///
 /// For a test that supplies its own fake `git` — not a test that needs a real one (that is
-/// [`host_git_until`]) and not one that should run the stub. It is a deliberate, named exception,
-/// held under the same one-at-a-time lock so it cannot race a marked test.
+/// [`real_git_interop`]) and not one that should run the stub. It is a deliberate, named exception,
+/// held under the same one-at-a-time lock so it cannot race an interop test.
 pub fn path_git_for_this_test() -> HostGitGuard {
     let lock = MARKER
         .lock()

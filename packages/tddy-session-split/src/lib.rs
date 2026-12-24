@@ -21,3 +21,4 @@ mod svc_split_agent_metadata;
 pub mod svc_split_context_from_codebase_host;
 pub mod svc_start_sandboxed_codebase_session;
 pub mod workspace_session;
+pub mod worktree_cut;

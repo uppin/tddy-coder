@@ -261,6 +261,7 @@ impl LaunchSessions {
                 role,
                 session_tool_token,
                 renewal_site: self.token_renewal_site(),
+                worktree_cut: self.worktree_cut.clone(),
             },
         )
         .await
@@ -389,6 +390,7 @@ impl LaunchSessions {
                 // A spawned child is co-located and names no target, so the many-call
                 // selector has nothing to select.
                 legacy_connect: false,
+                worktree_cut: self.worktree_cut.clone(),
             },
         )
         .await

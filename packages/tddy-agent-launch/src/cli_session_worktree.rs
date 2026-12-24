@@ -54,14 +54,14 @@ pub(crate) struct CliWorktree {
     pub project: Option<ProjectData>,
 }
 
-/// Cut the session's worktree from its registered project and link the branch it created to the
-/// stack node it materializes, or adopt the client-supplied `repo_path` directly (not
-/// daemon-managed; never removed on session end).
+/// Cut the session's worktree from its registered project and link its branch to the stack node,
+/// or adopt the client-supplied `repo_path` directly (never removed on session end).
 pub(crate) async fn provision_cli_worktree(
     fs: &dyn tddy_fs::Fs,
     start: &CliWorktreeStart<'_>,
     work_queue_parent: &SpawnWorkQueueParent<'_>,
     progress: &AttachmentProgressSink,
+    worktree_cut: Option<&std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 ) -> Result<CliWorktree, Status> {
     let session_type = start.session_type;
     // A project-home or orchestrator session is placed in its own home worktree — a detached
@@ -107,6 +107,7 @@ pub(crate) async fn provision_cli_worktree(
                 &project.git_url,
                 chain_base_ref,
                 progress,
+                worktree_cut,
             )
             .await?;
             progress.end_phase(StartStep::Worktree);
@@ -292,6 +293,7 @@ async fn cut_worktree(
     git_url: &str,
     chain_base_ref: Option<String>,
     progress: &AttachmentProgressSink,
+    worktree_cut: Option<&std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 ) -> Result<PathBuf, Status> {
     let worktree_base_ref =
         tddy_core::select_worktree_base_ref(start.selected_integration_base_ref, chain_base_ref);
@@ -299,7 +301,8 @@ async fn cut_worktree(
         let recorded = recorded_by(shell.clone(), progress);
         remote_worktree_through(fs, start, git_url, &recorded, worktree_base_ref, progress).await?
     } else if start.ssh_alias.is_empty() {
-        let cut = tddy_session_split::service_util::create_session_worktree(
+        let cut = tddy_session_split::worktree_cut::run_worktree_cut(
+            worktree_cut,
             start.timeout,
             start.cut_label,
             repo_root,
@@ -1045,6 +1048,7 @@ mod remote_cut_tests {
             QAPE_HQ,
             None,
             &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
+            None,
         )
         .await
         .expect("the cut succeeds");
@@ -1119,6 +1123,7 @@ mod provision_tests {
             start,
             &SpawnWorkQueueParent::NoParent,
             &AttachmentProgressSink::discarding(),
+            None,
         )
         .await
     }

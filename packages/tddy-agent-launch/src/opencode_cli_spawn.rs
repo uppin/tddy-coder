@@ -34,12 +34,11 @@ use tddy_service::proto::session::StartSessionResponse;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
-use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
-use crate::cli_agent_steps::conversation::ConversationStart;
-use crate::cli_agent_steps::conversation::ConversationTarget;
-use crate::cli_agent_steps::conversation::{session_user_shell, start_conversation};
-use crate::cli_agent_steps::host_launch_slots::render_host_launch_slots;
-use crate::cli_agent_steps::host_launch_slots::HostLaunchSlots;
+use crate::cli_agent_steps::conversation::{
+    refuse_a_role_the_agent_cannot_hold, session_user_shell, start_conversation, ConversationStart,
+    ConversationTarget,
+};
+use crate::cli_agent_steps::host_launch_slots::{render_host_launch_slots, HostLaunchSlots};
 use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
 use crate::cli_resume_token::resume_token_recorder;
 use crate::cli_route_launch::{routed_launch_model, start_cli_route};
@@ -50,8 +49,7 @@ use crate::cli_session_worktree::{
 };
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{harness_template_params, resume_token_adapter, HarnessLaunch};
-use crate::opencode_cli_spawn::session_start::shell_for_session_target;
-use crate::opencode_cli_spawn::session_start::CliSessionStart;
+use crate::opencode_cli_spawn::session_start::{shell_for_session_target, CliSessionStart};
 use crate::usage_context::{record_usage_context, UsageSubject};
 use harness_followers::HarnessFollowers;
 use harness_launch::{launch, HarnessRemote, HarnessRun, HarnessSession, HarnessSpecLaunch};
@@ -110,6 +108,7 @@ pub(crate) async fn start_cli_harness_session(
         session_tool_token,
         renewal_site,
         legacy_connect,
+        worktree_cut,
     } = start;
     let project_id = project_id.trim();
     let repo_path = repo_path.trim();
@@ -188,6 +187,7 @@ pub(crate) async fn start_cli_harness_session(
         },
         &work_queue_parent,
         progress,
+        worktree_cut.as_ref(),
     )
     .await?;
 

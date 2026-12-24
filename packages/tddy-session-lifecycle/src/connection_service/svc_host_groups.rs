@@ -161,6 +161,19 @@ pub(crate) struct HostInstalls {
     /// `#session-liveness` 6/8).
     pub(super) tab_target_shell:
         Option<Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>>,
+    /// What clones a project during `STEP_CLONE` in place of the host's clone backend; `None`
+    /// except when a test installs a double ([`DaemonSessionHost::with_project_cloner`]).
+    pub(super) project_cloner: Option<Arc<dyn tddy_agent_launch::project_cloner::ProjectCloner>>,
+    /// What cuts a local session worktree in place of `create_session_worktree`; `None` except
+    /// when a test installs a double ([`DaemonSessionHost::with_worktree_cut`]).
+    pub(super) worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// What runs project-home session git ops in place of `run_git_op`; `None` except when a test
+    /// installs a double ([`DaemonSessionHost::with_session_git_op_runner`]).
+    pub(super) session_git_op_runner:
+        Option<Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>>,
+    /// The clock session-start deadlines are measured on; `None` uses `RuntimeStartClock`
+    /// ([`DaemonSessionHost::with_start_clock`]).
+    pub(super) start_clock: Option<Arc<dyn tddy_agent_launch::start_deadline::StartClock>>,
 }
 
 #[derive(Clone)]

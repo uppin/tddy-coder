@@ -67,6 +67,11 @@ pub trait RemoteWorkspaceCut: Send + Sync {
 pub enum WorkspacePlacement {
     /// A worktree cut on this host from the project's repository.
     Cut,
+    /// A worktree cut on this host through an injected [`crate::worktree_cut::WorktreeCut`] port.
+    CutLocal {
+        cut: std::sync::Arc<dyn crate::worktree_cut::WorktreeCut>,
+        timeout: std::time::Duration,
+    },
     /// A worktree cut on the start's target through `cut`.
     CutOnTarget {
         on: OnTarget,
@@ -147,7 +152,9 @@ pub async fn start_workspace_session_on(
     // default branch is a new branch's base. An adopted directory and the home directory resolve
     // neither — the daemon did not create them, and nothing about them is looked up.
     let (cut_from, workflow) = match placement {
-        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {
+        WorkspacePlacement::Cut
+        | WorkspacePlacement::CutLocal { .. }
+        | WorkspacePlacement::CutOnTarget { .. } => {
             if project_id.is_empty() {
                 return Err(Status::invalid_argument(
                     "project_id is required for workspace sessions",
@@ -193,7 +200,9 @@ pub async fn start_workspace_session_on(
         WorkspacePlacement::Adopt(adopted) | WorkspacePlacement::Home { path: adopted, .. } => {
             cs.repo_path = Some(adopted.to_string_lossy().into_owned());
         }
-        WorkspacePlacement::Cut | WorkspacePlacement::CutOnTarget { .. } => {}
+        WorkspacePlacement::Cut
+        | WorkspacePlacement::CutLocal { .. }
+        | WorkspacePlacement::CutOnTarget { .. } => {}
     }
     tddy_core::write_changeset(&session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
@@ -236,6 +245,24 @@ pub async fn start_workspace_session_on(
                 .map_err(|e: anyhow::Error| Status::internal(e.to_string()))?
             }
         }
+        WorkspacePlacement::CutLocal { cut, timeout } => {
+            let repo_root = cut_from
+                .as_ref()
+                .map(|(_, repo_root)| repo_root.clone())
+                .expect("a cut resolves its project");
+            let base_ref = Some(branch.selected_integration_base_ref.trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            cut.cut(
+                *timeout,
+                "start_workspace_session: create worktree",
+                &repo_root,
+                &session_dir,
+                base_ref,
+                os_user,
+            )
+            .await?
+        }
         WorkspacePlacement::CutOnTarget { cut, .. } => {
             let git_url = cut_from
                 .as_ref()
@@ -255,7 +282,9 @@ pub async fn start_workspace_session_on(
     let on = match placement {
         WorkspacePlacement::CutOnTarget { on, .. } => Some(on),
         WorkspacePlacement::Home { on, .. } => on.as_ref(),
-        WorkspacePlacement::Cut | WorkspacePlacement::Adopt(_) => None,
+        WorkspacePlacement::Cut
+        | WorkspacePlacement::CutLocal { .. }
+        | WorkspacePlacement::Adopt(_) => None,
     };
     let meta = tddy_core::SessionMetadata {
         repo_path: Some(repo_path.to_string_lossy().to_string()),

@@ -80,6 +80,7 @@ impl LaunchSessions {
             self.coder_credentials.as_ref(),
             progress,
             self.config.spawn_worker_request_timeout(),
+            self.worktree_cut.clone(),
         )
         .await?;
         let started = workspace_session::start_workspace_session(

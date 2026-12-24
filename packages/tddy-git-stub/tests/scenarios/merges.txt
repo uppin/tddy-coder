@@ -1,0 +1,35 @@
+# A clean merge, a conflicting one with git's markers, a rebase that stops and is aborted, and the stash stack.
+init -q -b main
+> a.txt one
+> b.txt base
+add a.txt b.txt
+commit -q -m base
+checkout -q -b side
+> c.txt side
+add c.txt
+commit -q -m side-adds-c
+checkout -q main
+merge -q --no-edit side
+log --format=%s
+checkout -q -b left
+> a.txt left
+commit -q -a -m left
+checkout -q main
+> a.txt right
+commit -q -a -m right
+merge -q left
+status --porcelain
+diff
+show :1:a.txt
+merge --abort
+checkout -q left
+rebase -q main
+status --porcelain
+rebase --abort
+rev-parse --abbrev-ref HEAD
+> b.txt stashed
+stash push -q -m first
+stash list
+status --porcelain
+stash pop -q
+status --porcelain

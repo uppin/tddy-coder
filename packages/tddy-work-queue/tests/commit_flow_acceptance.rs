@@ -116,10 +116,8 @@ fn subjects_and_sources(flow: &CommitFlow, item: &str) -> Vec<(String, CommitSou
         .collect()
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed_to_it() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -136,10 +134,8 @@ fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed
     }
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -158,10 +154,8 @@ fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
     assert_eq!(outbox, vec![("n2".to_string(), "fix one".to_string())]);
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -182,10 +176,8 @@ fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
     );
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn trunk_commits_are_an_external_source_listed_first() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "one.txt", "one\nmore\n", "more one");
@@ -206,10 +198,8 @@ fn trunk_commits_are_an_external_source_listed_first() {
     );
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn the_analysis_changes_no_local_branch_index_or_worktree() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -240,10 +230,8 @@ fn the_analysis_changes_no_local_branch_index_or_worktree() {
     );
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn unchanged_tips_answer_from_the_cache() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
@@ -258,10 +246,8 @@ fn unchanged_tips_answer_from_the_cache() {
     assert_eq!((first, flow.cache_hits()), (second, 1));
 }
 
-// TODO(#bazel-rust-2 git-stub-merge): log --topo-order moves to the stub
 #[test]
 fn an_items_own_commits_are_those_beyond_its_line_parent() {
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let repo = AStackedRepo::new();
     let flow = CommitFlow::new(repo.an_analysis_clone());

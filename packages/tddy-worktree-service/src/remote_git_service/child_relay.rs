@@ -16,6 +16,36 @@ use tddy_service::proto::remote_git::GitServerFrame;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, oneshot, Mutex};
 
+/// Spawns a pack verb for an admitted `Serve` stream.
+///
+/// Production spawns the real `git-upload-pack` / `git-receive-pack` through
+/// [`GitChildRelay::spawn_pack_verb`]; a test injects a double to verify admission, project
+/// resolution, shim argv/credentials, and stderr/exit propagation without running `git`.
+#[async_trait::async_trait]
+pub trait PackSpawner: Send + Sync {
+    async fn spawn_pack_verb(
+        &self,
+        execution: &PackExecution,
+        argv: Vec<String>,
+        env: Vec<(String, String)>,
+    ) -> Result<(GitChildRelay, GitServerFrames), Status>;
+}
+
+/// Default [`PackSpawner`]: delegates to [`GitChildRelay::spawn_pack_verb`].
+pub struct RealPackSpawner;
+
+#[async_trait::async_trait]
+impl PackSpawner for RealPackSpawner {
+    async fn spawn_pack_verb(
+        &self,
+        execution: &PackExecution,
+        argv: Vec<String>,
+        env: Vec<(String, String)>,
+    ) -> Result<(GitChildRelay, GitServerFrames), Status> {
+        GitChildRelay::spawn_pack_verb(execution, argv, env).await
+    }
+}
+
 /// The stream of frames one relay produces.
 pub type GitServerFrames = mpsc::Receiver<Result<GitServerFrame, Status>>;
 
@@ -96,7 +126,7 @@ impl GitChildRelay {
     /// seam (`tddy-git-exec`) the rest of the crate already uses: the child inherits a scrubbed
     /// environment, so a bare `git` would find whatever `git` is first on its `PATH` — in tests,
     /// the fixture shim, which refuses without the variable — instead of the git the test selected
-    /// (`host_git_until` or the stub). The remote-ssh path keeps literal `git`: it runs on the far
+    /// (`real_git_interop` or the stub). The remote-ssh path keeps literal `git`: it runs on the far
     /// side, where the local variable must not leak.
     fn resolve_local_git_program(argv: Vec<String>) -> Result<Vec<String>, Status> {
         let program = tddy_git_exec::git_program().map_err(|e| Status::internal(e.to_string()))?;
@@ -105,6 +135,14 @@ impl GitChildRelay {
             *git = program.to_string_lossy().into_owned();
         }
         Ok(resolved)
+    }
+
+    /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and
+    /// its exit becomes the one final `done` frame. It has no local pid (`0`).
+    pub fn from_streamed(
+        streamed: tddy_remote_shell::StreamedExec,
+    ) -> (GitChildRelay, GitServerFrames) {
+        Self::spawn_streamed(streamed)
     }
 
     /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and

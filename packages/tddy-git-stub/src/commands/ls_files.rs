@@ -57,8 +57,49 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let mut lines: Vec<String> = Vec::new();
     let only_state = o.modified || o.deleted || o.others || o.unmerged;
     let listing_cached = o.cached || o.stage || !only_state;
+    let conflicts = crate::unmerged::load(&repo)?;
     if o.unmerged {
-        // Nothing is ever unmerged: the stub's index holds stage 0 only.
+        for (path, stages) in &conflicts {
+            if !path.starts_with(&prefix) || !pathspec.matches(path) {
+                continue;
+            }
+            for (stage, entry) in stages.entries() {
+                lines.push(format!(
+                    "{:06o} {} {}	{}",
+                    entry.mode,
+                    entry.oid,
+                    stage,
+                    name(&o, &path[prefix.len()..])
+                ));
+            }
+        }
+    }
+    // The cached listing holds stage-0 entries and conflict stages together, sorted
+    // by path and stage (a conflicted path lists once per surviving stage).
+    let mut cached_lines: Vec<(String, u8, String)> = Vec::new();
+    if listing_cached && !o.unmerged {
+        for (path, stages) in &conflicts {
+            if !path.starts_with(&prefix) || !pathspec.matches(path) {
+                continue;
+            }
+            for (stage, entry) in stages.entries() {
+                cached_lines.push((
+                    path.clone(),
+                    stage,
+                    if o.stage {
+                        format!(
+                            "{:06o} {} {}	{}",
+                            entry.mode,
+                            entry.oid,
+                            stage,
+                            name(&o, &path[prefix.len()..])
+                        )
+                    } else {
+                        name(&o, &path[prefix.len()..])
+                    },
+                ));
+            }
+        }
     }
     if listing_cached || o.modified || o.deleted {
         for (path, entry) in &idx {
@@ -80,7 +121,7 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             };
             // git checks each entry for deletion and then for modification; a deleted file is both.
             if listing_cached && !o.modified && !o.deleted {
-                lines.push(shown.clone());
+                cached_lines.push((path.clone(), 0, shown.clone()));
             }
             if o.deleted && gone {
                 lines.push(shown.clone());
@@ -90,6 +131,8 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             }
         }
     }
+    cached_lines.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    lines.extend(cached_lines.into_iter().map(|(_, _, line)| line));
     if o.others {
         if !o.exclude_from.is_empty() && !o.exclude_standard {
             return Err(Fail::refuse(
@@ -112,7 +155,8 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         cx.out(&format!("{line}{end}"));
     }
     if o.error_unmatch {
-        let tracked: Vec<&str> = idx.keys().map(String::as_str).collect();
+        let mut tracked: Vec<&str> = idx.keys().map(String::as_str).collect();
+        tracked.extend(conflicts.keys().map(String::as_str));
         if let Some(raw) = pathspec.unmatched(&tracked).first() {
             return Err(Fail::Raw(
                 1,

@@ -113,6 +113,7 @@ const CHILD_TERMINATION_GRACE: Duration = Duration::from_secs(3);
 /// so a slow wire cannot trip it.
 const PUMP_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 
+pub use crate::remote_git_service::child_relay::{PackSpawner, RealPackSpawner};
 pub use crate::remote_git_service::request::{
     git_argv, git_argv_as_user, git_child_command, open_from_first_frame,
     pack_execution_for_session, resolve_git_verb, resolve_project_repo, GitVerb, PackExecution,
@@ -177,6 +178,7 @@ pub struct RemoteGitServiceImpl {
     projects_dir_resolver: ProjectsDirResolver,
     config: Arc<DaemonConfig>,
     pack_execution_resolver: PackExecutionResolver,
+    pack_spawner: Arc<dyn PackSpawner>,
     held_sessions: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
     stream_slots: GitStreamSlots,
 }
@@ -214,9 +216,17 @@ impl RemoteGitServiceImpl {
             projects_dir_resolver,
             config,
             pack_execution_resolver,
+            pack_spawner: Arc::new(RealPackSpawner),
             held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
             stream_slots: GitStreamSlots::new(MAX_CONCURRENT_GIT_STREAMS),
         }
+    }
+
+    /// Substitute what spawns admitted pack verbs (default: [`RealPackSpawner`]).
+    #[must_use]
+    pub fn with_pack_spawner(mut self, spawner: Arc<dyn PackSpawner>) -> Self {
+        self.pack_spawner = spawner;
+        self
     }
 
     /// Tell the pack resolver which sessions hold a live agent (default: none do).
@@ -344,7 +354,9 @@ impl tddy_service::proto::remote_git::RemoteGitService for RemoteGitServiceImpl 
             local_repo_path: request.repo_path.clone(),
             live_sessions: self.held_sessions.live_sessions().await,
         });
-        let (relay, frames) = GitChildRelay::spawn_pack_verb(&execution, command.argv, command.env)
+        let (relay, frames) = self
+            .pack_spawner
+            .spawn_pack_verb(&execution, command.argv, command.env)
             .await
             .inspect_err(|status| log_refused_open(&open.project_ref, &open.verb, status))?;
         let spawn_target = match &execution {

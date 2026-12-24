@@ -1,0 +1,79 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt b.txt
+[exit 0]
+$ git commit -q -m base
+[exit 0]
+$ git checkout -q -b side
+[exit 0]
+$ git add c.txt
+[exit 0]
+$ git commit -q -m side-adds-c
+[exit 0]
+$ git checkout -q main
+[exit 0]
+$ git merge -q --no-edit side
+[exit 0]
+$ git log --format=%s
+side-adds-c
+base
+[exit 0]
+$ git checkout -q -b left
+[exit 0]
+$ git commit -q -a -m left
+[exit 0]
+$ git checkout -q main
+[exit 0]
+$ git commit -q -a -m right
+[exit 0]
+$ git merge -q left
+Auto-merging a.txt
+CONFLICT (content): Merge conflict in a.txt
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git status --porcelain
+UU a.txt
+[exit 0]
+$ git diff
+diff --cc a.txt
+index c376d89,45cf141..0000000
+--- a/a.txt
++++ b/a.txt
+@@@ -1,1 -1,1 +1,5 @@@
+++<<<<<<< HEAD
+ +right
+++=======
++ left
+++>>>>>>> left
+[exit 0]
+$ git show :1:a.txt
+one
+[exit 0]
+$ git merge --abort
+[exit 0]
+$ git checkout -q left
+[exit 0]
+$ git rebase -q main
+Auto-merging a.txt
+CONFLICT (content): Merge conflict in a.txt
+[exit 1]
+$ git status --porcelain
+UU a.txt
+[exit 0]
+$ git rebase --abort
+[exit 0]
+$ git rev-parse --abbrev-ref HEAD
+left
+[exit 0]
+$ git stash push -q -m first
+[exit 0]
+$ git stash list
+stash@{0}: On left: first
+[exit 0]
+$ git status --porcelain
+[exit 0]
+$ git stash pop -q
+[exit 0]
+$ git status --porcelain
+ M b.txt
+[exit 0]

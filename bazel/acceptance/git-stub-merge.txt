@@ -1,0 +1,4 @@
+# feat(git-stub): merges, rebases and stashes in the stub git; no test runs real git (#bazel-rust-2 16/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-merge.txt
+test  //packages/tddy-git-stub:test-merge_conformance
+test  //packages/tddy-testing-commons:test-git_stub

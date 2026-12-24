@@ -228,6 +228,24 @@ session id names its session room (`session-{id}`), so a fixture's session id co
 *process* is the bar — under nextest each test is its own process and the LiveKit binaries run side
 by side, while `#[serial]` and a `OnceLock` room only order or share within one process.
 
+## Git in tests: always `tddy-git-stub`
+
+Tests never run the host's `git` — in cargo or in Bazel. Every git command runs through `tddy-git-stub`
+(`TDDY_GIT_BIN`, wired by `./test`, CI, and `tddy_rust_crate(git_stub = True)`). In test fixtures, spawn git through
+`tddy_workspace_bins::git_stub::command()` (re-exported as `tddy_testing_commons::git_stub::command()`), never
+`Command::new("git")`. Production code routes every spawn through `tddy_git_exec::git_command()` / `tokio_git_command()`
+and still runs `git` on `PATH` when `TDDY_GIT_BIN` is unset.
+
+Two narrow exceptions exist, both guarded by `packages/tddy-testing-commons/tests/host_git_marker_guard.rs`:
+- **A test bringing its own fake `git` script on `PATH`** uses `tddy_workspace_bins::git_stub::path_git_for_this_test()`.
+- **Real git wire/SSH/askpass/pack interop** is restricted to the fixed 7-test `REAL_GIT_INTEROP_TESTS` allow-list in
+  dedicated `tests/real_git_interop.rs` files (`tddy_workspace_bins::git_stub::real_git_interop(<name>)`). New tests
+  that need to hold/delay a cut, control a clone deadline, inspect push arguments, or script pack responses inject the
+  production ports (`WorktreeCut`, `ProjectCloner`, `StartClock`, `SessionGitOpRunner`, `PackSpawner`,
+  `RemoteUrlResolver`) instead of hooks or host `git`.
+
+See [bazel.md § The stub git](./bazel.md#the-stub-git) for the full stub contract.
+
 ## Dependency-boundary tests
 
 A test that holds a rule about which crate may depend on which reads the workspace through

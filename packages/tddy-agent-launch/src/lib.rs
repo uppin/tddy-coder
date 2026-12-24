@@ -53,6 +53,7 @@ pub mod operator_start;
 mod orchestrator_start;
 mod peer_session_listing;
 pub mod placement;
+pub mod project_cloner;
 pub(crate) mod project_home_launch;
 mod project_home_start_spec;
 mod provider_account_lookup;

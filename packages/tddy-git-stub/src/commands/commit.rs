@@ -25,15 +25,23 @@ struct Options {
     messages: Vec<String>,
     author: Option<String>,
     date: Option<String>,
+    no_edit: bool,
 }
 
 pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let opts = parse(args)?;
     let repo = Repo::discover(cx)?;
     repo.work_tree()?;
-    if opts.messages.is_empty() {
+    let merge_head = crate::merges::read_state(&repo, "MERGE_HEAD")
+        .and_then(|text| crate::oid::Oid::from_hex(text.trim()));
+    if opts.messages.is_empty() && merge_head.is_none() && !opts.no_edit {
         return Err(Fail::refuse(
             "`git commit` without -m would open an editor, which the stub does not start",
+        ));
+    }
+    if opts.messages.is_empty() && opts.no_edit && merge_head.is_none() {
+        return Err(Fail::refuse(
+            "`git commit --no-edit` with no merge in progress has no message to keep",
         ));
     }
     if repo.config.bool("commit.gpgsign") == Some(true) {
@@ -46,6 +54,21 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         hooks.extend(["pre-commit", "commit-msg"]);
     }
     refuse_if_hooks(&repo, &hooks)?;
+    // A conflict still open refuses the commit wholesale, listing the paths as `U`.
+    let conflicts = crate::unmerged::load(&repo)?;
+    if !conflicts.is_empty() {
+        for path in conflicts.keys() {
+            cx.out(&format!("U\t{path}\n"));
+        }
+        return Err(Fail::Raw(
+            128,
+            "error: Committing is not possible because you have unmerged files.\n\
+             hint: Fix them up in the work tree, and then use 'git add/rm <file>'\n\
+             hint: as appropriate to mark resolution and make a commit.\n\
+             fatal: Exiting because of an unresolved conflict.\n"
+                .to_string(),
+        ));
+    }
     let mut idx = index::load(&repo)?;
     if opts.all {
         stage_tracked_changes(&repo, &mut idx)?;
@@ -57,11 +80,21 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         Some(oid) => Some(crate::commit::read_commit(&repo.store, &oid)?.tree),
         None => None,
     };
-    let nothing = parent_tree == Some(tree) || (parent_tree.is_none() && idx.is_empty());
+    // A concluded merge commits even when the resolution kept HEAD's tree exactly.
+    let nothing = merge_head.is_none()
+        && (parent_tree == Some(tree) || (parent_tree.is_none() && idx.is_empty()));
     if nothing && !opts.allow_empty {
         return nothing_to_commit(cx, &repo, &head, &head_flat, &idx);
     }
-    let message = clean_message(&opts.messages.join("\n\n"));
+    let message = if !opts.messages.is_empty() {
+        clean_message(&opts.messages.join("\n\n"))
+    } else {
+        // Concluding a merge without an editor: the recorded merge message, kept
+        // as it stands (its `# Conflicts:` section included, as git keeps it).
+        crate::merges::read_state(&repo, "MERGE_MSG")
+            .map(|text| clean_message(&text))
+            .unwrap_or_default()
+    };
     if message.is_empty() {
         return Err(Fail::Raw(
             1,
@@ -69,15 +102,24 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
         ));
     }
     let (author, committer) = identities(cx, &repo, &opts)?;
+    let mut parents: Vec<crate::oid::Oid> = head.oid().into_iter().collect();
+    if let Some(other) = merge_head {
+        if !parents.contains(&other) {
+            parents.push(other);
+        }
+    }
     let commit = Commit {
         tree,
-        parents: head.oid().into_iter().collect(),
+        parents,
         author: author.clone(),
         committer: committer.clone(),
         message,
     };
     let oid = write_commit(&repo.store, &commit)?;
     advance_head(&repo, &oid)?;
+    if merge_head.is_some() {
+        crate::merges::clear_merge_state(&repo)?;
+    }
     index::save(&repo, &idx)?;
     if !opts.quiet {
         let summary = summary(&repo, &head, &oid, &commit, &head_flat, &idx)?;
@@ -95,6 +137,7 @@ fn parse(args: &[String]) -> R<Options> {
         messages: Vec::new(),
         author: None,
         date: None,
+        no_edit: false,
     };
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
@@ -103,6 +146,7 @@ fn parse(args: &[String]) -> R<Options> {
             Tok::Short('q') | Tok::Long("quiet", None) => opts.quiet = true,
             Tok::Short('n') | Tok::Long("no-verify", None) => opts.no_verify = true,
             Tok::Long("allow-empty", None) => opts.allow_empty = true,
+            Tok::Long("no-edit", None) => opts.no_edit = true,
             Tok::Short('m') => opts.messages.push(a.short_value('m')?.to_string()),
             Tok::Long("message", v) => opts.messages.push(a.long_value("message", v)?.to_string()),
             Tok::Long("author", v) => opts.author = Some(a.long_value("author", v)?.to_string()),
