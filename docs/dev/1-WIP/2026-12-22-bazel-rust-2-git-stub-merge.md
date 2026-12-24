@@ -175,6 +175,18 @@ Nothing is excluded, and nothing can be marked: the marker no longer exists.
 
 Cargo (the node's own acceptance): `./test -p tddy-git-stub -p tddy-testing-commons` — `tests/merge_conformance.rs` replays `tests/scenarios/merges.txt` (a clean `merge --no-edit`, a conflicting merge with `diff`'s combined markers and stage `:1:`, `merge --abort`, a `rebase` that stops and `rebase --abort`, `stash push`/`list`/`pop`) against `tests/golden/merges.out`, recorded from real git; `host_git_marker_guard.rs` gains `no_test_runs_the_host_git_and_no_marker_remains`, the strict guard over every `tests/` and every `src/` outside `tddy-git-exec`. The guard file stays `excluded` under Bazel until the sibling sources of #1306 are in this stack's tree (#1320's TODO).
 
+## Hand-off state (2026-12-24, agent transfer)
+
+**Head:** the branch tip of `feature/bazel-rust-2/git-stub-merge` (PR #1325, DRAFT). The branch sits on #1323's `f70e3e67e` with #1324's two commits (`7ab42753e`, `ccf6acbb5` equivalents after rebase) replayed by this agent; when the #1324 agent pushes its own rebased tip, rebase `--onto` it with upstream = `ccf6acbb5`'s rebased equivalent currently in this branch. Never push #1324's branch from here.
+
+**Done and verified locally (scoped, `./test`-equivalent under the captured nix env, `-j2`):** the merge family (`merge`, `merge-tree --write-tree`, `rebase`, `stash`) in `packages/tddy-git-stub/src/merges*` over one flat-tree three-way merge; the `merges` golden passes byte for byte and the whole `tddy-git-stub` suite is green; markers stripped and crates green: `tddy-subagent-worktree` (26), `tddy-session-worktree` (7), `tddy-workflow-recipes` (11), `tddy-work-queue` (11), `tddy-session-agents` (4), `tddy-worktree-service` targets `worktree_sync`/`worktree_key_gate` (3). Three extra stub behaviours the sweep needed are in: `push --force-with-lease`, checkout's remote DWIM, the index lock. Lesson 60 is written; the bazel guide and the marker TODO state the end state.
+
+**Stripped but NOT locally verified:** cargo was halted on instruction ("do not run cargo (bazel-less), CI will run it anyway") mid-sweep. `tddy-daemon-rpc` (20 markers: conversation/base-freshness/planned-pr/query/work-item/work-queue targets compiled and partly ran — `conversation_worktree_sync` 5, `orchestrator_base_freshness` 3, `planned_pr_mutation` 9 passed; `query_branch_resolution`, `work_item_git_tools`, `work_queue_commit_flow_rpc`, the project-home rebase tests and `orchestrator_role_exec_tools` did not complete; its three earlier failures were the unbuilt-`tddy-tools` harness gap, since fixed in the helper by building `./test`'s binary list) and `tddy-session-lifecycle` (17: ff-only orchestrator/project-home/antigravity + ten cgroup-gated sandbox markers) rely on CI. Flaky is red: do not widen timeouts to make them pass.
+
+**Open decision — 49 tests still carry `host_git_until("git-stub-merge")`:** reported to the orchestrator 2026-12-24, awaiting the reshape-or-remove call. Groups: hooks 12 (`tddy-daemon-rpc/tests/async_start_acceptance.rs` 5, `project_home_git_tools_acceptance.rs` 1, `tddy-session-lifecycle/tests/session_list_starts_acceptance.rs` 5, `session_start_deadline_acceptance.rs` 1 — `worktree add` must execute `post-checkout`); ssh transport 22 (`tddy-agent-launch` 14, `tddy-daemon/tests/session_agent_remote_acceptance.rs` 1, `tddy-session-lifecycle/tests/target_git_key_session_acceptance.rs` 1, `session_sync_livekit_acceptance.rs` 6 — clone/fetch over ssh against a real sshd); pack serving 13 (`tddy-worktree-service/tests/remote_git_livekit_acceptance.rs` 12, `remote_git_ssh_serve_acceptance.rs` 1 — daemon serves upload-pack/receive-pack); https 2 (`session_start_deadline_acceptance.rs` — never-finishing clone). A permanent `real_git()` exemption was implemented and then reverted on instruction; nothing of it is in the tree. Until the decision lands, step 7 (delete `host_git_until`, strict guard) is blocked: the guard test in `tddy-testing-commons/tests/host_git_marker_guard.rs` is still the red-phase strict version and will list these 49 files plus the helper.
+
+**Also pending:** step 9 (Bazel acceptance on a Bazel host — none on this Linux arm64 host; `bazel/acceptance/git-stub-merge.txt` stands as pushed in the contract commits), `/validate-*` passes, `/pr-wrap` doc moves (archive + `docs/dev/changesets/` + `docs/ft/build/changelog/` entries, PRD delete), and marking the PR ready — the PR stays DRAFT until the 49 are settled. Disk: `/mnt/data` 145G free; the finished #1323 worktree's `target/` was removed (its branch is pushed).
+
 ## Decisions & trade-offs
 
 - **Operator goal (2026-12-22):** all Rust code under Bazel eventually; every exclusion is backlog. Keep each change minimal: a Bazel layer plus deps nix would normally provide; restructure code only where Bazel needs it.
@@ -216,8 +228,8 @@ _Populated during development._
 - [x] Run acceptance tests (verify they fail)
 - [x] USER REVIEW — acceptance tests (self-approved under the AFK mandate, orchestrator 2026-12-22)
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Update documentation with progress
+- [x] TDD Green — implement with quality code
+- [x] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' Bazel lists and cargo tests (`./test -p {package}` where Rust changed) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
