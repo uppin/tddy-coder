@@ -11,7 +11,7 @@ The stub covers local repositories and worktrees. 1335 tests in 28 crates need m
 |---|---|---|
 | `git-stub-remotes` (n11) | 1152 in 203 files | `remote`, `fetch`, `push`, `clone`, remote-tracking refs, `branch -r`, upstream tracking in `status` |
 | `git-stub-diff` (n13, #1323) | **0 — closed by #1323** | Was: `diff`, `rev-list`, `check-ignore`, `read-tree`, patches and binary files in `log`/`show`/`commit`; the v2 index writer, `pack-refs`, `log --follow` and `count-objects`, all implemented there |
-| `git-stub-merge` (n16, #1325) | 140 | `merge`/`merge-tree --write-tree`/`merge --ff-only`, rebase, unmerged index entries — grew as later nodes re-marked merge-verb tests here with a one-line reason |
+| `git-stub-merge` (n16, #1325) | 148 | `merge`/`merge-tree --write-tree`/`merge --ff-only`, rebase, unmerged index entries — grew as later nodes re-marked merge-verb tests here with a one-line reason |
 
 Also known: the stub refuses gitlinks in `add`, `@{...}` revisions (no reflog) and `commit` without `-m`.
 
