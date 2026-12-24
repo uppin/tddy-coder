@@ -75,6 +75,7 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
                             staged: Some(crate::status::Delta::Deleted),
                             unstaged: None,
                             from: None,
+                            unmerged: None,
                         });
                     }
                 }
@@ -164,8 +165,13 @@ fn short(
         out.push_str(&format!("## {}{end}", branch_header(repo, head)?));
     }
     for e in &report.entries {
-        let x = e.staged.map_or(' ', Delta::letter);
-        let y = e.unstaged.map_or(' ', Delta::letter);
+        let (x, y) = match e.unmerged {
+            Some(code) => code,
+            None => (
+                e.staged.map_or(' ', Delta::letter),
+                e.unstaged.map_or(' ', Delta::letter),
+            ),
+        };
         let path = quote(&shown(repo, &e.path, relative));
         match &e.from {
             Some(from) if nul => {
@@ -252,7 +258,36 @@ pub fn long(repo: &Repo, head: &Head, report: &Status, committing: bool) -> R<St
         .iter()
         .filter(|e| e.unstaged.is_some())
         .collect();
-    section_staged(repo, &mut out, &staged, unborn);
+    let conflicts = crate::unmerged::load(repo)?;
+    let merging = repo.git_path("MERGE_HEAD").is_file();
+    let rebasing = crate::merges::in_rebase(repo);
+    if rebasing {
+        out.push_str(&rebase_header(repo)?);
+    } else if merging && !conflicts.is_empty() {
+        out.push_str(
+            "You have unmerged paths.\n  (fix conflicts and run \"git commit\")\n  (use \"git merge --abort\" to abort the merge)\n\n",
+        );
+    } else if merging {
+        out.push_str(
+            "All conflicts fixed but you are still merging.\n  (use \"git commit\" to conclude merge)\n\n",
+        );
+    }
+    if !conflicts.is_empty() {
+        out.push_str("Unmerged paths:\n");
+        if rebasing {
+            out.push_str("  (use \"git restore --staged <file>...\" to unstage)\n");
+        }
+        out.push_str("  (use \"git add <file>...\" to mark resolution)\n");
+        for (path, stages) in &conflicts {
+            out.push_str(&format!(
+                "\t{:<17}{}\n",
+                stages.label(),
+                quote_path(&shown(repo, path, true), false)
+            ));
+        }
+        out.push('\n');
+    }
+    section_staged(repo, &mut out, &staged, unborn, merging);
     section_unstaged(repo, &mut out, &unstaged);
     if !report.untracked.is_empty() {
         out.push_str("Untracked files:\n  (use \"git add <file>...\" to include in what will be committed)\n");
@@ -264,20 +299,34 @@ pub fn long(repo: &Repo, head: &Head, report: &Status, committing: bool) -> R<St
         }
         out.push('\n');
     }
-    out.push_str(footer(&staged, &unstaged, report, unborn));
+    out.push_str(footer(
+        &staged,
+        &unstaged,
+        report,
+        unborn,
+        !conflicts.is_empty(),
+    ));
     Ok(out)
 }
 
-fn section_staged(repo: &Repo, out: &mut String, staged: &[&StatusEntry], unborn: bool) {
+fn section_staged(
+    repo: &Repo,
+    out: &mut String,
+    staged: &[&StatusEntry],
+    unborn: bool,
+    merging: bool,
+) {
     if staged.is_empty() {
         return;
     }
     out.push_str("Changes to be committed:\n");
-    out.push_str(if unborn {
-        "  (use \"git rm --cached <file>...\" to unstage)\n"
+    if merging {
+        // Concluding a merge, git omits the unstage hint here.
+    } else if unborn {
+        out.push_str("  (use \"git rm --cached <file>...\" to unstage)\n");
     } else {
-        "  (use \"git restore --staged <file>...\" to unstage)\n"
-    });
+        out.push_str("  (use \"git restore --staged <file>...\" to unstage)\n");
+    }
     for e in staged {
         let text = match &e.from {
             Some(from) => format!(
@@ -321,10 +370,11 @@ fn footer(
     unstaged: &[&StatusEntry],
     report: &Status,
     unborn: bool,
+    unmerged: bool,
 ) -> &'static str {
     if !staged.is_empty() {
         ""
-    } else if !unstaged.is_empty() {
+    } else if unmerged || !unstaged.is_empty() {
         "no changes added to commit (use \"git add\" and/or \"git commit -a\")\n"
     } else if !report.untracked.is_empty() {
         "nothing added to commit but untracked files present (use \"git add\" to track)\n"
@@ -333,4 +383,63 @@ fn footer(
     } else {
         "nothing to commit, working tree clean\n"
     }
+}
+
+/// The long-status header of a rebase stopped mid-replay, in git's own words.
+fn rebase_header(repo: &Repo) -> R<String> {
+    let dir = crate::merges::rebase_dir(repo);
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+    let onto = read("onto");
+    let onto = onto.trim();
+    let onto_short = crate::oid::Oid::from_hex(onto)
+        .map(|oid| repo.store.abbreviate(&oid, 7))
+        .transpose()?
+        .unwrap_or_else(|| onto.to_string());
+    let mut out = format!("interactive rebase in progress; onto {onto_short}\n");
+    let picks = |text: String| -> Vec<(String, String)> {
+        text.lines()
+            .filter_map(|line| {
+                let rest = line.strip_prefix("pick ")?;
+                let (oid, subject) = rest.split_once(' ')?;
+                let short = crate::oid::Oid::from_hex(oid)
+                    .map(|o| {
+                        repo.store
+                            .abbreviate(&o, 7)
+                            .unwrap_or_else(|_| oid.to_string())
+                    })
+                    .unwrap_or_else(|| oid.to_string());
+                Some((short, subject.to_string()))
+            })
+            .collect()
+    };
+    let plural = |n: usize| if n == 1 { "" } else { "s" };
+    let done = picks(read("done"));
+    if !done.is_empty() {
+        out.push_str(&format!(
+            "Last command done ({} command{} done):\n",
+            done.len(),
+            plural(done.len())
+        ));
+        for (short, subject) in &done {
+            out.push_str(&format!("   pick {short} {subject}\n"));
+        }
+    }
+    let todo = picks(read("git-rebase-todo"));
+    if !todo.is_empty() {
+        out.push_str(&format!(
+            "Next command to do ({} remaining command{}):\n",
+            todo.len(),
+            plural(todo.len())
+        ));
+        for (short, subject) in &todo {
+            out.push_str(&format!("   pick {short} {subject}\n"));
+        }
+        out.push_str("  (use \"git rebase --edit-todo\" to view and edit)\n");
+    }
+    let branch = read("head-name");
+    let branch = branch.trim().trim_start_matches("refs/heads/");
+    out.push_str(&format!(
+        "You are currently rebasing branch '{branch}' on '{onto_short}'.\n  (fix conflicts and then run \"git rebase --continue\")\n  (use \"git rebase --skip\" to skip this patch)\n  (use \"git rebase --abort\" to check out the original branch)\n\n"
+    ));
+    Ok(out)
 }

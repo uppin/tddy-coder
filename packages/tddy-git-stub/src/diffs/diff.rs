@@ -200,6 +200,15 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
     let mut paths: BTreeSet<&str> = BTreeSet::new();
     paths.extend(olds.keys().map(String::as_str));
     paths.extend(news.keys().map(String::as_str));
+    // A conflicted path sits in neither the index nor (as a stage) any tree, but a
+    // work-tree or index comparison still reports it.
+    let conflicts = crate::unmerged::load(&repo)?;
+    if matches!(new_side, Side::Worktree)
+        || matches!(old_side, Side::Index(_))
+        || matches!(new_side, Side::Index(_))
+    {
+        paths.extend(conflicts.keys().map(String::as_str));
+    }
     let pathspec = match repo.is_bare() {
         // `Pathspec::parse` needs a work tree; bare diffs take no paths.
         true if opts.paths.is_empty() => Pathspec::match_all(),
@@ -262,17 +271,67 @@ pub fn run(cx: &Cx, args: &[String]) -> R<()> {
             }
         }
     }
-    // The stub never records unmerged stages, so a U filter always matches nothing.
     if opts.unmerged_only {
-        return Ok(());
+        let wanted: Vec<String> = conflicts
+            .keys()
+            .filter(|path| pathspec.matches(path))
+            .cloned()
+            .collect();
+        pairs.retain(|pair| wanted.contains(&pair.path));
+        for path in &wanted {
+            if !pairs.iter().any(|pair| &pair.path == path) {
+                pairs.push(Pair {
+                    path: path.clone(),
+                    from: None,
+                    old: None,
+                    new: None,
+                });
+            }
+        }
+        pairs.sort_by(|a, b| a.path.cmp(&b.path));
     }
     let mut out: Vec<u8> = Vec::new();
+    let plain = opts.revs.is_empty() && !opts.cached;
     match opts.format {
-        Format::Unified => render_unified(&repo, &pairs, &opts, &mut out)?,
+        Format::Unified => {
+            for pair in &pairs {
+                match conflicts.get(&pair.path) {
+                    Some(stages) if plain || opts.unmerged_only => {
+                        render_combined(&repo, pair, stages, &opts, &mut out)?
+                    }
+                    Some(_) if opts.cached => {
+                        push(&mut out, format!("* Unmerged path {}\n", pair.path))
+                    }
+                    _ => render_unified(&repo, std::slice::from_ref(pair), &opts, &mut out)?,
+                }
+            }
+        }
         Format::Stat => render_stat(&pairs, &opts, &mut out),
-        Format::Numstat => render_numstat(&pairs, &opts, &mut out),
+        Format::Numstat => {
+            for pair in &pairs {
+                if conflicts.contains_key(&pair.path) {
+                    push(&mut out, format!("-\t-\t{}\n", show(&pair.path, opts.nul)));
+                } else {
+                    render_numstat(std::slice::from_ref(pair), &opts, &mut out);
+                }
+            }
+        }
         Format::NameOnly => render_name_only(&pairs, &opts, &mut out),
-        Format::NameStatus => render_name_status(&pairs, &opts, &mut out),
+        Format::NameStatus => {
+            for pair in &pairs {
+                if conflicts.contains_key(&pair.path) {
+                    if opts.nul {
+                        out.extend_from_slice(b"U\0");
+                        out.extend_from_slice(pair.path.as_bytes());
+                        out.push(0);
+                    } else {
+                        push(&mut out, format!("U\t{}\n", show(&pair.path, opts.nul)));
+                    }
+                } else {
+                    render_name_status(std::slice::from_ref(pair), &opts, &mut out);
+                }
+            }
+        }
     }
     match opts.output {
         Some(file) => {
@@ -534,6 +593,265 @@ fn render_rename(
     minus_plus(out, Some(from), Some(&pair.path), opts);
     render_hunks(out, &text_diff(old_bytes, new_bytes));
     Ok(())
+}
+
+/// The `--stat` block between two trees, as a clean merge or fast-forward prints it.
+pub(crate) fn stat_between(repo: &Repo, old: &Flat, new: &Flat) -> R<String> {
+    let mut pairs: Vec<Pair> = Vec::new();
+    let paths: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+    for path in paths {
+        let (before, after) = (old.get(path), new.get(path));
+        if before == after {
+            continue;
+        }
+        let item = |side: &Flat| -> R<Option<(Entry, Vec<u8>)>> {
+            match side.get(path) {
+                None => Ok(None),
+                Some(entry) => Ok(Some((*entry, repo.store.get(&entry.oid)?.body))),
+            }
+        };
+        pairs.push(Pair {
+            path: path.clone(),
+            from: None,
+            old: item(old)?,
+            new: item(new)?,
+        });
+    }
+    pair_renames(repo, &mut pairs)?;
+    let opts = Options {
+        format: Format::Stat,
+        renames: true,
+        binary: false,
+        output: None,
+        nul: false,
+        cached: false,
+        unmerged_only: false,
+        relative: None,
+        prefix: String::new(),
+        revs: Vec::new(),
+        paths: Vec::new(),
+        dashdash: false,
+    };
+    let mut out = Vec::new();
+    render_stat(&pairs, &opts, &mut out);
+    Ok(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// One line of a combined diff: how it stands against ours, against theirs, its bytes.
+struct CRow {
+    marks: (char, char),
+    bytes: Vec<u8>,
+    terminated: bool,
+    /// Lines of each side consumed before this row.
+    starts: (usize, usize, usize),
+    work: bool,
+}
+
+/// The combined (`diff --cc`) rendering of one unmerged path: the work-tree bytes
+/// against both stage parents, two mark columns, three lines of context.
+fn render_combined(
+    repo: &Repo,
+    pair: &Pair,
+    stages: &crate::unmerged::Stages,
+    opts: &Options,
+    out: &mut Vec<u8>,
+) -> R<()> {
+    let blob = |entry: Option<crate::tree::Entry>| -> R<Vec<u8>> {
+        match entry {
+            None => Ok(Vec::new()),
+            Some(entry) => Ok(repo.store.get(&entry.oid)?.body),
+        }
+    };
+    let our_bytes = blob(stages.ours)?;
+    let their_bytes = blob(stages.theirs)?;
+    let work_bytes = match &pair.new {
+        Some((_, bytes)) => bytes.clone(),
+        None => workdir_bytes(repo, &pair.path).unwrap_or_default(),
+    };
+    if xdiff::is_binary(&our_bytes, &work_bytes) || xdiff::is_binary(&their_bytes, &work_bytes) {
+        // A binary conflict has no combined hunks; git still heads it.
+        push(out, format!("diff --cc {}\n", show(&pair.path, opts.nul)));
+        return Ok(());
+    }
+    let ours = xdiff::split_lines(&our_bytes);
+    let theirs = xdiff::split_lines(&their_bytes);
+    let work = xdiff::split_lines(&work_bytes);
+    let rows = combined_rows(&ours, &theirs, &work);
+    // Group changed rows with three lines of context.
+    let changed: Vec<usize> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.marks != (' ', ' '))
+        .map(|(at, _)| at)
+        .collect();
+    if changed.is_empty() {
+        return Ok(());
+    }
+    let mut hunks: Vec<(usize, usize)> = Vec::new();
+    for at in changed {
+        let (start, end) = (at.saturating_sub(3), (at + 4).min(rows.len()));
+        match hunks.last_mut() {
+            Some(last) if start <= last.1 => last.1 = last.1.max(end),
+            _ => hunks.push((start, end)),
+        }
+    }
+    let abbrev = |entry: Option<crate::tree::Entry>| -> R<String> {
+        match entry {
+            None => Ok("0000000".to_string()),
+            Some(entry) => repo.store.abbreviate(&entry.oid, 7),
+        }
+    };
+    push(out, format!("diff --cc {}\n", show(&pair.path, opts.nul)));
+    push(
+        out,
+        format!(
+            "index {},{}..0000000\n",
+            abbrev(stages.ours)?,
+            abbrev(stages.theirs)?
+        ),
+    );
+    push(out, format!("--- a/{}\n", show(&pair.path, opts.nul)));
+    push(out, format!("+++ b/{}\n", show(&pair.path, opts.nul)));
+    for (start, end) in hunks {
+        let slice = &rows[start..end];
+        let lens = (
+            slice.iter().filter(|r| r.marks.0 != '+').count(),
+            slice.iter().filter(|r| r.marks.1 != '+').count(),
+            slice.iter().filter(|r| r.work).count(),
+        );
+        let starts = slice[0].starts;
+        push(
+            out,
+            format!(
+                "@@@ -{} -{} +{} @@@\n",
+                crange(starts.0, lens.0),
+                crange(starts.1, lens.1),
+                crange(starts.2, lens.2)
+            ),
+        );
+        for row in slice {
+            out.push(row.marks.0 as u8);
+            out.push(row.marks.1 as u8);
+            out.extend_from_slice(&row.bytes);
+            out.push(b'\n');
+            if !row.terminated {
+                push(out, "\\ No newline at end of file\n".to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn crange(start: usize, len: usize) -> String {
+    // Combined ranges always carry their count, where a unified range drops `,1`.
+    match len {
+        0 => format!("{start},0"),
+        _ => format!("{},{len}", start + 1),
+    }
+}
+
+fn combined_rows(ours: &[xdiff::Line], theirs: &[xdiff::Line], work: &[xdiff::Line]) -> Vec<CRow> {
+    let analyse = |parent: &[xdiff::Line]| -> (Vec<Option<usize>>, Vec<Vec<usize>>) {
+        let mut matched: Vec<Option<usize>> = vec![None; work.len()];
+        let mut deleted: Vec<Vec<usize>> = vec![Vec::new(); work.len() + 1];
+        for (edit, parent_at, work_at) in xdiff::diff_script(parent, work) {
+            match edit {
+                Edit::Eq => matched[work_at] = Some(parent_at),
+                Edit::Del => deleted[work_at].push(parent_at),
+                Edit::Ins => {}
+            }
+        }
+        (matched, deleted)
+    };
+    let (matched_o, deleted_o) = analyse(ours);
+    let (matched_t, deleted_t) = analyse(theirs);
+    let mut rows: Vec<CRow> = Vec::new();
+    let (mut o_at, mut t_at, mut w_at) = (0usize, 0usize, 0usize);
+    let emit = |rows: &mut Vec<CRow>,
+                marks: (char, char),
+                line: &xdiff::Line,
+                work: bool,
+                o: &mut usize,
+                t: &mut usize,
+                w: &mut usize| {
+        rows.push(CRow {
+            marks,
+            bytes: line.bytes.to_vec(),
+            terminated: line.terminated,
+            starts: (*o, *t, *w),
+            work,
+        });
+        if marks.0 != '+' {
+            *o += 1;
+        }
+        if marks.1 != '+' {
+            *t += 1;
+        }
+        if work {
+            *w += 1;
+        }
+    };
+    for gap in 0..=work.len() {
+        // Lines one or both parents lost at this point of the work file.
+        let (d_o, d_t) = (&deleted_o[gap], &deleted_t[gap]);
+        let mut used_t = vec![false; d_t.len()];
+        for parent_at in d_o {
+            let line = ours[*parent_at];
+            let paired = d_t
+                .iter()
+                .enumerate()
+                .find(|(at, other)| !used_t[*at] && theirs[**other] == line)
+                .map(|(at, _)| at);
+            match paired {
+                Some(at) => {
+                    used_t[at] = true;
+                    emit(
+                        &mut rows,
+                        ('-', '-'),
+                        &line,
+                        false,
+                        &mut o_at,
+                        &mut t_at,
+                        &mut w_at,
+                    );
+                }
+                None => emit(
+                    &mut rows,
+                    ('-', ' '),
+                    &line,
+                    false,
+                    &mut o_at,
+                    &mut t_at,
+                    &mut w_at,
+                ),
+            }
+        }
+        for (at, parent_at) in d_t.iter().enumerate() {
+            if !used_t[at] {
+                emit(
+                    &mut rows,
+                    (' ', '-'),
+                    &theirs[*parent_at],
+                    false,
+                    &mut o_at,
+                    &mut t_at,
+                    &mut w_at,
+                );
+            }
+        }
+        if gap == work.len() {
+            break;
+        }
+        let line = work[gap];
+        let marks = (
+            if matched_o[gap].is_some() { ' ' } else { '+' },
+            if matched_t[gap].is_some() { ' ' } else { '+' },
+        );
+        emit(
+            &mut rows, marks, &line, true, &mut o_at, &mut t_at, &mut w_at,
+        );
+    }
+    rows
 }
 
 fn render_unified(repo: &Repo, pairs: &[Pair], opts: &Options, out: &mut Vec<u8>) -> R<()> {

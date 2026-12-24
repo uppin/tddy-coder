@@ -123,7 +123,22 @@ pub fn resolve(repo: &Repo, spec: &str) -> R<Option<Oid>> {
         ));
     }
     if let Some(path) = spec.strip_prefix(':') {
-        return index_entry(repo, path.strip_prefix("0:").unwrap_or(path));
+        // `:<stage>:<path>` with a stage of 1..=3 names a conflict stage; stage 0 (or
+        // no stage) is the index entry itself.
+        let (stage, path) = match path.split_once(':') {
+            Some((digit, rest)) if digit.len() == 1 && digit.as_bytes()[0].is_ascii_digit() => {
+                (digit.as_bytes()[0] - b'0', rest)
+            }
+            _ => (0, path),
+        };
+        if stage == 0 {
+            return index_entry(repo, path);
+        }
+        let path = relative_to_root(repo, path)?;
+        return Ok(crate::unmerged::load(repo)?
+            .get(&path)
+            .and_then(|stages| stages.stage(stage))
+            .map(|entry| entry.oid));
     }
     let (rev, path) = match spec.split_once(':') {
         Some((rev, path)) => (rev, Some(path)),

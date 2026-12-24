@@ -11,7 +11,7 @@ mod config;
 mod count_objects;
 mod for_each_ref;
 mod init;
-mod log;
+pub(crate) mod log;
 mod ls_files;
 mod ls_tree;
 mod mv;
@@ -21,13 +21,13 @@ mod reset;
 mod rev_parse;
 mod rm;
 mod show_ref;
-mod status;
+pub(crate) mod status;
 mod switch;
 mod symbolic_ref;
 mod tree_plumbing;
 mod update_index;
 mod update_ref;
-mod util;
+pub(crate) mod util;
 mod worktree;
 
 use crate::cx::Cx;
@@ -73,6 +73,9 @@ pub fn run(sub: Subcommand, cx: &Cx, args: &[String]) -> R<()> {
         | Subcommand::RevList
         | Subcommand::MergeBase
         | Subcommand::DiffTree => crate::diffs::run_cx(sub, cx, args),
+        Subcommand::Merge | Subcommand::MergeTree | Subcommand::Rebase | Subcommand::Stash => {
+            crate::merges::run_cx(sub, cx, args)
+        }
         Subcommand::Remote
         | Subcommand::Push
         | Subcommand::Fetch

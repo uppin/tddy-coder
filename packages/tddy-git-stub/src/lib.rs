@@ -26,6 +26,7 @@ mod head;
 mod ident;
 mod ignore;
 mod index;
+mod merges;
 mod oid;
 mod paths;
 mod pathspec;
@@ -40,6 +41,7 @@ mod stat;
 mod status;
 mod store;
 mod tree;
+mod unmerged;
 mod walk;
 mod wildmatch;
 mod workdir;
@@ -177,6 +179,10 @@ pub enum Subcommand {
     UpdateIndex,
     PackRefs,
     CountObjects,
+    Merge,
+    MergeTree,
+    Rebase,
+    Stash,
 }
 
 impl Subcommand {
@@ -225,6 +231,10 @@ impl Subcommand {
             "update-index" => UpdateIndex,
             "pack-refs" => PackRefs,
             "count-objects" => CountObjects,
+            "merge" => Merge,
+            "merge-tree" => MergeTree,
+            "rebase" => Rebase,
+            "stash" => Stash,
             _ => return None,
         })
     }
