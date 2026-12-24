@@ -150,6 +150,7 @@ mod tests {
     }
 
     fn a_package_with(edition: &str, source: &str) -> AWorkspace {
+        crate::runner::tidy::tests::ensure_toolchain_on_path();
         let directory = tempfile::tempdir().expect("a temporary directory");
         std::fs::create_dir_all(directory.path().join("src")).expect("src");
         std::fs::write(

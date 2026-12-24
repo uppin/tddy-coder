@@ -10,11 +10,13 @@ use std::path::Path;
 const REDACTED: &str = "<redacted>";
 
 /// The programs whose ordinary arguments the record may carry.
-const ALLOW_LIST: [&str; 8] = [
+const ALLOW_LIST: [&str; 9] = [
     "git",
     // The git a run names through `TDDY_GIT_BIN` when it runs against the stub: a git by contract, so
-    // its argv is recorded — and redacted — exactly as git's is.
+    // its argv is recorded — and redacted — exactly as git's is. Under Bazel `tddy_rust_crate`
+    // names a lib+bin package's binary `bin-<bin>`, so `bin-tddy-git-stub` is the same executable.
     "tddy-git-stub",
+    "bin-tddy-git-stub",
     "cargo",
     "rustfmt",
     "rust-analyzer",
@@ -218,6 +220,13 @@ mod tests {
                 "echo",
                 argv(&["alpha", "beta"]),
                 argv(&["<2 arguments, not recorded>"]),
+            ),
+            // Bazel's `tddy_rust_crate` names the stub binary `bin-tddy-git-stub`: recorded and
+            // redacted the same way `git` and `tddy-git-stub` are.
+            (
+                "/runfiles/packages/tddy-git-stub/bin-tddy-git-stub",
+                argv(&["clone", "https://deploy:hunter2@host/x"]),
+                argv(&["clone", "<redacted>"]),
             ),
         ];
 
