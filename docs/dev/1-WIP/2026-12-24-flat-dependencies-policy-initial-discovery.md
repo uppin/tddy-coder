@@ -4,6 +4,8 @@
 **Branch**: `feature/bazel-rust-3/flat-dependencies-policy` (standalone off `master`)
 **Baseline commit**: `origin/master` @ `aeca289a4` (`#1339` merged — 118/136 crates on Bazel, 18 off Bazel in `#1340`–`#1348`)
 
+> **2026-12-25:** the counts below were measured against a summary of the policy. The changeset § Gaps fixed against the source has the re-measured baseline (411 `P` + 55 `T` rows, 11 packages over the limit by `lines.py`).
+
 ## Combined Conclusions
 
 1. **Workspace inventory (`Cargo.toml` + live `bazel query 'kind("rust_.*", //packages/...)' --output=streamed_jsonproto`):**

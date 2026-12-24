@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# scripts/flat-dependencies-check.sh — enforce the flat-dependency policy via Bazel, outside nix.
+# scripts/flat-dependencies-check.sh — check the flat-dependency policy with Bazel, outside nix.
 #
 # Usage:
-#   scripts/flat-dependencies-check.sh [--base-allowlist <path>]
+#   scripts/flat-dependencies-check.sh
 #
-# Runs `bazel query 'kind("rust_.*|cargo_build_script", //packages/...)' --output=streamed_jsonproto`
-# under the same clean, nix-free environment as `scripts/bazel-acceptance.sh`, pipes the queried
-# target graph into `tools/flat-dependencies/guard.py`, and also runs `//tools/flat-dependencies:guard_test`.
-# Exit 0 only when the guard self-tests pass, every workspace crate is classified, zero unallowlisted
-# dependency violations exist, zero stale allowlist entries exist, and all packages meet their line caps.
+# Runs //tools/flat-dependencies:guard_test (the edges of every target below packages/, read by the genquery
+# //:flat_dependency_rules, against tools/flat-dependencies/crates.json and allowlist.json) and :lines_test under the
+# same clean, nix-free environment as `scripts/bazel-acceptance.sh`, then lists the packages over or near the
+# 10,000-line limit. The size list is information for rule 10 of docs/dev/guides/flat-dependencies.md: it never fails.
+# Exit 0 only when the guard passes.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -40,15 +40,10 @@ run_bazel() {
     "$bazel_bin" --nohome_rc "$@")
 }
 
-echo "flat-dependencies-check: running //tools/flat-dependencies:guard_test"
-run_bazel test //tools/flat-dependencies:guard_test
+echo "flat-dependencies-check: running //tools/flat-dependencies:guard_test and :lines_test"
+run_bazel test //tools/flat-dependencies:guard_test //tools/flat-dependencies:lines_test
 
-echo "flat-dependencies-check: querying //packages/... target graph"
-run_bazel query 'kind("rust_.*|cargo_build_script", //packages/...)' --output=streamed_jsonproto \
-  | python3 "$ROOT/tools/flat-dependencies/guard.py" \
-      --workspace-root "$ROOT" \
-      --crates "$ROOT/tools/flat-dependencies/crates.json" \
-      --allowlist "$ROOT/tools/flat-dependencies/allowlist.json" \
-      "$@"
+echo "flat-dependencies-check: packages over or near the 10,000-line limit (rule 10; information only)"
+(cd "$ROOT" && PATH="$CLEAN_PATH" python3 tools/flat-dependencies/lines.py | awk 'NR == 1 || / (over|near) the limit$/')
 
-echo "flat-dependencies-check: ✓ workspace flat-dependency policy passes"
+echo "flat-dependencies-check: ✓ the flat-dependency guard passes"
