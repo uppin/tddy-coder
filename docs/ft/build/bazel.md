@@ -27,13 +27,18 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   and history queries, writes git's binary v2 index and `packed-refs`, and refuses everything else loudly
   (exit 2, naming the command). A test that needs more — merges — carries a `host_git_until` marker
   naming the stub node that removes it, and a guard fails any test that spawns git without one.
+- Tests whose code spawns `cargo` or `rustfmt` by name (`tddy-code-restructuring`'s unit tests including
+  `runner::tidy` and its non-`rust-analyzer` integration suites, and `tddy-index-daemon`'s plan-apply suites) receive
+  the Bazel Rust toolchain's own binaries on `PATH` through `test_toolchain = True`, and `tddy-git-clone`'s
+  `clone_helper` suite runs its binary against `tddy-git-stub` through `test_bins`.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out
 
 Crates behind `tddy-index-daemon`'s protobuf/codegen build script,
-LiveKit/webrtc, Tauri and the VM crates, and tests needing external binaries, containers or a nix
-shell — each recorded, one cause per file, in `docs/dev/todo/2026-12-22-bazel-*.md`. A test left out of a
+LiveKit/webrtc, Tauri and the VM crates, and tests needing external binaries (such as live `rust-analyzer`
+in `tddy-code-restructuring`'s 58 remaining integration suites), containers, Linux-sandbox-incompatible
+facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 
 ## Acceptance criteria
