@@ -23,8 +23,9 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - One switch decides which git a build or test runs: `TDDY_GIT_BIN`, unset meaning `git` on `PATH`; a bad value is an
   error, never a fall back.
 - Every test runs against `tddy-git-stub`, our own git CLI over a real `.git` layout, in cargo and in Bazel; no test
-  depends on the host's git. The stub covers local repositories and worktrees and refuses everything else loudly
-  (exit 2, naming the command). A test that needs more — remotes, diffs, merges — carries a `host_git_until` marker
+  depends on the host's git. The stub covers local repositories and worktrees, remotes, diffs, patches, ignore rules
+  and history queries, writes git's binary v2 index and `packed-refs`, and refuses everything else loudly
+  (exit 2, naming the command). A test that needs more — merges — carries a `host_git_until` marker
   naming the stub node that removes it, and a guard fails any test that spawns git without one.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 

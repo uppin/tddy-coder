@@ -1,0 +1,13 @@
+# `diff --relative`: from the root it changes nothing, given a directory it keeps only
+# that directory's changes with the prefix stripped, and bare in a subdirectory it
+# means that subdirectory.
+init -q -b main
+> sub/a.txt one
+> deep/b.txt two
+add .
+commit -q -m base
+> sub/a.txt changed
+> deep/b.txt changed
+diff --name-only --relative HEAD
+diff --name-only --relative=sub HEAD
+-C sub diff --name-only --relative HEAD

@@ -341,8 +341,8 @@ async fn reports_no_pr_and_no_unavailability_for_a_stub_login() {
 
 #[tokio::test]
 async fn reports_how_far_behind_its_base_a_branch_is_and_which_base_that_was() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
+// TODO(#bazel-rust-2 git-stub-merge): the base-sync leg under test runs `git merge-tree --write-tree`, a merge verb
+let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — the branch forked, then master landed a commit it does not have
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
@@ -396,8 +396,6 @@ async fn reports_the_conflicting_paths_of_a_branch_that_cannot_take_its_base() {
 #[tokio::test]
 async fn reports_a_branch_that_contains_every_commit_on_its_base_as_neither_behind_nor_conflicting()
 {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the branch forked and the base has not moved since
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");

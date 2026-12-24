@@ -387,8 +387,6 @@ async fn a_project_home_session_reads_a_file_and_lists_a_directory_in_another_wo
 
 #[tokio::test]
 async fn a_project_home_session_gets_a_target_worktrees_diff_against_its_base() {
-    // TODO(#bazel-rust-2 git-stub-diff): git read-tree HEAD (bare; only -u --reset is in the contract) moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given an uncommitted change in the sibling's worktree
     let world = a_project_home_world().await;
     std::fs::write(

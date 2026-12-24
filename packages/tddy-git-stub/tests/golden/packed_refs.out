@@ -1,0 +1,32 @@
+$ git init -q -b main
+[exit 0]
+$ git add a.txt
+[exit 0]
+$ git commit -q -m first
+[exit 0]
+$ git branch side
+[exit 0]
+$ git pack-refs --all
+[exit 0]
+$ git rev-parse HEAD
+6f3090e3143b64859e58455bc8d642e4e0cb59c0
+[exit 0]
+$ git branch
+* main
+  side
+[exit 0]
+$ git show-ref
+6f3090e3143b64859e58455bc8d642e4e0cb59c0 refs/heads/main
+6f3090e3143b64859e58455bc8d642e4e0cb59c0 refs/heads/side
+[exit 0]
+$ git log --format=%s -1
+first
+[exit 0]
+$ git branch newer
+[exit 0]
+$ git update-ref -d refs/heads/side
+[exit 0]
+$ git show-ref
+6f3090e3143b64859e58455bc8d642e4e0cb59c0 refs/heads/main
+6f3090e3143b64859e58455bc8d642e4e0cb59c0 refs/heads/newer
+[exit 0]

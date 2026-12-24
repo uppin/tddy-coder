@@ -31,9 +31,38 @@ fn path_of(repo: &Repo, name: &str) -> PathBuf {
     repo.git_path(name)
 }
 
-/// The raw content of ref `name` in this worktree's view.
+/// The `(name, id)` pairs in `packed-refs`, peeled lines and comments skipped.
+/// A missing file is an empty list, never an error.
+pub fn packed(repo: &Repo) -> R<Vec<(String, Oid)>> {
+    let text = match fs::read_to_string(repo.common_dir.join("packed-refs")) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.into()),
+    };
+    let mut found = Vec::new();
+    for line in text.lines() {
+        if line.starts_with('#') || line.starts_with('^') {
+            continue;
+        }
+        if let Some((hex, name)) = line.split_once(' ') {
+            if let Some(oid) = Oid::from_hex(hex.trim()) {
+                found.push((name.trim().to_string(), oid));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The raw content of ref `name` in this worktree's view: the loose file when there
+/// is one, else the `packed-refs` entry (git's own precedence).
 pub fn read_raw(repo: &Repo, name: &str) -> R<Option<RefValue>> {
-    read_raw_at(&path_of(repo, name))
+    match read_raw_at(&path_of(repo, name))? {
+        Some(value) => Ok(Some(value)),
+        None => Ok(packed(repo)?
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, oid)| RefValue::Direct(oid))),
+    }
 }
 
 /// The raw content of the ref file `path`.
@@ -104,11 +133,43 @@ pub fn write_symbolic(repo: &Repo, name: &str, target: &str) -> R<()> {
     Ok(())
 }
 
-/// Remove ref `name`; whether it existed.
+/// Rewrite `packed-refs` without `name`; whether it held the ref.
+fn delete_packed(repo: &Repo, name: &str) -> R<bool> {
+    let path = repo.common_dir.join("packed-refs");
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    let mut kept = String::new();
+    let mut existed = false;
+    let mut previous_was_named = false;
+    for line in text.lines() {
+        if line.starts_with('^') && previous_was_named {
+            previous_was_named = false;
+            continue;
+        }
+        previous_was_named = false;
+        if !line.starts_with('#') && line.split_once(' ').is_some_and(|(_, n)| n.trim() == name) {
+            existed = true;
+            previous_was_named = true;
+            continue;
+        }
+        kept.push_str(line);
+        kept.push('\n');
+    }
+    if existed {
+        write_atomically(&path, kept.as_bytes())?;
+    }
+    Ok(existed)
+}
+
+/// Remove ref `name`, loose and packed; whether it existed.
 pub fn delete(repo: &Repo, name: &str) -> R<bool> {
+    let packed_existed = delete_packed(repo, name)?;
     let path = path_of(repo, name);
     if !path.is_file() {
-        return Ok(false);
+        return Ok(packed_existed);
     }
     fs::remove_file(&path)?;
     let stop = repo.common_dir.join("refs");
@@ -151,14 +212,56 @@ fn check_no_conflict(repo: &Repo, name: &str) -> R<()> {
 }
 
 /// Every ref whose name starts with `prefix` (`refs/heads/`, `refs/`), sorted by name.
+/// Packed refs with no loose file are listed too; a loose ref wins over its packed self.
 pub fn list(repo: &Repo, prefix: &str) -> R<Vec<RefInfo>> {
     let mut found = Vec::new();
     let dir_part = prefix.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
     let root = repo.common_dir.join(dir_part);
     collect(repo, &root, dir_part, &mut found)?;
+    for (name, oid) in packed(repo)? {
+        if name.starts_with(prefix) && !found.iter().any(|r| r.name == name) {
+            found.push(RefInfo {
+                name,
+                oid,
+                symref: None,
+            });
+        }
+    }
     found.retain(|r| r.name.starts_with(prefix));
     found.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(found)
+}
+
+/// Write every ref under `refs/` into `packed-refs` and remove the loose files, as
+/// `pack-refs --all` does. Symbolic refs stay loose (a packed entry cannot be one).
+pub fn pack_all(repo: &Repo) -> R<()> {
+    let all = list(repo, "refs/")?;
+    let mut text = "# pack-refs with: peeled fully-peeled sorted \n".to_string();
+    let mut packed_names = Vec::new();
+    for info in &all {
+        if info.symref.is_some() {
+            continue;
+        }
+        text.push_str(&format!("{} {}\n", info.oid, info.name));
+        packed_names.push(info.name.clone());
+    }
+    write_atomically(&repo.common_dir.join("packed-refs"), text.as_bytes())?;
+    for name in &packed_names {
+        let path = path_of(repo, name);
+        if path.is_file() {
+            fs::remove_file(&path)?;
+        }
+        // Prune the directories the loose file emptied, up to `refs/`.
+        let stop = repo.common_dir.join("refs");
+        let mut dir = path.parent().map(Path::to_path_buf);
+        while let Some(d) = dir {
+            if d == stop || fs::remove_dir(&d).is_err() {
+                break;
+            }
+            dir = d.parent().map(Path::to_path_buf);
+        }
+    }
+    Ok(())
 }
 
 fn collect(repo: &Repo, dir: &Path, name: &str, out: &mut Vec<RefInfo>) -> R<()> {

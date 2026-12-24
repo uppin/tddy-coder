@@ -217,6 +217,9 @@ fn print_ref_name(cx: &Cx, repo: &Repo, rev: &str, opts: &Options) -> R<()> {
         dwim_ref(repo, rev)?.map(|(name, _)| name)
     };
     let text = match (full, rev) {
+        // With both flags, `--abbrev-ref` wins: git answers `origin/feat/work`, not the
+        // full `refs/remotes/origin/feat/work` (probed against real git).
+        (Some(full), _) if opts.abbrev_ref => shorten_ref(repo, &full)?,
         (Some(full), _) if opts.symbolic_full_name => full,
         (Some(full), _) => shorten_ref(repo, &full)?,
         (None, "HEAD" | "@") if opts.abbrev_ref => "HEAD".to_string(),

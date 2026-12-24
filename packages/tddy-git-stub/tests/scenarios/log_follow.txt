@@ -1,0 +1,14 @@
+# `log --follow` tracks a file through a rename; without it the path's history stops
+# at the rename, and a plain path limits the log to the commits that touched it.
+init -q -b main
+> src/shapes.ts a
+add .
+commit -q -m baseline
+> src/shapes.ts a2
+commit -q -a -m change
+! mkdir src/geometry
+mv src/shapes.ts src/geometry/shapes.ts
+commit -q -m move
+log --follow --oneline -- src/geometry/shapes.ts
+log --oneline -- src/geometry/shapes.ts
+log --oneline -- src/shapes.ts

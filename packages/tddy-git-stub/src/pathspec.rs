@@ -62,6 +62,11 @@ impl Pathspec {
                 .is_some_and(|rest| rest.starts_with('/'))
     }
 
+    /// Matches everything; for bare repositories, which have no work tree to resolve against.
+    pub fn match_all() -> Pathspec {
+        Pathspec { specs: Vec::new() }
+    }
+
     /// Whether `path` (a file, from the work tree's top) is selected; everything is, when empty.
     pub fn matches(&self, path: &str) -> bool {
         self.specs.is_empty() || self.specs.iter().any(|s| Self::spec_matches(s, path))

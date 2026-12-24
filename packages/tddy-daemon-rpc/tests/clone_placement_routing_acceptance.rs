@@ -302,8 +302,6 @@ async fn a_clone_conversation_that_wrote_a_note() -> ASession {
 #[tokio::test]
 #[serial]
 async fn the_diff_of_a_clone_conversation_shows_what_its_agent_wrote() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let session = a_clone_conversation_that_wrote_a_note().await;
 
@@ -337,8 +335,6 @@ async fn the_diff_of_a_clone_conversation_shows_what_its_agent_wrote() {
 #[tokio::test]
 #[serial]
 async fn pulling_a_clone_conversation_brings_its_work_into_the_session_worktree() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let session = a_clone_conversation_that_wrote_a_note().await;
     let before = session.worktree.join(WRITTEN).exists();
@@ -373,8 +369,6 @@ async fn pulling_a_clone_conversation_brings_its_work_into_the_session_worktree(
 #[tokio::test]
 #[serial]
 async fn ending_a_clone_conversation_removes_its_worktree_and_its_branch() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let session = a_clone_conversation_that_wrote_a_note().await;
     let root = session.the_conversation_root();

@@ -36,8 +36,6 @@ fn base_short(worktree: &ConversationWorktree) -> String {
 
 #[tokio::test]
 async fn with_no_bounds_the_diff_runs_from_the_base_to_the_tip() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -69,8 +67,6 @@ async fn with_no_bounds_the_diff_runs_from_the_base_to_the_tip() {
 
 #[tokio::test]
 async fn from_and_to_select_the_changes_after_from_through_to() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) = a_conversation_that_committed(
@@ -98,8 +94,6 @@ async fn from_and_to_select_the_changes_after_from_through_to() {
 
 #[tokio::test]
 async fn the_diff_text_is_what_git_itself_reports_for_the_range() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\n")
@@ -128,8 +122,6 @@ async fn the_diff_text_is_what_git_itself_reports_for_the_range() {
 
 #[tokio::test]
 async fn the_counts_describe_the_whole_range() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree()
         .with_committed_file("src/lib.rs", "one\ntwo\nthree\n")
@@ -168,8 +160,6 @@ async fn the_counts_describe_the_whole_range() {
 
 #[tokio::test]
 async fn a_diff_past_the_cap_is_cut_at_a_line_and_marked_truncated_with_whole_range_counts() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — 20 000 lines of 10 bytes: well past the cap
     let big: String = (0..20_000).map(|i| format!("line {i:04}\n")).collect();
     let caller = a_caller_worktree().build();
@@ -200,8 +190,6 @@ async fn a_diff_past_the_cap_is_cut_at_a_line_and_marked_truncated_with_whole_ra
 
 #[tokio::test]
 async fn a_commit_outside_the_conversation_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, _) = a_conversation_that_committed(&caller, &[("a.txt", "a\n")]).await;
@@ -224,8 +212,6 @@ async fn a_commit_outside_the_conversation_is_refused() {
 
 #[tokio::test]
 async fn a_commit_dropped_from_the_branch_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given — the second commit is dropped with plain git, not through a reset of this crate's
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -241,8 +227,6 @@ async fn a_commit_dropped_from_the_branch_is_refused() {
 
 #[tokio::test]
 async fn a_from_that_is_not_an_ancestor_of_to_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let (worktree, commits) =
@@ -257,8 +241,6 @@ async fn a_from_that_is_not_an_ancestor_of_to_is_refused() {
 
 #[tokio::test]
 async fn a_binary_change_shows_as_binary() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given
     let caller = a_caller_worktree().build();
     let worktree = caller

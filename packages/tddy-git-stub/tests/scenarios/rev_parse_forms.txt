@@ -45,6 +45,13 @@ rev-parse --abbrev-ref HEAD
 rev-parse --abbrev-ref main
 rev-parse --symbolic-full-name HEAD
 rev-parse --symbolic-full-name main
+config branch.main.remote origin
+config branch.main.merge refs/heads/main
+config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*
+update-ref refs/remotes/origin/main HEAD
+rev-parse --abbrev-ref @{upstream}
+rev-parse --symbolic-full-name @{upstream}
+rev-parse --abbrev-ref --symbolic-full-name @{upstream}
 rev-parse nosuch
 rev-parse HEAD nosuch
 rev-parse --git-dir

@@ -77,8 +77,6 @@ fn a_repo_with_two_cuts() -> (
 
 #[test]
 fn a_cut_reports_its_commit_and_how_far_behind_its_upstream_it_is() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count moves to the stub (production maps its error to behind:0, so the stub refusal reads as up-to-date)
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a worktree cut from origin/main, which has since moved one commit on
     let (_dir, tracking, _untracked, cut_from) = a_repo_with_two_cuts();
 

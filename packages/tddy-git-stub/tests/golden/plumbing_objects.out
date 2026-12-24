@@ -386,3 +386,23 @@ a8daf2378f1e5e7c50dc1a96b459c6278777c433 commit	refs/heads/manual
 [exit 0]
 $ git for-each-ref refs/tags
 [exit 0]
+$ git add a.txt
+[exit 0]
+$ git diff --cached --name-only
+a.txt
+[exit 0]
+$ git read-tree HEAD
+[exit 0]
+$ git diff --cached --name-only
+[exit 0]
+$ git -C sub ls-tree -r --name-only HEAD
+b.txt
+deeper/c.txt
+[exit 0]
+$ git -C sub ls-tree HEAD
+100644 blob f719efd430d52bcfc8566a43b2eb655688d38871	b.txt
+040000 tree 9040a8712461b9b4a947f59f7e8ddc46bfa2273e	deeper
+[exit 0]
+$ git -C sub/deeper ls-tree --name-only -r HEAD
+c.txt
+[exit 0]

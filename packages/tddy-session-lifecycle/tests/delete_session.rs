@@ -262,8 +262,6 @@ async fn deleting_a_session_whose_worktree_was_already_removed_succeeds() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_closed_session_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a closed session
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;

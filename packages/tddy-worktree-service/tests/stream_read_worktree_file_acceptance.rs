@@ -65,8 +65,6 @@ fn refused(root: &Path, rel_path: &str, cap: u64) -> tddy_rpc::Code {
 
 #[test]
 fn reads_a_png_byte_for_byte() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a real PNG header followed by bytes no UTF-8 decoder accepts
     let repo = tempfile::tempdir().expect("tempdir");
     let png: Vec<u8> = vec![
@@ -96,8 +94,6 @@ fn reads_a_lone_continuation_byte_that_is_not_valid_utf8() {
 
 #[test]
 fn reads_a_utf16_file_without_transcoding_it() {
-    // TODO(#bazel-rust-2 git-stub-diff): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given UTF-16LE with a BOM — valid text in an encoding that is not UTF-8
     let repo = tempfile::tempdir().expect("tempdir");
     let utf16: Vec<u8> = vec![0xFF, 0xFE, 0x68, 0x00, 0x69, 0x00];
