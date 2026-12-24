@@ -195,8 +195,6 @@ fn the_tddy_tools_server_in(path: &Path) -> serde_json::Value {
 #[tokio::test]
 async fn setting_up_main_starts_a_managed_claude_cli_session_on_the_home_worktree_at_the_main_ref()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -230,8 +228,6 @@ async fn setting_up_main_starts_a_managed_claude_cli_session_on_the_home_worktre
 
 #[tokio::test]
 async fn setting_up_main_records_the_session_on_the_project() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -246,8 +242,6 @@ async fn setting_up_main_records_the_session_on_the_project() {
 /// default branch live from the repository when its main is set up, and the row stays unstored.
 #[tokio::test]
 async fn setting_up_main_resolves_the_default_branch_when_the_project_stores_none() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project_without_a_stored_main_branch();
 
@@ -274,8 +268,6 @@ async fn setting_up_main_resolves_the_default_branch_when_the_project_stores_non
 
 #[tokio::test]
 async fn setting_up_main_runs_the_agent_with_the_specs_model_permission_mode_and_initial_prompt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -305,8 +297,6 @@ async fn setting_up_main_runs_the_agent_with_the_specs_model_permission_mode_and
 
 #[tokio::test]
 async fn ensuring_main_while_it_runs_returns_the_recorded_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -322,8 +312,8 @@ async fn ensuring_main_while_it_runs_returns_the_recorded_session() {
 
 #[tokio::test]
 async fn ensuring_a_stopped_main_fast_forwards_and_resumes_the_same_conversation() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given main has stopped, and the main branch moved on since
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -346,8 +336,8 @@ async fn ensuring_a_stopped_main_fast_forwards_and_resumes_the_same_conversation
 
 #[tokio::test]
 async fn ensuring_a_main_whose_recorded_pid_names_an_unrelated_process_resumes_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given main stopped, while the pid its `.session.yaml` records now names an unrelated running
     // process
     let world = a_daemon_with_a_project();
@@ -370,8 +360,6 @@ async fn ensuring_a_main_whose_recorded_pid_names_an_unrelated_process_resumes_i
 
 #[tokio::test]
 async fn ensuring_a_project_with_no_main_is_not_found_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -385,8 +373,6 @@ async fn ensuring_a_project_with_no_main_is_not_found_and_starts_nothing() {
 
 #[tokio::test]
 async fn ensuring_a_recorded_main_that_no_longer_exists_clears_it_and_is_not_found() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project recording a main session that has been deleted
     let world = a_daemon_with_a_project_recording(Some(GONE_SESSION_ID));
 
@@ -401,8 +387,6 @@ async fn ensuring_a_recorded_main_that_no_longer_exists_clears_it_and_is_not_fou
 
 #[tokio::test]
 async fn setting_up_main_as_cursor_cli_is_refused_naming_the_type_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -430,8 +414,6 @@ async fn setting_up_main_as_cursor_cli_is_refused_naming_the_type_and_starts_not
 
 #[tokio::test]
 async fn setting_up_main_as_a_tool_session_is_refused_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the form's tool-session request: the `tool` session type, an agent
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -465,8 +447,6 @@ async fn setting_up_main_as_a_tool_session_is_refused_and_starts_nothing() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn a_project_home_main_set_up_in_a_sandbox_is_listed_with_session_role_project_home() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = ensure_project_home_world::a_daemon_with_a_project_and_coding_agents();
     let spec = StartSessionRequest {
@@ -513,8 +493,6 @@ impl Drop for AJailGuard {
 
 #[tokio::test]
 async fn setting_up_main_with_a_requested_role_is_refused_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -540,8 +518,6 @@ async fn setting_up_main_with_a_requested_role_is_refused_and_starts_nothing() {
 
 #[tokio::test]
 async fn replacing_a_running_main_stops_it_and_records_the_new_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -568,8 +544,6 @@ async fn replacing_a_running_main_stops_it_and_records_the_new_session() {
 
 #[tokio::test]
 async fn a_replaced_main_is_still_listed_with_its_role() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given main was replaced
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -587,8 +561,6 @@ async fn a_replaced_main_is_still_listed_with_its_role() {
 
 #[tokio::test]
 async fn a_project_home_session_is_listed_with_its_role() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -602,8 +574,6 @@ async fn a_project_home_session_is_listed_with_its_role() {
 
 #[tokio::test]
 async fn an_ensured_main_is_pre_approved_the_project_home_tool_set() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -628,8 +598,6 @@ async fn an_ensured_main_is_pre_approved_the_project_home_tool_set() {
 
 #[tokio::test]
 async fn an_ensured_main_loads_tddy_tools_as_its_only_mcp_server() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -660,8 +628,6 @@ async fn an_ensured_main_loads_tddy_tools_as_its_only_mcp_server() {
 
 #[tokio::test]
 async fn an_ensured_mains_tools_reach_this_daemon_as_the_main() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started on a server daemon
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -689,8 +655,6 @@ async fn an_ensured_mains_tools_reach_this_daemon_as_the_main() {
 
 #[tokio::test]
 async fn an_ensured_main_is_given_a_token_of_its_own_that_verifies_as_the_caller() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -716,8 +680,6 @@ async fn an_ensured_main_is_given_a_token_of_its_own_that_verifies_as_the_caller
 
 #[tokio::test]
 async fn an_ensured_main_is_given_an_owner_only_token_file_holding_its_token() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     use std::os::unix::fs::PermissionsExt;
 
     // Given a main the ensure has started
@@ -746,8 +708,6 @@ async fn an_ensured_main_is_given_an_owner_only_token_file_holding_its_token() {
 
 #[tokio::test]
 async fn an_ensured_main_has_no_native_shell_or_file_tools() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -776,8 +736,6 @@ async fn an_ensured_main_has_no_native_shell_or_file_tools() {
 
 #[tokio::test]
 async fn an_ensured_main_is_told_it_is_the_projects_main() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -796,8 +754,6 @@ async fn an_ensured_main_is_told_it_is_the_projects_main() {
 
 #[tokio::test]
 async fn an_ensured_main_is_told_to_notify_its_operator_with_the_tool_not_the_cli() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a main the ensure has started, which has no shell to run `tddy-tools notify` in
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -815,8 +771,8 @@ async fn an_ensured_main_is_told_to_notify_its_operator_with_the_tool_not_the_cl
 
 #[tokio::test]
 async fn a_resumed_main_is_wired_to_its_tools_again_under_a_credential_of_its_own() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a main that ran and was stopped
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -849,8 +805,6 @@ async fn a_resumed_main_is_wired_to_its_tools_again_under_a_credential_of_its_ow
 
 #[tokio::test]
 async fn a_start_session_naming_a_role_is_refused_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon a client can start sessions on
     let world = a_daemon_with_a_project();
 
@@ -879,8 +833,6 @@ async fn a_start_session_naming_a_role_is_refused_and_starts_nothing() {
 
 #[tokio::test]
 async fn setting_up_main_over_ssh_is_refused_and_starts_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -907,8 +859,6 @@ async fn setting_up_main_over_ssh_is_refused_and_starts_nothing() {
 
 #[tokio::test]
 async fn setting_up_main_with_a_profile_that_runs_cursor_cli_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a harness profile that runs Cursor CLI, named as a claude-cli spec's agent on the
     // harness's own vendor
     let world = a_daemon_with_a_project();
@@ -938,8 +888,6 @@ async fn setting_up_main_with_a_profile_that_runs_cursor_cli_is_refused() {
 
 #[tokio::test]
 async fn setting_up_main_as_an_agent_clone_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -960,8 +908,6 @@ async fn setting_up_main_as_an_agent_clone_is_refused() {
 
 #[tokio::test]
 async fn setting_up_main_as_a_split_agent_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
     let spec = StartSessionRequest {
@@ -982,8 +928,6 @@ async fn setting_up_main_as_a_split_agent_is_refused() {
 
 #[tokio::test]
 async fn a_refused_replace_leaves_the_running_main_running_and_recorded() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running main
     let world = a_daemon_with_a_project();
     let old = world.a_running_main().await;
@@ -1009,8 +953,6 @@ async fn a_refused_replace_leaves_the_running_main_running_and_recorded() {
 
 #[tokio::test]
 async fn two_concurrent_set_ups_record_one_main_and_the_other_is_replaced() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_daemon_with_a_project();
 
@@ -1046,8 +988,8 @@ async fn two_concurrent_set_ups_record_one_main_and_the_other_is_replaced() {
 
 #[tokio::test]
 async fn a_streamed_ensure_of_a_stopped_main_reports_the_worktree_and_resume_phases_then_resumed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     use futures_util::StreamExt;
     use tddy_service::proto::session::ensure_project_home_session_event::Event;
     use tddy_service::proto::session::start_phase::{Boundary, Step};

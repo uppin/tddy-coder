@@ -1,0 +1,13 @@
+# feat(git-stub): local-path remotes in the stub git — remote, push, fetch, clone, ls-remote (#bazel-rust-2 11/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/git-stub-remotes.txt
+test  //packages/tddy-git-stub:test-remotes_conformance
+test  //packages/tddy-git:test-as_user_worktree
+test  //packages/tddy-git:test-bounded_remote_git
+test  //packages/tddy-session-worktree:test-chain_base_off_worker
+test  //packages/tddy-session-worktree:test-remote_branch_ref_acceptance
+test  //packages/tddy-session-worktree:test-resume_selected_branch_acceptance
+test  //packages/tddy-session-worktree:test-reused_worktree_ownership
+test  //packages/tddy-session-worktree:test-unfetched_branch_start
+test  //packages/tddy-session-worktree:test-worktree_prefers_existing_for_branch
+test  //packages/tddy-session-worktree:test-worktree_resume_reuse
+test  //packages/tddy-subagent-worktree:test-reset_acceptance

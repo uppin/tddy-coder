@@ -8,8 +8,4 @@ tddy_rust_crate(
         "//packages/tddy-git-exec",
         "//packages/tddy-remote-shell",
     ],
-    excluded_tests = [
-        "tests/as_user_worktree.rs",
-        "tests/bounded_remote_git.rs",
-    ],
 )

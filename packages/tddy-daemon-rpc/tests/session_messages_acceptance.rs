@@ -455,8 +455,6 @@ async fn wait_for(record: &Path, done: impl Fn(&[u8]) -> bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_started_session_messages_its_orchestrator_and_the_orchestrator_reads_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session the orchestrator started
     let world = a_world().await;
 
@@ -484,8 +482,6 @@ async fn a_started_session_messages_its_orchestrator_and_the_orchestrator_reads_
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_reply_carries_reply_to_and_is_refused_for_a_message_never_received() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator's question to the child, which the child read, and another it sent
     // the sibling
     let world = a_world().await;
@@ -531,8 +527,6 @@ async fn a_reply_carries_reply_to_and_is_refused_for_a_message_never_received() 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn addressing_outside_the_rule_is_refused_naming_who_may_be_addressed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session the orchestrator started
     let world = a_world().await;
 
@@ -568,8 +562,6 @@ async fn addressing_outside_the_rule_is_refused_naming_who_may_be_addressed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_message_is_not_in_read_project_notifications() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a message a session sent its orchestrator
     let world = a_world().await;
     world
@@ -588,8 +580,6 @@ async fn a_message_is_not_in_read_project_notifications() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn read_session_messages_returns_each_message_once() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given two messages a session sent its orchestrator
     let world = a_world().await;
     let first = world
@@ -615,8 +605,6 @@ async fn read_session_messages_returns_each_message_once() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_orchestrators_message_watch_delivers_what_its_sessions_send_once_even_when_also_in_its_inbox(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator watching the messages the sessions it started send
     let world = a_world().await;
     world
@@ -640,8 +628,6 @@ async fn an_orchestrators_message_watch_delivers_what_its_sessions_send_once_eve
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_idle_orchestrator_is_woken_by_a_watched_message() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator, with a stand-in agent on its main terminal, watching the
     // messages the sessions it started send
     let world = a_world().await;
@@ -672,8 +658,6 @@ async fn an_idle_orchestrator_is_woken_by_a_watched_message() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_started_session_may_watch_its_own_messages_and_no_other_watch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session the orchestrator started — not an orchestrator itself
     let world = a_world().await;
 
@@ -710,8 +694,6 @@ async fn a_started_session_may_watch_its_own_messages_and_no_other_watch() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_sessions_own_message_watch_carries_the_messages_addressed_to_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session the orchestrator started, watching its own messages
     let world = a_world().await;
     world
@@ -732,8 +714,6 @@ async fn a_sessions_own_message_watch_carries_the_messages_addressed_to_it() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_session_without_turn_input_reads_its_messages() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a codex-cli session the orchestrator started, which no turn can be pasted into
     let world = a_world().await;
     records_a_session_taking_no_turn(&world.a, &world.child);
@@ -758,8 +738,6 @@ async fn a_session_without_turn_input_reads_its_messages() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_sessions_own_message_watch_wakes_it_only_when_asked_and_only_if_it_takes_a_turn() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a claude session and a codex session the orchestrator started
     let world = a_world().await;
     records_a_running_claude_session(&world.a, &world.child);

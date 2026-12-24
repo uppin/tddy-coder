@@ -287,8 +287,6 @@ fn sandbox_start_request() -> StartSessionRequest {
 #[cfg(not(target_os = "macos"))]
 #[tokio::test]
 async fn start_session_sandbox_unsupported_on_non_darwin() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -324,8 +322,6 @@ async fn start_session_sandbox_unsupported_on_non_darwin() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -368,6 +364,9 @@ async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         eprintln!(
             "SKIP: host forbids unprivileged user namespaces (cannot create the sandbox here)"

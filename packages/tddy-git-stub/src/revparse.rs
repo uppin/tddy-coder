@@ -1,8 +1,10 @@
 //! Revision names: `HEAD`, branches, tags, abbreviated ids, `^`, `~`, `^{type}` and `<rev>:<path>`.
-//! Forms that need the reflog or an upstream (`@{…}`, `:/regex`) are refused, never guessed.
+//! Upstream forms (`@{upstream}`, `@{u}`) resolve through `branch.<name>.remote|merge`;
+//! other `@{…}` forms need the reflog (`:/regex` too) and are refused, never guessed.
 
 use crate::commit::read_commit;
 use crate::fail::{Fail, R};
+use crate::head;
 use crate::index;
 use crate::oid::{Oid, HEX_LEN};
 use crate::refs;
@@ -68,11 +70,51 @@ pub fn shorten_ref(repo: &Repo, full: &str) -> R<String> {
     Ok(full.to_string())
 }
 
+/// The branch `spec` asks the upstream of (`@{upstream}`/`@{u}`), or `None` when it is
+/// not an upstream form. The empty branch means the current one.
+pub fn split_upstream(spec: &str) -> Option<&str> {
+    spec.strip_suffix("@{upstream}")
+        .or_else(|| spec.strip_suffix("@{u}"))
+}
+
+/// The upstream's remote and merge ref (`branch.<name>.remote|merge`), when configured.
+pub fn upstream_of(repo: &Repo, branch: Option<&str>) -> R<Option<(String, String)>> {
+    let branch = match branch {
+        Some(b) if !b.is_empty() => b.to_string(),
+        _ => match head::read(repo)? {
+            head::Head::Branch { name, .. } => name
+                .strip_prefix("refs/heads/")
+                .unwrap_or(&name)
+                .to_string(),
+            head::Head::Detached(_) => return Ok(None),
+        },
+    };
+    match (
+        repo.config.string(&format!("branch.{branch}.remote")),
+        repo.config.string(&format!("branch.{branch}.merge")),
+    ) {
+        (Some(remote), Some(merge)) => Ok(Some((remote, merge))),
+        _ => Ok(None),
+    }
+}
+
+/// The upstream's remote-tracking ref and id, when the branch has an upstream that exists here.
+pub fn upstream_tracking(repo: &Repo, branch: Option<&str>) -> R<Option<(String, Oid)>> {
+    let Some((remote, merge)) = upstream_of(repo, branch)? else {
+        return Ok(None);
+    };
+    let short = merge.strip_prefix("refs/heads/").unwrap_or(&merge);
+    let full = format!("refs/remotes/{remote}/{short}");
+    Ok(refs::resolve(repo, &full)?.map(|oid| (full, oid)))
+}
+
 /// What a revision expression named, when it named something.
 pub fn resolve(repo: &Repo, spec: &str) -> R<Option<Oid>> {
-    if spec.contains("@{") {
+    if spec.contains("@{")
+        && split_upstream(spec.split_once(':').map(|(rev, _)| rev).unwrap_or(spec)).is_none()
+    {
         return Err(Fail::refuse(format!(
-            "revision `{spec}` needs the reflog or an upstream, which the stub does not keep"
+            "revision `{spec}` needs the reflog, which the stub does not keep"
         )));
     }
     if spec.starts_with(":/") {
@@ -87,13 +129,26 @@ pub fn resolve(repo: &Repo, spec: &str) -> R<Option<Oid>> {
         Some((rev, path)) => (rev, Some(path)),
         None => (spec, None),
     };
-    let Some(oid) = resolve_rev(repo, rev)? else {
+    let Some(oid) = resolve_upstream_or_rev(repo, rev)? else {
         return Ok(None);
     };
     match path {
         None => Ok(Some(oid)),
         Some(path) => path_in_tree(repo, &oid, path),
     }
+}
+
+/// `rev`, which may itself be an upstream form.
+fn resolve_upstream_or_rev(repo: &Repo, rev: &str) -> R<Option<Oid>> {
+    if let Some(branch) = split_upstream(rev) {
+        let branch = if branch.is_empty() {
+            None
+        } else {
+            Some(branch)
+        };
+        return Ok(upstream_tracking(repo, branch)?.map(|(_, oid)| oid));
+    }
+    resolve_rev(repo, rev)
 }
 
 /// [`resolve`], peeled to the commit it names (`<spec>^{commit}`).

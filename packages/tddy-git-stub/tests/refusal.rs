@@ -3,7 +3,7 @@
 mod support;
 
 use support::{stub_git, Outcome, FIXED_IDENTITY};
-use tddy_git_stub::UNSUPPORTED_EXIT;
+use tddy_git_stub::{run, Context, UNSUPPORTED_EXIT};
 
 fn a_directory() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
@@ -24,6 +24,29 @@ fn a_subcommand_outside_the_contract_exits_2_naming_the_argv() {
         "stderr was: {}",
         outcome.stderr
     );
+}
+
+#[test]
+fn a_refused_invocation_reads_no_stdin_so_it_cannot_block_on_it() {
+    // Given a stdin source that panics when read, like a pipe that never ends
+    let dir = a_directory();
+    let ctx = || Context {
+        cwd: dir.path().to_path_buf(),
+        env: Vec::new(),
+        stdout: Box::new(|_| {}),
+        stderr: Box::new(|_| {}),
+        stdin: Box::new(|| panic!("a refused invocation must not read stdin")),
+    };
+    // When the subcommand is outside the contract, or its flag is
+    for argv in [
+        ["rev-list", "--count", "HEAD", "--not", "--remotes", "--"].as_slice(),
+        ["status", "--bogus"].as_slice(),
+        ["--bare", "status"].as_slice(),
+    ] {
+        let args: Vec<String> = argv.iter().map(|a| a.to_string()).collect();
+        // Then it refuses without touching stdin, so no open pipe can hang it
+        assert_eq!(run(&args, &ctx()), UNSUPPORTED_EXIT, "argv was: {argv:?}");
+    }
 }
 
 #[test]
@@ -207,5 +230,64 @@ fn a_global_config_other_than_dev_null_is_refused_because_the_stub_reads_none() 
         outcome.stderr.contains("GIT_CONFIG_GLOBAL"),
         "stderr was: {}",
         outcome.stderr
+    );
+}
+
+#[test]
+fn a_network_remote_url_is_refused_because_only_local_paths_are_in_the_contract() {
+    // Given
+    let dir = a_directory();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[],
+        &["clone", "ssh://example.com/repo.git", "copy"],
+    );
+    // Then
+    assert_refused(&outcome, "clone ssh://example.com/repo.git copy");
+    assert!(
+        outcome.stderr.contains("only local paths"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn an_https_remote_url_is_refused_on_ls_remote() {
+    // Given
+    let dir = a_directory();
+    // When
+    let outcome = stub_git(
+        dir.path(),
+        &[],
+        &["ls-remote", "https://example.com/repo.git"],
+    );
+    // Then
+    assert_refused(&outcome, "ls-remote https://example.com/repo.git");
+    assert!(
+        outcome.stderr.contains("only local paths"),
+        "stderr was: {}",
+        outcome.stderr
+    );
+}
+
+#[test]
+fn an_ssh_like_scp_path_is_stored_on_remote_add_and_refused_at_transfer() {
+    // Given
+    let dir = a_repository_with_one_commit();
+    // When
+    let added = stub_git(
+        dir.path(),
+        &[],
+        &["remote", "add", "origin", "git@example.com:repo.git"],
+    );
+    // Then it stores, like git: only the transfer refuses a non-local remote
+    assert_eq!(added.code, 0, "stderr was: {}", added.stderr);
+    let fetched = stub_git(dir.path(), &[], &["fetch", "origin"]);
+    assert_refused(&fetched, "fetch origin");
+    assert!(
+        fetched.stderr.contains("only local paths"),
+        "stderr was: {}",
+        fetched.stderr
     );
 }

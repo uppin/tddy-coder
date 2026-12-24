@@ -202,8 +202,6 @@ fn the_value_after<'a>(argv: &'a [String], flag: &str) -> Option<&'a str> {
 
 #[tokio::test]
 async fn starting_an_opencode_session_launches_opencode_with_the_chosen_model() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
 
@@ -222,8 +220,6 @@ async fn starting_an_opencode_session_launches_opencode_with_the_chosen_model() 
 
 #[tokio::test]
 async fn starting_an_opencode_session_opens_with_its_first_prompt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
     let mut req = an_opencode_start_request();
@@ -244,8 +240,6 @@ async fn starting_an_opencode_session_opens_with_its_first_prompt() {
 
 #[tokio::test]
 async fn an_opencode_session_started_without_a_model_leaves_the_choice_to_opencode() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — without an account, OpenCode uses the person's own setup and its own default model
     let daemon = an_opencode_daemon();
     let mut req = an_opencode_start_request();
@@ -262,8 +256,6 @@ async fn an_opencode_session_started_without_a_model_leaves_the_choice_to_openco
 
 #[tokio::test]
 async fn an_opencode_session_records_its_type_model_and_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
 
@@ -283,8 +275,6 @@ async fn an_opencode_session_records_its_type_model_and_worktree() {
 
 #[tokio::test]
 async fn an_opencode_session_runs_in_its_own_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
 
@@ -304,8 +294,6 @@ async fn an_opencode_session_runs_in_its_own_worktree() {
 
 #[tokio::test]
 async fn an_opencode_session_started_without_an_account_generates_no_config() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
 
@@ -429,8 +417,6 @@ async fn resuming_an_opencode_session_whose_worktree_is_gone_is_refused() {
 
 #[tokio::test]
 async fn an_opencode_session_is_listed_with_its_agent_and_model() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = an_opencode_daemon();
     let session_id = daemon.start(an_opencode_start_request()).await.unwrap();
@@ -460,8 +446,6 @@ async fn an_opencode_session_is_listed_with_its_agent_and_model() {
 
 #[tokio::test]
 async fn connecting_to_an_opencode_session_names_no_terminal_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — its PTY is served over the daemon's own connection, never a room of its own
     let daemon = an_opencode_daemon();
     let session_id = daemon.start(an_opencode_start_request()).await.unwrap();
@@ -492,8 +476,6 @@ async fn connecting_to_an_opencode_session_names_no_terminal_room() {
 
 #[tokio::test]
 async fn starting_a_muse_session_launches_muse_with_the_chosen_model() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_muse_daemon();
 
@@ -512,8 +494,6 @@ async fn starting_a_muse_session_launches_muse_with_the_chosen_model() {
 
 #[tokio::test]
 async fn starting_a_muse_session_opens_with_its_first_prompt() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_muse_daemon();
     let mut req = a_muse_start_request();
@@ -545,8 +525,6 @@ async fn starting_a_muse_session_opens_with_its_first_prompt() {
 
 #[tokio::test]
 async fn a_muse_session_started_without_a_model_leaves_the_choice_to_muse() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — without an account, Muse Code uses the person's own setup and its own default model
     let daemon = a_muse_daemon();
     let mut req = a_muse_start_request();
@@ -563,8 +541,6 @@ async fn a_muse_session_started_without_a_model_leaves_the_choice_to_muse() {
 
 #[tokio::test]
 async fn a_muse_session_records_its_type_model_and_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_muse_daemon();
 
@@ -685,8 +661,6 @@ async fn resuming_a_muse_session_whose_worktree_is_gone_is_refused() {
 
 #[tokio::test]
 async fn a_muse_session_is_listed_with_its_agent_and_model() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_muse_daemon();
     let session_id = daemon.start(a_muse_start_request()).await.unwrap();

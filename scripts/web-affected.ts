@@ -15,7 +15,7 @@
  * prints `affected=true` or `affected=false`, the line the workflow appends to `$GITHUB_OUTPUT`.
  */
 
-import { execFileSync } from "node:child_process";
+import { git } from "./real-git";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -178,11 +178,7 @@ function readManifest(path: string): PackageManifest {
 
 /** Repo-relative files changed between `base` and `head`, renames split into delete + add. */
 function gitChangedFiles(root: string, base: string, head: string): string[] {
-  const out = execFileSync(
-    "git",
-    ["diff", "--name-only", "--no-renames", `${base}...${head}`],
-    { cwd: root, encoding: "utf8" },
-  );
+  const out = git(["diff", "--name-only", "--no-renames", `${base}...${head}`], root);
   return out.split("\n").filter((line) => line.length > 0);
 }
 

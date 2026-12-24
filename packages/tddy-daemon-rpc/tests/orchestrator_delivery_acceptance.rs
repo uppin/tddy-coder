@@ -98,8 +98,6 @@ impl World {
 
 #[tokio::test]
 async fn a_released_terminal_is_claimed_by_a_persons_screen_without_stealing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given the orchestrator claimed the child's terminal
     let world = a_world().await;
     let claimed = world
@@ -131,8 +129,6 @@ async fn a_released_terminal_is_claimed_by_a_persons_screen_without_stealing() {
 
 #[tokio::test]
 async fn releasing_a_terminal_the_orchestrator_never_claimed_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a person's screen holds the child's terminal
     let world = a_world().await;
     world
@@ -173,8 +169,6 @@ async fn releasing_a_terminal_the_orchestrator_never_claimed_is_refused() {
 
 #[tokio::test]
 async fn every_listed_session_says_how_it_is_best_messaged() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator and a session of its project
     let world = a_world().await;
 

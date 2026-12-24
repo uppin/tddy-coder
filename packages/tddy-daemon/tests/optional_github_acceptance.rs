@@ -59,8 +59,6 @@ const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::test]
 async fn a_daemon_without_a_github_block_mounts_the_session_services_and_no_github_sign_in() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon configured with no `github:` block
     let daemon = a_headless_daemon().await;
 
@@ -111,8 +109,6 @@ async fn a_daemon_without_a_github_block_keeps_a_signing_key_of_its_own() {
 #[tokio::test]
 async fn a_daemon_without_a_github_block_starts_a_workspace_session_for_a_token_its_own_key_signed()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with no `github:` block, and a token its own key signed for a mapped login —
     // what its local socket and its coding agents' credentials are minted with
     let daemon = a_headless_daemon().await;
@@ -137,8 +133,6 @@ async fn a_daemon_without_a_github_block_starts_a_workspace_session_for_a_token_
 
 #[tokio::test]
 async fn a_daemon_without_a_github_block_reports_github_sign_in_disabled() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with no `github:` block, and a mapped login's token its own key signed
     let daemon = a_headless_daemon().await;
     let token = daemon.a_token_of_its_own_for(THE_MAPPED_LOGIN);
@@ -169,8 +163,6 @@ async fn a_daemon_without_a_github_block_reports_github_sign_in_disabled() {
 
 #[tokio::test]
 async fn a_daemon_without_a_github_block_is_listed_as_eligible_by_a_peer_in_its_common_room() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a peer daemon in the common room, and a daemon with no `github:` block joining it
     let room = AnInMemoryCommonRoom::new();
     let peer = room.a_peer_daemon();
@@ -185,8 +177,6 @@ async fn a_daemon_without_a_github_block_is_listed_as_eligible_by_a_peer_in_its_
 
 #[tokio::test]
 async fn a_peer_forwards_a_session_start_to_a_daemon_without_a_github_block() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a headless daemon the peer has discovered
     let room = AnInMemoryCommonRoom::new();
     let peer = room.a_peer_daemon();
@@ -210,8 +200,6 @@ async fn a_peer_forwards_a_session_start_to_a_daemon_without_a_github_block() {
 
 #[tokio::test]
 async fn a_daemon_without_a_github_block_refuses_a_forwarded_login_its_users_file_does_not_map() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a headless daemon the peer has discovered
     let room = AnInMemoryCommonRoom::new();
     let peer = room.a_peer_daemon();
@@ -234,8 +222,6 @@ async fn a_daemon_without_a_github_block_refuses_a_forwarded_login_its_users_fil
 
 #[tokio::test]
 async fn the_settings_service_refuses_a_verified_login_the_users_file_does_not_map() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with GitHub sign-in, and a login GitHub vouched for that no row maps
     let daemon = a_signing_in_daemon().await;
     let token = daemon.a_stub_login(THE_STRANGERS_CODE).await;
@@ -261,8 +247,6 @@ async fn the_settings_service_refuses_a_verified_login_the_users_file_does_not_m
 
 #[tokio::test]
 async fn the_room_token_mint_refuses_a_verified_login_the_users_file_does_not_map() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with GitHub sign-in, and a login GitHub vouched for that no row maps
     let daemon = a_signing_in_daemon().await;
     let token = daemon.a_stub_login(THE_STRANGERS_CODE).await;
@@ -290,8 +274,6 @@ async fn the_room_token_mint_refuses_a_verified_login_the_users_file_does_not_ma
 
 #[tokio::test]
 async fn a_daemon_with_a_github_block_still_serves_github_sign_in() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with GitHub sign-in, and its mapped login signed in
     let daemon = a_signing_in_daemon().await;
     let token = daemon.a_stub_login(THE_MAPPED_LOGINS_CODE).await;

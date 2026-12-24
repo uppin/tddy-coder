@@ -287,8 +287,6 @@ fn answered(option_id: &str, by: &str, message: &str) -> AwaitQuestionAnswerResp
 
 #[tokio::test]
 async fn a_grill_me_spawner_is_offered_read_session_activity() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a grill-me session
     let world = a_world().await;
 
@@ -304,8 +302,6 @@ async fn a_grill_me_spawner_is_offered_read_session_activity() {
 
 #[tokio::test]
 async fn a_grill_me_spawner_reads_its_childs_pending_request_id_and_answers_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child the grill-me session started, whose hook waits on Claude's permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_spawner);
@@ -346,8 +342,6 @@ async fn a_grill_me_spawner_reads_its_childs_pending_request_id_and_answers_it()
 
 #[tokio::test]
 async fn a_grill_me_spawner_reading_a_session_it_did_not_start_is_refused_as_permission_denied() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child the project-home session started, waiting on a permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_home);
@@ -371,8 +365,6 @@ async fn a_grill_me_spawner_reading_a_session_it_did_not_start_is_refused_as_per
 
 #[tokio::test]
 async fn a_grill_me_spawner_reading_a_child_whose_changeset_is_unreadable_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child the grill-me session started, whose changeset can no longer be parsed
     let world = a_world().await;
     std::fs::write(

@@ -31,6 +31,7 @@ mod pathspec;
 mod quote;
 mod refformat;
 mod refs;
+mod remotes;
 mod rename;
 mod repo;
 mod revparse;
@@ -158,7 +159,14 @@ pub enum Subcommand {
     Clean,
     Mv,
     Rm,
+    ReadTree,
     Worktree,
+    Remote,
+    Push,
+    Fetch,
+    Clone,
+    LsRemote,
+    Pull,
 }
 
 impl Subcommand {
@@ -190,7 +198,14 @@ impl Subcommand {
             "clean" => Clean,
             "mv" => Mv,
             "rm" => Rm,
+            "read-tree" => ReadTree,
             "worktree" => Worktree,
+            "remote" => Remote,
+            "push" => Push,
+            "fetch" => Fetch,
+            "clone" => Clone,
+            "ls-remote" => LsRemote,
+            "pull" => Pull,
             _ => return None,
         })
     }
@@ -300,6 +315,28 @@ fn dispatch(
     ctx: &Context,
     argv: &[String],
 ) -> i32 {
+    if matches!(
+        sub,
+        Subcommand::Remote
+            | Subcommand::Push
+            | Subcommand::Fetch
+            | Subcommand::Clone
+            | Subcommand::LsRemote
+            | Subcommand::Pull
+    ) {
+        let outcome = Cx::new(ctx, globals).and_then(|cx| remotes::run_cx(sub, &cx, args));
+        let Err(fail) = outcome else {
+            return 0;
+        };
+        return match fail {
+            Fail::Fatal(message) => report(ctx, &format!("fatal: {message}\n"), 128),
+            Fail::Error(code, message) => report(ctx, &format!("error: {message}\n"), code),
+            Fail::Raw(code, text) => report(ctx, &text, code),
+            Fail::Silent(code) => code,
+            Fail::Usage(message) => report(ctx, &format!("error: {message}\n"), 129),
+            Fail::Refuse(why) => refuse(ctx, argv, &why),
+        };
+    }
     let outcome = Cx::new(ctx, globals).and_then(|cx| commands::run(sub, &cx, args));
     let Err(fail) = outcome else {
         return 0;
@@ -366,6 +403,6 @@ mod tests {
         let parsed: Vec<_> = words.iter().map(|w| Subcommand::parse(w)).collect();
         // Then
         assert!(parsed.iter().all(Option::is_some), "{parsed:?}");
-        assert_eq!(Subcommand::parse("fetch"), None);
+        assert_eq!(Subcommand::parse("bisect"), None);
     }
 }

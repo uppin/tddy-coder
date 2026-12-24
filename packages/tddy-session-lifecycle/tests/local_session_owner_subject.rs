@@ -25,8 +25,6 @@ fn caller_login() -> String {
 
 #[tokio::test]
 async fn a_local_cli_session_records_its_callers_owner_subject_in_session_metadata() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon with a project
     let world = a_daemon_with_a_project();
 
@@ -53,8 +51,6 @@ async fn a_local_cli_session_records_its_callers_owner_subject_in_session_metada
 
 #[tokio::test]
 async fn a_resumed_local_cli_session_without_an_owner_backfills_owner_subject_from_its_caller() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an existing stopped local claude-cli session whose .session.yaml recorded no owner_subject
     let world = a_daemon_with_a_project();
     let session_id = world

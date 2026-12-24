@@ -439,8 +439,6 @@ fn rust_with_fmt_and_clippy() -> Vec<QuestionAnswer> {
 // Criterion 1.
 #[tokio::test]
 async fn a_forwarded_permission_answer_wakes_a_hook_whose_orchestrator_runs_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose home on host-b serves its terminal, and whose hook waits
     let (world, home) = a_world_whose_orchestrator_runs_on_the_other_host().await;
     world.a.asks_for_a_permission(&world.child);
@@ -480,8 +478,6 @@ async fn a_forwarded_permission_answer_wakes_a_hook_whose_orchestrator_runs_on_a
 // Criterion 2.
 #[tokio::test]
 async fn a_forwarded_question_answer_wakes_a_hook_whose_orchestrator_runs_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose home on host-b serves its terminal, and whose hook waits on
     // two questions
     let (world, home) = a_world_whose_orchestrator_runs_on_the_other_host().await;
@@ -514,8 +510,6 @@ async fn a_forwarded_question_answer_wakes_a_hook_whose_orchestrator_runs_on_ano
 #[tokio::test]
 async fn a_hook_is_told_nobody_is_there_at_once_when_the_other_host_does_not_serve_the_orchestrator(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose home is on host-b, which serves no terminal for it
     let (world, home) = two_hosts().await;
     world
@@ -545,8 +539,6 @@ async fn a_hook_is_told_nobody_is_there_at_once_when_the_other_host_does_not_ser
 // Criterion 4.
 #[tokio::test]
 async fn a_hook_is_told_nobody_is_there_within_the_bound_when_the_other_host_never_answers() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose orchestrator runs on host-c, which takes every call and never
     // answers it
     let (world, home) = two_hosts().await;
@@ -578,8 +570,6 @@ async fn a_hook_is_told_nobody_is_there_within_the_bound_when_the_other_host_nev
 // Criterion 4, a peer that is on the roster with nothing behind it answering an error at once.
 #[tokio::test]
 async fn a_hook_is_told_nobody_is_there_at_once_when_asking_the_other_host_fails() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose orchestrator runs on host-c, which is on the roster with no
     // daemon behind it
     let (world, home) = two_hosts().await;
@@ -609,8 +599,6 @@ async fn a_hook_is_told_nobody_is_there_at_once_when_asking_the_other_host_fails
 // Criterion 5 — a guard: this holds before this node and must hold after it.
 #[tokio::test]
 async fn an_orchestrator_on_the_childs_own_host_is_waited_for_and_no_peer_is_asked() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a child on host-a whose home is on host-a too, serving its terminal; the changeset names
     // the host, as `#start-parity` records it
     let (world, _) = two_hosts().await;
@@ -663,8 +651,6 @@ async fn an_orchestrator_on_the_childs_own_host_is_waited_for_and_no_peer_is_ask
 // The peer query is for peers: a daemon answers it only to a call that arrived from one.
 #[tokio::test]
 async fn the_presence_query_is_refused_unless_it_arrives_from_a_peer() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon serving a home's terminal
     let (world, home) = two_hosts().await;
     world.b.runs_a_terminal_for(&home, &world.scripts).await;

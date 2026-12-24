@@ -40,13 +40,4 @@ test //packages/tddy-session-worktree:tddy-session-worktree-unit
 test //packages/tddy-session-worktree:test-fs_port
 test //packages/tddy-session-worktree:test-planned_pr_base_branch_selection
 test //packages/tddy-session-worktree:test-stack_parent_host_routing
-excluded packages/tddy-session-worktree/tests/branch_base_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/chain_base_off_worker.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/remote_branch_ref_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/resume_selected_branch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/reused_worktree_ownership.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/unfetched_branch_start.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
 excluded packages/tddy-session-worktree/tests/unified_chain_base_resolution.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/worktree_prefers_existing_for_branch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/worktree_resume_reuse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md

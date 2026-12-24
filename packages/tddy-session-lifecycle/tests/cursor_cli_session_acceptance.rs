@@ -188,8 +188,6 @@ fn start_cursor_cli_request() -> StartSessionRequest {
 
 #[tokio::test]
 async fn cursor_cli_start_with_empty_branch_name_uses_default_branch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -219,8 +217,6 @@ async fn cursor_cli_start_with_empty_branch_name_uses_default_branch() {
 
 #[tokio::test]
 async fn cursor_cli_session_metadata_fields_persisted() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -252,8 +248,6 @@ async fn cursor_cli_session_metadata_fields_persisted() {
 /// record is what the session reads as.
 #[tokio::test]
 async fn a_started_cursor_cli_session_records_started_without_waiting_for_a_hook() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a repo, a project and a stub agent that idles without running any hook
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
@@ -277,8 +271,6 @@ async fn a_started_cursor_cli_session_records_started_without_waiting_for_a_hook
 
 #[tokio::test]
 async fn cursor_cli_session_writes_hooks_json() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
     let sessions_tmp = tempfile::tempdir().unwrap();
@@ -305,8 +297,9 @@ async fn cursor_cli_session_writes_hooks_json() {
 
 #[tokio::test]
 async fn cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
+    // host git fails identically, so this marker only records the environmental gate.
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         return;
@@ -541,8 +534,6 @@ fn an_orchestrator_session(
 
 #[tokio::test]
 async fn cursor_cli_peer_spawn_records_the_orchestrator_link_even_without_repo_path() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a registered project repo, an orchestrating session to chain from, and no client
     // repo_path (standalone worktree path)
     let repo_dir = tempfile::tempdir().unwrap();
@@ -709,8 +700,6 @@ impl ACursorCliDaemon {
 
 #[tokio::test]
 async fn a_cursor_cli_session_is_started_out_of_local_work_alone() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon that can start cursor-cli sessions
     let daemon = a_cursor_cli_daemon();
 
@@ -806,8 +795,6 @@ fn an_orchestrator_that_planned(
 
 #[tokio::test]
 async fn a_cursor_cli_child_records_its_branch_on_the_planned_node_it_materializes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a cursor-cli spawn of a planned PR, exactly as the PR-Stack row starts one
     let repo = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo.path());

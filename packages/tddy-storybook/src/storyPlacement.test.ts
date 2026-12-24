@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { realGitPath } from "../../../scripts/real-git";
 import { join } from "node:path";
 
 const REPO_ROOT = join(import.meta.dir, "../../..");
 
 function trackedStories(): string[] {
   try {
-    return execFileSync("git", ["ls-files", "packages/*/src/**/*.stories.tsx", "packages/*/src/**/*.stories.ts"], {
+    return execFileSync(realGitPath(), ["ls-files", "packages/*/src/**/*.stories.tsx", "packages/*/src/**/*.stories.ts"], {
       cwd: REPO_ROOT,
       encoding: "utf8",
     })

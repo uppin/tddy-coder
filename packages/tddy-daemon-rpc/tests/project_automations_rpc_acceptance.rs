@@ -86,8 +86,6 @@ impl World {
 
 #[tokio::test]
 async fn a_projects_automations_are_listed_with_their_run_state() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.main_creates("stack status").await;
@@ -122,8 +120,6 @@ async fn a_projects_automations_are_listed_with_their_run_state() {
 
 #[tokio::test]
 async fn another_users_automations_are_not_listed() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an automation of another OS user, in the same project on this host
     let world = a_world().await;
     let store = world
@@ -161,8 +157,6 @@ async fn another_users_automations_are_not_listed() {
 
 #[tokio::test]
 async fn an_unknown_project_lists_none() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     world.main_creates("stack status").await;

@@ -136,13 +136,13 @@ fn the_marker_lends_the_host_git_found_on_path() {
         .set(GIT_BIN_ENV, "/the/stub")
         .set("PATH", path_dir.path());
     // When
-    let marker = git_stub::host_git_until("git-stub-remotes");
+    let marker = git_stub::host_git_until("git-stub-diff");
     // Then
     assert_eq!(
         std::env::var_os(GIT_BIN_ENV),
         Some(host_git.into_os_string())
     );
-    assert_eq!(marker.node(), "git-stub-remotes");
+    assert_eq!(marker.node(), "git-stub-diff");
 }
 
 #[test]

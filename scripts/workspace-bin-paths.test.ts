@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { git } from "./real-git";
 
 /**
  * A test finds the workspace binary it executes in the target directory of its OWN profile, never
@@ -34,7 +34,7 @@ const ALLOWED: Record<string, string> = {
 type Offence = { file: string; line: number; text: string };
 
 function trackedFiles(pathspecs: string[]): string[] {
-  return execFileSync("git", ["ls-files", "--", ...pathspecs], { cwd: REPO_ROOT, encoding: "utf8" })
+  return git(["ls-files", "--", ...pathspecs], REPO_ROOT)
     .split("\n")
     .filter((path) => path !== "");
 }

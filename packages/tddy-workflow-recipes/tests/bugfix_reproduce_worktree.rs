@@ -58,8 +58,6 @@ fn bugfix_reproduce_stub_sets_worktree_dir_from_output_dir() {
 
 #[test]
 fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("git");
     let repo = base.join("repo");
@@ -143,8 +141,6 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
 
 #[test]
 fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_suggestion() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let base = temp_dir("reuse-existing");
     let repo = base.join("repo");

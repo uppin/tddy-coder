@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { realGitPath } from "../../../scripts/real-git";
 import { join } from "node:path";
 
 /**
@@ -13,7 +14,7 @@ const SESSION_DIRS = ["packages/tddy-web/src/components/sessions/**", "packages/
 
 function importersOf(pattern: string): string[] {
   try {
-    return execFileSync("git", ["grep", "-l", "-E", pattern, "--", ...SESSION_DIRS], { cwd: REPO_ROOT, encoding: "utf8" })
+    return execFileSync(realGitPath(), ["grep", "-l", "-E", pattern, "--", ...SESSION_DIRS], { cwd: REPO_ROOT, encoding: "utf8" })
       .split("\n")
       .filter((f) => f && !f.endsWith(".test.ts") && !f.endsWith(".test.tsx"));
   } catch {

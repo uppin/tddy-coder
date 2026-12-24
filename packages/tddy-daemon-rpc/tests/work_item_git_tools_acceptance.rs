@@ -863,8 +863,8 @@ impl World {
 
 #[tokio::test]
 async fn main_merges_closes_and_repoints_a_nodes_pr_from_a_read_only_session() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a stack on host-a: n1 and n2 each with an open PR, and n3 stacked on n1 with an open PR;
     // the default branch has moved on since n3 forked
     let world = a_world().await;
@@ -952,8 +952,8 @@ async fn main_merges_closes_and_repoints_a_nodes_pr_from_a_read_only_session() {
 
 #[tokio::test]
 async fn set_parents_rebases_the_node_in_its_own_worktree_and_pushes_to_the_projects_remote() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git rebase --onto moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n2 is stacked on n1, each in its own session's worktree, n2
     // with an open PR; the default branch has moved on since they forked
     let world = a_world().await;
@@ -1005,8 +1005,8 @@ async fn set_parents_rebases_the_node_in_its_own_worktree_and_pushes_to_the_proj
 
 #[tokio::test]
 async fn a_node_with_a_dirty_worktree_or_a_running_session_is_refused_untouched() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a stack on host-a whose n2 and n3 are stacked on n1: n2's worktree has an uncommitted
     // file, n3's session is running; the default branch has moved on since they forked
     let world = a_world().await;
@@ -1068,8 +1068,8 @@ async fn a_node_with_a_dirty_worktree_or_a_running_session_is_refused_untouched(
 
 #[tokio::test]
 async fn resolve_conflicts_with_delegate_asks_the_nodes_session_to_resolve_the_named_paths() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge-tree --write-tree moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n1 changes a file its base also changed, differently; n1's
     // session is running, its agent a recording stand-in
     let world = a_world().await;
@@ -1117,8 +1117,8 @@ async fn resolve_conflicts_with_delegate_asks_the_nodes_session_to_resolve_the_n
 
 #[tokio::test]
 async fn resolve_conflicts_with_delegate_resumes_a_stopped_node_session_with_the_message() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge-tree --write-tree moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n1 is a claude-cli session main started and then stopped, its
     // branch changing a file its base also changed, differently
     let world = a_world_resuming_claude().await;
@@ -1160,8 +1160,6 @@ async fn resolve_conflicts_with_delegate_resumes_a_stopped_node_session_with_the
 
 #[tokio::test]
 async fn spawn_child_from_main_starts_the_nodes_session_linked_to_main() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stack on host-a with a planned node n1 that owns no branch yet
     let world = a_world().await;
     let a = &world.a;
@@ -1208,8 +1206,6 @@ fn a_files_store_of(host: &Host) -> tddy_core::session_work_queue_files::Session
 
 #[tokio::test]
 async fn spawn_child_from_main_materializes_the_items_files_before_its_first_turn() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stack on host-a whose planned node n1 carries a file, stored under main's own
     // session directory on this host
     let world = a_world().await;
@@ -1252,8 +1248,6 @@ async fn spawn_child_from_main_materializes_the_items_files_before_its_first_tur
 #[tokio::test]
 async fn the_six_tools_naming_another_hosts_queue_are_decided_there_and_refused_to_a_session_it_only_addresses(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a queue held by host-b, owned by a session there, whose n1 links main (on host-a, which
     // holds no queue): a queue lives on its owner's host, so main is only addressed by it
     // (`#workqueue` 5/14)
@@ -1315,8 +1309,8 @@ async fn the_six_tools_naming_another_hosts_queue_are_decided_there_and_refused_
 
 #[tokio::test]
 async fn propagate_rebases_a_node_onto_its_line_parent_and_pushes_with_lease_retargeting_its_pr() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a stack on host-a: n2 a root with an open PR, the default branch moved on since it forked
     let world = a_world().await;
     let a = &world.a;
@@ -1348,8 +1342,6 @@ async fn propagate_rebases_a_node_onto_its_line_parent_and_pushes_with_lease_ret
 
 #[tokio::test]
 async fn propagate_refuses_a_dirty_branch_naming_state_and_action_and_force_does_not_override() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given n2 with an uncommitted file, the default branch moved on
     let world = a_world().await;
     let a = &world.a;
@@ -1386,8 +1378,6 @@ async fn propagate_refuses_a_dirty_branch_naming_state_and_action_and_force_does
 
 #[tokio::test]
 async fn landing_waves_stops_at_the_first_item_whose_conditions_are_not_met_and_names_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given n1 with an open PR and n3 stacked on it, no CI or review facts the daemon can read
     let world = a_world().await;
     let a = &world.a;
@@ -1417,8 +1407,6 @@ async fn landing_waves_stops_at_the_first_item_whose_conditions_are_not_met_and_
 
 #[tokio::test]
 async fn landing_a_wave_range_the_queue_does_not_have_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a one-wave queue
     let world = a_world().await;
     let queue_id = world.a.holds_a_stack(&world.main, vec![planned("n1", &[])]);
@@ -1468,8 +1456,6 @@ impl tddy_worktree_service::git_key_gate::GitKeyGate for ARefusingKeyGate {
 
 #[tokio::test]
 async fn the_queue_fetch_asks_the_agents_session_owner() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stack on host-a whose project remote is reached over SSH (rewritten to the bare
     // upstream by a local `insteadOf`), and a key nobody has unlocked
     let gate = Arc::new(ARefusingKeyGate {
@@ -1716,8 +1702,6 @@ async fn a_world_whose_projects_account_is_in_a_locked_vault(vault: &TheOwnersVa
 
 #[tokio::test]
 async fn a_work_item_git_tool_waits_for_the_vault_and_then_proceeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stack on host-a whose n1 has an open PR, the project's GitHub account in its owner's
     // vault, which is locked
     let vault = the_owners_locked_vault();
@@ -1762,8 +1746,8 @@ async fn a_work_item_git_tool_waits_for_the_vault_and_then_proceeds() {
 
 #[tokio::test]
 async fn a_work_queue_tool_waits_for_the_vault_and_then_proceeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --left-right --count moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a stack on host-a whose n2 has an open PR and is behind the moved default branch, the
     // project's GitHub account in its owner's vault, which is locked
     let vault = the_owners_locked_vault();

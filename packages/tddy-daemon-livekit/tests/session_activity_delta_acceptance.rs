@@ -284,8 +284,6 @@ fn an_idle_tick_produces_an_empty_patch() {
 
 #[test]
 fn publishes_the_uncommitted_state_as_a_ref_an_ordinary_git_fetch_can_reach() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a worktree dirtied several ticks deep
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());

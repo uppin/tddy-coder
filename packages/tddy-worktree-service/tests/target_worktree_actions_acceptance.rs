@@ -113,8 +113,6 @@ impl ADaemon {
 
 #[tokio::test]
 async fn restore_of_a_target_sessions_worktree_never_cuts_one_on_the_daemons_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree is gone on the target
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.worktree_is_gone_on_the_target();
@@ -132,8 +130,6 @@ async fn restore_of_a_target_sessions_worktree_never_cuts_one_on_the_daemons_hos
 
 #[tokio::test]
 async fn restore_of_a_target_sessions_worktree_recreates_it_on_the_target() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree is gone on the target, its branch still there
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.worktree_is_gone_on_the_target();
@@ -156,8 +152,6 @@ async fn restore_of_a_target_sessions_worktree_recreates_it_on_the_target() {
 
 #[tokio::test]
 async fn clean_of_a_target_sessions_worktree_cleans_it_on_the_target() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose agent left an untracked file in its worktree there
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.agent_left_an_untracked_file();
@@ -178,8 +172,6 @@ async fn clean_of_a_target_sessions_worktree_cleans_it_on_the_target() {
 
 #[tokio::test]
 async fn delete_of_a_target_sessions_worktree_removes_it_on_the_target() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session with its worktree on the target
     let daemon = a_daemon_with_a_target_session(reachable);
 
@@ -202,8 +194,6 @@ async fn delete_of_a_target_sessions_worktree_removes_it_on_the_target() {
 
 #[tokio::test]
 async fn an_action_on_an_unreachable_target_fails_with_its_reason_and_changes_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose target cannot be reached now
     let daemon = a_daemon_with_a_target_session(|_| {
         Reach::Refused("the Coder vault of ada is locked".to_string())
@@ -228,8 +218,6 @@ async fn an_action_on_an_unreachable_target_fails_with_its_reason_and_changes_no
 
 #[tokio::test]
 async fn removing_a_target_worktree_that_is_already_gone_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree was already removed on the target
     let daemon = a_daemon_with_a_target_session(reachable);
     daemon.worktree_is_gone_on_the_target();
@@ -250,8 +238,6 @@ async fn removing_a_target_worktree_that_is_already_gone_succeeds() {
 
 #[tokio::test]
 async fn removing_a_target_worktree_whose_directory_vanished_prunes_its_registration() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree directory was deleted outside git, so the target's
     // clone still lists it
     let daemon = a_daemon_with_a_target_session(reachable);
@@ -276,8 +262,6 @@ async fn removing_a_target_worktree_whose_directory_vanished_prunes_its_registra
 
 #[tokio::test]
 async fn removing_a_target_worktree_whose_directory_cannot_be_looked_at_is_refused_and_keeps_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target session whose worktree's parent directory on the target cannot be searched
     let daemon = a_daemon_with_a_target_session(reachable);
     let worktrees = daemon

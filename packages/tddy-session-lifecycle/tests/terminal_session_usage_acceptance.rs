@@ -95,8 +95,6 @@ async fn next_snapshot(stream: &mut UsageStream) -> Vec<(String, String, u64, u6
 #[tokio::test]
 #[serial_test::serial]
 async fn a_host_terminal_sessions_usage_reaches_the_usage_stream() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a host terminal session of `acme` that has taken one turn
     let daemon = a_daemon_whose_acme_declares_usage();
     let (session_id, _host) = daemon

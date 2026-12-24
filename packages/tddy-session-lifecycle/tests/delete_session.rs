@@ -148,8 +148,6 @@ async fn terminates_active_session_then_removes_directory() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_tmux_run_session_whose_agent_ignores_sighup_leaves_no_agent() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session whose agent survives its tmux session's end
     let daemon = a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndNeverReadsItsPane).await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -175,8 +173,6 @@ async fn deleting_a_tmux_run_session_whose_agent_ignores_sighup_leaves_no_agent(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_pane_pid_whose_start_time_changed_is_never_signalled() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session whose roster records a start its pane process does not have
     let daemon = a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndNeverReadsItsPane).await;
     let (session_id, name) = daemon.a_running_tmux_session().await;
@@ -203,8 +199,6 @@ async fn a_pane_pid_whose_start_time_changed_is_never_signalled() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_tmux_run_session_records_when_its_agent_started() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_daemon_with_a_private_tmux().await;
 
@@ -225,8 +219,6 @@ async fn a_tmux_run_session_records_when_its_agent_started() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_session_kills_the_tmux_sessions_of_its_tabs() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running tmux-run session with a tmux-wrapped agent tab open
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -248,8 +240,6 @@ async fn deleting_a_session_kills_the_tmux_sessions_of_its_tabs() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_session_whose_worktree_was_already_removed_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a running session whose worktree was removed outside the daemon
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;
@@ -272,8 +262,8 @@ async fn deleting_a_session_whose_worktree_was_already_removed_succeeds() {
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_closed_session_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a closed session
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _name) = daemon.a_running_tmux_session().await;

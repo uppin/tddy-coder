@@ -19,8 +19,6 @@ use tddy_service::gen::{
 
 #[tokio::test]
 async fn full_workflow_with_clarification_completes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     // Use None so workflow waits for SubmitFeatureInput; avoids race where events are
     // broadcast before the test connects and subscribes.
@@ -175,8 +173,6 @@ async fn full_workflow_with_clarification_completes() {
 /// acceptance-tests permission (Permission), and demo (Create & run). StubBackend plan includes demo_plan, so demo step runs.
 #[tokio::test]
 async fn full_workflow_asserts_each_state_transition() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     /// `TddWorkflowHooks::before_task` persists the transitional state in `changeset.yaml` before
     /// emitting `WorkflowEvent::StateChange`, so the UI often sees identity transitions
     /// (`Planning→Planning`, `AcceptanceTesting→AcceptanceTesting`, …). PlanReview resync still sends

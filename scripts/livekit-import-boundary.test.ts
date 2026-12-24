@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { realGitPath } from "./real-git";
 
 /**
  * Only the LiveKit packages may import `livekit-client`: `tddy-livekit-web` (rooms, presence, media,
@@ -13,7 +14,7 @@ const ALLOWED = ["packages/tddy-livekit-web/", "packages/tddy-livekit-rpc-web/"]
 function importersOfLiveKit(): string[] {
   try {
     return execFileSync(
-      "git",
+      realGitPath(),
       ["grep", "-l", "-E", "from ['\"]livekit-client['\"]|import\\(['\"]livekit-client['\"]\\)", "--", "packages/*/src/**", "packages/*/cypress/**"],
       { cwd: `${import.meta.dir}/..`, encoding: "utf8" },
     )

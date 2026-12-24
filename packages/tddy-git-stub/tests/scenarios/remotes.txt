@@ -1,0 +1,36 @@
+# A local-path remote: push to a bare repository, list it, clone it, fetch from it.
+init -q -b main
+> a.txt one
+add a.txt
+commit -q -m base
+init -q --bare -b main ../origin.git
+remote add origin ../origin.git
+remote -v
+push -q origin main
+ls-remote origin
+clone -q ../origin.git ../copy
+-C ../copy log --format=%s
+fetch -q origin
+rev-parse origin/main
+> ../up-fail.sh #!/bin/sh
+>> ../up-fail.sh exit 1
+! chmod ../up-fail.sh
+config remote.origin.uploadpack ../up-fail.sh
+fetch origin master
+config --unset remote.origin.uploadpack
+init -q --bare -b main local.git
+remote set-url origin ssh://git@example.com/acme/alpha.git
+remote -v
+config url.local.git.insteadOf ssh://git@example.com/acme/alpha.git
+fetch -q origin
+# A push URL: set-url --push stores it, -v and get-url show it, a bare push follows it.
+init -q --bare -b main ../push.git
+remote set-url --push origin ../push.git
+remote get-url origin
+remote get-url --push origin
+remote -v
+> p.txt two
+add p.txt
+commit -q -m second
+push -q origin main
+-C ../push.git log --format=%s

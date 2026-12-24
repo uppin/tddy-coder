@@ -436,8 +436,6 @@ async fn restore_session_worktree_rejects_invalid_session() {
 /// base), landing a registered worktree in `git worktree list`.
 #[tokio::test]
 async fn restore_session_worktree_recreates_worktree_from_changeset() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project repo with an `origin` remote, and a session whose changeset records its
     // branch, worktree name, and integration base, but whose worktree does not yet exist.
     require_git();

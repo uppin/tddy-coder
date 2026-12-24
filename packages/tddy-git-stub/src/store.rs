@@ -75,7 +75,7 @@ impl Store {
         }
         let mut bytes = format!("{} {}\0", kind.name(), body.len()).into_bytes();
         bytes.extend_from_slice(body);
-        write_atomically(&path, &bytes)?;
+        write_atomically(&path, &zlib_stored(&bytes))?;
         Ok(oid)
     }
 
@@ -87,6 +87,7 @@ impl Store {
             Err(e) => return Err(e.into()),
         };
         let corrupt = || Fail::fatal(format!("object file for {oid} is corrupt"));
+        let bytes = zlib_unstored(&bytes).ok_or_else(corrupt)?;
         let nul = bytes.iter().position(|b| *b == 0).ok_or_else(corrupt)?;
         let header = std::str::from_utf8(&bytes[..nul]).map_err(|_| corrupt())?;
         let (kind, _len) = header.split_once(' ').ok_or_else(corrupt)?;
@@ -199,5 +200,80 @@ mod tests {
         let found = store.read(&Oid::NULL).unwrap();
         // Then
         assert!(found.is_none());
+    }
+}
+
+/// `data` as a zlib stream of *stored* (uncompressed) deflate blocks: valid for any reader of loose
+/// objects (host git included) without a compression dependency.
+fn zlib_stored(data: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x78, 0x01];
+    let mut chunks = data.chunks(0xffff).peekable();
+    if chunks.peek().is_none() {
+        out.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
+    }
+    while let Some(chunk) = chunks.next() {
+        out.push(u8::from(chunks.peek().is_none()));
+        let len = chunk.len() as u16;
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(!len).to_le_bytes());
+        out.extend_from_slice(chunk);
+    }
+    let (mut a, mut b) = (1u32, 0u32);
+    for byte in data {
+        a = (a + u32::from(*byte)) % 65521;
+        b = (b + a) % 65521;
+    }
+    out.extend_from_slice(&((b << 16) | a).to_be_bytes());
+    out
+}
+
+/// The bytes of a zlib stream made only of stored blocks (what [`zlib_stored`] writes); `None` for
+/// any other stream. A file that is not a zlib stream at all is returned as it is.
+fn zlib_unstored(file: &[u8]) -> Option<Vec<u8>> {
+    let is_zlib = file.len() >= 2
+        && file[0] == 0x78
+        && (u16::from(file[0]) << 8 | u16::from(file[1])) % 31 == 0;
+    if !is_zlib {
+        return Some(file.to_vec());
+    }
+    let (mut at, mut out) = (2usize, Vec::new());
+    loop {
+        let head = *file.get(at)?;
+        if head & 0b110 != 0 {
+            return None;
+        }
+        let len = u16::from_le_bytes([*file.get(at + 1)?, *file.get(at + 2)?]) as usize;
+        let body = file.get(at + 5..at + 5 + len)?;
+        out.extend_from_slice(body);
+        at += 5 + len;
+        if head & 1 == 1 {
+            return Some(out);
+        }
+    }
+}
+
+#[cfg(test)]
+mod zlib_tests {
+    use super::{zlib_stored, zlib_unstored};
+
+    #[test]
+    fn a_stored_zlib_stream_round_trips_empty_small_and_multi_block_data() {
+        for len in [0usize, 1, 100, 0xffff, 0xffff + 1, 200_000] {
+            // Given
+            let data: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+            // When
+            let back = zlib_unstored(&zlib_stored(&data));
+            // Then
+            assert_eq!(back.as_deref(), Some(data.as_slice()), "{len} bytes");
+        }
+    }
+
+    #[test]
+    fn a_stream_header_git_would_read_is_a_valid_zlib_header() {
+        // Given / When
+        let stream = zlib_stored(b"blob 0\0");
+        // Then — CMF 0x78, and (CMF*256 + FLG) a multiple of 31, as zlib requires
+        assert_eq!(stream[0], 0x78);
+        assert_eq!((u16::from(stream[0]) << 8 | u16::from(stream[1])) % 31, 0);
     }
 }

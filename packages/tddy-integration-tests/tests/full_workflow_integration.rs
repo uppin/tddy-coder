@@ -35,8 +35,6 @@ const EVALUATE_OUTPUT_CHAIN: &str = r#"{"goal":"evaluate-changes","summary":"Eva
 /// Now expects ElicitationNeeded after plan, then resume completes the rest.
 #[tokio::test]
 async fn full_workflow_chains_all_steps() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("full-workflow-chain");
     let init_cs = Changeset {
@@ -202,8 +200,6 @@ fn next_goal_for_state_maps_states_correctly(
 /// Resume from Planned: skip plan, run acceptance-tests -> red -> green -> evaluate -> validate -> refactor.
 #[tokio::test]
 async fn full_workflow_resume_from_planned() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("full-resume-planned");
     std::fs::write(
@@ -315,8 +311,6 @@ const DEMO_OUTPUT: &str = r#"{"goal":"demo","summary":"Demo ran successfully. CL
 /// AC1, AC7: Full workflow chains plan → acceptance-tests → red → green → demo → evaluate → validate → refactor
 #[tokio::test]
 async fn full_workflow_includes_demo_and_evaluate() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-demo-evaluate");
 
@@ -370,8 +364,6 @@ async fn full_workflow_includes_demo_and_evaluate() {
 /// AC2, AC3: Full workflow where demo is skipped proceeds green → evaluate → validate → refactor → update-docs.
 #[tokio::test]
 async fn full_workflow_skip_demo_goes_to_evaluate() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-skip-demo");
 
@@ -502,8 +494,6 @@ fn next_goal_docs_updated_returns_none() {
 /// With hook-triggered elicitation: plan returns ElicitationNeeded, then resume completes.
 #[tokio::test]
 async fn plain_full_workflow_uses_single_workflow_instance() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("single-instance-test");
 
@@ -598,8 +588,6 @@ const UPDATE_DOCS_OUTPUT: &str =
 /// Phase 5 / PRD R7: Full workflow chains all 9 steps (plan through update-docs).
 #[tokio::test]
 async fn full_workflow_chains_all_eight_steps_with_validate_and_refactor() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-8-steps");
 
@@ -836,8 +824,6 @@ async fn full_workflow_returns_elicitation_needed_after_plan() {
 /// Full workflow: after ElicitationNeeded, caller can resume and workflow continues.
 #[tokio::test]
 async fn full_workflow_resumes_after_elicitation_approval() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("full-wf-elicit-resume");
     let init_cs = Changeset {
@@ -909,8 +895,6 @@ async fn full_workflow_resumes_after_elicitation_approval() {
 /// Phase 5: Full workflow with skipped demo still includes validate, refactor, and update-docs.
 #[tokio::test]
 async fn full_workflow_skip_demo_includes_validate_and_refactor() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-skip-demo-8");
 

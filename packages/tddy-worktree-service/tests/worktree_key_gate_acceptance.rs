@@ -207,8 +207,8 @@ fn the_caller_for(operation: KeyOperation) -> KeyAsking {
 
 #[tokio::test]
 async fn push_worktree_asks_the_caller_with_push_and_the_mid_session_wait_then_pushes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge-base --is-ancestor moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose remote is reached over SSH, and a key the gate can make usable
     let gate = ARecordingGate::answering(Ok(()));
     let session = a_session_with(gate.clone(), Some(THE_REMOTE));
@@ -238,8 +238,6 @@ async fn push_worktree_asks_the_caller_with_push_and_the_mid_session_wait_then_p
 
 #[tokio::test]
 async fn pull_worktree_asks_with_the_fetch_context() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session whose remote is reached over SSH
     let gate = ARecordingGate::answering(Ok(()));
     let session = a_session_with(gate.clone(), Some(THE_REMOTE));
@@ -254,8 +252,6 @@ async fn pull_worktree_asks_with_the_fetch_context() {
 
 #[tokio::test]
 async fn a_refused_key_fails_the_push_with_the_gates_reason_before_git_pushes() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a key nobody unlocked
     let gate = ARecordingGate::answering(Err(THE_REFUSAL.to_string()));
     let session = a_session_with(gate, Some(THE_REMOTE));
@@ -281,8 +277,8 @@ async fn a_refused_key_fails_the_push_with_the_gates_reason_before_git_pushes() 
 
 #[tokio::test]
 async fn a_remote_not_reached_over_ssh_never_asks() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge-base --is-ancestor moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a session whose origin is a local path
     let gate = ARecordingGate::answering(Err("must not be asked".to_string()));
     let session = a_session_with(gate.clone(), None);

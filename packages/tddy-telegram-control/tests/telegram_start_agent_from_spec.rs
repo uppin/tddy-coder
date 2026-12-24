@@ -600,8 +600,6 @@ fn hooks_file_carries_the_hook_token(session: &SessionMetadata, relative: &str) 
 #[serial_test::serial]
 async fn a_telegram_claude_start_launches_the_argv_the_claude_spec_renders_with_its_hooks_file_and_hook_token(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let mut world = a_world().build();
     let pending = world
@@ -652,8 +650,6 @@ async fn a_telegram_claude_start_launches_the_argv_the_claude_spec_renders_with_
 #[tokio::test]
 #[serial_test::serial]
 async fn a_telegram_cursor_start_launches_from_the_cursor_spec_with_a_minted_chat_id() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let mut world = a_world().build();
     let pending = world.start_cursor(PROMPT).await;
@@ -698,8 +694,6 @@ async fn a_telegram_cursor_start_launches_from_the_cursor_spec_with_a_minted_cha
 #[tokio::test]
 #[serial_test::serial]
 async fn a_telegram_start_of_an_agent_dropped_into_tddyhome_tools_launches_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — acme.yaml in `<tddyhome>/tools`, and nothing else about acme anywhere
     let mut world = a_world().with_tool_file("acme.yaml", ACME_YAML).build();
     let pending = world.start_agent(PROMPT).await;
@@ -733,8 +727,6 @@ async fn a_telegram_start_of_an_agent_dropped_into_tddyhome_tools_launches_it() 
 #[serial_test::serial]
 async fn the_telegram_agent_picker_lists_the_registrys_cli_agents_and_the_model_picker_lists_the_chosen_specs_models(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let mut world = a_world().build();
 
@@ -777,8 +769,6 @@ async fn the_telegram_agent_picker_lists_the_registrys_cli_agents_and_the_model_
 #[serial_test::serial]
 async fn a_telegram_start_on_a_host_without_coding_agents_is_refused_in_the_chat_spawning_nothing()
 {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a host whose coding agents did not load
     let mut world = a_world().without_coding_agents().build();
 
@@ -810,8 +800,6 @@ async fn a_telegram_start_on_a_host_without_coding_agents_is_refused_in_the_chat
 #[tokio::test]
 #[serial_test::serial]
 async fn a_telegram_start_onto_a_branch_another_session_holds_reports_the_start_guards_conflict() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — another session holds the branch the claude start will name
     let mut world = a_world().build();
     world.a_session_owning(OWNER_SESSION, DERIVED_BRANCH);

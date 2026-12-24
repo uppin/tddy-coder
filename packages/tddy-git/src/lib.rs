@@ -127,8 +127,6 @@ mod remote_agnostic_tests {
     /// `detect_default_remote_name` returns the remote the main worktree's branch tracks.
     #[test]
     fn detect_default_remote_name_returns_the_tracked_remote() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — a repo whose `master` tracks `upstream/master`
         let base = std::env::temp_dir().join(format!(
             "tddy-core-detect-remote-tracked-{}",
@@ -154,8 +152,6 @@ mod remote_agnostic_tests {
     /// `detect_default_remote_name` returns `None` on a detached HEAD (no upstream to read).
     #[test]
     fn detect_default_remote_name_returns_none_on_detached_head() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let base = std::env::temp_dir().join(format!(
             "tddy-core-detect-remote-detached-{}",
@@ -182,8 +178,6 @@ mod remote_agnostic_tests {
     /// `resolve_default_integration_base_ref_with_remote` probes `<remote>/master` first.
     #[test]
     fn resolve_with_remote_chooses_remote_master_when_present() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let base = std::env::temp_dir().join(format!(
             "tddy-core-resolve-with-remote-master-{}",
@@ -210,8 +204,6 @@ mod remote_agnostic_tests {
     /// `master` is absent.
     #[test]
     fn resolve_with_remote_chooses_remote_main_when_master_absent() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — a repo whose only mainline branch is `main`, pushed under `upstream`
         let base = std::env::temp_dir().join(format!(
             "tddy-core-resolve-with-remote-main-{}",
@@ -248,8 +240,6 @@ mod remote_agnostic_tests {
     /// `list_recent_remote_branches` filters under the requested remote, not hardcoded `origin`.
     #[test]
     fn list_recent_remote_branches_filters_under_the_requested_remote() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — a repo with two remotes: `origin` and `upstream`, each carrying a distinct branch
         let base = std::env::temp_dir().join(format!(
             "tddy-core-list-recent-remote-multi-{}",

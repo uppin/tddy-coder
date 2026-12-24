@@ -128,8 +128,6 @@ fn revision_on_disk(host: &Host, owner: &str) -> u64 {
 
 #[tokio::test]
 async fn the_first_snapshot_is_the_queue_as_it_stands() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -157,8 +155,6 @@ async fn the_first_snapshot_is_the_queue_as_it_stands() {
 
 #[tokio::test]
 async fn a_write_the_daemon_did_not_make_reaches_the_watch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a view watching the queue
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -183,8 +179,6 @@ async fn a_write_the_daemon_did_not_make_reaches_the_watch() {
 
 #[tokio::test]
 async fn a_mutation_rpc_reaches_the_watch_at_the_revision_it_answered_with() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -218,8 +212,6 @@ async fn a_mutation_rpc_reaches_the_watch_at_the_revision_it_answered_with() {
 
 #[tokio::test]
 async fn an_agents_tool_call_reaches_the_watch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a project-home session owning a queue, and a view watching it
     let host = a_host_as_current_user(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let owner = a_workspace_in(&host.daemon, THIS_PROJECT).await;
@@ -258,8 +250,6 @@ async fn an_agents_tool_call_reaches_the_watch() {
 
 #[tokio::test]
 async fn writes_in_quick_succession_end_the_watch_on_the_latest_revision_in_rising_order() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -300,8 +290,6 @@ async fn writes_in_quick_succession_end_the_watch_on_the_latest_revision_in_risi
 
 #[tokio::test]
 async fn an_update_that_changes_nothing_sends_nothing() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -320,8 +308,6 @@ async fn an_update_that_changes_nothing_sends_nothing() {
 
 #[tokio::test]
 async fn a_removed_queue_ends_the_watch_with_not_found() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = a_queue_owned_by(&host, OWNER);
@@ -349,8 +335,6 @@ async fn a_removed_queue_ends_the_watch_with_not_found() {
 
 #[tokio::test]
 async fn watching_a_queue_this_host_does_not_hold_is_not_found() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let address = WorkQueueAddress {

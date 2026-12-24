@@ -111,5 +111,3 @@ excluded packages/tddy-code-restructuring/tests/unlinked_file_acceptance.rs docs
 excluded packages/tddy-code-restructuring/tests/verify_by_support.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/wait_heartbeat_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/workspace_root_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-git/tests/as_user_worktree.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md
-excluded packages/tddy-git/tests/bounded_remote_git.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git.md

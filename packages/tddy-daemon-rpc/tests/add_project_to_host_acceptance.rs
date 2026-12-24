@@ -125,8 +125,6 @@ fn a_request(project_id: &str, git_url: &str) -> AddProjectToHostRequest {
 
 #[tokio::test]
 async fn add_project_to_host_locally_clones_and_persists_the_row_reusing_the_given_project_id() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();

@@ -420,8 +420,6 @@ async fn wait_for(record: &Path, done: impl Fn(&[u8]) -> bool) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_streamed_watch_hands_its_events_to_the_stream_and_not_to_tool_answers() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator streaming its watch of the child's prompts
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -441,8 +439,6 @@ async fn a_streamed_watch_hands_its_events_to_the_stream_and_not_to_tool_answers
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_streamed_watch_does_not_wake_its_idle_orchestrator() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator streaming its watch of the child's prompts
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -461,8 +457,6 @@ async fn a_streamed_watch_does_not_wake_its_idle_orchestrator() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_once_the_lease_lapses(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an idle orchestrator whose stream printed and acknowledged the child's first prompt
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -497,8 +491,6 @@ async fn events_after_the_last_acknowledgement_return_to_answers_and_the_wake_on
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unacknowledged_batch_is_handed_again() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stream that was handed the child's prompt and stopped before acknowledging it
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -525,8 +517,6 @@ async fn an_unacknowledged_batch_is_handed_again() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_stream_on_a_streamed_watch_takes_it_over_and_the_old_wait_answers_replaced() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stream that was handed the child's prompt and has not acknowledged it
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -571,8 +561,6 @@ async fn a_new_stream_on_a_streamed_watch_takes_it_over_and_the_old_wait_answers
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn streaming_a_watch_that_is_not_the_callers_or_has_ended_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a watch of another orchestrator of the project, and a watch of this one it cancelled
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let other_orchestrator = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
@@ -608,8 +596,6 @@ async fn streaming_a_watch_that_is_not_the_callers_or_has_ended_is_refused() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_session_that_is_not_an_orchestrator_is_refused_the_stream_tool() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given an orchestrator's watch, and an ordinary session of the project
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;
@@ -640,8 +626,6 @@ async fn a_session_that_is_not_an_orchestrator_is_refused_the_stream_tool() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_wait_answers_empty_at_its_timeout() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a stream over a watch nothing happens to
     let world = a_world_leasing_streams_for(A_HELD_LEASE).await;
     let watch_id = world.a_watch_of_the_childs_prompts().await;

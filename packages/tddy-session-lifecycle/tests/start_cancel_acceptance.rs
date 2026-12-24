@@ -284,6 +284,8 @@ async fn a_streamed_start_names_its_task_first() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repository() {
+    // TODO(#bazel-rust-2 git-stub-merge): ssh:// clone hold; #1325 ProjectCloner port replaces it
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a start whose clone is waiting on an address nothing answers
     let daemon = a_daemon_cloning_from("ssh://git@192.0.2.1/nobody/nothing.git");
     let mut stream = daemon
@@ -329,8 +331,8 @@ async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repo
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a start whose worktree is being cut
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     let mut stream = daemon
@@ -379,8 +381,8 @@ fn local_branches(repo: &Path) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — a start whose worktree is being cut for a branch the start creates
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     let mut stream = daemon
@@ -414,8 +416,8 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): post-checkout hook hold; #1325 WorktreeCut port replaces it
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — an existing branch the start is asked to work on, and its worktree cut held
     let daemon = a_daemon_whose_worktree_cut_is_slow();
     git(daemon.repo.path(), &["branch", "feature/keep"]);

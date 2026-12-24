@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { git } from "./real-git";
 
 /**
  * ghostty-web is gone from the web packages, and so is its name: the terminal components are
@@ -21,17 +21,14 @@ function webWorkspacePackages(): string[] {
 }
 
 function trackedFilesOf(pathspecs: string[]): string[] {
-  return execFileSync("git", ["ls-files", "--", ...pathspecs], { cwd: REPO_ROOT, encoding: "utf8" })
+  return git(["ls-files", "--", ...pathspecs], REPO_ROOT)
     .split("\n")
     .filter((path) => path !== "" && !path.endsWith(".md"));
 }
 
 function filesMentioningGhostty(pathspecs: string[]): string[] {
   try {
-    return execFileSync("git", ["grep", "-l", "-i", "ghostty", "--", ...pathspecs], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-    })
+    return git(["grep", "-l", "-i", "ghostty", "--", ...pathspecs], REPO_ROOT)
       .split("\n")
       .filter((path) => path !== "" && !path.endsWith(".md"));
   } catch (error) {

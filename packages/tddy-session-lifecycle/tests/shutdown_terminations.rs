@@ -179,8 +179,6 @@ async fn the_shutdown_terminations_report_which_are_still_running() {
 #[tokio::test]
 #[serial_test::serial]
 async fn shutdown_terminates_a_pty_main_and_leaves_a_tmux_run_agent_running() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a daemon running a tmux-run session, and holding a PTY main for another
     let tmux_daemon = a_daemon_with_a_private_tmux().await;
     let (tmux_session_id, _name) = tmux_daemon.a_running_tmux_session().await;

@@ -191,8 +191,8 @@ fn result_of(response: &ExecuteToolResponse) -> serde_json::Value {
 
 #[tokio::test]
 async fn start_session_returns_a_handle_while_the_worktree_is_still_being_cut() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given checkouts that are held
     let world = a_world_whose_checkouts_are_held().await;
 
@@ -210,8 +210,8 @@ async fn start_session_returns_a_handle_while_the_worktree_is_still_being_cut() 
 
 #[tokio::test]
 async fn once_released_the_start_reads_succeeded_with_its_session_branch_and_worktree() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in its worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let start_id = world.start_a_workspace_on("async/released", "").await;
@@ -239,8 +239,8 @@ async fn once_released_the_start_reads_succeeded_with_its_session_branch_and_wor
 
 #[tokio::test]
 async fn cancelling_a_held_start_leaves_no_session_and_no_branch() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in its worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let sessions_before = world.session_ids();
@@ -273,8 +273,6 @@ async fn cancelling_a_held_start_leaves_no_session_and_no_branch() {
 
 #[tokio::test]
 async fn a_start_the_start_path_refuses_is_the_tools_error_naming_why() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world_whose_checkouts_are_held().await;
     world.release_checkouts();
@@ -298,8 +296,6 @@ async fn a_start_the_start_path_refuses_is_the_tools_error_naming_why() {
 
 #[tokio::test]
 async fn an_unknown_start_is_refused_naming_it() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world_whose_checkouts_are_held().await;
     world.release_checkouts();
@@ -325,8 +321,8 @@ async fn an_unknown_start_is_refused_naming_it() {
 
 #[tokio::test]
 async fn a_start_on_another_host_is_followed_from_the_orchestrator_until_it_succeeds() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given checkouts held on host-b too
     let world = a_world_whose_checkouts_are_held().await;
 
@@ -353,8 +349,8 @@ async fn a_start_on_another_host_is_followed_from_the_orchestrator_until_it_succ
 
 #[tokio::test]
 async fn cancelling_a_start_on_another_host_stops_it_there() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git worktree add with hooks (post-checkout refuses: stub runs no programs) moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a start held in host-b's worktree step
     let world = a_world_whose_checkouts_are_held().await;
     let sessions_on_b_before = session_ids_on(&world.b);
@@ -584,8 +580,6 @@ impl ATargetWorld {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_start_whose_fetch_fails_reports_the_failing_call_and_names_its_step() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a target whose remote cannot be fetched from
     let world = a_world_with_a_target("").await;
 
@@ -626,8 +620,6 @@ async fn a_start_whose_fetch_fails_reports_the_failing_call_and_names_its_step()
 #[tokio::test]
 #[serial_test::serial]
 async fn no_credential_reaches_the_remote_call_log() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a project whose git URL carries a password, and a target that fails the clone with it
     let world =
         a_world_with_a_target(&format!("https://bot:{SECRET}@example.com/acme/repo.git")).await;

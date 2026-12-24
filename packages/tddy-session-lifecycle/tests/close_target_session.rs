@@ -291,6 +291,8 @@ async fn the_agent_has_ended(agent: &AnAgentRun) {
 #[tokio::test]
 #[serial_test::serial]
 async fn the_preview_reads_a_dirty_worktree_on_the_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a session on the target whose agent left a file in its worktree there
     let daemon = a_daemon_with_a_reachable_target();
     let (session_id, _agent) = daemon.a_running_session_on_the_target().await;
@@ -322,6 +324,8 @@ async fn the_preview_reads_a_dirty_worktree_on_the_target() {
 #[tokio::test]
 #[serial_test::serial]
 async fn a_confirmed_close_removes_the_worktree_on_the_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a dirty session on the target, and its preview
     let daemon = a_daemon_with_a_reachable_target();
     let (session_id, agent) = daemon.a_running_session_on_the_target().await;
@@ -431,6 +435,8 @@ async fn deleting_a_target_session_whose_worktree_was_already_removed_succeeds()
 #[tokio::test]
 #[serial_test::serial]
 async fn deleting_a_closed_tmux_run_target_session_needs_no_reachable_target() {
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tmux-run session on the target, closed, whose target can no longer be reached
     let daemon = a_daemon_with_a_reachable_target();
     let (session_id, agent) = daemon
@@ -508,6 +514,8 @@ async fn holds_unreachable(daemon: &ADaemonWithATarget, session_id: &str) -> boo
 #[tokio::test]
 #[serial_test::serial]
 async fn a_close_releases_a_session_a_watcher_holds_while_its_target_tmux_cannot_be_asked() {
+    // TODO(#bazel-rust-2 git-stub-diff): git rev-list --count HEAD --not --remotes moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-diff");
     // Given a tmux-run session on the target whose tmux stops answering and whose client then
     // drops — a lost Coder connection — so a detach watcher holds it
     let daemon = a_daemon_with_a_reachable_target();

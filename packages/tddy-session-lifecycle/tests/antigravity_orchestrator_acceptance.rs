@@ -137,8 +137,8 @@ fn extract_argv_line(captured: &str) -> &str {
 
 #[tokio::test]
 async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_and_guard() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
+    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
+    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a registered project repo, stub `agy`, and DaemonSessionHost configured with coding agents
     let repo = a_repo_with_origin_main();
     let sessions_tmp = tempfile::tempdir().expect("sessions tempdir");

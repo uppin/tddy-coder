@@ -21,8 +21,6 @@ use pretty_assertions::assert_eq;
 #[serial_test::serial]
 async fn a_host_cursor_cli_start_and_resume_spawn_a_stub_agent_whose_argv_and_cwd_match_the_spec_and_register_no_mcp_server_in_the_users_home(
 ) {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let daemon = a_cursor_daemon(ADaemonSpec::default());
     let exited_worktree = tempfile::tempdir().unwrap();
@@ -72,8 +70,6 @@ async fn a_host_cursor_cli_start_and_resume_spawn_a_stub_agent_whose_argv_and_cw
 #[tokio::test]
 #[serial_test::serial]
 async fn on_an_embedded_daemon_a_host_cursor_sessions_hook_updates_its_activity_and_status() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given — a daemon serving its agent-tool socket, as Tddy Desktop's embedded daemon does
     let daemon = a_cursor_daemon(ADaemonSpec {
         embedded: true,
@@ -166,8 +162,6 @@ mod jailed {
     #[serial_test::serial]
     async fn a_jailed_cursor_cli_start_runs_the_stub_with_the_persistent_cursor_home_credentials_and_keychain_skip_env_and_no_claude_overlay(
     ) {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_daemon_with_a_cursor_home(ADaemonSpec::default());
 
@@ -226,8 +220,6 @@ mod jailed {
     #[tokio::test]
     #[serial_test::serial]
     async fn cursors_jail_reaches_its_declared_hosts_and_is_refused_an_undeclared_one() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — cursor declares only the first of two local stand-in hosts
         let declared = a_stub_http_endpoint_answering_ok().await;
         let undeclared = a_stub_http_endpoint_answering_ok().await;
@@ -258,8 +250,6 @@ mod jailed {
     #[tokio::test]
     #[serial_test::serial]
     async fn the_runner_receives_no_cursor_specific_flag_on_the_daemon_path() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given
         let daemon = a_daemon_with_a_cursor_home(ADaemonSpec::default());
 
@@ -287,8 +277,6 @@ mod jailed {
     #[tokio::test]
     #[serial_test::serial]
     async fn a_jailed_cursor_sessions_hook_reaches_the_daemon_through_the_bridge() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — no agent-tool socket: the jail can reach the daemon only over its tool-IPC bridge
         let daemon = a_daemon_with_a_cursor_home(ADaemonSpec::default());
 

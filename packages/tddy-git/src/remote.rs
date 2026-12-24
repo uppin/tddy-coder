@@ -619,8 +619,6 @@ mod list_recent_remote_branches_tests {
 
     #[test]
     fn list_recent_remote_branches_lists_origin_refs() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         let base = std::env::temp_dir().join("tddy-core-list-recent-remote-branches");
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
@@ -715,8 +713,6 @@ mod list_recent_remote_branches_tests {
 
     #[test]
     fn list_recent_remote_branches_skip_skips_first_n() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         let base = std::env::temp_dir().join("tddy-core-list-recent-remote-branches-skip");
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
@@ -814,8 +810,6 @@ mod list_recent_remote_branches_tests {
 
     #[test]
     fn push_new_branch_to_origin_creates_the_branch_on_the_remote() {
-        // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-        let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
         // Given — a working repo whose `origin` is a real bare remote, with a new local branch that
         // does not yet exist on the remote.
         let base = std::env::temp_dir().join("tddy-core-push-new-branch-to-origin");

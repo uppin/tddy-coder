@@ -14,14 +14,9 @@ still runs every one of them (`./test -p tddy-session-worktree`, CI).
 |---|---|
 | `packages/tddy-session-worktree/tests/branch_base_sync_acceptance.rs` | spawns a child process; runs git |
 | `packages/tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/chain_base_off_worker.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/remote_branch_ref_acceptance.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/resume_selected_branch_acceptance.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/reused_worktree_ownership.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/unfetched_branch_start.rs` | spawns a child process; runs git |
 | `packages/tddy-session-worktree/tests/unified_chain_base_resolution.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/worktree_prefers_existing_for_branch.rs` | spawns a child process; runs git |
-| `packages/tddy-session-worktree/tests/worktree_resume_reuse.rs` | spawns a child process; runs git |
+
+Moved to the stub in #1321 (this node), rows closed: `remote_branch_ref_acceptance.rs`, `resume_selected_branch_acceptance.rs`, `reused_worktree_ownership.rs`, `unfetched_branch_start.rs`, `worktree_prefers_existing_for_branch.rs`, `worktree_resume_reuse.rs`, `chain_base_off_worker.rs` (uploadpack honoring).
 
 `bazel/acceptance/session-libs.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.

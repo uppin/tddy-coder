@@ -23,7 +23,8 @@
  *   bun scripts/web-ci.ts lint                   runs every package's typecheck
  */
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { git } from "./real-git";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { affectedPackages, readWorkspace, type WorkspacePackage } from "./web-affected";
@@ -177,7 +178,7 @@ function runAll(root: string, label: string, commands: { name: string; cwd: stri
 }
 
 function changedFiles(root: string, base: string, head: string): string[] {
-  return execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...${head}`], { cwd: root, encoding: "utf8" })
+  return git(["diff", "--name-only", "--no-renames", `${base}...${head}`], root)
     .split("\n")
     .filter((line) => line.length > 0);
 }

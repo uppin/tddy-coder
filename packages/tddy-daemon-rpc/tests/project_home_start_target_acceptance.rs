@@ -62,8 +62,6 @@ impl World {
 
 #[tokio::test]
 async fn a_start_naming_an_unknown_derived_host_is_refused_naming_the_listed_ones() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a home session on a host that reaches no derived host
     let world = a_world().await;
 

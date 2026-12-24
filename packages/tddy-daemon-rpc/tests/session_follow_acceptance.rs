@@ -118,8 +118,6 @@ fn activity_seqs(page: &serde_json::Value) -> Vec<u64> {
 
 #[tokio::test]
 async fn activity_is_read_a_page_at_a_time_without_repeats_or_gaps() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given 250 tool calls in a session of the project
     let world = a_world().await;
     record_calls(&world.a, &world.on_a, 1..=250);
@@ -156,8 +154,6 @@ async fn activity_is_read_a_page_at_a_time_without_repeats_or_gaps() {
 
 #[tokio::test]
 async fn polling_from_the_last_cursor_returns_only_new_activity() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given everything read so far
     let world = a_world().await;
     record_calls(&world.a, &world.on_a, 1..=5);
@@ -183,8 +179,6 @@ async fn polling_from_the_last_cursor_returns_only_new_activity() {
 
 #[tokio::test]
 async fn a_limit_above_the_maximum_is_clamped_and_says_so() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
     record_calls(&world.a, &world.on_a, 1..=250);
@@ -204,8 +198,6 @@ async fn a_limit_above_the_maximum_is_clamped_and_says_so() {
 
 #[tokio::test]
 async fn the_question_a_session_waits_on_comes_with_its_activity() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session waiting on a question
     let world = a_world().await;
     write_pending_question(
@@ -247,8 +239,6 @@ fn make_claude_cli(host: &Host, session_id: &str) {
 
 #[tokio::test]
 async fn read_session_activity_shows_a_claude_cli_permissions_tool_and_input() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a claude-cli session of the project
     let world = a_world().await;
     make_claude_cli(&world.a, &world.on_a);
@@ -292,8 +282,6 @@ async fn read_session_activity_shows_a_claude_cli_permissions_tool_and_input() {
 
 #[tokio::test]
 async fn a_session_not_waiting_has_no_question() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -311,8 +299,6 @@ async fn a_session_not_waiting_has_no_question() {
 
 #[tokio::test]
 async fn the_transcript_is_the_page_the_activities_view_reads() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session with some tool calls
     let world = a_world().await;
     record_calls(&world.a, &world.on_a, 1..=12);
@@ -354,8 +340,6 @@ async fn the_transcript_is_the_page_the_activities_view_reads() {
 
 #[tokio::test]
 async fn a_tool_call_is_read_whole_by_its_id() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given a session with a tool call
     let world = a_world().await;
     record_calls(&world.a, &world.on_a, 1..=1);
@@ -389,8 +373,6 @@ async fn a_tool_call_is_read_whole_by_its_id() {
 
 #[tokio::test]
 async fn a_session_of_another_project_is_refused() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given
     let world = a_world().await;
 
@@ -413,8 +395,6 @@ async fn a_session_of_another_project_is_refused() {
 
 #[tokio::test]
 async fn activity_is_read_from_a_session_on_another_host() {
-    // TODO(#bazel-rust-2 git-stub-remotes): moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-remotes");
     // Given tool calls in the project's session on host-b
     let world = a_world().await;
     record_calls(&world.b, &world.on_b, 1..=3);
