@@ -34,3 +34,7 @@ $ git config --get branch.plain.remote
 $ git -C ../wt-tracking rev-parse --abbrev-ref @{upstream}
 origin/main
 [exit 0]
+$ git -C ../wt-plain rev-parse --abbrev-ref @{upstream}
+[exit 128]
+$ git -C ../wt-plain rev-parse @{upstream}
+[exit 128]

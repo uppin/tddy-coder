@@ -188,7 +188,10 @@ fn print_rev(cx: &Cx, repo: &Repo, rev: &str, opts: &Options) -> R<()> {
             cx.out(&format!("{text}\n"));
             Ok(())
         }
-        None => Err(unknown_revision(cx, rev)),
+        None => match split_upstream(rev) {
+            Some(branch) => Err(no_upstream(repo, Some(branch).filter(|b| !b.is_empty()))?),
+            None => Err(unknown_revision(cx, rev)),
+        },
     }
 }
 
@@ -212,7 +215,12 @@ fn print_ref_name(cx: &Cx, repo: &Repo, rev: &str, opts: &Options) -> R<()> {
         } else {
             Some(branch)
         };
-        upstream_tracking(repo, branch)?.map(|(full, _)| full)
+        match upstream_tracking(repo, branch)? {
+            Some((full, _)) => Some(full),
+            // git says so on stderr and prints nothing: unlike an unknown revision, the
+            // argument is not echoed to stdout.
+            None => return Err(no_upstream(repo, branch)?),
+        }
     } else {
         dwim_ref(repo, rev)?.map(|(name, _)| name)
     };
@@ -228,4 +236,17 @@ fn print_ref_name(cx: &Cx, repo: &Repo, rev: &str, opts: &Options) -> R<()> {
     };
     cx.out(&format!("{text}\n"));
     Ok(())
+}
+
+/// `fatal: no upstream configured for branch '<name>'` — git's answer to an upstream form on a
+/// branch that tracks nothing.
+fn no_upstream(repo: &Repo, branch: Option<&str>) -> R<Fail> {
+    let name = match branch {
+        Some(name) => Some(name.to_string()),
+        None => head::read(repo)?.branch().map(str::to_string),
+    };
+    Ok(match name {
+        Some(name) => Fail::fatal(format!("no upstream configured for branch '{name}'")),
+        None => Fail::fatal("HEAD does not point to a branch".to_string()),
+    })
 }
