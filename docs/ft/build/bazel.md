@@ -23,11 +23,12 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - One switch decides which git a build or test runs: `TDDY_GIT_BIN`, unset meaning `git` on `PATH`; a bad value is an
   error, never a fall back.
 - Every test runs against `tddy-git-stub`, our own git CLI over a real `.git` layout, in cargo and in Bazel; no test
-  depends on the host's git. The stub covers local repositories and worktrees, remotes, diffs, patches, ignore rules,
-  history queries and merges (`merge`, `merge-tree`, `rebase`, `stash`), writes git's binary v2 index and
-  `packed-refs`, and refuses everything else loudly (exit 2, naming the command). The transitional
-  `host_git_until` markers are gone: a guard fails any test that spawns git directly or reaches for the
-  host's git outside the resolution point (`tddy-git-exec`) and the stub binary.
+  depends on the host's git outside the fixed 7-test `REAL_GIT_INTEROP_TESTS` set in dedicated `real_git_interop.rs`
+  files (real SSH/askpass/pack wire interop). The stub covers local repositories and worktrees, remotes, diffs, patches,
+  ignore rules, history queries and merges (`merge`, `merge-tree`, `rebase`, `stash`), writes git's binary v2 index and
+  `packed-refs`, honours `GIT_CONFIG_COUNT` env entries, and refuses everything else loudly (exit 2, naming the
+  command). The transitional `host_git_until` marker is deleted: a strict guard fails any test or production source that
+  spawns git directly or reaches for the host's git outside `tddy-git-exec`, `tddy-git-stub`, and those 7 interop tests.
 - Tests whose code spawns `cargo` or `rustfmt` by name (`tddy-code-restructuring`'s unit tests including
   `runner::tidy` and its non-`rust-analyzer` integration suites, and `tddy-index-daemon`'s plan-apply suites) receive
   the Bazel Rust toolchain's own binaries on `PATH` through `test_toolchain = True`, and `tddy-git-clone`'s
