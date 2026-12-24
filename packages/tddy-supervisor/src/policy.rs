@@ -1044,8 +1044,7 @@ mod tests {
 
     fn an_exec_tree() -> AnExecTree {
         use std::os::unix::fs::PermissionsExt;
-        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp/exec-roots");
-        std::fs::create_dir_all(&base).expect("create the exec-roots test base");
+        let base = trusted_exec_tree_base();
         let workspace = tempfile::tempdir_in(&base).expect("create an exec tree");
         // Resolved, because the gate judges a path by what it resolves to: no `..`, no `/var` link.
         let top = workspace
@@ -1058,6 +1057,114 @@ mod tests {
             _workspace: workspace,
             top,
         }
+    }
+
+    /// Return a directory owned by this account whose every ancestor up to `/` satisfies
+    /// [`is_trusted_exec_path_entry`] (root or euid, neither group- nor world-writable).
+    ///
+    /// On Ubuntu hosts with default `umask 0002`, a checkout or Bazel output base can sit under a
+    /// `0775` directory (`Code/` or `.cache/bazel-default/`), which the exec gate rightly refuses.
+    /// Probe the build tmp dir first, then `XDG_RUNTIME_DIR`, then the OS account's home directory
+    /// from `getpwuid` (which works even under `env -i` / Bazel strict action env), creating new
+    /// subdirectories with explicit mode `0700` so umask cannot widen them.
+    fn trusted_exec_tree_base() -> PathBuf {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+
+        // SAFETY: reads this process's own effective uid.
+        let euid = unsafe { libc::geteuid() };
+        let mut candidates: Vec<PathBuf> =
+            vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp/exec-roots")];
+        if let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+            candidates.push(PathBuf::from(runtime_dir).join("tddy-supervisor-exec-roots"));
+        }
+        // SAFETY: `getpwuid` returns a pointer into static storage read immediately.
+        let home = unsafe {
+            let entry = libc::getpwuid(euid);
+            if entry.is_null() || (*entry).pw_dir.is_null() {
+                None
+            } else {
+                Some(PathBuf::from(
+                    std::ffi::CStr::from_ptr((*entry).pw_dir)
+                        .to_string_lossy()
+                        .into_owned(),
+                ))
+            }
+        };
+        if let Some(home) = home {
+            candidates.push(home.join(".cache/tddy-supervisor-exec-roots"));
+        }
+
+        let mut reasons = Vec::new();
+        for candidate in candidates {
+            // Walk up to the deepest existing ancestor and verify its entire chain to `/` first,
+            // so we never create directories under an untrusted parent.
+            let mut probe = candidate.as_path();
+            let mut missing = Vec::new();
+            while !probe.exists() {
+                let Some(name) = probe.file_name() else {
+                    break;
+                };
+                missing.push(name.to_os_string());
+                let Some(parent) = probe.parent() else {
+                    break;
+                };
+                probe = parent;
+            }
+            let Ok(canonical_existing) = probe.canonicalize() else {
+                reasons.push(format!(
+                    "{}: cannot canonicalize {}",
+                    candidate.display(),
+                    probe.display()
+                ));
+                continue;
+            };
+            if let Some(bad) = canonical_existing.ancestors().find_map(|anc| {
+                let meta = std::fs::metadata(anc).ok()?;
+                let uid = meta.uid();
+                let mode = meta.mode();
+                (!is_trusted_exec_path_entry(uid, mode, euid))
+                    .then(|| format!("{} (uid={uid}, mode={:o})", anc.display(), mode & 0o7777))
+            }) {
+                reasons.push(format!("{}: untrusted ancestor {bad}", candidate.display()));
+                continue;
+            }
+            let mut cur = canonical_existing;
+            let mut created_ok = true;
+            for name in missing.into_iter().rev() {
+                cur.push(name);
+                let res = std::fs::DirBuilder::new().mode(0o700).create(&cur);
+                if let Err(err) = res {
+                    if err.kind() != std::io::ErrorKind::AlreadyExists {
+                        reasons.push(format!(
+                            "{}: create {} failed: {err}",
+                            candidate.display(),
+                            cur.display()
+                        ));
+                        created_ok = false;
+                        break;
+                    }
+                } else {
+                    let _ = std::fs::set_permissions(&cur, std::fs::Permissions::from_mode(0o700));
+                }
+            }
+            if !created_ok {
+                continue;
+            }
+            if let Ok(resolved) = cur.canonicalize() {
+                let all_ok = resolved.ancestors().all(|anc| {
+                    std::fs::metadata(anc)
+                        .is_ok_and(|meta| is_trusted_exec_path_entry(meta.uid(), meta.mode(), euid))
+                });
+                if all_ok {
+                    return resolved;
+                }
+            }
+        }
+        panic!(
+            "no trusted directory base for exec-roots tests (every ancestor up to `/` must be \
+             owned by uid 0 or uid {euid} with mode & 0o022 == 0):\n{}",
+            reasons.join("\n")
+        );
     }
 
     impl AnExecTree {

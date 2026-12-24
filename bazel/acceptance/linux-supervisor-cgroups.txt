@@ -1,0 +1,18 @@
+# build(bazel): run tddy-supervisor and tddy-sandbox-cgroups tests on Linux (hermetic + non-hermetic targets)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/linux-supervisor-cgroups.txt
+build //packages/tddy-supervisor:tddy-supervisor
+build //packages/tddy-supervisor:bin-tddy-supervisor
+test  //packages/tddy-supervisor:tddy-supervisor-unit
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-tddy-supervisor-unit
+test  //packages/tddy-supervisor:test-fs_port
+test  //packages/tddy-supervisor:test-supervisor_call_deadline
+test  //packages/tddy-supervisor:test-supervisor_names_no_coding_agent
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_service_environment
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_socket_handoff
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_user_sockets
+build //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups
+test  //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups-unit
+test  //packages/tddy-sandbox-cgroups:test-fs_port
+test  //packages/tddy-sandbox-cgroups:test-cgroups_spawn
+nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke
+nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-stdio_piping_acceptance

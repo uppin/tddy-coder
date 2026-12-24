@@ -1,0 +1,9 @@
+# 2026-12-24 — Bazel on Linux: run `tddy-supervisor` and `tddy-sandbox-cgroups` hermetic and non-hermetic tests
+
+**Type:** Feature (build infrastructure)
+**Branch:** `feature/bazel-linux-supervisor-cgroups`
+
+- **`tddy_rust_crate` & acceptance runner generalize non-hermetic targets:** adds `nonhermetic_tag` (default `"qemu"`) and `nonhermetic_unit_tests` (`nonhermetic-<name>-unit` running exact names with `--exact`), `--config=host-root` and `--config=cgroups` in `.bazelrc`, and bash-3.2-safe `nonhermetic-test <tag> <label>` in `scripts/bazel-acceptance.sh`.
+- **`tddy-supervisor` on Linux Bazel:** wires `test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"}`, keeps 240 pure unit tests hermetic inside `linux-sandbox`, moves the 35 unit tests asserting real OS root-owned `/` ancestors (25 failing + 10 formerly vacuous refusals) and the 3 Linux-only real-binary suites (`supervisor_service_environment`, `supervisor_socket_handoff`, `supervisor_user_sockets`) onto `--config=host-root` (80/80 runs pass), and fixes `an_exec_tree()` / `the_trusted_tmp_root()` to locate a `mode & 0o022 == 0` root on Ubuntu `umask 0002` hosts (fixing cargo too).
+- **`tddy-sandbox-cgroups` on Linux Bazel:** keeps `tddy-sandbox-cgroups-unit`, `test-fs_port`, and `test-cgroups_spawn` hermetic (60/60 runs pass) and moves `jail_smoke` and `stdio_piping_acceptance` (requiring `Delegate=yes` writable cgroup v2 + namespaces) onto `--config=cgroups`.
+- **Backlog & docs:** marks all 6 `tddy-supervisor` / `tddy-sandbox-cgroups` rows `✅ RESOLVED HERE` in `docs/dev/todo/2026-12-24-bazel-linux-sandbox-gaps.md`, updates `docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md`, updates [`docs/dev/guides/bazel.md`](../../../dev/guides/bazel.md), and records Lesson 66 in `.agents/skills/migration-to-bazel/SKILL.md`.

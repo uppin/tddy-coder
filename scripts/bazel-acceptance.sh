@@ -11,6 +11,9 @@
 #   qemu-test <label>                a non-hermetic qemu target: it must build here, and it is NOT
 #                                    run in this hermetic check (its qemu comes from the nix dev
 #                                    shell); run it with `./dev bazel test --config=qemu <label>`
+#   nonhermetic-test <tag> <label>   a non-hermetic target requiring host capability `<tag>` (e.g.
+#                                    `host-root`, `cgroups`): it must build here, and it is NOT run
+#                                    in this hermetic check; run it with `bazel test --config=<tag> <label>`
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs under `env -i` with a PATH that holds no nix directory, so a pass proves the build needs
@@ -26,7 +29,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -49,6 +52,7 @@ fi
 build_labels=()
 test_labels=()
 qemu_labels=()
+nonhermetic_entries=()
 problems=0
 
 for list in "${lists[@]}"; do
@@ -74,6 +78,11 @@ for list in "${lists[@]}"; do
         qemu_labels+=("${words[1]}")
         build_labels+=("${words[1]}")
         ;;
+      nonhermetic-test)
+        [[ ${#words[@]} -eq 3 ]] || die "$where: expected 'nonhermetic-test <tag> <label>'"
+        nonhermetic_entries+=("${words[1]} ${words[2]}")
+        build_labels+=("${words[2]}")
+        ;;
       excluded)
         [[ ${#words[@]} -eq 3 ]] || die "$where: expected 'excluded <test file> <todo file>'"
         test_file="${words[1]}"
@@ -90,7 +99,7 @@ for list in "${lists[@]}"; do
         fi
         ;;
       *)
-        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test or excluded)"
+        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test, nonhermetic-test or excluded)"
         ;;
     esac
   done <"$list"
@@ -136,6 +145,15 @@ while IFS= read -r label; do unique_tests+=("$label"); done < <(mapfile_unique "
 echo "bazel-acceptance: ${#lists[@]} list(s), ${#all_labels[@]} label(s) to build, ${#unique_tests[@]} test(s) to run, with $bazel_bin"
 if [[ ${#qemu_labels[@]} -gt 0 ]]; then
   echo "bazel-acceptance: ${#qemu_labels[@]} non-hermetic qemu test(s) are built here but NOT run: their qemu comes from the nix dev shell — run them with ./dev bazel test --config=qemu ${qemu_labels[*]}"
+fi
+if [[ ${#nonhermetic_entries[@]} -gt 0 ]]; then
+  nonhermetic_tags=()
+  while IFS= read -r tag; do nonhermetic_tags+=("$tag"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk '{print $1}' | awk 'NF && !seen[$0]++')
+  for tag in "${nonhermetic_tags[@]}"; do
+    tag_labels=()
+    while IFS= read -r label; do tag_labels+=("$label"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk -v t="$tag" '$1 == t {print $2}' | awk 'NF && !seen[$0]++')
+    echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic ${tag} test(s) are built here but NOT run — run them with bazel test --config=${tag} ${tag_labels[*]}"
+  done
 fi
 
 run_bazel build --keep_going -- "${all_labels[@]}"

@@ -26,9 +26,6 @@ checks that this file names it.
 
 ## What would close it
 
-- **runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR`** — nine tests compile
-  against two environment variables Bazel does not define. `#bazel-rust-2` 4/19 (test-bins) gives a test its binary as `data` and sets
-  `CARGO_BIN_EXE_*` from the runfiles; the same node (or `rustc_env`) defines `CARGO_TARGET_TMPDIR` as a path under `TEST_TMPDIR`. Then
-  run each: the ones that spawn processes or build a sandbox may need `no-sandbox` (`#bazel-rust-2` 5/19, process-tests).
+- **runs the `tddy-supervisor` binary through `CARGO_BIN_EXE_tddy-supervisor` and writes into `CARGO_TARGET_TMPDIR`** — `test_bins = {"tddy-supervisor": ":bin-tddy-supervisor"}`, the runtime trusted temp root (`the_trusted_tmp_root()`), and `nonhermetic_tag = "host-root"` (`--config=host-root`) are now wired in `packages/tddy-supervisor/BUILD.bazel` and `tests/support/mod.rs` (the three Linux-only suites `supervisor_service_environment`, `supervisor_socket_handoff`, and `supervisor_user_sockets` pass 20/20 under `--config=host-root`). What remains is screening these nine excluded files under `--config=host-root` and moving the passing ones into `nonhermetic_tests`.
 - **the half-close test** — a platform behaviour of the relay on macOS, not of Bazel; see
   [the relay entry](2026-12-24-supervisor-relay-half-close-reports-gone-on-macos.md) for the `poll` difference and the remedy, then drop the skip.

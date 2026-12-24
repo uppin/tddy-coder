@@ -6,4 +6,13 @@ tddy_rust_crate(
         "//packages/tddy-fs",
         "//packages/tddy-sandbox",
     ],
+    # Both tests spawn a real rootless Linux jail that requires a writable delegated cgroup v2
+    # subtree (`Delegate=yes` or root) plus user/net/mount namespaces; Bazel's `linux-sandbox`
+    # mounts `/sys/fs/cgroup` read-only. Run with `bazel test --config=cgroups` inside a delegated
+    # cgroup v2 subtree (or as root).
+    nonhermetic_tag = "cgroups",
+    nonhermetic_tests = [
+        "tests/jail_smoke.rs",
+        "tests/stdio_piping_acceptance.rs",
+    ],
 )
