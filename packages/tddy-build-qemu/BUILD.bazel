@@ -8,6 +8,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-testing-commons",
     ],
-    # `qemu-img` is a host tool, not on the sandbox's PATH: cargo still runs it.
-    excluded_tests = ["tests/example_qemu_image.rs"],
+    # `example_qemu_image` lowers a target through the plugin, which spawns the host's
+    # `qemu-img convert`: a non-hermetic target, never a hermetic `test-` one.
+    nonhermetic_tests = ["tests/example_qemu_image.rs"],
 )
