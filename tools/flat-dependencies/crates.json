@@ -1,0 +1,735 @@
+{
+  "schema_version": 1,
+  "description": "Flat-dependency class for every Rust workspace crate and explicit per-target overrides. See docs/dev/guides/flat-dependencies.md.",
+  "classes": [
+    "library",
+    "testonly",
+    "interface",
+    "deep_module",
+    "wiring"
+  ],
+  "crates": {
+    "tddy-accounts": {
+      "path": "packages/tddy-accounts",
+      "class": "deep_module",
+      "note": "accounts.AccountsService \u2014 what a person can see and curate in a daemon's credential store"
+    },
+    "tddy-acp": {
+      "path": "packages/tddy-acp",
+      "class": "deep_module",
+      "note": "Shared ACP glue for tddy: unified client, the workflow ACP agent, and event/intent mapping"
+    },
+    "tddy-acp-stub": {
+      "path": "packages/tddy-acp-stub",
+      "class": "testonly",
+      "note": "ACP agent stub binary for tests"
+    },
+    "tddy-actions": {
+      "path": "packages/tddy-actions",
+      "class": "library",
+      "note": "Unified action spec and runtime primitives (leaf over tddy-fs, tddy-task)"
+    },
+    "tddy-agent-backend": {
+      "path": "packages/tddy-agent-backend",
+      "class": "deep_module",
+      "note": "The coding-agent backends (Claude, Codex, Cursor, ACP, mock, stub) and the stream parsers for their output"
+    },
+    "tddy-agent-launch": {
+      "path": "packages/tddy-agent-launch",
+      "class": "deep_module",
+      "note": "Agent session launch: the start, resume, relaunch and spawn paths for CLI, jailed and stacked sessions"
+    },
+    "tddy-agent-skills": {
+      "path": "packages/tddy-agent-skills",
+      "class": "deep_module",
+      "note": "Agent skills discovered under a project, composed into prompts, and the feature-start slash command"
+    },
+    "tddy-app-debug": {
+      "path": "packages/tddy-app-debug",
+      "class": "deep_module",
+      "note": "App debug tools (#app-debug): eligibility, operator grants, the operator's attached dashboard windows, the gate every AppDebug* tool passes, and its write-ahead audit \u2014 served as app_debug.AppDebugService"
+    },
+    "tddy-askpass": {
+      "path": "packages/tddy-askpass",
+      "class": "library",
+      "note": "Tiny 45-line SSH_ASKPASS helper with zero workspace dependencies"
+    },
+    "tddy-automations": {
+      "path": "packages/tddy-automations",
+      "class": "deep_module",
+      "note": "Per-project automations: a trigger and an action, kept on this host and run by the daemon"
+    },
+    "tddy-bsp": {
+      "path": "packages/tddy-bsp",
+      "class": "deep_module",
+      "note": "BSP-shaped build server: the bsp.BspService RPC impl + the enriched BUILD.yaml catalog provider + plugin registry. Registered/exposed by tddy-coder and the daemon."
+    },
+    "tddy-build": {
+      "path": "packages/tddy-build",
+      "class": "deep_module",
+      "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
+    },
+    "tddy-build-buildroot": {
+      "path": "packages/tddy-build-buildroot",
+      "class": "deep_module",
+      "note": "Buildroot plugin for tddy-build: lowers buildroot_image targets to `make`."
+    },
+    "tddy-build-docker": {
+      "path": "packages/tddy-build-docker",
+      "class": "deep_module",
+      "note": "Docker build plugin for tddy-build: lowers docker_image targets to `docker build`."
+    },
+    "tddy-build-qemu": {
+      "path": "packages/tddy-build-qemu",
+      "class": "deep_module",
+      "note": "QEMU disk image plugin for tddy-build: lowers qemu_disk_image targets to `qemu-img convert`."
+    },
+    "tddy-build-rust": {
+      "path": "packages/tddy-build-rust",
+      "class": "deep_module",
+      "note": "Rust build plugin for tddy-build: lowers rust_binary / rust_library targets to `cargo build`."
+    },
+    "tddy-build-typescript": {
+      "path": "packages/tddy-build-typescript",
+      "class": "deep_module",
+      "note": "TypeScript build plugin for tddy-build: lowers typescript targets to `bun run <script>`."
+    },
+    "tddy-changeset": {
+      "path": "packages/tddy-changeset",
+      "class": "deep_module",
+      "note": "The changeset manifest, the PR-stack model, the unified session directory and per-session metadata"
+    },
+    "tddy-cli-sessions": {
+      "path": "packages/tddy-cli-sessions",
+      "class": "deep_module",
+      "note": "The daemon's CLI session PTY runtime: PTY-hosted claude/cursor sessions and their terminals"
+    },
+    "tddy-code-analysis": {
+      "path": "packages/tddy-code-analysis",
+      "class": "deep_module",
+      "note": "Rust code analysis: cyclomatic complexity, CRAP scoring, llvm-cov capture, HTML reports, duplicate-test detection"
+    },
+    "tddy-code-restructuring": {
+      "path": "packages/tddy-code-restructuring",
+      "class": "deep_module",
+      "note": "Replays a JSONL plan of named Rust refactoring intents via rust-analyzer (through tddy-lsp)"
+    },
+    "tddy-codegen": {
+      "path": "packages/tddy-codegen",
+      "class": "library",
+      "note": "Build-time RPC service trait and adapter code generator (build-dep only)"
+    },
+    "tddy-coder": {
+      "path": "packages/tddy-coder",
+      "class": "deep_module",
+      "note": "TDD-driven coder CLI for PRD-based development workflow"
+    },
+    "tddy-coder-cli": {
+      "path": "packages/tddy-coder-cli",
+      "class": "wiring",
+      "note": "tddy-coder binary wiring tddy-coder to LiveKit"
+    },
+    "tddy-coding-agent-specs": {
+      "path": "packages/tddy-coding-agent-specs",
+      "class": "deep_module",
+      "note": "Coding agents as declared tools: the embedded agent specs, the coding_agent extension and its slot renderers"
+    },
+    "tddy-coding-subagent": {
+      "path": "packages/tddy-coding-subagent",
+      "class": "deep_module",
+      "note": "A coding agent (Claude Code, Codex, OpenCode, \u2026) as a session subagent: its catalog rows, its confinement, the launcher port and the SubagentSession over the ACP driver"
+    },
+    "tddy-connectrpc": {
+      "path": "packages/tddy-connectrpc",
+      "class": "library",
+      "note": "Connect HTTP transport adapter for tddy-rpc"
+    },
+    "tddy-core": {
+      "path": "packages/tddy-core",
+      "class": "deep_module",
+      "note": "Legacy re-export facade of 12 crates; classified deep_module so remaining edges surface as debt"
+    },
+    "tddy-credential-sync": {
+      "path": "packages/tddy-credential-sync",
+      "class": "deep_module",
+      "note": "Which peers may hold a credential, what crosses the wire, and how both sides know where they stand"
+    },
+    "tddy-credentials": {
+      "path": "packages/tddy-credentials",
+      "class": "deep_module",
+      "note": "Where a secret lives and what it takes to read one \u2014 a provider-extensible credential store, sealed at rest and openable only while a user session exists"
+    },
+    "tddy-daemon": {
+      "path": "packages/tddy-daemon",
+      "class": "wiring",
+      "note": "Multi-user daemon composition root and binary"
+    },
+    "tddy-daemon-auth": {
+      "path": "packages/tddy-daemon-auth",
+      "class": "deep_module",
+      "note": "The daemon's identity boundary \u2014 GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
+    },
+    "tddy-daemon-extensions": {
+      "path": "packages/tddy-daemon-extensions",
+      "class": "library",
+      "note": "Pure contract: extension ports exposed by the daemon core to optional integrations"
+    },
+    "tddy-daemon-kernel": {
+      "path": "packages/tddy-daemon-kernel",
+      "class": "deep_module",
+      "note": "Types and helpers every tddy-daemon subsystem crate reaches for, extracted from connection_service so a subsystem can leave the daemon without depending on it"
+    },
+    "tddy-daemon-livekit": {
+      "path": "packages/tddy-daemon-livekit",
+      "class": "deep_module",
+      "note": "The daemon's LiveKit surface \u2014 per-worktree session rooms, common-room peer discovery, and the rooms observability service. Extracted from tddy-daemon"
+    },
+    "tddy-daemon-rpc": {
+      "path": "packages/tddy-daemon-rpc",
+      "class": "deep_module",
+      "note": "The daemon's RPC-family handlers, above the session lifecycle they call into"
+    },
+    "tddy-daemon-sandbox": {
+      "path": "packages/tddy-daemon-sandbox",
+      "class": "deep_module",
+      "note": "The daemon's sandbox orchestration \u2014 jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
+    },
+    "tddy-demo": {
+      "path": "packages/tddy-demo",
+      "class": "wiring",
+      "note": "tddy-demo binary wiring tddy-coder with StubBackend"
+    },
+    "tddy-demo-runner": {
+      "path": "packages/tddy-demo-runner",
+      "class": "wiring",
+      "note": "Demo goal orchestrator wiring VM lifecycle and workflow recipes"
+    },
+    "tddy-demo-tui": {
+      "path": "packages/tddy-demo-tui",
+      "class": "testonly",
+      "note": "Demo TUI binary for terminal rendering e2e tests"
+    },
+    "tddy-demo-vm-service": {
+      "path": "packages/tddy-demo-vm-service",
+      "class": "deep_module",
+      "note": "The demo_vm.DemoVmService handlers: per-session demo VM start, stop and status"
+    },
+    "tddy-desktop": {
+      "path": "packages/tddy-desktop/src-tauri",
+      "class": "wiring",
+      "note": "Tauri Desktop composition root hosting tddy-daemon in-process"
+    },
+    "tddy-discovery": {
+      "path": "packages/tddy-discovery",
+      "class": "deep_module",
+      "note": "Deep module implementation"
+    },
+    "tddy-e2e": {
+      "path": "packages/tddy-e2e",
+      "class": "testonly",
+      "note": "End-to-end test suite and harness for tddy-coder TUI"
+    },
+    "tddy-fs": {
+      "path": "packages/tddy-fs",
+      "class": "library",
+      "note": "Filesystem port trait, real-disk and in-memory adapters, atomic writes"
+    },
+    "tddy-git": {
+      "path": "packages/tddy-git",
+      "class": "deep_module",
+      "note": "Pure git plumbing: worktrees, branches, refs and remotes"
+    },
+    "tddy-git-clone": {
+      "path": "packages/tddy-git-clone",
+      "class": "wiring",
+      "note": "Standalone clone helper binary run as session user"
+    },
+    "tddy-git-exec": {
+      "path": "packages/tddy-git-exec",
+      "class": "library",
+      "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH)"
+    },
+    "tddy-git-stub": {
+      "path": "packages/tddy-git-stub",
+      "class": "testonly",
+      "note": "In-process / CLI stub git for tests"
+    },
+    "tddy-github": {
+      "path": "packages/tddy-github",
+      "class": "deep_module",
+      "note": "GitHub OAuth provider with stub for testing"
+    },
+    "tddy-github-inbox": {
+      "path": "packages/tddy-github-inbox",
+      "class": "deep_module",
+      "note": "The daemon's GitHub inbox: one conditional feed per repository, cached rows with ETags, invalidations, single-flight reads and kind-filtered subscriptions."
+    },
+    "tddy-graph": {
+      "path": "packages/tddy-graph",
+      "class": "library",
+      "note": "Workflow graph model over tddy-fs"
+    },
+    "tddy-host-roster": {
+      "path": "packages/tddy-host-roster",
+      "class": "deep_module",
+      "note": "A session's hosts roster: its own, its children's and its work items' hosts plus manual ones, with live state and free disk"
+    },
+    "tddy-host-service": {
+      "path": "packages/tddy-host-service",
+      "class": "deep_module",
+      "note": "The hosts a daemon knows \u2014 the durable registry, each host's tooling probe, its telemetry, the prompts it raises and the ssh keys it can be given \u2014 served as host.HostService"
+    },
+    "tddy-index-daemon": {
+      "path": "packages/tddy-index-daemon",
+      "class": "deep_module",
+      "note": "Warm rust-analyzer index served as code_index.CodeIndexService over gRPC and stdio, or run once in-process and exit"
+    },
+    "tddy-integration-tests": {
+      "path": "packages/tddy-integration-tests",
+      "class": "testonly",
+      "note": "Cross-crate integration test suite"
+    },
+    "tddy-ios-emulator": {
+      "path": "packages/tddy-ios-emulator",
+      "class": "deep_module",
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-ios-emulator is wiring)"
+    },
+    "tddy-limits": {
+      "path": "packages/tddy-limits",
+      "class": "library",
+      "note": "Named resource limits and shared backoff policy"
+    },
+    "tddy-livekit": {
+      "path": "packages/tddy-livekit",
+      "class": "deep_module",
+      "note": "LiveKit RPC transport for tddy-coder (custom protobuf over data channels)"
+    },
+    "tddy-livekit-compat-tests": {
+      "path": "packages/tddy-livekit-compat-tests",
+      "class": "testonly",
+      "note": "LiveKit connectivity and contract test suites"
+    },
+    "tddy-livekit-screen-capture": {
+      "path": "packages/tddy-livekit-screen-capture",
+      "class": "wiring",
+      "note": "Standalone CLI binary wiring screen capture to LiveKit"
+    },
+    "tddy-livekit-testkit": {
+      "path": "packages/tddy-livekit-testkit",
+      "class": "testonly",
+      "note": "LiveKit testcontainer harness for integration tests"
+    },
+    "tddy-log": {
+      "path": "packages/tddy-log",
+      "class": "library",
+      "note": "Config-driven log sink and stdio-safe routing"
+    },
+    "tddy-lsp": {
+      "path": "packages/tddy-lsp",
+      "class": "deep_module",
+      "note": "Reusable language-server (LSP) support \u2014 allow-list, JSON-RPC client, long-running server task, per-(workspace,language) registry"
+    },
+    "tddy-lsp-executor": {
+      "path": "packages/tddy-lsp-executor",
+      "class": "deep_module",
+      "note": "Concrete LspExecutor \u2014 binds tddy-build target discovery to the tddy-lsp registry; registered by the daemon and sandbox-app."
+    },
+    "tddy-metrics": {
+      "path": "packages/tddy-metrics",
+      "class": "library",
+      "note": "Per-instance Prometheus metrics registry and /metrics listener"
+    },
+    "tddy-metrics-store": {
+      "path": "packages/tddy-metrics-store",
+      "class": "deep_module",
+      "note": "The daemon's resource history: daily SQLite time-series files with retention, and the sampler that fills them."
+    },
+    "tddy-model-registry": {
+      "path": "packages/tddy-model-registry",
+      "class": "deep_module",
+      "note": "The daemon's model registry and its ACP bridge \u2014 models.ModelRegistryService and acp.AcpService, extracted from tddy-daemon"
+    },
+    "tddy-presenter": {
+      "path": "packages/tddy-presenter",
+      "class": "deep_module",
+      "note": "The presenter: application state and workflow orchestration behind every tddy view"
+    },
+    "tddy-process-capture": {
+      "path": "packages/tddy-process-capture",
+      "class": "library",
+      "note": "Standalone bounded process-tree capture utility"
+    },
+    "tddy-projects": {
+      "path": "packages/tddy-projects",
+      "class": "deep_module",
+      "note": "The repositories a daemon knows, their hosts and their branches \u2014 project.ProjectService. Extracted from tddy-daemon"
+    },
+    "tddy-pty": {
+      "path": "packages/tddy-pty",
+      "class": "library",
+      "note": "Transport-agnostic PTY spawn and I/O pump"
+    },
+    "tddy-rdp": {
+      "path": "packages/tddy-rdp",
+      "class": "deep_module",
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-rdp is wiring)"
+    },
+    "tddy-remote-git-repo": {
+      "path": "packages/tddy-remote-git-repo",
+      "class": "deep_module",
+      "note": "Serve a tddy-daemon project as a git remote over LiveKit \u2014 git's GIT_SSH_COMMAND shim"
+    },
+    "tddy-remote-git-repo-cli": {
+      "path": "packages/tddy-remote-git-repo-cli",
+      "class": "wiring",
+      "note": "tddy-remote-git-repo binary wiring git shim to LiveKit"
+    },
+    "tddy-remote-shell": {
+      "path": "packages/tddy-remote-shell",
+      "class": "deep_module",
+      "note": "The remote-shell port: run a command on a machine the daemon does not serve \u2014 one-shot, streamed, or as an argv for a local PTY \u2014 with OpenSSH as its first transport"
+    },
+    "tddy-room-client": {
+      "path": "packages/tddy-room-client",
+      "class": "library",
+      "note": "Pure contract: client-side room joining and messaging ports"
+    },
+    "tddy-room-testkit": {
+      "path": "packages/tddy-room-testkit",
+      "class": "testonly",
+      "note": "In-memory room hub for logic test suites"
+    },
+    "tddy-rpc": {
+      "path": "packages/tddy-rpc",
+      "class": "library",
+      "note": "Transport-agnostic generic RPC framework (types and dispatch)"
+    },
+    "tddy-sandbox": {
+      "path": "packages/tddy-sandbox",
+      "class": "library",
+      "note": "Cross-platform sandbox port abstraction and plan builders"
+    },
+    "tddy-sandbox-app": {
+      "path": "packages/tddy-sandbox-app",
+      "class": "wiring",
+      "note": "Standalone terminal app binary wiring sandbox, runner, LSP, and tool engine"
+    },
+    "tddy-sandbox-cgroups": {
+      "path": "packages/tddy-sandbox-cgroups",
+      "class": "deep_module",
+      "note": "Linux rootless cgroup v2 + namespaces sandbox implementation for tddy-sandbox"
+    },
+    "tddy-sandbox-darwin": {
+      "path": "packages/tddy-sandbox-darwin",
+      "class": "deep_module",
+      "note": "macOS Seatbelt sandbox implementation for tddy-sandbox"
+    },
+    "tddy-sandbox-fixtures": {
+      "path": "packages/tddy-sandbox-fixtures",
+      "class": "testonly",
+      "note": "Probe scripts and fixtures for sandbox tests"
+    },
+    "tddy-sandbox-qemu": {
+      "path": "packages/tddy-sandbox-qemu",
+      "class": "deep_module",
+      "note": "QEMU-VM sandbox backend for tddy-sandbox: boots a qcow2 image and confines a command inside the guest, with host directories mounted via virtio-9p"
+    },
+    "tddy-sandbox-recipes": {
+      "path": "packages/tddy-sandbox-recipes",
+      "class": "deep_module",
+      "note": "Generic sandbox recipes and tool-jail lowering composed on tddy-sandbox builders"
+    },
+    "tddy-sandbox-runner": {
+      "path": "packages/tddy-sandbox-runner",
+      "class": "deep_module",
+      "note": "Shared in-jail sandbox runner (gRPC SessionChannel server + PTY bridge + egress shim) and host-side relay, reused by the Darwin and Linux cgroups backends, the daemon, the standalone app, and tests"
+    },
+    "tddy-sandbox-testkit": {
+      "path": "packages/tddy-sandbox-testkit",
+      "class": "testonly",
+      "note": "Host-side SessionChannel driver for sandbox acceptance tests"
+    },
+    "tddy-screen-sharing": {
+      "path": "packages/tddy-screen-sharing",
+      "class": "deep_module",
+      "note": "Screen sharing \u2014 screen_sharing.ScreenSharingService, extracted from tddy-daemon"
+    },
+    "tddy-screenshare": {
+      "path": "packages/tddy-screenshare",
+      "class": "deep_module",
+      "note": "Protocol-agnostic screen-sharing bridge: ScreenSharingClient trait, LiveKit streamer, and generic bridge loop"
+    },
+    "tddy-semantic-index": {
+      "path": "packages/tddy-semantic-index",
+      "class": "deep_module",
+      "note": "Per-session code embedding index (sqlite-vec) + semantic search for managed-codebase sessions"
+    },
+    "tddy-service": {
+      "path": "packages/tddy-service",
+      "class": "library",
+      "note": "Transport-agnostic protobuf contract and service traits (carries 2 legacy outgoing violations -> tddy-core, tddy-tui)"
+    },
+    "tddy-session-actions": {
+      "path": "packages/tddy-session-actions",
+      "class": "deep_module",
+      "note": "Session actions run against one session: session-directory listing and invocation, action jobs and the action pipeline"
+    },
+    "tddy-session-activity": {
+      "path": "packages/tddy-session-activity",
+      "class": "deep_module",
+      "note": "Agent activity, session status, notifications and ACP transcript replay \u2014 activity.ActivityService. Extracted from tddy-daemon"
+    },
+    "tddy-session-agents": {
+      "path": "packages/tddy-session-agents",
+      "class": "deep_module",
+      "note": "The roster of agents attached to a session and the conversations held with them \u2014 session_agents.SessionAgentService. Extracted from tddy-daemon"
+    },
+    "tddy-session-catalog": {
+      "path": "packages/tddy-session-catalog",
+      "class": "deep_module",
+      "note": "Per-session SQLite catalog of action manifests and build targets"
+    },
+    "tddy-session-driver": {
+      "path": "packages/tddy-session-driver",
+      "class": "wiring",
+      "note": "Standalone CLI binary wiring agent launch and MCP TUI driver"
+    },
+    "tddy-session-files": {
+      "path": "packages/tddy-session-files",
+      "class": "deep_module",
+      "note": "Session file I/O \u2014 workflow files, agent context sync, uploads, staged attachments and host documents. Extracted from tddy-daemon"
+    },
+    "tddy-session-lifecycle": {
+      "path": "packages/tddy-session-lifecycle",
+      "class": "deep_module",
+      "note": "Session lifecycle RPC host and modules extracted from tddy-daemon"
+    },
+    "tddy-session-split": {
+      "path": "packages/tddy-session-split",
+      "class": "deep_module",
+      "note": "Split and sandboxed-codebase sessions: the paired agent/codebase start, resume and teardown"
+    },
+    "tddy-session-store": {
+      "path": "packages/tddy-session-store",
+      "class": "library",
+      "note": "Session directory on-disk storage primitives and workflow error type"
+    },
+    "tddy-session-sync": {
+      "path": "packages/tddy-session-sync",
+      "class": "deep_module",
+      "note": "Mirror a tddy session's worktree locally by watching its LiveKit room"
+    },
+    "tddy-session-sync-cli": {
+      "path": "packages/tddy-session-sync-cli",
+      "class": "wiring",
+      "note": "tddy-session-sync binary wiring worktree mirror to LiveKit"
+    },
+    "tddy-session-tool-client": {
+      "path": "packages/tddy-session-tool-client",
+      "class": "deep_module",
+      "note": "Reaching a session's daemon from inside it: transport detection and tool dispatch over sandbox IPC, daemon HTTP or LiveKit RPC"
+    },
+    "tddy-session-worktree": {
+      "path": "packages/tddy-session-worktree",
+      "class": "deep_module",
+      "note": "A session's git worktree: setup and reuse, integration and chain bases, and base sync"
+    },
+    "tddy-spawn": {
+      "path": "packages/tddy-spawn",
+      "class": "deep_module",
+      "note": "Spawning a session's process \u2014 the unprivileged spawn worker forked before tokio starts, and delegation to the privileged supervisor. Extracted from tddy-daemon"
+    },
+    "tddy-ssh-key": {
+      "path": "packages/tddy-ssh-key",
+      "class": "deep_module",
+      "note": "Turning a locked SSH key into a usable one: check it, ask the session's operator, load it into the OS user's (or a target's) ssh-agent for a set lifetime, check again"
+    },
+    "tddy-stdio": {
+      "path": "packages/tddy-stdio",
+      "class": "library",
+      "note": "stdio/IPC transport adapter for tddy-rpc"
+    },
+    "tddy-subagent-worktree": {
+      "path": "packages/tddy-subagent-worktree",
+      "class": "deep_module",
+      "note": "A subagent conversation's own branch and worktree: lazy creation, one commit per mutating call, and the hand-over to the caller"
+    },
+    "tddy-supervisor": {
+      "path": "packages/tddy-supervisor",
+      "class": "deep_module",
+      "note": "Root-run mini-init and policy-gated privileged broker in front of tddy-daemon"
+    },
+    "tddy-task": {
+      "path": "packages/tddy-task",
+      "class": "library",
+      "note": "Long-running background Task abstraction, registry, and cancellation"
+    },
+    "tddy-tauri-rpc": {
+      "path": "packages/tddy-tauri-rpc",
+      "class": "library",
+      "note": "Webview-IPC transport adapter for tddy-rpc"
+    },
+    "tddy-telegram": {
+      "path": "packages/tddy-telegram",
+      "class": "deep_module",
+      "note": "Telegram session control, notifications and elicitation, extracted from tddy-daemon"
+    },
+    "tddy-telegram-control": {
+      "path": "packages/tddy-telegram-control",
+      "class": "deep_module",
+      "note": "The Telegram control plane: inbound session control, the session watcher, and Telegram's notification and presenter-event sinks"
+    },
+    "tddy-terminal-rpc": {
+      "path": "packages/tddy-terminal-rpc",
+      "class": "deep_module",
+      "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay \u2014 shared by tddy-daemon, tddy-coder, and tddy-tools"
+    },
+    "tddy-test-hosts": {
+      "path": "packages/tddy-test-hosts",
+      "class": "testonly",
+      "note": "Test fixtures for tool resolution (ToolHost)"
+    },
+    "tddy-testing-commons": {
+      "path": "packages/tddy-testing-commons",
+      "class": "testonly",
+      "note": "Shared test builders, fakes, and architecture guards"
+    },
+    "tddy-tool-engine": {
+      "path": "packages/tddy-tool-engine",
+      "class": "deep_module",
+      "note": "Exec tool dispatch engine (Read/Write/StrReplace/Delete/Grep/Glob/Shell/Await/ReadLints/SemanticSearch) \u2014 path-contained against a worktree root, backed by tddy-task"
+    },
+    "tddy-toolcall": {
+      "path": "packages/tddy-toolcall",
+      "class": "deep_module",
+      "note": "The tool-call relay between an agent's tddy-tools process and its session host"
+    },
+    "tddy-tools": {
+      "path": "packages/tddy-tools",
+      "class": "deep_module",
+      "note": "Generic tool calling handler for tddy-coder: CLI relay (submit, ask) + MCP server"
+    },
+    "tddy-tools-cli": {
+      "path": "packages/tddy-tools-cli",
+      "class": "wiring",
+      "note": "tddy-tools binary wiring tools, BSP, analysis, restructuring, and LiveKit"
+    },
+    "tddy-tui": {
+      "path": "packages/tddy-tui",
+      "class": "deep_module",
+      "note": "Ratatui View layer for tddy-coder (MVP architecture)"
+    },
+    "tddy-tui-testkit": {
+      "path": "packages/tddy-tui-testkit",
+      "class": "testonly",
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests"
+    },
+    "tddy-usage": {
+      "path": "packages/tddy-usage",
+      "class": "library",
+      "note": "Agent-agnostic token usage binding model and evaluator"
+    },
+    "tddy-users-file": {
+      "path": "packages/tddy-users-file",
+      "class": "library",
+      "note": "users.yaml model and validation shared by supervisor and daemon"
+    },
+    "tddy-vm": {
+      "path": "packages/tddy-vm",
+      "class": "deep_module",
+      "note": "General-purpose VM build and lifecycle management (QEMU)"
+    },
+    "tddy-vm-build": {
+      "path": "packages/tddy-vm-build",
+      "class": "wiring",
+      "note": "Standalone CLI binary building QEMU VM images"
+    },
+    "tddy-vm-testkit": {
+      "path": "packages/tddy-vm-testkit",
+      "class": "testonly",
+      "note": "Reusable QEMU VM fixtures for production tests"
+    },
+    "tddy-vnc": {
+      "path": "packages/tddy-vnc",
+      "class": "deep_module",
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-vnc is wiring)"
+    },
+    "tddy-work-queue": {
+      "path": "packages/tddy-work-queue",
+      "class": "deep_module",
+      "note": "The PR-stack data model and its git/GitHub operations"
+    },
+    "tddy-workflow": {
+      "path": "packages/tddy-workflow",
+      "class": "library",
+      "note": "Pure contract: workflow artifact layout and manifest paths"
+    },
+    "tddy-workflow-engine": {
+      "path": "packages/tddy-workflow-engine",
+      "class": "deep_module",
+      "note": "The workflow engine: runs a recipe's goal graph against a coding backend and resumes sessions"
+    },
+    "tddy-workflow-recipes": {
+      "path": "packages/tddy-workflow-recipes",
+      "class": "deep_module",
+      "note": "Pluggable workflow recipes (TDD, bug-fix, \u2026) for tddy-coder"
+    },
+    "tddy-workspace-bins": {
+      "path": "packages/tddy-workspace-bins",
+      "class": "testonly",
+      "note": "Locates workspace binaries executed by tests"
+    },
+    "tddy-worktree-service": {
+      "path": "packages/tddy-worktree-service",
+      "class": "deep_module",
+      "note": "The git worktrees a daemon serves \u2014 listing, cleaning, sizing, restoring and reading them \u2014 served as worktree.WorktreeService"
+    },
+    "tddy-zed-extensions": {
+      "path": "packages/tddy-zed-extensions",
+      "class": "deep_module",
+      "note": "Install, list and remove Zed editor extensions under <tddy data dir>/extensions, in Zed's installed layout"
+    }
+  },
+  "target_overrides": {
+    "//packages/tddy-index-daemon:bin-tddy-index-daemon": {
+      "class": "wiring",
+      "reason": "Executable binary entrypoint wiring tddy-index-daemon library"
+    },
+    "//packages/tddy-ios-emulator:bin-tddy-ios-emulator": {
+      "class": "wiring",
+      "reason": "Executable binary wiring IosSimulatorClient to tddy-screenshare bridge"
+    },
+    "//packages/tddy-lsp:bin-fake_lsp": {
+      "class": "testonly",
+      "reason": "Fake LSP test fixture binary used by LSP and restructuring tests"
+    },
+    "//packages/tddy-rdp:bin-tddy-rdp": {
+      "class": "wiring",
+      "reason": "Executable binary wiring RdpClient to tddy-screenshare bridge"
+    },
+    "//packages/tddy-sandbox-qemu:bin-tddy-sandbox-qemu": {
+      "class": "wiring",
+      "reason": "Executable binary entrypoint wiring tddy-sandbox-qemu library"
+    },
+    "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner": {
+      "class": "wiring",
+      "reason": "Executable in-jail binary entrypoint wiring tddy-sandbox-runner library"
+    },
+    "//packages/tddy-stdio:bin-stdio-echo-fixture": {
+      "class": "testonly",
+      "reason": "Echo child test fixture binary for stdio transport tests"
+    },
+    "//packages/tddy-supervisor:bin-tddy-supervisor": {
+      "class": "wiring",
+      "reason": "Executable mini-init binary entrypoint wiring tddy-supervisor library"
+    },
+    "//packages/tddy-tools:bin-execute-tool-stdio-fixture": {
+      "class": "testonly",
+      "reason": "Stdio tool-execution test fixture binary"
+    },
+    "//packages/tddy-vnc:bin-tddy-vnc": {
+      "class": "wiring",
+      "reason": "Executable binary wiring VncClientState to tddy-screenshare bridge"
+    }
+  }
+}
