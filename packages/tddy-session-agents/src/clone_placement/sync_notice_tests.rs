@@ -141,8 +141,6 @@ impl AConversation {
 
 #[tokio::test]
 async fn a_turn_after_a_caller_change_is_sent_a_notice_naming_the_changed_file() {
-// TODO(#bazel-rust-2 git-stub-merge): the caller sync under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let session = a_session_worktree();
     let mut conversation = a_conversation_on(&session).await;
@@ -311,8 +309,6 @@ impl AConversation {
 
 #[tokio::test]
 async fn a_merge_on_a_turn_with_no_prompt_sends_the_agent_no_prompt() {
-// TODO(#bazel-rust-2 git-stub-merge): the caller sync under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let session = a_session_worktree();
     let mut conversation = a_conversation_on(&session).await;
@@ -334,8 +330,6 @@ let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
 
 #[tokio::test]
 async fn a_notice_held_past_a_turn_with_no_prompt_rides_on_the_next_prompt_once() {
-// TODO(#bazel-rust-2 git-stub-merge): the caller sync under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let session = a_session_worktree();
     let mut conversation = a_conversation_on(&session).await;
@@ -369,8 +363,6 @@ let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
 
 #[tokio::test]
 async fn a_notice_survives_a_prompt_turn_that_fails() {
-// TODO(#bazel-rust-2 git-stub-merge): the caller sync under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let session = a_session_worktree();
     let mut conversation = a_conversation_running(

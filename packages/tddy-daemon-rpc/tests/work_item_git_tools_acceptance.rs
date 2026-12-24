@@ -863,8 +863,6 @@ impl World {
 
 #[tokio::test]
 async fn main_merges_closes_and_repoints_a_nodes_pr_from_a_read_only_session() {
-// TODO(#bazel-rust-2 git-stub-merge): the repoint/propagate under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a: n1 and n2 each with an open PR, and n3 stacked on n1 with an open PR;
     // the default branch has moved on since n3 forked
     let world = a_world().await;
@@ -952,8 +950,6 @@ let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
 
 #[tokio::test]
 async fn set_parents_rebases_the_node_in_its_own_worktree_and_pushes_to_the_projects_remote() {
-    // TODO(#bazel-rust-2 git-stub-merge): git rebase --onto moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n2 is stacked on n1, each in its own session's worktree, n2
     // with an open PR; the default branch has moved on since they forked
     let world = a_world().await;
@@ -1005,8 +1001,6 @@ async fn set_parents_rebases_the_node_in_its_own_worktree_and_pushes_to_the_proj
 
 #[tokio::test]
 async fn a_node_with_a_dirty_worktree_or_a_running_session_is_refused_untouched() {
-// TODO(#bazel-rust-2 git-stub-merge): the repoint/propagate under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n2 and n3 are stacked on n1: n2's worktree has an uncommitted
     // file, n3's session is running; the default branch has moved on since they forked
     let world = a_world().await;
@@ -1068,8 +1062,6 @@ let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
 
 #[tokio::test]
 async fn resolve_conflicts_with_delegate_asks_the_nodes_session_to_resolve_the_named_paths() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n1 changes a file its base also changed, differently; n1's
     // session is running, its agent a recording stand-in
     let world = a_world().await;
@@ -1117,8 +1109,6 @@ async fn resolve_conflicts_with_delegate_asks_the_nodes_session_to_resolve_the_n
 
 #[tokio::test]
 async fn resolve_conflicts_with_delegate_resumes_a_stopped_node_session_with_the_message() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge-tree --write-tree moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n1 is a claude-cli session main started and then stopped, its
     // branch changing a file its base also changed, differently
     let world = a_world_resuming_claude().await;
@@ -1309,8 +1299,6 @@ async fn the_six_tools_naming_another_hosts_queue_are_decided_there_and_refused_
 
 #[tokio::test]
 async fn propagate_rebases_a_node_onto_its_line_parent_and_pushes_with_lease_retargeting_its_pr() {
-// TODO(#bazel-rust-2 git-stub-merge): the repoint/propagate under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a: n2 a root with an open PR, the default branch moved on since it forked
     let world = a_world().await;
     let a = &world.a;
@@ -1746,8 +1734,6 @@ async fn a_work_item_git_tool_waits_for_the_vault_and_then_proceeds() {
 
 #[tokio::test]
 async fn a_work_queue_tool_waits_for_the_vault_and_then_proceeds() {
-// TODO(#bazel-rust-2 git-stub-merge): the repoint/propagate under test runs `git merge-tree --write-tree`, a merge verb
-let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stack on host-a whose n2 has an open PR and is behind the moved default branch, the
     // project's GitHub account in its owner's vault, which is locked
     let vault = the_owners_locked_vault();

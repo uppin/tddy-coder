@@ -297,9 +297,6 @@ async fn cursor_cli_session_writes_hooks_json() {
 
 #[tokio::test]
 async fn cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available() {
-    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
-    // host git fails identically, so this marker only records the environmental gate.
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         return;

@@ -187,9 +187,6 @@ fn a_sandboxed_start_on_the_meta_account(session_type: &str, model: &str) -> Sta
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account() {
-    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
-    // host git fails identically, so this marker only records the environmental gate.
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
@@ -241,9 +238,6 @@ async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account()
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
-    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
-    // host git fails identically, so this marker only records the environmental gate.
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;
@@ -278,9 +272,6 @@ async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the_account() {
-    // TODO(#bazel-rust-2 git-stub-merge): needs cgroup v2 delegation (unavailable in containers);
-    // host git fails identically, so this marker only records the environmental gate.
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
         return;

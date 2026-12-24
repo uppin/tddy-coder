@@ -312,8 +312,6 @@ async fn ensuring_main_while_it_runs_returns_the_recorded_session() {
 
 #[tokio::test]
 async fn ensuring_a_stopped_main_fast_forwards_and_resumes_the_same_conversation() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given main has stopped, and the main branch moved on since
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -336,8 +334,6 @@ async fn ensuring_a_stopped_main_fast_forwards_and_resumes_the_same_conversation
 
 #[tokio::test]
 async fn ensuring_a_main_whose_recorded_pid_names_an_unrelated_process_resumes_it() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given main stopped, while the pid its `.session.yaml` records now names an unrelated running
     // process
     let world = a_daemon_with_a_project();
@@ -771,8 +767,6 @@ async fn an_ensured_main_is_told_to_notify_its_operator_with_the_tool_not_the_cl
 
 #[tokio::test]
 async fn a_resumed_main_is_wired_to_its_tools_again_under_a_credential_of_its_own() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a main that ran and was stopped
     let world = a_daemon_with_a_project();
     let main = world.a_running_main().await;
@@ -988,8 +982,6 @@ async fn two_concurrent_set_ups_record_one_main_and_the_other_is_replaced() {
 
 #[tokio::test]
 async fn a_streamed_ensure_of_a_stopped_main_reports_the_worktree_and_resume_phases_then_resumed() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     use futures_util::StreamExt;
     use tddy_service::proto::session::ensure_project_home_session_event::Event;
     use tddy_service::proto::session::start_phase::{Boundary, Step};
