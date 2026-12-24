@@ -41,5 +41,3 @@ test //packages/tddy-session-worktree:test-fs_port
 test //packages/tddy-session-worktree:test-planned_pr_base_branch_selection
 test //packages/tddy-session-worktree:test-stack_parent_host_routing
 excluded packages/tddy-session-worktree/tests/unified_chain_base_resolution.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/worktree_prefers_existing_for_branch.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
-excluded packages/tddy-session-worktree/tests/worktree_resume_reuse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-worktree.md
