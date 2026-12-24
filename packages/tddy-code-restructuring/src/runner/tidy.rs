@@ -550,132 +550,9 @@ fn report_remaining_warnings(tidying: &Tidying<'_>, diagnostics: &[Diagnostic]) 
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
     use super::*;
-    use std::ffi::{OsStr, OsString};
-    use std::path::PathBuf;
-    use std::sync::{Arc, Mutex, Once};
-
-    // FIXME(#1338): replace with `tddy_workspace_bins::toolchain::toolchain_on_path()` once the
-    // `git-seam` stack rebases onto `master` (where #1338 added `test_toolchain = True`).
-    const CARGO_ENV: &str = "TDDY_TOOLCHAIN_CARGO";
-    const RUSTC_ENV: &str = "TDDY_TOOLCHAIN_RUSTC";
-    const RUSTFMT_ENV: &str = "TDDY_TOOLCHAIN_RUSTFMT";
-
-    fn absolute_tool(path: &Path, runfiles: &Path) -> PathBuf {
-        if path.is_absolute() {
-            path.to_path_buf()
-        } else {
-            runfiles.join(path)
-        }
-    }
-
-    fn file_named<'a>(files: &'a str, name: &str) -> Option<&'a Path> {
-        files
-            .split_whitespace()
-            .map(Path::new)
-            .find(|file| file.file_name() == Some(OsStr::new(name)))
-    }
-
-    fn with_dirs_first(tools: &[PathBuf], path: Option<&OsStr>) -> OsString {
-        let rest = path.map(std::env::split_paths).into_iter().flatten();
-        let dirs = tools.iter().map(|tool| {
-            tool.parent()
-                .expect("a tool is a file in a directory")
-                .to_path_buf()
-        });
-        std::env::join_paths(dirs.chain(rest)).expect("a toolchain directory has no `:` in it")
-    }
-
-    fn env_required(name: &str) -> String {
-        std::env::var(name).unwrap_or_else(|_| {
-            panic!("{name} is not set alongside {CARGO_ENV} in Bazel test_run_env")
-        })
-    }
-
-    fn resolved_tool(path: &Path, runfiles: &Path, what: &str) -> PathBuf {
-        let tool = absolute_tool(path, runfiles);
-        assert!(
-            tool.is_file(),
-            "the toolchain's {what} is not at {}",
-            tool.display()
-        );
-        tool
-    }
-
-    /// Put the Bazel-provided Rust toolchain (`cargo`, `rustc`, `rustfmt`) first on `PATH`, once,
-    /// and point `CARGO_HOME` under `TEST_TMPDIR`. A no-op under cargo where `TDDY_TOOLCHAIN_CARGO`
-    /// is unset.
-    pub(super) fn ensure_toolchain_on_path() {
-        static ONCE: Once = Once::new();
-        ONCE.call_once(|| {
-            let Some(cargo) = std::env::var_os(CARGO_ENV) else {
-                return;
-            };
-            let runfiles = PathBuf::from(env_required("TEST_SRCDIR"));
-            let cargo = resolved_tool(Path::new(&cargo), &runfiles, "cargo");
-            let rustc = resolved_tool(Path::new(&env_required(RUSTC_ENV)), &runfiles, "rustc");
-            let rustfmt_files = env_required(RUSTFMT_ENV);
-            let rustfmt = file_named(&rustfmt_files, "rustfmt")
-                .unwrap_or_else(|| panic!("{RUSTFMT_ENV} lists no rustfmt: {rustfmt_files}"));
-            let rustfmt = resolved_tool(rustfmt, &runfiles, "rustfmt");
-
-            let path = with_dirs_first(
-                &[cargo, rustc.clone(), rustfmt],
-                std::env::var_os("PATH").as_deref(),
-            );
-            std::env::set_var("PATH", path);
-            std::env::set_var("RUSTC", &rustc);
-            if std::env::var_os("CARGO_HOME").is_none() {
-                if let Some(tmp) = std::env::var_os("TEST_TMPDIR") {
-                    std::env::set_var("CARGO_HOME", Path::new(&tmp).join("cargo-home"));
-                }
-            }
-        });
-    }
-
-    #[test]
-    fn resolves_runfiles_toolchain_paths_and_prepends_their_directories_in_order() {
-        // Given runfiles-relative toolchain paths and an existing PATH
-        let runfiles = Path::new("/run/test.runfiles");
-        let cargo = absolute_tool(Path::new("rules_rust++rust+tools/bin/cargo"), runfiles);
-        let rustc = absolute_tool(
-            Path::new("rules_rust++rust+tools/rust_toolchain/bin/rustc"),
-            runfiles,
-        );
-        let rustfmt = file_named(
-            "fmt/bin/rustc fmt/bin/rustfmt fmt/lib/libLLVM.so",
-            "rustfmt",
-        )
-        .expect("rustfmt found");
-        let rustfmt = absolute_tool(rustfmt, runfiles);
-
-        // When prepending their directories to PATH
-        let path = with_dirs_first(&[cargo, rustc, rustfmt], Some(OsStr::new("/usr/bin:/bin")));
-
-        // Then cargo, rustc, and rustfmt directories appear first in that order
-        assert_eq!(
-            path,
-            OsString::from(
-                "/run/test.runfiles/rules_rust++rust+tools/bin:\
-                 /run/test.runfiles/rules_rust++rust+tools/rust_toolchain/bin:\
-                 /run/test.runfiles/fmt/bin:\
-                 /usr/bin:/bin"
-            )
-        );
-    }
-
-    #[test]
-    fn leaves_an_already_absolute_toolchain_path_unchanged() {
-        // Given an absolute path to a tool
-        let cargo = Path::new("/nix/store/x/bin/cargo");
-
-        // When resolving against a runfiles root
-        let resolved = absolute_tool(cargo, Path::new("/ignored"));
-
-        // Then the absolute path is returned unchanged
-        assert_eq!(resolved, Path::new("/nix/store/x/bin/cargo"));
-    }
+    use std::sync::{Arc, Mutex};
 
     /// A throw-away dependency-free crate named `demo`, so a check is fast.
     struct ACrate {
@@ -683,7 +560,7 @@ pub(super) mod tests {
     }
 
     fn a_crate_with(files: &[(&str, &str)]) -> ACrate {
-        ensure_toolchain_on_path();
+        tddy_workspace_bins::toolchain::toolchain_on_path();
         let directory = tempfile::tempdir().expect("a temporary directory");
         let manifest = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
         std::fs::create_dir_all(directory.path().join("src")).expect("src is created");

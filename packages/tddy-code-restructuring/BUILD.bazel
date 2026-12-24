@@ -1,7 +1,5 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# FIXME(#1338): collapse `test_data` + `test_run_env` below into `test_toolchain = True`
-# once the `git-seam` stack rebases onto `master` (where #1338 added `test_toolchain`).
 tddy_rust_crate(
     name = "tddy-code-restructuring",
     deps = [
@@ -13,18 +11,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-workspace-bins",
     ],
-    test_data = [
-        "@rules_rust//rust/toolchain:current_cargo_files",
-        "@rules_rust//rust/toolchain:current_rustc_files",
-        "@rules_rust//rust/toolchain:current_rustc_lib_files",
-        "@rules_rust//rust/toolchain:current_rust_stdlib_files",
-        "@rules_rust//rust/toolchain:current_rustfmt_files",
-    ],
-    test_run_env = {
-        "TDDY_TOOLCHAIN_CARGO": "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)",
-        "TDDY_TOOLCHAIN_RUSTC": "$(rlocationpath @rules_rust//rust/toolchain:current_rustc_files)",
-        "TDDY_TOOLCHAIN_RUSTFMT": "$(rlocationpaths @rules_rust//rust/toolchain:current_rustfmt_files)",
-    },
+    test_toolchain = True,
     test_bins = {"fake_lsp": ":bin-fake_lsp"},
     # Live rust-analyzer suites (each failed under Bazel with ServerNotFound("rust-analyzer"): see TODO).
     excluded_tests = [

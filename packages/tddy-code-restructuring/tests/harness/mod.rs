@@ -74,73 +74,12 @@ pub struct AFixtureWorkspace {
     _directory: tempfile::TempDir,
 }
 
-/// Put the Bazel-provided Rust toolchain (`cargo`, `rustc`, `rustfmt`) first on `PATH`, once,
-/// and point `CARGO_HOME` under `TEST_TMPDIR`. A no-op under cargo where `TDDY_TOOLCHAIN_CARGO`
-/// is unset.
-// FIXME(#1338): replace with `tddy_workspace_bins::toolchain::toolchain_on_path()` once the
-// `git-seam` stack rebases onto `master` (where #1338 added `test_toolchain = True`).
-pub fn ensure_toolchain_on_path() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        let Some(cargo) = std::env::var_os("TDDY_TOOLCHAIN_CARGO") else {
-            return;
-        };
-        let env_req = |name: &str| {
-            std::env::var(name).unwrap_or_else(|_| {
-                panic!("{name} is not set alongside TDDY_TOOLCHAIN_CARGO in Bazel test_run_env")
-            })
-        };
-        let runfiles = PathBuf::from(env_req("TEST_SRCDIR"));
-        let resolve = |raw: &Path, what: &str| {
-            let p = if raw.is_absolute() {
-                raw.to_path_buf()
-            } else {
-                runfiles.join(raw)
-            };
-            assert!(
-                p.is_file(),
-                "the toolchain's {what} is not at {}",
-                p.display()
-            );
-            p
-        };
-        let cargo = resolve(Path::new(&cargo), "cargo");
-        let rustc = resolve(Path::new(&env_req("TDDY_TOOLCHAIN_RUSTC")), "rustc");
-        let rustfmt_files = env_req("TDDY_TOOLCHAIN_RUSTFMT");
-        let rustfmt = rustfmt_files
-            .split_whitespace()
-            .map(Path::new)
-            .find(|f| f.file_name() == Some(std::ffi::OsStr::new("rustfmt")))
-            .unwrap_or_else(|| panic!("TDDY_TOOLCHAIN_RUSTFMT lists no rustfmt: {rustfmt_files}"));
-        let rustfmt = resolve(rustfmt, "rustfmt");
-
-        let rest = std::env::var_os("PATH");
-        let rest_iter = rest
-            .as_deref()
-            .map(std::env::split_paths)
-            .into_iter()
-            .flatten();
-        let dirs = [&cargo, &rustc, &rustfmt]
-            .into_iter()
-            .map(|t| t.parent().expect("tool has parent dir").to_path_buf());
-        let joined =
-            std::env::join_paths(dirs.chain(rest_iter)).expect("toolchain dirs join into PATH");
-        std::env::set_var("PATH", joined);
-        std::env::set_var("RUSTC", &rustc);
-        if std::env::var_os("CARGO_HOME").is_none() {
-            if let Some(tmp) = std::env::var_os("TEST_TMPDIR") {
-                std::env::set_var("CARGO_HOME", Path::new(&tmp).join("cargo-home"));
-            }
-        }
-    });
-}
-
 /// A canonicalised temporary workspace with nothing in it yet.
 ///
 /// rust-analyzer answers with canonical paths, and on macOS a temporary directory is reached
 /// through a symlink — so a uri it returns would sit "outside" an uncanonicalised root.
 pub fn an_empty_fixture() -> AFixtureWorkspace {
-    ensure_toolchain_on_path();
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let directory = tempfile::tempdir().expect("a temporary directory");
     let root = directory
         .path()
