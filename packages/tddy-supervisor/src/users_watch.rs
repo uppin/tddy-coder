@@ -8,6 +8,13 @@
 //! [`UsersWatchSink::refused`] and logged, and the mapping in force stays as it was: a typo must
 //! never take every user's socket away.
 //!
+//! A **blank** file is not an edit while the supervisor runs: it is what a save that truncates and
+//! then writes (`cp`, a shell redirect, an editor writing in place) leaves for an instant, and
+//! applying it would drop every user's listener and restart the daemon before the real content
+//! arrives. The watch keeps the running mapping, reports nothing and logs a warning; the save's own
+//! write is the next event and carries the content. An operator who means *no users* writes `[]`.
+//! (At start-up a blank file is still an empty mapping: nothing is mid-write then.)
+//!
 //! Built on the `notify` crate (approved 2026-11-07). The watch is on the file's directory, so an
 //! editor's write-to-temporary-then-rename is seen as the change it is.
 
@@ -31,6 +38,10 @@ pub trait UsersWatchSink: Send + Sync + 'static {
 pub struct UsersWatch {
     path: PathBuf,
     current: Arc<Mutex<UsersFile>>,
+    #[cfg(test)]
+    sink: Arc<dyn UsersWatchSink>,
+    #[cfg(test)]
+    watched_path: PathBuf,
     _watcher: notify::RecommendedWatcher,
 }
 
@@ -50,6 +61,8 @@ impl UsersWatch {
             anyhow::anyhow!("cannot resolve users.yaml at {}: {error}", path.display())
         })?;
         let callback_path = watched_path.clone();
+        #[cfg(test)]
+        let (test_sink, test_path) = (Arc::clone(&sink), watched_path.clone());
         let callback_current = Arc::clone(&current);
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -91,6 +104,10 @@ impl UsersWatch {
         Ok(UsersWatch {
             path: path.to_path_buf(),
             current,
+            #[cfg(test)]
+            sink: test_sink,
+            #[cfg(test)]
+            watched_path: test_path,
             _watcher: watcher,
         })
     }
@@ -98,6 +115,12 @@ impl UsersWatch {
     /// The file being watched.
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Handle one file event now, on this thread — what the watcher's callback does when notified.
+    #[cfg(test)]
+    fn react_to_an_event(&self) {
+        on_users_event(&self.sink, &self.watched_path, &self.current);
     }
 
     /// The mapping in force: the last valid one read.
@@ -116,7 +139,14 @@ fn on_users_event(
 ) {
     let loaded = reload_settled(callback_path);
     match loaded {
-        Ok(next) => {
+        Ok(Reloaded::Blank) => {
+            log::warn!(
+                target: "tddy_supervisor::users_watch",
+                "users.yaml is blank: taken as a save in progress, keeping the running mapping \
+                 (write `[]` to map no users)"
+            );
+        }
+        Ok(Reloaded::Mapping(next)) => {
             let changed = {
                 let mut current = callback_current.lock().expect("users watch lock poisoned");
                 if *current == next {
@@ -140,14 +170,30 @@ fn on_users_event(
     }
 }
 
-fn reload_settled(callback_path: &Path) -> Result<UsersFile, ConfigError> {
-    let mut loaded = UsersFile::load(callback_path);
+/// What one read of `users.yaml` found.
+enum Reloaded {
+    /// Text that parsed and validated.
+    Mapping(UsersFile),
+    /// Nothing but whitespace: a save in progress, not a mapping.
+    Blank,
+}
+
+fn reload_once(path: &Path) -> Result<Reloaded, ConfigError> {
+    let yaml = UsersFile::read_trusted_on(&tddy_fs::DiskFs, path)?;
+    if yaml.trim().is_empty() {
+        return Ok(Reloaded::Blank);
+    }
+    UsersFile::from_yaml(&yaml).map(Reloaded::Mapping)
+}
+
+fn reload_settled(callback_path: &Path) -> Result<Reloaded, ConfigError> {
+    let mut loaded = reload_once(callback_path);
     for _ in 0..5 {
         if loaded.is_ok() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
-        loaded = UsersFile::load(callback_path);
+        loaded = reload_once(callback_path);
     }
     loaded
 }
@@ -220,10 +266,19 @@ mod tests {
         }
     }
 
+    /// Save `yaml` the way an editor does: into a sibling file, then renamed over `users.yaml`, so
+    /// no reader ever sees a half-written one. A save that truncates in place has its own test.
     fn the_file_now_says(path: &Path, yaml: &str) {
-        std::fs::write(path, yaml).expect("write users.yaml");
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))
+        let sibling = path.with_extension("yaml.saving");
+        std::fs::write(&sibling, yaml).expect("write the new users.yaml");
+        std::fs::set_permissions(&sibling, std::fs::Permissions::from_mode(0o644))
             .expect("narrow users.yaml");
+        std::fs::rename(&sibling, path).expect("replace users.yaml");
+    }
+
+    /// What a reader sees between a save's truncate and its write: the file, empty.
+    fn the_file_is_truncated_mid_save(path: &Path) {
+        std::fs::File::create(path).expect("truncate users.yaml");
     }
 
     const ALICE: &str = "- {github_user: a, os_user: alice}\n";
@@ -277,6 +332,57 @@ mod tests {
             file.seen.recv_timeout(Duration::from_secs(1)).is_err(),
             "the watch kept reporting after one invalid save: it is re-triggering itself"
         );
+    }
+
+    #[test]
+    fn a_blank_file_seen_mid_save_is_not_applied() {
+        // Given a watch on a mapping of alice, and the file as a truncating save leaves it
+        let file = AWatchedFile::mapping(ALICE);
+        the_file_is_truncated_mid_save(&file.path);
+
+        // When the watch reacts to the truncation
+        file.watch.react_to_an_event();
+
+        // Then nothing is reported and alice's mapping stays in force
+        assert!(
+            file.seen.try_recv().is_err(),
+            "a blank file was reported as an edit"
+        );
+        assert_eq!(file.watch.current(), UsersFile::from_yaml(ALICE).unwrap());
+    }
+
+    #[test]
+    fn a_save_that_truncates_in_place_is_reported_as_the_new_mapping_and_nothing_else() {
+        // Given a watch on a mapping of alice
+        let file = AWatchedFile::mapping(ALICE);
+
+        // When the file is saved in place: truncated, then written
+        std::fs::write(&file.path, ALICE_AND_CAROL).expect("write users.yaml in place");
+
+        // Then the first thing reported is the new mapping, never the blank file between the two
+        let expected = UsersFile::from_yaml(ALICE_AND_CAROL).unwrap();
+        let report = file.next_report();
+        assert!(
+            matches!(&report, Seen::Changed(next) if *next == expected),
+            "got {report:?}"
+        );
+    }
+
+    #[test]
+    fn an_explicitly_empty_mapping_is_applied() {
+        // Given a watch on a mapping of alice
+        let file = AWatchedFile::mapping(ALICE);
+
+        // When the file is saved as an empty list
+        let report = file.is_saved_as("[]\n").next_report();
+
+        // Then the empty mapping is reported and is the one in force
+        let expected = UsersFile::from_yaml("[]").unwrap();
+        assert!(
+            matches!(&report, Seen::Changed(next) if *next == expected),
+            "got {report:?}"
+        );
+        assert_eq!(file.watch.current(), expected);
     }
 
     #[test]

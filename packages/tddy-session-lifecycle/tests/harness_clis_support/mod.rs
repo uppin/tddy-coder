@@ -514,6 +514,11 @@ impl AHarnessDaemon {
     }
 
     /// What the stub of `session_id` reported, once it has reported all of it.
+    ///
+    /// Opened `FROM_OFFSET` 0: the whole retained output, then exactly what is written after it,
+    /// whenever the stream opens. A `TAIL` open replays the ring's tail and then resizes and drains
+    /// the broadcast by design, so bytes a stub prints around that moment are gone — which made a
+    /// report lose lines such as `cwd` on a loaded host.
     pub async fn stub_report(&self, session_id: &str) -> AStubReport {
         let mut stream = self
             .service
@@ -522,9 +527,9 @@ impl AHarnessDaemon {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
                 terminal_id: String::new(),
-                initial_cols: 200,
-                initial_rows: 24,
-                mode: StreamReplayMode::Tail as i32,
+                initial_cols: 0,
+                initial_rows: 0,
+                mode: StreamReplayMode::FromOffset as i32,
                 from_offset: 0,
                 control_token: String::new(),
             }))

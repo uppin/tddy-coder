@@ -46,6 +46,16 @@ impl UsersFile {
 
     /// [`UsersFile::load`] through the filesystem port.
     pub fn load_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<UsersFile, ConfigError> {
+        UsersFile::from_yaml(&Self::read_trusted_on(fs, path)?)
+    }
+
+    /// The text of `users.yaml` at `path`, once the file and every directory above it have passed
+    /// the trust checks [`UsersFile::load`] makes. Not yet parsed, so a caller can look at the raw
+    /// text first — the watch does, to tell an unfinished save from an edit.
+    pub(crate) fn read_trusted_on(
+        fs: &dyn tddy_fs::Fs,
+        path: &Path,
+    ) -> Result<String, ConfigError> {
         // Stat before reading, as the opened-then-`fstat`ed file this replaces did: the
         // ownership check precedes the read, and a missing file is reported as unreadable
         // rather than uninspectable.
@@ -68,10 +78,9 @@ impl UsersFile {
             crate::config::trust::require_trustworthy_config_directory(directory, &metadata)?;
             ancestor = directory.parent();
         }
-        let yaml = fs.read_to_string(path).map_err(|error| ConfigError {
+        fs.read_to_string(path).map_err(|error| ConfigError {
             message: format!("could not read {}: {error}", path.display()),
-        })?;
-        UsersFile::from_yaml(&yaml)
+        })
     }
 
     /// Parse and validate `users.yaml` text: a YAML list of [`MappedUser`] rows, no `root`, at most
