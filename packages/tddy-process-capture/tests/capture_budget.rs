@@ -8,7 +8,9 @@ mod support;
 use std::time::{Duration, Instant};
 
 use support::a_request;
-use tddy_process_capture::{capture_with, read_summary, CaptureTool, ToolKind, ToolStatus};
+use tddy_process_capture::{
+    capture_tools, capture_with, read_summary, CaptureTool, ToolKind, ToolStatus, PS_FILE,
+};
 
 /// A tool that never exits on its own: `tail -f /dev/null`.
 fn a_tool_that_never_exits(name: &str) -> CaptureTool {
@@ -96,4 +98,33 @@ async fn a_tool_that_fails_is_recorded_in_the_summary_with_its_error() {
         ),
         other => panic!("the failing tool is recorded as {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn the_tree_is_listed_even_when_a_slow_in_depth_tool_would_have_used_up_the_budget() {
+    // Given an in-depth tool that never exits, and a budget that is exactly its own timeout:
+    // were it to run first, nothing would be left for the tree
+    let out = tempfile::tempdir().unwrap();
+    let mut request = a_request(std::process::id(), out.path());
+    request.tool_timeout = Duration::from_secs(2);
+    request.budget = Duration::from_secs(2);
+    let tree_pids = vec![std::process::id()];
+    let tools = capture_tools(vec![a_tool_that_never_exits("deep")], &tree_pids);
+
+    // When the capture runs
+    let report = capture_with(request, tree_pids, tools)
+        .await
+        .expect("the capture is written");
+
+    // Then the tree was listed first, and it is the in-depth tool that the budget cut
+    assert_eq!(report.tools[0].name, "ps", "{:?}", report.tools);
+    assert_eq!(report.tools[0].status, ToolStatus::Ok, "{:?}", report.tools);
+    let ps = std::fs::read_to_string(report.dir.join(PS_FILE)).expect("ps.txt");
+    assert!(
+        ps.lines().any(|line| line.split_whitespace().next()
+            == Some(std::process::id().to_string().as_str())),
+        "no ps line for this process:\n{ps}"
+    );
+    assert_eq!(report.tools[1].name, "deep");
+    assert_eq!(report.tools[1].status, ToolStatus::TimedOut, "{:?}", report.tools);
 }

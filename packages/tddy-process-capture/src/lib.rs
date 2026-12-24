@@ -216,9 +216,22 @@ pub async fn capture_process(request: CaptureRequest) -> io::Result<CaptureRepor
         }
         Err(_) => vec![request.root_pid],
     };
-    let mut tools = CaptureTool::for_root(request.root_pid);
-    tools.push(CaptureTool::for_tree(&tree_pids));
+    let tools = capture_tools(CaptureTool::for_root(request.root_pid), &tree_pids);
     capture_with(request, tree_pids, tools).await
+}
+
+/// The order a capture runs its tools in: the tree's one cheap `ps` first, then the `root_tools`.
+///
+/// The tools share one budget and a slow one spends it, so what comes first is what is always
+/// captured. `ps` is the one tool that lists *every* process of the tree and returns at once; the
+/// in-depth tools (`sample` alone takes its three seconds) are the ones a loaded host starves, and
+/// a capture that lost the tree to them would have kept the detail of one process and forgotten
+/// which others there were.
+#[must_use]
+pub fn capture_tools(root_tools: Vec<CaptureTool>, tree_pids: &[u32]) -> Vec<CaptureTool> {
+    let mut tools = vec![CaptureTool::for_tree(tree_pids)];
+    tools.extend(root_tools);
+    tools
 }
 
 /// Capture with the given `tools`, recording `tree_pids` as the tree: each tool in order, each under
