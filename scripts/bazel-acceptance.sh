@@ -8,6 +8,9 @@
 # A list holds one directive per line (blank lines and `#` comments are ignored):
 #   build    <label>                 the target must build
 #   test     <label>                 the target must build and its test must pass
+#   qemu-test <label>                a non-hermetic qemu target: it must build here, and it is NOT
+#                                    run in this hermetic check (its qemu comes from the nix dev
+#                                    shell); run it with `./dev bazel test --config=qemu <label>`
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs under `env -i` with a PATH that holds no nix directory, so a pass proves the build needs
@@ -23,7 +26,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -45,6 +48,7 @@ fi
 
 build_labels=()
 test_labels=()
+qemu_labels=()
 problems=0
 
 for list in "${lists[@]}"; do
@@ -65,6 +69,11 @@ for list in "${lists[@]}"; do
         [[ ${#words[@]} -eq 2 ]] || die "$where: expected 'test <label>'"
         test_labels+=("${words[1]}")
         ;;
+      qemu-test)
+        [[ ${#words[@]} -eq 2 ]] || die "$where: expected 'qemu-test <label>'"
+        qemu_labels+=("${words[1]}")
+        build_labels+=("${words[1]}")
+        ;;
       excluded)
         [[ ${#words[@]} -eq 3 ]] || die "$where: expected 'excluded <test file> <todo file>'"
         test_file="${words[1]}"
@@ -81,7 +90,7 @@ for list in "${lists[@]}"; do
         fi
         ;;
       *)
-        die "$where: unknown directive '${words[0]}' (expected build, test or excluded)"
+        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test or excluded)"
         ;;
     esac
   done <"$list"
@@ -125,6 +134,9 @@ unique_tests=()
 while IFS= read -r label; do unique_tests+=("$label"); done < <(mapfile_unique "${test_labels[@]+"${test_labels[@]}"}")
 
 echo "bazel-acceptance: ${#lists[@]} list(s), ${#all_labels[@]} label(s) to build, ${#unique_tests[@]} test(s) to run, with $bazel_bin"
+if [[ ${#qemu_labels[@]} -gt 0 ]]; then
+  echo "bazel-acceptance: ${#qemu_labels[@]} non-hermetic qemu test(s) are built here but NOT run: their qemu comes from the nix dev shell — run them with ./dev bazel test --config=qemu ${qemu_labels[*]}"
+fi
 
 run_bazel build --keep_going -- "${all_labels[@]}"
 if [[ ${#unique_tests[@]} -gt 0 ]]; then

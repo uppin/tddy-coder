@@ -14,10 +14,11 @@ fn qemu_img_available() -> bool {
 
 #[tokio::test]
 async fn build_vm_image_produces_qcow2() {
-    if !qemu_img_available() {
-        eprintln!("qemu-img not found — skipping build_vm_image test");
-        return;
-    }
+    // A missing qemu-img is a failure, never a skip: this test's subject is what the tool does.
+    assert!(
+        qemu_img_available(),
+        "qemu-img must be on PATH (the nix dev shell ships it); refusing to skip"
+    );
 
     // Given — a staged repo with a raw image and a BUILD.yaml
     let dir = tempdir().unwrap();

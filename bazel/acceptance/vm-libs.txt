@@ -1,8 +1,10 @@
 # build(bazel): build the VM and QEMU library crates with Bazel (#bazel-rust-2 14/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/vm-libs.txt
+# qemu-test targets are built here and run from the nix dev shell (qemu from pkgs.qemu):
+#   ./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit
 build //packages/tddy-build-qemu:tddy-build-qemu
 test  //packages/tddy-build-qemu:tddy-build-qemu-unit
-excluded packages/tddy-build-qemu/tests/example_qemu_image.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-build-qemu.md
+qemu-test //packages/tddy-build-qemu:nonhermetic-test-example_qemu_image
 build //packages/tddy-build-buildroot:tddy-build-buildroot
 test  //packages/tddy-build-buildroot:tddy-build-buildroot-unit
 test  //packages/tddy-build-buildroot:test-example_os_image
@@ -15,7 +17,7 @@ test  //packages/tddy-sandbox-qemu:test-sandbox_qemu_cli_acceptance
 build //packages/tddy-vm:tddy-vm
 test  //packages/tddy-vm:tddy-vm-unit
 test  //packages/tddy-vm:test-bake_provisioning_acceptance
-test  //packages/tddy-vm:test-build_image_acceptance
+qemu-test //packages/tddy-vm:nonhermetic-test-build_image_acceptance
 test  //packages/tddy-vm:test-cloud_init_acceptance
 test  //packages/tddy-vm:test-cloud_init_library_paths_unit
 test  //packages/tddy-vm:test-cloud_init_unit
@@ -36,23 +38,23 @@ test  //packages/tddy-vm:test-vm_keypair_unit
 test  //packages/tddy-vm:test-vm_registry_acceptance
 test  //packages/tddy-vm:test-vm_run_record_acceptance
 test  //packages/tddy-vm:test-vm_start_seed_unit
-excluded packages/tddy-vm/tests/chained_overlay_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/image_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/image_import_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/library_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/relative_library_root_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/tddy_host_vm_rpc.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+qemu-test //packages/tddy-vm:nonhermetic-test-chained_overlay_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-image_chain_acceptance
+qemu-test //packages/tddy-vm:nonhermetic-test-image_import_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-library_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-relative_library_root_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-tddy_host_vm_rpc
 excluded packages/tddy-vm/tests/vm_library_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/vm_login_seed_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/vm_manifest_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
-excluded packages/tddy-vm/tests/vm_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+qemu-test //packages/tddy-vm:nonhermetic-test-vm_login_seed_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-vm_manifest_unit
+qemu-test //packages/tddy-vm:nonhermetic-test-vm_service_acceptance
 build //packages/tddy-vm-build:tddy-vm-build
 build //packages/tddy-vm-build:bin-tddy-vm-build
 test  //packages/tddy-vm-build:tddy-vm-build-unit
 test  //packages/tddy-vm-build:test-build_image_cli_acceptance
 test  //packages/tddy-vm-build:test-cloud_init_cli_acceptance
 test  //packages/tddy-vm-build:test-fs_port
-excluded packages/tddy-vm-build/tests/cloud_init_layer_parent_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm-build.md
+qemu-test //packages/tddy-vm-build:nonhermetic-test-cloud_init_layer_parent_unit
 build //packages/tddy-vm-testkit:tddy-vm-testkit
 test  //packages/tddy-vm-testkit:tddy-vm-testkit-unit
 test  //packages/tddy-vm-testkit:test-bake_cache_unit

@@ -115,10 +115,28 @@ scripts/bazel-acceptance.sh bazel/acceptance/bootstrap.txt   # one PR's list
 scripts/bazel-acceptance.sh --all                            # every list: nothing regressed
 ```
 
-A list holds `build <label>`, `test <label>` and `excluded <test file> <todo file>` lines. The runner
-checks every `excluded` test is named by its TODO, then runs `bazel build` and `bazel test` under
-`env -i` with a `PATH` holding no nix directory, refusing a `bazel` that resolves under `/nix`. Exit 0
-only when every list passes.
+A list holds `build <label>`, `test <label>`, `qemu-test <label>` and
+`excluded <test file> <todo file>` lines. The runner checks every `excluded` test is named by its
+TODO, then runs `bazel build` and `bazel test` under `env -i` with a `PATH` holding no nix directory,
+refusing a `bazel` that resolves under `/nix`. Exit 0 only when every list passes.
+
+## Non-hermetic qemu tests
+
+A test that spawns `qemu-img` or `qemu-system-*` cannot be hermetic: Bazel must not fetch qemu, and
+the host's version is an input no action key sees. Those files are declared
+`nonhermetic_tests = […]` in the crate's `BUILD.bazel`, which makes a separate
+`nonhermetic-test-<stem>` target tagged `external` (the result is never cached), `no-sandbox` (the
+host's qemu, its firmware and `/dev/kvm` stay reachable) and `qemu`. They get no hermetic
+`test-<stem>` target. Run them from the nix dev shell — `flake.nix` ships `pkgs.qemu` — where
+`--config=qemu` (in `.bazelrc`) selects exactly the `qemu` tag and forwards the shell's `PATH`:
+
+```bash
+./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit
+```
+
+A missing qemu fails the test loudly (the tests `expect` on the spawn); nothing skips. In an
+acceptance list a `qemu-test <label>` line means the runner builds the target hermetically and
+reports that it did not run it here, naming the command above.
 
 ## Conventions of `tddy_rust_crate`
 
@@ -130,6 +148,7 @@ For a package `name` (its Cargo name, dashes kept):
 | `bin-<bin>` | a `[[bin]]` of a package that also has a library |
 | `<name>-unit` | `cargo test --lib` |
 | `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
+| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=qemu` from the dev shell |
 
 `crate_features` lists the features cargo resolves for the package across the workspace (a
 dev-dependency on itself with features turns those on). Tests run from the runfiles root with the
