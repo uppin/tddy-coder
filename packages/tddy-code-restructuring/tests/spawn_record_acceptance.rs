@@ -40,7 +40,7 @@ fn the_first_argument_of(process: &ProcessStart) -> Option<&str> {
 fn is_git(program: &str) -> bool {
     std::path::Path::new(program)
         .file_name()
-        .is_some_and(|name| name == "git" || name == "tddy-git-stub")
+        .is_some_and(|name| name == "git" || name == "tddy-git-stub" || name == "bin-tddy-git-stub")
 }
 
 fn programs_among(processes: &[KeptProcess]) -> Vec<&str> {
@@ -408,8 +408,12 @@ fn a_language_server_the_backend_starts_itself_is_recorded_with_the_names_of_its
     .expect("a settings file");
     let spawns = CollectedSpawns::default();
     let workspace = a_workspace_whose_test_binary_stands_alone();
-    let mut backend = RustBackend::new(env!("CARGO_BIN_EXE_fake_lsp"), cargo_home, rustup_home)
-        .with_spawn_recorder(spawns.recorder());
+    let mut backend = RustBackend::new(
+        tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+        cargo_home,
+        rustup_home,
+    )
+    .with_spawn_recorder(spawns.recorder());
 
     // When it is asked to resolve an operation, which starts the server
     let overlay = Overlay::new();

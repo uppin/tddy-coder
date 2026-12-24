@@ -146,9 +146,11 @@ async fn a_backend_reporting_to(
     sink: ProgressSink,
     cancel: CancellationToken,
 ) -> RustBackend {
-    let mut spec = LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-        .with_capabilities(client_capabilities())
-        .with_initialization_options(server_settings());
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(client_capabilities())
+    .with_initialization_options(server_settings());
     spec.args = vec![
         "--cold-hovers".to_string(),
         NEVER_FINISHES_INDEXING.to_string(),

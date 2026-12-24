@@ -92,9 +92,11 @@ async fn the_fake_server_for(root: &Path) -> Arc<LspClient> {
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-            .with_capabilities(client_capabilities())
-            .with_initialization_options(server_settings()),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        )))
+        .with_capabilities(client_capabilities())
+        .with_initialization_options(server_settings()),
     );
     let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
     let service = registry

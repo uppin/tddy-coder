@@ -560,6 +560,7 @@ mod tests {
     }
 
     fn a_crate_with(files: &[(&str, &str)]) -> ACrate {
+        tddy_workspace_bins::toolchain::toolchain_on_path();
         let directory = tempfile::tempdir().expect("a temporary directory");
         let manifest = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
         std::fs::create_dir_all(directory.path().join("src")).expect("src is created");

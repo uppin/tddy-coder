@@ -47,4 +47,3 @@ excluded packages/tddy-subagent-worktree/tests/range_pull_acceptance.rs docs/dev
 excluded packages/tddy-subagent-worktree/tests/reset_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
 excluded packages/tddy-subagent-worktree/tests/run_in_conversation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
 excluded packages/tddy-subagent-worktree/tests/subagent_lineage_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-git-clone/tests/clone_helper.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-git-clone.md

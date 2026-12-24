@@ -1,0 +1,20 @@
+# build(bazel): run tddy-code-restructuring's and tddy-git-clone's remaining tests under Bazel (#bazel-rust-2 15/19)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/restructuring-tests.txt
+test  //packages/tddy-code-restructuring:tddy-code-restructuring-unit
+test  //packages/tddy-code-restructuring:test-apply_compile_gate_acceptance
+test  //packages/tddy-code-restructuring:test-apply_preflight_acceptance
+test  //packages/tddy-code-restructuring:test-apply_tidy_acceptance
+test  //packages/tddy-code-restructuring:test-crate_move_test_modules
+test  //packages/tddy-code-restructuring:test-every_spawn_is_recorded
+test  //packages/tddy-code-restructuring:test-language_support_acceptance
+test  //packages/tddy-code-restructuring:test-library_returns_its_results
+test  //packages/tddy-code-restructuring:test-read_fields_through_plan_lines
+test  //packages/tddy-code-restructuring:test-repoint_call_plan_acceptance
+test  //packages/tddy-code-restructuring:test-repoint_facade_imports_acceptance
+test  //packages/tddy-code-restructuring:test-retarget_impl_plan_lines
+test  //packages/tddy-code-restructuring:test-spawn_record_acceptance
+test  //packages/tddy-code-restructuring:test-static_check_item_anchors
+test  //packages/tddy-code-restructuring:test-verify_by_support
+test  //packages/tddy-code-restructuring:test-wait_heartbeat_acceptance
+test  //packages/tddy-code-restructuring:test-workspace_root_acceptance
+test  //packages/tddy-git-clone:test-clone_helper

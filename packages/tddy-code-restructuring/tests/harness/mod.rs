@@ -79,6 +79,7 @@ pub struct AFixtureWorkspace {
 /// rust-analyzer answers with canonical paths, and on macOS a temporary directory is reached
 /// through a symlink — so a uri it returns would sit "outside" an uncanonicalised root.
 pub fn an_empty_fixture() -> AFixtureWorkspace {
+    tddy_workspace_bins::toolchain::toolchain_on_path();
     let directory = tempfile::tempdir().expect("a temporary directory");
     let root = directory
         .path()
@@ -1802,9 +1803,11 @@ async fn a_server_no_operation_asks(root: &Path) -> Arc<tddy_lsp::client::LspCli
     let mut allow = LspAllowList::new();
     allow.allow(
         LanguageId::RUST,
-        LaunchSpec::new(env!("CARGO_BIN_EXE_fake_lsp"))
-            .with_capabilities(client_capabilities())
-            .with_initialization_options(server_settings()),
+        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_fake_lsp"
+        )))
+        .with_capabilities(client_capabilities())
+        .with_initialization_options(server_settings()),
     );
     let registry = LspRegistry::new(allow, TaskRegistry::new(), A_WAIT_A_TEST_CAN_OUTLAST);
     let service = registry

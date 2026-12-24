@@ -8,7 +8,7 @@
 //! Feature docs: docs/ft/supervisor/1-WIP/PRD-2026-11-07-supervisor-agent-agnostic.md
 #![cfg(unix)]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
@@ -46,26 +46,20 @@ fn a_bare_repository(dir: &Path) -> String {
     format!("file://{}", dir.join("origin.git").display())
 }
 
-/// The `git` this host runs, resolved to an absolute path as the daemon would hand it over.
-fn the_git_on_path() -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").expect("a PATH"))
-        .map(|dir| dir.join("git"))
-        .find(|candidate| candidate.is_file())
-        .expect("git on PATH")
-}
-
 /// Run the helper to completion, within the deadline.
 fn the_helper_cloning(url: &str, destination: &Path) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_tddy-git-clone"))
-        .arg("--git")
-        .arg(the_git_on_path())
-        .arg("--")
-        .arg(url)
-        .arg(destination)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start the clone helper");
+    let mut child = Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-git-clone"
+    )))
+    .arg("--git")
+    .arg(tddy_workspace_bins::git_stub::program())
+    .arg("--")
+    .arg(url)
+    .arg(destination)
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .expect("start the clone helper");
     let deadline = Instant::now() + A_CLONE_THAT_HANGS;
     while child.try_wait().expect("poll the clone helper").is_none() {
         if Instant::now() > deadline {

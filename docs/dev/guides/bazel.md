@@ -206,6 +206,8 @@ honoured because the stub never opens either.
   `cargo build -p tddy-git-stub`; it never uses `git` on `PATH`.
 - **Bazel**: `tddy_rust_crate(git_stub = True)` (the default) adds `//packages/tddy-git-stub:bin-tddy-git-stub` to every test
   target's `data` and sets `TDDY_GIT_BIN` to its runfiles path. Only `tddy-git-stub` itself sets `git_stub = False`.
+  Code that inspects the spawned git program's basename (such as `tddy-code-restructuring`'s spawn-record allow-list)
+  recognises `bin-tddy-git-stub` alongside `tddy-git-stub` and `git`.
 - **In a test**: build commands with `tddy_workspace_bins::git_stub::command()` (re-exported as
   `tddy_testing_commons::git_stub`). The helper lives in the dependency-free `tddy-workspace-bins` because a crate that
   `tddy-testing-commons` itself depends on cannot take it as a dev-dependency on Bazel (a dependency cycle).
@@ -253,7 +255,7 @@ generator is a function in `build/generate.rs`, `build.rs` calls it, and a test 
 
 Tests of crates that are on Bazel but cannot run there yet are recorded per crate, one file each:
 `2026-12-22-bazel-tests-tddy-<crate>.md` — askpass, workspace-bins, sandbox,
-subagent-worktree, git-clone, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
+subagent-worktree, lsp, code-restructuring, git, session-worktree, stdio, agent-backend, supervisor, daemon-auth, spawn, tool-engine, worktree-service, model-registry, screen-sharing, sandbox-darwin, build-qemu, vm, vm-build, daemon-sandbox, session-files, integration-tests, session-activity, cli-sessions, agent-launch, index-daemon, sandbox-app.
 They run git, run a workspace binary or need a sandbox, none of which
 Bazel's sandbox provides. A test that only spawns a child process runs as it is: screen it (lesson 34) and stress it with
 `--nocache_test_results --runs_per_test=60`. A stub script a test writes and runs under a deadline is written with
@@ -283,11 +285,12 @@ A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the t
 names it. `test_run_env` is the tests' run-time environment, unlike `rustc_env`. A test that runs cargo over the real
 workspace, or reads sibling crates, takes their cargo files as `test_data` (next paragraph).
 
-A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy, which
-`tddy-index-daemon`'s plan-apply tests reach) sets `test_toolchain = True`: the toolchain's `cargo`, `rustc`, std and
-`rustfmt` join the test data, and the test calls `tddy_workspace_bins::toolchain::toolchain_on_path()` once before it
-starts the code, which makes their directories absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under
-`TEST_TMPDIR`. Never the host's cargo. Lesson 57.
+A test whose code runs `cargo` or `rustfmt` **by name** (the restructure engine's compile gate and tidy —
+`tddy-code-restructuring`'s unit and integration suites and `tddy-index-daemon`'s plan-apply tests) sets
+`test_toolchain = True`: the toolchain's `cargo`, `rustc`, std and `rustfmt` join the test data, and the test calls
+`tddy_workspace_bins::toolchain::toolchain_on_path()` once before it starts the code, which makes their directories
+absolute, puts them first on `PATH` and gives cargo a `CARGO_HOME` under `TEST_TMPDIR`. Never the host's cargo.
+Lesson 57 and Lesson 60.
 
 **Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
 `build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:
