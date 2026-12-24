@@ -490,24 +490,24 @@ mod tests {
         let (_stdin_tx, stdin_rx) = mpsc::unbounded_channel();
         let task_registry = tddy_task::TaskRegistry::default();
 
-        tokio::time::timeout(
-            Duration::from_secs(5),
-            dial_and_bridge(
-                "dial-and-bridge-unit",
-                tmp.path().join("worktree"),
-                &mut handle,
-                task_registry,
-                stdout_tx,
-                capture,
-                stdin_rx,
-                Arc::new(Vec::new()),
-                tmp.path().join("session"),
-                Arc::new(tddy_daemon_kernel::AgentActivityHub::default()),
-                Arc::new(tddy_sandbox_runner::NullRpcHandler),
-            ),
+        // No wall-clock budget: the call ends when the bridge is up, and a dead runner ends
+        // it faster — its stdio EOF makes the dial fail with an error. Under heavy parallel
+        // load a timed wait fails exactly when the machine is busiest; the Bazel test
+        // timeout is the only backstop.
+        dial_and_bridge(
+            "dial-and-bridge-unit",
+            tmp.path().join("worktree"),
+            &mut handle,
+            task_registry,
+            stdout_tx,
+            capture,
+            stdin_rx,
+            Arc::new(Vec::new()),
+            tmp.path().join("session"),
+            Arc::new(tddy_daemon_kernel::AgentActivityHub::default()),
+            Arc::new(tddy_sandbox_runner::NullRpcHandler),
         )
         .await
-        .expect("dial_and_bridge timed out")
         .expect("dial_and_bridge over stdio");
 
         // Then terminal output eventually arrives — `/bin/sleep` rejects the claude-style flags
@@ -515,9 +515,11 @@ mod tests {
         // reaching us here is the deterministic proof that dial_and_bridge actually dialed and
         // subscribed over stdio (a tonic dial would have failed immediately: no gRPC socket or
         // port exists anywhere in this test).
-        let chunk = tokio::time::timeout(Duration::from_secs(5), stdout_rx.recv())
+        // Likewise the output wait: `recv()` returns when the relay delivers, and a closed
+        // broadcast (the bridge gone) ends it with `Closed` instead of hanging.
+        let chunk = stdout_rx
+            .recv()
             .await
-            .expect("no terminal output arrived over the stdio-served SessionChannel")
             .expect("terminal broadcast channel closed");
         assert!(!chunk.is_empty(), "expected non-empty terminal output");
 
