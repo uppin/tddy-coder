@@ -106,24 +106,46 @@ pub(crate) async fn the_git_url_of_a_target_start(
 
 /// The `origin` of the repo at `repo_path` on the target `shell` reaches: `None` when it names
 /// none — a repo with no `origin` has no remote for git over SSH to reach there.
+///
+/// `git remote get-url` applies `url.<base>.insteadOf` rewriting, so a checkout whose fetch is
+/// kept local that way (an `insteadOf` of its ssh URL to the clone itself, as the stand-in
+/// targets of `target_git_key_session_acceptance` do) reads back as a local path — and the
+/// resumed key check would conclude nothing over SSH is reached and ask nothing, while the
+/// configured origin still names the ssh key git needs. When the effective URL is a local path
+/// but the configured `remote.origin.url` is ssh, the configured URL is the one that names the
+/// key. A deliberate redirect to another scheme is trusted: nothing over SSH is reached there.
 pub(crate) async fn the_origin_of_the_repo_on_the_target(
     shell: &dyn RemoteShell,
     repo_path: &str,
 ) -> Option<String> {
+    let quoted = tddy_core::ssh_exec::shell_single_quote(repo_path);
+    let effective = read_git_output(shell, &quoted, "remote get-url origin").await?;
+    if tddy_ssh_key::SshDestination::of_git_url(&effective).is_some() {
+        return Some(effective);
+    }
+    // Not ssh as git reads it — but an `insteadOf` to a local path must not blind the key
+    // check to the ssh origin it rewrites. A redirect to another scheme (https) is the
+    // operator's own routing: nothing over SSH is reached.
+    if effective.contains("://") {
+        return None;
+    }
+    let configured = read_git_output(shell, &quoted, "config --get remote.origin.url").await?;
+    tddy_ssh_key::SshDestination::of_git_url(&configured)
+        .is_some()
+        .then_some(configured)
+}
+
+/// One `git -C <quoted> <args>` on the target, trimmed: `None` when it fails or answers blank.
+async fn read_git_output(shell: &dyn RemoteShell, quoted: &str, args: &str) -> Option<String> {
     let output = shell
         .exec(ExecRequest::new(
-            crate::remote_agent_launch::target_login_run(&format!(
-                "git -C {} remote get-url origin",
-                tddy_core::ssh_exec::shell_single_quote(repo_path)
-            )),
+            crate::remote_agent_launch::target_login_run(&format!("git -C {quoted} {args}")),
         ))
         .await
         .ok()?;
-    if output.status != 0 {
-        return None;
-    }
-    let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    (!url.is_empty()).then_some(url)
+    (output.status == 0)
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+        .filter(|url| !url.is_empty())
 }
 
 /// The resumed target session's git key, asked before anything is re-wired (`#target-key` 1/3):
