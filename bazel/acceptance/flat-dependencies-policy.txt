@@ -3,8 +3,9 @@
 #   scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt
 #   scripts/flat-dependencies-check.sh
 
-# Guard self-tests
+# The guard over the live graph, and the line counter
 test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test
 
 # Real-crate proof of Cargo + Bazel :api subpackages (tddy-credentials/api -> tddy-credential-sync/api -> tddy-accounts)
 build //packages/tddy-credentials/api:api
