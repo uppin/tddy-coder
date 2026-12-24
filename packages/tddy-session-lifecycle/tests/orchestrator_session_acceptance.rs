@@ -423,8 +423,6 @@ async fn an_orchestrator_that_starts_watches_its_projects_trunk() {
 
 #[tokio::test]
 async fn an_orchestrator_that_resumes_watches_its_projects_trunk_again() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stopped orchestrator, its subscription swept
     let world = a_daemon_with_a_github_project_watching_trunks();
     let orchestrator = world.a_running_orchestrator().await;
@@ -463,8 +461,6 @@ async fn a_session_that_is_not_an_orchestrator_watches_no_trunk_when_it_starts_o
 
 #[tokio::test]
 async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_own() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge --ff-only moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given a stopped orchestrator whose records still name the project's shared home worktree —
     // the state a session placed before sessions had their own home worktrees is in
     let world = a_daemon_with_a_project();

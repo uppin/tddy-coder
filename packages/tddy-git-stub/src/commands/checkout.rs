@@ -170,6 +170,10 @@ fn switch_or_restore(cx: &Cx, repo: &Repo, p: &Parsed) -> R<()> {
     if is_branch && p.positional.len() == 1 {
         return perform(cx, repo, move_to(Target::Existing(first.clone()), false));
     }
+    if p.positional.len() == 1 && dwim_remote(repo, first)?.is_some() {
+        // Only a remote holds this name: `plan` creates the tracking branch.
+        return perform(cx, repo, move_to(Target::Existing(first.clone()), false));
+    }
     if let Some(oid) = resolve_commit(repo, first)? {
         if p.positional.len() == 1 {
             return perform(cx, repo, move_to(Target::Detach(oid), true));
@@ -230,6 +234,18 @@ pub(super) fn perform(cx: &Cx, repo: &Repo, mv: Move) -> R<()> {
     if let (Some(oid), Some(full)) = (plan.commit, &plan.create_ref) {
         refs::write_direct(repo, full, &oid)?;
     }
+    if let Some((branch, remote)) = &plan.track {
+        let mut file = crate::config::ConfigFile::load(&repo.common_dir.join("config"))?;
+        file.set(
+            &crate::config::Key::parse(&format!("branch.{branch}.remote")).unwrap(),
+            remote,
+        )?;
+        file.set(
+            &crate::config::Key::parse(&format!("branch.{branch}.merge")).unwrap(),
+            &format!("refs/heads/{branch}"),
+        )?;
+        file.save()?;
+    }
     match &plan.head {
         HeadUpdate::Branch(full) => refs::write_symbolic(repo, "HEAD", full)?,
         HeadUpdate::Detach(oid) => head::detach(repo, oid)?,
@@ -253,6 +269,32 @@ struct Plan {
     detaches: bool,
     /// The move is a branch creation on the commit already checked out: nothing to report.
     quiet_changes: bool,
+    /// A DWIM-created branch's upstream: `(branch, remote)` to record in the config.
+    track: Option<(String, String)>,
+}
+
+/// The one remote-tracking branch named `name`, as `(remote, commit)`: `checkout`'s
+/// DWIM. Several remotes holding it is git's ambiguity complaint, not a guess.
+fn dwim_remote(repo: &Repo, name: &str) -> R<Option<(String, crate::oid::Oid)>> {
+    let mut found: Vec<(String, crate::oid::Oid)> = Vec::new();
+    for info in refs::list(repo, "refs/remotes/")? {
+        let Some(rest) = info.name.strip_prefix("refs/remotes/") else {
+            continue;
+        };
+        let Some((remote, branch)) = rest.split_once('/') else {
+            continue;
+        };
+        if branch == name {
+            found.push((remote.to_string(), info.oid));
+        }
+    }
+    match found.as_slice() {
+        [] => Ok(None),
+        [(remote, oid)] => Ok(Some((remote.clone(), *oid))),
+        _ => Err(Fail::fatal(format!(
+            "'{name}' is on several remotes; name the remote-tracking branch to check out"
+        ))),
+    }
 }
 
 fn plan(repo: &Repo, mv: &Move, before: &Head) -> R<Plan> {
@@ -271,22 +313,36 @@ fn plan(repo: &Repo, mv: &Move, before: &Head) -> R<Plan> {
     Ok(match &mv.target {
         Target::Existing(name) => {
             let full = format!("refs/heads/{name}");
-            let oid = refs::resolve(repo, &full)?
-                .ok_or_else(|| Fail::fatal(format!("invalid reference: {name}")))?;
+            // DWIM: a name only a remote holds becomes a local tracking branch.
+            let mut track = None;
+            let oid = match refs::resolve(repo, &full)? {
+                Some(oid) => oid,
+                None => match dwim_remote(repo, name)? {
+                    Some((remote_name, oid)) => {
+                        track = Some((name.clone(), remote_name));
+                        oid
+                    }
+                    None => return Err(Fail::fatal(format!("invalid reference: {name}"))),
+                },
+            };
             let message = if before.branch() == Some(name.as_str()) {
                 format!("Already on '{name}'\n")
+            } else if track.is_some() {
+                format!("Switched to a new branch '{name}'\n")
             } else {
                 check_elsewhere(&full, name)?;
                 format!("Switched to branch '{name}'\n")
             };
+            let create_ref = track.as_ref().map(|_| full.clone());
             Plan {
                 commit: Some(oid),
                 head: HeadUpdate::Branch(full),
-                create_ref: None,
+                create_ref,
                 clear: false,
                 message,
                 detaches: false,
                 quiet_changes: false,
+                track,
             }
         }
         Target::Create { name, start, reset } => {
@@ -300,6 +356,7 @@ fn plan(repo: &Repo, mv: &Move, before: &Head) -> R<Plan> {
             message: String::new(),
             detaches: true,
             quiet_changes: false,
+            track: None,
         },
         Target::Orphan { name, clear } => {
             let full = format!("refs/heads/{name}");
@@ -319,6 +376,7 @@ fn plan(repo: &Repo, mv: &Move, before: &Head) -> R<Plan> {
                 message: format!("Switched to a new branch '{name}'\n"),
                 detaches: false,
                 quiet_changes: true,
+                track: None,
             }
         }
     })
@@ -365,6 +423,7 @@ fn create_plan(
         clear: false,
         message,
         detaches: false,
+        track: None,
     })
 }
 

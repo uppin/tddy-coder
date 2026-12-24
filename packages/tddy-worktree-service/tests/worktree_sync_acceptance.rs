@@ -211,8 +211,6 @@ fn dirty_files_include_modified_staged_and_untracked_paths() {
 
 #[test]
 fn pull_fast_forwards_and_refuses_when_not_fast_forwardable() {
-    // TODO(#bazel-rust-2 git-stub-merge): the pull under test runs `git merge --ff-only`, a merge verb
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given
     let behind = a_repo_world();
     commit(&behind.elsewhere, "z.txt", "from elsewhere");

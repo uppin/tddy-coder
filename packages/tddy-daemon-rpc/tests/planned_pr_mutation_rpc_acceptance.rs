@@ -531,8 +531,6 @@ async fn pulling_in_a_session_with_no_recorded_checkout_is_refused() {
 
 #[tokio::test]
 async fn a_successful_pull_answers_with_the_branch_as_it_stands_after_the_pull() {
-    // TODO(#bazel-rust-2 git-stub-merge): git merge origin/master moves to the stub
-    let _host_git = tddy_workspace_bins::git_stub::host_git_until("git-stub-merge");
     // Given — the base has landed a commit the node's branch does not have, so the branch is behind
     // by exactly one
     let repo = a_pr_stack_orchestrator();

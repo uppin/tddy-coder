@@ -11,6 +11,7 @@ use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
 use crate::fail::{Fail, R};
 use crate::head;
+use crate::oid::Oid;
 use crate::paths::normalize;
 use crate::refs::{self, is_valid_branch_name};
 use crate::repo::Repo;
@@ -459,6 +460,9 @@ fn short_branch(spec: &str) -> String {
 
 fn push(cx: &Cx, args: &[String]) -> R<()> {
     let (mut quiet, mut upstream, mut force) = (false, false, false);
+    // `--force-with-lease`: `Some(None)` is the bare form (expect the remote-tracking
+    // value), `Some(Some(spec))` carries `<ref>:<expected>` (or just `<ref>`).
+    let mut lease: Option<Option<String>> = None;
     let mut positional: Vec<&str> = Vec::new();
     let mut a = Args::new(args);
     while let Some(tok) = a.next() {
@@ -466,8 +470,8 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
             Tok::Short('q') | Tok::Long("quiet", None) => quiet = true,
             Tok::Short('u') | Tok::Long("set-upstream", None) => upstream = true,
             Tok::Short('f') | Tok::Long("force", None) => force = true,
-            Tok::Long("force-with-lease", _) => {
-                return Err(unsupported("push", Tok::Long("force-with-lease", None)))
+            Tok::Long("force-with-lease", value) => {
+                lease = Some(value.map(str::to_string));
             }
             Tok::Long("dry-run", None) | Tok::Short('n') => {
                 return Err(unsupported("push", Tok::Long("dry-run", None)))
@@ -530,6 +534,7 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
             &branch,
             force,
             upstream,
+            &lease,
         )?;
         return Ok(());
     }
@@ -552,6 +557,7 @@ fn push(cx: &Cx, args: &[String]) -> R<()> {
                     &dst,
                     forced,
                     upstream,
+                    &lease,
                 )?;
             }
         }
@@ -606,6 +612,74 @@ fn delete_remote_ref(
     Ok(())
 }
 
+/// The lease check of `--force-with-lease`: the ref it names must still hold the
+/// expected id on the remote — the caller's own remote-tracking value for the bare
+/// form, the named id (or required absence, for an empty expectation) otherwise.
+/// A mismatch rejects the push the way git reports it, exit 1, nothing written.
+fn check_lease(
+    local: &Repo,
+    remote_repo: &Repo,
+    tracking_remote: Option<&str>,
+    dst_full: &str,
+    lease: &Option<String>,
+) -> R<()> {
+    let reject = || {
+        Fail::Raw(
+            1,
+            " ! [rejected]        (stale info)\nerror: failed to push some refs\n".to_string(),
+        )
+    };
+    let (lease_ref, expected) = match lease {
+        None => {
+            // The bare form expects whatever the remote-tracking ref last saw.
+            let Some(remote) = tracking_remote else {
+                return Err(reject());
+            };
+            let branch = dst_full.strip_prefix("refs/heads/").unwrap_or(dst_full);
+            let seen = refs::resolve(local, &format!("refs/remotes/{remote}/{branch}"))?;
+            (dst_full.to_string(), seen)
+        }
+        Some(spec) => match spec.split_once(':') {
+            Some((name, value)) => {
+                let full = if name.starts_with("refs/") {
+                    name.to_string()
+                } else {
+                    format!("refs/heads/{name}")
+                };
+                let expected = if value.is_empty() {
+                    None
+                } else {
+                    Some(
+                        Oid::from_hex(value)
+                            .ok_or_else(|| Fail::fatal(format!("invalid lease value '{value}'")))?,
+                    )
+                };
+                (full, expected)
+            }
+            None => {
+                let full = if spec.starts_with("refs/") {
+                    spec.clone()
+                } else {
+                    format!("refs/heads/{spec}")
+                };
+                let seen = match tracking_remote {
+                    Some(remote) => {
+                        let branch = full.strip_prefix("refs/heads/").unwrap_or(&full);
+                        refs::resolve(local, &format!("refs/remotes/{remote}/{branch}"))?
+                    }
+                    None => None,
+                };
+                (full, seen)
+            }
+        },
+    };
+    let actual = refs::resolve(remote_repo, &lease_ref)?;
+    if actual != expected {
+        return Err(reject());
+    }
+    Ok(())
+}
+
 fn push_one(
     local: &Repo,
     remote_repo: &Repo,
@@ -614,12 +688,17 @@ fn push_one(
     dst_branch: &str,
     force: bool,
     set_upstream: bool,
+    lease: &Option<Option<String>>,
 ) -> R<()> {
     let src_oid = revparse::resolve_commit(local, src)?
         .ok_or_else(|| Fail::fatal(format!("src refspec {src} does not match any")))?;
     let _ = copy_objects(local, remote_repo)?;
     let dst_full = format!("refs/heads/{dst_branch}");
     let existing = refs::resolve(remote_repo, &dst_full)?;
+    let force = force || lease.is_some();
+    if let Some(lease) = lease {
+        check_lease(local, remote_repo, tracking_remote, &dst_full, lease)?;
+    }
     if let Some(old) = existing {
         if old != src_oid && !force {
             let is_ff = crate::walk::is_ancestor(remote_repo, &old, &src_oid)?;
