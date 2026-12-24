@@ -45,6 +45,7 @@ def tddy_rust_crate(
         unit_tests = True,
         test_data = [],
         test_compile_data = [],
+        lib_compile_data = [],
         test_run_env = {},
         test_bins = {},
         test_toolchain = False,
@@ -121,6 +122,7 @@ def tddy_rust_crate(
             and the files it `include_str!`s, which Cargo finds beside `build.rs`.
         protoc: True when the build script compiles .proto files: `PROTOC` names the protoc of the
             registered proto toolchain (`//bazel:protoc`), so no protoc comes from nix or `PATH`.
+        lib_compile_data: files the library (and its binaries) read at compile time with `include_str!`/`include_bytes!` from outside the package (a file at the repository root, exported by the root BUILD.bazel); the `<name>-unit` target compiles the same sources and takes them too.
         test_compile_data: files an integration test reads at compile time with `include_str!`/`include_bytes!` from outside the package (a sibling's `-cargo-files` filegroup), given to the `test-<stem>` targets only.
         rustc_env: extra compile-time environment for every target.
         edition: the Rust edition.
@@ -142,7 +144,7 @@ def tddy_rust_crate(
 
     srcs = native.glob(["src/**/*.rs"], allow_empty = not lib and not bins)
     package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
-    compile_data = _without(package_files, srcs)
+    compile_data = _without(package_files, srcs) + lib_compile_data
 
     normal_deps = all_crate_deps(normal = True) + deps
     if build_script:
