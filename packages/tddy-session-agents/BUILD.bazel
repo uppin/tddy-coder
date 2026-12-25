@@ -27,7 +27,6 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
-        "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
 )

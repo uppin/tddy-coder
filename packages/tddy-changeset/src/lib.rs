@@ -28,6 +28,8 @@ pub mod session_work_queue;
 pub mod session_work_queue_files;
 pub mod source_path;
 pub mod tab_roster;
+#[cfg(feature = "testing")]
+pub mod testing;
 #[cfg(any(test, feature = "test-support"))]
 pub mod work_queue_fixtures;
 pub mod work_queue_store;

@@ -10,6 +10,8 @@ pub mod pipeline;
 pub mod process_runtime;
 pub mod result_kind;
 pub mod spec;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod tool;
 
 pub use catalog::ActionCatalog;

@@ -371,10 +371,10 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
     let (host, credentials) =
         signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
     let host = host.with_coding_agents(
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-            "claude",
-            &claude.binary(),
-        )]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", &claude.binary())],
+        ),
     );
     let daemon = TestDaemon::from_host(host);
     daemon.as_arc().install_sandbox_rpc_bridge();
@@ -585,10 +585,10 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     claude.serving_sessions_under(sessions.path());
     let (host, credentials) =
         signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-        "claude",
-        &claude.binary(),
-    )]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", &claude.binary())],
+    );
     let daemon = TestDaemon::from_host(host.with_coding_agents(agents));
     daemon.as_arc().install_sandbox_rpc_bridge();
     let first = an_orchestrator_started_by_a_person(&daemon, &credentials).await;

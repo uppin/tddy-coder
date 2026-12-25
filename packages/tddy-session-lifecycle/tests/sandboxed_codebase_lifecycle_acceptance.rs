@@ -190,10 +190,10 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new()),
             // `/bin/cat` stands for `claude`, as the fixture config used to name it.
-            tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-                "claude",
-                Path::new("/bin/cat"),
-            )]),
+            tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+                tddy_actions::testing::a_tool_host_with_envs,
+                &[("claude", Path::new("/bin/cat"))],
+            ),
         )
         .with_session_tokens(this_daemons_session_tokens().clone()),
     ))

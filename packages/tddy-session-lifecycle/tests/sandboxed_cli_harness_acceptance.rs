@@ -17,7 +17,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_test_hosts::a_tool_host;
+use tddy_actions::testing::a_tool_host;
 
 use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};

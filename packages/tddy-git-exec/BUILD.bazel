@@ -4,7 +4,11 @@ tddy_rust_crate(
     name = "tddy-git-exec",
     # `tokio` is on in cargo's resolution of the workspace (tddy-session-sync, tddy-subagent-worktree and
     # tddy-tool-engine ask for it), and Bazel has one feature set per target.
-    crate_features = ["tokio"],
+    crate_features = [
+        "testing",
+        "tokio",
+    ],
+    dev_deps = ["//packages/tddy-workspace-bins"],
     # The guard scans every crate's `src` for a direct git spawn.
     test_data = ["//:workspace-cargo-files"],
 )

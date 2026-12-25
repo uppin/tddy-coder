@@ -36,7 +36,6 @@ build //packages/tddy-subagent-worktree:tddy-subagent-worktree
 test //packages/tddy-subagent-worktree:tddy-subagent-worktree-unit
 test //packages/tddy-subagent-worktree:test-fs_port
 build //packages/tddy-acp-stub:tddy-acp-stub
-test //packages/tddy-acp-stub:test-fs_port
 build //packages/tddy-git-clone:tddy-git-clone
 test //packages/tddy-git-clone:test-fs_port
 excluded packages/tddy-sandbox/tests/context_manifest_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox.md

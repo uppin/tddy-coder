@@ -15,6 +15,8 @@ use std::sync::Arc;
 
 use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::a_session_metadata;
+use tddy_core::testing::write_session_yaml;
 use tddy_core::toolcall::{GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE};
 use tddy_credentials::{
     AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
@@ -29,8 +31,6 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_testing_commons::builders::a_session_metadata;
-use tddy_testing_commons::fs::write_session_yaml;
 
 const ADA_PROJECT: &str = "11111111-2222-4333-8444-555555555555";
 const GRACE_PROJECT: &str = "66666666-7777-4888-8999-000000000000";

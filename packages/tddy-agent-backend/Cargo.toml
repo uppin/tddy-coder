@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "The coding-agent backends (Claude, Codex, Cursor, ACP, mock, stub) and the stream parsers for their output"
 
+[features]
+# `testing`: the `InvokeRequest` / `InvokeResponse` builders, assertions and the `MockBackend` re-export, for other
+# crates' tests (`tddy_core::testing` re-exports them).
+testing = []
+
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs", features = ["tokio"] }

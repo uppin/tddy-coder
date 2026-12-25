@@ -29,3 +29,15 @@ tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-service = { path = "../tddy-service" }
 tddy-rpc = { path = "../tddy-rpc" }
+# `session_room_exec_tool_acceptance` moved here from `tddy-daemon-rpc` (a deep module may not depend on
+# its own test kit): it drives `tddy-daemon-rpc`'s handlers through a hub room.
+prost = "0.13"
+serde_json = "1"
+serial_test = "3"
+tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+tddy-core = { path = "../tddy-core" }
+tddy-daemon-rpc = { path = "../tddy-daemon-rpc" }
+tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
+tddy-spawn = { path = "../tddy-spawn" }
+tddy-testing-commons = { path = "../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }

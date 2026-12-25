@@ -10,3 +10,12 @@ bytes = "1"
 tddy-sandbox-darwin = { path = "../tddy-sandbox-darwin" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+# `sandbox_runner_behavior_acceptance` moved here from `tddy-sandbox-darwin` (a deep module may not depend
+# on its own test kit): it drives the runner through this kit's `SessionChannel` driver.
+tddy-sandbox = { path = "../tddy-sandbox" }
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }

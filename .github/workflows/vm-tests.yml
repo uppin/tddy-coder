@@ -69,7 +69,7 @@ jobs:
           # The launcher itself: boot, serial console, 9p, SSH, graceful shutdown.
           - name: VM boot control
             slug: boot-control
-            package: tddy-vm
+            package: tddy-vm-testkit
             test_binary: vm_boot_control_acceptance
             # No filter: the whole suite is the check.
             filter: ""
@@ -82,7 +82,7 @@ jobs:
           # bake each and prove less than this one does.
           - name: Cloudinit VM boot
             slug: cloudinit-vm-boot
-            package: tddy-vm
+            package: tddy-vm-testkit
             test_binary: cloud_init_acceptance
             filter: "--exact a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh"
             expected_passing: 1

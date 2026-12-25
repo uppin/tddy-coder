@@ -20,6 +20,7 @@ use std::time::Duration;
 use tddy_agent_launch::tab_target_shell::TabTargetShell;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::tab_roster::{read_tab_roster, write_tab_roster, TabEntry, TabRoster};
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::tab_jails::TabJailSpawn;
 use tddy_rpc::Request;
@@ -34,7 +35,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
 };
 use tddy_testing_commons::stub_scripts::{a_stub_agent_script, appended_invocation_count};
 use tddy_testing_commons::wait::eventually_awaiting;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 use crate::support::{a_config_mapping_to_this_user, PrivateTmux, OBSERVE, VALID_TOKEN};
 
@@ -186,11 +186,14 @@ fn a_stopped_session_with(tab_jails: Option<Arc<dyn TabJailSpawn>>) -> ResumeRos
     );
     let opencode = a_stub_harness(stub_dir.path(), "opencode", None);
     let (config_dir, config) = a_config_mapping_to_this_user();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[
-        ("claude", &claude.binary),
-        ("cursor", &cursor.binary),
-        ("opencode", &opencode.binary),
-    ]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[
+            ("claude", &claude.binary),
+            ("cursor", &cursor.binary),
+            ("opencode", &opencode.binary),
+        ],
+    );
     let worktree_dir = tempfile::tempdir().unwrap();
     let worktree = worktree_dir.path().canonicalize().unwrap();
     let sessions_dir = tempfile::tempdir().unwrap();

@@ -87,5 +87,5 @@ tempfile = "3"
 serde_json = "1"
 # `quit_flow_terminations.rs` records its sessions as started ones are (`#hard-stop` 5/5).
 tddy-testing-commons = { path = "../../tddy-testing-commons" }
-tddy-core = { path = "../../tddy-core" }
+tddy-core = { path = "../../tddy-core", features = ["testing"] }
 tokio = { version = "1", features = ["signal", "net", "io-util", "rt", "rt-multi-thread", "macros", "time"] }

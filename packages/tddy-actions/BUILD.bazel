@@ -2,6 +2,8 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-actions",
+    # `testing`: `a_tool_host`, the `ToolHost` other crates' tests declare.
+    crate_features = ["testing"],
     deps = [
         "//packages/tddy-fs",
         "//packages/tddy-task",

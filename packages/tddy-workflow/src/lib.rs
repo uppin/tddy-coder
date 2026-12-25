@@ -21,6 +21,9 @@ pub use artifact_paths::{
     SESSION_ATTACHMENTS_SUBDIR, WORK_QUEUE_FILES_SUBDIR,
 };
 
+/// Where a target session's hook log lives, relative to the session's worktree on the target.
+pub const REMOTE_HOOK_LOG: &str = ".tddy/hooks.log";
+
 pub use events::{WorkflowCompletePayload, WorkflowEvent};
 pub use hints::{GoalHints, PermissionHint};
 pub use ids::{GoalId, WorkflowState};

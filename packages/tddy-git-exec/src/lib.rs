@@ -11,6 +11,9 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+#[cfg(feature = "testing")]
+pub mod testing;
+
 /// The environment variable that overrides the git executable.
 pub const GIT_BIN_ENV: &str = "TDDY_GIT_BIN";
 

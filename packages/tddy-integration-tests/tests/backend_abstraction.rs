@@ -49,13 +49,13 @@ fn invoke_request_supports_all_tdd_goal_ids() {
 #[test]
 fn invoke_response_session_id_is_option() {
     // Given — response without session
-    let resp = tddy_testing_commons::builders::an_invoke_response().build();
+    let resp = tddy_core::testing::an_invoke_response().build();
 
     // Then
     assert_eq!(resp.session_id, None, "session_id must default to None");
 
     // Given — response with session
-    let resp_with_session = tddy_testing_commons::builders::an_invoke_response()
+    let resp_with_session = tddy_core::testing::an_invoke_response()
         .with_session_id("session-123")
         .build();
 

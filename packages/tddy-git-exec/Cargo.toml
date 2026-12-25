@@ -7,9 +7,13 @@ description = "The one place that decides which git executable runs: TDDY_GIT_BI
 # std only, so every crate that spawns git can depend on it; `tokio` adds the tokio::process builder.
 [features]
 tokio = ["dep:tokio"]
+# `testing`: `temp_dir_with_git_repo`, for other crates' tests.
+testing = []
 
 [dependencies]
 tokio = { version = "1", features = ["process"], optional = true }
 
 [dev-dependencies]
+# `git_bin_env_agrees_with_the_stub`: the stub crate cannot depend on this one, so the test sits here.
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tempfile = "3"

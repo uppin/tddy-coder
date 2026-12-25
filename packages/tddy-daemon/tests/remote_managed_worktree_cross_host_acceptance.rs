@@ -301,10 +301,10 @@ async fn a_daemon(
         ),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-            "claude",
-            Path::new(claude_binary),
-        )]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", Path::new(claude_binary))],
+        ),
     )
     .with_session_tokens(tokens);
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());

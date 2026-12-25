@@ -127,8 +127,6 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # `test_util::coding_agents_with_binaries` hosts the fixture binaries behind a `ToolHost` (`#agent-tools 19/19`);
 # the `claude_cli_from_spec_acceptance.rs` suite resolves against one too.
 tddy-actions = { path = "../tddy-actions" }
-# `test_util` (a public module) and the suites' `ToolHost` fixture; it carries no sandbox crates.
-tddy-test-hosts = { path = "../tddy-test-hosts" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [target.'cfg(unix)'.dependencies]
@@ -137,6 +135,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+# The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.
+tddy-actions = { path = "../tddy-actions", features = ["testing"] }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
@@ -150,6 +150,8 @@ tokio = { version = "1", features = ["test-util"] }
 # in-jail socket, rather than re-implementing its wire format.
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
+tddy-core = { path = "../tddy-core", features = ["testing"] }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `host_launch_one_call_start_acceptance`: a home session caches and installs a host's launch
 # script through the real roster before a child session starts on that host.

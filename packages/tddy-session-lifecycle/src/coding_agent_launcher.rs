@@ -622,13 +622,16 @@ mod tests {
             stub("opencode"),
             stub("tddy-tools"),
         );
-        crate::test_util::coding_agents_with_binaries(&[
-            ("claude-acp", claude.as_path()),
-            ("codex-acp", codex_acp.as_path()),
-            ("codex", codex.as_path()),
-            ("opencode", opencode.as_path()),
-            ("tddy-tools", tddy_tools.as_path()),
-        ])
+        crate::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[
+                ("claude-acp", claude.as_path()),
+                ("codex-acp", codex_acp.as_path()),
+                ("codex", codex.as_path()),
+                ("opencode", opencode.as_path()),
+                ("tddy-tools", tddy_tools.as_path()),
+            ],
+        )
     }
 
     async fn command(

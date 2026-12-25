@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::OnceLock;
-use tddy_test_hosts::a_tool_host;
+use tddy_actions::testing::a_tool_host;
 
 use super::*;
 use crate::coding_agent_launcher::headless::sweep_headless_files_left_by_this_daemon;

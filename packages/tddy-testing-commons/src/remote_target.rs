@@ -168,7 +168,7 @@ exit $?
     /// Where the hook log of `session_id` lives on the machine.
     pub fn hook_log_of(&self, session_id: &str) -> PathBuf {
         self.worktree_of(session_id)
-            .join(tddy_core::REMOTE_HOOK_LOG)
+            .join(tddy_workflow::REMOTE_HOOK_LOG)
     }
 }
 

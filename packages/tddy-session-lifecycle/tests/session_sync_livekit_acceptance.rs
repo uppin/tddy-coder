@@ -253,10 +253,10 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
-            tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-                "claude",
-                agent_binary.as_path(),
-            )]),
+            tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+                tddy_actions::testing::a_tool_host_with_envs,
+                &[("claude", agent_binary.as_path())],
+            ),
         )
         .with_session_rooms(rooms.clone())
         .with_session_delta_stores(Arc::new(RoomsHostedByThisDaemon::new(rooms)))

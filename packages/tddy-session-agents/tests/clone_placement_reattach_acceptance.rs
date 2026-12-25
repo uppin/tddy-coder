@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use tddy_core::testing::a_session_metadata;
 use tddy_core::{AgentKindRecord, SessionAgentRecord};
 use tddy_discovery::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
@@ -25,7 +26,6 @@ use tddy_session_agents::session_agent_clone::SessionAgentCloneStore;
 use tddy_session_agents::session_agent_roster::SessionAgentRosterStore;
 use tddy_session_agents::session_agent_status::SessionAgentActivityStore;
 use tddy_session_agents::{OpenAgentConversations, SessionAgentServiceImpl};
-use tddy_testing_commons::a_session_metadata;
 
 const SESSION: &str = "1780828020298-reattach";
 const SESSION_TOKEN: &str = "a-session-token";

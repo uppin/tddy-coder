@@ -129,7 +129,7 @@ impl ADaemon {
             SESSION_ID,
         );
         std::fs::create_dir_all(&session_dir).expect("a session directory");
-        let mut metadata = tddy_testing_commons::builders::a_session_metadata()
+        let mut metadata = tddy_core::testing::a_session_metadata()
             .with_session_id(SESSION_ID)
             .with_status("running")
             .build();

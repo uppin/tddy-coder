@@ -174,10 +174,10 @@ async fn a_claude_capable_project_home_world() -> World {
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new()),
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-            "claude",
-            std::path::Path::new("/bin/cat"),
-        )]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", std::path::Path::new("/bin/cat"))],
+        ),
     );
     let service = TestDaemon::from_host(host);
     service.as_arc().install_sandbox_rpc_bridge();

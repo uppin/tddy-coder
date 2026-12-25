@@ -3,12 +3,13 @@
 //! Every suite that resolves a coding agent or a declared tool needs a host whose answers it
 //! controls — so nothing of the developer's own `PATH`, `$HOME` or `TDDY_*_BINARY` variables reaches
 //! resolution — while the binaries it resolves are real files the test wrote. That host was written
-//! out once per suite (`AFixtureHost`, `APathHost`, `AHostOfStubs`, `AHostOfBinaries`, …); this crate
-//! is the one copy (`#tab-hardening` 2/4,
+//! out once per suite (`AFixtureHost`, `APathHost`, `AHostOfStubs`, `AHostOfBinaries`, …); this module
+//! is the one copy (`#tab-hardening` 2/4; moved here from the `tddy-test-hosts` crate by the flat-dependency
+//! split, behind the `testing` feature,
 //! `docs/dev/todo/2026-11-21-tool-host-fixtures-repeat-across-the-tab-jail-tests.md`).
 //!
 //! ```ignore
-//! let host = a_tool_host()
+//! let host = tddy_actions::testing::a_tool_host()
 //!     .with_env("TDDY_CLAUDE_BINARY", stub.display().to_string())
 //!     .with_path([bin_dir])
 //!     .build();
@@ -16,14 +17,22 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use tddy_actions::tool::ToolHost;
+use crate::tool::{ProcessToolHost, ToolHost};
 
 /// A [`ToolHost`] builder, empty until told otherwise: no environment variable is set and `PATH`
 /// is empty, so a test names every input resolution reads.
 #[must_use]
 pub fn a_tool_host() -> AToolHostBuilder {
     AToolHostBuilder::default()
+}
+
+/// The host a test hands a launcher: [`a_tool_host`] over `env` alone (no `PATH`), behind the
+/// `Arc<dyn ToolHost>` a launcher takes. The factory `tddy-session-lifecycle`'s `test_util` is given.
+#[must_use]
+pub fn a_tool_host_with_envs(env: Vec<(String, String)>) -> Arc<dyn ToolHost> {
+    Arc::new(a_tool_host().with_envs(env).build())
 }
 
 /// Builds an [`AToolHost`]; see [`a_tool_host`].
@@ -97,15 +106,13 @@ impl ToolHost for AToolHost {
         self.path.clone()
     }
 
+    // The real filesystem, through the same port the daemon's own host answers with.
     fn is_executable_file(&self, path: &Path) -> bool {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path)
-            .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
+        ProcessToolHost.is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        std::fs::canonicalize(path)
+        ProcessToolHost.canonicalize(path)
     }
 }
 

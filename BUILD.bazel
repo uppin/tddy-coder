@@ -119,7 +119,6 @@ _ON_BAZEL = [
     "tddy-tauri-rpc",
     "tddy-telegram",
     "tddy-terminal-rpc",
-    "tddy-test-hosts",
     "tddy-testing-commons",
     "tddy-tool-engine",
     "tddy-toolcall",

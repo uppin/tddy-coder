@@ -12,6 +12,7 @@ use pretty_assertions::assert_eq;
 use support::{a_host, Host, InProcessPeers, HOST_A, OTHER_PROJECT, THIS_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
+use tddy_core::testing::a_session_metadata;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::types::HostDocumentScope;
 use tddy_service::proto::work_queue::work_queue_file_source::Origin;
@@ -20,7 +21,6 @@ use tddy_service::proto::work_queue::{
     WorkQueueSessionFileRef,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_testing_commons::builders::a_session_metadata;
 
 const OWNER: &str = "queue-owner-session-files";
 const CHILD: &str = "child-of-the-owner";

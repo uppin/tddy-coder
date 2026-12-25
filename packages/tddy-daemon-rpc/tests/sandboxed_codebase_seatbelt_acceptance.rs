@@ -148,10 +148,10 @@ users:
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new()),
-            tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-                "claude",
-                Path::new("/bin/cat"),
-            )]),
+            tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+                tddy_actions::testing::a_tool_host_with_envs,
+                &[("claude", Path::new("/bin/cat"))],
+            ),
         )
         .with_session_tokens(this_daemons_session_tokens().clone()),
     )

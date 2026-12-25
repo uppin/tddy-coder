@@ -660,7 +660,7 @@ real guest. Needs a cloud-init-capable qcow2 **matching the host architecture**:
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm --test vm_boot_control_acceptance -- --ignored --test-threads=1
+  ./dev cargo test -p tddy-vm-testkit --test vm_boot_control_acceptance -- --ignored --test-threads=1
 ```
 
 `--test-threads=1` is not optional: the tests use fixed host ports (2231–2236), and
@@ -680,7 +680,7 @@ inside a 2-vCPU guest.
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm --test tddy_host_vm_acceptance -- --ignored --nocapture \
+  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --nocapture \
   bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd
 ```
 
@@ -698,7 +698,7 @@ The two follow-on tests reuse that output instead of re-baking, and run in about
 
 ```bash
 TDDY_TDDY_HOST_PREPARED_BASE=<tddy-data-dir>/images/02-prepared-base/debian-12-tddy.qcow2 \
-  ./dev cargo test -p tddy-vm --test tddy_host_vm_acceptance -- --ignored --test-threads=1
+  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --test-threads=1
 ```
 
 **When the bake is first run, check that** the LiveKit `api_secret` does not appear in

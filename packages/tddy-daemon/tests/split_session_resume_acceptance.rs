@@ -253,6 +253,7 @@ fn a_service(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new()),
         tddy_session_lifecycle::test_util::coding_agents_with_binaries_over(
+            tddy_actions::testing::a_tool_host_with_envs,
             agent_overrides,
             &[("claude", claude_binary)],
         ),
@@ -1079,7 +1080,10 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
         tddy_daemon_livekit::peer_routing::peer_routing_over(&config, discovery),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new()),
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[("claude", &claude_stub)]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", &claude_stub)],
+        ),
     )
     .with_session_tokens(SessionTokens::new(
         &the_signing_key_of(FACILITATING_INSTANCE_ID),

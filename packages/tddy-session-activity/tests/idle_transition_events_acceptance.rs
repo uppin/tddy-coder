@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::write_session_metadata;
+use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -22,7 +23,6 @@ use tddy_session_activity::session_notifications::{
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
-use tddy_testing_commons::builders::a_session_metadata;
 
 const OS_USER: &str = "ada";
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000701";

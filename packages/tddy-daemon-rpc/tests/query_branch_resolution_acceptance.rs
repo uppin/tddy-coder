@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use tddy_core::changeset::Changeset;
 use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
@@ -34,7 +35,6 @@ use tddy_service::proto::work_queue::{
 };
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const ORCHESTRATOR: &str = "orchestrator-1";
 const CHILD: &str = "child-1";

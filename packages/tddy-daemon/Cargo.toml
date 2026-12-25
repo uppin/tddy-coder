@@ -156,6 +156,10 @@ tokio-stream = "0.1"
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 assert_cmd = "2"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The `ToolHost` factory `test_util::coding_agents_with_binaries` is handed.
+tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
+tddy-core = { path = "../tddy-core", features = ["testing"] }
 tddy-github = { path = "../tddy-github" }
 tddy-livekit-testkit = { path = "../tddy-livekit-testkit" }
 tddy-room-testkit = { path = "../tddy-room-testkit" }

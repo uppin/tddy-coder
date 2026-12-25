@@ -617,7 +617,7 @@ async fn lists_a_created_assistant_among_the_daemons_selectable_agents() {
 }
 
 /// A daemon config whose `allowed_agents` are exactly `ids`.
-fn a_config_allowing(ids: &[&str]) -> tddy_daemon::config::DaemonConfig {
+fn a_config_allowing(ids: &[&str]) -> tddy_daemon_kernel::config::DaemonConfig {
     let agents = ids
         .iter()
         .map(|id| format!("  - id: \"{id}\"\n"))
@@ -631,7 +631,8 @@ fn a_config_allowing(ids: &[&str]) -> tddy_daemon::config::DaemonConfig {
         "- github_user: \"gh1\"\n  os_user: \"testuser\"\n",
     )
     .expect("write the users file");
-    let config = tddy_daemon::config::DaemonConfig::load(&path).expect("load the daemon config");
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("load the daemon config");
     // The tempdir has done its job once the YAML is parsed.
     drop(dir);
     config

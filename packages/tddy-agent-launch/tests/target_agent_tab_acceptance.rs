@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
-use tddy_test_hosts::a_tool_host;
+use tddy_actions::testing::a_tool_host;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
@@ -74,7 +74,7 @@ fn builtin_registry() -> tddy_actions::tool::ToolRegistry {
 }
 
 /// The built-in coding agents on `host`.
-fn the_builtin_agents_on(host: tddy_test_hosts::AToolHost) -> HostCodingAgents {
+fn the_builtin_agents_on(host: tddy_actions::testing::AToolHost) -> HostCodingAgents {
     HostCodingAgents::new(builtin_registry(), Arc::new(host))
 }
 

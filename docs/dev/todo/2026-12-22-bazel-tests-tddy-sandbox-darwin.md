@@ -9,11 +9,11 @@
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-sandbox-darwin/tests/sandbox_runner_behavior_acceptance.rs` | two of its three tests pass (also under `--config=seatbelt`, outside Bazel's sandbox: the nesting is not the cause); `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` fails after its 10 s wait, with no failure text in the log, also through `bazel run` of the test target (so not the test sandbox), with `tddy-demo-tui` as a `test_bins` entry, with an absolute path to it, and with `TERM` set. **Cause not found.** |
+| `packages/tddy-sandbox-testkit/tests/sandbox_runner_behavior_acceptance.rs` (moved from `tddy-sandbox-darwin` by the flat-dependency split PR 1) | two of its three tests pass (also under `--config=seatbelt`, outside Bazel's sandbox: the nesting is not the cause); `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` fails after its 10 s wait, with no failure text in the log, also through `bazel run` of the test target (so not the test sandbox), with `tddy-demo-tui` as a `test_bins` entry, with an absolute path to it, and with `TERM` set. **Cause not found.** |
 
 `bazel/acceptance/sandbox-runner.txt` lists the file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.
 
 ## What would close it
 
-- **`sandbox_runner_behavior_acceptance`** — find the cause first: run the one test with `bazel test --test_arg=--nocapture --test_env=RUST_LOG=debug`, read the egress log the failing assertion prints (`format_egress_logs`; the message did not reach the log, so start with why a failed assertion prints nothing), and compare with `cargo test -p tddy-sandbox-darwin --test sandbox_runner_behavior_acceptance`. Then drop the `excluded_tests` line and add `tddy-demo-tui` (`//packages/tddy-demo-tui`, already on Bazel) to `test_bins`
+- **`sandbox_runner_behavior_acceptance`** — find the cause first: run the one test with `bazel test --test_arg=--nocapture --test_env=RUST_LOG=debug`, read the egress log the failing assertion prints (`format_egress_logs`; the message did not reach the log, so start with why a failed assertion prints nothing), and compare with `cargo test -p tddy-sandbox-testkit --test sandbox_runner_behavior_acceptance`. Then drop the `excluded_tests` line (now in `tddy-sandbox-testkit`'s `BUILD.bazel`) and add `tddy-demo-tui` (`//packages/tddy-demo-tui`, already on Bazel) to `test_bins`

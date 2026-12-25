@@ -8,12 +8,12 @@ use std::path::Path;
 
 use tddy_core::agent_run_record::{record_agent_ended_on, record_agent_running_on};
 use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_core::testing::a_session_metadata;
 use tddy_core::write_session_metadata;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::{
     list_sessions_in_dir, DaemonSessionListing, SessionLiveness,
 };
-use tddy_testing_commons::a_session_metadata;
 use tddy_worktree_service::branch_owner::SessionListing;
 
 const SESSION: &str = "01a25130-9e1e-7c80-ba91-9973c42d9130";

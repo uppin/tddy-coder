@@ -98,7 +98,10 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         crate::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new()),
-        crate::test_util::coding_agents_with_binaries(&[("claude", &stub)]),
+        crate::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", &stub)],
+        ),
     );
 
     let orchestrator = Orchestrator {

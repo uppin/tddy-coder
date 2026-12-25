@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "Core library for tddy-coder: re-exports the crates its code was carved into"
 
+[features]
+# `testing`: the test builders of the crates this one re-exports (`tddy_changeset::testing`,
+# `tddy_agent_backend::testing`), under one path for other crates' tests.
+testing = ["tddy-changeset/testing", "tddy-agent-backend/testing"]
+
 [dependencies]
 # The vocabulary crate: the session artifact layout is re-exported at this crate's root.
 tddy-workflow = { path = "../tddy-workflow" }

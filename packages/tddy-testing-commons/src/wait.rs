@@ -19,8 +19,6 @@ use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tddy_task::TerminalCapture;
-
 /// How often every helper here re-probes. Deliberately not caller-tunable: a test that needs a
 /// different cadence is a test whose probe is too expensive to poll, and it should be rewritten
 /// around a real readiness signal instead.
@@ -95,11 +93,12 @@ pub const PTY_STUB_OUTPUT: Duration = Duration::from_secs(10);
 
 /// The terminal capture once it contains `needle`, or a panic naming what the PTY did show.
 ///
-/// Takes the capture itself (a PTY handle's `capture` field) so this crate need not name any
-/// crate's handle type. Returns the capture so a caller can go on to assert on the surrounding
-/// output (the argv line a stub echoed, say) without re-reading it.
-pub async fn a_capture_showing(
-    capture: &Mutex<TerminalCapture>,
+/// Takes the capture itself (a PTY handle's `capture` field), as anything that views as bytes, so
+/// this crate names no crate's capture type (`tddy_task::TerminalCapture` implements `AsRef<[u8]>`).
+/// Returns the capture so a caller can go on to assert on the surrounding output (the argv line a
+/// stub echoed, say) without re-reading it.
+pub async fn a_capture_showing<C: AsRef<[u8]>>(
+    capture: &Mutex<C>,
     needle: &str,
     within: Duration,
 ) -> String {
@@ -108,7 +107,7 @@ pub async fn a_capture_showing(
         within,
         || {
             let capture = capture.lock().expect("terminal capture lock");
-            let shown = String::from_utf8_lossy(capture.buffered_bytes()).to_string();
+            let shown = String::from_utf8_lossy(capture.as_ref()).to_string();
             if shown.contains(needle) {
                 Ok(shown)
             } else if shown.is_empty() {

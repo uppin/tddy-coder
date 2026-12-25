@@ -756,7 +756,7 @@ fn write_split_session_metadata(sessions_base: &std::path::Path, session_id: &st
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("session dir");
-    let mut metadata = tddy_testing_commons::builders::a_session_metadata()
+    let mut metadata = tddy_core::testing::a_session_metadata()
         .with_session_id(session_id)
         .with_status("exited")
         .build();

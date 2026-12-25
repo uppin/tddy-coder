@@ -10,6 +10,7 @@ use pretty_assertions::assert_eq;
 use prost::Message as _;
 use serde_json::json;
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::a_session_metadata;
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request, RpcResult};
 use tddy_service::proto::exec_tools::{
@@ -17,7 +18,6 @@ use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, PullOp,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_testing_commons::a_session_metadata;
 
 const SESSION_ID: &str = "host-bridge-session";
 const COORDINATE: (&str, &str) = ("exec_tools.ExecToolService", "ConversationWorktree");

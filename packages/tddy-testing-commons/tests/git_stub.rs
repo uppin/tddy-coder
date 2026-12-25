@@ -201,12 +201,6 @@ fn the_interop_set_is_small_and_names_each_test_once() {
 }
 
 #[test]
-fn the_variable_is_the_one_tddy_git_exec_reads() {
-    // Then
-    assert_eq!(tddy_workspace_bins::git_stub::GIT_BIN_ENV, GIT_BIN_ENV);
-}
-
-#[test]
 fn a_relative_variable_names_a_program_below_the_working_directory() {
     // Given
     let _env = Env::take().set(GIT_BIN_ENV, "bin/the-stub");

@@ -8,6 +8,10 @@ description = "Unified action spec and runtime — tools become tddy-tasks with 
 name = "tddy_actions"
 path = "src/lib.rs"
 
+[features]
+# `testing`: `a_tool_host`, the `ToolHost` a test declares, for other crates' tests.
+testing = []
+
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
@@ -24,6 +28,8 @@ tokio = { version = "1", features = ["rt", "sync", "time", "process", "macros", 
 tokio-util = { version = "0.7", features = ["rt"] }
 
 [dev-dependencies]
+# The crate itself with `testing`, so the `testing` module is tested by a plain `cargo test -p tddy-actions`.
+tddy-actions = { path = ".", features = ["testing"] }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }

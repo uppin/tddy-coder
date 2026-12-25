@@ -129,10 +129,10 @@ allowed_tools:
     std::fs::write(&config_path, yaml).unwrap();
     std::fs::write(std::path::Path::new(&(config_path)).parent().expect("a config directory").join("users.yaml"), format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n")).unwrap();
     let config = DaemonConfig::load(&config_path).expect("config must parse");
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-        "claude",
-        std::path::Path::new(stub_binary),
-    )]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", std::path::Path::new(stub_binary))],
+    );
     (dir, (config, agents))
 }
 
@@ -445,10 +445,10 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
     )
     .unwrap();
     let config = DaemonConfig::load(&cfg_path).unwrap();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-        "claude",
-        std::path::Path::new("/bin/cat"),
-    )]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", std::path::Path::new("/bin/cat"))],
+    );
 
     let sessions_base = sessions_tmp.path().join(current_os_user());
     let service = minimal_service((config, agents), sessions_base);
@@ -603,10 +603,10 @@ async fn claude_cli_start_session_requires_model() {
     )
     .unwrap();
     let config = DaemonConfig::load(&cfg_path).unwrap();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-        "claude",
-        std::path::Path::new("/bin/cat"),
-    )]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", std::path::Path::new("/bin/cat"))],
+    );
     let service = minimal_service((config, agents), sessions_tmp.path().to_path_buf());
 
     // When

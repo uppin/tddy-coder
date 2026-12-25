@@ -5,6 +5,8 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-vm",
     ],
+    # The real-boot acceptance suites moved here from `tddy-vm`; `vm_library_acceptance` stays excluded as it was there.
+    excluded_tests = ["tests/vm_library_acceptance.rs"],
     # `deploys_every_binary_the_install_script_requires` reads the repository's `./install`, two levels above the package.
     test_data = ["//:install"],
 )

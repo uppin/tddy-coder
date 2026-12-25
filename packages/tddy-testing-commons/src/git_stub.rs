@@ -3,8 +3,7 @@
 //! `tddy-testing-commons` depends on can use it too); this module is the name tests in crates that do
 //! take `tddy-testing-commons` import it by.
 
-pub use tddy_git_exec::GIT_BIN_ENV;
 pub use tddy_workspace_bins::git_stub::{
-    command, path_git_for_this_test, program, real_git_interop, HostGitGuard,
+    command, path_git_for_this_test, program, real_git_interop, HostGitGuard, GIT_BIN_ENV,
     REAL_GIT_INTEROP_TESTS, STUB_BIN,
 };

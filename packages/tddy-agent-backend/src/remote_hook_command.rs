@@ -16,8 +16,9 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-15-remote-shell-remote-hooks.md.
 
-/// Where a target session's hook log lives, relative to the session's worktree on the target.
-pub const REMOTE_HOOK_LOG: &str = ".tddy/hooks.log";
+// Where a target session's hook log lives: a protocol constant of the session's file layout, so it
+// is defined by `tddy-workflow` and re-exported here at its old path.
+pub use tddy_workflow::REMOTE_HOOK_LOG;
 
 /// The hook log of a session whose worktree on its target is `worktree`: the path every hook of
 /// the session appends to, the launch creates and the daemon follows.

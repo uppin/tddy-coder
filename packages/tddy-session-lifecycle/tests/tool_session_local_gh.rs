@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::a_session_metadata;
+use tddy_core::testing::write_session_yaml;
 use tddy_core::{write_session_github_source, SessionGithubSource};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::GithubCli;
@@ -27,8 +29,6 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_testing_commons::builders::a_session_metadata;
-use tddy_testing_commons::fs::write_session_yaml;
 use tddy_testing_commons::gh_cli::a_gh_cli;
 use tddy_testing_commons::process_env::ProcessEnv;
 
