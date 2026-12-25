@@ -511,6 +511,7 @@ MAY_STAY = {
     ("P537", "tddy-session-store", "tddy-actions"),
     ("P539", "tddy-session-store", "tddy-task"),
     ("P540", "tddy-session-sync", "tddy-fs"),
+    ("P541", "tddy-session-sync", "tddy-git-exec"),
     ("P542", "tddy-session-tool-client", "tddy-sandbox"),
     ("P544", "tddy-session-worktree", "tddy-fs"),
     ("P546", "tddy-session-worktree", "tddy-session-store"),
