@@ -1,8 +1,10 @@
-# Changeset: Adopt flat-dependency policy, `:api` subpackage support, and Bazel guard
+# 2026-12-25 — Adopt flat-dependency policy, `:api` subpackage support, and Bazel guard
 
-**Date**: 2026-12-24
-**Status**: 🚧 In Progress
-**Type**: Feature (build & architecture infrastructure)
+**Type:** Feature (build & architecture infrastructure)
+**Branch:** `feature/bazel-rust-3/flat-dependencies-policy` (standalone off `master`)
+**PR:** [#1357](https://github.com/uppin/tddy-coder/pull/1357)
+**Snapshot mode:** full
+**Status:** ✅ Landed as specified below, except the 12-edge re-measure, which lands as a follow-up commit after #1358 merges (guard 42/43 until then, failing only on #1358's edges).
 **Complexity**: 4 — policy guide faithful to tinker-studio, 137-crate classification & shrink-only allowlist with its lock, `tddy_rust_api` / `tddy_rust_crate(has_api, testonly)` macro support, Python guard over a `genquery` + line counter, and real-crate proof (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts`)
 **Snapshot mode:** full
 **PR**: [#1357](https://github.com/uppin/tddy-coder/pull/1357) · **Branch**: `feature/bazel-rust-3/flat-dependencies-policy` · **Title**: `build(bazel): adopt flat-dependency policy, :api subpackage support, and guard`

@@ -48,7 +48,7 @@ As `tddy-coder` grew to 137 Rust workspace crates and moved onto Bazel (`#bazel-
 
 ## Implementation plan
 
-See the changeset `docs/dev/1-WIP/2026-12-24-flat-dependencies-policy.md` (§ Green steps).
+See the changeset `docs/dev/changesets/2026-12-24-flat-dependencies-policy.md` (§ Green steps).
 
 ## Acceptance criteria
 
