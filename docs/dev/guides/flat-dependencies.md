@@ -107,7 +107,7 @@ What is in it is the same for both:
   for one, and no such crate for a library, a contract or a wiring node. An `:api` needs no row, and a wiring node may
   have one: the parts of a crate that is split use the API of the crate, and never the crate.
 - An `alias` is no API: the guard follows it to what it stands for.
-- Keep `api/` free of direct disk I/O too: `tddy_fs::testing::production_code_in` scans `api/` beside `src/`.
+- Keep `api/` free of direct disk I/O too: `tddy_fs_testing::production_code_in` scans `api/` beside `src/`.
 
 ### How Cargo and Bazel compile one `api/`
 
@@ -298,7 +298,7 @@ remain (`#1359` cut its 3 after `#1358` merged; `#1358`'s 12 land **before** `#1
 | `#1358` (Split PR 1: tests & test kits) | `tddy-sandbox-darwin` → `tddy-sandbox-testkit` | test-only | The same |
 | `#1358` (Split PR 1: tests & test kits) | `tddy-vm` → `tddy-vm-testkit` | test-only | The same |
 | `#1358` (Split PR 1: tests & test kits) | `tddy-connectrpc` → `tddy-service` | test-only | A library depends on libraries and contracts only, its tests too |
-| `#1359` (Split PR 2: libraries do no I/O) | `tddy-limits` → `tddy-fs` | test-only (`tddy_fs::testing`) | A library depends on libraries and contracts only, its tests too |
+| `#1359` (Split PR 2: libraries do no I/O) | `tddy-limits` → `tddy-fs` | test-only (`tddy_fs_testing`) | A library depends on libraries and contracts only, its tests too |
 | `#1359` (Split PR 2: libraries do no I/O) | `tddy-workflow` → `tddy-fs` | production (`artifact_paths` readers) | A contract holds no I/O or behaviour |
 | `#1359` (Split PR 2: libraries do no I/O) | `tddy-rpc` → `tddy-metrics` | production (`instrumented.rs`) | A library depends on libraries and contracts only |
 

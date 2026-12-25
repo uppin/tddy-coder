@@ -147,7 +147,7 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 - All 15 edges no row may hold have landed via the two pre-landing split PRs off `master` (Split PR 1: tests & test kits; Split PR 2: libraries do no I/O) before this PR rebases and goes green (`#1359` merged; `#1358`'s 12 land before `#1357`).
 - `bazel/rust.bzl` provides `tddy_rust_api`, `tddy_rust_crate(has_api = True, testonly = True)`, `api-cargo-files` and `_drop_upgraded_apis`.
 - `packages/tddy-credentials/api/` and `packages/tddy-credential-sync/api/` prove `:api` end-to-end; `tddy-accounts` and its tests depend only on `//packages/tddy-credential-sync/api`; `//tools/flat-dependencies:api_diamond_wiring_test` proves type unification across the diamond.
-- `tddy_fs::testing::production_code_in` scans `api/` beside `src/` (pinned by a unit test in `tddy-fs`).
+- `tddy_fs_testing::production_code_in` scans `api/` beside `src/` (pinned by `disk_io_in_the_interface_is_reported_too` in `tddy-fs-testing`).
 - `guard.py` passes every test of `//tools/flat-dependencies:guard_test` (43), `lines_test` passes (5), and `scripts/flat-dependencies-check.sh` exits 0.
 - `.agents/skills/migration-to-bazel/SKILL.md` records the lesson (next free number at `/green`).
 
