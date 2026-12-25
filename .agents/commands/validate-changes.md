@@ -76,7 +76,7 @@ name in the same file: another PR's changeset says nothing about this one.
    passed: `git log --oneline origin/<base>..HEAD` contains **only this PR's own commits**. Any
    parent commit in that range is leaked work from another PR.
 3. If the leak check fails, or `/pr-stack-rebase` cannot produce a leak-free range: **STOP.** Report
-   it as a CRITICAL issue. Do **not** run `git diff`, do **not** treat the extra files as this PR's
+   it as a CRITICAL issue (to your orchestrator when you have one). Do **not** run `git diff`, do **not** treat the extra files as this PR's
    scope, and do **not** delete them to shrink the diff.
 
 **Never "fix" a too-large stacked diff by deleting the extra files.** Extra files mean the base is
@@ -115,7 +115,8 @@ find docs/dev/1-WIP -name "*.md" -exec grep -l "🚧 In Progress" {} \;
 - **If a changeset exists:** Read it and use it as the source of truth for what this change intends
   to do. Extract its "Implementation Progress" / "Technical Changes" section, note the current item
   statuses (they may be outdated), and identify affected packages.
-- **If no changeset exists and the changes are code-focused:** Ask the user whether to create one
+- **If no changeset exists and the changes are code-focused:** Decide whether to create one — create
+  it unless the change is trivially small, and record the choice in the PR's `## Decisions` —
   (following `.cursor/rules/changeset-doc.mdc`, named `docs/dev/1-WIP/YYYY-MM-DD-{descriptive-name}.md`,
   status `🚧 In Progress`, with affected packages, summary, technical changes, acceptance criteria)
   or skip changeset tracking.
@@ -238,7 +239,8 @@ worktree agrees and state it in the report:
   skipped the switch-on, `./snapshot-mode on` (`/green` § Snapshot mode).
 - A `frontend-only` diff that touches Rust paths (`*.rs`, `Cargo.toml`, `Cargo.lock`) is a
   contradiction: the node stopped and reclassified `full` (header amended) before any Rust change
-  lands. If it did not, stop and ask.
+  lands. If it did not, stop and report it as a finding (to your orchestrator when you have one); the
+  reclassification is `/green` § Snapshot mode's recorded decision.
 - State the mode in the summary and the changeset's Validation Results:
   `Snapshot mode: frontend-only (on, snapshot <sha>)` or `Snapshot mode: full (off)`.
 
@@ -318,7 +320,8 @@ Present findings as:
 <description and recommendation>
 ```
 
-If issues are found, ask the user whether to proceed with fixes or just report.
+If issues are found, fix them (or route each to the command that owns the fix), and record any you
+deliberately leave in the PR's `## Decisions` with why.
 
 ## Reference
 

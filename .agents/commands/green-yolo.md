@@ -1,5 +1,5 @@
 ---
-description: Unattended green-to-mergeable - /green, then /validate-changes, then /pr-wrap with every cleanup, refactor and file split auto-accepted and every code issue the PR adds solved in place, then /fix-pr that waits out the checks and fixes them, so the PR ends ready and green. Merges only when asked (#automerge), and only once the PR's base is master. Still stops on anything that needs a human
+description: Unattended green-to-mergeable - /green, then /validate-changes, then /pr-wrap with every cleanup, refactor and file split auto-accepted and every code issue the PR adds solved in place, then /fix-pr that waits out the checks and fixes them, so the PR ends ready and green. Merges only when asked (#automerge), and only once the PR's base is master. Decides at every former approval gate and records it in the PR; stops only on hard failures and hard safety rules
 ---
 ## Green-YOLO — `/green` → `/validate-changes` → `/pr-wrap` → `/fix-pr`, unattended
 
@@ -29,12 +29,14 @@ in `.agents/commands/green.md`, `validate-changes.md`, `pr-wrap.md` or `fix-pr.m
 [scoped-verification rule](../../AGENTS.md#verification-scope-it-locally-run-it-in-full-on-ci): every
 local gate is scoped to the packages this PR touched, and whole-workspace health comes from CI.
 
-## Consent — what invoking `/green-yolo` pre-approves, and what it cannot
+## Consent — what invoking `/green-yolo` answers, and what still ends the run
 
 Invoking this command is the developer's standing answer to the questions below, **for this run, on
-this branch only**.
+this branch only**. The repo has no operator approval gates ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)): every other question the
+phases would ask is decided by this run (or its orchestrator, when it has one) and recorded in the
+PR's `## Decisions`.
 
-### Pre-approved — apply without asking
+### Answered by the invocation — apply without asking
 
 | Where | Question it would ask | `/green-yolo`'s answer |
 |---|---|---|
@@ -49,30 +51,44 @@ this branch only**.
 | no PR yet | open one | `gh pr create`, ready (not draft) — see Phase B |
 | Phase D, **only with merge intent** | merge this PR | wait for predecessors, re-prove the tip, post `#automerge`. **This PR only**, never a predecessor or successor |
 
-### Not pre-approvable — these still stop the run
+### Decided by the run — record each in `## Decisions`
 
-Each one is a boundary a command set on purpose. Report the stop with a 🔴 and end the run.
+These used to stop the run for the developer. Now the run takes its own recommendation, records the
+decision with its alternatives and why in the PR description, lists it in the report, and goes on:
+
+- **A deferral of planned scope.** Prefer finishing the work; defer only what genuinely cannot land
+  in this PR, with a `docs/dev/todo/` entry as today.
+- **A claimed code issue** (`**Claimed by:** #NNN`, another PR in flight) in the code this PR must
+  change — choose proceed-and-add-to-the-debt, wait for that PR, or narrow scope
+  ([AGENTS.md](../../AGENTS.md)'s claim protocol).
+- **A flaky or infra check.** Flaky is red: fix the race. A genuine infra failure gets one re-run of
+  the failed jobs (`/fix-pr` § check classes).
+- **A top-node *Extra node* verdict** (`/pr-wrap` step 8, top node only). Decide whether the stack
+  grows; when it does, add the node with `/add-to-pr-stack` after this PR is ready.
+- **A predecessor closed without merging** (Phase D). Decide: repoint onto the closed PR's base, or
+  stop at ready and say why.
+
+### Hard stops — these still end the run
+
+Each is a failure or a hard rule, not an approval. Report the stop with a 🔴 (to the orchestrator
+when there is one) and end the run.
 
 - **Nothing red.** `/green` found no failing tests, so there is nothing to green and nothing to
   ship. Stop there.
-- **A deferral of planned scope.** Consent for that means *"you asked, in this session, and they
-  agreed"*. A blanket invocation is not that. Ask, or finish the work.
-- **Stack gates**: the dependency gate (`/green` 0b), a leak in `origin/<base>..HEAD`, unplanned
-  deletions, or `/validate-changes` gaps against the plan. Gaps go back to `/green`: re-enter
-  **once**, and stop if they come back.
-- **A claimed code issue** (`**Claimed by:** #NNN`, another PR in flight) in the code this PR must
-  change — [AGENTS.md](../../AGENTS.md)'s claim protocol is the developer's decision.
+- **Stack gates**: the dependency gate (`/green` 0b — decide per that step, never implement a
+  parent's surface), a leak in `origin/<base>..HEAD`, unplanned deletions, or `/validate-changes`
+  gaps against the plan. Gaps go back to `/green`: re-enter **once**, and stop if they come back.
 - **A restructure the engine refuses.** A move or split `tddy-tools restructure` will not do is not
-  done by hand under this command.
+  done by hand under this command: record a TODO and continue with the rest; stop only when the PR
+  cannot be green without it.
 - **A code issue this PR added that will not close** after two fix attempts (Phase B, *Code
   issues*). It is never filed as debt to let the run finish.
 - **Tests, clippy or fmt still red** after `/green` and `/pr-wrap`, when no quality fix exists.
-  The answer is never a workaround.
-- **`/fix-pr`'s own stops**: a flaky or infra check needs a re-run (*ask*, never re-run unprompted);
-  the same check fails on a **third** consecutive push; or a fix for one failure keeps causing
-  another.
-- **A top-node *Extra node* verdict** (`/pr-wrap` step 8, top node only). It grows the stack, so it
-  is the user's call: list it under *Left for you* and continue.
+  The answer is never a workaround (AGENTS.md: no fallbacks).
+- **`/fix-pr`'s own stops**: the same check fails on a **third** consecutive push, or a fix for one
+  failure keeps causing another.
+- **The hard safety rules**: no `--no-verify`, no secrets, no `#forcemerge`, never
+  `gh stack unstack`, leased pushes only.
 - **A dirty start**: the tree has uncommitted tracked changes unrelated to this changeset, or the
   current branch is `master` / `main`.
 
@@ -85,7 +101,7 @@ PR=$(gh pr view --json number --jq .number 2>/dev/null || true)   # empty = no P
 ```
 
 - Empty `BRANCH` (detached HEAD) or a trunk branch → stop. This command does not cut branches.
-- Uncommitted tracked changes → stop and ask. A green run must not absorb unrelated work.
+- Uncommitted tracked changes → stop and report. A green run must not absorb unrelated work.
 - An existing PR that is **merged or closed** → stop. Use `/follow-up-branch`.
 - **`#muse`** in the invocation (or *"let Muse do it"*): Phases A, B and C are each done by Muse Code
   through the `muse-subagent` skill — run its *Make the host ready* now, then brief one driver per
@@ -137,7 +153,8 @@ the fallout is repaired, not avoided.
 3. **A failed cascade never reverts the split.** `/pr-stack-rebase` pushes layers one by one and
    stops on the first failure, so earlier successors are already published on top of the split, and
    reverting it here would leave them on a removed tip. Stop with a 🔴 instead: report the layers
-   that moved, the layer that failed and why, and leave the split in place for a human to resolve.
+   that moved, the layer that failed and why, and leave the split in place for the orchestrator (or a
+   follow-up run) to resolve.
 
 **Deferring the split is not an outcome.** An oversized file this PR caused, at the end of Phase B, is
 a failed run. A file that was already over 500 and that this PR did **not** grow stays pr-wrap's
@@ -296,8 +313,8 @@ gh pr view <predecessor> --json number,state,mergedAt --jq '"#\(.number) \(.stat
   the poll if the harness would time out, and keep the turn open on it, reporting progress briefly.
   Do not merge, fix, rebase or nudge the predecessor. That is its own PR's run. If the session has
   to end while waiting, report **`READY, NOT MERGED`**, naming each blocking PR and its state.
-- A predecessor **closed without merging** → 🔴 stop. The stack's shape changed, and that is a
-  human decision.
+- A predecessor **closed without merging** → decide (see *Decided by the run*): repoint, or stop at
+  ready and say why. Record it in `## Decisions`.
 
 **Never arm `#automerge` while the base is a parent branch** — it would merge this PR into its
 parent's PR (`plan-streak` Step 11).
@@ -345,11 +362,13 @@ base state **read-only** and report any repoint they need. Do not operate on the
 - Every cleanup, refactor and split applied in Phase B, with file:line or commit
 - Every code issue fixed in place, with before → after numbers; pre-existing issues listed separately
 - Every TODO row and the disposition chosen
+- Every former approval gate decided (deferral, claimed code issue, infra re-run, *Extra node*), as
+  recorded in the PR's `## Decisions`
 - **Every disagreement / out-of-scope reply posted by `/fix-pr`**, linked, with what it argued
 
-### Left for you
-- 🔴 the stop reason, if any, and exactly what decision unblocks it
-- ⚠️ accepted debt rows · flaky checks awaiting a re-run decision · a top-node *Extra node* verdict
+### Still open
+- 🔴 the hard stop, if any, and exactly what unblocks it
+- ⚠️ deferrals taken · infra re-runs · a top-node *Extra node* verdict and what was decided
 - Next (no merge intent): `/squash-pr` (base is master) or `/merge-pr-stack` (stack), or re-run with `#automerge`
 ```
 
@@ -360,9 +379,10 @@ they reached GitHub, so the report is where the developer reviews them.
 
 - **Run each phase's command in full.** `/green-yolo` answers their questions. It never removes
   their steps.
-- **The invocation pre-approves cleanups, refactors, splits, wrapping, opening and readying the PR,
-  posting `/fix-pr`'s replies, plus `#automerge` only when it expressed merge intent. Nothing
-  else.** It cannot approve a planned-scope deferral, a re-run, a stack-gate bypass or a workaround.
+- **The invocation answers cleanups, refactors, splits, wrapping, opening and readying the PR and
+  posting `/fix-pr`'s replies; `#automerge` only when it expressed merge intent.** Every other former
+  gate is decided and recorded in `## Decisions`. Nothing decides away a stack-gate bypass, a
+  workaround or a hard safety rule.
 - **No deferral of a split this PR caused or of a code issue it added, ever, including on stacks.**
   Stack-shared files are split and cascaded. Code issues are written to `packages/*/docs/code-issues/`
   in the record convention, never described only in the PR body.
@@ -371,10 +391,10 @@ they reached GitHub, so the report is where the developer reviews them.
 - **Sweep threads once more after CI is terminal.**
 - **Merge only with expressed merge intent**: after every predecessor has merged and the base is
   `master`, through a separate `#automerge` comment, for this PR only. Never `#forcemerge`, never
-  `gh pr merge`. Never re-run, cancel or force a check unprompted. Never `--no-verify`, never amend,
+  `gh pr merge`. Never cancel or force a check; re-run only a genuine infra failure, once, recorded. Never `--no-verify`, never amend,
   never `gh stack submit --open`.
 - **Re-enter `/green` at most once** (from `/validate-changes` gaps or a "solve now" TODO). A second
-  loop means the plan is wrong. That is a human conversation.
+  loop means the plan is wrong: stop and report it (to the orchestrator when there is one).
 
 ## Related
 

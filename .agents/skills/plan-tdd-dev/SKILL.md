@@ -281,9 +281,11 @@ Production Phase:
 5. **Choose path based on complexity** - Quick for simple, thorough for complex
 6. **Trust the process** - Each phase has a purpose
 
-## When to Seek User Guidance
+## When to Take a Recorded Decision
 
-Ask the user if:
+None of these waits for the operator ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)):
+ask your orchestrator when you have one, otherwise decide on the recommended option — either way,
+record the decision in the PR's `## Decisions` and continue. Take one if:
 - Requirements are unclear during planning
 - Tests reveal design issues during development
 - Validation finds critical issues

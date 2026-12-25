@@ -64,9 +64,11 @@ relevant one into the changeset's `## Prerequisites` — including the ones you 
 
 **State B is exactly where a claimed issue bites.** A code issue carrying `**Claimed by:** #NNN` has
 a PR in flight against that code, so the target state you are about to describe may be obsolete
-before the work starts. **Stop and ask the developer** whether to proceed on today's shape, wait for
-the named PR, or narrow the delta — and never pick one yourself. Verify the claim is live and read
-its `**Lands after:**` first, so "wait" is a decision with a horizon attached rather than a guess.
+before the work starts. **Decide** (or let your orchestrator decide) whether to proceed on today's
+shape, wait for the named PR, or narrow the delta — never silently — and record the choice and why in
+the changeset and the PR's `## Decisions` ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+Verify the claim is live and read its `**Lands after:**` first, so "wait" is a decision with a horizon
+attached rather than a guess.
 
 If a record's fix is large or marked `**Restructure:** required`, it becomes its own
 `Type: Refactor` changeset executed **before** green — not part of this delta.
@@ -271,11 +273,12 @@ workspace package or a web CI input means the changeset may say `**Snapshot mode
 and its implementer runs the worktree on the CI snapshot binaries (`/green` § Snapshot mode:
 `./snapshot-mode on`, no Rust compiled in the node). Anything else — an unknown path, an empty diff
 (the allowlist fails closed) — is `full`. A node that turns out to need Rust mid-implementation
-stops and asks; it never silently builds.
+takes an explicit decision to build (its own or its orchestrator's, recorded in `## Decisions`); it
+never silently builds.
 
 ### 9. Output
 
-Present the changeset to the user for review. Only seek consent if it is unclear which packages are affected, technical details of State A or State B are missing, or acceptance criteria are uncertain.
+Report the changeset; do not wait for approval. If it is unclear which packages are affected, technical details of State A or State B are missing, or acceptance criteria are uncertain, ask when someone is there to answer — otherwise take the recommended reading and record it in `## Decisions`.
 
 Provide the user with:
 - Changeset file path

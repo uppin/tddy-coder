@@ -1,5 +1,7 @@
 //! The orchestrator role prompt names the `activity` watch kind and its filters, so an
-//! orchestrator follows a child that cannot message by its report lines instead of polling.
+//! orchestrator follows a child that cannot message by its report lines instead of polling; it
+//! assumes the operator reads only the orchestrator, so every operator wait is named in its own
+//! replies; and its goal is each stack ready to merge to master fastest, blockers at P0.
 //!
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
@@ -32,10 +34,49 @@ fn the_prompt_names_every_activity_filter() {
 }
 
 #[test]
-fn the_prompt_forbids_relaying_a_childs_operator_question() {
+fn the_prompt_assumes_the_operator_is_only_in_the_orchestrator_session() {
     assert!(
-        PROMPT.contains("do not relay it") && PROMPT.contains("answer it in that session's own"),
-        "the role prompt never tells the orchestrator to hand a child's operator question off instead of relaying it"
+        PROMPT.contains("The operator is only in this session")
+            && PROMPT.contains("No child relies on the operator reading its view"),
+        "the role prompt never says the operator reads only the orchestrator, not its children"
+    );
+}
+
+#[test]
+fn the_prompt_names_every_operator_wait_in_the_orchestrators_own_replies() {
+    assert!(
+        PROMPT.contains("Waiting on you")
+            && PROMPT.contains("what to do")
+            && PROMPT.contains("where to do it"),
+        "the role prompt never has the orchestrator list, in its own replies, each item waiting on the operator with what to do and where"
+    );
+}
+
+#[test]
+fn the_prompt_no_longer_hands_a_childs_operator_question_to_the_childs_own_view() {
+    assert!(
+        !PROMPT.contains("do not relay it") && !PROMPT.contains("answer it in that session's own"),
+        "the role prompt still sends the operator to a child's own view to answer its question"
+    );
+}
+
+#[test]
+fn the_prompt_makes_merge_ready_stacks_the_goal_and_their_blockers_p0() {
+    assert!(
+        PROMPT.contains("ready to merge to master in the shortest possible time"),
+        "the role prompt never makes getting each stack ready to merge to master fastest the goal"
+    );
+    assert!(
+        PROMPT.contains("P0"),
+        "the role prompt never handles a blocker on a stack's path to master at P0"
+    );
+}
+
+#[test]
+fn the_prompt_has_children_decide_instead_of_waiting_for_operator_approval() {
+    assert!(
+        PROMPT.contains("No approval gates") && PROMPT.contains("## Decisions"),
+        "the role prompt never tells the orchestrator that children decide and record it in the PR instead of waiting for the operator"
     );
 }
 
@@ -63,5 +104,15 @@ fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_
     assert!(
         PROMPT.contains("status bar"),
         "the role prompt never tells the orchestrator to verify the started session's model on its status bar"
+    );
+}
+
+#[test]
+fn the_prompt_has_the_orchestrator_land_ready_work_without_operator_approval() {
+    assert!(
+        PROMPT.contains("no approval needed")
+            && PROMPT.contains("`#automerge`")
+            && PROMPT.contains("`gh stack merge`"),
+        "the role prompt never has the orchestrator land green standalone PRs with #automerge and stacks with gh stack merge"
     );
 }

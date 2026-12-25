@@ -37,7 +37,8 @@ A modifier never changes which model family a harness may run. The pairing is fi
   Claude or GPT model through Cursor. Composer is allowed in Cursor only under the explicit
   `#composer` tag.
 - **Unspecified** agent or model, not settled by project guidance: **ask the operator before
-  starting**. Never fall back to another model because the preferred one is not listed on a host.
+  starting** (a worker with an orchestrator asks it; the orchestrator names the question to the
+  operator in its own reply). Never fall back to another model because the preferred one is not listed on a host.
 
 ## `#sccache` — the shared local compile cache
 
@@ -104,9 +105,10 @@ starts all carry that line. A subagent never adds a modifier its brief did not n
 
 - **One meaning per tag, everywhere.** A command may say what a modifier changes for it; it never
   redefines it. A new modifier is added **here** first, then wired into the flows that honour it.
-- **No modifier lifts a repo boundary.** Every `NEVER` in `AGENTS.md`, every *Not pre-approvable*
-  stop in `green-yolo.md` and every action the repo reserves for the developer stay exactly as they
-  are. `#automerge` is the one explicit decision a modifier carries — merging this PR — and only
+- **No modifier lifts a repo boundary.** Every `NEVER` in `AGENTS.md`, the hard safety rules in
+  [`AGENTS.md` § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates) and every hard
+  stop in `green-yolo.md` stay exactly as they are. (No modifier is needed to pass a former approval
+  gate either: there are none — the agent decides and records it in the PR.) `#automerge` is the one explicit decision a modifier carries — merging this PR — and only
   through `/green-yolo`'s Phase D gates.
 - **Say which modifiers ran.** Every end-of-turn summary under a modifier names it in its heading
   line (`## 🚀 Green-YOLO #muse: #812 …`), so the developer can tell how the work was done.

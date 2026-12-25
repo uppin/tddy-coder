@@ -89,7 +89,7 @@ gh stack link --base master <pr> <pr> <pr> ...
   ready — and `/pr-wrap` runs it one node at a time.
 
 **When a node's documents are wrapped.** Once its planned scope is developed and every gap or
-deferral is approved by the user — never gated on CI. The CI build and full test run are post-wrap
+deferral is decided and recorded in the PR's `## Decisions` ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)) — never gated on CI. The CI build and full test run are post-wrap
 actions: their result is read after the push, a failure is fixed in a new commit (`/fix-pr`), and a
 red run neither postpones nor reverses the wrap. See `/wrap-context-docs` § *When to wrap*.
 
@@ -643,10 +643,12 @@ every stack branch, on top of what
    runs `/pr-stack-rebase` (this branch only) first, so the branch is in sync with the latest pushed
    state of its base. Then it **MUST** read the node's `## Dependencies` and confirm that every
    capability this PR consumes actually exists at `HEAD`. If a required parent capability is not
-   there, **stop and ask the user** how to proceed — do not implement the parent-owned surface, and
-   do not green against a lie. (Under the boundary contract this gate fails rarely: a parent either
-   shipped its slice or has not merged its work yet. When it does fail, it is a real sequencing
-   problem and deserves a human decision.)
+   there, **do not implement past it**: decide how to proceed (you, or your orchestrator) — wait for
+   the parent, code against its published draft signature, rescope, or route the surface back to
+   its owner — and record it in `## Decisions`. Never implement the parent-owned surface, and do not
+   green against a lie. (Under the boundary contract this gate fails rarely: a parent either shipped
+   its slice or has not merged its work yet. When it does fail, it is a real sequencing problem, and
+   the orchestrator, when there is one, is told at once.)
 
 **Snapshot mode and a Rust-changing ancestor.** A node whose changeset says
 `**Snapshot mode:** frontend-only` runs its worktree on the CI snapshot binaries: `/green` switches
@@ -656,11 +658,11 @@ error) before coding. The master snapshot was built from `master`, so **a fronte
 on an ancestor whose diff changes Rust cannot use it**: on any platform, `./snapshot-mode on` exits
 2 with the build-local ask — `snapshot-only mode: the master snapshot does not contain the Rust
 changes on <base>. Run ./snapshot-mode build-local to build the snapshot set with ./release into
-the local cache, or decline to stay in full mode.` — and that ask is the operator's decision, never
-automatic. Approve `./snapshot-mode build-local`, or reclassify the node `full` in its changeset
-and run it in full mode. On darwin there is no CI snapshot at all; the same ask appears with an
-empty local cache. A node that turns out to need Rust mid-node stops and asks — never a silent
-build (see `/green` § Snapshot mode).
+the local cache, or decline to stay in full mode.` — and that ask is an explicit decision (the
+agent's or its orchestrator's, recorded in `## Decisions`), never automatic. Run `./snapshot-mode
+build-local`, or reclassify the node `full` in its changeset and run it in full mode. On darwin there
+is no CI snapshot at all; the same ask appears with an empty local cache. A node that turns out to
+need Rust mid-node stops and decides — never a silent build (see `/green` § Snapshot mode).
 
 1. **Commit and push at the end of `/green`.** A stack branch's descendants are cut from it, and
    reviewers read it as part of a chain. Work that exists only in one worktree is invisible to both.
@@ -683,8 +685,9 @@ build (see `/green` § Snapshot mode).
 The loop each stack worktree runs:
 
 ```
-/green            → ALWAYS /pr-stack-rebase first; dependency gate (STOP and ask if a
-                    capability this PR consumes does not exist yet); then implement,
+/green            → ALWAYS /pr-stack-rebase first; dependency gate (never implement past
+                    a capability this PR consumes that does not exist yet — decide and
+                    record how to proceed); then implement,
                     commit, push →
 /validate-changes → ALWAYS /pr-stack-rebase first; then implementation vs plan;
                     commit + push the updated status; then either
@@ -954,7 +957,8 @@ Commands MUST resolve a branch's base in this order:
    sanity-check, not to override live state.
 4. **The open PR's base** — `gh pr view <branch> --json baseRefName`.
 5. **Detection from the open PRs** — `gh pr list` + `git merge-base --is-ancestor`.
-6. If none resolve, **ask the user** — never silently fall back to `master`.
+6. If none resolve, **stop and report** (to your orchestrator when you have one) — never silently
+   fall back to `master`.
 
 > `/merge` brings a branch up to date with its **resolved base**, not with `master`. Only `/repoint`
 > *changes* a base — and after a predecessor merges, that change is mandatory, because
@@ -1106,7 +1110,10 @@ reports merged:
    the merge succeeds, the workflow comments naming who asked, linking their comment, and quoting the
    check state read just before it; before merging it completes each required check that has not passed with a
    run titled *Forced by @actor* (no bypass actor needed — see `docs/dev/guides/ci.md` § Automerge);
-   a failed force merge posts a ❌ comment with the error instead. Use it for a known-irrelevant red check, never to outrun a failure you have not read.
+   a failed force merge posts a ❌ comment with the error instead. **No agent posts it** — never
+   `#forcemerge` is a hard safety rule
+   ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)); it is the
+   operator's own tool.
 4. **Repoint every dependent** — `/repoint` per dependent PR. Then verify: each
    dependent should now report the new base, be mergeable, and show **only its own file count**
    (`gh pr view <N> --json changedFiles,baseRefName,mergeable`). If it does not, repair it (below).
@@ -1114,14 +1121,15 @@ reports merged:
 6. Repeat from 1 with the next PR up.
 
 A red check is work, not a stop: pull the failure (`scripts/ci-status.sh --failures <PR#>`), fix it
-**in the PR that broke it**, push, wait again. Never `#forcemerge` past a real failure and never
-patch it in a descendant.
+**in the PR that broke it**, push, wait again. Never `#forcemerge`, and never patch it in a
+descendant.
 
 **`/merge-pr-stack` does not pause for the user while CI runs.** An armed `#automerge` that has not
 fired yet, a repoint in progress, a check still queued — those are the command's job; stay in the
-loop until the requested PRs report merged. Yield only for a human decision: the first merge's
-confirmation, an unresolvable conflict, a product or scope choice, or anything that would delete a
-branch or a file.
+loop until the requested PRs report merged. Yield only for a hard stop: an unresolvable conflict,
+unpushed work on a stack branch, a check still red after a third push, or anything that would delete
+a branch or a file somebody else owns. Everything else is decided and recorded
+([`/merge-pr-stack`](../../commands/merge-pr-stack.md)).
 
 #### Repairing a failed repoint
 
@@ -1302,10 +1310,10 @@ change needs:
   `git merge-base --is-ancestor origin/<parent> origin/<layer> || echo STALE`.
   Layers below that are left alone.
 - **A ready, green layer is not rewritten to absorb a fix found higher up.** The fix goes into the open
-  layer that exposed it, or into a later node. Pushing it down needs the developer's go-ahead, with the
-  layers it would rebuild named.
+  layer that exposed it, or into a later node. Pushing it down is the orchestrator's decision (the
+  agent's when there is none), recorded with the layers it would rebuild named.
 - **Rebase onto a moved trunk only when a layer conflicts with it or can't build on it, or when the
-  developer asks.** A moved trunk alone is no reason to rebuild every ready PR.
+  orchestrator decides to.** A moved trunk alone is no reason to rebuild every ready PR.
 - **After any force-push, check the PR's own checks, not the run list.** A force-push can cancel the
   `pull_request`-event run through the concurrency group. A passing `workflow_dispatch` run on the
   same SHA doesn't count: the merge gate reads the PR-event checks, and a cancelled one leaves the PR
@@ -1393,8 +1401,8 @@ the base ref first or you will be reasoning about yesterday's tip.
 
 Fix it with `/pr-stack-rebase` in the worktree that owns the branch, bottom-up, or with the pull-in
 path above when the branch is cleanly behind. Rebasing rewrites SHAs and force-pushes — harmless on a
-draft with no reviews, but on a reviewed PR it can dismiss approvals (see below), so **say so before
-doing it**.
+draft with no reviews, but on a reviewed PR it can dismiss approvals (see below), so **record it in
+the PR's `## Decisions` and re-request review after the push**.
 
 ## Recurring shared-file conflicts
 

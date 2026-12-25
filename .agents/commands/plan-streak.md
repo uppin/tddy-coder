@@ -67,7 +67,7 @@ standalone PRs.
 - **Pass 1 — decomposition: plan the links.** Decide every node, its dependencies, its behaviour
   needs and its unit. Write each node's PRD + changeset + initial discovery as **drafts** in this
   worktree, and record the nodes and their links in the **work queue** when this session owns one.
-  **Pass 1 creates no branch, no commit and no PR.** When it ends, the user has approved a streak map
+  **Pass 1 creates no branch, no commit and no PR.** When it ends, the planner has settled a streak map
   — every unit, every stack's line, every standalone PR — and nothing exists on GitHub yet.
 - **Pass 2 — contracts and compilation: make the links real.** Visit the nodes in streak order. For
   each: cut its branch on its base (the trunk for a stack root or a standalone node, its
@@ -133,7 +133,8 @@ Ask the user to check out a named branch first — usually `master`.
 
 If the tree has tracked-file changes, **stop** and ask the user to commit them (never bare
 `git stash` — see CLAUDE.md on the shared stash stack). If `ORIGINAL_BRANCH` is already a streak
-branch from a previous attempt, confirm with the user before continuing.
+branch from a previous attempt, treat the run as a resume of that attempt (ask your orchestrator when
+you have one) and say so in the pass-1 report.
 
 **Pass 1's drafts are untracked files in this worktree** until pass 2 commits each one on its own
 branch. Never `git clean` this worktree while planning, and never `git add -A` here.
@@ -141,7 +142,9 @@ branch. Never `git clean` this worktree while planning, and never `git add -A` h
 ### Step 1: Interview — MANDATORY
 
 Run the interview from `.agents/skills/planning/references/planning-phase.md` **Step 1**
-(What / Why / Where / Constraints / UX / Scope). Then ask the **streak-specific** questions:
+(What / Why / Where / Constraints / UX / Scope). Then ask the **streak-specific** questions. None of
+them blocks: with no one to answer (orchestrated, or the operator away), take the recommended answer
+and record it in the first PR's `## Decisions` ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)):
 
 1. **Decomposition** — What are the natural, independently-shippable slices? Each must be a
    **vertical slice**: the API/schema change, the code implementing it, and its tests in **one**
@@ -220,16 +223,18 @@ When a vertical slice is too large, **split by capability, not by layer**: one s
 than all of them, one enum case or scope, one screen or entry point, the happy path before the edge
 cases. The two narrow exceptions — a purely mechanical rename/move/extraction with no behaviour
 change, or a regeneration of already-committed generated code exposing no new surface — are the only
-ones; **do not invent a third**. Anything that seems to need one goes in the node's description for
-the user to decide.
+ones; **do not invent a third**. Anything that seems to need one is decided by the planner (or its
+orchestrator) and recorded in the node's description under `## Decisions`.
 
 Present the proposed **streak map**: the nodes (n₁…nₙ with one-line scope + owned surface each), the
 real dependency edges with the behaviour needs marked, the **units** they imply (each stack's line,
 each standalone node), the **green waves**, **how the order inside each wave was sorted** (blockers
 first, with each leading node's dependent count), and anywhere a stack was flattened rather than
 following a real dependency. Say plainly that these links are pass 1's prediction and that pass 2 is
-expected to revise some of them. **Wait for user approval of the decomposition before writing any
-node document.** If the user named a trunk other than the detected one, set `TRUNK` to it.
+expected to revise some of them. **Then settle the decomposition yourself** — or have your
+orchestrator settle it, when you have one — record it as the first `## Decisions` entry, and continue
+to the node documents; there is no approval gate. If the user named a trunk other than the detected
+one, set `TRUNK` to it.
 
 ### Step 2: Analyze Existing Code
 
@@ -259,10 +264,10 @@ the whole body of work.
   concurrently-planned change finds the owner rather than re-planning the same refactor. Do this at
   **Step 7**, which is the first moment every PR number exists.
 - **A code issue claimed by a *different*, already-running streak or stack is a 🚧 Claimed verdict**,
-  and it forks the same way it does for a single PR: stop and ask the developer whether this streak
-  proceeds on today's shape, waits for the named PR, or cuts a node's scope to avoid the collision. A
-  stacked node is the *worse* place to guess, because the wrong answer is multiplied by every node
-  above the collision.
+  and it forks the same way it does for a single PR: decide (or your orchestrator decides) whether this
+  streak proceeds on today's shape, waits for the named PR, or cuts a node's scope to avoid the
+  collision, and record it in `## Decisions`. A stacked node is the *worse* place to guess, because the
+  wrong answer is multiplied by every node above the collision — weigh it, never pick silently.
 Record which packages each node touches.
 
 **Step 2b matters more for a streak than for a single PR**, because a streak has somewhere to put the
@@ -304,8 +309,8 @@ drafted in Step 4b, **copy** the whole-work dump into **that node's** `{slug}-in
 Exploration 1 (full dump, not a pointer), and append any node-specific follow-up as later Exploration
 sections — in pass 1 while drafting the changeset, and again in pass 2 (Step 6) if the contract needs
 more exploration. After every node has its own companion, **delete** the whole-work source at the
-pass-1 checkpoint (Step 5) — **ask the user first**, per CLAUDE.md. If planning stops before all 4b
-companions exist, **keep** it.
+pass-1 checkpoint (Step 5) — it is this run's own superseded draft, so the AGENTS.md *ask before
+deleting* rule does not cover it. If planning stops before all 4b companions exist, **keep** it.
 
 ### Step 3: Settle the plan — no streak document is committed
 
@@ -356,7 +361,7 @@ each adds its own files — and its planned title in the full `pr-stack` format.
 **4b. Draft this node's PRD + changeset + initial discovery** in `docs/dev/1-WIP/`, untracked.
 
 - Follow `.agents/skills/planning/references/planning-phase.md` **Step 4** (PRD) and **Step 5**
-  (changeset), scoped to **this node only**. Present each PRD for approval before its changeset.
+  (changeset), scoped to **this node only**. Self-review each PRD before its changeset; no approval gate.
 - **Add a `## Prerequisites` section** to any node whose Step 2b scan found something — the entries
   *that node* runs into, each with a verdict **and a relative link to the entry's file**
   (`[2026-08-02-slug.md](../todo/2026-08-02-slug.md)`), plus a `## Scope` line for anything blocking.
@@ -503,14 +508,15 @@ plan or the record before Step 5, and say which was wrong.
    git status --porcelain | grep -v '^?? '   # must be empty — the drafts are untracked
    ```
 3. **Delete the Step 2 whole-work discovery source** — every node now has its own
-   `{slug}-initial-discovery.md` draft. **Ask the user before deleting** (CLAUDE.md). It was never
-   staged, so this drops an untracked file. If any node still lacks a companion, **keep** the file and
+   `{slug}-initial-discovery.md` draft. It is this run's own superseded draft, outside the AGENTS.md
+   *ask before deleting* rule, and was never staged, so this drops an untracked file. If any node still lacks a companion, **keep** the file and
    stop here.
-4. **Report pass 1 to the user** — the streak map as the drafts now state it: every unit, each stack's
+4. **Report pass 1** (to your orchestrator when you have one) — the streak map as the drafts now state it: every unit, each stack's
    line with labels and waves, every standalone node, each node's planned title and branch, and any
-   link the drafting changed since the Step 1 approval. **If a link changed, wait for approval**;
-   otherwise continue into pass 2. Say plainly that **no node is ready for `/green` yet** and that
-   pass 2 is expected to revise some links.
+   link the drafting changed since Step 1. **If a link changed, record the change and why in
+   `## Decisions`** (your orchestrator may overrule it) and continue into pass 2 — no approval gate.
+   Say plainly that **no node is ready for `/green` yet** and that pass 2 is expected to revise some
+   links.
 
 ## Pass 2 — contracts and compilation: make the links real
 
@@ -626,10 +632,11 @@ does not mistake them for this node's own red tests. Scope the run to the packag
   `cargo clippy -p … -- -D warnings`) — that is what lets dependents compile against it and run
   `/green` concurrently.
 - **Never touch a symbol another node owns**, however small the change looks. If this node needs a
-  different signature from a dependency, that is a plan change: stop and raise it with the user. A
-  signature change is the owner's to push, on its own branch, immediately.
+  different signature from a dependency, that is a plan change: decide it (or your orchestrator
+  does), record it in `## Decisions`, and have the owner make it. A signature change is the owner's to
+  push, on its own branch, immediately.
 
-**6e. Failing acceptance tests — with USER REVIEW.**
+**6e. Failing acceptance tests — self-reviewed, decision recorded.**
 
 Before writing any tests, read `.agents/skills/fluent-tests/references/generic-guidelines.md` and the
 framework-specific reference for the test type. Fluent-tests style is mandatory here.
@@ -638,12 +645,15 @@ framework-specific reference for the test type. Fluent-tests style is mandatory 
   placeholder — that fails because **this node's** implementation is missing. Verify each fails for
   that reason.
 - Use `mountWithRpc` + `anInMemoryRpcBackend` for Cypress component tests, not `cy.intercept`.
-- **Present to the user** the test titles, file paths with line numbers, what each validates, and
-  confirmation all are failing. **Wait for approval before 6f** — this gate is per node; it does not
-  carry over from the previous one.
+- **Review your own tests against this node's changeset** — every acceptance criterion has a test,
+  each fails for this node's reason — and record in this node's PR description under `## Decisions`
+  the test titles, file paths with line numbers, what each validates, and confirmation all are
+  failing. Then continue to 6f — no approval gate
+  ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)); the review is per
+  node and does not carry over from the previous one.
 - Check off `Create failing acceptance tests`, `Run acceptance tests (verify they fail)` and
-  `USER REVIEW — acceptance tests` in this node's changeset once approved, and mirror them into this
-  node's PR description (`/update-context-docs` § 8).
+  `Decision recorded — acceptance tests self-reviewed against this changeset` in this node's changeset,
+  and mirror them into this node's PR description (`/update-context-docs` § 8).
 
 **6f. Failing unit/integration tests.**
 
@@ -697,7 +707,7 @@ real tests, and they are the evidence its links were predicted from. Compare the
 | A planned dependency is not needed — nothing of the other node is compiled against or exercised | Drop the edge. If this node now has no dependency and no dependent, it becomes **standalone**: rebase its two commits onto the trunk (`git rebase --onto "origin/$TRUNK" "origin/$BASE"`), push with lease, retarget its PR base (`gh api -X PATCH repos/{owner}/{repo}/pulls/<N> -f base=$TRUNK`) | `pr-stack` § *Reordering a registered stack* — ask first, it unstacks |
 | A behaviour need is only a surface need (the test injects a double after all) | Move the node to its earlier wave; re-sort its stack if the waves now step back | the same, with the reorder procedure |
 | A new dependency on a node **already below it** in its stack | Record it; no git change. Re-check the waves | the same |
-| A new dependency on a **standalone** node, or on a node in **another stack** | Placement rule 1 is broken. **Stop and present the options**: join the units (the dependency becomes this node's ancestor — rebuild the affected branches in the new order), take this node out of the streak until its dependency lands, or remove the dependency (a double, a narrower test) | the same, and joining stacks also needs the unstack — ask first |
+| A new dependency on a **standalone** node, or on a node in **another stack** | Placement rule 1 is broken. **Decide between the options** (or your orchestrator does) and record it in `## Decisions`: join the units (the dependency becomes this node's ancestor — rebuild the affected branches in the new order), take this node out of the streak until its dependency lands, or remove the dependency (a double, a narrower test) | the same, and joining stacks also needs the unstack — ask first |
 | A dependency for a node **not yet cut** changes | Correct that node's **draft** now — it is untracked and has no branch, so this is cheap | — |
 
 - **Apply what changed to every record that holds it**: this node's changeset (a third commit if 6g
@@ -1041,18 +1051,18 @@ actionable the moment some node builds the seam.
   → UNITS: connected groups → one linear stack each; unconnected nodes → standalone
   → GREEN WAVES → streak order = waves concatenated, blockers leading each wave
   → label n1..nN; each stack's line = the streak order restricted to it
-  → user approves the streak map
+  → planner settles the streak map (recorded in ## Decisions; orchestrator may overrule)
   → whole-work discovery → cross-check docs/dev/todo/ + code-issues
   → settle order, units, slug, owned surfaces, per-node draft-PR contracts
   → PASS 1 — decomposition (no branch, no commit, no PR)
         per node: PRD + changeset (6 headings incl. ## Placement) + discovery, as untracked drafts
         work queue (if owned): work_item_add, work_item_set_parents (base), work_queue_set_dependencies (needs)
         → work_queue_waves / work_queue_graph agree with the plan
-  → checkpoint: placement rules hold, nothing cut, delete whole-work discovery (ask), report
+  → checkpoint: placement rules hold, nothing cut, delete whole-work discovery (own draft), report
   → PASS 2 — contracts and compilation (per node, in streak order, in this worktree)
         cut feature/<slug>/<node> from origin/<base>   (trunk for a root or standalone)
         commit 1 (its docs) → push → gh pr create --draft --base <base> → work_item_assign_pr
-        build + baseline → owned API surface → failing acceptance tests (USER REVIEW)
+        build + baseline → owned API surface → failing acceptance tests (self-reviewed, ## Decisions)
         → failing unit/integration tests → commit 2 → push
         REVISE THE LINKS: what the code showed → placement, dependencies, waves, queue, drafts
   → per stack: gh stack link --base $TRUNK <prs…>; revise every title; claim code issues

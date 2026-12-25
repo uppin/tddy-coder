@@ -20,7 +20,9 @@ When requirements change, update documents in this priority order:
 2. **PRD** (`docs/ft/*/1-WIP/`) - If a PRD exists, update it
 3. **Ask the user** - If no changeset or PRD exists, ask the user where to document the change
 
-Never guess. If the right document is ambiguous, ask the user.
+Never guess silently. If the right document is ambiguous, ask the user when someone is there to
+answer; otherwise take the most specific candidate and record the choice in the PR's `## Decisions`
+([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 Feature-facing requirement changes go straight into the existing feature document in
 `docs/ft/{product-area}/`; technical changes go into the changeset (or the PRD as fallback). When a
@@ -36,7 +38,8 @@ Search for and display all relevant documentation:
 - Related feature docs in `docs/ft/{product-area}/feature-name.md` and `1-OVERVIEW.md`
 - Related dev docs in `packages/{package}/docs/` and `packages/{package}/README.md`
 
-Present this context to the user so they can confirm which documents are affected.
+List this context in your reply, naming which documents you take as affected; do not wait for
+confirmation.
 
 ### Step 2: Identify Existing Documentation
 
@@ -128,7 +131,8 @@ Requirements change AND technical approach needs adjustment.
 
 ### No Existing Documentation
 No changeset or PRD exists for this area.
-- Ask the user whether to create documentation (do NOT create automatically). Offer the choice
+- Ask the user whether to create documentation when someone is there to answer; with no one to
+  answer, take option 1 (a new changeset) and record it in `## Decisions`. Offer the choice
   explicitly:
   > "No existing changeset or PRD found for this feature. Would you like me to:
   > 1. Create a new changeset in `docs/dev/1-WIP/YYYY-MM-DD-name.md`

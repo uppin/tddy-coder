@@ -26,7 +26,7 @@ Determine the incoming branch, in this order:
 3. **The predecessor's branch**, named under `## Dependencies` in this PR's `docs/dev/1-WIP/` changeset. Prefer `/pr-stack-rebase`, which resolves the base itself.
 4. **Default branch** — `git symbolic-ref --short refs/remotes/origin/HEAD` (fallback `master`). Only when 1–3 found nothing.
 
-`git fetch origin <incoming>` before comparing anything. State plainly which rule resolved the base, and stop and ask if 2 and 3 disagree.
+`git fetch origin <incoming>` before comparing anything. State plainly which rule resolved the base, and stop and report (to your orchestrator when you have one) if 2 and 3 disagree — merging the wrong base is not undoable by a decision.
 
 ### 1. Backup
 
@@ -49,7 +49,8 @@ Create a merge plan document at `tmp/merge-plan-<date>.md` containing:
 - Potential conflict files
 - Resolution strategy for each conflict area
 
-Present the plan to the user before proceeding.
+Record the plan (in the report, and in the PR's `## Decisions` when there is a PR), then proceed —
+no approval wait ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 **After the plan is created**, output this line so the document survives a long-running conversation:
 
@@ -63,7 +64,7 @@ Then proceed with the merge.
 
 - **Prefer branch changes over the incoming branch** when both modify the same code -- the branch represents active work in progress and should be considered newer.
   - **Exception on a stack branch**: where the conflict is in code this PR's `## Dependencies` says a *parent* owns, prefer the parent's version. This PR does not own that surface, and "winning" the conflict here guarantees a worse one when the parent lands.
-- **Do not overwrite branch code without user consent** -- if a conflict would discard branch work, stop and ask the user.
+- **Never overwrite branch code** -- if a conflict would discard branch work, stop and report it (to your orchestrator when you have one); this is a data-loss stop, not an approval gate.
 - For new files from master that don't conflict, accept them.
 - For deleted files, verify the deletion is intentional before accepting.
 

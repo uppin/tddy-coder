@@ -1,11 +1,11 @@
 ---
-description: Squash-land a PR - to origin/master (common), or fold it into its base PR (rare, 2 PRs → 1); detects the ambiguity and asks. Offers to repoint any open successors and deletes the branch once nothing references it
+description: Squash-land a PR - to origin/master (common), or fold it into its base PR (rare, 2 PRs → 1); detects the ambiguity and decides from the invocation and records it. Repoints any open successors and deletes the branch once nothing references it
 ---
 ## Squash PR
 
 Squash a PR's commits and land it. The **target** of a squash-merge is always the PR's **base**, so
-for a stacked PR the target is ambiguous — this command detects that and **asks** before doing
-anything destructive.
+for a stacked PR the target is ambiguous — this command detects that and **decides** (Case B), and
+records the decision, before doing anything destructive.
 
 Load the `pr-stack` skill (`.agents/skills/pr-stack/SKILL.md`) for the stack model, base tracking,
 and the golden rules referenced below. The product-level model — the DAG, the node fields, the
@@ -55,10 +55,10 @@ scripts/ci-status.sh <N> --watch      # block until the run finishes, then repor
 
 - Checks **failing** → stop and report; do not squash. `/fix-pr` is the command that makes a PR
   mergeable.
-- Checks **pending** → wait for them to settle (`--watch`), or report and ask before proceeding.
+- Checks **pending** → wait for them to settle (`--watch`); never squash past a pending check.
 - PR is a **draft** → stop. A draft is not built unless it has a `#forcebuild` comment, so its
   *skipped* checks say nothing — and a draft cannot be merged anyway. Readying it is `/pr-wrap`'s
-  step; report and ask.
+  step; report it (to your orchestrator when you have one).
 
 **Also read the repo's merge settings once, before anything destructive.** One of them can close a
 successor behind your back:
@@ -104,8 +104,8 @@ mis-set repo makes the trigger fail rather than merge:
 - Before a force merge the workflow comments on the PR naming who asked, linking their comment, and
   quoting the full check state at that moment. That trace is permanent.
 
-**Never post `#forcemerge` unless the user explicitly asked for it in this invocation.** It merges
-past the gate; it is not a way to get around a slow build. `#automerge` is the default path and is
+**Never post `#forcemerge`** — the repo's hard safety rules forbid it from any agent ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+It merges past the gate; it is not a way to get around a slow build. `#automerge` is the default path and is
 what "squash-land" means here — it is the same squash the direct call below performs.
 
 A **direct** `gh pr merge <N> --squash` is equivalent and synchronous, and is the right call when
@@ -134,11 +134,13 @@ any successor here is `origin/master`.
 (If Step 2 found `delete_branch_on_merge: true`, the repo deletes the branch for you regardless of
 this flag — which is why that check is a preflight and not an afterthought.)
 
-### Case B — base is another (open) PR branch (rare) — ASK, do not assume
+### Case B — base is another (open) PR branch (rare) — DECIDE, do not assume
 
 A plain squash-merge here would merge **this PR into its base PR** (the base branch absorbs this PR's
 squashed commit; this PR closes as merged; the base PR's diff grows to cover both). That collapses
-**2 PRs → 1** — which may or may not be intended. **Ask the user which they meant:**
+**2 PRs → 1** — which may or may not be intended. **Decide which was meant** (you, or your
+orchestrator) and record it in the PR's `## Decisions`: **(B)** only when the invocation said to fold
+or combine; otherwise **(A)**, which keeps both PRs and is the path to master:
 
 > This PR's base is the open PR **#\<base-N\> (\<base-branch\>)**, not master. Did you intend to:
 > **(A) Land this PR to master** — `/repoint` it onto `origin/master` first, then squash-merge; both
@@ -146,7 +148,7 @@ squashed commit; this PR closes as merged; the base PR's diff grows to cover bot
 > **(B) Fold this PR into its base PR** — squash this PR's commits into `\<base-branch\>`, closing this
 >   PR and making the base PR contain both. *(2 PRs → 1)*
 
-**Wait for an explicit answer.** Then:
+Then:
 
 **If (A) repoint + squash:**
 1. Run `/repoint` to move this PR's base to `origin/master` and restack — it does three things
@@ -181,7 +183,7 @@ squashed commit; this PR closes as merged; the base PR's diff grows to cover bot
    closes it. Retitle the remaining PRs so `K/N` reflects the new count, and note the fold in the
    base PR's body.
 
-## Step 4: Successors — repoint (opt-in) and branch deletion
+## Step 4: Successors — repoint and branch deletion
 
 After the squash-merge lands, resolve the fate of this PR's branch and any **successors** (Step 1).
 The new base for successors is `origin/master` (Case A) or `<base-branch>` (Case B).
@@ -192,15 +194,15 @@ carries the commits this PR just squashed, and its diff shows them until someone
 branch is **not** deleted, not even the base ref moves. That gap is precisely what
 `/repoint` exists for; there is no server-side restack to wait for.
 
-### 4a. Successor repoint (opt-in)
+### 4a. Successor repoint
 
-If open PRs base on this branch, deleting it would **close** them (golden rule 2). List them and let
-the user **opt in** to repointing each onto the new base:
+If open PRs base on this branch, deleting it would **close** them (golden rule 2). List them and
+repoint each onto the new base, unless the invocation said to leave one (which keeps this branch):
 
-> This branch has open successors: **#\<n\> \<branch\>**, … Repoint them onto **\<new-base\>** so they
-> stay open and their diffs stay clean? *(all / pick which / none — leaving them keeps this branch)*
+> This branch has open successors: **#\<n\> \<branch\>**, … — repointing them onto **\<new-base\>** so
+> they stay open and their diffs stay clean.
 
-- **Opt in** → repoint each chosen successor onto the new base:
+- **Repoint** each successor onto the new base:
   - `/repoint` for that PR. It recomputes the effective
     base by climbing `parents` and skipping merged ancestors, `patch_pr_base`es the open PR, rebases
     the branch with `git rebase --onto` under a `git merge-base` guard, and force-pushes with
@@ -226,8 +228,8 @@ gh pr list --state open --base <this-branch> --json number --jq 'length'   # mus
 
 - Result `0` → delete the branch: `git push origin --delete <this-branch>` (drop the local branch too
   if it lingers: `git branch -D <this-branch>`). If a worktree still holds it, remove that worktree
-  first — `git worktree list`, then `git worktree remove <path>` — and **ask before removing a
-  worktree that belongs to a live session**; it is somebody's checkout.
+  first — `git worktree list`, then `git worktree remove <path>` — and **never remove a worktree that
+  belongs to a live session**; it is somebody's checkout. Keep the branch and report it.
 - **Opt-out:** if the user asked to keep it (e.g. `keep-branch` / `--no-delete` / "don't delete" in
   the invocation), skip deletion and say the branch was kept by request.
 - **Still referenced** (user declined a repoint) → **keep the branch** and report that it survives
@@ -241,8 +243,7 @@ resolved.
 ## Step 5: Report
 
 State the CI status that was verified (and the scope of `scripts/ci-status.sh` you ran), which merge
-path was used — a direct `gh pr merge --squash`, or `#automerge`, or `#forcemerge` **only if the user
-explicitly asked** — and that the PR reached a mergeable state; which case ran (A or B); the squash
+path was used — a direct `gh pr merge --squash`, or `#automerge` (never `#forcemerge`) — and that the PR reached a mergeable state; which case ran (A or B); the squash
 target (master or the base PR); which stack model applied (planned / ad-hoc); which successors were
 offered and which were repointed (`/repoint`); whether
 the branch was deleted, kept by request, or kept because it is still referenced; whether

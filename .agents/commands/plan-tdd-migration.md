@@ -31,11 +31,11 @@ and meaningful fixture values.
 - **Migration TDD pattern**: tests pass -> refactor code -> tests still pass
 - **State A -> State B** describes a code/architecture transition, not a feature transition
 
-What stays the same: plan-mode collaboration, changeset tracking, the `/green` implementation cycle, all mandatory validation steps, and the user review checkpoints.
+What stays the same: plan-mode collaboration, changeset tracking, the `/green` implementation cycle, all mandatory validation steps, and the decision points (self-reviews recorded in the PR's `## Decisions` — no operator approval gate, [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 ## Step 1: Gather Migration Context
 
-**MANDATORY** — use the `AskQuestion` tool to gather migration details; do not assume them. Ask:
+**MANDATORY** — use the `AskQuestion` tool to gather migration details; do not assume them. Never block on it: with no one to answer, take the recommended answer and record it in `## Decisions`. Ask:
 
 - **What** code/architecture needs to change? (module restructuring, API rename, dependency change, etc.)
 - **Why** is this migration needed? (tech debt, performance, maintainability, modernization)
@@ -119,7 +119,7 @@ If a behavior preservation test fails after writing it, the test is wrong, not t
 
 Verify you are on a working branch (not `master`/`main`) before writing them, and follow `.cursor/rules/testing-practices.mdc`.
 
-**CHECKPOINT: Ask the user to review the behavior preservation tests** before any code changes. Present the number of tests, their titles, clickable links to their locations (`path/to/file.rs#LX`), what behavior each preserves, and confirmation that all are currently PASSING (locking in State A). This checkpoint prevents migrating without an adequate safety net and lets the user request additional scenarios.
+**DECISION POINT: self-review the behavior preservation tests** before any code changes, and record in the PR's `## Decisions` the number of tests, their titles, clickable links to their locations (`path/to/file.rs#LX`), what behavior each preserves, and confirmation that all are currently PASSING (locking in State A). This review prevents migrating without an adequate safety net: add any missing scenario now, then continue.
 
 ## Step 5: Execute Migration (TDD Pattern)
 
@@ -134,7 +134,7 @@ For each migration milestone:
 
 Then run the full test suite (`./test`) and confirm 100% pass, with the behavior preservation tests among them.
 
-**CHECKPOINT: Ask the user to review the completed migration** before validation begins. This checkpoint **cannot be skipped**. Present the migrated structure, the passing preservation tests, completed milestones and key technical decisions, and get explicit approval to proceed to Phase 3.
+**DECISION POINT: self-review the completed migration** before validation begins. This review **cannot be skipped**. Record the migrated structure, the passing preservation tests, completed milestones and key technical decisions in `## Decisions`, then proceed to Phase 3.
 
 ## Step 6: Production Readiness (MANDATORY)
 
@@ -154,7 +154,7 @@ Same mandatory validation steps as `/plan-tdd-one-shot` Phase 3. Never skip one 
 - [ ] Run `cargo fmt` to ensure consistent formatting
 - [ ] Run full test suite one final time
 - [ ] Update documentation (see `/update-context-docs`)
-- [ ] **CHECKPOINT: Ask the user to review completed migration**
+- [ ] **DECISION POINT: self-review completed migration, record it in `## Decisions`**
 
 The list ends before the wrap. Wrapping the changeset (`/wrap-context-docs` — State B into package
 READMEs and dev docs, one new `changesets/YYYY-MM-DD-<slug>.md` entry per
@@ -215,7 +215,7 @@ How to revert if needed.
 - **Migrate incrementally**: small, verifiable steps rather than one big bang where possible
 - **Focus on external behavior**: test what, not how
 - **Add integration tests** to verify end-to-end behavior is preserved
-- **Manual testing**: ask the user to exercise critical paths after the migration
+- **Manual testing**: exercise critical paths after the migration (`/run`), and list any manual check only the operator can do in `## Decisions`
 - **Quality first**: use the migration as an opportunity to improve code quality
 
 ## Related

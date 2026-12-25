@@ -37,9 +37,9 @@ Wanting a draft is `/draft-pr`'s job, never this command's.
 
 ### 1. Branch Check
 
-- **If on `main` or `master`**: ask the user for a branch name and create it from `master` before proceeding — `git checkout -b <feature-branch-name>` — then commit there and push with tracking (`git push -u origin <feature-branch-name>`).
+- **If on `main` or `master`**: choose a branch name that describes the change (the user's, when they gave one) and create it from `master` before proceeding — `git checkout -b <feature-branch-name>` — then commit there and push with tracking (`git push -u origin <feature-branch-name>`).
   - **Why**: never push `master` to a differently-named remote branch; it is error-prone and confusing.
-- **If on a different branch that is unrelated to the current change**: ask the user whether to reuse it or create a new one.
+- **If on a different branch that is unrelated to the current change**: create a new branch for this change from `master`, and say so in the report.
 - **If the user has already created the relevant branch**: use it as-is.
 
 ### 2. Determine the PR base (stack-aware)
@@ -61,7 +61,7 @@ Do NOT assume the base is `origin/master`. Detect it:
    - In a stack → base = the predecessor's branch (note its PR number — this PR stacks on it).
    - Ad-hoc stack parent found → base = the stack parent's `headRefName` (note its PR number).
    - Else → base = the default branch from step 1.
-6. If multiple candidate stack parents, or the detected base is not `master`/`main`, **confirm with the user** before proceeding — basing a PR on the wrong branch misroutes the stack.
+6. If multiple candidate stack parents, or the detected base is not `master`/`main`, **decide from the evidence** (the branch's merge-base, the parent PR's changeset, the registered `gh stack`) and record the chosen base and why in the PR's `## Decisions` — basing a PR on the wrong branch misroutes the stack.
 
 ### 3. Analyze Changes
 
@@ -73,7 +73,7 @@ Do NOT assume the base is `origin/master`. Detect it:
 
 - If there are uncommitted changes, stage only the files relevant to the feature. Add relevant files that are not yet tracked by git.
 - **CRITICAL**: only include files that are relevant to the PR. Do NOT include unrelated files, generated artifacts, or temporary files.
-- If there are unrelated functional changes, ask the user whether to include them.
+- If there are unrelated functional changes, leave them out of this PR (uncommitted) and name them in the report.
 - Write a clear commit message summarizing the changes (markdown body).
 - Re-check `git status` afterwards to confirm everything intended is staged and nothing else is.
 - Do not skip linting or pre-commit errors that block the commit — fix them. **Never** use `--no-verify` when committing or pushing.
@@ -97,7 +97,7 @@ git diff --name-only --diff-filter=A "origin/<detected-base>"...HEAD -- 'docs/de
 | The branch carries | `/pr` does |
 |---|---|
 | Nothing listed | The ad-hoc path: step 7 opens or readies the PR |
-| Listed, and the planned scope is developed (every box `[x]` or a user-approved deferral) | **Runs `/pr-wrap` end to end** under this invocation's tags (on a stack branch its step 8 readies the PR itself), then step 7 for anything it left draft |
+| Listed, and the planned scope is developed (every box `[x]` or a deferral recorded in `## Decisions`) | **Runs `/pr-wrap` end to end** under this invocation's tags (on a stack branch its step 8 readies the PR itself), then step 7 for anything it left draft |
 | Listed, and scope is still open | **⛔ Needs you** — names the open items, with *a) finish them (`/green`)* · *b) `/draft-pr` to share the work as a draft*. Readies nothing |
 
 **Readiness gate — immediately before the PR goes ready**, on every path: re-run the `git diff`
@@ -108,8 +108,8 @@ documents never count — they are their own PR's to wrap.
 ### 7. Push and take the PR to ready
 
 - Push the branch: `git push -u origin <branch-name>` (first push) or `git push`. **If the local
-  branch has diverged** from its remote tracking branch, ask the user before force-pushing and use
-  `git push --force-with-lease`. **Never** `--force` to `master`/`main`, never `--no-verify`.
+  branch has diverged** from its remote tracking branch, find out why first (never overwrite commits
+  you did not make), then push with `git push --force-with-lease=<branch>:<expected-sha>` and record it. **Never** `--force` to `master`/`main`, never `--no-verify`.
 - **Title** (under 70 characters): what the branch delivers, never a phase (`red`, `stubs`, `WIP`).
   **On a stack branch**, close it with the stack group — `<type>(<scope>): <what this PR delivers>
   (#<stack-slug> K/N)`. The title becomes the squash-merge commit on `master`; see the `pr-stack` skill.
