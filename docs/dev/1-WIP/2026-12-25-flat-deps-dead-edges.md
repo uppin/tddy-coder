@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 2 — 14 crate(s), 25 allowlist row(s) cut, dependency deletions only
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/dead-edges` · **Title**: `refactor(deps): delete 25 dependencies no source file uses (#flat-deps 3/15)`
+**PR**: [#1373](https://github.com/uppin/tddy-coder/pull/1373) · **Branch**: `feature/flat-deps/dead-edges` · **Title**: `refactor(deps): delete 25 dependencies no source file uses (#flat-deps 3/15)`
 
 ## Initial Discovery
 
@@ -185,8 +185,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-dead-edges.txt` (the clean
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes

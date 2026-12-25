@@ -353,31 +353,6 @@
       "to": "tddy-build"
     },
     {
-      "row": "P71",
-      "from": "tddy-coder",
-      "to": "tddy-build-buildroot"
-    },
-    {
-      "row": "P72",
-      "from": "tddy-coder",
-      "to": "tddy-build-docker"
-    },
-    {
-      "row": "P73",
-      "from": "tddy-coder",
-      "to": "tddy-build-qemu"
-    },
-    {
-      "row": "P74",
-      "from": "tddy-coder",
-      "to": "tddy-build-rust"
-    },
-    {
-      "row": "P75",
-      "from": "tddy-coder",
-      "to": "tddy-build-typescript"
-    },
-    {
       "row": "P76",
       "from": "tddy-coder",
       "to": "tddy-coding-agent-specs"
@@ -496,11 +471,6 @@
       "row": "P99",
       "from": "tddy-credential-sync",
       "to": "tddy-credentials"
-    },
-    {
-      "row": "P100",
-      "from": "tddy-daemon-auth",
-      "to": "tddy-core"
     },
     {
       "row": "P101",
@@ -1021,11 +991,6 @@
       "to": "tddy-lsp"
     },
     {
-      "row": "P200",
-      "from": "tddy-index-daemon",
-      "to": "tddy-service"
-    },
-    {
       "row": "P201",
       "from": "tddy-index-daemon",
       "to": "tddy-zed-extensions"
@@ -1154,11 +1119,6 @@
       "row": "P228",
       "from": "tddy-sandbox-recipes",
       "to": "tddy-core"
-    },
-    {
-      "row": "P229",
-      "from": "tddy-sandbox-runner",
-      "to": "tddy-agent-backend"
     },
     {
       "row": "P230",
@@ -1789,11 +1749,6 @@
       "to": "tddy-remote-shell"
     },
     {
-      "row": "P348",
-      "from": "tddy-telegram",
-      "to": "tddy-core"
-    },
-    {
       "row": "P349",
       "from": "tddy-telegram",
       "to": "tddy-daemon-kernel"
@@ -2173,11 +2128,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P425",
-      "from": "tddy-agent-skills",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P426",
       "from": "tddy-bsp",
       "to": "tddy-actions"
@@ -2233,19 +2183,9 @@
       "to": "tddy-task"
     },
     {
-      "row": "P437",
-      "from": "tddy-code-analysis",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P438",
       "from": "tddy-code-restructuring",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P439",
-      "from": "tddy-code-restructuring",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P440",
@@ -2300,11 +2240,6 @@
     {
       "row": "P450",
       "from": "tddy-credential-sync",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P451",
-      "from": "tddy-credentials",
       "to": "tddy-fs"
     },
     {
@@ -2515,11 +2450,6 @@
       "row": "P493",
       "from": "tddy-pty",
       "to": "tddy-task"
-    },
-    {
-      "row": "P494",
-      "from": "tddy-sandbox",
-      "to": "tddy-fs"
     },
     {
       "row": "P496",
@@ -2794,11 +2724,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P550",
-      "from": "tddy-subagent-worktree",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
@@ -2807,11 +2732,6 @@
       "row": "P553",
       "from": "tddy-supervisor",
       "to": "tddy-stdio"
-    },
-    {
-      "row": "P554",
-      "from": "tddy-task",
-      "to": "tddy-fs"
     },
     {
       "row": "P555",
@@ -2865,11 +2785,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P565",
-      "from": "tddy-tools",
-      "to": "tddy-sandbox"
-    },
-    {
       "row": "P566",
       "from": "tddy-tools",
       "to": "tddy-stdio"
@@ -2883,11 +2798,6 @@
       "row": "P568",
       "from": "tddy-vm",
       "to": "tddy-task"
-    },
-    {
-      "row": "P569",
-      "from": "tddy-work-queue",
-      "to": "tddy-fs"
     },
     {
       "row": "P570",
@@ -2975,16 +2885,6 @@
       "to": "tddy-log"
     },
     {
-      "row": "P588",
-      "from": "tddy-graph",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P589",
-      "from": "tddy-log",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P590",
       "from": "tddy-presenter",
       "to": "tddy-log"
@@ -3016,11 +2916,6 @@
       "to": "tddy-usage"
     },
     {
-      "row": "P596",
-      "from": "tddy-usage",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P597",
       "from": "tddy-workflow-engine",
       "to": "tddy-graph"
@@ -3029,16 +2924,6 @@
       "row": "T1",
       "from": "tddy-agent-launch",
       "to": "tddy-changeset"
-    },
-    {
-      "row": "T2",
-      "from": "tddy-coder",
-      "to": "tddy-changeset"
-    },
-    {
-      "row": "T3",
-      "from": "tddy-core",
-      "to": "tddy-session-catalog"
     },
     {
       "row": "T4",
@@ -3102,29 +2987,9 @@
       "to": "tddy-session-tool-client"
     },
     {
-      "row": "T16",
-      "from": "tddy-github",
-      "to": "tddy-git"
-    },
-    {
-      "row": "T17",
-      "from": "tddy-github",
-      "to": "tddy-session-worktree"
-    },
-    {
       "row": "T18",
       "from": "tddy-host-service",
       "to": "tddy-credentials"
-    },
-    {
-      "row": "T19",
-      "from": "tddy-livekit",
-      "to": "tddy-core"
-    },
-    {
-      "row": "T20",
-      "from": "tddy-livekit",
-      "to": "tddy-workflow-recipes"
     },
     {
       "row": "T21",
@@ -3209,11 +3074,6 @@
       "waits_for": "#1343"
     },
     {
-      "row": "T36",
-      "from": "tddy-session-worktree",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "T37",
       "from": "tddy-spawn",
       "to": "tddy-coder"
@@ -3222,11 +3082,6 @@
       "row": "T38",
       "from": "tddy-spawn",
       "to": "tddy-discovery"
-    },
-    {
-      "row": "T39",
-      "from": "tddy-supervisor",
-      "to": "tddy-coding-agent-specs"
     },
     {
       "row": "T40",
@@ -3261,11 +3116,6 @@
       "row": "T45",
       "from": "tddy-tool-engine",
       "to": "tddy-work-queue"
-    },
-    {
-      "row": "T46",
-      "from": "tddy-tools",
-      "to": "tddy-changeset"
     },
     {
       "row": "T47",
@@ -3314,29 +3164,9 @@
       "waits_for": "#1343"
     },
     {
-      "row": "T56",
-      "from": "tddy-agent-backend",
-      "to": "tddy-sandbox"
-    },
-    {
       "row": "T58",
       "from": "tddy-coding-subagent",
       "to": "tddy-actions"
-    },
-    {
-      "row": "T59",
-      "from": "tddy-core",
-      "to": "tddy-actions"
-    },
-    {
-      "row": "T60",
-      "from": "tddy-core",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "T61",
-      "from": "tddy-core",
-      "to": "tddy-task"
     },
     {
       "row": "T62",
@@ -3381,11 +3211,6 @@
       "from": "tddy-session-lifecycle",
       "to": "tddy-usage",
       "waits_for": "#1343"
-    },
-    {
-      "row": "T74",
-      "from": "tddy-usage",
-      "to": "tddy-coding-agent-specs"
     }
   ]
 }
