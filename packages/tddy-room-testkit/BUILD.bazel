@@ -19,6 +19,12 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
+    # The daemon `session_room_exec_tool_acceptance` starts finds `tddy-tools` in its toolchain directory, the sibling of
+    # its own executable under cargo (`target/debug`); a Bazel test binary has none, so the staged directory is named
+    # (the target is not called like its binary, hence staged; `#bazel-rust-3` 5/12).
+    test_bins = {"tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli"},
+    stage_test_bins = True,
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-room-testkit/tddy-room-testkit-test-bin-dir"},
     # Test support only: `wiring_tests_only` in the flat-dependency classification.
     testonly = True,
 )

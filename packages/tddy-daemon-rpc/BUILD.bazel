@@ -65,11 +65,13 @@ tddy_rust_crate(
         "tests/sandboxed_codebase_seatbelt_acceptance.rs",
         "tests/workspace_tool_sandbox_seatbelt_acceptance.rs",
     ],
-    # Suites that run the host's OpenSSH tools (`ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
+    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`; ripgrep's `rg`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
     nonhermetic_tag = "host-tools",
     nonhermetic_tests = [
         "tests/async_start_acceptance.rs",
+        # Its `Grep` call runs the host's ripgrep (`rg`, from the nix dev shell).
+        "tests/orchestrator_reach_acceptance.rs",
         "tests/settling_git_key_gate_acceptance.rs",
     ],
     # Reads tddy-session-lifecycle's and tddy-daemon's sources and manifests through `CARGO_MANIFEST_DIR/..`.

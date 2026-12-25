@@ -56,7 +56,6 @@ test  //packages/tddy-daemon-rpc:test-notify_operator_tool_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_base_freshness_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_delivery_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_reach_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_repo_root_resolution_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_role_exec_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_session_files_acceptance
@@ -145,6 +144,7 @@ excluded packages/tddy-daemon-rpc/tests/in_jail_conversation_acceptance.rs docs/
 excluded packages/tddy-daemon-rpc/tests/sandboxed_codebase_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
 excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
+nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-settling_git_key_gate_acceptance
 build //packages/tddy-daemon-rpc/api:api
 build //packages/tddy-session-tool-client/api:api
