@@ -66,13 +66,29 @@ pub fn workspace_bin(name: &str) -> PathBuf {
 /// A test that gives a child another working directory must hand it an absolute program path, since
 /// `Command` resolves a relative one against the *child's* directory. Cargo's `env!("CARGO_BIN_EXE_<bin>")`
 /// is absolute already; under Bazel it is relative to the runfiles root, where the test starts.
+/// The working directory is process-wide, though, and a test may have changed it (parallel tests
+/// of one binary share it), so when the working-directory join names nothing that exists and
+/// Bazel set `TEST_SRCDIR`, the fallback is `<TEST_SRCDIR>/_main` — the runfiles directory the
+/// value is relative to, whatever the working directory has become.
 pub fn absolute_program(program: &str) -> String {
     let path = Path::new(program);
     if path.is_absolute() {
         return program.to_string();
     }
     let cwd = std::env::current_dir().expect("the running test has a working directory");
-    cwd.join(path).to_string_lossy().into_owned()
+    let from_cwd = cwd.join(path);
+    if from_cwd.exists() {
+        return from_cwd.to_string_lossy().into_owned();
+    }
+    if let Some(srcdir) = std::env::var_os("TEST_SRCDIR") {
+        if !srcdir.is_empty() {
+            let from_runfiles = PathBuf::from(srcdir).join("_main").join(path);
+            if from_runfiles.exists() {
+                return from_runfiles.to_string_lossy().into_owned();
+            }
+        }
+    }
+    from_cwd.to_string_lossy().into_owned()
 }
 
 /// The example `name` in [`workspace_bin_dir`]`/examples` (with the platform's executable suffix).
@@ -198,6 +214,38 @@ mod tests {
         assert_eq!(
             PathBuf::from(program),
             cwd.join("packages/tddy-lsp/bin-fake_lsp")
+        );
+    }
+
+    #[test]
+    fn a_relative_program_missing_under_the_working_directory_falls_back_to_the_runfiles() {
+        // Given a runfiles root holding the program under `_main`, and a value of the
+        // shape Bazel hands a test (`../_main/…`) that names nothing under this process's
+        // (arbitrary) working directory
+        let runfiles_root =
+            std::env::temp_dir().join(format!("workspace-bins-runfiles-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&runfiles_root);
+        let runfiles = runfiles_root.as_path();
+        let main = runfiles.join("_main").join("packages").join("fake");
+        std::fs::create_dir_all(&main).expect("main dir");
+        std::fs::write(main.join("bin-fake"), "x").expect("program file");
+        let previous = std::env::var_os("TEST_SRCDIR");
+        std::env::set_var("TEST_SRCDIR", runfiles);
+
+        // When
+        let program = absolute_program("../_main/packages/fake/bin-fake");
+
+        // Then
+        match previous {
+            Some(value) => std::env::set_var("TEST_SRCDIR", value),
+            None => std::env::remove_var("TEST_SRCDIR"),
+        }
+        let _ = std::fs::remove_dir_all(&runfiles_root);
+        assert_eq!(
+            PathBuf::from(program),
+            runfiles
+                .join("_main")
+                .join("../_main/packages/fake/bin-fake")
         );
     }
 

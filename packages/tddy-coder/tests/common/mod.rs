@@ -27,11 +27,30 @@ pub fn isolated_presenter_session_dir(label: &str) -> PathBuf {
     tddy_core::output::create_session_dir_in(&base).expect("create_session_dir_in")
 }
 
+/// Pin `TDDY_GIT_BIN` to an absolute path, once, before any test of this binary changes the
+/// process working directory.
+///
+/// Bazel hands the tests a runfiles-relative value (`../_main/packages/tddy-git-stub/…`),
+/// and the resolvers that read it later — `tddy-git-exec` in the workflow, and the helpers
+/// below when they hand git another working directory — would resolve it against whatever
+/// directory this process happens to be in then. These tests chdir into their fixture repo
+/// (and share one working directory across parallel tests), so the relative value would
+/// resolve under the repo, where no stub exists. Cargo hands over an absolute path already,
+/// so this is a no-op there. Production resolution stays unchanged.
+fn pin_absolute_git_bin() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let program = tddy_workspace_bins::git_stub::program();
+        std::env::set_var("TDDY_GIT_BIN", program);
+    });
+}
+
 /// Create a temp directory with a git repo (init, commit, origin/master).
 /// Returns (output_dir, session_dir) where output_dir = base/repo (repo root) and session_dir = base/plan.
 /// Session dir is next to repo, not inside it, so session artifacts stay separate from the repo.
 /// Use output_dir for start_workflow when the workflow will run acceptance-tests (worktree creation).
 pub fn temp_dir_with_git_repo(label: &str) -> (PathBuf, PathBuf) {
+    pin_absolute_git_bin();
     let base = std::env::temp_dir().join(format!("tddy-cli-{}-{}", label, std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let output_dir = base.join("repo");
