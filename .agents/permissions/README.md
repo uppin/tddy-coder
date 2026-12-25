@@ -26,6 +26,17 @@ Nothing here auto-applies: each harness picks its rules up as described below.
 - `--settings` injection of these exact keys is verified working: a session
   started with the deny list refused `cat .env` citing the matching rule,
   and ran an allowed `git status` unprompted.
+- Launch wiring (not yet done — needs a code change, not YAML): tddy builds
+  every antigravity-cli `--settings` file at launch from the slot inputs
+  (`tddy-coding-agent-specs` `render_settings_permissions_json`: orchestrator
+  allow/deny lists only; the YAML `settings_permissions` slot declares just
+  flag + filename). There is no YAML knob to substitute this repo file.
+  Wiring it in means teaching the renderer to read
+  `<workdir>/.agents/permissions/antigravity.json` and merge its allow/deny
+  with the slot inputs (plus tests proving the merge). Note the merge alone
+  changes nothing while callers pass the fail-closed `deny: [command(*)]`:
+  deny wins, so every command still prompts until the orchestrator relaxes
+  its default inputs for sessions that opt into these rules.
 
 ## What Muse Code honours
 
@@ -37,6 +48,18 @@ Nothing here auto-applies: each harness picks its rules up as described below.
   the launch approval mode (`on-request` default), not by file rules, and no
   local schema documents authorable per-command rules. So this directory
   ships no Muse rules file: there is nothing for it to be read by.
+- Launch wiring: the repo spec (`packages/tddy-coding-agent-specs/specs/muse.yaml`)
+  cannot pass a policy — its slots are `unsupported` and its argv is fixed,
+  so there is no flag slot to add a narrow policy to. Probed against a real
+  `muse` binary: `--approval-mode` (untrusted|on-request|never) and
+  `--permission-profile <ID>` both exist, but the mode is global (never is a
+  blanket allow-all, forbidden) and named profiles must be defined somewhere
+  no local schema documents — profile objects need `approval` plus three
+  more dimensions (`network` and `filesystem` structs probed; per-command
+  rules do not appear in the profile shape at all). What it would take:
+  spec argv/slot support for the two flags, plus a documented profile
+  definition supporting per-command narrowing that does not exist today.
+  Until then: no Muse launch change; leave prompts driven by launch mode.
 
 ## Rule design (both lists)
 

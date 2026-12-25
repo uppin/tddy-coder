@@ -12,7 +12,10 @@
 # daemon.yaml `cli_harnesses.muse-cli.binary_path`) still names the binary.
 #
 # Muse takes no allow-list, deny-list or permission-prompt flag and no MCP registration on
-# today's launch: those slots are `unsupported`. Its lifecycle hooks travel on the command line
+# today's launch: those slots are `unsupported`. The binary does offer `--approval-mode`
+# (untrusted|on-request|never) and `--permission-profile <ID>`, but neither is wired here:
+# the mode is global, and no named profile with per-command narrowing is definable from
+# local schema. Its lifecycle hooks travel on the command line
 # (`-c hooks=…`), not in a file: project `.muse/hooks.json` loads only in a trusted workspace.
 schema_version: 1
 id: muse
