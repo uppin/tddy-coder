@@ -143,9 +143,20 @@ config:
   root) plus user/net/mount namespaces (`linux-sandbox` mounts `/sys/fs/cgroup` read-only):
   `bazel test --config=cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke …`.
 
+- **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
+  their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
+  darwin-sandbox (`sandbox_apply: Operation not permitted`, exit 71), so they run unsandboxed against the
+  host's `/usr/bin/sandbox-exec`, which Bazel never fetches. They need nothing from nix:
+  `bazel test --config=seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance …`.
+  Screen a crate for them with `grep -ln 'sandbox-exec\|sandbox_apply\|seatbelt' packages/<crate>/tests`, then
+  let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
+  case and stays `excluded` with its real cause in the TODO.
+
 A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
 and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did
-not execute it, naming the exact command above.
+not execute it, naming the exact command above. The one exception is `nonhermetic-test seatbelt <label>`:
+on macOS the runner runs those itself, in a separate `bazel test --config=seatbelt` after the hermetic
+run (they need no nix); elsewhere they are built, not run.
 
 ## Conventions of `tddy_rust_crate`
 
