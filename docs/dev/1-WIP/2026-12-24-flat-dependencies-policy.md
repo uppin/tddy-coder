@@ -33,7 +33,7 @@ Per the policy this PR introduces ([guide](../guides/flat-dependencies.md), plan
 | `tddy-credential-sync` | deep module | Gains `//packages/tddy-credential-sync/api` |
 | `//packages/tddy-credential-sync/api` | interface (by its name) | New: `AccountSyncSummary`, `PeerTransport`, `PeerId`, `RecordKey`, `PeerAdvertisement`, `SignedAdvertisement`, `WrappedRecords`, `Ack`, `TransportError` |
 | `tddy-accounts` | deep module | Its library **and its tests** depend on `//packages/tddy-credential-sync/api` only (they use `AccountSyncSummary` alone) |
-| `tddy-fs` | library | `testing::production_code_in` scans `api/` beside `src/` |
+| `tddy-fs` (or `tddy-fs-testing` after Split PR 2) | deep module (reclassified) / library for tests | `production_code_in` scans `api/` beside `src/` |
 | `//tools/flat-dependencies:*` | outside `packages/`; Python tests | Guard and line counter |
 
 - **Edges added** (rule 11 — each names an `:api`):
@@ -78,7 +78,7 @@ Adopt the flat-dependency policy of `tinker-studio` (`docs/architecture/flat-dep
 
 - `docs/dev/guides/flat-dependencies.md`: the policy — the operator's two rules, the classes, the rule per target, interfaces, size (treatments, parts of a crate, `whole`, tests-only parts, packages over the limit), depth target, allowlist and its lock, edges no row may hold, classification with its judgement calls and corrections, metrics, planning rules 1–11, the guard
 - `tools/flat-dependencies/crates.json`: the class of every one of the 136 crates, by path; no per-target overrides
-- `tools/flat-dependencies/allowlist.json`: 411 `P` rows and 55 `T` rows of deep → deep edges, numbered, with `waits_for` on the rows of crates still off Bazel
+- `tools/flat-dependencies/allowlist.json`: 597 `P` rows (110 waiting) and 74 `T` rows (25 waiting) of deep → deep edges, numbered, with `waits_for` on the rows of crates still off Bazel (P1–P411 / T1–T55 original + P412–P580 / T56–T70 from the 9 stateful crates + P581–P597 / T71–T74 from `tddy-log`, `tddy-graph`, `tddy-usage`, `tddy-process-capture`; never renumbered)
 - `tools/flat-dependencies/guard_test.py`: `MAY_STAY`, the lock of the allowlist (row number + edge), the repository tests and the rule on small graphs
 - `tools/flat-dependencies/guard.py`: the guard (red stub in this commit)
 - `tools/flat-dependencies/lines.py` + `lines_test.py`: the line counter of § Size (ported, implemented: the numbers of this changeset come from it)
@@ -96,7 +96,7 @@ Adopt the flat-dependency policy of `tinker-studio` (`docs/architecture/flat-dep
 - Does not add any CI workflow job (Bazel stays host-only; cargo stays the build of record)
 - Does not add any external dependency to `MODULE.bazel`, `Cargo.toml`, or `Cargo.lock`
 - Does not split the 11 packages over 10,000 lines: the size rule is a planning rule, and the order of their splits is a TODO record
-- Does not cut the edges no row may hold (guide § Edges no row may hold); see § Open decision
+- Does not cut the 15 remaining edges no row may hold (guide § Edges no row may hold): two separate split PRs off `master` cut them and land **before** `#1357` (order: split PRs → `#1357` → wave-3 rebase)
 
 ## Placement
 
@@ -136,15 +136,15 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 - 118/136 Rust workspace crates build and test under Bazel; 18 remain `_OFF_BAZEL` (`#1340`–`#1348`).
 - `bazel/rust.bzl` has `tddy_rust_crate` with no `:api` subpackage macro, no `has_api`, no `testonly` and no `_drop_upgraded_apis`.
 - No flat-dependency policy, class table, allowlist or guard exists.
-- Measured with the source's rules: 411 deep → deep production edges between packages (95 involve a crate off Bazel) and 55 test-only ones (21), plus 11 edges no row may hold. 11 packages are over 10,000 production or test lines, counted without blank lines and comments.
+- Measured with the source's rules and the operator's 2026-12-25 reclassifications (98 deep modules, 7 libraries, 3 contracts, 13 wiring, 8 libraries for tests, 7 wiring tests-only): **597 deep → deep production edges** (110 waiting for `#1340`–`#1348`) and **74 test-only ones** (25 waiting), plus **15 edges no row may hold** (12 cut in Split PR 1, 3 cut in Split PR 2, both landing before `#1357`). 11 packages are over 10,000 production or test lines, counted without blank lines and comments.
 - `packages/tddy-fs/src/testing.rs::production_code_in` walks only `crate_dir/src`.
 
 ## State B (target state when green)
 
 - `docs/dev/guides/flat-dependencies.md` published and linked from `AGENTS.md`.
-- `crates.json` classifies all 136 crates; `allowlist.json` holds 411 `P` and 55 `T` rows, equal to `MAY_STAY`, none stale.
+- `crates.json` classifies all 136 crates (98 deep, 7 library, 3 contract, 13 wiring, 8 library for tests, 7 wiring tests-only); `allowlist.json` holds **597 `P` and 74 `T` rows** (adjusted at rebase onto the two split PRs for any baseline `T` rows created by `::testing` moves), equal to `MAY_STAY`, none stale.
 - Every target of a library for tests or a wiring node (tests only) on Bazel is `testonly = True`.
-- The edges no row may hold that are on Bazel are cut, or the operator decided otherwise (§ Open decision).
+- All 15 edges no row may hold have landed via the two pre-landing split PRs off `master` (Split PR 1: tests & test kits; Split PR 2: libraries do no I/O) before this PR rebases and goes green.
 - `bazel/rust.bzl` provides `tddy_rust_api`, `tddy_rust_crate(has_api = True, testonly = True)`, `api-cargo-files` and `_drop_upgraded_apis`.
 - `packages/tddy-credentials/api/` and `packages/tddy-credential-sync/api/` prove `:api` end-to-end; `tddy-accounts` and its tests depend only on `//packages/tddy-credential-sync/api`; `//tools/flat-dependencies:api_diamond_wiring_test` proves type unification across the diamond.
 - `tddy_fs::testing::production_code_in` scans `api/` beside `src/` (pinned by a unit test in `tddy-fs`).
@@ -155,11 +155,11 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 
 1. **`bazel/rust.bzl` `:api` support:** `tddy_rust_api(...)`, `has_api = False`, `testonly = False` passed to every target of the crate, `api-cargo-files` wiring into `<name>-cargo-files` and `package_files`, and `_drop_upgraded_apis` (E0464 when `dev_deps` swaps an `:api` for the implementation — needed only where a `T` row stands; the proof needs none). **No `bin_deps`**: a program that joins implementations is in a wiring package.
 2. **`testonly = True`** on every target of the libraries for tests and wiring nodes (tests only) on Bazel (`tddy-acp-stub`, `tddy-demo-tui`, `tddy-git-stub`, `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons`, `tddy-tui-testkit`, `tddy-workspace-bins`, `tddy-integration-tests`, `tddy-sandbox-testkit`, `tddy-vm-testkit`), and on the fixture binaries `bin-fake_lsp`, `bin-stdio-echo-fixture`, `bin-execute-tool-stdio-fixture`.
-3. **Cut the edges no row may hold that are on Bazel** (guide § Edges no row may hold), as the operator decides (§ Open decision).
-4. **Extend `tddy-fs`:** `production_code_in` walks `crate_dir/api` beside `crate_dir/src`, with a unit test.
+3. **Rebase onto `master` after `#1358` (Split PR 1) and `#1359` (Split PR 2) merge**, reconcile any new baseline `T` rows from `::testing` moves into `allowlist.json` / `MAY_STAY` (appending after highest numbers, never renumbering), and add `tddy-fs-testing` to `crates.json` and `FLAT_DEPENDENCY_PACKAGES`.
+4. **Extend `production_code_in` (`tddy-fs-testing` after Split PR 2, or `tddy-fs`):** scan `crate_dir/api` beside `crate_dir/src`, with a unit test.
 5. **Prove `:api` on real crates:** `packages/tddy-credentials/api/` (`AccountId`, `ProviderId`) and `packages/tddy-credential-sync/api/` (deps `//packages/tddy-credentials/api` only), each re-exported by its implementation through `mod _api_dispatch`; `tddy-accounts` (library and tests) on `//packages/tddy-credential-sync/api`; `tools/flat-dependencies/api_diamond_wiring_test.rs` + `rust_test(name = "api_diamond_wiring_test")`.
 6. **Implement `guard.py`** as the port of tinker-studio's guard (`edges`, `node_of`, `by_crate`, `reached_from`, `classes`, `allowlist`, `members`, `problems`), adapted: packages below `packages/`, the `api/` subpackage as `<crate>:api`, `crates.json` / `allowlist.json` instead of Markdown tables, Cargo members for the crates off Bazel, the texts and tools outside `packages/` of `TEXTS` / `TOOLS`. Python 3.9 standard library only.
-7. **Verify:** `scripts/flat-dependencies-check.sh` and `scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt` exit 0.
+7. **Verify:** `scripts/flat-dependencies-check.sh` and `scripts/bazel-acceptance.sh bazel/acceptance/flat-dependencies-policy.txt` exit 0. *(Runner notes from red verification: (i) `scripts/bazel-acceptance.sh` aborts on target-pattern errors before its test phase — intentional fail-fast, so run existing test labels directly if checking partial progress before `:api` targets exist; (ii) `scripts/flat-dependencies-check.sh` currently runs under `set -e` and stops on a red `guard_test` before printing the Rule 10 size list — decide at `/green` whether to capture the test exit code and still print the informational size list before exiting non-zero.)*
 8. **Negative controls:** `crate::crypto::hmac_sha256` in `tddy-credential-sync/api/summary.rs` fails `bazel build //packages/tddy-credential-sync/api` (E0433); `std::fs::read("x")` there fails `//packages/tddy-credential-sync:test-fs_port`; a new row, a reused row number and a forbidden edge each fail `guard_test`. Restore each.
 9. **`AGENTS.md` and the `migration-to-bazel` lesson** (next free number against `origin/master`).
 10. **Bazel regression + scoped gates:** `scripts/bazel-acceptance.sh --all`; cargo gates are CI's.
@@ -196,32 +196,39 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 
 ## Where the debt is (edge clusters)
 
-Rows by the package they point at — the implementations others reach into (`P` / `T`):
+Rows by the package they point at — the implementations others reach into (`P` / `T`, after the 2026-12-25 reclassifications):
 
 | Reached package | `P` rows | Fix that clears the cluster |
 |---|---|---|
+| `tddy-fs` | 68 | Split `Fs` port contract from `DiskFs`/`AsyncFs` adapter (`tddy-fs/api`) |
 | `tddy-service` | 40 | Its services behind an `:api` (or the shared types down into a contract) |
 | `tddy-core` | 39 | `tddy-core` is a facade; its consumers move to the crates it re-exports, or to their `:api` |
+| `tddy-task` | 29 | `tddy-task/api` |
 | `tddy-daemon-kernel` | 23 | `tddy-daemon-kernel/api` |
+| `tddy-git-exec` | 20 | `tddy-git-exec/api` |
 | `tddy-github` | 16 (+2 `T`) | `tddy-github/api` |
 | `tddy-discovery` | 14 | `tddy-discovery/api` |
 | `tddy-host-service`, `tddy-remote-shell`, `tddy-worktree-service` | 11 each | an `:api` each |
 | `tddy-coding-agent-specs`, `tddy-session-activity`, `tddy-build` | 10 each | an `:api` each |
 | `tddy-changeset` (tests) | 8 `T` | an in-memory fake or a library for tests |
 
-Rows by the package they come from — the deep modules that reach most (`P`): `tddy-session-lifecycle` 38, `tddy-daemon-rpc` 33, `tddy-agent-launch` 31, `tddy-session-split` 19, `tddy-coder` 18, `tddy-session-agents` 15, `tddy-tools` 13, `tddy-session-activity` 12. Three of the top four are also over the size limit, and two (`tddy-session-lifecycle`, `tddy-daemon-rpc`) come onto Bazel in `#1343` and `#1345`, whose re-plans can start the cuts.
+Rows by the package they come from — the deep modules that reach most (`P`): `tddy-session-lifecycle` 46, `tddy-daemon-rpc` 37, `tddy-agent-launch` 36, `tddy-session-split` 21, `tddy-coder` 20, `tddy-session-agents` 18, `tddy-tools` 15, `tddy-session-activity` 14. Three of the top four are also over the size limit, and two (`tddy-session-lifecycle`, `tddy-daemon-rpc`) come onto Bazel in `#1343` and `#1345`, whose re-plans start the cuts.
 
-## Classification concerns
+## Classification concerns (resolved 2026-12-25)
 
-- **`tddy-service` was a library that hid 40 rows.** It holds service implementations and depends on `tddy-core` and `tddy-tui`. Corrected to deep module (guide § Corrections): the correction adds 42 `P` rows and one `T` row.
-- **`testonly` lumped two classes together** and let test kits depend on deep modules. Split per the source; three test kits that build real modules are wiring nodes (tests only), and the deep-module tests that use them are wiring-level tests (edges no row may hold).
-- **Libraries that hold state or do I/O** — `tddy-fs` (60 deep dependents), `tddy-task` (26), `tddy-git-exec` (19), `tddy-sandbox` (13), `tddy-stdio` (12), `tddy-session-store` (9), `tddy-actions` (9), `tddy-metrics` (5), `tddy-pty` (5), `tddy-log`, `tddy-process-capture`, `tddy-connectrpc`, `tddy-tauri-rpc`. The source says a library does no I/O and keeps no state. **Not changed here:** each correction would add a row per deep dependent (about 160 together), and several are ports with adapters that may split into a contract plus an adapter. Listed as judgement calls in the guide for the operator.
+- **`tddy-service`: library → deep module.** Added 42 `P` rows and 1 `T` row.
+- **Nine stateful/I-O crates (`tddy-fs`, `tddy-task`, `tddy-git-exec`, `tddy-sandbox`, `tddy-stdio`, `tddy-session-store`, `tddy-actions`, `tddy-metrics`, `tddy-pty`) → deep module.** Operator settled (2026-12-25); appended `P412`–`P580` (169 `P`) and `T56`–`T70` (15 `T`) without renumbering. Longest library chain dropped from 3 to 2 (`tddy-tauri-rpc` → `tddy-rpc` → `tddy-limits`).
+- **Four additional I-O/stateful crates (`tddy-log`, `tddy-graph`, `tddy-usage`, `tddy-process-capture`) → deep module.** Operator settled (2026-12-25); appended `P581`–`P597` (17 `P`) and `T71`–`T74` (4 `T`) without renumbering. Eliminated 5 forbidden edges (4 from Split PR 2 and `tddy-usage` → `tddy-coding-agent-specs` from Split PR 1, now `T74`).
+- **`tddy-tui-testkit`: library for tests → wiring node (tests only).** Operator settled (2026-12-25); wraps real `tddy_service::VirtualTuiSession` for `tddy-e2e` and `tddy-livekit-compat-tests`, clearing 3 of the original 11 forbidden edges without code changes.
 - **Wiring nodes that may hold behaviour** — `tddy-demo-runner` ("orchestrator"), `tddy-daemon` (6,167 production lines), `tddy-tools-cli`. The guard cannot see behaviour in a wiring node; reviewers should.
-- **Libraries chain 3 hops** (`tddy-stdio` → `tddy-rpc` → `tddy-metrics` → `tddy-limits`): one library is doing a deep module's job (likely `tddy-metrics`, which serves a listener).
 
-## Open decision (for the operator, at 6e)
+## Settled decisions (operator, 2026-12-25)
 
-The guard cannot pass while an edge no row may hold exists. Eleven do (guide § Edges no row may hold); eight are on Bazel now, three arrive with `#1340`/`#1343`/`#1345`/`#1347`. Either `/green` of this PR cuts the eight on Bazel (small: move `tddy-testing-commons`' use of `tddy-core` into the crates that need it, move three test files into tests-only wiring parts, rewrite two library tests onto fakes), or a ground-softening PR does it first. The wave-3 PRs that bring the other three onto Bazel cut them (§ Changes for the wave-3 re-plan).
+1. The 9 stateful/I-O libraries plus `tddy-log`, `tddy-graph`, `tddy-usage`, and `tddy-process-capture` are `deep_module`s (`P412`–`P597` and `T56`–`T74` appended; existing numbers never changed).
+2. `tddy-tui-testkit` is `wiring_tests_only` (clears 3 forbidden edges).
+3. All 15 remaining edges no row may hold are cut in **two separate split PRs off `master` that land BEFORE `#1357`** (order: `#1358` + `#1359` → `#1357` → wave-3 rebase):
+   - **`#1358` (Split PR 1 — tests & test kits, `feature/flat-deps/cut-test-support-edges`):** cuts 12 edges (`tddy-testing-commons` → `tddy-core`/`tddy-git-exec`/`tddy-task`/`tddy-sandbox`, `tddy-test-hosts` → `tddy-actions`, `tddy-acp-stub` → `tddy-fs`, `tddy-session-lifecycle` → `tddy-test-hosts`, `tddy-model-registry` → `tddy-daemon`, `tddy-daemon-rpc` → `tddy-room-testkit`, `tddy-sandbox-darwin` → `tddy-sandbox-testkit`, `tddy-vm` → `tddy-vm-testkit`, `tddy-connectrpc` → `tddy-service`).
+   - **`#1359` (Split PR 2 — libraries do no I/O, `feature/flat-deps/cut-library-io-edges`):** cuts 3 edges (`tddy-limits` → `tddy-fs`, `tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`).
 
 ## Changes for the wave-3 re-plan
 

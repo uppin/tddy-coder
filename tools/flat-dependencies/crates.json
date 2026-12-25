@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "The class of every package below packages/ (docs/dev/guides/flat-dependencies.md § The classes), keyed by its Cargo package name, with its path. The guard takes the class of a target from its package, and from the name `api`; there are no per-target overrides. A part of a crate has a row of its own. A change of a class gives its reason under § Corrections of the guide.",
+  "description": "The class of every package below packages/ (docs/dev/guides/flat-dependencies.md \u00a7 The classes), keyed by its Cargo package name, with its path. The guard takes the class of a target from its package, and from the name `api`; there are no per-target overrides. A part of a crate has a row of its own. A change of a class gives its reason under \u00a7 Corrections of the guide.",
   "classes": [
     "library",
     "contract",
@@ -14,7 +14,7 @@
     "tddy-accounts": {
       "path": "packages/tddy-accounts",
       "class": "deep_module",
-      "note": "accounts.AccountsService — what a person can see and curate in a daemon's credential store"
+      "note": "accounts.AccountsService \u2014 what a person can see and curate in a daemon's credential store"
     },
     "tddy-acp": {
       "path": "packages/tddy-acp",
@@ -29,7 +29,7 @@
     "tddy-actions": {
       "path": "packages/tddy-actions",
       "class": "deep_module",
-      "note": "Unified action spec and runtime primitives. Corrected from library: it runs actions as processes and tasks through tddy-fs and tddy-task, see § Corrections"
+      "note": "Unified action spec and runtime primitives. Corrected from library: it runs actions as processes and tasks through tddy-fs and tddy-task, see \u00a7 Corrections"
     },
     "tddy-agent-backend": {
       "path": "packages/tddy-agent-backend",
@@ -49,7 +49,7 @@
     "tddy-app-debug": {
       "path": "packages/tddy-app-debug",
       "class": "deep_module",
-      "note": "App debug tools (#app-debug): eligibility, operator grants, the operator's attached dashboard windows, the gate every AppDebug* tool passes, and its write-ahead audit — served as app_debug.AppDebugService"
+      "note": "App debug tools (#app-debug): eligibility, operator grants, the operator's attached dashboard windows, the gate every AppDebug* tool passes, and its write-ahead audit \u2014 served as app_debug.AppDebugService"
     },
     "tddy-askpass": {
       "path": "packages/tddy-askpass",
@@ -69,7 +69,7 @@
     "tddy-build": {
       "path": "packages/tddy-build",
       "class": "deep_module",
-      "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config → BuildPlugin). Depends only on tddy-actions and tddy-task — no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
+      "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
     },
     "tddy-build-buildroot": {
       "path": "packages/tddy-build-buildroot",
@@ -139,7 +139,7 @@
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
       "class": "deep_module",
-      "note": "A coding agent (Claude Code, Codex, OpenCode, …) as a session subagent: its catalog rows, its confinement, the launcher port and the SubagentSession over the ACP driver"
+      "note": "A coding agent (Claude Code, Codex, OpenCode, \u2026) as a session subagent: its catalog rows, its confinement, the launcher port and the SubagentSession over the ACP driver"
     },
     "tddy-connectrpc": {
       "path": "packages/tddy-connectrpc",
@@ -159,7 +159,7 @@
     "tddy-credentials": {
       "path": "packages/tddy-credentials",
       "class": "deep_module",
-      "note": "Where a secret lives and what it takes to read one — a provider-extensible credential store, sealed at rest and openable only while a user session exists"
+      "note": "Where a secret lives and what it takes to read one \u2014 a provider-extensible credential store, sealed at rest and openable only while a user session exists"
     },
     "tddy-daemon": {
       "path": "packages/tddy-daemon",
@@ -169,7 +169,7 @@
     "tddy-daemon-auth": {
       "path": "packages/tddy-daemon-auth",
       "class": "deep_module",
-      "note": "The daemon's identity boundary — GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
+      "note": "The daemon's identity boundary \u2014 GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
     },
     "tddy-daemon-extensions": {
       "path": "packages/tddy-daemon-extensions",
@@ -184,7 +184,7 @@
     "tddy-daemon-livekit": {
       "path": "packages/tddy-daemon-livekit",
       "class": "deep_module",
-      "note": "The daemon's LiveKit surface — per-worktree session rooms, common-room peer discovery, and the rooms observability service. Extracted from tddy-daemon"
+      "note": "The daemon's LiveKit surface \u2014 per-worktree session rooms, common-room peer discovery, and the rooms observability service. Extracted from tddy-daemon"
     },
     "tddy-daemon-rpc": {
       "path": "packages/tddy-daemon-rpc",
@@ -194,7 +194,7 @@
     "tddy-daemon-sandbox": {
       "path": "packages/tddy-daemon-sandbox",
       "class": "deep_module",
-      "note": "The daemon's sandbox orchestration — jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
+      "note": "The daemon's sandbox orchestration \u2014 jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
     },
     "tddy-demo": {
       "path": "packages/tddy-demo",
@@ -234,7 +234,7 @@
     "tddy-fs": {
       "path": "packages/tddy-fs",
       "class": "deep_module",
-      "note": "Filesystem port trait, the real-disk adapter DiskFs, the in-memory MemFs, atomic writes. Corrected from library: DiskFs does the disk I/O of 60+ crates, and AsyncFs runs it on a blocking pool, see § Corrections"
+      "note": "Filesystem port trait, the real-disk adapter DiskFs, the in-memory MemFs, atomic writes. Corrected from library: DiskFs does the disk I/O of 60+ crates, and AsyncFs runs it on a blocking pool, see \u00a7 Corrections"
     },
     "tddy-git": {
       "path": "packages/tddy-git",
@@ -249,7 +249,7 @@
     "tddy-git-exec": {
       "path": "packages/tddy-git-exec",
       "class": "deep_module",
-      "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH). Corrected from library: it reads the environment and PATH and builds the git process that every caller runs, see § Corrections"
+      "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH). Corrected from library: it reads the environment and PATH and builds the git process that every caller runs, see \u00a7 Corrections"
     },
     "tddy-git-stub": {
       "path": "packages/tddy-git-stub",
@@ -268,8 +268,8 @@
     },
     "tddy-graph": {
       "path": "packages/tddy-graph",
-      "class": "library",
-      "note": "Workflow graph model over tddy-fs"
+      "class": "deep_module",
+      "note": "Workflow graph engine: Session::new builds AsyncFs over DiskFs and persists graph sessions to disk (reclassified from library: does disk I/O)"
     },
     "tddy-host-roster": {
       "path": "packages/tddy-host-roster",
@@ -279,7 +279,7 @@
     "tddy-host-service": {
       "path": "packages/tddy-host-service",
       "class": "deep_module",
-      "note": "The hosts a daemon knows — the durable registry, each host's tooling probe, its telemetry, the prompts it raises and the ssh keys it can be given — served as host.HostService"
+      "note": "The hosts a daemon knows \u2014 the durable registry, each host's tooling probe, its telemetry, the prompts it raises and the ssh keys it can be given \u2014 served as host.HostService"
     },
     "tddy-index-daemon": {
       "path": "packages/tddy-index-daemon",
@@ -323,23 +323,23 @@
     },
     "tddy-log": {
       "path": "packages/tddy-log",
-      "class": "library",
-      "note": "Config-driven log sink and stdio-safe routing"
+      "class": "deep_module",
+      "note": "The tddy log sink: global LOG_FS state defaulting to DiskFs, writes log files to disk (reclassified from library: holds global state and does disk I/O)"
     },
     "tddy-lsp": {
       "path": "packages/tddy-lsp",
       "class": "deep_module",
-      "note": "Reusable language-server (LSP) support — allow-list, JSON-RPC client, long-running server task, per-(workspace,language) registry"
+      "note": "Reusable language-server (LSP) support \u2014 allow-list, JSON-RPC client, long-running server task, per-(workspace,language) registry"
     },
     "tddy-lsp-executor": {
       "path": "packages/tddy-lsp-executor",
       "class": "deep_module",
-      "note": "Concrete LspExecutor — binds tddy-build target discovery to the tddy-lsp registry; registered by the daemon and sandbox-app."
+      "note": "Concrete LspExecutor \u2014 binds tddy-build target discovery to the tddy-lsp registry; registered by the daemon and sandbox-app."
     },
     "tddy-metrics": {
       "path": "packages/tddy-metrics",
       "class": "deep_module",
-      "note": "Per-instance Prometheus metrics registry and /metrics listener. Corrected from library: it keeps the counters of the daemon between calls, serves /metrics and walks the process tree in /proc, see § Corrections"
+      "note": "Per-instance Prometheus metrics registry and /metrics listener. Corrected from library: it keeps the counters of the daemon between calls, serves /metrics and walks the process tree in /proc, see \u00a7 Corrections"
     },
     "tddy-metrics-store": {
       "path": "packages/tddy-metrics-store",
@@ -349,7 +349,7 @@
     "tddy-model-registry": {
       "path": "packages/tddy-model-registry",
       "class": "deep_module",
-      "note": "The daemon's model registry and its ACP bridge — models.ModelRegistryService and acp.AcpService, extracted from tddy-daemon"
+      "note": "The daemon's model registry and its ACP bridge \u2014 models.ModelRegistryService and acp.AcpService, extracted from tddy-daemon"
     },
     "tddy-presenter": {
       "path": "packages/tddy-presenter",
@@ -358,18 +358,18 @@
     },
     "tddy-process-capture": {
       "path": "packages/tddy-process-capture",
-      "class": "library",
-      "note": "Standalone bounded process-tree capture utility"
+      "class": "deep_module",
+      "note": "Process-tree capture before kill: spawns external diagnostic commands, walks ProcessTree via tddy-metrics, and writes summary.json to disk (reclassified from library: spawns processes and does disk I/O)"
     },
     "tddy-projects": {
       "path": "packages/tddy-projects",
       "class": "deep_module",
-      "note": "The repositories a daemon knows, their hosts and their branches — project.ProjectService. Extracted from tddy-daemon"
+      "note": "The repositories a daemon knows, their hosts and their branches \u2014 project.ProjectService. Extracted from tddy-daemon"
     },
     "tddy-pty": {
       "path": "packages/tddy-pty",
       "class": "deep_module",
-      "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see § Corrections"
+      "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see \u00a7 Corrections"
     },
     "tddy-rdp": {
       "path": "packages/tddy-rdp",
@@ -379,7 +379,7 @@
     "tddy-remote-git-repo": {
       "path": "packages/tddy-remote-git-repo",
       "class": "deep_module",
-      "note": "Serve a tddy-daemon project as a git remote over LiveKit — git's GIT_SSH_COMMAND shim"
+      "note": "Serve a tddy-daemon project as a git remote over LiveKit \u2014 git's GIT_SSH_COMMAND shim"
     },
     "tddy-remote-git-repo-cli": {
       "path": "packages/tddy-remote-git-repo-cli",
@@ -389,7 +389,7 @@
     "tddy-remote-shell": {
       "path": "packages/tddy-remote-shell",
       "class": "deep_module",
-      "note": "The remote-shell port: run a command on a machine the daemon does not serve — one-shot, streamed, or as an argv for a local PTY — with OpenSSH as its first transport"
+      "note": "The remote-shell port: run a command on a machine the daemon does not serve \u2014 one-shot, streamed, or as an argv for a local PTY \u2014 with OpenSSH as its first transport"
     },
     "tddy-room-client": {
       "path": "packages/tddy-room-client",
@@ -409,7 +409,7 @@
     "tddy-sandbox": {
       "path": "packages/tddy-sandbox",
       "class": "deep_module",
-      "note": "Cross-platform sandbox port abstraction and plan builders. Corrected from library: it decides what a jail may reach and launches the platform runner, see § Corrections"
+      "note": "Cross-platform sandbox port abstraction and plan builders. Corrected from library: it decides what a jail may reach and launches the platform runner, see \u00a7 Corrections"
     },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",
@@ -454,7 +454,7 @@
     "tddy-screen-sharing": {
       "path": "packages/tddy-screen-sharing",
       "class": "deep_module",
-      "note": "Screen sharing — screen_sharing.ScreenSharingService, extracted from tddy-daemon"
+      "note": "Screen sharing \u2014 screen_sharing.ScreenSharingService, extracted from tddy-daemon"
     },
     "tddy-screenshare": {
       "path": "packages/tddy-screenshare",
@@ -469,7 +469,7 @@
     "tddy-service": {
       "path": "packages/tddy-service",
       "class": "deep_module",
-      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see § Corrections"
+      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
     },
     "tddy-session-actions": {
       "path": "packages/tddy-session-actions",
@@ -479,12 +479,12 @@
     "tddy-session-activity": {
       "path": "packages/tddy-session-activity",
       "class": "deep_module",
-      "note": "Agent activity, session status, notifications and ACP transcript replay — activity.ActivityService. Extracted from tddy-daemon"
+      "note": "Agent activity, session status, notifications and ACP transcript replay \u2014 activity.ActivityService. Extracted from tddy-daemon"
     },
     "tddy-session-agents": {
       "path": "packages/tddy-session-agents",
       "class": "deep_module",
-      "note": "The roster of agents attached to a session and the conversations held with them — session_agents.SessionAgentService. Extracted from tddy-daemon"
+      "note": "The roster of agents attached to a session and the conversations held with them \u2014 session_agents.SessionAgentService. Extracted from tddy-daemon"
     },
     "tddy-session-catalog": {
       "path": "packages/tddy-session-catalog",
@@ -499,7 +499,7 @@
     "tddy-session-files": {
       "path": "packages/tddy-session-files",
       "class": "deep_module",
-      "note": "Session file I/O — workflow files, agent context sync, uploads, staged attachments and host documents. Extracted from tddy-daemon"
+      "note": "Session file I/O \u2014 workflow files, agent context sync, uploads, staged attachments and host documents. Extracted from tddy-daemon"
     },
     "tddy-session-lifecycle": {
       "path": "packages/tddy-session-lifecycle",
@@ -514,7 +514,7 @@
     "tddy-session-store": {
       "path": "packages/tddy-session-store",
       "class": "deep_module",
-      "note": "Session directory on-disk storage primitives and workflow error type. Corrected from library: it reads and writes the session directory and runs session actions over TaskRegistry, see § Corrections"
+      "note": "Session directory on-disk storage primitives and workflow error type. Corrected from library: it reads and writes the session directory and runs session actions over TaskRegistry, see \u00a7 Corrections"
     },
     "tddy-session-sync": {
       "path": "packages/tddy-session-sync",
@@ -539,7 +539,7 @@
     "tddy-spawn": {
       "path": "packages/tddy-spawn",
       "class": "deep_module",
-      "note": "Spawning a session's process — the unprivileged spawn worker forked before tokio starts, and delegation to the privileged supervisor. Extracted from tddy-daemon"
+      "note": "Spawning a session's process \u2014 the unprivileged spawn worker forked before tokio starts, and delegation to the privileged supervisor. Extracted from tddy-daemon"
     },
     "tddy-ssh-key": {
       "path": "packages/tddy-ssh-key",
@@ -549,7 +549,7 @@
     "tddy-stdio": {
       "path": "packages/tddy-stdio",
       "class": "deep_module",
-      "note": "stdio/IPC transport adapter for tddy-rpc. Corrected from library: it owns the child process pipes and the frame pump over them, see § Corrections"
+      "note": "stdio/IPC transport adapter for tddy-rpc. Corrected from library: it owns the child process pipes and the frame pump over them, see \u00a7 Corrections"
     },
     "tddy-subagent-worktree": {
       "path": "packages/tddy-subagent-worktree",
@@ -564,7 +564,7 @@
     "tddy-task": {
       "path": "packages/tddy-task",
       "class": "deep_module",
-      "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see § Corrections"
+      "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see \u00a7 Corrections"
     },
     "tddy-tauri-rpc": {
       "path": "packages/tddy-tauri-rpc",
@@ -584,7 +584,7 @@
     "tddy-terminal-rpc": {
       "path": "packages/tddy-terminal-rpc",
       "class": "deep_module",
-      "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay — shared by tddy-daemon, tddy-coder, and tddy-tools"
+      "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay \u2014 shared by tddy-daemon, tddy-coder, and tddy-tools"
     },
     "tddy-test-hosts": {
       "path": "packages/tddy-test-hosts",
@@ -599,7 +599,7 @@
     "tddy-tool-engine": {
       "path": "packages/tddy-tool-engine",
       "class": "deep_module",
-      "note": "Exec tool dispatch engine (Read/Write/StrReplace/Delete/Grep/Glob/Shell/Await/ReadLints/SemanticSearch) — path-contained against a worktree root, backed by tddy-task"
+      "note": "Exec tool dispatch engine (Read/Write/StrReplace/Delete/Grep/Glob/Shell/Await/ReadLints/SemanticSearch) \u2014 path-contained against a worktree root, backed by tddy-task"
     },
     "tddy-toolcall": {
       "path": "packages/tddy-toolcall",
@@ -624,12 +624,12 @@
     "tddy-tui-testkit": {
       "path": "packages/tddy-tui-testkit",
       "class": "wiring_tests_only",
-      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring nodes tddy-e2e and tddy-livekit-compat-tests use it. Corrected from library for tests, see § Corrections"
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring nodes tddy-e2e and tddy-livekit-compat-tests use it. Corrected from library for tests, see \u00a7 Corrections"
     },
     "tddy-usage": {
       "path": "packages/tddy-usage",
-      "class": "library",
-      "note": "Agent-agnostic token usage binding model and evaluator"
+      "class": "deep_module",
+      "note": "Agent-agnostic per-conversation token accounting: reads agent usage files on disk through DiskFs and opens bundled SQLite databases (reclassified from library: does disk I/O)"
     },
     "tddy-users-file": {
       "path": "packages/tddy-users-file",
@@ -674,7 +674,7 @@
     "tddy-workflow-recipes": {
       "path": "packages/tddy-workflow-recipes",
       "class": "deep_module",
-      "note": "Pluggable workflow recipes (TDD, bug-fix, …) for tddy-coder"
+      "note": "Pluggable workflow recipes (TDD, bug-fix, \u2026) for tddy-coder"
     },
     "tddy-workspace-bins": {
       "path": "packages/tddy-workspace-bins",
@@ -684,7 +684,7 @@
     "tddy-worktree-service": {
       "path": "packages/tddy-worktree-service",
       "class": "deep_module",
-      "note": "The git worktrees a daemon serves — listing, cleaning, sizing, restoring and reading them — served as worktree.WorktreeService"
+      "note": "The git worktrees a daemon serves \u2014 listing, cleaning, sizing, restoring and reading them \u2014 served as worktree.WorktreeService"
     },
     "tddy-zed-extensions": {
       "path": "packages/tddy-zed-extensions",

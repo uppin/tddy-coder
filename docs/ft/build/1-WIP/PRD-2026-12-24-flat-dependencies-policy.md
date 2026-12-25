@@ -23,14 +23,14 @@ Adopt the flat-dependency policy of `tinker-studio` for `tddy-coder`, adapted to
 
 ## Background
 
-As `tddy-coder` grew to 136 Rust workspace crates and moved onto Bazel (`#bazel-rust`, `#bazel-rust-2`, `#bazel-rust-3`), Bazel target graphs made implementation-to-implementation coupling directly observable and enforceable per target. Without an automated guard, deep modules accumulate direct dependencies on other deep modules (411 production and 55 test-only edges between packages, measured with the source's rules) and packages grow past maintainable size (11 packages over 10,000 lines). Landing this policy standalone on `master` first lets the remaining `#bazel-rust-3` PRs (`#1340`–`#1348`) carve out `:api` subpackages as each crate moves onto Bazel and shrink the baseline allowlist on every PR.
+As `tddy-coder` grew to 136 Rust workspace crates and moved onto Bazel (`#bazel-rust`, `#bazel-rust-2`, `#bazel-rust-3`), Bazel target graphs made implementation-to-implementation coupling directly observable and enforceable per target. Without an automated guard, deep modules accumulate direct dependencies on other deep modules (597 production and 74 test-only edges between packages, measured with the source's rules and the operator's 2026-12-25 reclassifications) and packages grow past maintainable size (11 packages over 10,000 lines). Two pre-landing split PRs off `master` cut the 15 edges no row may hold; landing this policy next lets the remaining `#bazel-rust-3` PRs (`#1340`–`#1348`) carve out `:api` subpackages as each crate moves onto Bazel and shrink the baseline allowlist on every PR.
 
 ## Proposed changes
 
 **Adding / Changing:**
 - `docs/dev/guides/flat-dependencies.md` — the policy, faithful to tinker-studio: classes, the rule per target, `:api` subpackages, size with its treatments and parts of a crate, depth target, allowlist and its lock, corrections, metrics, planning rules 1–11.
 - `tools/flat-dependencies/crates.json` — the class of all 136 workspace crates, by path.
-- `tools/flat-dependencies/allowlist.json` — 411 `P` and 55 `T` numbered rows, locked by `MAY_STAY` in `guard_test.py`.
+- `tools/flat-dependencies/allowlist.json` — 597 `P` and 74 `T` numbered rows, locked by `MAY_STAY` in `guard_test.py`.
 - `tools/flat-dependencies/guard.py`, `guard_test.py`, `lines.py`, `lines_test.py`, `BUILD.bazel`, `api_diamond_wiring_test.rs` — the guard ported from tinker-studio, over the root `genquery` `//:flat_dependency_rules`, the line counter, and the diamond-wiring test.
 - `bazel/rust.bzl` (`tddy_rust_api`, `tddy_rust_crate(has_api = True, testonly = True)`, `_drop_upgraded_apis`) and `bazel/python_test.bzl` (zero-external-dep Starlark test rule for Bazel 9).
 - `scripts/flat-dependencies-check.sh` — runs the guard and line tests nix-free beside `scripts/bazel-acceptance.sh`, and lists the packages over or near the limit.

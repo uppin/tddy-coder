@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md § Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
+  "description": "The allowlist of today's violations of the flat-dependency rule (docs/dev/guides/flat-dependencies.md \u00a7 Allowlist). Only deep module -> deep module edges may stand here: P rows are edges of a program or library, T rows edges that only tests have. The list may only shrink: the change that cuts an edge deletes its row here and its line in MAY_STAY of tools/flat-dependencies/guard_test.py in the same commit. A new row is forbidden, and the number of a deleted row is never used again. `waits_for` names the pull request that brings a crate of the row onto Bazel; until then the guard cannot see the edge.",
   "rows": [
     {
       "row": "P1",
@@ -3012,6 +3012,92 @@
       "to": "tddy-session-store"
     },
     {
+      "row": "P581",
+      "from": "tddy-agent-backend",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P582",
+      "from": "tddy-agent-launch",
+      "to": "tddy-process-capture"
+    },
+    {
+      "row": "P583",
+      "from": "tddy-agent-launch",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P584",
+      "from": "tddy-changeset",
+      "to": "tddy-graph"
+    },
+    {
+      "row": "P585",
+      "from": "tddy-coding-agent-specs",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P586",
+      "from": "tddy-coding-subagent",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P587",
+      "from": "tddy-core",
+      "to": "tddy-log"
+    },
+    {
+      "row": "P588",
+      "from": "tddy-graph",
+      "to": "tddy-fs"
+    },
+    {
+      "row": "P589",
+      "from": "tddy-log",
+      "to": "tddy-fs"
+    },
+    {
+      "row": "P590",
+      "from": "tddy-presenter",
+      "to": "tddy-log"
+    },
+    {
+      "row": "P591",
+      "from": "tddy-process-capture",
+      "to": "tddy-metrics"
+    },
+    {
+      "row": "P592",
+      "from": "tddy-session-activity",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P593",
+      "from": "tddy-session-agents",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P594",
+      "from": "tddy-session-lifecycle",
+      "to": "tddy-process-capture",
+      "waits_for": "#1343"
+    },
+    {
+      "row": "P595",
+      "from": "tddy-spawn",
+      "to": "tddy-usage"
+    },
+    {
+      "row": "P596",
+      "from": "tddy-usage",
+      "to": "tddy-fs"
+    },
+    {
+      "row": "P597",
+      "from": "tddy-workflow-engine",
+      "to": "tddy-graph"
+    },
+    {
       "row": "T1",
       "from": "tddy-agent-launch",
       "to": "tddy-changeset"
@@ -3383,6 +3469,28 @@
       "row": "T70",
       "from": "tddy-zed-extensions",
       "to": "tddy-task"
+    },
+    {
+      "row": "T71",
+      "from": "tddy-daemon-rpc",
+      "to": "tddy-process-capture",
+      "waits_for": "#1345"
+    },
+    {
+      "row": "T72",
+      "from": "tddy-presenter",
+      "to": "tddy-graph"
+    },
+    {
+      "row": "T73",
+      "from": "tddy-session-lifecycle",
+      "to": "tddy-usage",
+      "waits_for": "#1343"
+    },
+    {
+      "row": "T74",
+      "from": "tddy-usage",
+      "to": "tddy-coding-agent-specs"
     }
   ]
 }
