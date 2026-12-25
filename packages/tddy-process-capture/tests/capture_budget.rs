@@ -115,7 +115,11 @@ async fn the_tree_is_listed_even_when_a_slow_in_depth_tool_would_have_used_up_th
     request.tool_timeout = Duration::from_secs(2);
     request.budget = Duration::from_secs(2);
     let tree_pids = vec![std::process::id()];
-    let tools = capture_tools(vec![a_tool_that_never_exits("deep")], &tree_pids, &this_process());
+    let tools = capture_tools(
+        vec![a_tool_that_never_exits("deep")],
+        &tree_pids,
+        &this_process(),
+    );
 
     // When the capture runs
     let report = capture_with(request, tree_pids, tools)
@@ -127,12 +131,18 @@ async fn the_tree_is_listed_even_when_a_slow_in_depth_tool_would_have_used_up_th
     assert_eq!(report.tools[0].status, ToolStatus::Ok, "{:?}", report.tools);
     let ps = std::fs::read_to_string(report.dir.join(PS_FILE)).expect("ps.txt");
     assert!(
-        ps.lines().any(|line| line.split_whitespace().next()
-            == Some(std::process::id().to_string().as_str())),
+        ps.lines()
+            .any(|line| line.split_whitespace().next()
+                == Some(std::process::id().to_string().as_str())),
         "no ps line for this process:\n{ps}"
     );
     assert_eq!(report.tools[1].name, "deep");
-    assert_eq!(report.tools[1].status, ToolStatus::TimedOut, "{:?}", report.tools);
+    assert_eq!(
+        report.tools[1].status,
+        ToolStatus::TimedOut,
+        "{:?}",
+        report.tools
+    );
 }
 
 #[tokio::test]
@@ -154,8 +164,10 @@ async fn the_tree_is_listed_without_spawning_a_process_so_a_starved_host_cannot_
     assert_eq!(report.tools[0].status, ToolStatus::Ok, "{:?}", report.tools);
     let listing = std::fs::read_to_string(report.dir.join(PS_FILE)).expect("ps.txt");
     assert!(
-        listing.lines().any(|line| line.split_whitespace().next()
-            == Some(std::process::id().to_string().as_str())),
+        listing
+            .lines()
+            .any(|line| line.split_whitespace().next()
+                == Some(std::process::id().to_string().as_str())),
         "no line for this process:\n{listing}"
     );
 }

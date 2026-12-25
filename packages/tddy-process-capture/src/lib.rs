@@ -220,7 +220,11 @@ pub async fn capture_process(request: CaptureRequest) -> io::Result<CaptureRepor
     let mut tree_pids: Vec<u32> = readings.iter().map(|process| process.pid).collect();
     tree_pids.retain(|pid| *pid != request.root_pid);
     tree_pids.insert(0, request.root_pid);
-    let tools = capture_tools(CaptureTool::for_root(request.root_pid), &tree_pids, &readings);
+    let tools = capture_tools(
+        CaptureTool::for_root(request.root_pid),
+        &tree_pids,
+        &readings,
+    );
     capture_with(request, tree_pids, tools).await
 }
 
