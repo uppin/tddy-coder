@@ -9,57 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::secret::SecretString;
 
-/// Which service a credential authenticates against — `github`, `cloudflare`, `screen-sharing`.
-///
-/// A newtype rather than an enum: a provider is data, and adding one must not be a breaking change
-/// to every `match` in the tree. Values are lowercase kebab-case by convention.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct ProviderId(String);
-
-impl ProviderId {
-    /// Name a provider.
-    #[must_use]
-    pub fn new(id: impl Into<String>) -> Self {
-        Self(id.into())
-    }
-
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Display for ProviderId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// Which account *at* that provider — a GitHub login, a Cloudflare account id.
-///
-/// Distinct from the identity of the user who owns the vault: one operator holds several accounts,
-/// which is the requirement this model exists to serve.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct AccountId(String);
-
-impl AccountId {
-    /// Name an account at a provider.
-    #[must_use]
-    pub fn new(id: impl Into<String>) -> Self {
-        Self(id.into())
-    }
-
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Display for AccountId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
+use crate::api::{AccountId, ProviderId};
 
 /// One stored credential.
 ///

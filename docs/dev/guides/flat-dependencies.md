@@ -86,7 +86,7 @@ A deep module that no other uses needs no interface. One that is used has one. *
 | | An API target | A crate `tddy-<module>-interface` |
 | --- | --- | --- |
 | Label | `//packages/<crate>/api` (`//packages/<crate>/api:api`), or `//packages/<crate>/<part>/api` | `//packages/tddy-<module>-interface` |
-| Sources | `packages/<crate>/api/`: a `BUILD.bazel` calling `tddy_rust_api(...)`, a two-line Bazel root `lib.rs`, the contract root `mod.rs` and its submodules. No `Cargo.toml` of its own | `packages/tddy-<module>-interface/` |
+| Sources | `packages/<crate>/api/`: a `BUILD.bazel` calling `tddy_rust_api(...)`, a Bazel-only root `lib.rs` (it includes `mod.rs` as `pub mod api`), the contract root `mod.rs` and its submodules. No `Cargo.toml` of its own | `packages/tddy-<module>-interface/` |
 | Path in Rust | `<crate_ident>::api::…`, the same under Cargo and Bazel | `tddy_<module>_interface::…` |
 | Class | _Interface_, by its name; no row in `crates.json` | _Interface_, with a row |
 
@@ -128,18 +128,17 @@ packages/tddy-foo/
 ```
 
 ```rust
-// packages/tddy-foo/src/lib.rs — no Cargo.toml edit, no `unexpected_cfgs` warning under -D warnings
-#[allow(unexpected_cfgs)]
-#[path = "../api"]
-mod _api_dispatch {
-    #[cfg(not(tddy_bazel_api))]
-    #[path = "mod.rs"]
-    pub mod api;
+// packages/tddy-foo/src/lib.rs — no Cargo.toml edit; the file carries `#![allow(unexpected_cfgs)]`
+// beside its crate docs, because `rustc` evaluates an item's `#[cfg]` before its own `#[allow]`
+// and the `cfg` below is unknown to Cargo. The `#[path]` names a file, never a directory, so it
+// resolves the same under both builds.
+#[cfg(not(tddy_bazel_api))]
+#[path = "../api/mod.rs"]
+pub mod api;
 
-    #[cfg(tddy_bazel_api)]
-    pub use tddy_foo_api::api;
-}
-pub use _api_dispatch::api;
+#[cfg(tddy_bazel_api)]
+pub use tddy_foo_api::api;
+pub use api::AccountId;
 ```
 
 - `tddy_rust_api` declares `rust_library(name = "api")` with only the third-party crates it names from the parent's

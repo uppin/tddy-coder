@@ -4,4 +4,5 @@ tddy_rust_crate(
     name = "tddy-credentials",
     deps = ["//packages/tddy-fs"],
     dev_deps = ["//packages/tddy-fs-testing"],
+    has_api = True,
 )

@@ -70,7 +70,8 @@ use tddy_fs::Fs;
 use zeroize::Zeroizing;
 
 use crate::kdf::{hkdf_expand, keyed_name, to_hex};
-use crate::record::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
+use crate::api::{AccountId, ProviderId};
+use crate::record::{CredentialRecord, Tombstone, VaultEntry};
 use crate::secret::{SecretBytes, SecretString};
 use crypto::{
     check_verifier, open, passphrase_kek, random_bytes, random_key, record_aad, seal,

@@ -7,4 +7,5 @@ tddy_rust_crate(
         "//packages/tddy-fs",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
+    has_api = True,
 )
