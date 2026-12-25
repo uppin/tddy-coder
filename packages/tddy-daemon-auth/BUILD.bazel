@@ -16,7 +16,6 @@ tddy_rust_crate(
         "//packages/tddy-accounts",
         "//packages/tddy-daemon-livekit",
         "//packages/tddy-fs-testing",
-        "//packages/tddy-livekit",
         "//packages/tddy-ssh-key",
         "//packages/tddy-testing-commons",
     ],
