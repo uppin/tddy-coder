@@ -1,9 +1,13 @@
 # Screen-sharing client and bridge (tddy-screenshare)
 
-`tddy-screenshare` is the protocol-agnostic half of every screen-sharing bridge binary. A protocol
-crate (`tddy-vnc`, `tddy-rdp`, `tddy-ios-emulator`) implements `ScreenSharingClient`; its `main`
-reads a JSON config from stdin and calls `run_bridge::<C>` (or `run_inspect::<C>` under
-`--inspect`, chosen by `BridgeMode`).
+`tddy-screenshare` is the protocol-agnostic half of every screen-sharing bridge binary. Its
+contract (`ScreenSharingClient`, `ConnectTarget`, `Credentials`, `char_to_keysym`, and the
+readiness/inspect re-exports from `tddy-daemon-extensions`) lives in `packages/tddy-screenshare/api/`
+(`tddy_screenshare::api` under Cargo; `//packages/tddy-screenshare/api:api` under Bazel). Each
+protocol library crate (`tddy-vnc`, `tddy-rdp`, `tddy-ios-emulator`) implements `ScreenSharingClient`
+against that interface alone, and its sibling wiring part (`packages/tddy-{vnc,rdp,ios-emulator}/whole/`,
+building the `tddy-vnc`, `tddy-rdp`, and `tddy-ios-emulator` binaries) reads a JSON config from stdin
+and calls `run_bridge::<C>` (or `run_inspect::<C>` under `--inspect`, chosen by `BridgeMode`).
 
 ## `ScreenSharingClient`
 

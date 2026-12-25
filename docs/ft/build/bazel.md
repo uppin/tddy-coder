@@ -40,6 +40,11 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   test too. A test that starts binaries of several packages (or a target not named like its binary) is handed one staged
   directory of `<name>` symlinks as `TDDY_WORKSPACE_BIN_DIR`, which re-enables `tddy-integration-tests`' ACP test with
   `tddy-coder` and `tddy-acp-stub` side by side.
+- The screen-sharing and remote-display bridge crates build and test on Bazel too: `tddy-screenshare` (split with its
+  `//packages/tddy-screenshare/api` interface), `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator` (each library depending only
+  on `//packages/tddy-screenshare/api`, with its thin binary in a `packages/<crate>/whole/` wiring part keeping binary
+  names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (which on Linux additionally
+  needs `libpipewire-0.3-dev` and `libspa-0.2-dev` host headers for `xcap`).
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

@@ -12,8 +12,9 @@ build script (this host pins it through `LK_CUSTOM_WEBRTC` in `~/.cargo/config.t
 
 ## What is closed
 
-`#bazel-rust-3` 1/10 pinned the prebuilt libwebrtc (`bazel/libwebrtc.bzl`, the `webrtc-sys` `crate.annotation` in `MODULE.bazel`),
-added the macOS `-ObjC` link argument, and moved `tddy-livekit` and `tddy-livekit-testkit` onto Bazel. What remains here is the crates
+`#bazel-rust-3` 1/10 (`#1339`) pinned the prebuilt libwebrtc (`bazel/libwebrtc.bzl`, the `webrtc-sys` `crate.annotation` in `MODULE.bazel`),
+added the macOS `-ObjC` link argument, and moved `tddy-livekit` and `tddy-livekit-testkit` onto Bazel.
+`#bazel-rust-3` 4/12 (`#1342`) moved `tddy-screenshare` (plus its `//packages/tddy-screenshare/api` interface), `tddy-rdp` (+ `whole/`), `tddy-vnc` (+ `whole/`), `tddy-ios-emulator` (+ `whole/`), and `tddy-livekit-screen-capture` onto Bazel. What remains here is the crates
 that reach them and the LiveKit *server* tests (a container is a host service).
 
 ## What would close it
@@ -34,9 +35,4 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-daemon` | 29 | root | — |
 | `tddy-desktop` | 30 | root | `2026-12-22-bazel-tauri-desktop.md` |
 | `tddy-e2e` | 16 | root | — |
-| `tddy-ios-emulator` | 16 | root | — |
 | `tddy-livekit-compat-tests` | 1 | root | — |
-| `tddy-livekit-screen-capture` | 15 | root | — |
-| `tddy-rdp` | 16 | root | — |
-| `tddy-screenshare` | 15 | root | — |
-| `tddy-vnc` | 16 | root | — |

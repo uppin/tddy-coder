@@ -140,5 +140,5 @@ Copyright (c) Meta Platforms, Inc. and affiliates; the licence text is in
 | `tests/dtuhid_wire.rs` | exact DTUHID dictionaries, contact phases, normalisation |
 | `tests/client_acceptance.rs` | the client over in-memory ports: connect failures, device-sized framebuffer, drag → down/drag/up, keys, change-only frames, wheel → swipe |
 | `tests/device_listing.rs` | `--list-devices` JSON |
-| `tests/bridge_binary.rs` | the real binary reports `Failed{Connect}` with the udid for an unknown device |
+| `whole/tests/bridge_binary.rs` | the real binary (wired in `packages/tddy-ios-emulator/whole/`, Cargo package `tddy-ios-emulator-whole`, binary `tddy-ios-emulator`) reports `Failed{Connect}` with the udid for an unknown device |
 | `tests/simulator_production.rs` | `#[ignore]`: a real booted simulator streams and a tap reaches it |
