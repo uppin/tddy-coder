@@ -371,7 +371,7 @@ fn refuses_a_staged_file_whose_upload_never_completed() {
     host.with_an_interrupted_staged_upload("staging-1", "big.patch");
 
     // When
-    let outcome = host_documents::resolve_host_document(
+    let outcome = host_documents::resolve_host_document(&tddy_workspace_bins::git_stub::git_program(), 
         OS_USER,
         &host.tddy_data_dir,
         &host.staging_base_dir,
@@ -402,7 +402,7 @@ fn serves_a_staged_file_once_its_upload_completed() {
     .expect("the completeness marker");
 
     // When
-    let resolved = host_documents::resolve_host_document(
+    let resolved = host_documents::resolve_host_document(&tddy_workspace_bins::git_stub::git_program(), 
         OS_USER,
         &host.tddy_data_dir,
         &host.staging_base_dir,

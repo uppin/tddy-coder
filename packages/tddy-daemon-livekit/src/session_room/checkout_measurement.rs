@@ -108,7 +108,7 @@ impl WorktreeSource for LocalCheckout {
         let session_dir = self.session_dir.clone();
         let git_timeout = self.git_timeout;
         match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: snapshot_worktree_within(&worktree_root, git_timeout),
+            snapshot: snapshot_worktree_within(git, &worktree_root, git_timeout),
             attachments: attachment_basenames(&session_dir),
         })
         .await

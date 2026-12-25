@@ -1043,7 +1043,7 @@ mod remote_cut_tests {
         };
 
         // When the session's worktree is cut, with no stack parent to base it on
-        cut_worktree(
+        cut_worktree(&tddy_workspace_bins::git_stub::git_program(), 
             &tddy_fs::DiskFs,
             &start,
             project_checkout.path(),
@@ -1120,7 +1120,7 @@ mod provision_tests {
     }
 
     async fn provisioned(start: &CliWorktreeStart<'_>) -> Result<CliWorktree, tddy_rpc::Status> {
-        provision_cli_worktree(
+        provision_cli_worktree(&tddy_workspace_bins::git_stub::git_program(), 
             &tddy_fs::DiskFs,
             start,
             &SpawnWorkQueueParent::NoParent,

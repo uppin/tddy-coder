@@ -15,7 +15,7 @@ const REMOVED_STACK_RECIPE_NAMES: [&str; 3] = ["pr-stack", "plan-pr-stack", "orc
 fn no_recipe_name_resolves_to_a_stack_recipe() {
     for name in REMOVED_STACK_RECIPE_NAMES {
         // When
-        let resolved = resolve_workflow_recipe_from_cli_name(name);
+        let resolved = resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), name);
 
         // Then
         let refusal = resolved

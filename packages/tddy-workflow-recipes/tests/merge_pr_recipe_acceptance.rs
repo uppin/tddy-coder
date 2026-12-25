@@ -25,8 +25,8 @@ fn merge_pr_recipe_registers_with_resolver() {
     let names = approval_policy::supported_workflow_recipe_cli_names();
     let err = unknown_workflow_recipe_error("totally-unknown-merge-pr");
     let (merge_pr, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
-    let (tdd, _) = workflow_recipe_and_manifest_from_cli_name("tdd").expect("tdd must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
+    let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd must resolve");
 
     // Then
     assert!(
@@ -47,7 +47,7 @@ fn merge_pr_recipe_registers_with_resolver() {
         "merge-pr and tdd must be distinct recipes (distinct WorkflowRecipe identities)"
     );
     assert!(
-        workflow_recipe_and_manifest_from_cli_name("garbage-merge-pr-name").is_err(),
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "garbage-merge-pr-name").is_err(),
         "unknown CLI names must not resolve"
     );
 }
@@ -56,7 +56,7 @@ fn merge_pr_recipe_registers_with_resolver() {
 fn merge_pr_graph_has_ordered_goals() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
     let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
     let ctx = Context::new();
@@ -127,7 +127,7 @@ fn merge_pr_graph_has_ordered_goals() {
 fn merge_pr_skips_github_when_no_token() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
 
     // Then — no dedicated GitHub merge graph task; API merge is conditional inside finalize
     assert!(
@@ -156,7 +156,7 @@ fn merge_pr_skips_github_when_no_token() {
 fn merge_pr_merges_pr_when_token_present() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
     let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
     let ctx = Context::new();
@@ -195,7 +195,7 @@ fn merge_pr_merges_pr_when_token_present() {
 fn merge_pr_sync_requires_session_worktree_for_conflict_hooks() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
 
     // Then
     assert!(
@@ -230,7 +230,7 @@ fn merge_pr_sync_requires_session_worktree_for_conflict_hooks() {
 fn merge_pr_analyze_submit_key_targets_dedicated_goal_for_worktree_suggestion() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("merge-pr").expect("merge-pr must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr").expect("merge-pr must resolve");
 
     // Then
     assert_eq!(

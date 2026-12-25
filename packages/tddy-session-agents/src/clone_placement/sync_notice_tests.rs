@@ -65,7 +65,8 @@ impl SubagentSession for RecordingAgent {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = git.command()
+    let out = tddy_workspace_bins::git_stub::git_program()
+        .command()
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -115,7 +116,7 @@ struct AConversation {
 }
 
 async fn a_conversation_on(session: &ASessionWorktree) -> AConversation {
-    let worktree = open_conversation_worktree(&session.path, SESSION_ID, CONVERSATION_ID)
+    let worktree = open_conversation_worktree(&tddy_workspace_bins::git_stub::git_program(), &session.path, SESSION_ID, CONVERSATION_ID)
         .await
         .expect("the conversation's worktree");
     let prompts = Arc::new(Mutex::new(Vec::new()));
@@ -267,7 +268,7 @@ impl SubagentSession for ScriptedAgent {
 
 /// The conversation worktree of `session`, for a conversation run by an agent built from its path.
 async fn conversation_worktree_of(session: &ASessionWorktree) -> ConversationWorktree {
-    open_conversation_worktree(&session.path, SESSION_ID, CONVERSATION_ID)
+    open_conversation_worktree(&tddy_workspace_bins::git_stub::git_program(), &session.path, SESSION_ID, CONVERSATION_ID)
         .await
         .expect("the conversation's worktree")
 }

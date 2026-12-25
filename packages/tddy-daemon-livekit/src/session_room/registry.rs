@@ -335,7 +335,7 @@ impl SessionRoomRegistry {
             // flight, bounded by that tick's own git budget.
             let mut released = lock_wip_ref(&room.wip_ref_released);
             *released = true;
-            if let Err(reason) = delete_wip_ref(worktree_root, codebase_session_id) {
+            if let Err(reason) = delete_wip_ref(git, worktree_root, codebase_session_id) {
                 // Loud, because what is left behind is a whole worktree of blobs pinned in a
                 // repository shared by every checkout of the project, for as long as the ref lives.
                 log::error!(

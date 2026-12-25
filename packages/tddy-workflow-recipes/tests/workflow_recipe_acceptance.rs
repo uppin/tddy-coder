@@ -37,10 +37,10 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
         "error must list 'merge-pr': {err}"
     );
     assert!(
-        workflow_recipe_and_manifest_from_cli_name(unknown).is_err(),
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), unknown).is_err(),
         "unknown names must not resolve"
     );
-    let resolved = workflow_recipe_and_manifest_from_cli_name("free-prompting");
+    let resolved = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "free-prompting");
     assert!(
         resolved.is_ok(),
         "free-prompting must resolve from CLI/YAML/daemon recipe field: {:?}",
@@ -51,7 +51,7 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
 #[test]
 fn free_prompting_recipe_resolves_and_reports_prompting_state() {
     // When
-    let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name("free-prompting")
+    let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "free-prompting")
         .expect("free-prompting must resolve");
 
     // Then
@@ -72,7 +72,7 @@ fn free_prompting_recipe_resolves_and_reports_prompting_state() {
 fn grill_me_recipe_resolves_and_reports_grill_me_state() {
     // When
     let (recipe, manifest) =
-        workflow_recipe_and_manifest_from_cli_name("grill-me").expect("grill-me must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "grill-me").expect("grill-me must resolve");
 
     // Then
     assert_eq!(recipe.name(), "grill-me");
@@ -96,7 +96,7 @@ fn grill_me_recipe_resolves_and_reports_grill_me_state() {
 #[test]
 fn resolve_tdd_small_recipe() {
     // When
-    let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name("tdd-small")
+    let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd-small")
         .expect("tdd-small must resolve via workflow_recipe_and_manifest_from_cli_name");
 
     // Then
@@ -108,7 +108,7 @@ fn resolve_tdd_small_recipe() {
 fn workflow_recipe_resolves_review() {
     // When
     let (recipe, manifest) =
-        workflow_recipe_and_manifest_from_cli_name("review").expect("review must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "review").expect("review must resolve");
 
     // Then
     assert_eq!(recipe.name(), "review");
@@ -131,7 +131,7 @@ fn workflow_recipe_resolves_review() {
 fn review_recipe_elicitation_parity_with_grill_me() {
     // Given
     let (recipe, _) =
-        workflow_recipe_and_manifest_from_cli_name("review").expect("review must resolve");
+        workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "review").expect("review must resolve");
 
     // Then
     assert!(

@@ -11,7 +11,7 @@ fn tdd_small_hooks_before_task_unknown_task_is_noop() {
     // Given
     let recipe: Arc<dyn tddy_core::WorkflowRecipe> = Arc::new(TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()));
-    let hooks = TddSmallWorkflowHooks::new(recipe, manifest);
+    let hooks = TddSmallWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), recipe, manifest);
     let ctx = Context::new();
 
     // When / Then — must not error for unknown tasks

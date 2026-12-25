@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 use std::time::Instant;
 use tddy_daemon_kernel::config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
@@ -22,7 +23,7 @@ use tddy_worktree_service::worktree_measurement::git_output;
 ///
 /// The paths are passed after `--`, because a path that happens to look like a revision would
 /// otherwise select a commit instead of a file.
-pub fn diff_between(
+pub fn diff_between(git: &GitProgram, 
     worktree_root: &Path,
     from: &str,
     to: &str,
@@ -44,20 +45,20 @@ pub fn diff_between(
         args.push("--");
         args.extend(paths.iter().map(String::as_str));
     }
-    git_output(worktree_root, &args, &[], deadline)
+    git_output(git, worktree_root, &args, &[], deadline)
 }
 
 /// The paths a diff between two trees touches, as plain relative paths.
 ///
 /// `-z`-separated and therefore never C-quoted, unlike the `changed_paths` in room metadata: these
 /// are used to open files and to build pathspecs, so a display-quoted name would select nothing.
-pub fn changed_paths_between(
+pub fn changed_paths_between(git: &GitProgram, 
     worktree_root: &Path,
     from: &str,
     to: &str,
 ) -> Result<Vec<String>, String> {
     let deadline = Instant::now() + DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
-    let listed = git_output(
+    let listed = git_output(git, 
         worktree_root,
         &["diff", "--name-only", "-z", "--no-ext-diff", from, to],
         &[],
