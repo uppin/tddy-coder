@@ -366,7 +366,7 @@ packages). **Record these numbers in the PR body of any PR that changes the grap
 | --- | --- | --- |
 | Deep → deep production edges (`P` rows) | 597 (110 waiting for `#1340`–`#1348`) | 0 |
 | Deep → deep test-only edges (`T` rows) | 74 (25 waiting for `#1340`–`#1348`) | 0 |
-| Edges no row may hold | 15 (12 in `#1358`, 3 in `#1359`; both land before `#1357`) | 0 |
+| Edges no row may hold | 12 in `#1358` (lands before `#1357`; `#1359`'s 3 have landed) | 0 |
 | Library, contract or interface → deep or wiring edges (production) | 2 (`tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`; cut in `#1359`) | 0 |
 | Deep module implementations on the longest chain | 28 | 1 |
 | Longest chain in in-repo hops (production) | 29 | 5 |

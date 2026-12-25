@@ -3399,11 +3399,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "T57",
-      "from": "tddy-bsp",
-      "to": "tddy-fs"
-    },
-    {
       "row": "T58",
       "from": "tddy-coding-subagent",
       "to": "tddy-actions"
@@ -3440,25 +3435,10 @@
       "to": "tddy-git-exec"
     },
     {
-      "row": "T65",
-      "from": "tddy-screen-sharing",
-      "to": "tddy-fs"
-    },
-    {
       "row": "T66",
       "from": "tddy-telegram-control",
       "to": "tddy-actions",
       "waits_for": "#1346"
-    },
-    {
-      "row": "T67",
-      "from": "tddy-terminal-rpc",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "T68",
-      "from": "tddy-tui",
-      "to": "tddy-fs"
     },
     {
       "row": "T69",
