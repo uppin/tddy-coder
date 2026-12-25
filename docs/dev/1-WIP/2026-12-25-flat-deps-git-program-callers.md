@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 13 crate(s), 13 allowlist row(s) cut, constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/git-program-callers` · **Title**: `refactor(git-exec): pass the git program to projects, work-queue, worktree-service, agent-launch and nine more (#flat-deps 7/15)`
+**PR**: [#1377](https://github.com/uppin/tddy-coder/pull/1377) · **Branch**: `feature/flat-deps/git-program-callers` · **Title**: `refactor(git-exec): pass the git program to projects, work-queue, worktree-service, agent-launch and nine more (#flat-deps 7/15)`
 
 ## Initial Discovery
 
@@ -166,8 +166,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-git-program-callers.txt` (
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
