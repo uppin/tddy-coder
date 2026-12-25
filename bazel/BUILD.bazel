@@ -4,7 +4,9 @@ load(":libwebrtc.bzl", "libwebrtc_dir")
 load(":protoc.bzl", "protoc")
 
 exports_files([
+    "khronos-api-relative-paths.patch",
     "rust.bzl",
+    "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
 ])
 

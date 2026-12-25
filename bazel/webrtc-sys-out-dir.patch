@@ -1,15 +1,30 @@
 --- a/build.rs
 +++ b/build.rs
-@@ -400,6 +400,13 @@
+@@ -62,6 +62,12 @@
+         rust_files.push("src/desktop_capturer.rs");
+     }
+ 
++    // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-out-dir.patch; cargo builds the crate unpatched).
++    // Without CARGO_TARGET_DIR, cxx-build falls back to scratch::path("cxxbridge") inside scratch's OUT_DIR,
++    // which Bazel's linux-sandbox mounts read-only (os error 30). Keep cxx-build's shared dir inside our own
++    // writable OUT_DIR and delete it below.
++    env::set_var("CARGO_TARGET_DIR", PathBuf::from(env::var("OUT_DIR").unwrap()).join("cxx-target"));
++
+     let mut builder = cxx_build::bridges(rust_files);
+ 
+     builder.files(&[
+@@ -400,6 +406,15 @@
      builder.define("LIVEKIT_TEST", None);
      builder.warnings(false).compile("webrtcsys-cxx");
  
 +    // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-out-dir.patch; cargo builds the crate unpatched). `cxx-build` leaves two
-+    // symlinks in OUT_DIR that point outside it (the crate directory, and cxx.h in a scratch directory), and Bazel rejects an output
++    // symlinks in OUT_DIR that point outside it (the crate directory, and cxx.h in a scratch/target directory), and Bazel rejects an output
 +    // tree that holds a dangling link. Nothing after this reads them: the C++ bridge is compiled above.
-+    let cxxbridge = PathBuf::from(env::var("OUT_DIR").unwrap()).join("cxxbridge");
++    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
++    let cxxbridge = out_dir.join("cxxbridge");
 +    let _ = std::fs::remove_file(cxxbridge.join("crate").join("webrtc-sys"));
 +    let _ = std::fs::remove_file(cxxbridge.join("include").join("rust").join("cxx.h"));
++    let _ = std::fs::remove_dir_all(out_dir.join("cxx-target"));
 +
      for entry in glob::glob("./src/**/*.cpp").unwrap() {
          println!("cargo:rerun-if-changed={}", entry.unwrap().display());

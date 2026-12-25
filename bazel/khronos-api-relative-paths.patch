@@ -1,0 +1,17 @@
+--- a/build.rs
++++ b/build.rs
+@@ -51,7 +51,13 @@
+             let ext_path = path.join("extension.xml");
+             if ext_path.is_file() {
+                 // Include the XML file, making sure to use an absolute path.
+-                writeln!(file, "&*include_bytes!({:?}),", ext_path.to_str().unwrap()).unwrap();
++                // Applied under Bazel only (tddy-coder's bazel/khronos-api-relative-paths.patch):
++                // build-script sandbox paths are gone when rustc compiles the crate in its own sandbox.
++                writeln!(
++                    file,
++                    "&*include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/api_webgl/extensions/{}/extension.xml\")),",
++                    ext_name
++                ).unwrap();
+             }
+         }
+     }
