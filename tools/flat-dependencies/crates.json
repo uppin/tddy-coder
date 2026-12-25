@@ -236,6 +236,11 @@
       "class": "deep_module",
       "note": "Filesystem port trait, the real-disk adapter DiskFs, the in-memory MemFs, atomic writes. Corrected from library: DiskFs does the disk I/O of 60+ crates, and AsyncFs runs it on a blocking pool, see \u00a7 Corrections"
     },
+    "tddy-fs-testing": {
+      "path": "packages/tddy-fs-testing",
+      "class": "library_for_tests",
+      "note": "Test-only source guards for crates migrating onto the filesystem port, with zero workspace dependencies (split PR 2 carved the testing module out of tddy-fs)."
+    },
     "tddy-git": {
       "path": "packages/tddy-git",
       "class": "deep_module",
