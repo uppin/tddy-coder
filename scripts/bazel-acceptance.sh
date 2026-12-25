@@ -13,7 +13,11 @@
 #                                    shell); run it with `./dev bazel test --config=qemu <label>`
 #   nonhermetic-test <tag> <label>   a non-hermetic target requiring host capability `<tag>` (e.g.
 #                                    `host-root`, `cgroups`): it must build here, and it is NOT run
-#                                    in this hermetic check; run it with `bazel test --config=<tag> <label>`
+#                                    in this hermetic check; run it with `bazel test --config=<tag> <label>`.
+#                                    One tag is run here on macOS: `seatbelt` (the target applies its own
+#                                    seatbelt profile, which macOS refuses inside Bazel's sandbox, and
+#                                    needs nothing from nix) runs in a separate `bazel test --config=seatbelt`
+#                                    after the hermetic run; elsewhere it is built, not run
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs under `env -i` with a PATH that holds no nix directory, so a pass proves the build needs
@@ -29,7 +33,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -146,12 +150,18 @@ echo "bazel-acceptance: ${#lists[@]} list(s), ${#all_labels[@]} label(s) to buil
 if [[ ${#qemu_labels[@]} -gt 0 ]]; then
   echo "bazel-acceptance: ${#qemu_labels[@]} non-hermetic qemu test(s) are built here but NOT run: their qemu comes from the nix dev shell — run them with ./dev bazel test --config=qemu ${qemu_labels[*]}"
 fi
+seatbelt_run_labels=()
 if [[ ${#nonhermetic_entries[@]} -gt 0 ]]; then
   nonhermetic_tags=()
   while IFS= read -r tag; do nonhermetic_tags+=("$tag"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk '{print $1}' | awk 'NF && !seen[$0]++')
   for tag in "${nonhermetic_tags[@]}"; do
     tag_labels=()
     while IFS= read -r label; do tag_labels+=("$label"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk -v t="$tag" '$1 == t {print $2}' | awk 'NF && !seen[$0]++')
+    if [[ "$tag" == seatbelt && "$(uname -s)" == Darwin ]]; then
+      seatbelt_run_labels=("${tag_labels[@]}")
+      echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic seatbelt test(s) run after the hermetic ones, outside Bazel's sandbox (--config=seatbelt)"
+      continue
+    fi
     echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic ${tag} test(s) are built here but NOT run — run them with bazel test --config=${tag} ${tag_labels[*]}"
   done
 fi
@@ -159,6 +169,9 @@ fi
 run_bazel build --keep_going -- "${all_labels[@]}"
 if [[ ${#unique_tests[@]} -gt 0 ]]; then
   run_bazel test --keep_going -- "${unique_tests[@]}"
+fi
+if [[ ${#seatbelt_run_labels[@]} -gt 0 ]]; then
+  run_bazel test --config=seatbelt --keep_going -- "${seatbelt_run_labels[@]}"
 fi
 
 echo "bazel-acceptance: ✓ ${#lists[@]} list(s) pass"

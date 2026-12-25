@@ -37,8 +37,8 @@ test  //packages/tddy-sandbox-darwin:test-fs_port
 test  //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance
 test  //packages/tddy-sandbox-darwin:test-secret_channel
 test  //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
-excluded packages/tddy-sandbox-darwin/tests/profile_loopback_validity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
+nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity
+nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance
 excluded packages/tddy-sandbox-darwin/tests/sandbox_runner_behavior_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
-excluded packages/tddy-sandbox-darwin/tests/seatbelt_confinement_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
 build //packages/tddy-sandbox-testkit:tddy-sandbox-testkit
 test  //packages/tddy-sandbox-testkit:tddy-sandbox-testkit-unit
