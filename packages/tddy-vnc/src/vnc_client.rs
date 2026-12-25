@@ -6,8 +6,7 @@ use vnc::{
     VncEvent, X11Event,
 };
 
-use tddy_screenshare::common::char_to_keysym;
-use tddy_screenshare::{AuthenticationRefused, Credentials};
+use crate::screenshare_api::{self, char_to_keysym, AuthenticationRefused, Credentials};
 
 use crate::security::{self, SecurityError};
 
@@ -313,9 +312,9 @@ fn tag_refused_sign_in(error: SecurityError) -> anyhow::Error {
 }
 
 #[async_trait::async_trait]
-impl tddy_screenshare::ScreenSharingClient for VncClientState {
+impl screenshare_api::ScreenSharingClient for VncClientState {
     async fn connect(
-        target: &tddy_screenshare::ConnectTarget,
+        target: &screenshare_api::ConnectTarget,
         credentials: &Credentials,
     ) -> anyhow::Result<Self> {
         VncClientState::connect_with_credentials(&target.host, target.port, credentials).await
@@ -324,8 +323,8 @@ impl tddy_screenshare::ScreenSharingClient for VncClientState {
     /// Reads the server's security-type list (with `security::parse_security_types`) and, when
     /// VeNCrypt is offered, its subtype list; then disconnects without selecting a sign-in.
     async fn inspect(
-        target: &tddy_screenshare::ConnectTarget,
-    ) -> anyhow::Result<Vec<tddy_screenshare::AdvertisedMethod>> {
+        target: &screenshare_api::ConnectTarget,
+    ) -> anyhow::Result<Vec<screenshare_api::AdvertisedMethod>> {
         let (host, port) = (&target.host, target.port);
         let tcp = tokio::net::TcpStream::connect(format!("{host}:{port}"))
             .await

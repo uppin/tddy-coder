@@ -13900,7 +13900,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "block2",
- "env_logger",
  "log",
  "objc2",
  "objc2-application-services",
@@ -13915,6 +13914,19 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "xcap",
+]
+
+[[package]]
+name = "tddy-ios-emulator-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "env_logger",
+ "pretty_assertions",
+ "serde_json",
+ "tddy-ios-emulator",
+ "tddy-screenshare",
+ "tokio",
 ]
 
 [[package]]
@@ -14247,7 +14259,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bytes",
- "env_logger",
  "image",
  "ironrdp-connector",
  "ironrdp-graphics",
@@ -14262,7 +14273,18 @@ dependencies = [
  "rcgen",
  "rqrr",
  "rstest 0.24.0",
+ "tddy-screenshare",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-rdp-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "env_logger",
  "serde_json",
+ "tddy-rdp",
  "tddy-screenshare",
  "tokio",
 ]
@@ -15635,7 +15657,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "des",
- "env_logger",
  "image",
  "log",
  "md-5 0.10.6",
@@ -15647,13 +15668,24 @@ dependencies = [
  "rstest 0.24.0",
  "rustls",
  "serde",
- "serde_json",
  "tddy-screenshare",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
  "tokio-rustls",
  "vnc-rs",
+]
+
+[[package]]
+name = "tddy-vnc-whole"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "env_logger",
+ "serde_json",
+ "tddy-screenshare",
+ "tddy-vnc",
+ "tokio",
 ]
 
 [[package]]

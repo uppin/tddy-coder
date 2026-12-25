@@ -1,0 +1,18 @@
+[package]
+name = "tddy-rdp-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-rdp: binds RdpClient into tddy-screenshare's bridge loop"
+
+[[bin]]
+name = "tddy-rdp"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+env_logger = "0.11"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+tddy-rdp = { path = ".." }
+tddy-screenshare = { path = "../../tddy-screenshare" }
