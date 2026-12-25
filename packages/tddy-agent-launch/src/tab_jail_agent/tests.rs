@@ -9,16 +9,16 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tddy_test_hosts::a_tool_host;
+use tddy_actions::testing::a_tool_host;
 
 use pretty_assertions::{assert_eq, assert_ne};
 use tddy_actions::tool::ResolvedTool;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch, TabJailPaths};
 use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailInputs};
 use tddy_rpc::Code;
 use tddy_sandbox_runner::ExecPlan;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 use tddy_usage::{write_usage_context, UsageContextFile, USAGE_CONTEXT_FILE};
 
 use super::{TabJailAgentPlan, TabJailAgentPlanner};

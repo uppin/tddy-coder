@@ -85,7 +85,8 @@ pretty_assertions = { workspace = true }
 tempfile = "3"
 # `a_session_metadata`: the roster is loaded from a session's `.session.yaml`, so a handler test
 # needs one on disk rather than a hand-written YAML literal per suite.
-tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
+tddy-core = { path = "../tddy-core", features = ["testing"] }
 # `#[tokio::test]`: the nine handlers are async. The production dependency above takes only the
 # features the handlers use, and a runtime is not one of them.
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

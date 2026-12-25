@@ -703,3 +703,10 @@ const INTERMEDIATE_BYTES: std::ops::RangeInclusive<u8> = 0x20..=0x2f;
 const PARAM_SEPARATORS: std::ops::RangeInclusive<u8> = 0x3a..=0x3b;
 /// Bytes that terminate a CSI sequence.
 const CSI_FINAL_BYTES: std::ops::RangeInclusive<u8> = 0x40..=0x7e;
+
+/// The retained output, so a test helper can poll a capture without naming this type.
+impl AsRef<[u8]> for TerminalCapture {
+    fn as_ref(&self) -> &[u8] {
+        self.buffered_bytes()
+    }
+}

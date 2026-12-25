@@ -18,7 +18,7 @@
 #![cfg(test)]
 
 use std::os::unix::fs::PermissionsExt as _;
-use tddy_test_hosts::a_tool_host;
+use tddy_actions::testing::a_tool_host;
 
 use super::session_acting_identity::SessionAccountAccess;
 use super::*;

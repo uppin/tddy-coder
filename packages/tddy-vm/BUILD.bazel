@@ -11,10 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-service",
         "//packages/tddy-task",
     ],
-    dev_deps = [
-        "//packages/tddy-fs-testing",
-        "//packages/tddy-vm-testkit",
-    ],
+    dev_deps = ["//packages/tddy-fs-testing"],
     # These start `qemu-img` or `qemu-system-aarch64`, host tools Bazel must not fetch:
     # separate non-hermetic targets, qemu from the nix dev shell. `build_image_acceptance`
     # joins them because it now asserts on a missing qemu-img instead of skipping.
@@ -29,8 +26,5 @@ tddy_rust_crate(
         "tests/vm_login_seed_unit.rs",
         "tests/vm_manifest_unit.rs",
         "tests/vm_service_acceptance.rs",
-    ],
-    excluded_tests = [
-        "tests/vm_library_acceptance.rs",
     ],
 )

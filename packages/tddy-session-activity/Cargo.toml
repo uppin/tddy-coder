@@ -91,7 +91,8 @@ tddy-workflow = { path = "../tddy-workflow" }
 tddy-changeset = { path = "../tddy-changeset", features = ["test-support"] }
 # The session-metadata builder for `session_reader`'s liveness tests. Depends on nothing that
 # depends on this crate.
-tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
+tddy-core = { path = "../tddy-core", features = ["testing"] }
 tempfile = "3"
 # `session_usage_stream_acceptance` reads the stream the handler returns.
 futures-util = "0.3"

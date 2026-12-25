@@ -67,10 +67,10 @@ fn write_config_with_claude_cli_binary(
     )
     .unwrap();
     let config = DaemonConfig::load(&config_path).expect("config must parse");
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-        "claude",
-        std::path::Path::new(stub_binary),
-    )]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", std::path::Path::new(stub_binary))],
+    );
     (dir, (config, agents))
 }
 

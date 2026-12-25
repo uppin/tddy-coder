@@ -26,7 +26,7 @@ fn main() -> std::io::Result<()> {
 
     let scenario = scenario_path
         .as_ref()
-        .and_then(|p| tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, p).ok())
+        .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str::<Scenario>(&s).ok())
         .unwrap_or_default();
 

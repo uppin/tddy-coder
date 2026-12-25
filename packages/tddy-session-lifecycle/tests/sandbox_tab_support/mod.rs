@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use bytes::Bytes;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::tab_roster::{read_tab_roster, TabEntry, TabRoster};
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
 use tddy_daemon_sandbox::tab_jails::TabJailSpawn;
@@ -41,7 +42,6 @@ use tddy_terminal_rpc::serve_stream_terminal_output_with;
 use tddy_terminal_rpc::session::TerminalSessionStore;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::eventually_awaiting;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::support::{a_config_mapping_to_this_user, OBSERVE, VALID_TOKEN};
@@ -77,16 +77,19 @@ pub async fn a_sandboxed_session() -> SandboxedTabDaemon {
 /// tab resolves its harness to.
 pub async fn a_sandboxed_session_running_agents() -> SandboxedTabDaemon {
     let stubs = tempfile::tempdir().unwrap();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[
-        (
-            "claude",
-            &a_stub_agent_script(stubs.path(), "claude.sh").build(),
-        ),
-        (
-            "opencode",
-            &a_stub_agent_script(stubs.path(), "opencode.sh").build(),
-        ),
-    ]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[
+            (
+                "claude",
+                &a_stub_agent_script(stubs.path(), "claude.sh").build(),
+            ),
+            (
+                "opencode",
+                &a_stub_agent_script(stubs.path(), "opencode.sh").build(),
+            ),
+        ],
+    );
     let mut daemon = a_daemon_over_the_session_with(true, agents);
     daemon._dirs.push(stubs);
     with_its_main_jail_running(daemon).await

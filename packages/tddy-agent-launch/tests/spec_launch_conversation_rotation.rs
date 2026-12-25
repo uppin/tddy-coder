@@ -13,8 +13,8 @@ use tddy_agent_launch::current_conversation_id;
 use tddy_agent_launch::harness_from_spec::{harness_template_params, HarnessLaunch};
 use tddy_coding_agent_specs::{embedded_spec, CodingAgentSpec};
 use tddy_core::agent_conversation::{AgentConversation, AgentConversationReason};
+use tddy_core::testing::a_session_metadata;
 use tddy_core::SessionMetadata;
-use tddy_testing_commons::builders::a_session_metadata;
 
 const THE_SESSION: &str = "01900000-0000-7000-8000-0000000006c1";
 const THE_POST_CLEAR_CONVERSATION: &str = "6c1e0a00-0000-4000-8000-0000000006c2";

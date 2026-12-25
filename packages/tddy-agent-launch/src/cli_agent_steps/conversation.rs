@@ -418,7 +418,7 @@ mod tests {
     }
 
     fn base_meta(session_id: &str) -> SessionMetadata {
-        tddy_testing_commons::a_session_metadata()
+        tddy_core::testing::a_session_metadata()
             .with_session_id(session_id)
             .with_session_type("antigravity-cli")
             .build()

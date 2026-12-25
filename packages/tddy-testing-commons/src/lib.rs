@@ -8,10 +8,7 @@
 //! tddy-testing-commons = { path = "../tddy-testing-commons" }
 //! ```
 
-pub mod assertions;
-pub mod builders;
 pub mod dependency_graph;
-pub mod fakes;
 pub mod fs;
 #[cfg(unix)]
 pub mod gh_cli;
@@ -25,14 +22,7 @@ pub mod stub_scripts;
 pub mod wait;
 
 // Root-level re-exports for ergonomic imports in test files.
-pub use builders::{
-    a_changeset, a_session_metadata, an_invoke_request, an_invoke_response, ChangesetBuilder,
-    InvokeResponseBuilder, SessionMetadataBuilder,
-};
-pub use fakes::{
-    mock_backend, mock_backend_returning_ok, mock_backend_returning_outputs, MockBackend,
-};
-pub use fs::{tddy_test_home, temp_dir_with_git_repo, temp_session_dir, write_session_yaml};
+pub use fs::{tddy_test_home, temp_session_dir};
 pub use stub_http::{
     a_stub_http_endpoint_answering_ok, a_stub_http_endpoint_that_never_answers, StubHttpEndpoint,
 };

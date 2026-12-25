@@ -19,6 +19,8 @@ pub mod changeset;
 pub mod error;
 pub mod output;
 pub mod ssh_exec;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use atomic_file::{write_atomic, write_atomic_labelled};
 pub use error::{BackendError, ParseError, WorkflowError};

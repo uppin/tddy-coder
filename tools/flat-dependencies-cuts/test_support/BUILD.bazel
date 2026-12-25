@@ -8,7 +8,6 @@ _ON_BAZEL_TARGETS = [
     "//packages/tddy-connectrpc:tddy-connectrpc",
     "//packages/tddy-model-registry:tddy-model-registry",
     "//packages/tddy-sandbox-darwin:tddy-sandbox-darwin",
-    "//packages/tddy-test-hosts:tddy-test-hosts",
     "//packages/tddy-testing-commons:tddy-testing-commons",
     "//packages/tddy-vm:tddy-vm",
 ]

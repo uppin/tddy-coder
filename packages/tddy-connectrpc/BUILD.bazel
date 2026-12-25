@@ -3,5 +3,4 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-connectrpc",
     deps = ["//packages/tddy-rpc"],
-    dev_deps = ["//packages/tddy-service"],
 )

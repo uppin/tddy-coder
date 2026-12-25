@@ -2,6 +2,7 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/sandbox-runner.txt
 build //packages/tddy-model-registry:tddy-model-registry
 test  //packages/tddy-model-registry:test-fs_port
+test  //packages/tddy-model-registry:tddy-model-registry-unit
 test  //packages/tddy-model-registry:test-model_acp_service_acceptance
 test  //packages/tddy-model-registry:test-model_registry_reserved_names_unit
 test  //packages/tddy-model-registry:test-model_registry_store_unit
@@ -39,6 +40,6 @@ test  //packages/tddy-sandbox-darwin:test-secret_channel
 test  //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
 nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity
 nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance
-excluded packages/tddy-sandbox-darwin/tests/sandbox_runner_behavior_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
+excluded packages/tddy-sandbox-testkit/tests/sandbox_runner_behavior_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md
 build //packages/tddy-sandbox-testkit:tddy-sandbox-testkit
 test  //packages/tddy-sandbox-testkit:tddy-sandbox-testkit-unit

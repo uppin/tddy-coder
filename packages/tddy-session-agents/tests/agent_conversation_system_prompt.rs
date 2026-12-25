@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tddy_core::testing::a_session_metadata;
 use tddy_core::SessionAgentRecord;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
@@ -32,7 +33,6 @@ use tddy_session_agents::session_agent_clone::SessionAgentCloneStore;
 use tddy_session_agents::session_agent_roster::SessionAgentRosterStore;
 use tddy_session_agents::session_agent_status::SessionAgentActivityStore;
 use tddy_session_agents::{OpenAgentConversations, SessionAgentServiceImpl};
-use tddy_testing_commons::a_session_metadata;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 // ─── the fixed facts these tests are written against ────────────────────────────────────────────

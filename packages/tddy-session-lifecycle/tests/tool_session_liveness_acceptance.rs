@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -27,7 +28,6 @@ use tddy_service::proto::session::{
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const PROJECT: &str = "11111111-2222-4333-8444-555555555555";
 const OWNER: &str = "testuser";

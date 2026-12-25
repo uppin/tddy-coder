@@ -54,7 +54,7 @@ async fn antigravity_session_start_hook_records_conversation_id_and_model_for_re
     let session_id = "agy-hook-conv-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session directory");
-    let initial_meta = tddy_testing_commons::a_session_metadata()
+    let initial_meta = tddy_core::testing::a_session_metadata()
         .with_session_id(session_id)
         .with_project_id("test-proj")
         .with_session_type("antigravity-cli")

@@ -5,14 +5,10 @@ edition = "2021"
 description = "Shared test builders, fakes, and assertion helpers for the tddy workspace"
 
 [dependencies]
-tddy-core = { path = "../tddy-core" }
-tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
-# `wait::a_capture_showing` polls a PTY's `TerminalCapture`. Already in this crate's graph through
-# `tddy-core` and `tddy-sandbox-runner`.
-tddy-task = { path = "../tddy-task" }
+# `remote_target::hook_log_of` reads the hook log at the session's `REMOTE_HOOK_LOG` (a `contract` crate).
+tddy-workflow = { path = "../tddy-workflow" }
 # git_stub: TDDY_GIT_BIN, and the profile-aware lookup of the built stub.
-tddy-git-exec = { path = "../tddy-git-exec" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 async-trait = "0.1"
 bytes = "1"

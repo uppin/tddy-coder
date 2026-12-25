@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use tddy_core::changeset::{read_changeset, Changeset};
 use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_rpc::Request;
@@ -23,7 +24,6 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "claude-opus-4-8";
@@ -99,10 +99,10 @@ fn a_service(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-            "claude",
-            Path::new("/bin/cat"),
-        )]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", Path::new("/bin/cat"))],
+        ),
     )
 }
 

@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use tddy_core::changeset::{BranchWorktreeIntent, Changeset};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_extensions::{
     OperatorBranchChoice, OperatorBranchConflict, OperatorSessionStart, OperatorStartOutcome,
     SessionStarter,
@@ -35,7 +36,6 @@ use tddy_telegram_control::telegram_session_control::{
     CapturedTelegramMessage, StartClaudeCommand, TelegramAgentChoices,
     TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const AUTHORIZED_CHAT: i64 = 777_101;
 const TEST_USER_ID: u64 = 42;

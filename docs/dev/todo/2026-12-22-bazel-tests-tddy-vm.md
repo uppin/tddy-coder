@@ -9,7 +9,7 @@
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-vm/tests/vm_library_acceptance.rs` | starts `qemu-system-aarch64` (to find the UEFI firmware), which is not on the sandbox's `PATH` |
+| `packages/tddy-vm-testkit/tests/vm_library_acceptance.rs` (moved from `tddy-vm` by the flat-dependency split PR 1) | starts `qemu-system-aarch64` (to find the UEFI firmware), which is not on the sandbox's `PATH` |
 
 `bazel/acceptance/vm-libs.txt` lists each file as `excluded` with this TODO; `scripts/bazel-acceptance.sh`
 checks that this file names it.

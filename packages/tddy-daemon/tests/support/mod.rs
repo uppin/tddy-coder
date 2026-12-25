@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use tddy_core::testing::a_session_metadata;
 use tddy_daemon::index_daemon::{IndexDaemonRegistry, IndexDaemonSpawn};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_index_daemon::proto::code_index as index;
@@ -34,7 +35,6 @@ use tddy_service::proto::code_navigation::{
     CodeIndexPhase, CodeIndexProgress, CodeIndexState, CodeLocation, SourcePosition, SourceRange,
 };
 use tddy_task::TaskRegistry;
-use tddy_testing_commons::builders::a_session_metadata;
 use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::{current_os_user, require_git, test_service};
 use tempfile::TempDir;

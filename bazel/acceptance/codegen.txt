@@ -32,6 +32,7 @@ test  //packages/tddy-build:test-plugin_registry
 build //packages/tddy-service:tddy-service
 test  //packages/tddy-service:test-auth_passphrase_redaction
 test  //packages/tddy-service:test-awaiting_user_fold_acceptance
+test  //packages/tddy-service:test-connectrpc_acceptance
 test  //packages/tddy-service:test-conversation_row_fold_acceptance
 test  //packages/tddy-service:test-conversation_row_source_marker
 test  //packages/tddy-service:test-fs_port
@@ -41,4 +42,3 @@ test  //packages/tddy-service:test-service_coordinates
 test  //packages/tddy-service:test-session_agent_conversation_wire
 test  //packages/tddy-service:test-session_proto_reserved_fields
 test  //packages/tddy-service:test-subagent_conversation_replay_acceptance
-test  //packages/tddy-connectrpc:test-acceptance

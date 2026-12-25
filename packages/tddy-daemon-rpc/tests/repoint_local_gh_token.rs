@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_core::testing::a_session_metadata;
 use tddy_core::{write_session_github_source, SessionGithubSource};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -25,7 +26,6 @@ use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::work_queue::{RepointWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_testing_commons::builders::a_session_metadata;
 use tddy_testing_commons::gh_cli::a_gh_cli;
 
 const ORCHESTRATOR: &str = "orchestrator-1";

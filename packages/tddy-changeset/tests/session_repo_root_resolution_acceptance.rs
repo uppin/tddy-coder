@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_changeset::repo_root_for_session;
-use tddy_testing_commons::{a_changeset, a_session_metadata, fs::write_session_yaml};
+use tddy_changeset::testing::{a_changeset, a_session_metadata, write_session_yaml};
 
 /// The main checkout a pr-stack orchestrator plans over.
 const MAIN_CHECKOUT: &str = "/var/tddy/Code/tddy-coder";

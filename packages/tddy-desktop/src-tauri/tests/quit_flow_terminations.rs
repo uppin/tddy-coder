@@ -11,11 +11,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_desktop::quit_flow::{drive_quit, QuitEnding, ShutdownProgress};
 use tddy_session_lifecycle::test_util::{
     test_config, test_service_with_config, StandInTemperament, TestDaemon,
 };
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 use tokio::sync::Notify;
 
 /// A daemon whose grace is `grace_secs`, holding the recorded sessions `session_ids`.

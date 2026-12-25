@@ -37,11 +37,11 @@ fi
 # Each entry is "<package> <test-binary>". Keep this list in step with the `#[ignore]`d
 # suites: a VM test that is not listed here is a VM test nobody runs.
 VM_TESTS=(
-  "tddy-vm bake_provisioning_acceptance"
-  "tddy-vm cloud_init_acceptance"
-  "tddy-vm vm_boot_control_acceptance"
-  "tddy-vm vm_library_acceptance"
-  "tddy-vm tddy_host_vm_acceptance"
+  "tddy-vm-testkit bake_provisioning_acceptance"
+  "tddy-vm-testkit cloud_init_acceptance"
+  "tddy-vm-testkit vm_boot_control_acceptance"
+  "tddy-vm-testkit vm_library_acceptance"
+  "tddy-vm-testkit tddy_host_vm_acceptance"
   "tddy-vm-build cloud_init_cli_acceptance"
   "tddy-vm-build build_image_cli_acceptance"
   # Also needs TDDY_PREBUILT_DIST_DIR: a flat directory of release binaries

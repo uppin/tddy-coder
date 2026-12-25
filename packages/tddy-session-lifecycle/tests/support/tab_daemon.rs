@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::tab_roster::{read_tab_roster, TabEntry, TabRoster};
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{ListSessionsRequest, SessionService as SessionServiceTrait};
@@ -23,7 +24,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
 };
 use tddy_testing_commons::stub_scripts::{a_stub_agent_script, appended_invocation_count};
 use tddy_testing_commons::wait::eventually_awaiting;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 use super::{a_config_mapping_to_this_user, PrivateTmux, OBSERVE, VALID_TOKEN};
 
@@ -72,10 +72,10 @@ pub fn a_tab_daemon() -> TabDaemon {
         .then_reading_stdin()
         .build();
     let (config_dir, config) = a_config_mapping_to_this_user();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[
-        ("muse", &muse),
-        ("claude", &claude),
-    ]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("muse", &muse), ("claude", &claude)],
+    );
     let worktree_dir = tempfile::tempdir().unwrap();
     let worktree = worktree_dir.path().canonicalize().unwrap();
     let sessions_dir = tempfile::tempdir().unwrap();

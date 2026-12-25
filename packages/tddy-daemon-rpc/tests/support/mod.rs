@@ -791,8 +791,10 @@ pub fn a_host_as_current_user_with_operator_home_running_claude_as(
     claude: &Path,
 ) -> (Host, tempfile::TempDir) {
     let operator_home = tempfile::tempdir().unwrap();
-    let agents =
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[("claude", claude)]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", claude)],
+    );
     let host = host_built_with_host_service(
         instance_id,
         peers,
@@ -908,8 +910,10 @@ pub fn a_host_running_claude_as_with_gh_at(
     claude: &Path,
     gh: &Path,
 ) -> Host {
-    let agents =
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[("claude", claude)]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", claude)],
+    );
     let gh = gh.to_path_buf();
     host_built_with(
         instance_id,
@@ -929,8 +933,10 @@ pub fn a_host_running_claude_as(
     peers: &Arc<InProcessPeers>,
     claude: &Path,
 ) -> Host {
-    let agents =
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[("claude", claude)]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("claude", claude)],
+    );
     host_built_with(
         instance_id,
         peers,

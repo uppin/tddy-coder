@@ -20,11 +20,11 @@ use std::time::Duration;
 
 use tddy_cli_sessions::process_start::{process_start, ProcessStart};
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::a_session_metadata;
+use tddy_core::testing::write_session_yaml;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{DeleteSessionRequest, SessionService as SessionServiceTrait};
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
-use tddy_testing_commons::builders::a_session_metadata;
-use tddy_testing_commons::fs::write_session_yaml;
 use tddy_testing_commons::wait::eventually;
 
 use support::OBSERVE;

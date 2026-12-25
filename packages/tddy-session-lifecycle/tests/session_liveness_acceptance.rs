@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -28,7 +29,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
 };
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -109,7 +109,10 @@ fn a_daemon_recording(pid: Option<u32>, unrelated: UnrelatedProcess) -> Liveness
         .then_reading_stdin()
         .build();
     let (config_dir, config) = a_config();
-    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[("muse", &muse)]);
+    let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+        tddy_actions::testing::a_tool_host_with_envs,
+        &[("muse", &muse)],
+    );
     let worktree_dir = tempfile::tempdir().unwrap();
     let worktree = worktree_dir.path().canonicalize().unwrap();
     let sessions_dir = tempfile::tempdir().unwrap();

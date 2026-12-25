@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serial_test::serial;
+use tddy_core::testing::a_session_metadata;
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
@@ -21,7 +22,6 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
-use tddy_testing_commons::a_session_metadata;
 
 /// The hub is fresh per test, so the room name needs no uniqueness.
 const ACCEPTANCE_ROOM: &str = "acceptance-common-room";

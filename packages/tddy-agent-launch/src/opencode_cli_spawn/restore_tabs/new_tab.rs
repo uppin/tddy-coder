@@ -137,8 +137,8 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
     use std::sync::Arc;
+    use tddy_actions::testing::a_tool_host;
     use tddy_remote_shell::{ExecOutput, InMemoryShell};
-    use tddy_test_hosts::a_tool_host;
 
     /// Cursor's agent, kept in the session's user's home, which this daemon cannot search.
     const THE_USERS_AGENT: &str = "/home/mantas/.local/bin/agent";

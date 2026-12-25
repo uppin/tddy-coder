@@ -12,6 +12,7 @@ use tddy_app_debug::{
     AppDebug, AppDebugParts, AppDebugServiceImpl, AuditLog, RegistryProjectSource,
     SessionsDirSource, TokenCallerResolver,
 };
+use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel::config::AppDebugToolsConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport};
@@ -22,7 +23,6 @@ use tddy_service::proto::app_debug::{
 };
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::{signing_test_host, SignedTestCredentials};
-use tddy_testing_commons::a_session_metadata;
 use tokio_stream::StreamExt;
 
 const TDDY_CODER_PROJECT: &str = "tddy-coder-project";

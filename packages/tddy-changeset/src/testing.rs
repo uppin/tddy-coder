@@ -1,66 +1,11 @@
-//! Fluent test data builders.
+//! Test builders for the changeset and session-metadata types this crate owns
+//! (behind the `testing` feature; `tddy_core::testing` re-exports them).
 //!
-//! Every constructor (`a_thing()`, `an_thing()`) returns a valid default value
-//! or a builder whose `.build()` produces a valid value.
-//! Tests override only the fields relevant to the scenario.
+//! Every constructor (`a_thing()`) returns a valid default value or a builder whose `.build()`
+//! produces a valid value. Tests override only the fields relevant to the scenario.
 
-use tddy_core::backend::{InvokeRequest, InvokeResponse};
-use tddy_core::changeset::{Changeset, ChangesetWorkflow};
-use tddy_core::{SessionAgentRecord, SessionMetadata};
-
-// ─── InvokeResponse ─────────────────────────────────────────────────────────
-
-/// Builder for [`InvokeResponse`].
-pub struct InvokeResponseBuilder {
-    output: String,
-    exit_code: i32,
-    session_id: Option<String>,
-}
-
-/// Start building an [`InvokeResponse`] with sensible defaults (empty output, exit 0, no session).
-pub fn an_invoke_response() -> InvokeResponseBuilder {
-    InvokeResponseBuilder {
-        output: String::new(),
-        exit_code: 0,
-        session_id: None,
-    }
-}
-
-impl InvokeResponseBuilder {
-    pub fn with_output(mut self, output: impl Into<String>) -> Self {
-        self.output = output.into();
-        self
-    }
-
-    pub fn with_exit_code(mut self, code: i32) -> Self {
-        self.exit_code = code;
-        self
-    }
-
-    pub fn with_session_id(mut self, id: impl Into<String>) -> Self {
-        self.session_id = Some(id.into());
-        self
-    }
-
-    pub fn build(self) -> InvokeResponse {
-        InvokeResponse {
-            output: self.output,
-            exit_code: self.exit_code,
-            session_id: self.session_id,
-            questions: vec![],
-            raw_stream: None,
-            stderr: None,
-        }
-    }
-}
-
-// ─── InvokeRequest ──────────────────────────────────────────────────────────
-
-/// Start building an [`InvokeRequest`] from its `Default` impl.
-/// Override only the fields relevant to the test.
-pub fn an_invoke_request() -> InvokeRequest {
-    InvokeRequest::default()
-}
+use crate::changeset::{Changeset, ChangesetWorkflow};
+use crate::{write_session_metadata, SessionAgentRecord, SessionMetadata};
 
 // ─── Changeset ──────────────────────────────────────────────────────────────
 
@@ -277,4 +222,12 @@ impl SessionMetadataBuilder {
             agent_conversations: Vec::new(),
         }
     }
+}
+
+/// Write a [`SessionMetadata`] YAML to `{session_dir}/.session.yaml`.
+///
+/// Convenience wrapper over [`write_session_metadata`] for test setup.
+pub fn write_session_yaml(session_dir: &std::path::Path, metadata: &SessionMetadata) {
+    write_session_metadata(session_dir, metadata)
+        .expect("write_session_metadata must succeed in test setup");
 }

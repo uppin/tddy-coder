@@ -228,9 +228,9 @@ mod tests {
     use super::*;
     use std::fs;
     use tddy_core::output::SESSIONS_SUBDIR;
+    use tddy_core::testing::a_session_metadata;
     use tddy_core::{write_session_metadata, SessionMetadata};
     use tddy_daemon_kernel::live_sessions::LiveSessions;
-    use tddy_testing_commons::a_session_metadata;
 
     /// Records `session_id` under `sessions_base`, with `pid` as its recorded pid.
     fn a_recorded_session(sessions_base: &std::path::Path, session_id: &str, pid: Option<u32>) {

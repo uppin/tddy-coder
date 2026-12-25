@@ -27,6 +27,7 @@ use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::changeset::Changeset;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::operator_session_starter::HostSessionStarter;
@@ -37,7 +38,6 @@ use tddy_telegram_control::telegram_session_control::{
     StartCursorCommand, TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
 use tddy_testing_commons::wait::eventually;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const AUTHORIZED_CHAT: i64 = 777_018;
 const TELEGRAM_USER: u64 = 42;

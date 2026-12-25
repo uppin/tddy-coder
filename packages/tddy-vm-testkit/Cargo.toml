@@ -20,3 +20,7 @@ tempfile = "3"
 # `test-util` only, and only for tests: the retry-policy tests pause the clock so they assert
 # on attempt counts instead of waiting out a real cadence.
 tokio = { version = "1", features = ["test-util"] }
+# The real-boot acceptance suites moved here from `tddy-vm` (a deep module may not depend on its own
+# test kit): `BootedGuest` and the cloud-init helpers they share with the VM-backed production tests.
+serde_json = "1"
+serial_test = "3"

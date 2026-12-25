@@ -35,8 +35,6 @@ test //packages/tddy-git:test-remote_checkout_acceptance
 build //packages/tddy-session-store:tddy-session-store
 test //packages/tddy-session-store:tddy-session-store-unit
 test //packages/tddy-session-store:test-fs_port
-build //packages/tddy-test-hosts:tddy-test-hosts
-test //packages/tddy-test-hosts:tddy-test-hosts-unit
 excluded packages/tddy-code-restructuring/tests/anchors_command_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/anchors_package_relative_path.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/apply_code_action.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md

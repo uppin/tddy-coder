@@ -126,10 +126,13 @@ serde_yaml = "0.9"
 # The session-room suite wires the LiveKit plugin as the daemon does (status board for its reporter).
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-livekit = { path = "../tddy-livekit" }
-tddy-room-testkit = { path = "../tddy-room-testkit" }
 # The session-room exec-tool suite joins a room with the SDK directly; `src/` never names it.
 livekit = "0.12"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The `ToolHost` factory `test_util::coding_agents_with_binaries` is handed.
+tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
+tddy-core = { path = "../tddy-core", features = ["testing"] }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # The roster-stream suite serves the daemon's `/rpc` mount on a loopback port: `connect_router`
 # mounts it and `axum` serves it, as the daemon does. Both are existing workspace crates.

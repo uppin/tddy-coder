@@ -116,10 +116,10 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
         PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::clone(&manager),
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(&[(
-            "claude",
-            claude.as_path(),
-        )]),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            tddy_actions::testing::a_tool_host_with_envs,
+            &[("claude", claude.as_path())],
+        ),
     );
     AHostWithNothingWired {
         host,

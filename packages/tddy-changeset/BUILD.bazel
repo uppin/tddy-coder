@@ -9,9 +9,10 @@ tddy_rust_crate(
         "//packages/tddy-workflow",
     ],
     # `tddy-session-worktree`'s tests turn it on through a dev-dependency; cargo unifies it workspace-wide.
-    crate_features = ["test-support"],
-    dev_deps = [
-        "//packages/tddy-fs-testing",
-        "//packages/tddy-testing-commons",
+    # `testing`: the builders `tddy_core::testing` re-exports (the crate's dev-dependency on itself turns it on).
+    crate_features = [
+        "test-support",
+        "testing",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

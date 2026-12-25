@@ -13,10 +13,10 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_cli_sessions::cli_session_manager::ReattachSkip;
 use tddy_cli_sessions::tmux_location::TmuxLocation;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
 use tddy_remote_shell::{ExecOutput, InMemoryShell, RemoteShell};
 use tddy_rpc::Status;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 use super::super::target_tmux_tab::target_tmux_session_lives;
 use super::{tmux_location_of, TargetTmux};

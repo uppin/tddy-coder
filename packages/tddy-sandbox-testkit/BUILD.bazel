@@ -6,4 +6,18 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-darwin",
         "//packages/tddy-sandbox-runner",
     ],
+    dev_deps = [
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-workspace-bins",
+    ],
+    test_bins = {
+        "tddy-demo-tui": "//packages/tddy-demo-tui",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+    },
+    # Starts `sandbox-exec`, which applies a seatbelt profile: macOS refuses a second one inside Bazel's own
+    # darwin-sandbox (`sandbox_apply: Operation not permitted`). 2 of its 3 tests pass and
+    # `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` fails with no text; see the TODO.
+    # cargo still runs it. (Moved from `tddy-sandbox-darwin`.)
+    excluded_tests = ["tests/sandbox_runner_behavior_acceptance.rs"],
 )

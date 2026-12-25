@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
@@ -19,7 +20,6 @@ use tddy_session_activity::session_notifications::{
 use tddy_session_lifecycle::test_util::{
     test_config, test_host_with_config, StandInTemperament, TestDaemon, TEST_TOKEN,
 };
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 const SESSION: &str = "hard-stop-capture-session";
 

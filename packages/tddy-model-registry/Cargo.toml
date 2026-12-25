@@ -42,12 +42,8 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-# A dev-only edge back to the crate this subsystem left, and the only one:
 # `model_registry_service_acceptance.rs` checks that a created assistant reaches the allowlist rows
-# `ListAgents` renders, which is `tddy_daemon::agent_list_mapping`'s answer over this crate's
-# `list_assistants`. Cargo permits a cycle through `[dev-dependencies]`; the production edge runs
-# one way only, from `tddy-daemon` to here.
-tddy-daemon = { path = "../tddy-daemon" }
-# `agent_list_mapping` is defined here, and was reached as `tddy_daemon::agent_list_mapping`
-# until `#carve` 4/10 removed that facade.
+# `ListAgents` renders, which is `tddy_session_lifecycle::agent_list_mapping`'s answer over this
+# crate's `list_assistants`. Cargo permits a cycle through `[dev-dependencies]`; the production edge
+# runs one way only, from `tddy-session-lifecycle` to here.
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }

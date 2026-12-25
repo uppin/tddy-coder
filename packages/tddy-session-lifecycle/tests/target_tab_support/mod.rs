@@ -16,6 +16,7 @@ use std::sync::Arc;
 use tddy_agent_launch::tab_target_shell::TabTargetShell;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::tab_roster::{read_tab_roster, TabEntry, TabRoster};
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Request, Status};
@@ -26,7 +27,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
     TerminalSessionInfo, TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::wait::eventually;
-use tddy_testing_commons::{a_session_metadata, fs::write_session_yaml};
 
 use crate::support::{a_config_mapping_to_this_user, OBSERVE, VALID_TOKEN};
 use fake_target_shells::FakeTabTargetShells;

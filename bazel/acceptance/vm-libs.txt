@@ -16,9 +16,7 @@ test  //packages/tddy-sandbox-qemu:test-fs_port
 test  //packages/tddy-sandbox-qemu:test-sandbox_qemu_cli_acceptance
 build //packages/tddy-vm:tddy-vm
 test  //packages/tddy-vm:tddy-vm-unit
-test  //packages/tddy-vm:test-bake_provisioning_acceptance
 qemu-test //packages/tddy-vm:nonhermetic-test-build_image_acceptance
-test  //packages/tddy-vm:test-cloud_init_acceptance
 test  //packages/tddy-vm:test-cloud_init_library_paths_unit
 test  //packages/tddy-vm:test-cloud_init_unit
 test  //packages/tddy-vm:test-fs_port
@@ -30,8 +28,6 @@ test  //packages/tddy-vm:test-qemu_args_unit
 test  //packages/tddy-vm:test-registry_unit
 test  //packages/tddy-vm:test-serial_shell_unit
 test  //packages/tddy-vm:test-tddy_host_unit
-test  //packages/tddy-vm:test-tddy_host_vm_acceptance
-test  //packages/tddy-vm:test-vm_boot_control_acceptance
 test  //packages/tddy-vm:test-vm_derived_hosts_acceptance
 test  //packages/tddy-vm:test-vm_host_lifecycle_acceptance
 test  //packages/tddy-vm:test-vm_keypair_unit
@@ -44,7 +40,7 @@ qemu-test //packages/tddy-vm:nonhermetic-test-image_import_unit
 qemu-test //packages/tddy-vm:nonhermetic-test-library_unit
 qemu-test //packages/tddy-vm:nonhermetic-test-relative_library_root_unit
 qemu-test //packages/tddy-vm:nonhermetic-test-tddy_host_vm_rpc
-excluded packages/tddy-vm/tests/vm_library_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
+excluded packages/tddy-vm-testkit/tests/vm_library_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-vm.md
 qemu-test //packages/tddy-vm:nonhermetic-test-vm_login_seed_unit
 qemu-test //packages/tddy-vm:nonhermetic-test-vm_manifest_unit
 qemu-test //packages/tddy-vm:nonhermetic-test-vm_service_acceptance
@@ -58,8 +54,12 @@ qemu-test //packages/tddy-vm-build:nonhermetic-test-cloud_init_layer_parent_unit
 build //packages/tddy-vm-testkit:tddy-vm-testkit
 test  //packages/tddy-vm-testkit:tddy-vm-testkit-unit
 test  //packages/tddy-vm-testkit:test-bake_cache_unit
+test  //packages/tddy-vm-testkit:test-bake_provisioning_acceptance
+test  //packages/tddy-vm-testkit:test-cloud_init_acceptance
 test  //packages/tddy-vm-testkit:test-env_file_unit
 test  //packages/tddy-vm-testkit:test-guest_command_output_unit
 test  //packages/tddy-vm-testkit:test-layout_unit
 test  //packages/tddy-vm-testkit:test-recipes_unit
 test  //packages/tddy-vm-testkit:test-ssh_retry_unit
+test  //packages/tddy-vm-testkit:test-tddy_host_vm_acceptance
+test  //packages/tddy-vm-testkit:test-vm_boot_control_acceptance

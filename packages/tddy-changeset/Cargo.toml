@@ -7,6 +7,8 @@ description = "The changeset manifest, the PR-stack model, the unified session d
 [features]
 # `work_queue_fixtures`: the sessions layout a PR stack needs, for other crates' tests.
 test-support = ["dep:tempfile"]
+# `testing`: the `SessionMetadata` / `Changeset` builders, for other crates' tests (`tddy_core::testing` re-exports them).
+testing = []
 
 [dependencies]
 # `session_context` moved in from `tddy-tools` with `anyhow::Result` and `with_context` messages
@@ -35,4 +37,5 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
 tempfile = "3"
-tddy-testing-commons = { path = "../tddy-testing-commons" }
+# The crate itself with `testing`, so `testing` (`session_repo_root_resolution_acceptance`) is built by a plain `cargo test -p tddy-changeset`.
+tddy-changeset = { path = ".", features = ["testing"] }

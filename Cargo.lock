@@ -12482,8 +12482,6 @@ dependencies = [
  "async-trait",
  "serde",
  "serde_json",
- "tddy-fs",
- "tddy-fs-testing",
  "tokio",
  "tokio-util",
 ]
@@ -12501,6 +12499,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
+ "tddy-actions",
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-task",
@@ -12598,7 +12597,6 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-terminal-rpc",
- "tddy-test-hosts",
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
@@ -12805,11 +12803,11 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "tddy-changeset",
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-graph",
  "tddy-session-store",
- "tddy-testing-commons",
  "tddy-workflow",
  "tempfile",
  "thiserror 2.0.18",
@@ -13060,7 +13058,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-rpc",
- "tddy-service",
  "tokio",
  "tokio-stream",
  "tower 0.5.3",
@@ -13404,7 +13401,6 @@ dependencies = [
  "tddy-process-capture",
  "tddy-projects",
  "tddy-remote-shell",
- "tddy-room-testkit",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
@@ -13677,6 +13673,7 @@ dependencies = [
 name = "tddy-git-exec"
 version = "0.1.0"
 dependencies = [
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -13883,7 +13880,6 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
  "tddy-stdio",
- "tddy-testing-commons",
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
@@ -14149,7 +14145,6 @@ dependencies = [
  "serde_yaml",
  "sqlx",
  "tddy-acp",
- "tddy-daemon",
  "tddy-daemon-kernel",
  "tddy-discovery",
  "tddy-fs",
@@ -14327,12 +14322,22 @@ dependencies = [
  "async-trait",
  "log",
  "pretty_assertions",
+ "prost 0.13.5",
+ "serde_json",
+ "serial_test",
+ "tddy-actions",
+ "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-livekit",
+ "tddy-daemon-rpc",
  "tddy-host-service",
  "tddy-rpc",
  "tddy-service",
+ "tddy-session-lifecycle",
+ "tddy-spawn",
+ "tddy-testing-commons",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]
@@ -14453,7 +14458,6 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
- "tddy-sandbox-testkit",
  "tddy-service",
  "tddy-session-tool-client",
  "tddy-workspace-bins",
@@ -14551,8 +14555,12 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
+ "tddy-sandbox",
  "tddy-sandbox-darwin",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
+ "tddy-workspace-bins",
+ "tempfile",
  "tokio",
 ]
 
@@ -14640,6 +14648,7 @@ version = "0.1.0"
 dependencies = [
  "async-stream",
  "async-trait",
+ "axum 0.8.9",
  "futures-util",
  "log",
  "pretty_assertions",
@@ -14651,6 +14660,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-codegen",
+ "tddy-connectrpc",
  "tddy-core",
  "tddy-fs",
  "tddy-fs-testing",
@@ -14664,6 +14674,7 @@ dependencies = [
  "tokio-stream",
  "tonic 0.12.3",
  "tonic-build",
+ "tower 0.5.3",
  "url",
  "uuid",
 ]
@@ -14719,7 +14730,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-session-files",
- "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
  "tddy-workflow",
@@ -14760,7 +14770,6 @@ dependencies = [
  "tddy-session-files",
  "tddy-session-sync",
  "tddy-subagent-worktree",
- "tddy-testing-commons",
  "tddy-usage",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -14928,7 +14937,6 @@ dependencies = [
  "tddy-supervisor",
  "tddy-task",
  "tddy-terminal-rpc",
- "tddy-test-hosts",
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
@@ -15323,15 +15331,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tddy-test-hosts"
-version = "0.1.0"
-dependencies = [
- "pretty_assertions",
- "tddy-actions",
- "tempfile",
-]
-
-[[package]]
 name = "tddy-testing-commons"
 version = "0.1.0"
 dependencies = [
@@ -15342,11 +15341,8 @@ dependencies = [
  "pretty_assertions",
  "reqwest 0.12.28",
  "serde_json",
- "tddy-core",
- "tddy-git-exec",
- "tddy-sandbox",
  "tddy-sandbox-fixtures",
- "tddy-task",
+ "tddy-workflow",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -15587,7 +15583,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-task",
- "tddy-vm-testkit",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -15624,6 +15619,8 @@ dependencies = [
  "anyhow",
  "pretty_assertions",
  "rstest 0.24.0",
+ "serde_json",
+ "serial_test",
  "tddy-vm",
  "tempfile",
  "tokio",

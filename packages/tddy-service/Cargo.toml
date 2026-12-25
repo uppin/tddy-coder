@@ -45,3 +45,8 @@ tempfile = "3"
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
+# `connectrpc_acceptance` moved here from `tddy-connectrpc` (a library may not depend on the service it
+# carries): it serves `tddy-service`'s bridges through the Connect router.
+tddy-connectrpc = { path = "../tddy-connectrpc" }
+axum = "0.8"
+tower = { version = "0.5", features = ["util"] }
