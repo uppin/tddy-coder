@@ -5,7 +5,9 @@
 //!   - macOS: `sample <pid> 3`, `footprint <pid>` and `vmmap --summary <pid>`;
 //!   - Linux: `/proc/<pid>/{status,stat,wchan,stack}`, and each thread's
 //!     `/proc/<pid>/task/<tid>/{stat,wchan,stack}` where readable.
-//! - The tree, shallowly: one `ps -o pid,ppid,stat,wchan,rss,etime,command` line per process.
+//! - The tree, shallowly: one `pid ppid rss command` line per process, listed in-process from the
+//!   readings the capture already took of the tree. No program is spawned for it: on a host loaded
+//!   enough that spawning takes seconds, a spawned `ps` timed out and the tree was lost.
 //!
 //! Each tool runs under [`CaptureRequest::tool_timeout`], and the whole capture under
 //! [`CaptureRequest::budget`]. A tool that fails, times out, or is not reached before the budget
@@ -21,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tddy_metrics::process_tree::{ProcessReading, ProcessTree};
 
 /// The summary every capture directory holds: a [`CaptureReport`] as JSON.
 pub const SUMMARY_FILE: &str = "summary.json";
@@ -79,12 +82,15 @@ pub enum ToolKind {
     /// read directly into one file. A file that cannot be read (`stack` needs privileges) is
     /// written as the error that kept it from being read.
     ProcFiles { pid: u32 },
+    /// Text already in hand, written to the file as it is: no program, no wait, so no timeout can
+    /// cut it.
+    Inline { text: String },
 }
 
 /// One tool of a capture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureTool {
-    /// `sample`, `footprint`, `vmmap`, `proc`, `ps`.
+    /// `sample`, `footprint`, `vmmap`, `proc`, `ps` (the tree listing).
     pub name: String,
     /// The file, inside the capture directory, the tool's output is written to.
     pub file: String,
@@ -141,26 +147,28 @@ impl CaptureTool {
         }
     }
 
-    /// The shallow tool for `tree_pids`: one `ps` over them all, into [`PS_FILE`].
+    /// The shallow tool for `tree_pids`: one line per process into [`PS_FILE`], written from
+    /// `readings` without spawning anything. A pid with no reading (it exited, or may not be
+    /// inspected) is listed as unreadable rather than left out.
     #[must_use]
-    pub fn for_tree(tree_pids: &[u32]) -> CaptureTool {
-        let pids = tree_pids
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(",");
+    pub fn for_tree(tree_pids: &[u32], readings: &[ProcessReading]) -> CaptureTool {
+        let mut text = String::from("PID PPID RSS_KB COMMAND\n");
+        for pid in tree_pids {
+            match readings.iter().find(|reading| reading.pid == *pid) {
+                Some(reading) => text.push_str(&format!(
+                    "{} {} {} {}\n",
+                    reading.pid,
+                    reading.ppid,
+                    reading.resident_bytes / 1024,
+                    reading.command
+                )),
+                None => text.push_str(&format!("{pid} - - (unreadable)\n")),
+            }
+        }
         CaptureTool {
             name: "ps".to_string(),
             file: PS_FILE.to_string(),
-            kind: ToolKind::Command {
-                program: "ps".to_string(),
-                args: vec![
-                    "-o".to_string(),
-                    "pid,ppid,stat,wchan,rss,etime,command".to_string(),
-                    "-p".to_string(),
-                    pids,
-                ],
-            },
+            kind: ToolKind::Inline { text },
         }
     }
 }
@@ -205,31 +213,31 @@ pub struct CaptureReport {
 ///
 /// Fails only when the capture directory or its summary cannot be written.
 pub async fn capture_process(request: CaptureRequest) -> io::Result<CaptureReport> {
-    let tree_pids = match tddy_metrics::process_tree::ProcessTree::walk(&[request.root_pid]) {
-        Ok(tree) => {
-            let mut pids: Vec<u32> = tree.processes().iter().map(|process| process.pid).collect();
-            if pids.first() != Some(&request.root_pid) {
-                pids.retain(|pid| *pid != request.root_pid);
-                pids.insert(0, request.root_pid);
-            }
-            pids
-        }
-        Err(_) => vec![request.root_pid],
+    let readings = match ProcessTree::walk(&[request.root_pid]) {
+        Ok(tree) => tree.processes().to_vec(),
+        Err(_) => Vec::new(),
     };
-    let tools = capture_tools(CaptureTool::for_root(request.root_pid), &tree_pids);
+    let mut tree_pids: Vec<u32> = readings.iter().map(|process| process.pid).collect();
+    tree_pids.retain(|pid| *pid != request.root_pid);
+    tree_pids.insert(0, request.root_pid);
+    let tools = capture_tools(CaptureTool::for_root(request.root_pid), &tree_pids, &readings);
     capture_with(request, tree_pids, tools).await
 }
 
-/// The order a capture runs its tools in: the tree's one cheap `ps` first, then the `root_tools`.
+/// The order a capture runs its tools in: the tree's listing first, then the `root_tools`.
 ///
 /// The tools share one budget and a slow one spends it, so what comes first is what is always
-/// captured. `ps` is the one tool that lists *every* process of the tree and returns at once; the
-/// in-depth tools (`sample` alone takes its three seconds) are the ones a loaded host starves, and
-/// a capture that lost the tree to them would have kept the detail of one process and forgotten
-/// which others there were.
+/// captured. The listing is the one tool that names *every* process of the tree, and it costs
+/// nothing (it is [`ToolKind::Inline`]); the in-depth tools (`sample` alone takes its three seconds)
+/// are the ones a loaded host starves, and a capture that lost the tree to them would have kept the
+/// detail of one process and forgotten which others there were.
 #[must_use]
-pub fn capture_tools(root_tools: Vec<CaptureTool>, tree_pids: &[u32]) -> Vec<CaptureTool> {
-    let mut tools = vec![CaptureTool::for_tree(tree_pids)];
+pub fn capture_tools(
+    root_tools: Vec<CaptureTool>,
+    tree_pids: &[u32],
+    readings: &[ProcessReading],
+) -> Vec<CaptureTool> {
+    let mut tools = vec![CaptureTool::for_tree(tree_pids, readings)];
     tools.extend(root_tools);
     tools
 }
@@ -253,7 +261,7 @@ pub async fn capture_with(
     let mut remaining = request.budget;
     for tool in &tools {
         let tool_started = std::time::Instant::now();
-        let status = if remaining.is_zero() {
+        let status = if remaining.is_zero() && !matches!(tool.kind, ToolKind::Inline { .. }) {
             ToolStatus::SkippedOverBudget
         } else {
             run_tool(tool, &dir, request.tool_timeout.min(remaining)).await
@@ -306,6 +314,10 @@ async fn run_tool(tool: &CaptureTool, dir: &Path, timeout: Duration) -> ToolStat
                 Err(_) => ToolStatus::TimedOut,
             }
         }
+        ToolKind::Inline { text } => match tokio::fs::write(dir.join(&tool.file), text).await {
+            Ok(()) => ToolStatus::Ok,
+            Err(e) => ToolStatus::Failed(e.to_string()),
+        },
         ToolKind::ProcFiles { pid } => {
             let text = read_proc_files(*pid);
             match tokio::fs::write(dir.join(&tool.file), text).await {
