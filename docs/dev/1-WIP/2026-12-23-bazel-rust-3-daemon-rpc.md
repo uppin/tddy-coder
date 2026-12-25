@@ -20,6 +20,45 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Updates progress on step 3 (`tddy-daemon-rpc` moved); `n10` claims final deletion.
 - **Code issues:** `packages/tddy-daemon-rpc/docs/code-issues/` has 7 unclaimed code-shape findings (4 complexity, 3 oversized-file) — unrelated to adding Bazel files.
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 2, 5, 6, 7, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-daemon-rpc` (`packages/tddy-daemon-rpc`) | `deep_module` | Moves onto Bazel; gains `//packages/tddy-daemon-rpc/api`; **cuts forbidden test edge `tddy-daemon-rpc` → `tddy-room-testkit`**; cuts `P147`, `T10` |
+| `//packages/tddy-daemon-rpc/api` | `interface` (by name) | New `:api` subpackage: RPC family handler contract traits / service-entry descriptors |
+| `tddy-session-tool-client` (`packages/tddy-session-tool-client`) | `deep_module` | Gains `//packages/tddy-session-tool-client/api` (`has_api = True`) |
+| `//packages/tddy-session-tool-client/api` | `interface` (by name) | New `:api` subpackage: `RENEW_AGENT_SESSION_TOKEN_TOOL`, `SESSION_TOKEN_FILE_ENV`, `RENEWAL_MARGIN`, `RENEWAL_CHECK_INTERVAL`, `RenewalOutcome`, `SessionToolEnvelope`, `SessionToolTransport`, `ConversationWorktreeOp`, `SessionExecToolAnswer`, `MAX_REMOTE_BLOCK_MS`, `APPROVAL_CLIENT_BOUND` (libraries/contracts only) |
+| `tddy-daemon-rpc/whole/wiring-tests` (`packages/tddy-daemon-rpc/whole/wiring-tests`, Cargo `tddy-daemon-rpc-whole-wiring-tests`) | `wiring_tests_only` (new part, **`testonly = True`**) | Holds the 3 wiring-level tests: `session_room_exec_tool_acceptance.rs` (needs `tddy-room-testkit`), `approval_round_trip_through_the_tool_client.rs`, and `remote_codebase_clone_placement_acceptance.rs` (need `tddy-session-tool-client` impl) |
+| `tddy-room-testkit` (`packages/tddy-room-testkit`) | `wiring_tests_only` (`testonly = True` in `#1340`) | Removed from `packages/tddy-daemon-rpc/Cargo.toml` and `BUILD.bazel`; consumed only by `whole/wiring-tests` |
+
+- **Forbidden edge cut (2 of 3 wave-3 "edges no row may hold"):**
+  - **`tddy-daemon-rpc` → `tddy-room-testkit` (test-only):** `tests/session_room_exec_tool_acceptance.rs` is the ONLY file in `tddy-daemon-rpc` referencing `tddy_room_testkit` (2 refs). Moving it to `packages/tddy-daemon-rpc/whole/wiring-tests/` (`wiring_tests_only`, `testonly = True`) and deleting `tddy-room-testkit` from `packages/tddy-daemon-rpc/Cargo.toml` cuts the forbidden `deep_module` → `wiring_tests_only` edge cleanly.
+- **Hidden `test_bins` violations prevented:**
+  - `packages/tddy-daemon-rpc/BUILD.bazel` sets `test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"}` **only** (`library_for_tests`, permitted). `tddy-tools-cli` (`wiring`), `tddy-sandbox-runner` (`deep_module` with no allowlist row on `tddy-daemon-rpc`), and `tddy-askpass` were only referenced by already-excluded seatbelt/ssh tests and are **not** put in `tddy-daemon-rpc`'s `test_bins`!
+- **Edges added (rule 11):**
+  - `//packages/tddy-daemon-rpc:tddy-daemon-rpc` → `//packages/tddy-daemon-rpc/api` (own interface)
+  - `//packages/tddy-session-tool-client:tddy-session-tool-client` → `//packages/tddy-session-tool-client/api` (own interface)
+  - `//packages/tddy-daemon-rpc:tddy-daemon-rpc` (and its remaining tests, including `agent_token_renewal_acceptance.rs`) → `//packages/tddy-session-tool-client/api` (interface; replaces `tddy-session-tool-client` impl)
+  - `//packages/tddy-daemon-rpc/whole/wiring-tests:*` (`wiring_tests_only`, `testonly = True`) → `//packages/tddy-daemon-rpc`, `//packages/tddy-room-testkit`, `//packages/tddy-session-tool-client`, `//packages/tddy-session-lifecycle`
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move `tddy-daemon-rpc` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-daemon-rpc/api"`, `"tddy-session-tool-client/api"`, and `"tddy-daemon-rpc/whole/wiring-tests"` (plus `workspace-cargo-files`, root `Cargo.toml` `members`, `crates.json`, and `README.md` for `whole/wiring-tests`).
+- **Allowlist rows cut (2 rows + 2 `MAY_STAY` lines deleted in `tools/flat-dependencies/guard_test.py`):**
+  - `P147` (`tddy-daemon-rpc` → `tddy-session-tool-client`) — production `src/exec_tool/agent_token_renewal.rs` and `tests/agent_token_renewal_acceptance.rs` use only `RENEW_AGENT_SESSION_TOKEN_TOOL` (now in `//packages/tddy-session-tool-client/api`); the 2 non-excluded tests calling client transport functions (`approval_round_trip_through_the_tool_client.rs`, `remote_codebase_clone_placement_acceptance.rs`) move to `whole/wiring-tests` so no test edge remains on `tddy-session-tool-client` (rule 5: tests follow the rule).
+  - `T10` (`tddy-daemon-rpc` → `tddy-livekit`) — dead dev-dependency (0 refs in `src/` and `tests/`); delete from `packages/tddy-daemon-rpc/Cargo.toml` `[dev-dependencies]` and omit from `BUILD.bazel`.
+- **Remaining `waits_for: "#1345"` rows cleared (37 rows stay active without `waits_for`):** `P121`–`P146`, `P148`–`P153` (32 `P`), `T8`, `T9`, `T11`–`T13` (5 `T`).
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** (beyond the 37 pre-existing allowlisted rows moving onto Bazel) and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before | Production lines after | Test lines before / after | Treatment |
+  |---|---|---|---|---|
+  | `tddy-daemon-rpc` | **24,803** (over limit) | **~24,650** (+ `:api` ~150) | **48,408** / **~47,250** (+ `whole/wiring-tests` ~1,150) | **none** (Bazel move + `:api` & `whole/wiring-tests` extraction shrink both counts and add 0 net lines; full split order is tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md` — **Operator Step 6e (2026-12-25): `none` ACCEPTED**) |
+  | `tddy-session-tool-client` | 1,874 | ~1,750 (+ `:api` ~125) | 1,490 / 1,490 | none |
+
+- **Alignment note — `#1357` stateful-library reclassification (2026-12-25; do not re-plan yet — align after `#1357`'s new head lands):**
+  - `#1357` (`66ac53d02`) appended **6 new rows** with `waits_for: "#1345"` (all real refs; keep and clear `waits_for` at green): **`P460`** (`tddy-actions`), **`P461`** (`tddy-fs`), **`P462`** (`tddy-git-exec`), **`P463`** (`tddy-task`), **`T62`** (`tddy-sandbox`), and **`T71`** (`tddy-process-capture`). Existing `P147`/`T10` cuts are unchanged. Note: `#1358` (Split PR 1) lands before `#1357` and moves `session_room_exec_tool_acceptance.rs` into `packages/tddy-room-testkit/tests/` (re-enabled on Bazel here once `tddy-daemon-rpc` arrives); `packages/tddy-daemon-rpc/whole/wiring-tests/` then holds only the 2 `tddy-session-tool-client` round-trip tests needed to cut `P147`.
+  - **`:api` check:** Neither `//packages/tddy-daemon-rpc/api` nor `//packages/tddy-session-tool-client/api` depends on any of the 9 reclassified crates (keep `tddy_sandbox::session_id_from_env` out of `//packages/tddy-session-tool-client/api`).
+
 ## Affected packages
 
 - [`tddy-daemon-rpc`](../../../packages/tddy-daemon-rpc/)
@@ -45,6 +84,15 @@ beside cargo.
 - Root `BUILD.bazel`: move `tddy-daemon-rpc` from `_OFF_BAZEL` to `_ON_BAZEL`
 - `bazel/acceptance/daemon-rpc.txt` and `docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - **Cut forbidden edge `tddy-daemon-rpc` → `tddy-room-testkit` (tests)** and cut `P147` (`tddy-session-tool-client`) + `T10` (dead `tddy-livekit`)
+  - Create `packages/tddy-session-tool-client/api/` and `packages/tddy-daemon-rpc/api/` (`tddy_rust_api`, `mod _api_dispatch`, `has_api = True`)
+  - Create `wiring_tests_only` (`testonly = True`) part `packages/tddy-daemon-rpc/whole/wiring-tests/` holding `session_room_exec_tool_acceptance.rs`, `approval_round_trip_through_the_tool_client.rs`, and `remote_codebase_clone_placement_acceptance.rs`
+  - Remove `tddy-room-testkit` and dead `tddy-livekit` from `packages/tddy-daemon-rpc/Cargo.toml` `[dev-dependencies]`; switch `packages/tddy-daemon-rpc/BUILD.bazel` to `//packages/tddy-session-tool-client/api` and keep `test_bins` strictly to `{"tddy-acp-stub": "//packages/tddy-acp-stub"}`
+  - Register `whole/wiring-tests` in root `Cargo.toml`, `crates.json`, root `BUILD.bazel` (`FLAT_DEPENDENCY_PACKAGES`, `workspace-cargo-files`), and add `"tddy-daemon-rpc/api"` and `"tddy-session-tool-client/api"` to `FLAT_DEPENDENCY_PACKAGES`
+  - Delete `P147` and `T10` from `allowlist.json` and `MAY_STAY` in `guard_test.py`; clear `waits_for: "#1345"` on 37 rows
+  - Verify `scripts/flat-dependencies-check.sh` exits 0
+
 ## Boundaries
 
 - Does not run nested seatbelt or host `ssh-keygen`/`ssh-agent`/`tmux` tests under Bazel — leaves them excluded with proven causes in `2026-12-22-bazel-tests-tddy-daemon-rpc.md`
@@ -69,6 +117,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 | `n2 (#1340)` daemon-livekit (`feature/bazel-rust-3/daemon-livekit`) | `//packages/tddy-daemon-livekit`, `//packages/tddy-room-testkit` | `tddy-daemon-rpc` dev-deps (20 integration tests + `tests/support/mod.rs`) | modify `n2 (#1340)`'s Bazel targets |
 | `n3 (#1341)` livekit-clis (`feature/bazel-rust-3/livekit-clis`) | `//packages/tddy-tools-cli` + multi-package `test_bins` | `test_bins` alongside `tddy-acp-stub`, `tddy-sandbox-runner`, `tddy-askpass` | modify `n3 (#1341)`'s Bazel targets or `bazel/bin_dir.bzl` |
 | `n5 (#1343)` session-lifecycle (`feature/bazel-rust-3/session-lifecycle`) | `//packages/tddy-session-lifecycle` | `tddy-daemon-rpc` normal dep | modify `packages/tddy-session-lifecycle/BUILD.bazel` |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `tddy_rust_api`, `has_api`, `testonly = True`, `whole/` convention, `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Cuts forbidden edge `tddy-daemon-rpc` → `tddy-room-testkit`, creates 2 `:api` subpackages + `whole/wiring-tests`, deletes `P147` & `T10` + `MAY_STAY` | add `tddy-tools-cli`/`tddy-sandbox-runner` to `tddy-daemon-rpc`'s `test_bins` or add any allowlist row |
 
 ## Draft PR contract
 
@@ -155,6 +204,16 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Level:** build + test targets under Bazel, run by `scripts/bazel-acceptance.sh`, plus scoped cargo/Bun tests for any Rust or script change this node introduces.
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
+
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] Create `packages/tddy-session-tool-client/api/{BUILD.bazel,lib.rs,mod.rs}` exporting `RENEW_AGENT_SESSION_TOKEN_TOOL`, `SESSION_TOKEN_FILE_ENV`, `RENEWAL_MARGIN`, `RENEWAL_CHECK_INTERVAL`, `RenewalOutcome`, `SessionToolEnvelope`, `SessionToolTransport`, `ConversationWorktreeOp`, `SessionExecToolAnswer`, `MAX_REMOTE_BLOCK_MS`, `APPROVAL_CLIENT_BOUND` (deps libraries/contracts only) and wire `mod _api_dispatch` + `has_api = True`.
+2. [ ] Create `packages/tddy-daemon-rpc/api/{BUILD.bazel,lib.rs,mod.rs}` exporting family handler contract traits/descriptors and wire `mod _api_dispatch` + `has_api = True`.
+3. [ ] Create `wiring_tests_only` (`testonly = True`) part `packages/tddy-daemon-rpc/whole/wiring-tests/` (`Cargo.toml`, `BUILD.bazel`, `README.md`), moving `tests/session_room_exec_tool_acceptance.rs` (cuts forbidden `tddy-daemon-rpc` → `tddy-room-testkit`), `tests/approval_round_trip_through_the_tool_client.rs`, and `tests/remote_codebase_clone_placement_acceptance.rs` (with `test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"}`). Register in root `Cargo.toml` `members`, `crates.json`, and root `BUILD.bazel` (`FLAT_DEPENDENCY_PACKAGES`, `workspace-cargo-files`).
+4. [ ] Remove `tddy-room-testkit` and dead `tddy-livekit` (`T10`) from `packages/tddy-daemon-rpc/Cargo.toml` `[dev-dependencies]`; switch `packages/tddy-daemon-rpc/BUILD.bazel` to `//packages/tddy-session-tool-client/api` (library & tests) and set `test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"}` only (no `tddy-tools-cli` or `tddy-sandbox-runner`).
+5. [ ] Update root `BUILD.bazel`: move `tddy-daemon-rpc` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-daemon-rpc/api"`, `"tddy-session-tool-client/api"`, and `"tddy-daemon-rpc/whole/wiring-tests"` to `FLAT_DEPENDENCY_PACKAGES`.
+6. [ ] Update `tools/flat-dependencies/allowlist.json` and `MAY_STAY` in `guard_test.py`: delete `P147` and `T10` and strip `"waits_for": "#1345"` from the remaining 37 rows (`P121`–`P146`, `P148`–`P153`, `T8`, `T9`, `T11`–`T13`).
+7. [ ] Verify `scripts/flat-dependencies-check.sh` exits 0 and `scripts/bazel-acceptance.sh bazel/acceptance/daemon-rpc.txt` exits 0; record final Metrics before/after in the PR body.
 
 ## Acceptance tests
 
@@ -333,6 +392,8 @@ excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_seatbelt_acceptan
 
 ## Decisions & trade-offs
 
+- **Operator Step 6e decision (2026-12-25, Q1):** **ACCEPTED** — Rule 10 size treatment **`none`** for `tddy-daemon-rpc` (24,803 prod / 48,408 test); full splits follow later from `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`.
+
 - **Operator decisions (2026-12-23):**
   1. **10-node linear stack (`stack libwebrtc-livekit`):** keep all 20 remaining crates in one `#bazel-rust-3` stack so `_OFF_BAZEL` reaches 0 at `n10`, accepting the flattening cost of leaves `n4 (#1342)` and `n6 (#1344)` inside Waves 2 and 3.
   2. **External `MODULE.bazel` dependencies approved (`n1 (#1339)`):** `http_archive` for the 4 pinned `webrtc-a545de4` prebuilt `libwebrtc` zips (`github.com/livekit/rust-sdks`) + BCR `platforms` and `rules_cc` (zero new Cargo crates).
@@ -368,7 +429,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress

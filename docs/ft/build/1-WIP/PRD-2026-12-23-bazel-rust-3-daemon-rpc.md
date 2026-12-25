@@ -41,9 +41,19 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-daemon-rpc.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- **Cuts forbidden test edge `tddy-daemon-rpc` → `tddy-room-testkit`** by moving `tests/session_room_exec_tool_acceptance.rs` (plus the 2 tool-client round-trip wiring tests) into `packages/tddy-daemon-rpc/whole/wiring-tests/` (`wiring_tests_only`, `testonly = True`).
+- Splits `//packages/tddy-session-tool-client/api` and `//packages/tddy-daemon-rpc/api` (`FLAT_DEPENDENCY_PACKAGES`).
+- Cuts allowlist rows `P147` (`tddy-daemon-rpc` → `tddy-session-tool-client`) and `T10` (dead `tddy-livekit`, 0 refs) + their `MAY_STAY` lines; clears `waits_for: "#1345"` on the remaining 37 rows.
+- Keeps `packages/tddy-daemon-rpc/BUILD.bazel` `test_bins` strictly to `tddy-acp-stub` (`library_for_tests`), avoiding `tddy-tools-cli` (`wiring`) and `tddy-sandbox-runner` (unallowlisted).
+- Documents Rule 10 size counts (`tddy-daemon-rpc` 24,803 prod / 48,408 test, shrinking slightly; `none` here, split order tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`) and adds `guard_test` + `lines_test` to the acceptance list.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/daemon-rpc.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0

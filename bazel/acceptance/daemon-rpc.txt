@@ -12,7 +12,6 @@ test  //packages/tddy-daemon-rpc:test-app_debug_eval_acceptance
 test  //packages/tddy-daemon-rpc:test-app_debug_gate_acceptance
 test  //packages/tddy-daemon-rpc:test-app_debug_inspect_acceptance
 test  //packages/tddy-daemon-rpc:test-app_debug_logs_acceptance
-test  //packages/tddy-daemon-rpc:test-approval_round_trip_through_the_tool_client
 test  //packages/tddy-daemon-rpc:test-cancel_actor_is_authenticated_acceptance
 test  //packages/tddy-daemon-rpc:test-cancel_actor_principal_acceptance
 test  //packages/tddy-daemon-rpc:test-cancel_records_refusal_acceptance
@@ -94,7 +93,6 @@ test  //packages/tddy-daemon-rpc:test-project_update_delete_acceptance
 test  //packages/tddy-daemon-rpc:test-query_branch_resolution_acceptance
 test  //packages/tddy-daemon-rpc:test-registry_assistant_as_agent_acceptance
 test  //packages/tddy-daemon-rpc:test-relay_peer_forwarding_acceptance
-test  //packages/tddy-daemon-rpc:test-remote_codebase_clone_placement_acceptance
 test  //packages/tddy-daemon-rpc:test-remote_managed_worktree_exec_tool_acceptance
 test  //packages/tddy-daemon-rpc:test-repoint_local_gh_token
 test  //packages/tddy-daemon-rpc:test-repoint_target_validation_acceptance
@@ -110,7 +108,6 @@ test  //packages/tddy-daemon-rpc:test-session_display_name_acceptance
 test  //packages/tddy-daemon-rpc:test-session_files_cross_host_acceptance
 test  //packages/tddy-daemon-rpc:test-session_follow_acceptance
 test  //packages/tddy-daemon-rpc:test-session_messages_acceptance
-test  //packages/tddy-daemon-rpc:test-session_room_exec_tool_acceptance
 test  //packages/tddy-daemon-rpc:test-set_project_accounts_acceptance
 test  //packages/tddy-daemon-rpc:test-set_project_default_branch_acceptance
 test  //packages/tddy-daemon-rpc:test-set_project_local_gh
@@ -149,3 +146,10 @@ excluded packages/tddy-daemon-rpc/tests/sandboxed_codebase_seatbelt_acceptance.r
 excluded packages/tddy-daemon-rpc/tests/settling_git_key_gate_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
 excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
 excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
+build //packages/tddy-daemon-rpc/api:api
+build //packages/tddy-session-tool-client/api:api
+test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-session_room_exec_tool_acceptance
+test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-approval_round_trip_through_the_tool_client
+test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_placement_acceptance
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test
