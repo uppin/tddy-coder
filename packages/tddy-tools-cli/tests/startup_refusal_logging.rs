@@ -6,7 +6,6 @@
 
 use std::path::Path;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::json;
 use tddy_core::session_pointer::SessionPointerOwner;
 
@@ -23,7 +22,9 @@ fn an_exited_process_on_this_host() -> SessionPointerOwner {
 }
 
 fn clean_tddy_tools_cmd(cwd: &Path, log_file: Option<&Path>) -> assert_cmd::Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

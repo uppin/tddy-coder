@@ -14,7 +14,10 @@ use tddy_core::toolcall::{
     SshKeyResponse,
 };
 
-const WRAPPER: &str = env!("CARGO_BIN_EXE_tddy-tools");
+/// The `tddy-tools` binary, absolute (a child given another working directory resolves a relative program path against it).
+fn wrapper() -> String {
+    tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_tddy-tools"))
+}
 /// The server whose key the session host has ready, and the one whose key it refuses.
 const READY_HOST: &str = "ready.example.com";
 const REFUSED_HOST: &str = "refused.example.com";
@@ -122,7 +125,7 @@ fn git_runs_the_wrapper(
     host: &str,
     socket: Option<&PathBuf>,
 ) -> std::process::Output {
-    let mut wrapper = Command::new(WRAPPER);
+    let mut wrapper = Command::new(wrapper());
     wrapper
         .arg("git-ssh")
         .args(git_passes(host))
@@ -190,7 +193,7 @@ fn a_slow_answer_prints_one_waiting_line_and_a_fast_one_prints_none() {
 
     // Given a session host whose owner is still unlocking the key
     let ssh = a_stand_in_ssh();
-    let mut wrapper = Command::new(WRAPPER)
+    let mut wrapper = Command::new(wrapper())
         .arg("git-ssh")
         .args(git_passes(SLOW_HOST))
         .env_clear()

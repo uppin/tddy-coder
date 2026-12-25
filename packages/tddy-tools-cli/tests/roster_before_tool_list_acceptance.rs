@@ -140,19 +140,21 @@ fn a_daemon_socket_serving<S: RpcService + 'static>(
 /// The real `tddy-tools --mcp`, wired the way a host-run agent is: the daemon socket and the
 /// codebase session, and no roster seed.
 fn an_mcp_server_with_no_roster_seed(daemon_socket: &std::path::Path) -> Child {
-    tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
-        .arg("--mcp")
-        .env_remove("TDDY_SUBAGENTS_JSON")
-        .env_remove("TDDY_SANDBOX_TOOL_IPC")
-        .env("TDDY_REMOTE_DAEMON_SOCKET", daemon_socket)
-        .env("TDDY_REMOTE_SESSION_ID", THE_CODEBASE_SESSION)
-        .env("TDDY_REMOTE_SESSION_TOKEN", "a-session-token")
-        .env_remove("TDDY_REMOTE_SESSION_TOKEN_FILE")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn tddy-tools --mcp")
+    tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .arg("--mcp")
+    .env_remove("TDDY_SUBAGENTS_JSON")
+    .env_remove("TDDY_SANDBOX_TOOL_IPC")
+    .env("TDDY_REMOTE_DAEMON_SOCKET", daemon_socket)
+    .env("TDDY_REMOTE_SESSION_ID", THE_CODEBASE_SESSION)
+    .env("TDDY_REMOTE_SESSION_TOKEN", "a-session-token")
+    .env_remove("TDDY_REMOTE_SESSION_TOKEN_FILE")
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .expect("spawn tddy-tools --mcp")
 }
 
 async fn send(stdin: &mut ChildStdin, message: Value) {
@@ -307,20 +309,22 @@ fn an_mcp_server_seeded_with(
     roster: &SessionAgentRoster,
 ) -> Child {
     let (seed_key, seed_value) = tddy_tools::session_agents::roster_seed_env(roster);
-    tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
-        .arg("--mcp")
-        .env_remove("TDDY_SUBAGENTS_JSON")
-        .env_remove("TDDY_SANDBOX_TOOL_IPC")
-        .env("TDDY_REMOTE_DAEMON_SOCKET", daemon_socket)
-        .env("TDDY_REMOTE_SESSION_ID", THE_CODEBASE_SESSION)
-        .env("TDDY_REMOTE_SESSION_TOKEN", "a-session-token")
-        .env_remove("TDDY_REMOTE_SESSION_TOKEN_FILE")
-        .env(seed_key, seed_value)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn tddy-tools --mcp")
+    tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .arg("--mcp")
+    .env_remove("TDDY_SUBAGENTS_JSON")
+    .env_remove("TDDY_SANDBOX_TOOL_IPC")
+    .env("TDDY_REMOTE_DAEMON_SOCKET", daemon_socket)
+    .env("TDDY_REMOTE_SESSION_ID", THE_CODEBASE_SESSION)
+    .env("TDDY_REMOTE_SESSION_TOKEN", "a-session-token")
+    .env_remove("TDDY_REMOTE_SESSION_TOKEN_FILE")
+    .env(seed_key, seed_value)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .expect("spawn tddy-tools --mcp")
 }
 
 /// How long a client waits for `server`'s first tool list, and what it is given.

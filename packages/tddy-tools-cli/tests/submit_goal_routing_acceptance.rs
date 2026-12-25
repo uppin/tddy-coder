@@ -6,7 +6,6 @@
 //! so `--goal` was silently discarded. The agent got two green lights for two no-ops and spent the
 //! next ninety seconds reading `cli.rs` to work out why nothing had happened.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::Value;
 
 #[path = "support/session_listener.rs"]
@@ -55,7 +54,9 @@ impl SubmitCall {
 
     fn run(self) -> SubmitOutcome {
         let session = session_listener::ASessionListener::start();
-        let mut cmd = cargo_bin_cmd!("tddy-tools");
+        let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         cmd.env_remove("TDDY_SOCKET");
         cmd.arg("--socket").arg(&session.socket);
         cmd.arg("submit");

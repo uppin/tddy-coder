@@ -92,7 +92,9 @@ fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
 /// directory to the child; writing the file into a `tempdir` the child never hears about only
 /// buys an `ENOENT` dressed up as a tool result.
 fn spawn_mcp_server_in(worktree: Option<&std::path::Path>, env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

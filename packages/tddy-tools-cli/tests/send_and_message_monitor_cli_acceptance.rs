@@ -23,7 +23,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use prost::Message as _;
 use serde_json::{json, Value};
@@ -300,7 +299,9 @@ const INHERITED_ROUTES: [&str; 7] = [
 /// `tddy-tools` as a jailed session runs it: its tool socket in its environment, and no other
 /// route to a daemon.
 fn tddy_tools_in(session: &ATooledSession) -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for inherited in INHERITED_ROUTES {
         cmd.env_remove(inherited);
     }

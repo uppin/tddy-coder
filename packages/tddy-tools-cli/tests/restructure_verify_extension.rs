@@ -8,7 +8,6 @@
 use std::fs;
 use std::path::Path;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use predicates::prelude::*;
 use tddy_zed_extensions::testkit::{self, APP, APP_TOML};
 
@@ -28,12 +27,22 @@ fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
 
 /// `restructure verify --against HEAD` run cold in `workspace`, with `data` as the tddy data dir.
 fn verifying_cold(workspace: &Path, data: &Path) -> assert_cmd::assert::Assert {
-    let mut command = cargo_bin_cmd!("tddy-tools");
+    let mut command = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     command
         .env_remove("TDDY_SOCKET")
         .env_remove("TDDY_INDEX_SOCKET")
         .env("TDDY_DATA_DIR", data)
-        .current_dir(workspace)
+        .current_dir(workspace);
+    // The stub git is named relative to the test's working directory under Bazel; the child starts in `workspace`.
+    if let Some(git) = std::env::var_os("TDDY_GIT_BIN") {
+        command.env(
+            "TDDY_GIT_BIN",
+            tddy_workspace_bins::absolute_program(&git.to_string_lossy()),
+        );
+    }
+    command
         .args(["restructure", "verify", "--against", "HEAD"])
         .assert()
 }

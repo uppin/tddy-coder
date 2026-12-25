@@ -20,7 +20,9 @@ const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// (not swallowed) — if the process panics (e.g. an unimplemented code path), the panic message
 /// appears in this test's own output instead of manifesting only as a mysterious stdout timeout.
 fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

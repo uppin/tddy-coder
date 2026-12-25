@@ -11,11 +11,13 @@ fn without_tddy_socket_set_the_toolcall_client_falls_back_to_local_behavior_unch
     let repo = tempfile::tempdir().unwrap();
 
     // When running `tddy-tools build-list` without a relay socket configured
-    let cmd = std::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
-        .env_remove("TDDY_SOCKET")
-        .args(["build-list", "--repo-dir", &repo.path().to_string_lossy()])
-        .output()
-        .expect("run tddy-tools build-list locally");
+    let cmd = std::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .env_remove("TDDY_SOCKET")
+    .args(["build-list", "--repo-dir", &repo.path().to_string_lossy()])
+    .output()
+    .expect("run tddy-tools build-list locally");
 
     // Then it runs the local (non-relay) code path directly, exactly as today
     assert!(

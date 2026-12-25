@@ -6,11 +6,12 @@
 //! Tests use a stub relay binary that exits immediately after writing a discovery file,
 //! so they don't require a real tddy-daemon binary or LiveKit.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 
 fn tddy_tools_bin() -> Command {
-    cargo_bin_cmd!("tddy-tools")
+    assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
 }
 
 /// AC20: when no relay daemon is running, `tddy-tools remote list-tools` must fail gracefully

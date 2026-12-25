@@ -8,7 +8,6 @@
 //! AC: `remote list-tools` uses the ListExecTools Connect RPC (not a plain GET). A Connect
 //!     `ListExecToolsResponse` JSON is parsed and tool names printed, one per line.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use prost::Message as _;
 use tddy_service::proto::exec_tools::{ExecuteToolResponse, ListExecToolsResponse, ToolDef};
@@ -17,7 +16,9 @@ use tddy_service::proto::session::{
 };
 
 fn tddy_tools_bin() -> Command {
-    cargo_bin_cmd!("tddy-tools")
+    assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
 }
 
 /// Write a `daemon.json` discovery file pointing to the given port.

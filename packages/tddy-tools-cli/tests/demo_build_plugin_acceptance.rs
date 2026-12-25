@@ -7,12 +7,13 @@
 //! invokes `lower_target` which consults the plugin registry — the correct failure mode when
 //! a plugin is missing is an error like "unknown target type: buildroot_image".
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use serde_json::Value;
 
 fn tddy_tools_bin() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.env_remove("TDDY_SOCKET");
     cmd
 }

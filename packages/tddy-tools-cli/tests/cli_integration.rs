@@ -1,6 +1,5 @@
 //! Acceptance tests for tddy-tools CLI: submit, ask, get-schema, --mcp, help.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use serde_json::Value;
 use std::path::Path;
@@ -53,7 +52,9 @@ mod session_listener;
 /// or submit/ask would relay to the live relay instead of the session the test names (`--socket`)
 /// or, with none, the error that names all three places a session can come from.
 fn tddy_tools_bin() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

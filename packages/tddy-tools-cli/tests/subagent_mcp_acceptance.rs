@@ -48,7 +48,9 @@ fn final_answer_response(answer: &str) -> Value {
 
 /// Spawn the real `tddy-tools --mcp` binary with the given extra env vars.
 fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);
@@ -355,7 +357,9 @@ async fn refuses_to_start_when_the_spawn_seed_carries_a_field_this_build_does_no
     .to_string();
 
     // When
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

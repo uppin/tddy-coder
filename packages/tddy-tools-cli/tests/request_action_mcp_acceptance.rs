@@ -67,7 +67,9 @@ const TRANSPORT_ENV_KEYS: [&str; 6] = [
 const SERVES_ACTIONS: (&str, &str) = ("TDDY_SESSION_ACTION_TOOLS", "1");
 
 fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.arg("--mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
