@@ -68,9 +68,9 @@ to stop, even when it looks stale.
    *"Your last turn ended in an error: <RESULT>. Continue from where you stopped."*
 7. **Turn cap: 6 turns per stage**, not counting interrupted-turn resumes. If the stage is still not
    done after the sixth → `🔴 turn-cap`.
-8. `STATUS: stopped` from Muse Code is a stop the command set on purpose. Report `🔴 stopped` with its
-   `REASON` — reason and options — verbatim. Do not argue it into continuing; the developer answers
-   by re-invoking the command.
+8. `STATUS: stopped` from Muse Code is a hard stop the command set on purpose. Report `🔴 stopped`
+   with its `REASON` — reason and options — verbatim. Do not argue it into continuing; the main agent
+   (or its orchestrator) decides and re-invokes the command — nobody waits on the operator for it.
 
 **Interrupted-turn prompt** (after `RUN_EXIT=16`, with `--resume <SESSION_ID>`):
 
@@ -117,10 +117,13 @@ force-push. Commit only the relevant files. Scoped gates only — `./test -p <pk
 workspace build or a full Cypress run. Never print to stdout/stderr in code paths that run under the
 TUI. Never add a fallback.
 
-Nobody answers questions in this run. Where the command you follow would ask, take the answer
-.agents/commands/green-yolo.md § "Consent" gives. Where that section says "Not pre-approvable",
-stop: push what is finished and does not depend on the stop, and end with STATUS: stopped, the
-reason and the options in REASON.
+Nobody answers questions in this run, and nobody reads your view. Where the command you follow
+would ask or wait for approval, take the answer .agents/commands/green-yolo.md § "Consent" gives, or
+else decide on your own recommendation, and record the decision in the PR description under
+`## Decisions` (what, the alternatives, why — AGENTS.md § "Decisions — no operator approval gates").
+Stop only at a hard stop: nothing red, a change that needs a workaround or fallback, a restructure the
+engine refuses, or a hard safety rule. Then push what is finished and does not depend on the stop,
+and end with STATUS: stopped, the reason and the options in REASON.
 
 End your final message with exactly these lines. STATUS is `done` only when every part of the task
 and the done condition hold; anything still outstanding is `incomplete`:
@@ -172,9 +175,10 @@ check is terminal and passing (scripts/ci-status.sh <PR>) and every review threa
 
 When checks are still running at the end of a round, say so and end with STATUS: incomplete.
 
-Consent: green-yolo.md § "Phase C", including its stops: a flaky or infra failure that needs a
-re-run → STATUS: stopped (never re-run it yourself); the same check failing on a third consecutive
-push → stopped; a fix that keeps causing another failure → stopped. A reply that disagrees with a
+Consent: green-yolo.md § "Phase C", including its stops. A flaky test is red: fix its race. A
+genuine infra failure gets one re-run of the failed jobs, recorded in the PR's `## Decisions`; the
+same check failing on a third consecutive push → STATUS: stopped; a fix that keeps causing another
+failure → stopped. A reply that disagrees with a
 reviewer is posted with its evidence, as fix-pr says, and listed in your summary.
 ```
 

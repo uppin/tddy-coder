@@ -177,8 +177,9 @@ a silent pass:
   follow-up branch after the stack lands, and say so in the summary (step 9).
 - **The file's code-issue record carries a `Claimed by:` line** — another PR is already in flight to
   fix exactly this. Verify the claim is still open (`deferred-work` § claims), then follow
-  [AGENTS.md](../../AGENTS.md)'s claim protocol: **stop and ask** whether to proceed and add to the
-  debt, wait for that PR, or narrow scope. Do not decompose underneath it.
+  [AGENTS.md](../../AGENTS.md)'s claim protocol: **decide** (you, or your orchestrator) whether to
+  proceed and add to the debt, wait for that PR, or narrow scope, and record it in the PR's
+  `## Decisions`. Do not decompose underneath it.
 
 **Decompose** — by language:
 
@@ -197,15 +198,16 @@ entered from this gate, that section **stands in for** the skill's own `Type: Re
 its initial-discovery companion — skip the skill's changeset step rather than opening a second
 changeset for the same PR.
 
-- Deferring a decomposition **this PR caused** requires **explicit developer consent**, recorded in
-  the summary with the reason **and** as a `docs/dev/todo/` entry
-  ([`deferred-work`](../skills/deferred-work/SKILL.md)). Silence is not deferral.
+- Deferring a decomposition **this PR caused** is an **explicit decision** (yours, or your
+  orchestrator's — [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)), recorded in the PR's `## Decisions` and the summary with the reason
+  **and** as a `docs/dev/todo/` entry ([`deferred-work`](../skills/deferred-work/SKILL.md)). Prefer
+  decomposing now. Silence is not deferral.
 - A file this PR did **not** grow is a `packages/*/docs/code-issues/` record and the next planner's
   Step 2b problem — file it and move on. Step 7.5 re-measures it at wrap.
 
 **Calibration, measured 2026-09-18**: 191 non-test, non-generated source files in `packages/` are
 already at or over 500 production lines, 67 of them over 1,000, the largest at 7,028. So the
-alert-only row is the *common* case here, and for the multi-thousand-line modules the consent
+alert-only row is the *common* case here, and for the multi-thousand-line modules the recorded
 deferral above is the expected answer rather than an exception. What the gate buys is that the number
 is on the table every time, with the growth this PR caused attributed to it.
 
@@ -366,7 +368,8 @@ changeset first (see `/green` § Snapshot mode). A frontend-only node that was n
 | Build and tests green | step 6 — the **scoped local** fmt/clippy/test of the touched packages — passed on the rebased tree. **CI is not part of this gate**: it is a post-wrap action (see below) |
 
 **Wrap on scope, not on CI.** Steps 7 and 8 run once the planned scope is developed and every gap or
-deferral has been **approved by the user** — not once CI is green. The CI build and full test run
+deferral has been **decided and recorded** in the PR's `## Decisions` ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)) — not once
+CI is green. The CI build and full test run
 are **post-wrap**: push, read them with `scripts/ci-status.sh`, and fix failures with `/fix-pr` in new
 commits. On a draft, **`gh pr ready` is what starts that build** — CI skips drafts unless they carry a
 `#forcebuild` comment ([ci.md § Draft PRs](../../docs/dev/guides/ci.md#draft-prs)). A PR that wraps
@@ -395,11 +398,12 @@ The three verdicts and their criteria are in the `pr-stack` skill § *The backlo
 leaves*. Look hardest for an entry an early node deferred **for want of something a later node then
 built** — the entry still states the original reason, which stopped being true inside this stack.
 
-- **An *Extra node* verdict is the user's decision**, since it grows the stack: present the entry, the
-  fix you would make and its size, and let them choose. If they take it, `/add-to-pr-stack` on this
-  branch, and this PR is no longer the top — renumber per that command.
+- **Decide an *Extra node* verdict** (you, or your orchestrator), since it grows the stack: weigh the
+  entry, the fix you would make and its size, take the faster safe path to master, and record it in
+  `## Decisions`. If you take it, `/add-to-pr-stack` on this branch, and this PR is no longer the top
+  — renumber per that command.
 - **This does not block marking the PR ready.** *Leave it* is a normal answer; leaving the question
-  unasked is not.
+  undecided is not.
 - Whatever is left stays in the backlog **with the reason written into the entry** — that is what the
   next planner's Step 2b reads. `/merge-pr-stack` Wave 1 asks the same question again before anything
   merges, and `/eval-changeset` reports the delta as part of what the stack cost.

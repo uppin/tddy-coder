@@ -96,7 +96,7 @@ Run **`/pr-stack-rebase`** (this branch only) before any implementation. If the 
 
 Do **not** start implementing on a stale base. Do **not** kick off a whole-stack cascade from a per-PR worktree: syncing every layer from here will fail on, or clobber, branches other worktrees have pinned. Whole-stack operations run from a clean worktree that owns nothing — see `/pr-stack-rebase` cascade mode.
 
-**0b. Dependency gate — MUST stop if unmet**
+**0b. Dependency gate — MUST NOT implement past it if unmet**
 
 Read the attached `artifacts/attachments/changeset.md` before writing code:
 
@@ -106,7 +106,9 @@ Read the attached `artifacts/attachments/changeset.md` before writing code:
 
 After the rebase, check that everything this PR consumes from a parent is actually present on the branch. If it is not:
 
-**STOP. Do not implement anything.** Ask the user how to proceed, and report:
+**Do not implement anything on top of the gap.** Decide how to proceed (you, or your orchestrator
+when you have one — see [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)),
+and report to the orchestrator (or in the run's summary when there is none):
 
 - which parent-owned symbols are missing or unresolvable, with `file:line` where they are referenced;
 - which parent node / PR owns each (node id, PR number, branch);
@@ -115,7 +117,7 @@ After the rebase, check that everything this PR consumes from a parent is actual
 
 **A missing dependency here means the parent has not merged or pushed yet — not that it deliberately left you a stub.** A parent is not permitted to ship a stubs-only PR: the `pr-stack` skill requires the API change, the code implementing it and its tests to land in **one** node, and forbids splitting by layer. So the fix is almost always to wait for that parent's push and re-run `/pr-stack-rebase` — not to fill in its body. The `## Draft PR contract` is the sanctioned middle ground: a real signature to code against, with the owner still finishing the behaviour behind it.
 
-Let the user choose — wait for the parent's push, code against the published draft signature with a test double at the seam, rescope the blocked tests, or something else they decide. Do not pick for them and do not silently continue.
+Choose — wait for the parent's push, code against the published draft signature with a test double at the seam, rescope the blocked tests, or route the missing surface back to the parent that owns it — and record the choice in the PR's `## Decisions` with the alternatives and why. Never implement the parent-owned surface here, and never silently continue.
 
 ### 0.6: Snapshot mode — switch on and verify before coding (frontend-only nodes)
 
@@ -138,8 +140,8 @@ Then verify all three before trusting the mode:
    `snapshot-only mode: Rust builds are disabled in this worktree (snapshot <sha>). Run
    ./snapshot-mode off to build Rust.`
 
-**`./snapshot-mode on` exiting 2 is an operator question, never automatic.** Two asks mean no usable
-snapshot, and both stop for the operator:
+**`./snapshot-mode on` exiting 2 is an explicit decision, never automatic.** Two asks mean no usable
+snapshot, and both need one:
 
 - **darwin with an empty local cache** — `snapshot-only mode: no CI snapshot is published for
   darwin. Run ./snapshot-mode build-local to build the snapshot set with ./release into the local
@@ -148,16 +150,18 @@ snapshot, and both stop for the operator:
   snapshot does not contain the Rust changes on <base>. Run ./snapshot-mode build-local to build
   the snapshot set with ./release into the local cache, or decline to stay in full mode.`
 
-In either case **stop and ask the operator**: approve `./snapshot-mode build-local` (an explicit
-`./release` of the snapshot set into the per-host local cache, keyed by the commit SHA), or decline
-and run the node in full mode. A decline leaves the mode off. `build-local` is never run on the
-agent's own initiative, and never from inside `on`.
+In either case **decide** (you, or your orchestrator when you have one): run `./snapshot-mode
+build-local` (an explicit `./release` of the snapshot set into the per-host local cache, keyed by the
+commit SHA), or decline and run the node in full mode. A decline leaves the mode off. Record the
+choice in the PR's `## Decisions`. `build-local` is never run silently or by default, and never from
+inside `on`.
 
 **A node that turns out to need Rust mid-node stops.** The moment a test or a change genuinely needs
-Rust compilation, snapshot mode cannot serve it: **stop, ask the operator**. With approval, run
-`./snapshot-mode off`, reclassify the node `full` in its changeset header, and re-run the full
-checks the node's changeset specifies. Nothing builds Rust until the operator approves — there is no
-fallback of any kind: a missing or drifted snapshot fails, it never builds Rust instead.
+Rust compilation, snapshot mode cannot serve it: **stop and decide** (you, or your orchestrator).
+To proceed, run `./snapshot-mode off`, reclassify the node `full` in its changeset header, record
+the switch in the PR's `## Decisions`, and re-run the full checks the node's changeset specifies.
+Nothing builds Rust until that decision is taken and recorded — there is no fallback of any kind: a
+missing or drifted snapshot fails, it never builds Rust instead.
 
 A `full` node skips this section entirely — its worktree runs builds normally.
 
@@ -237,7 +241,7 @@ When a milestone unblocks a dependent, **say so** — that worktree needs to run
 
 **A push to a draft PR does not start CI** — CI skips drafts that have no `#forcebuild` comment. Local scoped gates are this phase's evidence; when a full CI run is wanted before the PR is readied, comment `gh pr comment <N> --body '#forcebuild'` once (it is sticky) rather than `gh pr ready` — a PR is marked ready only after its docs are wrapped, which is `/pr-wrap`'s sequence.
 
-If the push is rejected because the base moved, run **`/pr-stack-rebase`** (this branch only) and push again. Do not cascade a sync across the whole stack from here. Never `--force`; if a force-push is genuinely needed after a rebase, ask the user first and use `--force-with-lease`.
+If the push is rejected because the base moved, run **`/pr-stack-rebase`** (this branch only) and push again. Do not cascade a sync across the whole stack from here. Never a bare `--force`; if a force-push is genuinely needed after a rebase, use `--force-with-lease` with the expected SHA and record it in the PR's `## Decisions`.
 
 **3c. Hand off to `/validate-changes`**
 

@@ -79,7 +79,7 @@ gh pr list --state open --json number,headRefName,baseRefName,isDraft,reviewDeci
 3. The branch's `changeset.yaml` records a `worktree_integration_base_ref` that is not the project
    default branch.
 
-**Single mode.** If none of the three holds, stop and tell the user — `/merge` is the command for an
+**Single mode.** If none of the three holds, stop and say so (to your orchestrator when you have one) — `/merge` is the command for an
 ordinary branch, and it does not force-push.
 
 **Cascade mode.** The current branch does **not** need to be in the stack — cascade mode may be run
@@ -92,7 +92,8 @@ from any worktree sitting on an unrelated branch. What it does need:
   ```bash
   ORIGINAL_BRANCH=$(git branch --show-current)   # must not be empty; refuse a detached HEAD
   ```
-  A detached start cannot be restored to a named branch. Stop and ask the user to check one out.
+  A detached start cannot be restored to a named branch. Stop and report it (to your orchestrator when
+  you have one); nothing is rebased from a detached HEAD.
 
 ## Step 2: Resolve each layer's base — MANDATORY (never assume master)
 
@@ -111,8 +112,9 @@ For every branch to be rebased, resolve what to rebase **onto**, in this order:
      and that is a **blocked** node, not a base. Say so and stop.
    - *Ad-hoc chain*: the stack parent found by the ancestry walk in Step 1, or the branch's
      `worktree_integration_base_ref`.
-3. **The explicit argument**, if the user gave one.
-4. **Ask the user.** Never silently fall back to `master`.
+3. **The explicit argument**, if one was given.
+4. **Stop and report** the evidence (to your orchestrator when you have one). Never silently fall
+   back to `master`.
 
 **If the argument disagrees with rule 1, stop.** Rebasing onto a branch that is not the PR's base
 produces a local history GitHub will not show: the PR keeps diffing against its old base, so the
@@ -262,11 +264,13 @@ Run these for the layer's branch, in the worktree Step 3 chose (`git -C "$W"` wh
    scoped it** — a full-workspace run carries pre-existing noise that will be misread as rebase
    damage. In cascade mode, report each layer's state separately; a layer whose build could not be
    verified (borrowed worktree, stale `target/`) must be reported as **unverified**, never as green.
-8. **Reviewed-PR gate.** A rebase rewrites SHAs and requires a force-push, which can dismiss approvals
-   under branch protection. If the layer's PR is **not a draft and has an approval**
-   (`gh pr view <branch> --json isDraft,reviewDecision`), say so and **ask before force-pushing that
-   layer**. In cascade mode ask about all affected layers up front, in Step 3, rather than
-   interrupting halfway through.
+8. **Reviewed-PR decision.** A rebase rewrites SHAs and requires a force-push, which can dismiss
+   review approvals under branch protection. If the layer's PR is **not a draft and has an approval**
+   (`gh pr view <branch> --json isDraft,reviewDecision`), **decide** (you, or your orchestrator —
+   [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)): push leased,
+   record in the PR's `## Decisions` that the push dismissed the approval, and re-request review
+   after it. In cascade mode settle all affected layers up front, in Step 3, rather than halfway
+   through.
 9. **Push this branch only:**
    ```bash
    git push --force-with-lease origin <branch>

@@ -4,7 +4,10 @@ Canonical steps for interviewing the user, analyzing the codebase, and producing
 
 ## Step 1: Interview the User
 
-**MANDATORY** — Ask the user these questions before proceeding. Do NOT skip or assume answers.
+**MANDATORY** — Settle these questions before proceeding. Ask the user when the request leaves one
+open, but never block on it: when no answer is available (you run under an orchestrator, or the
+operator is away), take the recommended answer and record it in the PR's `## Decisions` — see
+[AGENTS.md § Decisions](../../../../AGENTS.md#decisions--no-operator-approval-gates).
 
 1. **What** — What is the feature or change? New feature or modification to existing?
 2. **Why** — What problem does this solve? What is the motivation?
@@ -13,7 +16,7 @@ Canonical steps for interviewing the user, analyzing the codebase, and producing
 5. **UX** — Design preferences, user experience expectations?
 6. **Scope** — What is explicitly out of scope?
 
-Adapt follow-up questions based on answers. Keep interviewing until requirements are clear enough to write the PRD.
+Adapt follow-up questions based on answers. Keep interviewing until requirements are clear enough to write the PRD — or, with no one to answer, until every open question has a recorded recommended answer.
 
 ## Step 2: Analyze Existing Code
 
@@ -63,10 +66,10 @@ in-flight PR**.
 **The code-issue scan is the one that changes how you plan.** An issue carrying
 `**Claimed by:** #NNN` means a PR is already in flight to fix that exact code — this repo runs its
 large refactors as background stacks, so that is the normal state. When such an issue is in your
-change's path you **stop and ask the developer** whether to proceed on today's shape and accept the
-debt, wait for the named PR, or narrow the scope. Never pick one silently: proceeding grows the diff
-the refactor exists to shrink, and waiting stalls shippable work. The presentation format is in the
-reference.
+change's path you **decide** (or your orchestrator decides) whether to proceed on today's shape and
+accept the debt, wait for the named PR, or narrow the scope. Never pick one silently: proceeding grows
+the diff the refactor exists to shrink, and waiting stalls shippable work — record the choice and why
+in the changeset and the PR's `## Decisions`. The format is in the reference.
 
 A package with **no** `docs/code-issues/` directory has not been analyzed, which is not the same as
 clean — name it in the changeset and consider `/analyze-code-issues`.
@@ -159,7 +162,8 @@ Include:
 
 Update `docs/ft/{product-area}/1-OVERVIEW.md` with a reference to the new PRD.
 
-**Present PRD to user and wait for approval before proceeding.**
+**Self-review the PRD against the interview answers, record any choice it makes in `## Decisions`, and
+proceed** — no operator approval gate ([AGENTS.md § Decisions](../../../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 ## Step 5: Create Changeset Document
 
@@ -172,7 +176,7 @@ Include all required sections:
 - **Initial Discovery** — first content section after the header; link to
   `./{changeset-slug}-initial-discovery.md` (see `initial-discovery.md`). The discovery file
   must already exist from Step 2.
-- **Prerequisites** — the code issues and `docs/dev/todo/` items this change runs into, with a verdict each (Step 2b). A 🚧 **Claimed** issue also records the developer's wait-or-proceed decision.
+- **Prerequisites** — the code issues and `docs/dev/todo/` items this change runs into, with a verdict each (Step 2b). A 🚧 **Claimed** issue also records the wait-or-proceed decision taken and why.
   Omit the section entirely when the scan found nothing relevant; an empty heading is noise
 - Affected packages (ALL packages with links to READMEs and docs)
 - Related feature documentation (link to PRD from Step 4)
@@ -210,7 +214,7 @@ Include all required sections:
 - [x] Create changeset (this document)
 - [ ] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] USER REVIEW — acceptance tests
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
 - [ ] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
@@ -218,7 +222,7 @@ Include all required sections:
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Refactor issues from change validation
-- [ ] USER REVIEW — development complete
+- [ ] Decision recorded — development complete
 - [ ] Validate tests (/validate-tests)
 - [ ] Refactor test issues
 - [ ] Validate production readiness (/validate-prod-ready)
@@ -227,7 +231,7 @@ Include all required sections:
 - [ ] Refactor code quality issues
 - [ ] Final validation (/validate-changes)
 - [ ] Linting and formatting (`cargo clippy -p {package} -- -D warnings`, `cargo fmt`)
-- [ ] USER REVIEW — scope developed, every gap approved: ready to wrap
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
 ```
 
 The list **ends before the wrap**. `/wrap-context-docs` deletes this document, so it can never tick
@@ -241,13 +245,14 @@ compilation when you only need to check that a package still builds.
 
 ## Rules
 
-- Never skip the user interview — requirements come from the user, not assumptions
+- Never skip the interview — requirements come from the user's request; an open question with no
+  one to answer it gets the recommended answer, recorded in `## Decisions`
 - Never skip code analysis — State A must reflect actual current implementation
 - Never skip the initial-discovery companion — write
   `docs/dev/1-WIP/{changeset-slug}-initial-discovery.md` during Step 2 (full Explore dump, not a
   summary). Append later passes; wrap deletes the file.
 - Always read existing docs/code before writing State A
-- Always present PRD for user approval before creating changeset
+- Always self-review the PRD and record its decisions before creating the changeset; never wait for approval
 - Take extra time on testing strategy — don't rush
 - Determine appropriate test level based on changeset scope
 - List ALL affected packages, even for minor changes

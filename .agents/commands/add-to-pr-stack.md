@@ -57,8 +57,10 @@ anything.
 [`planning-cross-check.md`](../skills/deferred-work/references/planning-cross-check.md) — both
 `packages/<pkg>/docs/code-issues/` and `docs/dev/todo/`. A node added on top of a stack is planned
 against the tip's structure, so an issue **claimed by a node already in this stack** is a
-sequencing fact to record, while one claimed by a **different** stack is a 🚧 fork: stop and ask
-whether this node proceeds on today's shape, waits, or narrows.
+sequencing fact to record, while one claimed by a **different** stack is a 🚧 fork: decide (you, or
+your orchestrator — [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates))
+whether this node proceeds on today's shape, waits, or narrows, and record it in the PR's
+`## Decisions`.
 
 **Clearing a `docs/dev/todo/` entry the stack itself deferred is a legitimate reason to add a node** —
 usually the highest-value one, because the fix is cheapest while the stack's context is still loaded
@@ -72,7 +74,8 @@ node** — two unrelated backlog entries are two nodes, not one clean-up node.
 
 Unless the user named a parent, the new PR sits on the **branch checked out here**, and only if that
 branch is itself in a stack (Step 1 proves it). If the current branch is `master`, or is not in a
-stack, **ask** — do not guess, and never silently default to `master`.
+stack, **ask** (your orchestrator when you have one) — do not guess, and never silently default to
+`master`.
 
 Unlike a linear stack-extension model, this repo's stack is a **DAG**: `parents` is a list, and two nodes
 may share a parent. So a parent that already has a successor is **not** an error — it makes the new
@@ -93,7 +96,8 @@ gh auth status
 git status --porcelain | grep -v '^?? '
 ```
 
-If there are **tracked-file** changes, **stop** and ask the user to commit or stash them. Never
+If there are **tracked-file** changes, **stop** and report them (to your orchestrator when you have
+one) — they must be committed first. Never
 discard uncommitted work to switch branches. Untracked files may stay in the tree; do not add them
 unless they belong to this new work.
 
@@ -114,10 +118,11 @@ git worktree list
   stack ancestors, and the closest is the stack parent (smallest
   `git rev-list --count origin/<headRefName>..HEAD`). Any base that is not `master`/`main` is a stack
   parent.
-- **Neither, and `$ARGUMENTS` names nothing** → **ask** which parent to build on. Do not guess.
+- **Neither, and `$ARGUMENTS` names nothing** → **ask** which parent to build on (your orchestrator
+  when you have one). Do not guess.
 
 Apply the parent table above. Then confirm the new branch name: use the name from `$ARGUMENTS` if
-given; otherwise propose one and confirm.
+given; otherwise choose one per the stack's naming and state it in the report.
 
 **Branch naming.** The convention is
 (`validate_stack_plan`): `feature/<stack-slug>/<node>` — every node in one stack shares a single

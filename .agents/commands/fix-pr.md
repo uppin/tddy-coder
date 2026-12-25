@@ -15,14 +15,14 @@ The reactions are the status protocol reviewers see, so they are not optional de
 | Reaction | Meaning | When |
 |---|---|---|
 | 👍 `+1` | Agree — a fix is coming | Immediately after triage, **before** starting the fix |
-| 👎 `-1` + reply | Disagree — reply explains why, no code change | After the user approves the drafted reply |
+| 👎 `-1` + reply | Disagree — reply explains why, with evidence, no code change | Once the reply is drafted and checked against the code |
 | 🚀 `rocket` | The fix for this comment is pushed | After the push succeeds, on each addressed comment |
 
 A comment can accumulate 👍 then 🚀 (agreed, then fixed). A 👍 is a promise — never 👍 a comment and
 then silently drop the fix; if implementation proves the comment wrong after all, reply saying so.
 
 **Relation to the wrap.** `/fix-pr` is a **post-wrap** command. The PR's docs were wrapped when its
-planned scope was developed and every gap/deferral approved by the user (`/wrap-context-docs` §
+planned scope was developed and every gap/deferral decided and recorded in `## Decisions` (`/wrap-context-docs` §
 *When to wrap*); CI results are read afterwards and never gate or reverse that wrap. Fix failures in
 code and tests in new commits. If a fix changes what the wrapped permanent docs state, correct those
 docs in the same commit — never re-open or recreate the changeset.
@@ -36,8 +36,8 @@ docs in the same commit — never re-open or recreate the changeset.
   ```
 - If the PR is merged or closed, stop — there is nothing to fix; report and suggest
   `/follow-up-branch` if the user wants to act on post-merge comments.
-- If the working tree has uncommitted tracked changes, stop and ask — PR fixes must not be
-  entangled with unrelated in-flight work.
+- If the working tree has uncommitted tracked changes, stop and report (to your orchestrator when you
+  have one) — PR fixes must not be entangled with unrelated in-flight work.
 
 ## Step 1: Stack currency — BEFORE reading any diff or writing any fix
 
@@ -65,16 +65,16 @@ If the rebase force-pushed, note it in the report — the push restarts CI (fold
 Step 3 loop), and review comments on rewritten lines become "outdated" on GitHub, but they still
 get triaged (Step 2).
 
-### Snapshot mode — keep it unless Rust is approved
+### Snapshot mode — keep it unless a Rust build is decided
 
 If the PR's changeset says `**Snapshot mode:** frontend-only` and this worktree is in snapshot mode
 (`.tddy/snapshot-mode` present; `./snapshot-mode status` confirms the mode `/green` switched on with
 `./snapshot-mode on`), **keep it on**: reproduce and
 fix failures against the snapshot binaries, and do not flip the mode off to work around a failure —
 flipping off compiles Rust, the thing the mode exists to avoid. A fix that genuinely needs a Rust
-build is the operator question (`/green` § Snapshot mode): with approval, `./snapshot-mode off`,
-reclassify the node `full` in its changeset, and re-run the full checks; otherwise fix within the
-snapshot's surface. There is no fallback of any kind.
+build is an explicit decision (`/green` § Snapshot mode) — yours, or your orchestrator's: to take
+it, `./snapshot-mode off`, reclassify the node `full` in its changeset, record it in the PR's
+`## Decisions`, and re-run the full checks; otherwise fix within the snapshot's surface. There is no fallback of any kind.
 
 ## Step 2: Collect workstream A — review comments
 
@@ -178,7 +178,7 @@ underlying `gh` calls, and the raw `junit-rust-shard-i` and `junit-<package>` ar
 | **Lint / format** (`Rust lint`) | Fix queue. `cargo fmt` is mechanical; a clippy lint is a real finding — fix the code, do not `#[allow]` it without saying why in the PR |
 | **Missing fixture binary** | `Rust tests` exec a few workspace binaries by path (`tddy-sandbox-runner`, `tddy-acp-stub`) that arrive from `Rust build`'s `rust-fixture-bins` artifact. A web check builds the binaries it needs itself (`needs-tddy-coder`, `needs-rust-fixture` in its caller). A test that shells out to a **new** workspace binary passes locally and fails in CI with "not built" — add it to the staging list in `.github/workflows/ci.yml` |
 | **Stale lockfile** | Every CI cargo invocation is `--locked`. A dependency change that was not committed as `Cargo.lock` fails all three Rust checks at once |
-| **Flaky / infra** | Reported as **flaky**, not silently passed — the `ci` nextest profile retries twice with backoff. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Report with evidence; **ask** before re-running a workflow — never re-run, cancel, or force a check unprompted |
+| **Flaky / infra** | Reported as **flaky**, not silently passed — the `ci` nextest profile retries twice with backoff. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Flaky is red: fix the race in this PR. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
 
 Reproduce a change-caused failure locally before fixing — fixing from log text alone is guessing:
 
@@ -204,7 +204,7 @@ author does not make the code correct. Verdicts:
 | Verdict | Criteria | Action |
 |---|---|---|
 | **Agree** | The comment identifies a real defect, risk, or clear improvement in scope for this PR | 👍 now; fix in Step 5 |
-| **Disagree** | The comment is factually wrong, or the change would make things worse / violates a repo boundary | Draft a reply with the reasoning; 👎 + post after user approval |
+| **Disagree** | The comment is factually wrong, or the change would make things worse / violates a repo boundary | Draft a reply with the reasoning and evidence; 👎 + post it, and list it in the report |
 | **Question** | The comment asks for information, not a change | Reply with the answer; no reaction, no fix |
 | **Out of scope** | Valid, but belongs to another PR/stack node or a follow-up | Reply saying where it belongs (name the node, or offer to log it as a new file in `docs/dev/todo/`); no 👍 — that would promise a fix here |
 
@@ -224,12 +224,13 @@ gh api -X POST repos/$repo/pulls/comments/<databaseId>/reactions -f content='+1'
 gh api -X POST repos/$repo/issues/comments/<id>/reactions       -f content='+1'   # PR-level comment
 ```
 
-**Disagreements are gated.** The reply argues with a teammate in public under the user's GitHub
-identity — show the user every drafted disagreement (and out-of-scope) reply and get approval
-before posting. Then:
+**Disagreements carry evidence.** The reply argues with a teammate in public under the user's GitHub
+identity, so check every drafted disagreement (and out-of-scope) reply against the code, cite
+`file:line` or a test, keep it civil and short, and post it — no approval wait
+([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)). List each one in the report. Then:
 
 ```bash
-# the approved reply goes into a scratch file — drafted text and anything quoted from the
+# the checked reply goes into a scratch file — drafted text and anything quoted from the
 # reviewer's comment never gets interpolated inline into shell source
 gh api -X POST "repos/$repo/pulls/<N>/comments/<databaseId>/replies" -F body=@tmp/reply.md   # into the thread
 gh api -X POST "repos/$repo/pulls/comments/<databaseId>/reactions"   -f content='-1'
@@ -278,8 +279,8 @@ Process the queue (agreed comments + change-caused/lint check failures) as one l
 
 **Convergence guard**: if the same check fails on a **third** consecutive push, stop the loop and
 report — repeated red on the same target means the diagnosis is wrong or the failure is
-environmental, and more blind pushes only burn CI. Likewise stop and ask if a fix for one failure
-keeps causing another.
+environmental, and more blind pushes only burn CI. Likewise stop and report (to your orchestrator
+when you have one) if a fix for one failure keeps causing another.
 
 **This command does not merge.** Landing the PR is `/squash-pr` (single PR) or `/merge-pr-stack` (a
 whole stack), and the merge gate is the `#automerge` comment described in
@@ -296,8 +297,9 @@ which merges past red or still-running checks — from here.
 - Per fix: files touched, test added/updated, and the commit SHA.
 - Loop rounds used (pushes) and the local `cargo fmt` / `cargo clippy` / `./test` state, naming the
   scope you ran — flag anything not green explicitly, with a visual marker.
-- Items left for the user: pending disagreement approvals, out-of-scope routing, questions
-  answered, flaky checks awaiting a re-run decision.
+- Decisions taken (also in the PR's `## Decisions`): disagreement and out-of-scope replies posted,
+  out-of-scope routing, infra re-runs. Anything that truly needs the operator goes to your
+  orchestrator, which names it in its own replies.
 
 ## Rules
 
@@ -312,14 +314,14 @@ which merges past red or still-running checks — from here.
 - **Route a fix to the node that owns the code.** A comment asking for a symbol listed under
   another node's `## Dependencies` is recorded against that node, never implemented here — and
   never answered with a stub, which the PR boundary contract forbids.
-- **Disagreement and out-of-scope replies are user-gated** — drafted, shown, approved, then posted.
-- **Never re-run, cancel, or force a check unprompted** — classify, report, ask.
+- **Disagreement and out-of-scope replies carry evidence** — drafted, checked against the code, posted, reported.
+- **Never cancel or force a check; re-run only a genuine infra failure, once, recorded** — flaky is red and gets fixed.
 - **Never resolve review threads**; never 👍 without fixing or explicitly walking it back; never
   🚀 an unpushed or partial fix.
 - Fix commits contain only fix-relevant files; never `--no-verify`, never amend; batch pushes —
   every push cancels the in-flight run and starts a new one.
-- Stop after the same check fails on a third consecutive push — rediagnose with the user instead
-  of pushing again.
+- Stop after the same check fails on a third consecutive push — rediagnose (with your orchestrator
+  when you have one) instead of pushing again.
 - Review summary bodies take replies, not reactions (GitHub limitation).
 - **This command never merges.** No `#automerge`, no `#forcemerge`, no `gh pr merge`.
 

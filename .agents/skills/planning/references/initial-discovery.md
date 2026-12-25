@@ -24,7 +24,7 @@ does not share one file: wrap of PR₁ would delete discovery that PR₂ still n
 
 ## When to write and update
 
-1. **First exploration (mandatory)** — during planning code analysis, before the PRD is approved
+1. **First exploration (mandatory)** — during planning code analysis, before the PRD is written
    and before the changeset is created. Create the file as soon as the first Explore pass returns.
 2. **Later explorations** — if more Explore / Grep / Glob / Read work happens while writing the
    changeset or resuming a plan, **append** a new `## Exploration N` section at the tail and

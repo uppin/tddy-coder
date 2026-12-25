@@ -88,7 +88,7 @@ With **direnv**: `direnv allow` once; the shell loads automatically when you `cd
 | `./install --desktop` | Install **Tddy Desktop** locally — a *different deployment* from `--systemd`, and the two are an error in one run. The application's own process **is** a `tddy-daemon`, so this installs **no unit, no service user, no web bundle directory, no served port** and neither `tddy-daemon` nor `tddy-supervisor`. (`desktop.yaml` still declares `listen.web_port` — `runtime::build` requires it, and here it names the loopback port a GitHub sign-in returns on, not a listener.) The rendered config leaves `github:`, `livekit:` and `users:` unset, so the installed app opens on its settings and has **no sessions** until an identity is configured — see `docs/dev/todo/2026-09-18-desktop-install-configures-no-identity.md`. macOS: `Tddy Desktop.app` into `~/Applications`, plus a `tddy-desktop` launcher on `PATH` that `exec`s the binary *inside* the bundle (a symlink would break bundle identity and the daemon's sibling-binary lookup). Linux: the binary into `$BIN_DIR`, a `.desktop` entry and a hicolor icon under `$XDG_DATA_HOME`. Both: `tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-ios-emulator`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync` on `PATH` (on macOS also inside `Contents/MacOS`, which is how the sibling lookup resolves them). Config is rendered from `desktop.yaml.production` to **`~/.tddy/desktop.yaml`** — **the only file a release build reads** (no `TDDY_DAEMON_CONFIG`, no `dev.desktop.yaml`, no upward walk; see `packages/tddy-desktop/src-tauri/src/config_source.rs`) — and an existing one is never overwritten. `--build` runs **`./release --desktop`**, which owns that three-step order because the app *embeds* the bundle; without it the install preflights and names that script. Path overrides: `INSTALL_TDDY_HOME`, `INSTALL_BIN_DIR`, `INSTALL_DESKTOP_APP_DIR`, `INSTALL_XDG_DATA_DIR`, `INSTALL_DAEMON_LOG_DIR`, `INSTALL_AUTH_STORAGE_DIR`. |
 | `./publish.sh` | Package the release binaries + web bundle as a `.deb` and upload it to an apt repo: `./publish.sh <repo-path> [--build]` (`<repo-path>` is rsync-style, local or `host:dir`). Installs to `/usr/bin` (`tddy-daemon`, `tddy-coder`, `tddy-tools`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync`, `tddy-sandbox-runner`, `codex-acp`), `/usr/share/tddy/web`, `/etc/tddy/daemon.yaml` (conffile), `/lib/systemd/system`. Overrides: `PUBLISH_PKG_NAME`, `PUBLISH_VERSION`, `PUBLISH_ARCH`, `PUBLISH_MAINTAINER`, `PUBLISH_DEPENDS`, `PUBLISH_INCOMING`, `PUBLISH_GPG_KEY_ID`. Refresh repo metadata afterwards (e.g. `reprepro processincoming default`). **Does not yet ship `tddy-supervisor` or its unit** — see `docs/dev/todo/`. |
 | `./test` | Build tddy-coder + tddy-tools, then run tests — every target runs even after one fails (`--no-fail-fast`), so a scoped run reports the whole package. Writes output to `.verify-result.txt` (agent workaround for Cursor terminal capture). Usage: `./test -p tddy-core` — one package; `./test -- test_name` — specific test; `./test` — **everything, which is a CI job, not a local one** (see [Verification](#verification-scope-it-locally-run-it-in-full-on-ci)). Refused whole in snapshot-only mode — the web test path there is `./dev bun test …`. |
-| `./snapshot-mode` | Switch **this worktree** to CI snapshot binaries only (`on|off|status|build-local`): `on` stages the newest green-master snapshot, `SHA256SUMS`-verified, into `~/.cache/tddy/snapshots/<sha>/` and records the SHA in the gitignored `.tddy/snapshot-mode`; the launchers then resolve binaries from `TDDY_WORKSPACE_BIN_DIR` and every Rust build refuses with the approved error. macOS and a stack base whose Rust changes no snapshot has make `on` exit 2 asking for `build-local` — the operator's explicit call, never automatic; a snapshot newer than the base warns, proto/gen drift fails; no fallback of any kind. See [docs/dev/guides/ci.md § Snapshot-only worktree mode](docs/dev/guides/ci.md#snapshot-only-worktree-mode). |
+| `./snapshot-mode` | Switch **this worktree** to CI snapshot binaries only (`on|off|status|build-local`): `on` stages the newest green-master snapshot, `SHA256SUMS`-verified, into `~/.cache/tddy/snapshots/<sha>/` and records the SHA in the gitignored `.tddy/snapshot-mode`; the launchers then resolve binaries from `TDDY_WORKSPACE_BIN_DIR` and every Rust build refuses with the approved error. macOS and a stack base whose Rust changes no snapshot has make `on` exit 2 asking for `build-local` — an explicit decision (the agent's or its orchestrator's, recorded in the PR's `## Decisions`), never automatic; a snapshot newer than the base warns, proto/gen drift fails; no fallback of any kind. See [docs/dev/guides/ci.md § Snapshot-only worktree mode](docs/dev/guides/ci.md#snapshot-only-worktree-mode). |
 | `./clean` | `rm -rf target/debug` — drops the whole debug build output; `target/release` is kept. The next debug build is a full rebuild. |
 | `./verify` | Run `cargo test` and write output to `.verify-result.txt`. Use when agent terminal capture fails; read that file for verification evidence. Unscoped, so it runs the whole workspace — prefer `./test -p <pkg>`, which writes the same file, and leave the full run to CI. |
 | `scripts/ci-status.sh` | Report GitHub Actions status for the current branch's PR: per-check state plus **pass/fail test counts**. `--failures` adds failing test names, files, assertion messages and failing-step log tails; `--watch` blocks until the run finishes; a bare number targets that PR. See [docs/dev/guides/ci.md](docs/dev/guides/ci.md). |
@@ -192,6 +192,30 @@ Composer in Cursor is the one exception, and only when the invocation carries th
 
 When the agent or model for a session is not specified and project guidance (skills, this file, memory) does not settle it, **ask the operator before starting**. Never fall back to another model because the preferred one is not listed on a host (`glm-5p3-flash` is unlisted by design). See [`behaviour-modifiers`](.agents/skills/behaviour-modifiers/SKILL.md) § *Agent ↔ model pairing*.
 
+## Decisions — no operator approval gates
+
+Operator decision, 2026-12-25. **No workflow stops to wait for the operator's approval.** Where a
+command or skill used to present something and wait — the streak map, a PRD, a changeset, the step-6e
+acceptance-test review, a link or topology change, a merge plan, a drafted disagreement reply, a
+planned-scope deferral, a TODO gate, a claimed code issue, a snapshot `build-local`, a force-push over
+a reviewed PR — **the agent decides, or its orchestrator decides for it when it has one**, and the
+work goes on.
+
+- **Record every such decision in the PR description under `## Decisions`**: what was decided, the
+  alternatives, and why. A node's changeset checkbox that used to read `USER REVIEW` is checked off by
+  the agent that took the decision, naming it there.
+- **A worker with an orchestrator sends the decision in its report** (`tddy-tools send`); the
+  orchestrator may overrule it. The operator is assumed to be only in the orchestrator's session:
+  nothing relies on them reading a worker's view, and what truly needs them (a credential, a path
+  grant, a merge they have not asked for, a choice this file reserves for them) is named by the
+  orchestrator in its own replies, with what to do and where.
+- **Decide for the fastest safe path to master**: take your own recommendation, finish the work rather
+  than defer it, and fix rather than park.
+- **The hard safety rules stay and are never decided away**: never `--no-verify`, never commit
+  secrets, never `#forcemerge`, never `gh stack unstack`, and every rewriting push is leased
+  (`--force-with-lease` with the expected SHA, never a bare `--force`). The `NEVER` list below holds
+  too.
+
 ## Judgment Boundaries
 
 **NEVER**
@@ -205,9 +229,10 @@ When the agent or model for a session is not specified and project guidance (ski
   `/green` write straight in — they are standing measurements with their own reconciliation
   contract, and routing one through a changeset would delete it at the next wrap)
 
-**ASK**
+**ASK** — your orchestrator when you have one (it decides, or names the item to the operator in its
+own reply); the operator otherwise. See [Decisions](#decisions--no-operator-approval-gates).
 - Before adding external dependencies
-- Before deleting files
+- Before deleting files (not a superseded draft the running workflow itself wrote)
 
 **ALWAYS**
 - Challenge the developer's decisions — present alternatives and reasoning
@@ -247,8 +272,9 @@ When a feature includes a demo (e.g. `demo-plan.md`), the demo must run **via a 
   issue, named `<category>-<file-slug>[-<symbol>].md` with **no date** (a finding is a property of
   the code, so a re-run updates the file that already names that symbol). Written by
   `/analyze-code-issues`, read by planning **Step 2b**. An issue carrying `**Claimed by:** #NNN` has
-  a PR already in flight to fix it — a change landing in that code **stops and asks** the developer
-  whether to proceed and add to the debt, wait for that PR, or narrow scope. **Deleted at wrap once
+  a PR already in flight to fix it — a change landing in that code **decides** (the agent, or its
+  orchestrator) whether to proceed and add to the debt, wait for that PR, or narrow scope, and records
+  the choice in the PR's `## Decisions`. **Deleted at wrap once
   closed** — with the final measurement recorded in the change-history entry first — so the listing
   is always the open set; a **partly** fixed record is narrowed, never deleted. Policy:
   [`deferred-work`](.agents/skills/deferred-work/SKILL.md)

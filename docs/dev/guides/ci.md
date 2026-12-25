@@ -748,8 +748,10 @@ frontend-only work never compiles Rust
 - **`status`** says which mode the worktree is in.
 - **`build-local`** `./release`s the snapshot set (the installed binaries, the
   supervisor, `examples/echo_server`) into the cache keyed by the commit SHA and
-  says how to switch on from it. The operator's explicit ask — never run
-  automatically.
+  says how to switch on from it. An explicit decision — the agent's, or its
+  orchestrator's, recorded in the PR's `## Decisions` (see
+  [AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates))
+  — never run automatically.
 
 While the marker exists, every Rust build path refuses with:
 

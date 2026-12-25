@@ -38,11 +38,12 @@ of anything marked `✅ RESOLVED HERE` and the link is the wrapping session's on
 scan. A **closed code issue is deleted too** — at wrap, with its final measurement recorded in the
 change-history entry first — so an open record always means an open problem.
 
-#### 🚧 A claimed issue — stop and ask
+#### 🚧 A claimed issue — decide and record
 
 A code issue carrying `**Claimed by:** #NNN` has a PR **already in flight** to fix that exact code.
 This repo runs its large refactors as background stacks, so that is the normal state, not an edge
-case — and it gives this change a real choice that **is the developer's, never yours**:
+case — and it gives this change a real choice. **Decide it** (or let your orchestrator decide, when
+you have one) and record it in the PR's `## Decisions` — see [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates):
 
 - **proceed** on today's shape, accepting that the claiming PR must absorb your change; or
 - **wait** for the named PR and plan against the shape it will leave; or
@@ -50,7 +51,8 @@ case — and it gives this change a real choice that **is the developer's, never
 
 Verify the claim is live first (`gh pr view <N>` — a merged claim means the issue should already be
 resolved), read its `**Lands after:**` to say how far out it really is, and name the **per-file**
-overlap rather than the package. Present the fork in the format the reference gives and **wait**.
+overlap rather than the package. Record the fork in the format the reference gives, take the option
+that gets the work to master fastest without stranding the claiming PR, and continue.
 
 A single PR has one advantage over a stack here: waiting is cheap, because there is nothing above
 you to strand. Say so when it is true.
@@ -94,10 +96,10 @@ Fluent-tests is the mandatory test style — all acceptance tests must comply.
 > the strongest signal in this repo that the ground needs softening before the red phase, and this
 > is the step where it fires. If expressing the test needs a private function reached through a
 > test-only `pub`, a whole service constructed to exercise one branch, or a double of a double —
-> **suggest a preparatory restructure and let the developer decide**
+> **decide whether a preparatory restructure comes first** (you, or your orchestrator), and record it
 > ([`planning-cross-check.md`](../skills/deferred-work/references/planning-cross-check.md) §
 > *Softening the ground*). A test you cannot write cleanly now is a test `/green` will rewrite, and
-> a red phase built on a contorted seam specifies the contortion. If the developer declines, record
+> a red phase built on a contorted seam specifies the contortion. If you decide against it, record
 > the observation — a code issue if it is measurable, a `Future enhancement` TODO if it is not — so
 > it is not re-proposed as new next session.
 
@@ -108,14 +110,15 @@ For each acceptance test defined in changeset:
 4. Test should fail due to missing functionality
 5. Verify test fails for the right reason
 
-**MANDATORY — Present to user**:
+**MANDATORY — Review your own tests, then record it**: check every acceptance criterion in the
+changeset has a test, and that each fails for the right reason. Record in the PR description under
+`## Decisions` (and in your report to your orchestrator, when you have one):
 - List of all test titles created
 - File paths with line numbers
 - What each test validates
 - Confirmation all tests are FAILING
 
-**USER REVIEW — Acceptance tests created — MANDATORY**
-Wait for user approval before proceeding.
+Then continue — no operator approval gate ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 ### Step 7: Red Phase — Write Failing Unit/Integration Tests
 
@@ -161,12 +164,13 @@ reason is what tells the next planner whether it blocks them.
   the ones you decide not to fix. TODOs take a relative link; code issues take a **backticked
   path**. The wrap deletes both once closed — and **narrows** rather than deletes a code issue it
   only partly fixed
-- **A 🚧 claimed issue is a question, not a verdict.** Present the proceed / wait / narrow fork and
-  wait for the developer. Never default to either, and record their answer in the changeset
+- **A 🚧 claimed issue is a decision, not a default.** Weigh the proceed / wait / narrow fork, decide
+  it (or your orchestrator does), and record the choice and why in the changeset and the PR's
+  `## Decisions`
 - **A restructure prerequisite runs before green, in its own commit, and implements nothing** — with
   the baseline carved out to "green except this changeset's own planned red tests"
-- Never skip user review after acceptance tests
-- Never assume user approval without explicit confirmation
+- Never skip the self-review of the acceptance tests against the changeset; record it in `## Decisions`
+- Never stop to wait for operator approval — decide, record, continue
 - Take extra time on testing strategy — don't rush
 - Tests must be fully implemented, not placeholders
 - Tests must follow fluent-tests style (mandatory for this repo)

@@ -10,13 +10,13 @@ Create the planning artifacts before coding begins.
 ## Workflow
 
 1. Clarify the request.
-Ask only the minimum concrete questions needed to understand scope, affected areas, constraints, and whether this is new work or a change.
+Ask only the minimum concrete questions needed to understand scope, affected areas, constraints, and whether this is new work or a change. Never block on them: with no one to answer (orchestrated, or the operator away), take the recommended answer and record it in the PR's `## Decisions` ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)).
 
 2. Create or update product documentation first.
 Use `docs/ft/` and the current repo conventions for PRDs, features, and requirement changes.
 
 3. Ask the user to switch to Plan mode if they want collaborative planning there.
-Do not assume you can switch modes yourself. If they stay in the current mode, continue planning in-thread.
+Do not assume you can switch modes yourself. If they stay in the current mode, or nobody answers, continue planning in-thread.
 
 4. Create the technical delta in `docs/dev/1-WIP/`.
 Keep implementation tracking in the changeset workflow. During code analysis, write

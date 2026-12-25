@@ -30,7 +30,7 @@ red-green methodology in `.agents/skills/tdd/`.
 - Any specific requirements or constraints?
 - Design preferences and user experience expectations
 
-Present questions in organized multi-select widgets where appropriate and wait for responses. Then create the PRD document following the `/plan-ft` process.
+Present questions in organized multi-select widgets where appropriate. Never block on them: with no one to answer (orchestrated, or the operator away), take the recommended option and record it in the PR's `## Decisions` ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)). Then create the PRD document following the `/plan-ft` process.
 
 ## Step 2: Collaborative Planning
 
@@ -40,7 +40,7 @@ Use the EnterPlanMode tool to switch to plan mode for collaborative planning wit
 - Testing strategy
 - Risk areas and trade-offs
 
-Plan mode is used so multiple implementation options can be explored, trade-offs discussed before any code is written, and the changeset and milestones designed together. Stay in plan mode until the user approves the plan.
+Plan mode is used so multiple implementation options can be explored, trade-offs discussed before any code is written, and the changeset and milestones designed together. Plan mode itself waits on the person at the terminal, so use it only when the user is there interactively; otherwise plan in-thread. Either way, settle the plan on the recommended options, record each choice in `## Decisions`, and continue — no approval gate.
 
 ## Step 3: Create Changeset
 
@@ -48,7 +48,7 @@ Create a development changeset following the `/plan-ft-dev` process. **CRITICAL*
 
 ## Step 4: Generate TODO List
 
-Generate approximately 25 detailed TODOs organized into three phases. Every step is a discrete, actionable item — never condense the list into 5-6 high-level phases. User review checkpoints and validation steps are always separate TODOs marked MANDATORY.
+Generate approximately 25 detailed TODOs organized into three phases. Every step is a discrete, actionable item — never condense the list into 5-6 high-level phases. Decision points and validation steps are always separate TODOs marked MANDATORY.
 
 ### Phase 1: Planning (2 TODOs)
 
@@ -62,10 +62,10 @@ For each milestone in the changeset:
 - [ ] **TODO-04**: **MANDATORY** — run the newly created acceptance tests and confirm every one fails
 - [ ] **TODO-05**: Implement minimum code to pass first test (`/green`)
 - [ ] **TODO-06**: Continue TDD cycle for milestone 1 (`/red` -> `/green` -> `/update-context-docs`)
-- [ ] **TODO-07**: **CHECKPOINT: Ask the user to review acceptance tests**
+- [ ] **TODO-07**: **DECISION POINT: self-review acceptance tests, record it in `## Decisions`**
 - [ ] **TODO-08**: TDD cycle for milestone 2
 - [ ] **TODO-09**: TDD cycle for milestone 3
-- [ ] **TODO-10**: **CHECKPOINT: Ask the user to review initial implementation**
+- [ ] **TODO-10**: **DECISION POINT: self-review initial implementation, record it in `## Decisions`**
 - [ ] **TODO-11**: Integration and refinement — run the full suite (`cargo test`), 100% pass
 
 Rules that apply throughout Phase 2:
@@ -94,7 +94,7 @@ Every single one of these steps is MANDATORY. Do not skip any.
 - [ ] **TODO-22**: Run `cargo fmt` to ensure consistent formatting
 - [ ] **TODO-23**: Run full test suite one final time
 - [ ] **TODO-24**: Update documentation (`/update-context-docs`)
-- [ ] **TODO-25**: **CHECKPOINT: Ask the user to review completed work**
+- [ ] **TODO-25**: **DECISION POINT: self-review completed work, record it, decide the next step**
 
 The list ends before the wrap. `/wrap-context-docs`, readying, CI, merge and deploy are the operator's
 to sequence, never TODO items (`/wrap-context-docs` § *Checklists end at the wrap*).
@@ -117,28 +117,26 @@ Each tool has a distinct purpose:
 
 After each validation, record the results in the changeset's "Validation Results" section and the issues found in "Refactoring Needed". After each refactor step, verify the tests still pass and update the changeset with the fixes applied.
 
-## Mandatory Checkpoints
+## Mandatory Decision Points
 
-There are 3 mandatory user review checkpoints. At each checkpoint:
+There are 3 mandatory decision points. None waits for the operator ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)). At each one:
 
-1. Present a summary of work completed
-2. Ask the user for feedback — use the `AskQuestion` tool with structured options, never a plain-text question
-3. Do not proceed until the user approves; **never assume approval**
+1. Review the work completed against the changeset and PRD
+2. Record the review and every decision it takes in the PR description under `## Decisions` (and
+   report it to your orchestrator, when you have one — it may overrule)
+3. Continue
 
-**Checkpoint 1** (TODO-07): Review acceptance tests before continuing implementation.
-Present: number of tests, categories, clickable links, what each validates, and confirmation all are FAILING.
-Options: "Approve - tests cover all requirements, proceed with implementation" / "Request changes - tests need modifications or additions" / "Review manually - I want to review the test files first".
-Why it matters: prevents implementing against the wrong tests, lets the user add scenarios, catches missing edge cases before implementation effort is spent.
+**Decision point 1** (TODO-07): Review acceptance tests before continuing implementation.
+Record: number of tests, categories, clickable links, what each validates, and confirmation all are FAILING. Add any missing scenario or edge case now.
+Why it matters: prevents implementing against the wrong tests and catches missing edge cases before implementation effort is spent.
 
-**Checkpoint 2** (TODO-10): Review initial implementation before production readiness.
-Present: acceptance tests passing, milestones completed, test coverage overview, key implementation decisions; demo or walk through the functionality if applicable.
-Options: "Approve - implementation looks good, proceed with validation" / "Request changes - implementation needs modifications" / "Test manually first - I want to test the feature before continuing" / "Review validation results - I need to examine the findings".
-Why it matters: the user may want to test manually, their feedback may change validation priorities, and starting validation on the wrong implementation wastes the effort.
+**Decision point 2** (TODO-10): Review initial implementation before production readiness.
+Record: acceptance tests passing, milestones completed, test coverage overview, key implementation decisions.
+Why it matters: starting validation on the wrong implementation wastes the effort.
 
-**Checkpoint 3** (TODO-25): Final review of all completed work.
-Present: all acceptance criteria met, all tests passing, all validation steps completed, documentation updated and wrapped, code production-ready.
-Options: "Create Pull Request - ready to submit for review" / "Manual testing - I want to test end-to-end first" / "Continue development - I have additional changes" / "Review changes - I want to review before proceeding" / "Done - no further action needed".
-**Never create a PR automatically** — the user chooses when to submit.
+**Decision point 3** (TODO-25): Final review of all completed work.
+Record: all acceptance criteria met, all tests passing, all validation steps completed, documentation updated and wrapped, code production-ready.
+Next step: take the fastest safe path to master — open or ready the PR with `/pr` — unless the request said otherwise. Never merge unasked.
 
 ## Plan Template
 
@@ -163,12 +161,12 @@ Options: "Create Pull Request - ready to submit for review" / "Manual testing - 
 
 ## Phase 2: Development (TDD)
 - [ ] TODO-03 through TODO-11
-- [ ] CHECKPOINT after TODO-07
-- [ ] CHECKPOINT after TODO-10
+- [ ] DECISION POINT after TODO-07
+- [ ] DECISION POINT after TODO-10
 
 ## Phase 3: Production Readiness
 - [ ] TODO-12 through TODO-25 (ALL MANDATORY)
-- [ ] CHECKPOINT after TODO-25
+- [ ] DECISION POINT after TODO-25
 
 ## Technical Decisions
 [Key architectural decisions made during planning]
@@ -185,11 +183,11 @@ individually trackable steps. Both must be present.
 
 ## Best Practices
 
-**During PRD creation**: use `AskQuestion` for requirements, keep the PRD concise, focus on *what* not *how*, list all affected feature docs, and keep acceptance criteria actionable.
+**During PRD creation**: use `AskQuestion` for requirements (never blocking), keep the PRD concise, focus on *what* not *how*, list all affected feature docs, and keep acceptance criteria actionable.
 
 **During technical planning**: clarify ambiguities, explore multiple approaches, weigh trade-offs explicitly, document the rationale, and produce a changeset with milestones, testing plan and technical decisions.
 
-**During execution**: follow the plan in order, check off completed items and mirror them into the open PR's description (`/update-context-docs` § 8), pause at every checkpoint, adapt the plan when new information emerges, track deviations and their reasons, and never compromise code quality to pass tests.
+**During execution**: follow the plan in order, check off completed items and mirror them into the open PR's description (`/update-context-docs` § 8), record every decision point in `## Decisions`, adapt the plan when new information emerges, track deviations and their reasons, and never compromise code quality to pass tests.
 
 **Documentation**: keep docs current as implementation progresses, track progress with checkboxes, capture technical choices and rationale, and link feature docs to dev docs to PRs.
 

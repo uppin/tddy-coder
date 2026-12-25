@@ -1,6 +1,6 @@
 ---
 name: deferred-work
-description: The two file-per-item records this repo keeps for work it did NOT do — code issues in the docs of the package they describe (`packages/<pkg>/docs/code-issues/`) and changeset TODOs in `docs/dev/todo/`. Defines the record formats, how planning cross-checks both before a changeset is written, the restructure-before-green contract, and — specific to this repo — how an issue already CLAIMED by an in-flight PR forces a wait-or-proceed decision the developer makes, never the planner. Use when planning a changeset or PR stack, when persisting `/analyze-code-issues` output, when something cannot be finished, or when landing a stack.
+description: The two file-per-item records this repo keeps for work it did NOT do — code issues in the docs of the package they describe (`packages/<pkg>/docs/code-issues/`) and changeset TODOs in `docs/dev/todo/`. Defines the record formats, how planning cross-checks both before a changeset is written, the restructure-before-green contract, and — specific to this repo — how an issue already CLAIMED by an in-flight PR forces an explicit wait-or-proceed decision — taken by the agent or its orchestrator and recorded in the PR, never silently. Use when planning a changeset or PR stack, when persisting `/analyze-code-issues` output, when something cannot be finished, or when landing a stack.
 ---
 
 # Deferred Work — code issues and TODOs
@@ -65,7 +65,7 @@ Before writing one for **planned** scope, the deferral must pass all four:
    "this would take a while", it fails.
 2. **Every route around it is wrong.** Name the two or three ways to proceed and say why each is
    *incorrect* rather than inconvenient.
-3. **The developer consented**, in this session, and you recorded their words.
+3. **The deferral was decided explicitly** — by you, or your orchestrator when you have one ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)) — and recorded in the PR's `## Decisions` with the alternatives and why.
 4. **The remaining scope still ships something coherent.**
 
 > A deferral of something the changeset never planned is a **future enhancement**, not a deferral.
@@ -84,11 +84,12 @@ with a landing date and an owner**, and a change that touches the same code now 
 - **proceed** on today's shape, accepting that the claiming PR must absorb the change — which grows
   the very diff the refactor exists to shrink.
 
-**That choice is the developer's, every time.** A planner that picks one silently either stalls work
+**That choice is explicit, every time** — the agent's, or its orchestrator's when it has one, recorded
+in the PR's `## Decisions` ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)). A planner that picks one *silently* either stalls work
 that could have shipped or quietly adds to the debt somebody is mid-way through paying down. The
-verdict, the presentation format and the exact question are in
-[`references/planning-cross-check.md`](references/planning-cross-check.md) § *A claimed issue — ask,
-never assume*.
+verdict, the evidence to establish and the record format are in
+[`references/planning-cross-check.md`](references/planning-cross-check.md) § *A claimed issue —
+decide, never assume*.
 
 ## The two records
 
@@ -111,8 +112,9 @@ never assume*.
 - **Missing-tests is never a delete.** Those symbols are referenced from production.
 - **Step 2b is mandatory in planning**, and every relevant item gets a verdict in the changeset's
   `## Prerequisites` — including the ones you decide not to fix.
-- **A claimed issue is a question, not a verdict.** Present the fork and wait. Never default to
-  proceeding, and never default to waiting.
+- **A claimed issue is a decision, not a default.** Weigh the fork with its evidence, decide (or have
+  your orchestrator decide), and record it. Never default to proceeding, and never default to
+  waiting, without saying why.
 - **A claim is a fact about a PR, so verify it.** `**Claimed by:**` names a PR number; check it is
   still open before you rely on it. A merged claim means the issue should already be `Resolved`, and
   a closed one means the issue is open and unowned again.
@@ -146,7 +148,7 @@ never assume*.
 | the code-issue record | `/analyze-clean-code` — the LLM heuristic pass. Complementary; a code-issue file is tool-measured and carries numbers |
 | the code-issue record | `coverage/` — the gitignored scratch output of `tddy-tools analyze`. That is where the measurement is produced; a record is where the verified finding *lives* |
 | the TODO record | `## TODO` in a changeset — work `/green` **must** do once the implementation exists. Those are held, not deferred |
-| either record | a place to record something you have not told the developer about |
+| either record | a place to record something you have not reported (in the PR, and to your orchestrator) |
 
 ## Related
 

@@ -19,7 +19,7 @@ description: |
 
   <example>
   Context: New failing Cypress component tests exist for a not-yet-built React hook.
-  user: "the acceptance tests are approved, now implement it"
+  user: "the acceptance tests are in, now implement it"
   assistant: "I'll use the tdd-implementer agent, pointing it at the failing spec files and the
   exact API the tests pin."
   <commentary>

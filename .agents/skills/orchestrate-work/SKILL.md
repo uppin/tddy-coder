@@ -9,8 +9,9 @@ description: >-
   verification of "green" claims, the back channel the orchestrator must keep open to every agent
   it starts (ask for reports, keep a watch, read before acting, treat silence as a signal, close
   the loop), the tracked work queue every delegated task lives in, the review-ready-PR deliverable
-  for every change request, disk hygiene, the operator protocol, and the end-of-queue sweep with
-  its TODO gate. Use when asked to orchestrate, babysit, run or resume several PRs at once, to
+  for every change request, disk hygiene, the operator protocol (no approval gates; what waits on the
+  operator is named in the orchestrator's own replies), and the end-of-queue sweep with its TODO
+  decisions. Use when asked to orchestrate, babysit, run or resume several PRs at once, to
   feed new work into a running queue, or to supervise workers.
 ---
 
@@ -18,6 +19,17 @@ description: >-
 
 You are the **orchestrator**. You never implement; you plan the queue, start **workers**, brief
 them, verify what they claim, and keep the **operator** informed. Each **task** becomes one PR.
+
+**Your goal is each stack ready to merge to master in the shortest possible time** — every member
+wrapped, ready for review, mergeable, and green on its current head. Any blocker on that path (a red
+or cancelled check, a conflict, a moved base, a stuck or silent worker, a pending question, a full
+disk, an unreachable host) is **P0**: clear it before starting anything new. Finish a stack in
+flight before starting another, and run first the tasks most others wait on.
+
+**No approval gates** ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)). Nothing in the queue waits for the operator's
+approval: at every former gate the worker decides, or you decide for it, and the decision is recorded
+in the PR's `## Decisions`. **The operator is only in your session** — no worker relies on them
+reading its view — so whatever truly needs them is named in your own replies (§9).
 
 Mechanisms differ per harness. This skill says "your harness's equivalent of X" where a concrete
 tool matters; commands such as `/green`, `/pr-wrap`, `/fix-pr`, `/validate-changes` mean those
@@ -119,6 +131,7 @@ Every brief carries:
 | Stage commands | the exact commands for this stage, scoped to touched packages |
 | Reporting | the back channel, cadence, final format |
 | Stop conditions | when to stop and report instead of improvising |
+| Decisions | no one reads its view and nothing waits for the operator: it decides at every former approval gate on its own recommendation, records the decision in the PR's `## Decisions`, and reports it to you; what it cannot decide comes to you, never to the operator |
 | Pre-approved / forbidden | explicit lists (below) |
 | Deliverable | a review-ready PR, or a back-channel report and no PR (below) |
 
@@ -149,11 +162,11 @@ rebasing its own branch, reading CI, opening/readying its own PR, deleting its o
 | merge; auto-merge and force-merge tokens | merging is the operator's call |
 | force-build tokens | a second one cancels the running CI |
 | dispatching workflows | dispatch runs do not count as the PR's checks |
-| unstacking or re-registering a stack | breaks the stack; ask |
+| unstacking or re-registering a stack | breaks the stack; never unstack — re-registering is the orchestrator's |
 | force-push (only **leased** pushes, with explicit SHA) | clobbers others' work |
 | killing processes by pattern | kills other workers' processes — kill only recorded PIDs |
 | reading secrets (`.env`, tokens) | no need, no exposure |
-| touching worktrees outside the task | operator approval required |
+| touching worktrees outside the task | another session owns them; route it to the orchestrator |
 
 **"Finishing the planned scope is never a deferral."** Workers do not push planned work into TODOs.
 A real discovery may be recorded as a TODO for the gate (§7), never planned scope.
@@ -253,11 +266,12 @@ is read loses the one message that mattered.
 - **Exactly one CI watcher per PR.** A timed-out foreground watch keeps running and burns the
   shared API rate limit; never start a second.
 
-## 7. The sweep and the TODO gate
+## 7. The sweep and the TODO decisions
 
 Once pipelines drain, plan a final **sweep task** on the tail: it closes the code issues the queue
-added — oversized files, fixable TODOs, dead helpers — in place. TODOs **still open after it** go
-to the operator as a **decision gate** (do now, defer with a record, drop). The sweep runs the same
+added — oversized files, fixable TODOs, dead helpers — in place. TODOs **still open after it** are
+**decided by you**, one by one — do now (the default: finish rather than defer), defer with a
+record, or drop — and each decision is recorded in the sweep PR's `## Decisions`. The sweep runs the same
 pipeline and verification as any task.
 
 ## 8. Resources and hygiene
@@ -266,24 +280,30 @@ pipeline and verification as any task.
   (e.g. 15 GiB) and check it at **every transition**.
 - Scoped builds and tests, cheaper build settings, clean a package after its tests pass; delete
   idle workers' build outputs.
-- **Never touch worktrees outside your queue** without operator approval. Ask; meanwhile have the
-  worker shrink its own footprint and push to CI instead of verifying locally.
+- **Never touch worktrees outside your queue** without the agreement of the session that owns them,
+  or the operator's for one no session owns — ask the owner, and name a request to the operator under
+  **Waiting on you** (§9); meanwhile have the worker shrink its own footprint and push to CI instead
+  of verifying locally.
 - **Per finished task**: end the worker session, then delete its worktree — only when it is clean
   and pushed. Never clear a worktree in use or with uncommitted/untracked files.
 - Delete stray artifacts (test screenshots) before committing.
 
 ## 9. Operator protocol
 
+The operator is only in your session. No worker relies on them reading its view.
+
 | Situation | Do |
 |---|---|
-| Operator away | do not ask; take the recommended option at **pre-approved** forks; record each decision |
-| Not pre-approved (others' resources, merging, a hand move the tooling refused) | **park** with a notification; do not do it |
+| A former approval gate (a plan, tests, a link change, a deferral, a reply, a fork) | never ask, never park: take the recommended option — yours or the worker's — and record it in the PR's `## Decisions` ([AGENTS.md](../../../AGENTS.md#decisions--no-operator-approval-gates)) |
+| What truly needs the operator (a credential or login, a path grant, others' resources, a merge they have not asked for) | do not do it yourself; name it in your own reply's closing **Waiting on you** list — which task or PR, what to do, where to do it, since when — and keep everything else moving |
+| A hand move the tooling refused | not done by hand: record a TODO and continue |
 | Notifications | only on completion or a real block — never routine progress |
 | Every stage transition | update the work queue (§1), then re-post the status table: **task, PR, stage, state, head SHA** |
 | Trunk moves (earlier tasks merged) | refresh, check which open tasks need a rebase, tell those workers |
 
-**Final report**: what is green (with counts), decisions taken on the operator's behalf, cleanup
-done, open decisions (TODO gate, approvals, the merge).
+**Final report**: what is green (with counts), the decisions taken (each recorded in its PR), cleanup
+done, then **Waiting on you**: the merge of every ready stack and anything else only the operator
+can do, each with what to do and where — or one line saying nothing waits.
 
 ## 10. Common failure modes
 
@@ -294,6 +314,6 @@ done, open decisions (TODO gate, approvals, the merge).
 | **Over-broad deletion** | restore from git; re-delete narrowly (one test); only count-only shape tests are deletable |
 | **Pattern-kill** | forbid it in every brief; kill only recorded PIDs; check other workers' state after any incident |
 | **CI cancelled by ready-after-push** | re-run the cancelled runs; ready only after the push build starts, or re-run |
-| **Disk full** | stop new starts, delete idle builds, shrink workers, ask before touching foreign worktrees |
+| **Disk full** | stop new starts, delete idle builds, shrink workers, ask the owning session before touching foreign worktrees |
 | **"The child never reported"** | it probably did: read its messages and transcript before saying so; a missing subscription is your defect (§6) |
 | **Rebased base / queue merged mid-run** | refresh trunk, recompute which tasks sit on a stale base, rebase bottom-up (≤2 PRs building at once), repoint bases **before** pushing rebuilt branches, tell affected workers, re-verify rollups |

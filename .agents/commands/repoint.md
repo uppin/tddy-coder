@@ -49,8 +49,9 @@ Contrast with `/merge`, which keeps a branch current with its **existing** base 
   git fetch origin master <old-base>
   git merge-base --is-ancestor origin/<old-base> origin/master && echo LANDED || echo NOT-LANDED
   ```
-  If not landed, warn the user — repointing onto `master` before the predecessor lands pulls the
-  predecessor's still-unmerged work into this PR's diff. Ask before proceeding.
+  If not landed, stop — repointing onto `master` before the predecessor lands pulls the
+  predecessor's still-unmerged work into this PR's diff. Report it (to your orchestrator when you
+  have one) and repoint once the predecessor lands.
 - The working tree must have no tracked-file changes. Commit first; never `--no-verify`, never stash
   silently.
 
@@ -92,8 +93,10 @@ Contrast with `/merge`, which keeps a branch current with its **existing** base 
    for evidence rather than trusting an exit code you cannot see. Scope the verification to the
    touched packages and **say that you scoped it**.
 8. **Push** the restacked branch: `git push --force-with-lease origin <branch>`. Never plain
-   `--force`, never `--no-verify`. If the PR is not a draft and carries an approval, say so and ask
-   first — a force-push can dismiss approvals under branch protection, and the new head re-runs the
+   `--force`, never `--no-verify`. If the PR is not a draft and carries a review approval, record in
+   its `## Decisions` that the push dismisses it and re-request review afterwards
+   ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)) — a force-push can
+   dismiss approvals under branch protection, and the new head re-runs the
    required checks from scratch, so an armed `#automerge` may need re-arming
    ([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)).
 9. **Update this PR's own documents.**

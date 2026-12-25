@@ -50,7 +50,7 @@ Read the **body** of every candidate, not the heading.
 | Verdict | Meaning | Where it goes |
 |---|---|---|
 | ⛔ **Blocking** | the change cannot be implemented *correctly* without it | `## Prerequisites`, **and** a line in `## Scope` — it is work, not a note |
-| 🚧 **Claimed** | an open issue whose fix is **already in flight** in another PR | `## Prerequisites` — **and you stop and ask**, see below |
+| 🚧 **Claimed** | an open issue whose fix is **already in flight** in another PR | `## Prerequisites` — **and an explicit, recorded decision**, see below |
 | ⚠ **During** | the change touches it, would make it worse, or must not re-introduce it | `## Prerequisites`, as a constraint on how the work is done |
 | ℹ **Answered** | planning resolved an open question the item asks | `## Prerequisites` with the answer — and close the item at wrap |
 | — **Unrelated** | same area, different concern | nothing. Do not pad the changeset |
@@ -63,21 +63,22 @@ must alter that function's behaviour, is.
 Record the verdict even when it is "considered, not fixed here". The value is that a reviewer sees
 the item was weighed rather than missed.
 
-## A claimed issue — ask, never assume
+## A claimed issue — decide, never assume
 
 This is the verdict that exists because this repo runs large refactors as **background stacks**. A
 claimed issue is not debt somebody should fix one day; it is debt with an owner, a PR number and a
-position in a queue. A change landing in the same code has a real choice, and **it is the
-developer's, every time.**
+position in a queue. A change landing in the same code has a real choice, and **it is taken
+explicitly, every time** — by the agent, or its orchestrator when it has one ([AGENTS.md § Decisions](../../../../AGENTS.md#decisions--no-operator-approval-gates)) — and
+recorded in the PR's `## Decisions`.
 
 Getting this wrong is expensive in both directions, which is exactly why it is not a default:
 
 - **Proceeding silently** grows the diff the refactor exists to shrink. The claiming PR must now
   move your code too, and its behaviour-preserving claim gets harder to verify.
-- **Waiting silently** stalls shippable work behind a stack that may be weeks out, and nobody asked
-  for that trade.
+- **Waiting silently** stalls shippable work behind a stack that may be weeks out, and nobody chose
+  that trade.
 
-### What to establish before you ask
+### What to establish before you decide
 
 1. **Is the claim live?** `gh pr view <N> --json state,isDraft,baseRefName`. Merged → the issue
    should be `Resolved`; close it and there is no fork. Closed-unmerged → the claim is stale; strip
@@ -90,12 +91,13 @@ Getting this wrong is expensive in both directions, which is exactly why it is n
 4. **What does the claiming PR do to your files?** Its changeset's `## Responsibility` says. "Moves
    it to another crate" is a different conversation from "splits it into six modules in place".
 
-### How to present it
+### How to record it
 
-One block per claimed issue, in the planning report, **before** the changeset is written:
+One block per claimed issue, in the planning report and the PR's `## Decisions`, **before** the
+changeset is written:
 
 ```
-🚧 Claimed issue in this change's path — your call
+🚧 Claimed issue in this change's path — decided
 
   Issue          packages/tddy-core/docs/code-issues/god-object-presenter.md
   Claimed by     #495 (#carve 9/10, presenter-split) · draft · lands after #488,489,490,498,491,492,493,494
@@ -109,17 +111,18 @@ One block per claimed issue, in the planning report, **before** the changeset is
                  7-field struct and a named module instead of a 1,788-line file.
   Third option    scope this change to `presenter/workflow_runner.rs`, which neither node touches.
 
-  Which: proceed and add to the debt, wait for #491, or narrow the scope?
+  Decision: narrow the scope — the fastest safe path to master; proceed was the runner-up.
 ```
 
-Then **ask, and wait.** Do not fold a decision into `## Prerequisites` before the developer makes
-it, and do not start the work.
+Then **decide** (you, or your orchestrator — a worker sends the block in its report and the
+orchestrator may overrule), favouring the fastest safe path to master, and record it before the
+work starts. Do not fold an unrecorded decision into `## Prerequisites`.
 
-### Record the answer, whichever it is
+### Record the decision, whichever it is
 
-| Answer | What the changeset says | What the record says |
+| Decision | What the changeset says | What the record says |
 |---|---|---|
-| **Proceed** | `## Prerequisites` verdict 🚧 with *"proceeding on today's shape with developer consent (quote them); #NNN absorbs it"*, and a `## Decisions & Trade-offs` line | append a `## Concurrent changes` line to the issue naming this changeset, so the claiming PR's `/green` knows what arrived after it was planned |
+| **Proceed** | `## Prerequisites` verdict 🚧 with *"proceeding on today's shape, decided by <agent / orchestrator> (see `## Decisions`); #NNN absorbs it"*, and a `## Decisions & Trade-offs` line | append a `## Concurrent changes` line to the issue naming this changeset, so the claiming PR's `/green` knows what arrived after it was planned |
 | **Wait** | the changeset is **not written yet**. Record the dependency and stop — this is not a TODO, it is a scheduling fact | nothing; the claim already says it |
 | **Narrow** | `## Boundaries` gains the files this change now avoids and why | nothing |
 
@@ -176,8 +179,9 @@ path is what lets `/green` find the work without re-deriving it.
 The scan finds debt somebody already wrote down. This is the other source: **your own reading of the
 code**, when the structure as it stands would make this change harder or riskier than it needs to be.
 
-Suggest it. **Do not decide it** — a preparatory restructure spends the developer's review budget
-before the feature has earned any.
+Propose it, and decide it against the bar below (you, or your orchestrator), recording the call in
+`## Decisions` — a preparatory restructure spends review budget before the feature has earned any,
+so it must clear that bar.
 
 The strongest signal in this repo:
 
@@ -237,8 +241,9 @@ break.** What makes that safe rather than chaotic:
 about it. Write that third column so a later phase can be held to it: *"fixed here — see Scope"* is
 checkable, *"consider addressing"* is not.
 
-For a 🚧 **claimed** item the third column must record **the developer's decision and their words**,
-because that decision is the only evidence the debt was taken on knowingly rather than by accident.
+For a 🚧 **claimed** item the third column must record **the decision, who took it, and why** (as in
+the PR's `## Decisions`), because that record is the only evidence the debt was taken on knowingly
+rather than by accident.
 
 Reference each record **by path in backticks, not a Markdown link** — a code issue is renamed when
 the symbol it names moves, and a link rots silently. A **TODO** still takes a relative link, because

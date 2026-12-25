@@ -12,13 +12,17 @@ blocker or decision, before every turn ends, and at least every <N> minutes: a o
 Final: "✅ <PR> <sha> + full check counts (pass/fail)".
 PRE-APPROVED: scoped build/test/lint, commits, leased pushes to <branch>, rebasing <branch>,
 reading CI, deleting your own build outputs.
+NO APPROVAL GATES: no one reads your view and nothing waits for the operator. Where a command would
+stop for approval, decide on your own recommendation, record it in the PR description under
+`## Decisions` (what, alternatives, why), and report it. What you cannot decide comes to me over
+<back channel> with the options and your recommendation — never wait in your own view.
 FORBIDDEN: merging; auto-merge / force-merge / force-build tokens; dispatching workflows;
 unstacking or re-registering a stack; force-push (leased only, explicit SHA); killing processes
 by pattern (only PIDs you recorded); reading .env or secrets; touching worktrees outside yours.
 Finishing the planned scope is never a deferral — do not turn it into TODOs.
 You are the main agent: do not hand the whole job to one subagent.
-STOP and report if: the base moved unexpectedly, disk is under <floor>, a gate fails twice for the
-same reason, or the task needs a decision outside its boundaries.
+STOP and report to me if: the base moved unexpectedly, disk is under <floor>, a gate fails twice for
+the same reason, or the task needs a decision outside its boundaries.
 ```
 
 ## Deliverable (one line in every brief — §3)
@@ -65,6 +69,7 @@ Done = rollup green with full counts on head <sha>. ✅ <PR> <sha> + counts.
 TASK sweep — PR <#>, branch <branch>, base <tail branch>.
 Inputs: code issues added by the queue <list>, open TODOs <list>.
 Close in place: oversized files, fixable TODOs, dead helpers. Re-run the analyzers; record the
-final measurement. List every TODO you could not close with the reason — the operator decides.
+final measurement. For every TODO you could not close, decide (defer with a record, or drop), record it
+in the PR's `## Decisions` with the reason, and report it — I may overrule.
 Same stages and verification as any task. ✅ <PR> <sha> + counts.
 ```

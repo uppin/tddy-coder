@@ -22,7 +22,7 @@ other branch absent? If yes → sibling split, this command. If the second slice
 without the first, the slices are **dependent** and belong in a stack — stop and run
 `/split-pr-to-stack`, which keeps the correct bases and re-registers the stack.
 Do **not** produce two siblings and paper the dependency over with a stub or a fallback; fallbacks
-require explicit developer consent (`CLAUDE.md`).
+are forbidden (`CLAUDE.md`).
 
 Each resulting branch becomes its own PR, so each is judged on its own. The
 the `pr-stack` skill § *The PR boundary contract*
@@ -56,15 +56,17 @@ gh pr list --state open --head "$(git branch --show-current)" --json number,url,
 gh pr list --state open --json number,headRefName,baseRefName   # is anything based on this branch?
 ```
 
-Stop and ask the user if any of these hold:
+Stop and report (to your orchestrator when you have one) if any of these hold — each risks someone
+else's work, so it is a safety stop, not an approval gate:
 
 - **The branch has an open PR.** A hard reset rewrites its whole diff. Either force-push knowingly
-  (`--force-with-lease`, never plain `--force`) or pick a different branch to carry the leftover.
+  (`--force-with-lease`, never plain `--force`, recorded in the PR's `## Decisions`) or pick a
+  different branch to carry the leftover.
 - **Another open PR is based on this branch.** Resetting it breaks that PR's base and its diff will
   swallow whatever is left. This is a stack, not siblings — use `/split-pr-to-stack`.
 - **The branch is part of a stack.** The **branch is the durable link key**: an open PR points at
   it and successors are based on it, so rewriting it out from under them silently changes what that
-  PR ships. Ask its owner first; reshaping a stack is `/split-pr-to-stack` plus a re-registration,
+  PR ships. Leave it to its owner; reshaping a stack is `/split-pr-to-stack` plus a re-registration,
   not a reset here.
 - **The branch is checked out in another worktree** (`<repo>/.worktrees/<name>` for session
   worktrees). Free it first, or work from a worktree that does not pin it — git will refuse
@@ -160,10 +162,11 @@ git switch original-branch
 git reset --hard origin/master
 ```
 
-**`git reset --hard` is destructive and unrecoverable except via the backup from Step 2.** Confirm
-with the user first, and confirm again if the Preflight found an open PR, a dependent PR, a stack
-node, or another worktree on this branch. If the original branch has already been pushed, the reset
-also means the next push must be `--force-with-lease` — say so before doing it.
+**`git reset --hard` is destructive and unrecoverable except via the backup from Step 2.** Verify the
+backup exists first, and never reset while the Preflight found a dependent PR, a stack node, or
+another worktree on this branch (those are the stops above). If the original branch has already been
+pushed, the reset also means the next push must be `--force-with-lease` — record that in the
+report.
 
 Fetch first so `origin/master` is not stale:
 

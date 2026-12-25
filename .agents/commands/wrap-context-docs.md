@@ -52,14 +52,15 @@ file** in each; it never opens an existing one.
   `docs/dev/changesets/`, `../../../docs/ft/coder/x.md` from `packages/<pkg>/docs/changesets/`.
 - **Slug collision** on the same day: append `-2`.
 
-## When to wrap — scope developed, gaps approved; never CI
+## When to wrap — scope developed, gaps decided; never CI
 
 **The trigger is the plan, not the pipeline.** A changeset is wrapped as soon as:
 
 1. **The planned scope is developed** — every Scope item and acceptance criterion is `[x]`, **or**
-2. **each one that is not has been explicitly approved by the user as a gap or deferral** — recorded
-   in the changeset as `[~]`/deferred with the reason, and as a `docs/dev/todo/` entry when it is
-   work that remains. An unapproved gap blocks the wrap; an approved one does not.
+2. **each one that is not has been explicitly decided as a gap or deferral** — by the agent, or its
+   orchestrator when it has one ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)) — recorded in the changeset as `[~]`/deferred with
+   the reason, in the PR's `## Decisions`, and as a `docs/dev/todo/` entry when it is work that
+   remains. An undecided gap blocks the wrap; a decided and recorded one does not.
 
 **CI is not a precondition of the wrap.** The CI build and the full-workspace test run are
 **post-wrap actions**: they run against the pushed result, and their outcome is read afterwards
@@ -71,7 +72,7 @@ own follow-up commit to those docs (never a re-opened changeset). The local, **s
 `/pr-wrap` step 6 is the only verification the wrap itself depends on.
 
 Do not tick or leave a box unticked "pending CI": a box is proven by a named test or a measured local
-result, or it is a user-approved deferral.
+result, or it is a recorded deferral.
 
 ### Checklists end at the wrap
 
@@ -84,7 +85,7 @@ the wrap is the operator's, in an order they choose and track themselves, and it
   ("restart `./web-dev`, sign in, see the prompt").
 - **Pre-wrap, a checklist item**: a scope item, an acceptance criterion, a named test, and a scoped
   local gate (`./test -p <pkg>`, `cargo clippy -p <pkg>`) — each `[x]` with its evidence, or a
-  user-approved deferral.
+  recorded deferral.
 
 Every box is therefore closable before the wrap, and a wrapped change carries no unchecked ones. A
 manual way to see the change working may be described in prose ("To try it: …") — it is information
@@ -101,8 +102,8 @@ nothing after it is ever added there.
 ## Decision Logic
 
 Prerequisites for wrapping — **all** must be true:
-- Every Scope checkbox marked `[x]` — or deferred with the user's approval (see above)
-- All acceptance criteria met — or deferred with the user's approval
+- Every Scope checkbox marked `[x]` — or deferred by a recorded decision (see above)
+- All acceptance criteria met — or deferred by a recorded decision
 - Document status is Complete
 - **On a stack branch**: this PR is being set ready for review and the document being wrapped is one
   this PR owns — see [Stack Mode](#stack-mode--wrapping-one-pr-of-a-stack). The state of the parent PRs
@@ -144,13 +145,15 @@ The disclaimer must:
 - State the concrete impact of not wrapping
 - Offer the three options below, with an effort estimate where you can give one
 
-Then present three options to the user:
+Then choose one of three options (you, or your orchestrator when you have one) and record the choice
+in the PR's `## Decisions`:
 
 1. **Complete All Work** (recommended when the remaining items are a few hours of work) - finish the remaining items, set the status to Complete, and re-run `/wrap-context-docs`.
 2. **Accept Current State** - wrap anyway: mark the incomplete items "Deferred" or "Out of Scope", document **why** they are deferred, and set the status to Complete (Phase N). Only choose this when the current state is cohesive, deployable, and architecturally sound.
 3. **Keep Working** - abort the wrap and continue development, calling `/update-context-docs` as you progress; wrap when the work is truly complete.
 
-Do not proceed without the user choosing an option.
+Do not proceed without choosing an option. Prefer *Complete All Work* — the faster safe path to master
+is finishing, not deferring.
 
 ## What "Apply to the permanent docs" means
 
@@ -219,10 +222,11 @@ Rules, in the order they matter:
   the entry to state precisely what remains, leave the file in place, and report the downgrade. A
   deleted entry whose problem still exists is the only failure here that destroys information.
 - **A ✅ verdict in the changeset is the planned deletion, so the wrap performs it** without a
-  separate confirmation, and lists every deleted path in the report. Everything else needs the user:
-  if the work plainly resolved an entry the changeset never recorded, **add the verdict and link to
-  `## Prerequisites` first, with the user's agreement**, then wrap. Deleting a shared backlog entry on
-  inference from a diff is exactly what CLAUDE.md's *ask before deleting* forbids.
+  separate confirmation, and lists every deleted path in the report. Everything else needs a recorded
+  decision: if the work plainly resolved an entry the changeset never recorded, **re-verify it against
+  the code, add the verdict and link to `## Prerequisites` first, and record it in `## Decisions`**,
+  then wrap. Deleting a shared backlog entry on inference from a diff alone, without that check and
+  record, is exactly what CLAUDE.md's *ask before deleting* forbids.
 - **No changeset, no deletion.** A branch with no document in `docs/dev/1-WIP/` has no record of what
   it was answering; write the changeset, then wrap it.
 - **The audit trail is the changeset/changelog entry**, which names the resolved item by title and
@@ -428,7 +432,7 @@ another node's document can dangle — in either direction.
 ### S4. Each node wraps on its own scope — never on its parents' state
 
 A node wraps and is set ready for review as soon as **its own** planned scope is developed and its own
-gaps are approved (see *When to wrap*). Whether a parent has been readied, wrapped or merged is **not**
+gaps are decided and recorded (see *When to wrap*). Whether a parent has been readied, wrapped or merged is **not**
 a gate: no cross-node document link exists to dangle (S3), and a node's wrap touches only its own
 documents (S2).
 

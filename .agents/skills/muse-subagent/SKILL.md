@@ -36,14 +36,18 @@ session until the stage's done condition holds.
 
 Every stage runs its command's file end to end, with the answers `green-yolo.md` § *Consent* gives
 (standalone commands too: invoking a command with `#muse` is consent to that command's own
-commit-and-push). Muse Code cannot ask — `--yolo` turns off `request_user_input` — so everything
-`green-yolo.md` lists as **not pre-approvable** comes back as `STATUS: stopped` with the reason and
-the options, and the main agent reports it in its end-of-turn summary. The developer answers by
-re-invoking the command.
+commit-and-push). Muse Code cannot ask — `--yolo` turns off `request_user_input` — and needs not:
+only its **hard stops** — nothing red, a workaround or fallback, a restructure the engine
+refuses, a hard safety rule — come back as `STATUS: stopped` with the reason and the options. Every
+other former approval gate is decided by the stage itself, on its own recommendation, and recorded
+in the PR's `## Decisions` ([AGENTS.md](../../../AGENTS.md#decisions--no-operator-approval-gates)).
+The main agent reports both in its end-of-turn summary, and decides a stop itself (or its
+orchestrator does) before re-invoking the command.
 
-Never offloaded: the interview, PRDs, changesets, red commits, `/plan-streak`'s 6e review, stack
+Never offloaded: the interview, PRDs, changesets, red commits and their acceptance tests, stack
 cascades (`/pr-stack-rebase` over a range), landing (`/merge-pr-stack`, `/squash-pr`, `#automerge`).
-A stage that turns out to need a planning decision stops, and the decision comes back here.
+A stage that turns out to need a planning decision stops, and the decision comes back here, where
+the main agent takes it and records it in the PR.
 
 ## The script
 

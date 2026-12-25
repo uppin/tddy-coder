@@ -26,7 +26,7 @@ command. This command carves up **existing** commits/files.
 
 `$ARGUMENTS` may name the PR/branch to split (`#123`, a URL, a branch) and/or describe the two
 slices. Default: current branch. **This command always produces exactly two new layers (B1, B2).**
-A third slice is a second invocation, on B1 or B2. Confirm the distribution before touching git.
+A third slice is a second invocation, on B1 or B2. Settle and record the distribution before touching git.
 
 ## The boundary contract governs the split — read this before proposing slices
 
@@ -126,7 +126,7 @@ predecessor A (which may itself be an open PR).
 **The stack is a DAG, not a line.** Unlike a linear stack model, two open PRs that both base on B are
 a legitimate shape here, and a node may have several parents. So sibling children are **not** an
 error — the default is that *all* of them move onto B2 (B2's tree equals original B, so their diffs
-are unchanged). Ask only when a sibling genuinely wants the B1 slice alone as its base. What you must
+are unchanged). Leave a sibling on B1 only when its own changeset shows it wants the B1 slice alone as its base. What you must
 never do is silently leave one child on B1 and another on B2.
 
 ## Step 0: Preflight
@@ -167,7 +167,8 @@ gh pr view <B> --json number,url,title,isDraft,state,baseRefName,headRefName,rev
      procedure. A merged predecessor contributes nothing — the base may have already collapsed to
      `origin/master`.
   4. This branch's changeset in `docs/dev/1-WIP/`, if it records a base.
-  5. `git merge-base` / upstream vs `origin/master` — **ask** if it is not obvious.
+  5. `git merge-base` / upstream vs `origin/master` — when still not obvious, decide from that evidence
+     and record the base and why in the PR's `## Decisions`.
   6. **Never silently default to `master`.** If B was cut from an open PR, A is that PR's head.
 
 ### 1b. Materialize every needed branch locally
@@ -187,10 +188,10 @@ else
 fi
 ```
 
-If the local branch has **unpushed** commits the remote lacks, **stop** and ask — never discard them
-to match origin. A branch may live only inside somebody else's worktree; `git fetch origin <branch>`
-still works once they have pushed, and if they have not, they own unpushed work and you must ask
-before rewriting anything.
+If the local branch has **unpushed** commits the remote lacks, **stop** and report (to your
+orchestrator when you have one) — never discard them to match origin. A branch may live only inside
+somebody else's worktree; `git fetch origin <branch>` still works once they have pushed, and if they
+have not, they own unpushed work and nothing is rewritten until they push.
 
 ### 1c. Walk the descendants
 
@@ -202,13 +203,14 @@ gh pr list --state open --base <branch> --json number,headRefName,url
 ```
 
 Work that is planned but has no PR yet is invisible to `gh pr list`. If the plan names a PR that
-will be cut off B, it must be re-pointed at B2 too — ask before assuming the list is complete.
+will be cut off B, it must be re-pointed at B2 too — check the plan (and the work queue, when there
+is one) before assuming the list is complete.
 
 1. **Zero children** → B is the top; there is nothing below to move.
 2. **One or more children** → **all** of them are retargeted onto B2 by default (B2's tree equals
-   original B, so no child's diff changes). Confirm the list with the user. Only leave a child on B1
-   when the user explicitly wants it based on the B1 slice alone — and then say in the output that
-   the stack has forked.
+   original B, so no child's diff changes). Record the list in the split document. Only leave a child
+   on B1 when it wants the B1 slice alone as its base (its changeset says so) — and then say in the
+   output and in `## Decisions` that the stack has forked.
 3. **Recurse one hop at a time** for each child: C's own children (D, …) **keep C as their parent**.
    They are not retargeted; they are only rebased onto C's new tip after C is rewritten.
 4. **A multi-parent (diamond) node** among the descendants keeps its other parents untouched. When
@@ -234,13 +236,14 @@ git worktree list
 
 If any pin-set branch is checked out in **another** worktree, free it, or run from a worktree that
 does not pin them. If **this** worktree is on a pin-set branch, that is fine — the git split checks
-B out itself. **Never rewrite a branch whose child session is actively running**: stop the session
-or ask its owner first. `--force-with-lease` will abort rather than clobber a concurrent child push,
+B out itself. **Never rewrite a branch whose child session is actively running**: have that
+session (or its orchestrator) stop or push first. `--force-with-lease` will abort rather than clobber a concurrent child push,
 which is the desired failure, not a workaround for skipping this check.
 
-## Step 2: Agree the two slices — MANDATORY
+## Step 2: Decide the two slices — MANDATORY
 
-Do not split until the user confirms:
+Do not split until these are decided (by you, or your orchestrator when you have one — [AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates))
+and written into the split document:
 
 1. **What stays on B1** (bottom slice — independently reviewable and independently mergeable, lands
    first).
@@ -258,12 +261,13 @@ Do not split until the user confirms:
    stop.
 5. **Independence check.** B1 must not call symbols that only exist on B2. If it currently does,
    those calls belong on B2, or the split is inverted. Do not paper over this with a fallback —
-   fallbacks are forbidden without explicit developer consent (`CLAUDE.md`).
+   fallbacks are forbidden (`CLAUDE.md`).
 
-**Exactly two layers.** If the user wants B3, say so and stop: finish this split, then run
+**Exactly two layers.** If a B3 is wanted, say so and stop: finish this split, then run
 `/split-pr-to-stack` again on B1 or B2. Do not invent a third branch in this invocation.
 
-Present the proposed topology (`A → B1 → B2 → [C → D → …]`) and wait for approval.
+Record the topology (`A → B1 → B2 → [C → D → …]`) and the slice decisions in B's PR description under
+`## Decisions`, then proceed.
 
 ## Step 3: Backup and split document
 
@@ -340,7 +344,7 @@ git rebase --onto <C> "$orig_C" <D>
 ```
 
 Every direct child of B (including siblings of C) is rebased the same way as C
-(`--onto <B2> "$orig_B"`) unless the user asked in Step 1c to leave it on B1. Do **not** rebase D
+(`--onto <B2> "$orig_B"`) unless Step 1c recorded it staying on B1. Do **not** rebase D
 onto B2 — that would fold C into D's diff.
 
 If a hop conflicts, restore from backup and re-examine the slice (usually a shared file that no
@@ -390,8 +394,8 @@ based on B while B shrinks to B1, and the child's PR diff swallows B2:
    After this, C's diff is unchanged because B2's tree equals original B, and D's diff is unchanged
    because it still diffs against C.
 3. **Force-push B1**: `git push --force-with-lease origin <B>`. B's existing PR now diffs against A
-   as the B1 slice. **Warn first** if the PR is not a draft and has an approval — a force-push can
-   dismiss it; you will need to re-request review, and `#automerge` armed on that PR should be
+   as the B1 slice. If the PR is not a draft and has a review approval, a force-push can dismiss it:
+   record that in `## Decisions`, push leased, then re-request review, and `#automerge` armed on that PR should be
    re-checked against `docs/dev/guides/ci.md` § Automerge before you rely on it.
 
 If B had **zero children**, skip step 2. If B had **no PR**, there is nothing to retarget and no
@@ -546,7 +550,8 @@ git branch -D <B2>
 
 Do **not** delete B2 while any open PR still bases on it (C may) — deleting a base branch **closes**
 its dependent PRs. Retarget those PRs back to B first. This command should not delete B at all.
-`CLAUDE.md` says ask before deleting files; the same applies to branches somebody else's session owns.
+`CLAUDE.md` says ask before deleting files; the same applies to branches somebody else's session owns
+— never delete one.
 
 Also undo the registration: re-run `gh stack link` with the original list, and retarget the children
 back onto B.

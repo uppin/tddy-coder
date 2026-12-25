@@ -107,7 +107,7 @@ Present findings as:
 - <tests without matching criteria>
 ```
 
-If there are failures, ask the user whether to investigate and fix or just report. Do not proceed to a PR with failing tests.
+If there are failures, investigate and fix them by default (ask first only when someone is there and the request was report-only); record the choice in the PR's `## Decisions`. Do not proceed to a PR with failing tests.
 
 ### 8. When All Tests Pass
 

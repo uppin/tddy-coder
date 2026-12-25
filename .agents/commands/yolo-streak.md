@@ -1,11 +1,11 @@
 ---
-description: /plan-streak with an implementation pipeline bolted onto pass 2 - as soon as a node's contract commit is pushed and its behaviour needs are delivered, give it an ephemeral worktree and run /green, then /validate-changes + /pr-wrap, then a /fix-pr loop - [G] and [W] in per-node subagents sized to the node, [F] as ONE long-lived serial fixer working in one reusable worktree - and remove each per-node worktree once [W] has pushed. Works on the whole streak at once - several gh stacks plus standalone PRs - with waves and readiness taken from the dependency graph, not from one line. A **sweep node** is planned at the tail of each stack once the pipelines drain: it solves every code issue the stack added and every TODO it can, and the TODOs the streak still leaves open are put to the user. Planning (interview, pass 1, the 6e acceptance-test review) stays interactive. Pointed at a streak that is already partly done, it **resumes**: it reads each node's implementation status from git, GitHub and CI and starts every node at the stage it has not finished. Every subagent is started with an explicit model **and** effort taken from the changeset's complexity score, and the orchestrator tells the user which and why before each one starts
+description: /plan-streak with an implementation pipeline bolted onto pass 2 - as soon as a node's contract commit is pushed and its behaviour needs are delivered, give it an ephemeral worktree and run /green, then /validate-changes + /pr-wrap, then a /fix-pr loop - [G] and [W] in per-node subagents sized to the node, [F] as ONE long-lived serial fixer working in one reusable worktree - and remove each per-node worktree once [W] has pushed. Works on the whole streak at once - several gh stacks plus standalone PRs - with waves and readiness taken from the dependency graph, not from one line. A **sweep node** is planned at the tail of each stack once the pipelines drain: it solves every code issue the stack added and every TODO it can, and the TODOs the streak still leaves open are decided by the orchestrator (continue or defer, recorded in the PR). Planning (interview, pass 1, the 6e acceptance-test self-review) stays with the orchestrator's own model and never waits on the operator. Pointed at a streak that is already partly done, it **resumes**: it reads each node's implementation status from git, GitHub and CI and starts every node at the stage it has not finished. Every subagent is started with an explicit model **and** effort taken from the changeset's complexity score, and the orchestrator tells the user which and why before each one starts
 ---
 ## YOLO Streak — `/plan-streak`, and every ready node implemented while pass 2 keeps going
 
 `/yolo-streak` is `/plan-streak` with one extra mode in **pass 2**. Run
-`.agents/commands/plan-streak.md` end to end — interview, the streak-map approval, pass 1, pass 2's
-per-node 6e acceptance-test review and 6h link revision, stack registration, the completion gate — and
+`.agents/commands/plan-streak.md` end to end — interview, the streak-map decision, pass 1, pass 2's
+per-node 6e acceptance-test self-review and 6h link revision, stack registration, the completion gate — and
 add the **pipeline** below at the two points named in *Hooks into pass 2*. Nothing in `/plan-streak` is
 skipped, shortened or relaxed. The pipeline only starts work that pass 2 would otherwise leave for the
 hand-off in its Step 11.
@@ -34,13 +34,16 @@ fixer is 1. There is **no fan-out inside a stage**: a stage agent does not spawn
 ```
 pipelines drain → per-stack cascade → collect each unit's open TODOs + code issues
                 → plan a SWEEP node at the tail of each stack that left any → their pipelines
-                                                  └─ TODOs still open ──► user: continue the streak | defer
+                                                  └─ TODOs still open ──► orchestrator decides: continue the streak | defer (## Decisions)
 ```
 
 The orchestrator is the session running pass 2. It owns the worktrees, picks each subagent's model,
-starts the next stage when the previous one reports, and keeps the interactive parts interactive.
-Subagents cannot ask the user anything; each one runs under **pre-approved consent** (below) and
-stops with a 🔴 report where that consent runs out.
+starts the next stage when the previous one reports, and takes every planning decision itself — no
+operator approval gate
+([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+Subagents never ask the user anything; each one runs under the **consent** below, decides the former
+approval gates in its stage, records each decision in its PR's `## Decisions` and in its report, and stops with a 🔴 report only on a hard failure or a hard safety
+rule.
 
 **Progress notes.** Every `[G]`, `[W]` and `[F]` agent sends the orchestrator a ~5-line note with
 `SendMessage` to `main` about **every 50 minutes**: its head, what changed since the last note, what it
@@ -85,7 +88,7 @@ Read-only, from the orchestrator, one node at a time. **First row that matches w
 | Tests green and pushed, PR still draft or its changeset still in `1-WIP/` | `W` | `[W]` |
 | Contract commit pushed, commits after it, tests **still red** | `G:resume` | `[G]`, told what exists |
 | Contract commit pushed, nothing after it | `G` | `[G]` |
-| Branch and PR exist with commit 1 only, no contract commit | `plan:pass2` | pass 2 for this node from 6c (**6e stays interactive**) |
+| Branch and PR exist with commit 1 only, no contract commit | `plan:pass2` | pass 2 for this node from 6c (6e self-reviewed by the orchestrator) |
 | Planned — a draft in the planning worktree's `1-WIP/` or a queue item — but no branch | `plan:pass2` | pass 2 for this node from 6a |
 | Not planned at all | `plan:pass1` | `/plan-streak` from Step 4 |
 | Contract commit carries no failing test (see *Which nodes qualify*) | `manual` | left for the Step 11 hand-off, as in Dispatch |
@@ -117,14 +120,14 @@ changes:
   failing, and builds on them. `W` re-runs its own validations rather than trusting that green was
   proven. The serial `[F]` fixer starts **fresh** on a resume, sized by the highest `[W]` row among the
   nodes it will walk, and first reads each diff and changeset as it reaches it.
-- **Nodes with `plan:` statuses are planned first**, interactively, because their acceptance tests
-  need the user. The implementation pipelines of nodes already past their contract commit start
+- **Nodes with `plan:` statuses are planned first**, by the orchestrator, because a pipeline needs
+  their contract commit. The implementation pipelines of nodes already past their contract commit start
   alongside, as in the ordinary command — planning never waits on them and they never wait on it.
 - If a stack already has its **sweep node**, it is an ordinary node with these statuses. If not, it is
-  reserved and planned after the pipelines drain, as usual. The TODO gate shows only TODOs with no
-  recorded consent; an entry that already carries a `defer` consent line is not asked again.
-- Stop and ask only where the evidence is ambiguous (a probe that fails to run, a head that moved
-  while reading). Do not stop to confirm the table.
+  reserved and planned after the pipelines drain, as usual. The TODO gate decides only TODOs with no
+  recorded decision; an entry that already carries a `defer` consent line is not decided again.
+- Where the evidence is ambiguous (a probe that fails to run, a head that moved while reading),
+  re-probe once, then take the earlier stage and record it. Do not stop to confirm the table.
 
 The rest of the command — consent, stops, the completion gate, the sweep — is unchanged.
 
@@ -180,15 +183,18 @@ signals behind it:
 ▶ n7 #707 [G] /green → haiku · low — complexity 1/5; standalone, wave 1
 ```
 
-The same model, effort and reason go in the ledger row. A user who disagrees can say so on the spot;
-the next start uses their answer.
+The same model, effort and reason go in the ledger row. Nothing waits on it: a user who disagrees can
+say so at any time, and the next start uses their answer.
 
-## What stays interactive
+## Planning decisions — no operator gate
 
-Planning is the user's call and this command does not change that: the interview, the streak-map
-approval, and **6e — the per-node acceptance-test review**. A node's contract commit is pushed only
-after its 6e approval, so a pipeline never starts on tests the user has not seen. A **6h link
-revision** that needs a decision (`/plan-streak` 6h: a dependency across units) is interactive too.
+Planning stays with the orchestrator's own model, and none of it waits on the operator
+([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)):
+the interview (non-blocking — an unanswered question takes the recommended answer), the streak map,
+and **6e — the per-node acceptance-test self-review**. A node's contract commit is pushed only after
+its 6e self-review is recorded in its PR's `## Decisions`, so a pipeline never starts on tests nobody
+checked against the changeset. A **6h link revision** that needs a decision
+(`/plan-streak` 6h: a dependency across units) is the orchestrator's too, recorded the same way.
 
 ## Hooks into pass 2
 
@@ -222,7 +228,7 @@ worktree, so it does not wait for them.
 
 A node is **ready** when all of these hold:
 
-1. Its contract commit (commit 2) is pushed and its 6e was approved.
+1. Its contract commit (commit 2) is pushed and its 6e self-review is recorded.
 2. It has no **started** pipeline: its ledger row is absent, `queued` or `blocked:n<j>`. A row in
    `G`, `W`, `F`, `done` or `stopped` is excluded. (`F` rows are served by the serial fixer, not
    dispatched here.) (In resume mode a row is created at the node's derived stage — see *Step R3*.)
@@ -261,8 +267,8 @@ own Rust `target/` (several GB per worktree, more with `tddy-web` deps), every g
 stacked node makes the layers above it stale (`/plan-streak` Step 10 § *What concurrency costs*), and
 parallel cargo builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
 ready node in **streak order**, blockers first, as dependencies deliver, so its lane never idles while
-a ready node exists — whichever stack it is in, or none. Say the caps in the Step 1 streak-map approval
-so the user can change them before anything is created. Say there too that a **sweep node** will be
+a ready node exists — whichever stack it is in, or none. State the caps in the Step 1 streak map and
+its `## Decisions` entry; the user may change them at any time, nothing waits for it. Say there too that a **sweep node** will be
 appended at the tail of each stack that leaves debris (see *The sweep node*), with its scope unknown
 until the streak has been implemented. Nodes that are ready beyond the cap queue in streak order,
 blockers first.
@@ -356,10 +362,10 @@ A node whose changeset says `**Snapshot mode:** frontend-only` runs `./snapshot-
 worktree and verifies before any code is written — recorded SHA (`./snapshot-mode status`),
 `TDDY_WORKSPACE_BIN_DIR` from the launchers, and one Rust build refused with the approved guard
 error. `./snapshot-mode on` exiting 2 — darwin with an empty local cache, or a stack ancestor whose
-diff changes Rust (any platform) — is an operator question, never automatic: approve
-`./snapshot-mode build-local` or decline and stay in full mode; a decline leaves the mode off. A
-node that turns out to need Rust mid-node stops its pipeline, the operator is asked, and with
-approval the worktree runs `./snapshot-mode off`, the node's changeset header is reclassified
+diff changes Rust (any platform) — is an explicit decision, never automatic: the orchestrator decides
+`./snapshot-mode build-local` or full mode and records it in the PR's `## Decisions`; full mode leaves
+the mode off. A node that turns out to need Rust mid-node stops its pipeline, the orchestrator
+decides, and when it decides to build the worktree runs `./snapshot-mode off`, the node's changeset header is reclassified
 `full`, and the node's full checks re-run. The stage brief carries this verbatim; the details live
 in `/green` § Snapshot mode.
 
@@ -368,9 +374,11 @@ in `/green` § Snapshot mode.
 Run `.agents/commands/green.md` end to end in `<W>` (or `/code-restructuring` for a Refactor node).
 `/green` delegates to the `tdd-implementer` subagent itself; the stage subagent's model is what
 drives it. Consent is `green-yolo.md` § *Consent*, the `/green` row: commit the green work, relevant
-files only, and push. The same **not pre-approvable** stops apply: nothing red, a planned-scope
-deferral, a stack gate (the dependency gate, a leak in `origin/<base>..HEAD`, unplanned deletions),
-a claimed code issue, a refused restructure, tests or clippy still red.
+files only, and push. The same hard stops apply: nothing red, a leak in `origin/<base>..HEAD` or
+unplanned deletions, tests or clippy still red with no quality fix. The former approval gates — a
+planned-scope deferral, the dependency gate's choice, a claimed code issue, a restructure the engine
+refused — are decided (the stage agent, or the orchestrator when the stage reports it) and recorded in
+the PR's `## Decisions`, per `green-yolo.md` § *Consent*.
 
 **Model and effort.** From the changeset's complexity score — *Sizing every subagent* above. Pass both
 `model` and `effort` on the Agent call and announce the choice first.
@@ -444,8 +452,8 @@ The report says which nodes the stop holds.
 - A `workflow_dispatch` on a PR branch **cancels the PR-event run** of the same workflow when their
   concurrency group ignores the event. Key groups on `github.event_name`.
 - GitHub may report a very large PR as `mergeable_state=dirty` with no real conflict and start **no PR
-  checks**. Dispatching the workflows on the branch is the fallback, and it needs the user's consent
-  (not pre-approved).
+  checks**. Dispatching the workflows on the branch is the fallback — the orchestrator's decision,
+  recorded in the PR's `## Decisions`, never a stage agent's.
 - Re-running runs that were **cancelled by our own dispatches** is not a flaky re-run.
 
 **This command does not merge.** That is `/green-yolo` Phase D, and nobody invoked it here. Landing
@@ -493,7 +501,7 @@ from the bottom rebuilds the whole stack, and each rebuilt PR has to go green ag
 
 - **Fixes found later go up, not down.** A problem found while working on n_k that lives in the code of
   a done node n_j is fixed in **n_k**, the open node that exposed it, or recorded for the sweep node. It
-  is not pushed into n_j. Rewriting n_j needs the user's go-ahead, and the ask names every layer it
+  is not pushed into n_j. Rewriting n_j is the orchestrator's decision, recorded with every layer it
   would rebuild.
 - **Rebase only the layer whose predecessor moved.** When an open predecessor pushes, rebase the open
   layers of its stack that need it (`/pr-stack-rebase` single mode, or a cascade starting at the first
@@ -524,8 +532,8 @@ implementation stage is done by **Muse Code run headless through its programmati
 (`muse exec --json`, one session per stage name continued with `--session-id`), driven by a
 Claude Code subagent, through the **`muse-subagent` skill** (`.agents/skills/muse-subagent/SKILL.md`).
 Read it first. **Only `[G]`, `[W]` and `[F]` are offloaded.** Planning stays with the orchestrator's
-own model: the interview, the streak-map approval, pass 1, all of pass 2 (changesets, PRDs, the
-contract commits with their failing tests, 6e, the 6h link revisions, stack registration), the sweep
+own model: the interview, the streak-map decision, pass 1, all of pass 2 (changesets, PRDs, the
+contract commits with their failing tests, the 6e self-review, the 6h link revisions, stack registration), the sweep
 nodes' planning and the TODO gate. The dispatch rules, the ledger, the consent and the stops are
 unchanged. What changes:
 
@@ -541,7 +549,7 @@ unchanged. What changes:
 
 **The orchestrator readies the host before the first dispatch**: `muse-agent.sh ensure local`,
 guiding the user through a missing CLI or login (`muse-subagent` § *Make the host ready*), and names
-`MUSE_MODEL` in the streak-map approval next to the concurrency cap. The cap still applies: the Rust
+`MUSE_MODEL` in the streak map next to the concurrency cap. The cap still applies: the Rust
 builds are the bottleneck whoever types. Announce each start as usual:
 
 ```
@@ -580,8 +588,8 @@ If anything is uncommitted or unpushed, do not remove: push it, or stop and ask.
 branch** — it is the PR, and a stacked one is its successors' base. Update the ledger row, then run the
 dispatch again. The fixer's worktree is removed at the end, under the same two checks.
 
-A **stopped** node keeps its worktree: it holds the diagnosis context and the next human decision
-may be to resume there. Say where it is.
+A **stopped** node keeps its worktree: it holds the diagnosis context and the next decision may be to
+resume there. Say where it is.
 
 ## The completion gate, with pipelines running
 
@@ -620,7 +628,7 @@ pipeline pins its own. So:
 Planning, implementing and wrapping a streak leaves debris: `packages/*/docs/code-issues/` records that
 `/pr-wrap` added or reopened, stack-shared files it declined to split (above), and entries under
 `docs/dev/todo/`. `/yolo-streak` ends by paying all of it down. **No code issue the streak added or
-reopened may exit the streak.** A TODO may, but only by the user's decision.
+reopened may exit the streak.** A TODO may, but only by a recorded decision at the TODO gate.
 
 A fix can only land on a branch that contains the code it fixes, so the sweep follows the units:
 
@@ -628,11 +636,11 @@ A fix can only land on a branch that contains the code it fixes, so the sweep fo
   stack.
 - **A standalone node** has no tail to put one on. Its `[W]` already decomposed its files and solved
   the code issues it added, with no stack-shared exception; a code issue the collect step still finds
-  on it means that `[W]` missed one — the node is **reopened at `[W]`** on its own branch (the user's
-  go-ahead first, since it is `done` and frozen), and then `[F]` again.
+  on it means that `[W]` missed one — the node is **reopened at `[W]`** on its own branch (the
+  orchestrator's recorded decision, since it is `done` and frozen), and then `[F]` again.
 - A streak with no stack, or whose stacks left nothing, has no sweep node; the TODO gate still runs.
 
-Each sweep node's scope cannot be known in pass 1, so it is **reserved** at the streak-map approval
+Each sweep node's scope cannot be known in pass 1, so it is **reserved** in the streak map
 and **planned after the pipelines drain** (completion gate step 6, after the cascades).
 
 ### Collect
@@ -652,8 +660,8 @@ worse, is **added or reopened by this streak** even if no `/pr-wrap` recorded it
 unit whose diff introduced it. Pre-existing records the streak did not touch are out of scope. The
 per-unit lists are the sweep backlog; put them in the ledger.
 
-If any node is `stopped`, `blocked` or `manual`, the backlog of its unit is incomplete. Say so and ask
-the user whether to sweep what exists now or wait; never sweep silently over a partial stack.
+If any node is `stopped`, `blocked` or `manual`, the backlog of its unit is incomplete. Say so, decide
+whether to sweep what exists now or wait, and record it; never sweep silently over a partial stack.
 
 ### Plan
 
@@ -665,7 +673,7 @@ the suites covering the touched code (green before and after), `## Placement` na
 tail position, `## Dependencies` naming every other node of that stack as inherited, a `plan.jsonl`
 per `code-restructuring`, discovery, **no PRD**. The changeset lists each backlog item by record path
 and the intent that closes it. It also takes every stack-shared file `[W]` declined to split — safe
-now, since nothing downstream shares it. 6e is the user's review, as for any node; the contract commit
+now, since nothing downstream shares it. 6e is the orchestrator's self-review, as for any node; the contract commit
 is the plan and baseline. Re-register the stack with the sweep node on top (`gh stack link`, the full
 list), and add it to the work queue when there is one.
 
@@ -686,12 +694,14 @@ serial `[F]` `/fix-pr` fixer, with the model rubric and consent above. Two addit
 - Resolved TODOs are deleted by the commit that resolves them. TODOs a sweep node itself would add are
   not allowed; it either does the work or stops.
 
-### TODO gate — the user decides
+### TODO gate — the orchestrator decides
 
 After every sweep node is green, collect the `docs/dev/todo/` entries **still open that the streak
-added** (the same per-unit diffs as above, minus what the sweeps deleted). Present them, even when
-`/pr-wrap`'s consent in a pipeline took its own recommendation per row. This is the one place the
-streak's deferrals are shown whole:
+added** (the same per-unit diffs as above, minus what the sweeps deleted). Decide them, even when
+`/pr-wrap`'s consent in a pipeline took its own recommendation per row — no operator approval gate
+([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+This is the one place the streak's deferrals are shown whole, in the final report and in the top PR's
+`## Decisions`:
 
 ```
 ### TODOs this streak leaves open
@@ -700,13 +710,15 @@ streak's deferrals are shown whole:
 | 1 | docs/dev/todo/2026-…-….md | stack auth-store | … | … | continue the streak / defer |
 ```
 
-Use `AskUserQuestion`, per row or as a group, with two answers: **continue** (add a node for it — on
+Decide each row — per row or as a group — with one of two answers, preferring **continue** (the fastest
+safe path to master finishes work rather than deferring it): **continue** (add a node for it — on
 top of the stack whose surface it extends via `/add-to-pr-stack`, or as a new standalone PR off the
 trunk when it depends on nothing unmerged, placed by `/plan-streak`'s placement rules and planned as
 the kind it really is — and run it through the pipeline, then show the gate again for whatever
-remains) or **defer** (record the consent in the entry per `deferred-work`, and leave it). An empty
-table is stated in one line: *"This streak leaves no open TODOs."* Never defer on the user's behalf,
-and never end the command with the table unanswered.
+remains) or **defer** (only for work genuinely out of the streak's scope or blocked on a named
+external — record the decision in the entry per `deferred-work`, and leave it). An empty table is
+stated in one line: *"This streak leaves no open TODOs."* Never defer silently, and never end the
+command with a row undecided.
 
 ## Consent — what invoking `/yolo-streak` pre-approves
 
@@ -716,22 +728,25 @@ For every node's pipeline, on that node's branch only: commit and push the green
 remove a per-node or the fixer's worktree with `git worktree remove --force` once step 3's
 tracked-changes and unpushed checks pass; `rm -rf target` between nodes in the fixer's worktree;
 `git switch`, single-mode rebase onto the predecessor and push with an explicit lease inside it — the
-force is for the untracked build artifacts only. Everything `green-yolo.md` lists as **not
-pre-approvable** still stops that pipeline, and a stop never blocks pass 2 — only the nodes that need
+force is for the untracked build artifacts only. Every hard stop `green-yolo.md` § *Consent*
+still lists stops that pipeline, and a stop never blocks pass 2 — only the nodes that need
 the stopped one.
 
 Also pre-approved: registering each stack with `gh stack link` as `/plan-streak` Step 7 does, appending
 a sweep node per stack with `/add-to-pr-stack` and re-registering that stack, and running the sweep
-pipelines. Not pre-approved: deferring a TODO (only the user's answer at the TODO gate records one),
-adding a node for a TODO without that answer, reopening a `done` standalone node, and a 6h revision
-that joins two units or moves a node out of a registered stack.
+pipelines. The orchestrator's recorded decisions, never a stage agent's: deferring a TODO or adding a
+node for it (the TODO gate), reopening a `done` standalone node, and a 6h revision that joins two
+units. Never done: a 6h revision that moves a node out of a registered stack — it needs
+`gh stack unstack`, a hard safety rule; the orchestrator names it to the operator.
 
-Not pre-approved, so not done: `#automerge`, `#forcemerge`, `#forcebuild`, `gh stack unstack`,
+Never done by a stage agent: `#forcebuild` and dispatching workflows on a branch (the orchestrator's
+recorded decision). Never done at all: `#automerge` (a merge the user has not asked for), `#forcemerge`,
+`gh stack unstack`,
 `--force` on a push (an explicit `--force-with-lease` with the expected SHA is pre-approved), on
 `git worktree add` or on a rebase (the one exception is `git worktree remove --force` in step 3, which
 *is* pre-approved; `/pr-stack-rebase`'s own `--force-with-lease` is part of that command), a re-run of
-a flaky check, dispatching workflows on a branch to get a PR built, editing another node's branch, and
-the cascade over pinned branches.
+a flaky check (flaky is red — fix the race), editing another node's branch, and the cascade over
+pinned branches.
 
 ## Subagent report format
 
@@ -741,7 +756,8 @@ head: <sha> (pushed: yes/no)
 did: <≤5 bullets>
 verified: <the scoped commands run and their result>
 stopped because: <only when 🔴 — the exact command and its output, and which consent line ran out>
-files left for a human: <stack-shared files not split, TODOs left, backlog delta (top node), anything else>
+decisions: <every former approval gate this stage decided — also in the PR's ## Decisions>
+left over: <stack-shared files not split, TODOs left, backlog delta (top node), anything else>
 ```
 
 The orchestrator reads only this, so a stage that finishes with "it seems to work" has not finished.
@@ -769,13 +785,13 @@ standalone
 Then: every 🔴 with its stop reason, every **blocked** or **manual** node and what unblocks it, every
 link a pass-2 revision or a green moved, the stack-shared files `[W]` declined to split, and the
 cascade verdict per stack and per layer. Each **sweep node** has its own row, then the backlog it took
-(code issues closed, TODOs closed), and the TODO gate's table with the user's answer per row. A node
+(code issues closed, TODOs closed), and the TODO gate's table with the decision per row. A node
 that is not ✅ is stated plainly — no pipeline is "mostly done".
 
 ## Rules
 
-- **Run `/plan-streak` whole.** This command adds a mode; it removes nothing. 6e still gates every
-  node, 6h still revises the links, and a pipeline starts only after its node's contract commit is
+- **Run `/plan-streak` whole.** This command adds a mode; it removes nothing. 6e still self-reviews
+  every node, 6h still revises the links, and a pipeline starts only after its node's contract commit is
   pushed.
 - **One streak, several units.** Stacks and standalone PRs run through the same pipeline; only a
   stacked node has lineage to keep. Waves and readiness come from the dependency graph — the behaviour
@@ -805,7 +821,7 @@ that is not ✅ is stated plainly — no pipeline is "mostly done".
   the orchestrator confirms the head SHA is pushed before it starts the next stage.
 - **Scoped local gates in every stage.** No subagent runs a workspace build, a bare `./test` or a full
   Cypress run; whole-streak health is CI's.
-- **Lane caps `[G]` 1, serial `[F]` 1** by default, stated at the streak-map approval.
+- **Lane caps `[G]` 1, serial `[F]` 1** by default, stated in the streak map.
 - **A stop is local.** It halts that node and blocks only the nodes that need it — above it in its
   stack, or with a behaviour need on it. It keeps its worktree. Pass 2, other stacks, standalone nodes
   and every unrelated pipeline carry on.
@@ -819,8 +835,8 @@ that is not ✅ is stated plainly — no pipeline is "mostly done".
   in this command.
 - **Reserve a sweep node per stack, plan it after the pipelines drain.** No code issue the streak added
   or reopened exits it; each sweep node closes its stack's issues or stops 🔴, and a standalone node's
-  leftovers reopen that node. Open TODOs are shown to the user and each one is *continue* or *defer* —
-  never silently left, never deferred for them.
+  leftovers reopen that node. The orchestrator decides each open TODO *continue* or *defer*, recorded in
+  `## Decisions` and the final report — never silently left, never silently deferred.
 - Never use `--no-verify`. Never amend.
 
 ## Related
