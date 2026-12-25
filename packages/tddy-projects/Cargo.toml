@@ -21,6 +21,7 @@ serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
+tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
@@ -29,4 +30,3 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tempfile = "3"
-tddy-git-exec = { path = "../tddy-git-exec" }
