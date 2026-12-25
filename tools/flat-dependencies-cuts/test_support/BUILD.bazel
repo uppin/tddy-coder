@@ -1,0 +1,42 @@
+load("//bazel:python_test.bzl", "python_test")
+
+# On-Bazel crates checked by this split PR's pin test. Using their public main targets
+# in `scope` lets `genquery` read every rule (library, binary, unit test, integration test)
+# in each package without modifying any package's BUILD.bazel or root BUILD.bazel.
+_ON_BAZEL_TARGETS = [
+    "//packages/tddy-acp-stub:tddy-acp-stub",
+    "//packages/tddy-connectrpc:tddy-connectrpc",
+    "//packages/tddy-model-registry:tddy-model-registry",
+    "//packages/tddy-sandbox-darwin:tddy-sandbox-darwin",
+    "//packages/tddy-test-hosts:tddy-test-hosts",
+    "//packages/tddy-testing-commons:tddy-testing-commons",
+    "//packages/tddy-vm:tddy-vm",
+]
+
+genquery(
+    name = "test_support_rules",
+    expression = "kind(rule, %s)" % " + ".join(["siblings(%s)" % t for t in _ON_BAZEL_TARGETS]),
+    opts = [
+        "--output=streamed_jsonproto",
+        "--noimplicit_deps",
+        "--noproto:locations",
+        "--noproto:default_values",
+        "--proto:output_rule_attrs=testonly",
+    ],
+    scope = _ON_BAZEL_TARGETS,
+)
+
+python_test(
+    name = "test_support_cuts_test",
+    size = "small",
+    main = "test_support_cuts_test.py",
+    data = [
+        ":test_support_rules",
+        "//:Cargo.toml",
+        "//:workspace-cargo-files",
+    ],
+    env = {
+        "RULES": "$(rootpath :test_support_rules)",
+        "WORKSPACE_CARGO_TOML": "$(rootpath //:Cargo.toml)",
+    },
+)
