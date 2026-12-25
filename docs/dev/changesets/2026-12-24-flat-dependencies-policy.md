@@ -4,8 +4,8 @@
 **Branch:** `feature/bazel-rust-3/flat-dependencies-policy` (standalone off `master`)
 **PR:** [#1357](https://github.com/uppin/tddy-coder/pull/1357)
 **Snapshot mode:** full
-**Status:** ✅ Landed as specified below, except the 12-edge re-measure, which lands as a follow-up commit after #1358 merges (guard 42/43 until then, failing only on #1358's edges).
-**Complexity**: 4 — policy guide faithful to tinker-studio, 137-crate classification & shrink-only allowlist with its lock, `tddy_rust_api` / `tddy_rust_crate(has_api, testonly)` macro support, Python guard over a `genquery` + line counter, and real-crate proof (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts`)
+**Status:** ✅ Landed as specified below, including the 12-edge re-measure after #1358 merged (guard 43/43).
+**Complexity**: 4 — policy guide faithful to tinker-studio, 136-crate classification & shrink-only allowlist with its lock, `tddy_rust_api` / `tddy_rust_crate(has_api, testonly)` macro support, Python guard over a `genquery` + line counter, and real-crate proof (`tddy-credentials/api` → `tddy-credential-sync/api` → `tddy-accounts`)
 **Snapshot mode:** full
 **PR**: [#1357](https://github.com/uppin/tddy-coder/pull/1357) · **Branch**: `feature/bazel-rust-3/flat-dependencies-policy` · **Title**: `build(bazel): adopt flat-dependency policy, :api subpackage support, and guard`
 
@@ -22,7 +22,7 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **ℹ INFORMATIVE**: Lists the 18 remaining `_OFF_BAZEL` crates; their rows in `tools/flat-dependencies/allowlist.json` carry `waits_for` the PR of `#1340`–`#1348` that brings them onto Bazel, so those PRs never add a row.
 - [`2026-12-25-flat-dependencies-split-order.md`](../todo/2026-12-25-flat-dependencies-split-order.md) — **➕ RECORDED HERE**: the order of the splits of the 11 packages over 10,000 lines.
 - **Code issues:** `packages/tddy-credential-sync/docs/code-issues/`, `packages/tddy-accounts/docs/code-issues/`, and `packages/tddy-fs/docs/code-issues/` contain **0 claimed issues** blocking this change.
-- **Lesson numbering coordination:** Highest lesson on `origin/master` (`7fcde248d`) is **69** (`#1355`, merged). Open PR `#1362` holds **67–68**. This PR takes **Lesson 70** (verify against `origin/master` at `/green`).
+- **Lesson numbering coordination:** Highest lesson on `origin/master` (`e658249e5`) is **69** (`#1355`, merged). Open PR `#1362` holds **67–68**. This PR takes **Lesson 70** (verify against `origin/master` at `/green`).
 
 ## Flat-dependency classification & edges
 
@@ -72,14 +72,14 @@ Per the policy this PR introduces ([guide](../guides/flat-dependencies.md), plan
 
 ## Summary and background
 
-Adopt the flat-dependency policy of `tinker-studio` (`docs/architecture/flat-dependencies.md` and `tools/flat-dependencies/` there) across all 137 Rust workspace crates of `tddy-coder`, adapted to this repository: the `api/` of a package as a Cargo module and a Bazel target, Bazel on developer hosts only, no CI job. Add `:api` support to `bazel/rust.bzl`, prove it on a real crate pair, and ship the guard as a Bazel test over a `genquery`, so that every later PR — starting with `#1340`–`#1348` — cannot add an edge from a deep module to another's implementation or an allowlist row without a red test.
+Adopt the flat-dependency policy of `tinker-studio` (`docs/architecture/flat-dependencies.md` and `tools/flat-dependencies/` there) across all 136 Rust workspace crates of `tddy-coder`, adapted to this repository: the `api/` of a package as a Cargo module and a Bazel target, Bazel on developer hosts only, no CI job. Add `:api` support to `bazel/rust.bzl`, prove it on a real crate pair, and ship the guard as a Bazel test over a `genquery`, so that every later PR — starting with `#1340`–`#1348` — cannot add an edge from a deep module to another's implementation or an allowlist row without a red test.
 
 **2026-12-25 — re-made faithful to the source.** The first version was planned from a summary, without the source. § Gaps fixed against the source lists what changed.
 
 ## Responsibility
 
 - `docs/dev/guides/flat-dependencies.md`: the policy — the operator's two rules, the classes, the rule per target, interfaces, size (treatments, parts of a crate, `whole`, tests-only parts, packages over the limit), depth target, allowlist and its lock, edges no row may hold, classification with its judgement calls and corrections, metrics, planning rules 1–11, the guard
-- `tools/flat-dependencies/crates.json`: the class of every one of the 137 crates, by path; no per-target overrides
+- `tools/flat-dependencies/crates.json`: the class of every one of the 136 crates, by path; no per-target overrides
 - `tools/flat-dependencies/allowlist.json`: 597 `P` rows (110 waiting) and 70 `T` rows (25 waiting; split PR 2 deleted `T57`/`T65`/`T67`/`T68`) of deep → deep edges, numbered, with `waits_for` on the rows of crates still off Bazel (P1–P411 / T1–T55 original + P412–P580 / T56–T70 from the 9 stateful crates + P581–P597 / T71–T74 from `tddy-log`, `tddy-graph`, `tddy-usage`, `tddy-process-capture`; never renumbered)
 - `tools/flat-dependencies/guard_test.py`: `MAY_STAY`, the lock of the allowlist (row number + edge), the repository tests and the rule on small graphs
 - `tools/flat-dependencies/guard.py`: the guard (red stub in this commit)
@@ -144,9 +144,9 @@ The first push of this PR (Commit 2 — never this PR's deliverable):
 ## State B (target state when green)
 
 - `docs/dev/guides/flat-dependencies.md` published and linked from `AGENTS.md`.
-- `crates.json` classifies all 137 crates (98 deep, 7 library, 3 contract, 13 wiring, 9 library for tests, 7 wiring tests-only); `allowlist.json` holds **597 `P` and 70 `T` rows** (split PR 2 deleted the 4 `T` rows whose only edge was the tests' dev-dependency on `tddy-fs`), equal to `MAY_STAY`, none stale.
+- `crates.json` classifies all 136 crates (98 deep, 7 library, 3 contract, 13 wiring, 8 library for tests, 7 wiring tests-only); `allowlist.json` holds **597 `P` and 70 `T` rows** (split PR 2 deleted 4 stale `T` rows; split PR 1 deleted none), equal to `MAY_STAY`, none stale.
 - Every target of a library for tests or a wiring node (tests only) on Bazel is `testonly = True`.
-- All 15 edges no row may hold have landed via the two pre-landing split PRs off `master` (Split PR 1: tests & test kits; Split PR 2: libraries do no I/O) before this PR rebases and goes green (`#1359` merged; `#1358`'s 12 land before `#1357`).
+- All 15 edges no row may hold have landed via the two pre-landing split PRs off `master` (Split PR 1: tests & test kits, 12 edges; Split PR 2: libraries do no I/O, 3 edges).
 - `bazel/rust.bzl` provides `tddy_rust_api`, `tddy_rust_crate(has_api = True, testonly = True)`, `api-cargo-files` and `_drop_upgraded_apis`.
 - `packages/tddy-credentials/api/` and `packages/tddy-credential-sync/api/` prove `:api` end-to-end; `tddy-accounts` and its tests depend only on `//packages/tddy-credential-sync/api`; `//tools/flat-dependencies:api_diamond_wiring_test` proves type unification across the diamond.
 - `tddy_fs_testing::production_code_in` scans `api/` beside `src/` (pinned by `disk_io_in_the_interface_is_reported_too` in `tddy-fs-testing`).

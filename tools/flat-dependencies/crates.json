@@ -591,15 +591,10 @@
       "class": "deep_module",
       "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay \u2014 shared by tddy-daemon, tddy-coder, and tddy-tools"
     },
-    "tddy-test-hosts": {
-      "path": "packages/tddy-test-hosts",
-      "class": "library_for_tests",
-      "note": "Test fixtures for tool resolution (ToolHost)"
-    },
     "tddy-testing-commons": {
       "path": "packages/tddy-testing-commons",
       "class": "library_for_tests",
-      "note": "Shared test builders, fakes, and architecture guards. Depends on tddy-core, which a library for tests may not: an edge no row may hold, cut before the guard passes"
+      "note": "Shared test builders, fakes, and architecture guards (split PR 1 cut its edges to tddy-core, tddy-git-exec, tddy-task and tddy-sandbox)"
     },
     "tddy-tool-engine": {
       "path": "packages/tddy-tool-engine",

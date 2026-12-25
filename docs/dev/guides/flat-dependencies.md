@@ -215,23 +215,23 @@ once.
 
 ### Packages over the limit
 
-Production and test lines on 2026-12-25, counted by `lines.py` on this branch (master `23d90ad3d`). A split that lands
-updates its row; the order of the splits is not planned yet — see
-[`docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`](../todo/2026-12-25-flat-dependencies-split-order.md).
+Production and test lines after both split PRs, counted by `lines.py` (split PR 1 moved tests between packages;
+wave-3 updates the rows it touches — see
+[`docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`](../todo/2026-12-25-flat-dependencies-split-order.md)).
 
 | Package | Production | Tests |
 | --- | --- | --- |
-| `tddy-code-restructuring` | 39,687 | 42,293 |
-| `tddy-agent-launch` | 34,709 | 20,356 |
-| `tddy-daemon-rpc` | 24,803 | 48,408 |
-| `tddy-session-lifecycle` | 18,982 | 54,253 |
+| `tddy-code-restructuring` | 39,687 | 42,292 |
+| `tddy-agent-launch` | 34,711 | 20,399 |
+| `tddy-daemon-rpc` | 24,803 | 48,094 |
+| `tddy-session-lifecycle` | 18,986 | 54,291 |
 | `tddy-git-stub` | 15,894 | 1,546 |
-| `tddy-tool-engine` | 11,774 | 10,548 |
-| `tddy-session-activity` | 11,512 | 15,449 |
-| `tddy-host-service` | 11,503 | 8,274 |
-| `tddy-daemon` | 6,167 | 17,513 |
-| `tddy-integration-tests` | 0 | 13,397 |
-| `tddy-tools-cli` | 284 | 10,659 |
+| `tddy-tool-engine` | 11,774 | 10,547 |
+| `tddy-session-activity` | 11,512 | 15,448 |
+| `tddy-host-service` | 11,503 | 8,273 |
+| `tddy-daemon` | 6,170 | 17,516 |
+| `tddy-integration-tests` | 0 | 13,399 |
+| `tddy-tools-cli` | 284 | 10,658 |
 
 **The order**, when it is planned: production code first, then tests. Those of different packages may run side by side.
 
@@ -276,13 +276,14 @@ break the rule. **The list may only shrink. A new row is forbidden.**
 
 Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and **74 `T` rows** (25 waiting). Split PR 2
 deleted the 4 `T` rows whose only edge was the tests' dev-dependency on `tddy-fs` (`T57`/`T65`/`T67`/`T68`, numbers never
-reused), so the baseline stands at **597 `P` and 70 `T` rows**. The proof
+reused), so the baseline stands at **597 `P` and 70 `T` rows**. Split PR 1 deleted no rows: its 12 edges never had
+any. The proof
 split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row.
 
 ### Edges no row may hold
 
-Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, of which 12
-remain (`#1359` cut its 3 after `#1358` merged; `#1358`'s 12 land **before** `#1357`, then `#1357` → wave-3 rebase):
+Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
+before `#1357` (`#1359` cut its 3, `#1358` its 12; then `#1357` → wave-3 rebase). The table is the record:
 
 | Split PR | Edge | Kind | Why no row may hold it |
 | --- | --- | --- | --- |
@@ -304,8 +305,9 @@ remain (`#1359` cut its 3 after `#1358` merged; `#1358`'s 12 land **before** `#1
 
 ## Classification
 
-`crates.json` has a row for each of the 137 workspace crates (`tddy-fs-testing` joined as a library for tests in
-split PR 2): **98 deep modules, 7 libraries, 3 contracts, 13 wiring nodes, 9 libraries for tests and 7 wiring nodes
+`crates.json` has a row for each of the 136 workspace crates (`tddy-fs-testing` joined as a library for tests in
+split PR 2; split PR 1 deleted `tddy-test-hosts`, folding its fixtures into `tddy-actions`): **98 deep modules, 7
+libraries, 3 contracts, 13 wiring nodes, 8 libraries for tests and 7 wiring nodes
 (tests only)**. A change to any class needs the
 reason in its changeset and an entry under _Corrections_.
 
@@ -368,8 +370,8 @@ packages). **Record these numbers in the PR body of any PR that changes the grap
 | Metric | Baseline | Target |
 | --- | --- | --- |
 | Deep → deep production edges (`P` rows) | 597 (110 waiting for `#1340`–`#1348`) | 0 |
-| Deep → deep test-only edges (`T` rows) | 70 (25 waiting for `#1340`–`#1348`; 4 deleted by split PR 2) | 0 |
-| Edges no row may hold | 12 in `#1358` (lands before `#1357`; `#1359`'s 3 have landed) | 0 |
+| Deep → deep test-only edges (`T` rows) | 70 (25 waiting for `#1340`–`#1348`; 4 deleted by split PR 2; split PR 1 deleted none) | 0 |
+| Edges no row may hold | **0** (12 cut in `#1358`, 3 in `#1359`) | 0 |
 | Library, contract or interface → deep or wiring edges (production) | 2 (`tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`; cut in `#1359`) | 0 |
 | Deep module implementations on the longest chain | 28 | 1 |
 | Longest chain in in-repo hops (production) | 29 | 5 |
