@@ -199,6 +199,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-ios-emulator/whole",
     "tddy-rdp/whole",
     "tddy-screenshare/api",
+    "tddy-telegram-control/api",
+    "tddy-telegram/api",
     "tddy-vnc/whole",
 ]
 

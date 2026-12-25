@@ -106,13 +106,8 @@ fn make_executable(path: &Path) {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// The real `tddy-tools`, built beside this test binary (`./test` builds it first).
-fn tddy_tools_binary() -> PathBuf {
-    tddy_workspace_bins::workspace_bin("tddy-tools")
-}
-
-/// A directory of stub agents — with the real `tddy-tools` linked in, it is the fixture host's
-/// whole `PATH` — and the launches they record.
+/// A directory of stub agents — with a stub `tddy-tools` script beside them for PATH discovery,
+/// it is the fixture host's whole `PATH` — and the launches they record.
 struct AStubBin {
     dir: tempfile::TempDir,
 }
@@ -121,7 +116,9 @@ fn a_stub_bin() -> AStubBin {
     let stubs = AStubBin {
         dir: tempfile::tempdir().unwrap(),
     };
-    std::os::unix::fs::symlink(tddy_tools_binary(), stubs.binary("tddy-tools")).unwrap();
+    let tddy_tools_stub = stubs.binary("tddy-tools");
+    std::fs::write(&tddy_tools_stub, "#!/bin/sh\nexit 0\n").unwrap();
+    make_executable(&tddy_tools_stub);
     stubs
         .with_recording_agent("claude")
         .with_recording_agent("agent")

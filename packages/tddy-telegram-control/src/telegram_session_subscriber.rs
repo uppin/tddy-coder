@@ -32,15 +32,7 @@ use crate::question_alert::QuestionAlert;
 use crate::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 use tddy_session_lifecycle::config::DaemonConfig;
 
-/// How long a pending-question alert is held before it reaches a chat.
-///
-/// A harness reports a permission request before its own policy settles it: Muse's hooks
-/// are report-only, so an auto-review or allow-list decision seconds later never reaches the
-/// daemon as a decision — the only signal is the session moving on (its tool running, its turn
-/// ending). Holding the alert for this grace period lets that signal arrive first: a prompt
-/// settled inside it was never waiting on a person, and no chat is told about it. A prompt
-/// still pending when the period ends is sent exactly once, as it was before the hold.
-pub const PENDING_QUESTION_ALERT_GRACE_PERIOD: Duration = Duration::from_secs(15);
+pub use crate::api::PENDING_QUESTION_ALERT_GRACE_PERIOD;
 
 /// Shared handles for Telegram + watcher; installed as the daemon's operator channel, and used by
 /// the Telegram-started spawn path the same way.
