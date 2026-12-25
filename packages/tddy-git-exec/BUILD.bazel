@@ -2,6 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-git-exec",
+    deps = ["//packages/tddy-git-exec/contract:tddy-git-exec-contract"],
     # `tokio` is on in cargo's resolution of the workspace (tddy-session-sync, tddy-subagent-worktree and
     # tddy-tool-engine ask for it), and Bazel has one feature set per target.
     crate_features = [

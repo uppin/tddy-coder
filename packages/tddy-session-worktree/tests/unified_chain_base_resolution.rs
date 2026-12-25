@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{WorkItem, WorkQueue};
 use tddy_changeset::session_lifecycle::unified_session_dir_path;
@@ -144,6 +145,7 @@ fn resolve_chain_base_ref_returns_stack_node_base_for_pr_stack_orchestrator_pare
 
     // When
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some(orchestrator_id),
         &repo,
@@ -190,6 +192,7 @@ fn resolve_chain_base_ref_returns_none_for_branchless_pr_stack_orchestrator() {
 
     // When
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some("orchestrator-1"),
         &repo,
@@ -232,6 +235,7 @@ fn resolve_chain_base_ref_errors_for_branchless_code_session_parent() {
 
     // When
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some("code-session-1"),
         &repo,
@@ -264,6 +268,7 @@ fn spawn_returns_none_when_no_stack_parent_and_no_persisted_field() {
 
     // When
     let result = resolve_chain_base_for_session_spawn(
+        &git_program(),
         &base.join("sessions"),
         None,
         &repo,
@@ -295,6 +300,7 @@ fn spawn_returns_persisted_field_when_no_stack_parent() {
 
     // When
     let result = resolve_chain_base_for_session_spawn(
+        &git_program(),
         &base.join("sessions"),
         None,
         &repo,
@@ -349,6 +355,7 @@ fn spawn_work_queue_parent_takes_precedence_over_persisted_field() {
 
     // When — both work_queue_parent and a persisted field are supplied.
     let result = resolve_chain_base_for_session_spawn(
+        &git_program(),
         &sessions_base,
         Some(orchestrator_id),
         &repo,
@@ -405,6 +412,7 @@ fn bases_a_child_on_the_node_named_by_id_when_the_operator_renamed_its_branch() 
 
     // When
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some("orchestrator-1"),
         &repo,
@@ -456,6 +464,7 @@ fn bases_a_child_on_the_node_named_by_id_when_the_branch_still_matches_it() {
 
     // When
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some("orchestrator-1"),
         &repo,
@@ -508,6 +517,7 @@ fn resolves_no_base_for_a_node_id_the_plan_does_not_hold() {
 
     // When — the branch would match `child`, but the id names a node that is not in the plan
     let result = resolve_chain_base_ref(
+        &git_program(),
         &sessions_base,
         Some("orchestrator-1"),
         &repo,

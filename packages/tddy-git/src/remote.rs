@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::refs::{validate_chain_pr_integration_base_ref, validate_integration_base_ref};
 use crate::remote_process::run_bounded_remote_git;
@@ -90,10 +91,11 @@ impl GitRemoteSshEnv {
 /// own environment carries no agent — above all under a supervisor, which constructs it — so
 /// inheriting it would offer ssh only the encrypted key file it cannot unlock.
 pub(crate) fn git_remote_command(
+    git: &GitProgram,
     repo_root: &Path,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<Command, String> {
-    let mut cmd = tddy_git_exec::git_command().map_err(|e| e.to_string())?;
+    let mut cmd = git.command();
     cmd.current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null());
@@ -115,10 +117,12 @@ pub(crate) fn git_remote_command(
 
 /// Fetches a remote-tracking ref for chain PRs (multi-segment `<remote>/<path>` allowed).
 pub fn fetch_chain_pr_integration_base(
+    git: &GitProgram,
     repo_root: &Path,
     integration_base_ref: &str,
 ) -> Result<(), String> {
     fetch_chain_pr_integration_base_with_ssh_env(
+        git,
         repo_root,
         integration_base_ref,
         &GitRemoteSshEnv::ambient(),
@@ -127,6 +131,7 @@ pub fn fetch_chain_pr_integration_base(
 
 /// [`fetch_chain_pr_integration_base`] with a settled ssh environment.
 pub fn fetch_chain_pr_integration_base_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     integration_base_ref: &str,
     ssh_env: &GitRemoteSshEnv,
@@ -140,7 +145,7 @@ pub fn fetch_chain_pr_integration_base_with_ssh_env(
         repo_root.display(),
         integration_base_ref
     );
-    let mut fetch = git_remote_command(repo_root, ssh_env)?;
+    let mut fetch = git_remote_command(git, repo_root, ssh_env)?;
     fetch.args(["fetch", remote, branch_path]);
     let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch_path}"))?;
 
@@ -160,12 +165,17 @@ pub fn fetch_chain_pr_integration_base_with_ssh_env(
 }
 
 /// Fetches a remote ref whether it is a single-segment integration base or a multi-segment chain ref.
-pub fn fetch_ref_for_workflow(repo_root: &Path, start_ref: &str) -> Result<(), String> {
-    fetch_ref_for_workflow_with_ssh_env(repo_root, start_ref, &GitRemoteSshEnv::ambient())
+pub fn fetch_ref_for_workflow(
+    git: &GitProgram,
+    repo_root: &Path,
+    start_ref: &str,
+) -> Result<(), String> {
+    fetch_ref_for_workflow_with_ssh_env(git, repo_root, start_ref, &GitRemoteSshEnv::ambient())
 }
 
 /// [`fetch_ref_for_workflow`] with a settled ssh environment.
 pub fn fetch_ref_for_workflow_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     start_ref: &str,
     ssh_env: &GitRemoteSshEnv,
@@ -176,9 +186,9 @@ pub fn fetch_ref_for_workflow_with_ssh_env(
         start_ref
     );
     if validate_integration_base_ref(start_ref).is_ok() {
-        fetch_integration_base_with_ssh_env(repo_root, start_ref, ssh_env)
+        fetch_integration_base_with_ssh_env(git, repo_root, start_ref, ssh_env)
     } else if validate_chain_pr_integration_base_ref(start_ref).is_ok() {
-        fetch_chain_pr_integration_base_with_ssh_env(repo_root, start_ref, ssh_env)
+        fetch_chain_pr_integration_base_with_ssh_env(git, repo_root, start_ref, ssh_env)
     } else {
         Err(format!(
             "invalid workflow integration base ref for fetch: {}",
@@ -189,22 +199,33 @@ pub fn fetch_ref_for_workflow_with_ssh_env(
 
 /// Fetch the last-resort default integration base ([`FALLBACK_DEFAULT_INTEGRATION_BASE_REF`]).
 /// Must succeed before creating a worktree from that ref.
-pub fn fetch_origin_master(repo_root: &Path) -> Result<(), String> {
-    fetch_origin_master_with_ssh_env(repo_root, &GitRemoteSshEnv::ambient())
+pub fn fetch_origin_master(git: &GitProgram, repo_root: &Path) -> Result<(), String> {
+    fetch_origin_master_with_ssh_env(git, repo_root, &GitRemoteSshEnv::ambient())
 }
 
 /// [`fetch_origin_master`] with a settled ssh environment.
 pub fn fetch_origin_master_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<(), String> {
     log::debug!("fetch_origin_master: repo_root={}", repo_root.display());
-    fetch_integration_base_with_ssh_env(repo_root, FALLBACK_DEFAULT_INTEGRATION_BASE_REF, ssh_env)
+    fetch_integration_base_with_ssh_env(
+        git,
+        repo_root,
+        FALLBACK_DEFAULT_INTEGRATION_BASE_REF,
+        ssh_env,
+    )
 }
 
 /// Fetches the given remote-tracking integration base ref (e.g. `origin/main`, `upstream/main`).
-pub fn fetch_integration_base(repo_root: &Path, integration_base_ref: &str) -> Result<(), String> {
+pub fn fetch_integration_base(
+    git: &GitProgram,
+    repo_root: &Path,
+    integration_base_ref: &str,
+) -> Result<(), String> {
     fetch_integration_base_with_ssh_env(
+        git,
         repo_root,
         integration_base_ref,
         &GitRemoteSshEnv::ambient(),
@@ -213,6 +234,7 @@ pub fn fetch_integration_base(repo_root: &Path, integration_base_ref: &str) -> R
 
 /// [`fetch_integration_base`] with a settled ssh environment.
 pub fn fetch_integration_base_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     integration_base_ref: &str,
     ssh_env: &GitRemoteSshEnv,
@@ -226,7 +248,7 @@ pub fn fetch_integration_base_with_ssh_env(
         repo_root.display(),
         integration_base_ref
     );
-    let mut fetch = git_remote_command(repo_root, ssh_env)?;
+    let mut fetch = git_remote_command(git, repo_root, ssh_env)?;
     fetch.args(["fetch", remote, branch]);
     let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch}"))?;
 
@@ -257,11 +279,13 @@ pub fn fetch_integration_base_with_ssh_env(
 /// continue when the branch already resolves locally; it fails only when the branch cannot be
 /// resolved at all, and the error names the fetch failure.
 pub fn fetch_selected_branch_before_checkout(
+    git: &GitProgram,
     repo_root: &Path,
     integration_base_ref: &str,
     branch: &str,
 ) -> Result<(), String> {
     fetch_selected_branch_before_checkout_with_ssh_env(
+        git,
         repo_root,
         integration_base_ref,
         branch,
@@ -271,6 +295,7 @@ pub fn fetch_selected_branch_before_checkout(
 
 /// [`fetch_selected_branch_before_checkout`] with a settled ssh environment.
 pub fn fetch_selected_branch_before_checkout_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     integration_base_ref: &str,
     branch: &str,
@@ -285,7 +310,7 @@ pub fn fetch_selected_branch_before_checkout_with_ssh_env(
         remote,
         branch
     );
-    let mut fetch = git_remote_command(repo_root, ssh_env)?;
+    let mut fetch = git_remote_command(git, repo_root, ssh_env)?;
     fetch.args(["fetch", remote, branch]);
     let output = run_bounded_remote_git(fetch, &format!("git fetch {remote} {branch}"))?;
     if output.status.success() {
@@ -297,7 +322,7 @@ pub fn fetch_selected_branch_before_checkout_with_ssh_env(
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     let fetch_failure = format!("git fetch {remote} {branch} failed: {stderr}");
     log::debug!("fetch_selected_branch_before_checkout: {fetch_failure}");
-    if branch_resolves_locally(repo_root, remote, branch) {
+    if branch_resolves_locally(git, repo_root, remote, branch) {
         log::info!(
             "fetch_selected_branch_before_checkout: fetch failed but {branch} resolves locally; continuing"
         );
@@ -310,18 +335,16 @@ pub fn fetch_selected_branch_before_checkout_with_ssh_env(
 
 /// Whether `branch` resolves in `repo_root` as a local branch or a `<remote>` tracking ref — the
 /// condition under which a failed fetch may still let a work-on-selected-branch start continue.
-fn branch_resolves_locally(repo_root: &Path, remote: &str, branch: &str) -> bool {
+fn branch_resolves_locally(git: &GitProgram, repo_root: &Path, remote: &str, branch: &str) -> bool {
     for rev in [
         format!("refs/heads/{branch}"),
         format!("refs/remotes/{remote}/{branch}"),
     ] {
-        let probed = tddy_git_exec::git_command()
-            .map_err(std::io::Error::from)
-            .and_then(|mut git| {
-                git.args(["rev-parse", "--verify", "--quiet", &rev])
-                    .current_dir(repo_root)
-                    .output()
-            });
+        let probed = git
+            .command()
+            .args(["rev-parse", "--verify", "--quiet", &rev])
+            .current_dir(repo_root)
+            .output();
         if matches!(probed, Ok(out) if out.status.success()) {
             return true;
         }
@@ -334,11 +357,13 @@ fn branch_resolves_locally(repo_root: &Path, remote: &str, branch: &str) -> bool
 /// applies and interactive prompts fail fast. Returns a descriptive `Err` on a non-zero exit — no
 /// silent success, no fallback.
 pub fn push_new_branch_to_remote(
+    git: &GitProgram,
     worktree_dir: &Path,
     branch: &str,
     remote: &str,
 ) -> Result<(), String> {
     push_new_branch_to_remote_with_ssh_env(
+        git,
         worktree_dir,
         branch,
         remote,
@@ -348,6 +373,7 @@ pub fn push_new_branch_to_remote(
 
 /// [`push_new_branch_to_remote`] with a settled ssh environment.
 pub fn push_new_branch_to_remote_with_ssh_env(
+    git: &GitProgram,
     worktree_dir: &Path,
     branch: &str,
     remote: &str,
@@ -359,7 +385,7 @@ pub fn push_new_branch_to_remote_with_ssh_env(
         branch,
         remote
     );
-    let mut push = git_remote_command(worktree_dir, ssh_env)?;
+    let mut push = git_remote_command(git, worktree_dir, ssh_env)?;
     push.args(["push", "-u", remote, branch]);
     let output = run_bounded_remote_git(push, &format!("git push -u {remote} {branch}"))?;
 
@@ -376,17 +402,22 @@ pub fn push_new_branch_to_remote_with_ssh_env(
 /// Legacy push helper: pushes to `origin` specifically. Retained for callers that have not yet
 /// threaded the resolved default remote; new callers should use [`push_new_branch_to_remote`] with
 /// the remote resolved via [`detect_default_remote_name`] or the project registry.
-pub fn push_new_branch_to_origin(worktree_dir: &Path, branch: &str) -> Result<(), String> {
-    push_new_branch_to_remote(worktree_dir, branch, "origin")
+pub fn push_new_branch_to_origin(
+    git: &GitProgram,
+    worktree_dir: &Path,
+    branch: &str,
+) -> Result<(), String> {
+    push_new_branch_to_remote(git, worktree_dir, branch, "origin")
 }
 
 /// [`push_new_branch_to_origin`] with a settled ssh environment.
 pub fn push_new_branch_to_origin_with_ssh_env(
+    git: &GitProgram,
     worktree_dir: &Path,
     branch: &str,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<(), String> {
-    push_new_branch_to_remote_with_ssh_env(worktree_dir, branch, "origin", ssh_env)
+    push_new_branch_to_remote_with_ssh_env(git, worktree_dir, branch, "origin", ssh_env)
 }
 
 /// Detects the default remote name from the main worktree's upstream tracking branch.
@@ -397,14 +428,12 @@ pub fn push_new_branch_to_origin_with_ssh_env(
 /// exit — this probe never errors the caller. `origin` is **not** assumed here; callers add it as the
 /// last-resort fallback via [`resolve_default_integration_base_ref_with_remote`].
 #[must_use]
-pub fn detect_default_remote_name(repo_root: &Path) -> Option<String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.args(["rev-parse", "--abbrev-ref", "@{upstream}"])
-                .current_dir(repo_root)
-                .output()
-        })
+pub fn detect_default_remote_name(git: &GitProgram, repo_root: &Path) -> Option<String> {
+    let out = git
+        .command()
+        .args(["rev-parse", "--abbrev-ref", "@{upstream}"])
+        .current_dir(repo_root)
+        .output()
         .ok()?;
     if !out.status.success() {
         return None;
@@ -431,10 +460,12 @@ pub fn detect_default_remote_name(repo_root: &Path) -> Option<String> {
 /// Then `git fetch <remote>` and probe `<remote>/master` → `<remote>/main` →
 /// `refs/remotes/<remote>/HEAD`.
 pub fn resolve_default_integration_base_ref_with_remote(
+    git: &GitProgram,
     repo_root: &Path,
     preferred_remote: Option<&str>,
 ) -> Result<String, String> {
     resolve_default_integration_base_ref_with_remote_and_ssh_env(
+        git,
         repo_root,
         preferred_remote,
         &GitRemoteSshEnv::ambient(),
@@ -443,20 +474,21 @@ pub fn resolve_default_integration_base_ref_with_remote(
 
 /// [`resolve_default_integration_base_ref_with_remote`] with a settled ssh environment.
 pub fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     preferred_remote: Option<&str>,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<String, String> {
     let remote = preferred_remote
         .map(str::to_string)
-        .or_else(|| detect_default_remote_name(repo_root))
+        .or_else(|| detect_default_remote_name(git, repo_root))
         .unwrap_or_else(|| "origin".to_string());
     log::info!(
         "resolve_default_integration_base_ref_with_remote: fetching {} repo={}",
         remote,
         repo_root.display()
     );
-    let mut fetch = git_remote_command(repo_root, ssh_env)?;
+    let mut fetch = git_remote_command(git, repo_root, ssh_env)?;
     fetch.args(["fetch", remote.as_str()]);
     let fetch_out = run_bounded_remote_git(fetch, &format!("git fetch {remote}"))?;
     if !fetch_out.status.success() {
@@ -465,19 +497,19 @@ pub fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
     }
 
     let master_ref = format!("{remote}/master");
-    if remote_ref_exists(repo_root, &master_ref)? {
+    if remote_ref_exists(git, repo_root, &master_ref)? {
         log::debug!("resolve_default_integration_base_ref_with_remote: chose {master_ref}");
         return Ok(master_ref);
     }
     let main_ref = format!("{remote}/main");
-    if remote_ref_exists(repo_root, &main_ref)? {
+    if remote_ref_exists(git, repo_root, &main_ref)? {
         log::debug!("resolve_default_integration_base_ref_with_remote: chose {main_ref}");
         return Ok(main_ref);
     }
 
     let head_symref = format!("refs/remotes/{remote}/HEAD");
-    let sym = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let sym = git
+        .command()
         .args(["symbolic-ref", "-q", &head_symref])
         .current_dir(repo_root)
         .output()
@@ -504,21 +536,25 @@ pub fn resolve_default_integration_base_ref_with_remote_and_ssh_env(
 /// Delegates to [`resolve_default_integration_base_ref_with_remote`] with no preferred remote, so
 /// the remote is detected from the main worktree's upstream and falls back to `origin` only when
 /// detection fails.
-pub fn resolve_default_integration_base_ref(repo_root: &Path) -> Result<String, String> {
-    resolve_default_integration_base_ref_with_remote(repo_root, None)
+pub fn resolve_default_integration_base_ref(
+    git: &GitProgram,
+    repo_root: &Path,
+) -> Result<String, String> {
+    resolve_default_integration_base_ref_with_remote(git, repo_root, None)
 }
 
 /// [`resolve_default_integration_base_ref`] with a settled ssh environment.
 pub fn resolve_default_integration_base_ref_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<String, String> {
-    resolve_default_integration_base_ref_with_remote_and_ssh_env(repo_root, None, ssh_env)
+    resolve_default_integration_base_ref_with_remote_and_ssh_env(git, repo_root, None, ssh_env)
 }
 
-fn remote_ref_exists(repo_root: &Path, rev: &str) -> Result<bool, String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+fn remote_ref_exists(git: &GitProgram, repo_root: &Path, rev: &str) -> Result<bool, String> {
+    let out = git
+        .command()
         .args(["rev-parse", "--verify", rev])
         .current_dir(repo_root)
         .output()
@@ -538,24 +574,22 @@ fn remote_ref_exists(repo_root: &Path, rev: &str) -> Result<bool, String> {
 /// Runs on a polled display path (`QueryBranch`), so every failure — a bad path, a missing git, a
 /// non-repository — degrades to `None` rather than failing the enclosing call.
 #[must_use]
-pub fn remote_branch_ref_sha(repo_root: &Path, branch: &str) -> Option<String> {
+pub fn remote_branch_ref_sha(git: &GitProgram, repo_root: &Path, branch: &str) -> Option<String> {
     let branch = branch.trim();
     if branch.is_empty() {
         return None;
     }
-    let remote = detect_default_remote_name(repo_root).unwrap_or_else(|| "origin".to_string());
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.args([
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                &format!("refs/remotes/{remote}/{branch}"),
-            ])
-            .current_dir(repo_root)
-            .output()
-        })
+    let remote = detect_default_remote_name(git, repo_root).unwrap_or_else(|| "origin".to_string());
+    let out = git
+        .command()
+        .args([
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/remotes/{remote}/{branch}"),
+        ])
+        .current_dir(repo_root)
+        .output()
         .ok()?;
     if !out.status.success() {
         return None;
@@ -571,16 +605,18 @@ pub fn remote_branch_ref_sha(repo_root: &Path, branch: &str) -> Option<String> {
 /// entries. Uses `git branch -r --sort=-committerdate`. Excludes `<remote>/HEAD` and any ref that is
 /// not under `<remote>/`. Entries that fail [`validate_chain_pr_integration_base_ref`] are skipped.
 pub fn list_recent_remote_branches(
+    git: &GitProgram,
     repo_root: &Path,
     remote: &str,
     limit: usize,
 ) -> Result<Vec<String>, String> {
-    list_recent_remote_branches_skip(repo_root, remote, 0, limit)
+    list_recent_remote_branches_skip(git, repo_root, remote, 0, limit)
 }
 
 /// Like [`list_recent_remote_branches`], but skips the first `skip` qualifying remote branches
 /// (same ordering and filtering), then returns up to `limit` entries.
 pub fn list_recent_remote_branches_skip(
+    git: &GitProgram,
     repo_root: &Path,
     remote: &str,
     skip: usize,
@@ -589,8 +625,8 @@ pub fn list_recent_remote_branches_skip(
     if limit == 0 {
         return Ok(Vec::new());
     }
-    let output = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let output = git
+        .command()
         .args([
             "branch",
             "-r",
@@ -616,6 +652,7 @@ pub fn list_recent_remote_branches_skip(
 mod list_recent_remote_branches_tests {
     use super::*;
     use std::fs;
+    use tddy_workspace_bins::git_stub::git_program;
 
     #[test]
     fn list_recent_remote_branches_lists_origin_refs() {
@@ -624,82 +661,70 @@ mod list_recent_remote_branches_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["checkout", "-b", "feature/a"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("g"), "y").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "g"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c2"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "feature/a"])
             .current_dir(&repo)
             .output()
             .unwrap();
 
-        let list = list_recent_remote_branches(&repo, "origin", 10).unwrap();
+        let list = list_recent_remote_branches(&git_program(), &repo, "origin", 10).unwrap();
         assert!(
             list.iter()
                 .any(|r| r == "origin/main" || r == "origin/feature/a"),
@@ -718,86 +743,76 @@ mod list_recent_remote_branches_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo-skip");
         fs::create_dir_all(&repo).unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
 
         for name in ["feature/a", "feature/b"] {
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(["checkout", "-b", name])
                 .current_dir(&repo)
                 .output()
                 .unwrap();
             fs::write(repo.join("g"), name).unwrap();
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(["add", "g"])
                 .current_dir(&repo)
                 .output()
                 .unwrap();
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(["commit", "-m", "c2"])
                 .current_dir(&repo)
                 .output()
                 .unwrap();
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(["push", "-u", "origin", name])
                 .current_dir(&repo)
                 .output()
                 .unwrap();
         }
 
-        let first = list_recent_remote_branches_skip(&repo, "origin", 0, 1).unwrap();
-        let second = list_recent_remote_branches_skip(&repo, "origin", 1, 1).unwrap();
+        let first =
+            list_recent_remote_branches_skip(&git_program(), &repo, "origin", 0, 1).unwrap();
+        let second =
+            list_recent_remote_branches_skip(&git_program(), &repo, "origin", 1, 1).unwrap();
         assert_eq!(first.len(), 1);
         assert_eq!(second.len(), 1);
         assert_ne!(
@@ -817,8 +832,7 @@ mod list_recent_remote_branches_tests {
         fs::create_dir_all(&base).unwrap();
 
         let origin = base.join("origin.git");
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init", "--bare"])
             .arg(&origin)
             .output()
@@ -831,71 +845,61 @@ mod list_recent_remote_branches_tests {
             vec!["config", "user.email", "t@t.com"],
             vec!["config", "user.name", "T"],
         ] {
-            tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            tddy_workspace_bins::git_stub::command()
                 .args(&args)
                 .current_dir(&repo)
                 .output()
                 .unwrap();
         }
         fs::write(repo.join("f"), "x").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["remote", "add", "origin", origin.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
 
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["checkout", "-b", "feature/x"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("g"), "y").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "g"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c2"])
             .current_dir(&repo)
             .output()
             .unwrap();
 
         // When
-        push_new_branch_to_origin(&repo, "feature/x").expect("push should succeed");
+        push_new_branch_to_origin(&git_program(), &repo, "feature/x").expect("push should succeed");
 
         // Then — the branch now exists on the remote, and the local branch tracks origin/feature/x.
-        let ls = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let ls = tddy_workspace_bins::git_stub::command()
             .args(["ls-remote", "origin", "refs/heads/feature/x"])
             .current_dir(&repo)
             .output()
@@ -906,8 +910,7 @@ mod list_recent_remote_branches_tests {
             "expected feature/x on the remote, ls-remote was: {ls_out:?}"
         );
 
-        let upstream = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let upstream = tddy_workspace_bins::git_stub::command()
             .args(["rev-parse", "--abbrev-ref", "feature/x@{upstream}"])
             .current_dir(&repo)
             .output()
@@ -926,6 +929,7 @@ mod list_recent_remote_branches_tests {
 mod git_remote_ssh_env_tests {
     use super::*;
     use std::ffi::OsString;
+    use tddy_workspace_bins::git_stub::git_program;
 
     fn env_of(cmd: &Command, name: &str) -> Option<OsString> {
         cmd.get_envs()
@@ -938,7 +942,7 @@ mod git_remote_ssh_env_tests {
         let repo = Path::new("/tmp/repo");
         let env = GitRemoteSshEnv::with_agent_socket("/run/user/1000/openssh_agent");
 
-        let cmd = git_remote_command(repo, &env).unwrap();
+        let cmd = git_remote_command(&git_program(), repo, &env).unwrap();
 
         assert_eq!(
             env_of(&cmd, "SSH_AUTH_SOCK").as_deref(),
@@ -956,7 +960,7 @@ mod git_remote_ssh_env_tests {
     fn the_ambient_remote_command_sets_no_agent_socket() {
         let repo = Path::new("/tmp/repo");
 
-        let cmd = git_remote_command(repo, &GitRemoteSshEnv::ambient()).unwrap();
+        let cmd = git_remote_command(&git_program(), repo, &GitRemoteSshEnv::ambient()).unwrap();
 
         assert_eq!(
             env_of(&cmd, "SSH_AUTH_SOCK"),

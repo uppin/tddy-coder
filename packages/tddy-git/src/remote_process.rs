@@ -22,6 +22,7 @@ use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
@@ -54,8 +55,12 @@ pub fn git_network_timeout() -> Duration {
 /// `GIT_TERMINAL_PROMPT=0`, and a batch-mode `GIT_SSH_COMMAND` — built from `daemon.yaml`'s
 /// `git.ssh_command` when one is configured — whether or not `ssh_env` names a settled agent.
 /// An error names `TDDY_GIT_BIN` when it points at no usable git.
-pub fn remote_git_command(repo_root: &Path, ssh_env: &GitRemoteSshEnv) -> Result<Command, String> {
-    crate::remote::git_remote_command(repo_root, ssh_env)
+pub fn remote_git_command(
+    git: &GitProgram,
+    repo_root: &Path,
+    ssh_env: &GitRemoteSshEnv,
+) -> Result<Command, String> {
+    crate::remote::git_remote_command(git, repo_root, ssh_env)
 }
 
 /// Run `command` — built by [`remote_git_command`] — under [`git_network_timeout`]. `what` names

@@ -16,6 +16,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
@@ -122,9 +123,13 @@ fn resuming_a_remote_tracking_branch_checks_out_its_local_branch_rather_than_det
     let session_dir = a_session_resuming(&base, &format!("origin/{OWNED_BRANCH}"));
 
     // When
-    let worktree =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-            .expect("resuming a pushed branch must create a worktree");
+    let worktree = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("resuming a pushed branch must create a worktree");
 
     // Then — a detached HEAD would make every commit the session produces unreachable
     let branch = checked_out_branch(&worktree);
@@ -141,8 +146,13 @@ fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset()
     let session_dir = a_session_resuming(&base, &format!("origin/{OWNED_BRANCH}"));
 
     // When
-    setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-        .expect("resuming a pushed branch must create a worktree");
+    setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("resuming a pushed branch must create a worktree");
 
     // Then — the branch the node owns, so the resumed session resolves back to that node
     let recorded = read_changeset(&session_dir).expect("changeset").branch;
@@ -158,8 +168,13 @@ fn resuming_an_unprefixed_branch_name_records_that_same_branch() {
     let session_dir = a_session_resuming(&base, OWNED_BRANCH);
 
     // When
-    setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-        .expect("resuming a pushed branch must create a worktree");
+    setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("resuming a pushed branch must create a worktree");
 
     // Then — normalizing the remote-tracking form must not disturb the already-local form
     let recorded = read_changeset(&session_dir).expect("changeset").branch;

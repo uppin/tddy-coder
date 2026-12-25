@@ -13651,7 +13651,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-workspace-bins",
  "tokio",
@@ -13671,8 +13671,16 @@ dependencies = [
 name = "tddy-git-exec"
 version = "0.1.0"
 dependencies = [
+ "tddy-git-exec-contract",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-git-exec-contract"
+version = "0.1.0"
+dependencies = [
  "tokio",
 ]
 
@@ -15112,7 +15120,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-git",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-session-store",
  "tddy-workflow",
@@ -15783,6 +15791,9 @@ dependencies = [
 [[package]]
 name = "tddy-workspace-bins"
 version = "0.1.0"
+dependencies = [
+ "tddy-git-exec-contract",
+]
 
 [[package]]
 name = "tddy-worktree-service"

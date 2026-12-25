@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
@@ -86,11 +87,24 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     init_repo_with_main(&repo);
-    let _first =
-        create_worktree(&repo, "dup", "feature/dup", Some("origin/main")).expect("first add");
+    let _first = create_worktree(
+        &git_program(),
+        &repo,
+        "dup",
+        "feature/dup",
+        Some("origin/main"),
+    )
+    .expect("first add");
 
     // When
-    let err = create_worktree(&repo, "dup", "feature/other", Some("origin/main")).unwrap_err();
+    let err = create_worktree(
+        &git_program(),
+        &repo,
+        "dup",
+        "feature/other",
+        Some("origin/main"),
+    )
+    .unwrap_err();
     let _ = fs::remove_dir_all(&base);
 
     // Then
@@ -137,8 +151,13 @@ new_branch_name: feature/custom-from-intent
     fs::write(&path, raw).unwrap();
 
     // When
-    let wt = setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-        .expect("setup must succeed once intent-aware worktree creation exists");
+    let wt = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("setup must succeed once intent-aware worktree creation exists");
 
     // Then
     let branch = git(&wt, &["branch", "--show-current"]);
@@ -191,8 +210,13 @@ selected_branch_to_work_on: main
     fs::write(&path, raw).unwrap();
 
     // When
-    let wt = setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-        .expect("setup must attach worktree to existing branch per PRD");
+    let wt = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("setup must attach worktree to existing branch per PRD");
 
     // Then
     assert_eq!(git(&wt, &["branch", "--show-current"]), "main");

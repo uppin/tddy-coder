@@ -34,10 +34,10 @@ use std::path::Path;
 mod remote_agnostic_tests {
     use super::*;
     use std::fs;
+    use tddy_workspace_bins::git_stub::git_program;
 
     fn git(cwd: &Path, args: &[&str]) {
-        let out = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let out = tddy_workspace_bins::git_stub::command()
             .current_dir(cwd)
             .args(args)
             .output()
@@ -137,7 +137,7 @@ mod remote_agnostic_tests {
         repo_with_remote_master(&repo, "upstream");
 
         // When
-        let remote = detect_default_remote_name(&repo);
+        let remote = detect_default_remote_name(&git_program(), &repo);
 
         // Then
         assert_eq!(
@@ -163,7 +163,7 @@ mod remote_agnostic_tests {
         git(&repo, &["checkout", "--detach", "master"]);
 
         // When
-        let remote = detect_default_remote_name(&repo);
+        let remote = detect_default_remote_name(&git_program(), &repo);
 
         // Then
         assert!(
@@ -188,7 +188,11 @@ mod remote_agnostic_tests {
         repo_with_remote_master(&repo, "upstream");
 
         // When
-        let resolved = resolve_default_integration_base_ref_with_remote(&repo, Some("upstream"));
+        let resolved = resolve_default_integration_base_ref_with_remote(
+            &git_program(),
+            &repo,
+            Some("upstream"),
+        );
 
         // Then
         assert_eq!(
@@ -225,7 +229,11 @@ mod remote_agnostic_tests {
         git(&repo, &["push", "-u", "upstream", "main"]);
 
         // When
-        let resolved = resolve_default_integration_base_ref_with_remote(&repo, Some("upstream"));
+        let resolved = resolve_default_integration_base_ref_with_remote(
+            &git_program(),
+            &repo,
+            Some("upstream"),
+        );
 
         // Then
         assert_eq!(
@@ -268,7 +276,7 @@ mod remote_agnostic_tests {
         git(&repo, &["checkout", "master"]);
 
         // When
-        let list = list_recent_remote_branches(&repo, "upstream", 10).unwrap();
+        let list = list_recent_remote_branches(&git_program(), &repo, "upstream", 10).unwrap();
 
         // Then
         assert!(

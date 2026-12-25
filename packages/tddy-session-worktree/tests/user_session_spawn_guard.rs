@@ -1,5 +1,5 @@
 //! Spawn guard over `tddy-session-worktree` production code: every in-process `Command::new` /
-//! `CommandBuilder::new` / `.spawn_command` / `git_command` site must be explicitly accounted for
+//! `CommandBuilder::new` / `.spawn_command` / `git_command` / `git.command()` (the caller's `GitProgram`) site must be explicitly accounted for
 //! here so no new daemon-side spawn against a user's repository slips in unnoticed on supervised
 //! hosts.
 
@@ -7,11 +7,12 @@ use std::path::Path;
 
 use tddy_fs_testing::{production_code_in, ProductionLine};
 
-const LOCAL_PROCESS: [&str; 4] = [
+const LOCAL_PROCESS: [&str; 5] = [
     "Command::new(",
     "CommandBuilder::new(",
     ".spawn_command(",
     "git_command(",
+    "git.command()",
 ];
 
 struct Allowed {
@@ -22,7 +23,7 @@ struct Allowed {
 
 const ALLOWED: &[Allowed] = &[Allowed {
     file: "src/base_sync.rs",
-    code: "tddy_git_exec::git_command()",
+    code: "git.command()",
     reason: "known debt (tddy-userd): in-process base-sync git helper; supervised session starts \
              route worktree creation through `tddy-git::as_user_worktree` (`OsUserShell`)",
 }];

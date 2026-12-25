@@ -19,6 +19,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, MutexGuard};
 
+use tddy_git_exec_contract::GitProgram;
+
 use crate::{absolute_program, workspace_bin};
 
 /// The variable that names the git executable (`tddy_git_exec::GIT_BIN_ENV`, which has a test pinning
@@ -47,6 +49,11 @@ fn the_built_stub() -> PathBuf {
          (`./test` builds it and exports {GIT_BIN_ENV}); `git` on PATH is never used",
         stub.display()
     );
+}
+
+/// [`program`] as the value a crate that spawns git takes from its caller.
+pub fn git_program() -> GitProgram {
+    GitProgram::new(program())
 }
 
 /// A `std::process::Command` on [`program`].

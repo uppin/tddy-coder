@@ -16,6 +16,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use tddy_workspace_bins::git_stub::git_program;
 
 /// The bound every test in this binary runs remote git under. Set once: the bound is process-wide.
 const THE_BOUND: Duration = Duration::from_secs(2);
@@ -175,7 +176,8 @@ fn a_fetch_from_a_remote_that_never_answers_is_killed_at_the_bound_and_says_so()
     let checkout = repo.checkout.clone();
 
     // When it fetches its integration base
-    let (fetched, took) = a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&checkout));
+    let (fetched, took) =
+        a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&git_program(), &checkout));
 
     // Then the fetch fails at the bound, saying it was killed for not answering
     let refusal = fetched.expect_err("a fetch nobody answers must fail");
@@ -197,7 +199,7 @@ fn a_remote_git_child_runs_in_a_session_of_its_own() {
     let checkout = repo.checkout.clone();
 
     // When it fetches
-    let _ = a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&checkout));
+    let _ = a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&git_program(), &checkout));
 
     // Then git and what it starts are detached from this process's session and terminal
     let callers_group = unsafe { libc::getpgrp() }.to_string();
@@ -220,7 +222,7 @@ fn an_unsettled_remote_git_runs_ssh_in_batch_mode() {
     let checkout = repo.checkout.clone();
 
     // When it fetches through the ambient environment
-    let _ = a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&checkout));
+    let _ = a_fetch_that_must_end(move || tddy_git::fetch_origin_master(&git_program(), &checkout));
 
     // Then ssh would have run in batch mode, unable to prompt
     let ssh = reported(&report, "ssh");

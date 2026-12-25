@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_git::try_find_existing_worktree_for_branch_ref;
 
@@ -78,8 +79,9 @@ fn a_session_home_at_the_branch_tip_is_never_returned_for_the_branch() {
     a_detached_home_checkout(&repo, &home);
 
     // When the branch a start asked to work on is resolved
-    let resolved = try_find_existing_worktree_for_branch_ref(&repo, "feature/oauth")
-        .expect("resolution reads the worktree list");
+    let resolved =
+        try_find_existing_worktree_for_branch_ref(&git_program(), &repo, "feature/oauth")
+            .expect("resolution reads the worktree list");
 
     // Then no checkout is returned: the home belongs to another session
     assert_eq!(
@@ -103,8 +105,9 @@ fn the_legacy_shared_home_is_never_returned_for_the_branch() {
     a_detached_home_checkout(&repo, &home);
 
     // When the branch a start asked to work on is resolved
-    let resolved = try_find_existing_worktree_for_branch_ref(&repo, "feature/oauth")
-        .expect("resolution reads the worktree list");
+    let resolved =
+        try_find_existing_worktree_for_branch_ref(&git_program(), &repo, "feature/oauth")
+            .expect("resolution reads the worktree list");
 
     // Then the shared home is not it
     assert_eq!(
@@ -146,9 +149,10 @@ fn the_branchs_own_worktree_is_returned_when_a_home_shares_its_tip() {
     );
 
     // When the branch a start asked to work on is resolved
-    let resolved = try_find_existing_worktree_for_branch_ref(&repo, "feature/oauth")
-        .expect("resolution reads the worktree list")
-        .expect("the branch has a worktree of its own");
+    let resolved =
+        try_find_existing_worktree_for_branch_ref(&git_program(), &repo, "feature/oauth")
+            .expect("resolution reads the worktree list")
+            .expect("the branch has a worktree of its own");
 
     // Then it is the branch's worktree, never the home
     assert_eq!(

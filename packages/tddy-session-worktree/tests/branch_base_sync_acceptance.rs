@@ -8,6 +8,7 @@
 //! is an error rather than a zeroed success that would render as "clean".
 
 use std::path::Path;
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_session_worktree::base_sync::{branch_base_sync, BranchBaseSync};
 
@@ -174,7 +175,7 @@ fn a_branch_that_forked_from_an_unchanged_base_is_ahead_and_not_behind() {
         .with_commit_on("feature/x", "c.txt", "three");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a branch against its unchanged base must succeed");
 
     // Then
@@ -207,7 +208,7 @@ fn a_branch_whose_base_moved_on_is_behind_by_the_commits_it_lacks() {
         .with_commit_on("master", "d.txt", "four");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a branch against a base that moved on must succeed");
 
     // Then
@@ -235,7 +236,7 @@ fn a_branch_that_touched_the_same_lines_as_its_base_reports_the_conflicting_path
         .with_commit_on("master", "shared.txt", "base rewrote this line");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a branch that conflicts with its base must succeed");
 
     // Then
@@ -260,7 +261,7 @@ fn a_branch_that_touched_different_files_from_its_base_is_clean_though_behind() 
         .with_commit_on("master", "base-only.txt", "base work");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a branch that diverged cleanly must succeed");
 
     // Then
@@ -297,7 +298,7 @@ fn the_probe_leaves_the_working_tree_the_index_and_the_head_exactly_as_it_found_
     let unmerged_before = repo.unmerged_index_entries();
 
     // When
-    branch_base_sync(repo.root(), "feature/x", "master")
+    branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a conflicting branch must succeed");
 
     // Then
@@ -339,7 +340,7 @@ fn the_base_is_compared_against_its_remote_tracking_ref_not_a_stale_local_branch
         .with_origin_ref_at("master", "published");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing against a published base must succeed");
 
     // Then
@@ -364,9 +365,9 @@ fn a_base_named_with_its_remote_prefix_resolves_to_the_same_ref_as_without_it() 
         .with_origin_tracking("master");
 
     // When
-    let bare = branch_base_sync(repo.root(), "feature/x", "master")
+    let bare = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing against a bare base name must succeed");
-    let prefixed = branch_base_sync(repo.root(), "feature/x", "origin/master")
+    let prefixed = branch_base_sync(&git_program(), repo.root(), "feature/x", "origin/master")
         .expect("comparing against a remote-prefixed base name must succeed");
 
     // Then
@@ -392,7 +393,7 @@ fn a_branch_that_exists_only_on_origin_is_compared_through_its_remote_ref() {
         .with_local_branch_removed("feature/x");
 
     // When
-    let sync = branch_base_sync(repo.root(), "feature/x", "master")
+    let sync = branch_base_sync(&git_program(), repo.root(), "feature/x", "master")
         .expect("comparing a branch that only exists on origin must succeed");
 
     // Then
@@ -415,7 +416,12 @@ fn a_base_that_names_no_ref_is_unavailable_rather_than_clean() {
         .with_commit_on("feature/x", "b.txt", "two");
 
     // When
-    let result = branch_base_sync(repo.root(), "feature/x", "release/never-created");
+    let result = branch_base_sync(
+        &git_program(),
+        repo.root(),
+        "feature/x",
+        "release/never-created",
+    );
 
     // Then
     let message = the_failure_message_of(result);
@@ -434,7 +440,7 @@ fn an_unnamed_base_is_unavailable_rather_than_clean() {
         .with_commit_on("feature/x", "b.txt", "two");
 
     // When
-    let result = branch_base_sync(repo.root(), "feature/x", "");
+    let result = branch_base_sync(&git_program(), repo.root(), "feature/x", "");
 
     // Then
     let message = the_failure_message_of(result);
@@ -450,7 +456,7 @@ fn a_path_that_is_not_a_repository_is_unavailable_rather_than_clean() {
     let not_a_repo = a_directory_that_is_not_a_repository();
 
     // When
-    let result = branch_base_sync(not_a_repo.path(), "feature/x", "master");
+    let result = branch_base_sync(&git_program(), not_a_repo.path(), "feature/x", "master");
 
     // Then
     let message = the_failure_message_of(result);
@@ -468,7 +474,7 @@ fn a_branch_with_no_common_ancestor_is_unavailable_rather_than_clean() {
         .with_unrelated_root_commit_on("feature/x", "b.txt", "two");
 
     // When
-    let result = branch_base_sync(repo.root(), "feature/x", "master");
+    let result = branch_base_sync(&git_program(), repo.root(), "feature/x", "master");
 
     // Then
     let message = the_failure_message_of(result);

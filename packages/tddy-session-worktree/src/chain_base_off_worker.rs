@@ -7,11 +7,13 @@
 //! pool instead, so the handler's worker stays free while the fetch waits.
 
 use std::path::PathBuf;
+use tddy_git_exec_contract::GitProgram;
 
 /// [`resolve_chain_base_ref`](crate::session_chain::resolve_chain_base_ref) on the blocking pool.
 /// Same answers, same refusals; a resolution that could not finish (its task panicked or was
 /// cancelled) is a refusal naming that.
 pub async fn resolve_chain_base_ref_off_worker(
+    git: GitProgram,
     sessions_base: PathBuf,
     work_queue_parent: Option<String>,
     repo_root: PathBuf,
@@ -20,6 +22,7 @@ pub async fn resolve_chain_base_ref_off_worker(
 ) -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(move || {
         crate::session_chain::resolve_chain_base_ref(
+            &git,
             &sessions_base,
             work_queue_parent.as_deref(),
             &repo_root,
