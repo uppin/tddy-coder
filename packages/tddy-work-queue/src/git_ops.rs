@@ -44,24 +44,17 @@ pub fn rebase_onto(
     old_base: &str,
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
-    let worktree = tddy_git::worktree_path_for_branch(
-        &tddy_git_exec::resolved_git_program()
-            .map_err(|e| tddy_core::WorkflowError::WriteFailed(e.to_string()))?,
-        repo_root,
-        branch,
-    )
-    .ok_or_else(|| {
-        tddy_core::WorkflowError::WriteFailed(format!(
+    let git = tddy_git_exec::resolved_git_program()
+        .map_err(|e| tddy_core::WorkflowError::WriteFailed(e.to_string()))?;
+    let worktree =
+        tddy_git::worktree_path_for_branch(&git, repo_root, branch).ok_or_else(|| {
+            tddy_core::WorkflowError::WriteFailed(format!(
             "branch '{branch}' has no worktree checked out in {}, so there is nowhere to rebase it",
             repo_root.display()
         ))
-    })?;
-    let checked_out = tddy_git::checked_out_branch_name(
-        &tddy_git_exec::resolved_git_program()
-            .map_err(|e| tddy_core::WorkflowError::WriteFailed(e.to_string()))?,
-        &worktree,
-    )
-    .map_err(tddy_core::WorkflowError::WriteFailed)?;
+        })?;
+    let checked_out = tddy_git::checked_out_branch_name(&git, &worktree)
+        .map_err(tddy_core::WorkflowError::WriteFailed)?;
     if checked_out.as_deref() != Some(branch) {
         return Err(tddy_core::WorkflowError::WriteFailed(format!(
             "the worktree found for '{branch}' ({}) has '{}' checked out, not '{branch}'",
