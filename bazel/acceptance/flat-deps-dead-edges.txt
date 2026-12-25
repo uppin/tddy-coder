@@ -1,4 +1,4 @@
-# refactor(deps): delete 25 dependencies no source file uses (#flat-deps 3/15)
+# refactor(deps): cut 22 dependencies no source file uses (#flat-deps 3/15)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/flat-deps-dead-edges.txt (plus //tools/flat-dependencies:guard_test and :lines_test)
 # build <label> must build; test <label> must build and pass.
 build //packages/tddy-index-daemon:bin-tddy-index-daemon
