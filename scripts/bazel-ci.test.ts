@@ -72,13 +72,49 @@ describe("the Bazel workflow", () => {
     expect(condition).toContain("needs.gate.outputs.mode == 'full'");
   });
 
-  test("runs on the macOS arm64 runner the Bazel layer is proven on, with a bounded timeout", () => {
+  test("runs on GitHub's Ubuntu 24.04 x86_64 runner, pinned rather than ubuntu-latest, with a bounded timeout", () => {
     // When
     const job = bazelJob();
 
     // Then
-    expect(job["runs-on"]).toBe("macos-15");
+    expect(job["runs-on"]).toBe("ubuntu-24.04");
     expect(job["timeout-minutes"]).toBeGreaterThan(0);
+  });
+
+  test("installs clang 21 from apt.llvm.org, checking the signing key's fingerprint, before Bazel runs", () => {
+    // Given
+    const all = steps(bazelJob());
+    const install = all.findIndex((step) => /apt\.llvm\.org/.test(step.run ?? ""));
+    const query = all.findIndex((step) => /bazel.*query/.test(step.run ?? ""));
+
+    // Then
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(install).toBeLessThan(query);
+    const run = all[install].run ?? "";
+    expect(run).toContain("llvm-toolchain-noble-21");
+    expect(run).toContain("6084F3CF814B57C1CF12EFD515CF4D18AF4F7421");
+    expect(run).toMatch(/apt-get install[^\n]*\bclang-21\b/);
+  });
+
+  test("installs the system libraries the Linux build links, the ones the nix dev shell provides", () => {
+    // When
+    const run = stepRunning(bazelJob(), /apt\.llvm\.org/)?.run ?? "";
+
+    // Then: webrtc-sys (glib), libspa-sys (pipewire, libclang), xcap (wayland, gbm, xcb), Tauri (WebKitGTK 4.1)
+    for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libclang-21-dev", "libwayland-dev", "libgbm-dev", "libxcb1-dev", "libwebkit2gtk-4.1-dev", "libgtk-3-dev", "libsoup-3.0-dev", "librsvg2-dev"]) {
+      expect(run).toContain(pkg);
+    }
+  });
+
+  test("reclaims runner disk before the build, as the cargo jobs do", () => {
+    // Given
+    const all = steps(bazelJob());
+    const reclaim = all.findIndex((step) => /rm -rf \/usr\/share\/dotnet/.test(step.run ?? ""));
+    const build = all.findIndex((step) => /bazel-acceptance\.sh/.test(step.run ?? ""));
+
+    // Then
+    expect(reclaim).toBeGreaterThanOrEqual(0);
+    expect(reclaim).toBeLessThan(build);
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
@@ -181,5 +217,13 @@ describe("around the Bazel workflow", () => {
 
     // Then
     expect(bazelrc).toMatch(/^common:ci --experimental_repository_downloader_retries=\d+$/m);
+  });
+
+  test("the ci config makes Bazel's C toolchain clang 21, which webrtc-sys requires (it rejects GCC)", () => {
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then
+    expect(bazelrc).toMatch(/^common:ci --repo_env=CC=\/usr\/bin\/clang-21$/m);
   });
 });

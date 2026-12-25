@@ -120,9 +120,16 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 
 The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
 whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
-required check, and the snapshot release does not wait on it. It runs on GitHub's **macOS arm64** runner
-(`macos-15`), the host this layer is proven on; a Linux runner would need clang++ ≥ 21 and the glib, pipewire
-and webkit2gtk headers, which no Ubuntu image ships.
+required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
+runner (`ubuntu-24.04`, operator decision 2026-12-25). The image ships clang 18 and no GUI or media headers, so the job
+adds **clang 21 from apt.llvm.org** — `webrtc-sys` rejects GCC and any older clang (below) — and the `-dev` packages
+`flake.nix` gives cargo on Linux (glib, pipewire + libclang, wayland/gbm/drm/egl/xcb, WebKitGTK 4.1 and its GTK stack).
+`--config=ci` sets `--repo_env=CC=/usr/bin/clang-21`, so Bazel's auto-configured C toolchain is that clang. A hermetic
+LLVM module (`toolchains_llvm`) was the alternative: it would pin the compiler by checksum, but it adds a `bazel_dep`
+every developer resolves and a 1–2 GB LLVM archive to every cold run, against a 4 GB cache ceiling (#1363). The apt
+route touches only the workflow and keeps Bazel's action keys stable across clang 21 point releases (the compiler is
+named by its path `/usr/bin/clang-21`, not hashed). Until this check ran, the `#bazel-rust-3` crates (LiveKit, the
+screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 
 1. `bazel query //... --output=streamed_jsonproto` writes the main repository's rules with their inputs.
 2. `scripts/bazel-affected.ts` takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so

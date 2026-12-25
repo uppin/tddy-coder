@@ -8,7 +8,8 @@ name: Bazel
 # draft until it is marked ready for review or carries a `#forcebuild` comment (build-gate.yml,
 # forcebuild.yml). See docs/dev/guides/ci.md § Bazel check.
 #
-# No Bazel cache is kept between runs yet: every run starts cold.
+# Runs on Ubuntu 24.04 with clang 21 from apt.llvm.org (the ci config makes it Bazel's C
+# compiler). No Bazel cache is kept between runs yet: every run starts cold.
 
 on:
   pull_request:
@@ -37,9 +38,10 @@ jobs:
     # `mode` is `full` unless the PR's cumulative diff is web-only or docs-only, which reach no
     # Bazel target.
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
-    # macOS arm64: the host the Bazel layer is proven on (Xcode clang). Linux needs clang++ >= 21
-    # and system headers no Ubuntu image ships.
-    runs-on: macos-15
+    # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
+    # Ubuntu is a reviewed change. The image ships clang 18 and none of the GUI/media headers, so
+    # the steps below add clang 21 and the libraries the nix dev shell provides.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       # The full history: the selection diffs from the merge-base with origin/master to the PR
@@ -49,13 +51,48 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A full Bazel build fills the default runner disk. Before setup-bun, which installs into the
+      # tool cache this removes.
+      - name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
       # bun runs scripts/bazel-affected.ts; no nix shell, as in the build gate.
       - uses: oven-sh/setup-bun@v2
+
+      # webrtc-sys's build script rejects GCC and any clang below 21 (docs/dev/guides/bazel.md);
+      # Ubuntu 24.04 ships 18, so clang 21 comes from LLVM's own apt repository, whose signing key
+      # is checked by fingerprint. The -dev packages are the ones the nix dev shell gives cargo
+      # (flake.nix): glib for webrtc-sys, pipewire + libclang (bindgen) for libspa-sys, wayland /
+      # gbm / drm / egl / xcb for xcap, WebKitGTK 4.1 and its GTK stack for Tauri.
+      - name: Install clang 21 and the Linux system libraries
+        run: |
+          set -euo pipefail
+          key=/etc/apt/keyrings/apt.llvm.org.asc
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee "$key" >/dev/null
+          fingerprint="$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" { print $10; exit }')"
+          if [ "$fingerprint" != "6084F3CF814B57C1CF12EFD515CF4D18AF4F7421" ]; then
+            echo "::error::the apt.llvm.org signing key has fingerprint '$fingerprint', not LLVM's 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421"
+            exit 1
+          fi
+          echo "deb [signed-by=$key] https://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-toolchain-21.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends clang-21 libclang-21-dev pkg-config \
+            libglib2.0-dev libfontconfig-dev libva-dev \
+            libwayland-dev wayland-protocols libdrm-dev libegl-dev libgbm-dev libxcb1-dev \
+            libpipewire-0.3-dev libspa-0.2-dev \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev glib-networking librsvg2-dev \
+            libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libatk1.0-dev
+          /usr/bin/clang-21 --version | head -1
 
       - name: Bazel is the image's bazelisk
         run: |
           set -euo pipefail
-          clean_path=/usr/local/bin:/opt/homebrew/bin
+          clean_path=/usr/local/bin:/usr/bin
           bazel_bin="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk || true)"
           if [ -z "$bazel_bin" ]; then
             echo "::error::neither bazel nor bazelisk is on $clean_path — the runner image no longer ships bazelisk"

@@ -7,7 +7,7 @@ change touches and the targets that depend on them. This reverses "Bazel runs on
 stays the build of record.
 
 - **`.github/workflows/bazel.yml`** (`Bazel`): the build gate first (a draft builds only with `#forcebuild`), then one job
-  on `macos-15` when `build == 'true' && mode == 'full'`. Not a required check; `snapshot.yml` does not wait on it.
+  on `ubuntu-24.04` when `build == 'true' && mode == 'full'`. Not a required check; `snapshot.yml` does not wait on it.
   `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
 - **`scripts/bazel-affected.ts`**: one `bazel query //... --output=streamed_jsonproto` is read into rules with their
   `ruleInput`s; the PR's cumulative diff (merge-base with `origin/master`, so a stacked PR builds the stack below)
@@ -27,8 +27,10 @@ the real query (1,551 rules, 120 packages, ~0.3 s): a `tddy-git-exec` source sel
 under every test through the stub git), a `docs/` change selects nothing, a full run is 266 builds, 1,249 tests and 18
 non-hermetic tests. Every run is cold until the cache of 12/12 (#1363).
 
-Decisions: macOS runner (the proven host; Linux needs clang++ ≥ 21 and system headers — an open question to the
-operator); the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
+Decisions: the Ubuntu 24.04 x86_64 runner (operator decision 2026-12-25, over the macOS host the layer was proven on),
+with clang 21 from apt.llvm.org (key checked by fingerprint) as Bazel's C compiler through `common:ci
+--repo_env=CC=/usr/bin/clang-21`, and the nix shell's Linux `-dev` packages from apt — chosen over a hermetic
+`toolchains_llvm` module, which would add a `bazel_dep` and a 1–2 GB archive per cold run; the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
 any file no target declares; a separate workflow so a red `Bazel` run never holds the snapshot release.
 
 At wrap time the stack below (#1340–#1348) was still at its contract stage, so this PR's own full `Bazel` run reports their
