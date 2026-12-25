@@ -2458,6 +2458,11 @@
       "to": "tddy-fs"
     },
     {
+      "row": "P541",
+      "from": "tddy-session-sync",
+      "to": "tddy-git-exec"
+    },
+    {
       "row": "P542",
       "from": "tddy-session-tool-client",
       "to": "tddy-sandbox"
