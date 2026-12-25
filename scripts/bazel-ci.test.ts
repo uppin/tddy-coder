@@ -1,0 +1,185 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * The `Bazel` PR check: a workflow of its own that builds and tests the Bazel targets a PR reaches,
+ * plus their dependents, on a macOS runner, through the same acceptance runner developers use. It is
+ * not a required check and never holds the snapshot release; cargo stays the build of record.
+ *
+ * These assertions read the workflows as data (Bun.YAML), so they pin properties, not step text.
+ *
+ * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-pr-checks.md (#bazel-rust-3 11/12)
+ */
+
+type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Job = {
+  name?: string;
+  uses?: string;
+  if?: string;
+  needs?: string | string[];
+  "runs-on"?: string;
+  "timeout-minutes"?: number;
+  steps?: Step[];
+};
+type Workflow = {
+  name: string;
+  on: Record<string, unknown>;
+  concurrency?: { group: string; "cancel-in-progress": boolean };
+  permissions?: Record<string, string>;
+  jobs: Record<string, Job>;
+};
+
+const ROOT = join(import.meta.dir, "..");
+const WORKFLOWS = join(ROOT, ".github", "workflows");
+const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
+
+const bazel = () => workflow("bazel.yml");
+const bazelJob = (): Job => {
+  const jobs = Object.values(bazel().jobs).filter((job) => job.name === "Bazel");
+  expect(jobs).toHaveLength(1);
+  return jobs[0];
+};
+const steps = (job: Job) => job.steps ?? [];
+const stepRunning = (job: Job, pattern: RegExp) => steps(job).find((step) => pattern.test(step.run ?? ""));
+
+describe("the Bazel workflow", () => {
+  test("is its own workflow, named Bazel, on pull requests (with ready_for_review) and dispatches", () => {
+    // When
+    const wf = bazel();
+
+    // Then
+    expect(wf.name).toBe("Bazel");
+    expect(wf.on.pull_request).toEqual({ types: ["opened", "synchronize", "reopened", "ready_for_review"] });
+    expect(Object.keys(wf.on)).toContain("workflow_dispatch");
+  });
+
+  test("starts with the build gate, so a draft builds only with #forcebuild", () => {
+    // When
+    const wf = bazel();
+
+    // Then
+    expect(wf.jobs.gate?.uses).toBe("./.github/workflows/build-gate.yml");
+    expect(bazelJob().needs).toBe("gate");
+  });
+
+  test("runs only when the gate builds and the change can reach Rust (mode full)", () => {
+    // When
+    const condition = bazelJob().if ?? "";
+
+    // Then
+    expect(condition).toContain("needs.gate.outputs.build == 'true'");
+    expect(condition).toContain("needs.gate.outputs.mode == 'full'");
+  });
+
+  test("runs on the macOS arm64 runner the Bazel layer is proven on, with a bounded timeout", () => {
+    // When
+    const job = bazelJob();
+
+    // Then
+    expect(job["runs-on"]).toBe("macos-15");
+    expect(job["timeout-minutes"]).toBeGreaterThan(0);
+  });
+
+  test("checks out the full history, which the cumulative diff from origin/master needs", () => {
+    // When
+    const checkout = steps(bazelJob()).find((step) => (step.uses ?? "").startsWith("actions/checkout"));
+
+    // Then
+    expect(checkout?.with?.["fetch-depth"]).toBe(0);
+  });
+
+  test("turns on the ci Bazel config through the untracked user.bazelrc", () => {
+    // When
+    const step = stepRunning(bazelJob(), /user\.bazelrc/);
+
+    // Then
+    expect(step?.run).toContain("--config=ci");
+  });
+
+  test("selects with bazel-affected from the workspace query, then runs the acceptance runner on that list", () => {
+    // Given
+    const job = bazelJob();
+
+    // When
+    const all = steps(job);
+    const query = all.findIndex((step) => /bazel\b.*query\b.*--output=streamed_jsonproto/.test(step.run ?? ""));
+    const select = all.findIndex((step) => /bun scripts\/bazel-affected\.ts/.test(step.run ?? ""));
+    const run = all.findIndex((step) => /scripts\/bazel-acceptance\.sh/.test(step.run ?? ""));
+
+    // Then
+    expect(query).toBeGreaterThanOrEqual(0);
+    expect(select).toBeGreaterThan(query);
+    expect(run).toBeGreaterThan(select);
+    expect(all[run].if ?? "").toContain("!= 'none'");
+  });
+
+  test("a dispatch selects every target", () => {
+    // When
+    const select = stepRunning(bazelJob(), /bun scripts\/bazel-affected\.ts/);
+
+    // Then
+    expect(select?.run).toContain("--all");
+    expect(select?.run).toContain("--master origin/master");
+  });
+
+  test("keeps one run per PR, cancelling the superseded one", () => {
+    // When
+    const { concurrency } = bazel();
+
+    // Then
+    expect(concurrency?.group).toContain("github.head_ref || github.ref_name");
+    expect(concurrency?.["cancel-in-progress"]).toBe(true);
+  });
+
+  test("asks for no more than read access", () => {
+    // When
+    const { permissions } = bazel();
+
+    // Then
+    expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
+  });
+
+  test("keeps no cache between runs (the cache is #bazel-rust-3 12/12)", () => {
+    // When
+    const caching = steps(bazelJob()).filter((step) => (step.uses ?? "").startsWith("actions/cache"));
+
+    // Then
+    expect(caching).toEqual([]);
+  });
+});
+
+describe("around the Bazel workflow", () => {
+  test("the snapshot release does not wait on it", () => {
+    // When
+    const trigger = workflow("snapshot.yml").on.workflow_run as { workflows: string[] };
+
+    // Then
+    expect(trigger.workflows).not.toContain("Bazel");
+  });
+
+  test("#forcebuild dispatches it beside CI and the VM tests", () => {
+    // When
+    const runs = Object.values(workflow("forcebuild.yml").jobs).flatMap((job) => steps(job).map((step) => step.run ?? ""));
+
+    // Then
+    expect(runs.some((run) => run.includes("gh workflow run bazel.yml"))).toBe(true);
+  });
+
+  test("CI's script tests run both Bazel check tests", () => {
+    // When
+    const scriptTests = steps(workflow("ci.yml").jobs["generated-code"]).find((step) => step.name === "CI script tests");
+
+    // Then
+    expect(scriptTests?.run).toContain("./scripts/bazel-affected.test.ts");
+    expect(scriptTests?.run).toContain("./scripts/bazel-ci.test.ts");
+  });
+
+  test(".bazelrc carries a ci config with download retries", () => {
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then
+    expect(bazelrc).toMatch(/^common:ci --experimental_repository_downloader_retries=\d+$/m);
+  });
+});

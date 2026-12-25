@@ -1,0 +1,369 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type Change,
+  fullRebuildReason,
+  type Graph,
+  parseQueryJsonl,
+  type Rule,
+  type Selection,
+  selectTargets,
+  toAcceptanceList,
+} from "./bazel-affected";
+
+/**
+ * The `Bazel` PR check selects the targets a PR's changes reach, plus every target that depends on
+ * them, and hands them to scripts/bazel-acceptance.sh. The selection is pure: these tests feed it a
+ * change list and a graph, with no git, GitHub or Bazel.
+ *
+ * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-pr-checks.md (#bazel-rust-3 11/12)
+ */
+
+const NONHERMETIC = ["external", "no-sandbox", "nonhermetic"];
+
+const rule = (label: string, kind: string, inputs: string[], tags: string[] = []): Rule => ({ label, kind, tags, inputs });
+
+/**
+ * A small workspace shaped like this one: a library with unit and integration tests and a cargo-files
+ * filegroup, an `:api` subpackage, a consumer with a binary, a crate with non-hermetic tests and a
+ * manual target, and the root filegroup over every crate's cargo files.
+ */
+const GRAPH: Graph = {
+  packages: ["", "bazel", "packages/core", "packages/core/api", "packages/app", "packages/vm"],
+  rules: [
+    rule("//packages/core:core", "rust_library", ["//packages/core:src/lib.rs", "//packages/core:src/a.rs", "@crates//:serde"]),
+    rule("//packages/core:core-unit", "rust_test", ["//packages/core:core", "//packages/core:src/lib.rs"]),
+    rule("//packages/core:test-shape", "rust_test", ["//packages/core:tests/shape.rs", "//packages/core:core"]),
+    rule("//packages/core:core-cargo-files", "filegroup", [
+      "//packages/core:Cargo.toml",
+      "//packages/core:src/lib.rs",
+      "//packages/core:src/a.rs",
+      "//packages/core:tests/shape.rs",
+    ]),
+    rule("//packages/core/api:api", "rust_library", ["//packages/core/api:src/lib.rs"]),
+    rule("//packages/app:app", "rust_library", ["//packages/app:src/lib.rs", "//packages/core:core"]),
+    rule("//packages/app:test-uses-core-files", "rust_test", [
+      "//packages/app:tests/files.rs",
+      "//packages/app:app",
+      "//packages/core:core-cargo-files",
+    ]),
+    rule("//packages/app:bin-app", "rust_binary", ["//packages/app:src/main.rs", "//packages/app:app"]),
+    rule("//packages/vm:vm", "rust_library", ["//packages/vm:src/lib.rs", "//packages/core/api:api"]),
+    rule("//packages/vm:nonhermetic-test-boot", "rust_test", ["//packages/vm:tests/boot.rs", "//packages/vm:vm"], [...NONHERMETIC, "qemu"]),
+    rule("//packages/vm:nonhermetic-vm-unit", "rust_test", ["//packages/vm:vm"], [...NONHERMETIC, "host-root"]),
+    rule("//packages/vm:manual-thing", "genrule", ["//packages/vm:vm"], ["manual"]),
+    rule("//:workspace-cargo-files", "filegroup", ["//packages/core:core-cargo-files"]),
+  ],
+};
+
+const modified = (path: string): Change => ({ status: "M", path });
+const deleted = (path: string): Change => ({ status: "D", path });
+
+const select = (...changes: Change[]) => selectTargets(changes, GRAPH);
+
+/** The directives of an acceptance list, comments and blank lines dropped. */
+const directives = (list: string) =>
+  list
+    .split("\n")
+    .map((line) => line.replace(/#.*/, "").trim())
+    .filter((line) => line.length > 0);
+
+describe("full-rebuild triggers", () => {
+  test.each([
+    "MODULE.bazel",
+    ".bazelversion",
+    ".bazelrc",
+    ".bazelignore",
+    "REPO.bazel",
+    "BUILD.bazel",
+    "bazel/rust.bzl",
+    "bazel/BUILD.bazel",
+    "bazel/webrtc-sys-out-dir.patch",
+    "packages/core/defs.bzl",
+    "Cargo.lock",
+    "Cargo.toml",
+    "packages/core/Cargo.toml",
+    "scripts/bazel-affected.ts",
+    "scripts/bazel-acceptance.sh",
+    "scripts/real-git.ts",
+    ".github/workflows/bazel.yml",
+    ".github/workflows/build-gate.yml",
+  ])("%s forces a full rebuild", (path) => {
+    // When
+    const reason = fullRebuildReason(path);
+
+    // Then
+    expect(reason).not.toBeNull();
+  });
+
+  test.each([
+    "packages/core/src/lib.rs",
+    "packages/core/BUILD.bazel",
+    "packages/core/api/BUILD.bazel",
+    "bazel/acceptance/core.txt",
+    "docs/dev/guides/bazel.md",
+    "packages/tddy-web/src/index.ts",
+    "scripts/bazel-affected.test.ts",
+    ".github/workflows/ci.yml",
+  ])("%s does not force a full rebuild", (path) => {
+    // When
+    const reason = fullRebuildReason(path);
+
+    // Then
+    expect(reason).toBeNull();
+  });
+
+  test("one trigger among ordinary changes makes the whole run full, naming the trigger", () => {
+    // When
+    const selection = select(modified("packages/core/src/a.rs"), modified("MODULE.bazel"));
+
+    // Then
+    expect(selection.mode).toBe("full");
+    expect(selection.reason).toContain("MODULE.bazel");
+  });
+
+  test("a full run selects every target, tests split from builds, manual targets left out", () => {
+    // When
+    const selection = select(modified("Cargo.lock"));
+
+    // Then
+    expect(selection.build).toEqual([
+      "//:workspace-cargo-files",
+      "//packages/app:app",
+      "//packages/app:bin-app",
+      "//packages/core/api:api",
+      "//packages/core:core",
+      "//packages/core:core-cargo-files",
+      "//packages/vm:vm",
+    ]);
+    expect(selection.test).toEqual(["//packages/app:test-uses-core-files", "//packages/core:core-unit", "//packages/core:test-shape"]);
+    expect(selection.nonhermetic).toEqual([
+      { tag: "qemu", label: "//packages/vm:nonhermetic-test-boot" },
+      { tag: "host-root", label: "//packages/vm:nonhermetic-vm-unit" },
+    ]);
+  });
+
+  test("selecting all (a dispatch) is a full run with no change at all", () => {
+    // When
+    const selection = selectTargets([], GRAPH, { all: true });
+
+    // Then
+    expect(selection.mode).toBe("full");
+    expect(selection.build).toContain("//packages/vm:vm");
+  });
+});
+
+describe("selection: touched targets and their dependents", () => {
+  test("no change selects nothing", () => {
+    // When
+    const selection = select();
+
+    // Then
+    expect(selection).toMatchObject({ mode: "none", build: [], test: [], nonhermetic: [] });
+  });
+
+  test("a library source selects the targets reading it and every transitive dependent", () => {
+    // When
+    const selection = select(modified("packages/core/src/a.rs"));
+
+    // Then
+    expect(selection.mode).toBe("affected");
+    expect(selection.seeds).toEqual(["//packages/core:src/a.rs"]);
+    expect(selection.build).toEqual([
+      "//:workspace-cargo-files",
+      "//packages/app:app",
+      "//packages/app:bin-app",
+      "//packages/core:core",
+      "//packages/core:core-cargo-files",
+    ]);
+    expect(selection.test).toEqual(["//packages/app:test-uses-core-files", "//packages/core:core-unit", "//packages/core:test-shape"]);
+    expect(selection.nonhermetic).toEqual([]);
+  });
+
+  test("an integration-test source selects its test and the file's other readers, not the library", () => {
+    // When
+    const selection = select(modified("packages/core/tests/shape.rs"));
+
+    // Then
+    expect(selection.build).toEqual(["//:workspace-cargo-files", "//packages/core:core-cargo-files"]);
+    expect(selection.test).toEqual(["//packages/app:test-uses-core-files", "//packages/core:test-shape"]);
+  });
+
+  test("a subpackage file belongs to the subpackage, not to the package above it", () => {
+    // When
+    const selection = select(modified("packages/core/api/src/lib.rs"));
+
+    // Then
+    expect(selection.seeds).toEqual(["//packages/core/api:src/lib.rs"]);
+    expect(selection.build).toEqual(["//packages/core/api:api", "//packages/vm:vm"]);
+    expect(selection.test).toEqual([]);
+  });
+
+  test("a selected non-hermetic test is listed with its capability tag, and a manual target never is", () => {
+    // When
+    const selection = select(modified("packages/vm/src/lib.rs"));
+
+    // Then
+    expect(selection.build).toEqual(["//packages/vm:vm"]);
+    expect(selection.nonhermetic).toEqual([
+      { tag: "qemu", label: "//packages/vm:nonhermetic-test-boot" },
+      { tag: "host-root", label: "//packages/vm:nonhermetic-vm-unit" },
+    ]);
+  });
+
+  test("a file no target reads selects nothing", () => {
+    // When
+    const selection = select(modified("packages/core/README.md"), modified("docs/dev/guides/bazel.md"));
+
+    // Then
+    expect(selection.mode).toBe("none");
+  });
+
+  test("a deleted file seeds every target of its package, since one of them may have globbed it", () => {
+    // When
+    const selection = select(deleted("packages/app/src/old.rs"));
+
+    // Then
+    expect(selection.mode).toBe("affected");
+    expect(selection.seeds).toEqual(["//packages/app:app", "//packages/app:bin-app", "//packages/app:test-uses-core-files"]);
+    expect(selection.build).toEqual(["//packages/app:app", "//packages/app:bin-app"]);
+    expect(selection.test).toEqual(["//packages/app:test-uses-core-files"]);
+  });
+
+  test("a changed package BUILD.bazel seeds every target of that package", () => {
+    // When
+    const selection = select(modified("packages/core/api/BUILD.bazel"));
+
+    // Then
+    expect(selection.seeds).toEqual(["//packages/core/api:api"]);
+    expect(selection.build).toEqual(["//packages/core/api:api", "//packages/vm:vm"]);
+  });
+
+  test("a deleted file outside every subpackage seeds the root package, whose globs reach across directories", () => {
+    // When
+    const selection = select(deleted("packages/gone/src/lib.rs"));
+
+    // Then
+    expect(selection.seeds).toEqual(["//:workspace-cargo-files"]);
+    expect(selection.build).toEqual(["//:workspace-cargo-files"]);
+  });
+});
+
+describe("acceptance list", () => {
+  const selection: Selection = {
+    mode: "affected",
+    reason: "1 seed",
+    seeds: ["//packages/vm:src/lib.rs"],
+    build: ["//packages/vm:vm"],
+    test: ["//packages/vm:vm-unit"],
+    nonhermetic: [
+      { tag: "qemu", label: "//packages/vm:nonhermetic-test-boot" },
+      { tag: "host-root", label: "//packages/vm:nonhermetic-vm-unit" },
+    ],
+  };
+
+  test("builds, then tests, then non-hermetic tests — qemu ones as qemu-test, others with their tag", () => {
+    // When
+    const list = toAcceptanceList(selection);
+
+    // Then
+    expect(directives(list)).toEqual([
+      "build //packages/vm:vm",
+      "test //packages/vm:vm-unit",
+      "qemu-test //packages/vm:nonhermetic-test-boot",
+      "nonhermetic-test host-root //packages/vm:nonhermetic-vm-unit",
+    ]);
+  });
+
+  test("every line is in the grammar scripts/bazel-acceptance.sh parses", () => {
+    // Given
+    const grammar = /^(build \S+|test \S+|qemu-test \S+|nonhermetic-test \S+ \S+)$/;
+
+    // When
+    const lines = directives(toAcceptanceList(selectTargets([], GRAPH, { all: true })));
+
+    // Then
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(grammar);
+  });
+
+  test("the list's header comment states the mode and the reason", () => {
+    // When
+    const list = toAcceptanceList(selection);
+
+    // Then
+    expect(list.split("\n")[0]).toMatch(/^# .*affected.*1 seed/);
+  });
+
+  test("an empty selection has no directive", () => {
+    // When
+    const list = toAcceptanceList(select());
+
+    // Then
+    expect(directives(list)).toEqual([]);
+  });
+});
+
+describe("query parser", () => {
+  test("reads main-repository rules with their class, tags and inputs, and the packages they live in", () => {
+    // Given
+    const text = [
+      JSON.stringify({
+        type: "RULE",
+        rule: {
+          name: "//packages/vm:nonhermetic-test-boot",
+          ruleClass: "rust_test",
+          attribute: [
+            { name: "tags", type: "STRING_LIST", stringListValue: ["external", "nonhermetic", "qemu"] },
+            { name: "crate_root", type: "LABEL", stringValue: "//packages/vm:tests/boot.rs" },
+          ],
+          ruleInput: ["//packages/vm:tests/boot.rs", "//packages/vm:vm", "@crates//:serde"],
+        },
+      }),
+      JSON.stringify({ type: "RULE", rule: { name: "//:workspace-cargo-files", ruleClass: "filegroup", ruleInput: [] } }),
+      "",
+    ].join("\n");
+
+    // When
+    const graph = parseQueryJsonl(text);
+
+    // Then
+    expect(graph.rules).toEqual([
+      {
+        label: "//packages/vm:nonhermetic-test-boot",
+        kind: "rust_test",
+        tags: ["external", "nonhermetic", "qemu"],
+        inputs: ["//packages/vm:tests/boot.rs", "//packages/vm:vm", "@crates//:serde"],
+      },
+      { label: "//:workspace-cargo-files", kind: "filegroup", tags: [], inputs: [] },
+    ]);
+    expect([...graph.packages].sort()).toEqual(["", "packages/vm"]);
+  });
+
+  test("a captured sample of this repository's real query parses into rules that reach their sources", () => {
+    // Given
+    const text = readFileSync(join(import.meta.dir, "fixtures", "bazel-query-sample.jsonl"), "utf8");
+
+    // When
+    const graph = parseQueryJsonl(text);
+
+    // Then
+    const library = graph.rules.find((r) => r.label === "//packages/tddy-git-exec:tddy-git-exec");
+    expect(library?.kind).toBe("rust_library");
+    expect(library?.inputs).toContain("//packages/tddy-git-exec:src/lib.rs");
+    expect(graph.packages).toContain("packages/tddy-git-exec");
+  });
+
+  test("a modified source in the captured sample selects its library's unit test", () => {
+    // Given
+    const graph = parseQueryJsonl(readFileSync(join(import.meta.dir, "fixtures", "bazel-query-sample.jsonl"), "utf8"));
+
+    // When
+    const selection = selectTargets([modified("packages/tddy-git-exec/src/lib.rs")], graph);
+
+    // Then
+    expect(selection.build).toContain("//packages/tddy-git-exec:tddy-git-exec");
+    expect(selection.test).toContain("//packages/tddy-git-exec:tddy-git-exec-unit");
+  });
+});

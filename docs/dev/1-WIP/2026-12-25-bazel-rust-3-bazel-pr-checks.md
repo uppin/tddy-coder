@@ -93,7 +93,9 @@ stack's own changes give this PR's CI its first full run.
 ## Draft PR contract
 
 Commit 1: these documents. Commit 2: `scripts/bazel-affected.ts` exporting the five functions with their types and
-bodies that throw `not implemented`, the two failing test files, and the sample fixture. `bazel.yml` lands in green.
+bodies that throw `not implemented` and the two failing test files (59 of 60 fail; the one that passes is the guard
+that `snapshot.yml` does not wait on `Bazel`, true before and after). `bazel.yml` and the captured query sample
+(`scripts/fixtures/bazel-query-sample.jsonl`) land in green.
 
 ## Green wave
 
