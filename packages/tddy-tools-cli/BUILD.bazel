@@ -1,0 +1,47 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-tools-cli",
+    lib = False,
+    bins = {"tddy-tools": "src/main.rs"},
+    deps = [
+        "//packages/tddy-bsp",
+        "//packages/tddy-code-analysis",
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-livekit",
+        "//packages/tddy-room-client",
+        "//packages/tddy-tools",
+        "//packages/tddy-zed-extensions",
+    ],
+    dev_deps = [
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-core",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-service",
+        "//packages/tddy-stdio",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workspace-bins",
+    ],
+    # The tests start the package's own `tddy-tools` and the warm index daemon (`CARGO_BIN_EXE_*`); the target is
+    # `tddy-tools-cli`, so both are staged under their binary names.
+    test_bins = {
+        "tddy-tools": ":tddy-tools-cli",
+        "tddy-index-daemon": "//packages/tddy-index-daemon:bin-tddy-index-daemon",
+    },
+    stage_test_bins = True,
+    # `branch_worktree_intent_acceptance` includes a generated schema of `tddy-workflow-recipes` with a relative `include_str!`;
+    # `cli_integration` reads its `generated/schema-manifest.json` at run time.
+    test_compile_data = ["//packages/tddy-workflow-recipes:generated-files"],
+    # `restructure_verify_extension` installs the fixture extension of `tddy-zed-extensions` (`testkit`, at its package path).
+    test_data = [
+        "//packages/tddy-workflow-recipes:generated-files",
+        "//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files",
+    ],
+)

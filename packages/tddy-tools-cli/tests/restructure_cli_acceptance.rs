@@ -1,11 +1,12 @@
 //! Acceptance tests for `tddy-tools restructure` subcommands.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use std::fs;
 
 fn tddy_tools_bin() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.env_remove("TDDY_SOCKET");
     cmd
 }

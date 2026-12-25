@@ -25,7 +25,9 @@ const IO_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Spawn the real `tddy-tools --mcp` binary with the given extra env vars.
 fn spawn_mcp_server(env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.arg("--mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

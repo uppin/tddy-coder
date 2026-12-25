@@ -24,11 +24,9 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
     ],
     # `chain_pr_base_acceptance`, `session_chain_acceptance` and `worktree_acceptance` call the host's `git` directly (`Command::new("git")` in a helper, not the stub): host git is never a Bazel test's dependency.
-    # `tddy_coder_acp_agent_acceptance` runs the `tddy-coder` binary, which is `tddy-coder-cli`'s and not on Bazel yet.
     excluded_tests = [
         "tests/chain_pr_base_acceptance.rs",
         "tests/session_chain_acceptance.rs",
-        "tests/tddy_coder_acp_agent_acceptance.rs",
         "tests/worktree_acceptance.rs",
     ],
     # `workflow_goal_conditions_acceptance` reads these crates' sources with a relative `include_str!`.
@@ -36,6 +34,11 @@ tddy_rust_crate(
         "//packages/tddy-presenter:tddy-presenter-cargo-files",
         "//packages/tddy-workflow-recipes:tddy-workflow-recipes-cargo-files",
     ],
-    # The ACP tests start `tddy-acp-stub` (a binary of its own package, found through `TDDY_WORKSPACE_BIN_DIR`).
-    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+    # The ACP tests start `tddy-acp-stub` and `tddy-coder` (`tddy-coder-cli`'s binary), found through `TDDY_WORKSPACE_BIN_DIR`:
+    # binaries of two packages, so a staged directory of both.
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
+    },
+    stage_test_bins = True,
 )

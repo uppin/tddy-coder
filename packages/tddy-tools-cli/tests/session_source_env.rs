@@ -9,7 +9,6 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::{json, Value};
 use tddy_core::session_pointer::SessionPointerOwner;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -61,7 +60,9 @@ impl AParentRepoWithNestedHome {
 /// Spawn the compiled `tddy-tools --mcp` binary in `cwd` with all inherited `TDDY_*` removed and
 /// only `env` applied.
 fn spawn_mcp_in(cwd: &Path, env: &[(&str, &str)]) -> Child {
-    let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);
@@ -305,7 +306,9 @@ async fn cli_with_explicit_session_file_reaches_the_named_session_and_refuses_a_
         let missing_file = missing_file.clone();
         move || {
             let run = |file: &Path| {
-                let mut cmd = cargo_bin_cmd!("tddy-tools");
+                let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(
+                    env!("CARGO_BIN_EXE_tddy-tools"),
+                ));
                 for (name, _) in std::env::vars() {
                     if name.starts_with("TDDY_") {
                         cmd.env_remove(name);

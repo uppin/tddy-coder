@@ -6,6 +6,7 @@ See docs/dev/guides/bazel.md and .agents/skills/migration-to-bazel/SKILL.md.
 load("@crates//:defs.bzl", "all_crate_deps")
 load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+load(":bin_dir.bzl", "workspace_bin_dir")
 
 # Files of a package that are never build inputs.
 _NOT_PACKAGE_FILES = [
@@ -78,6 +79,7 @@ def tddy_rust_crate(
         lib_compile_data = [],
         test_run_env = {},
         test_bins = {},
+        stage_test_bins = False,
         test_toolchain = False,
         git_stub = True,
         build_script = False,
@@ -151,8 +153,13 @@ def tddy_rust_crate(
             of every test target and `CARGO_BIN_EXE_<name>` is set at compile time to its runfiles path
             (relative to the runfiles root, where the tests run: a test that changes its child's working
             directory resolves it first). A label whose target is named like the binary (a bin-only package,
-            `//packages/tddy-acp-stub`) also sets `TDDY_WORKSPACE_BIN_DIR` at run time to its package's
-            directory, which is where `tddy_workspace_bins::workspace_bin(<name>)` looks; those must share one package.
+            `//packages/tddy-acp-stub`) alone sets `TDDY_WORKSPACE_BIN_DIR` at run time to its package's
+            directory, which is where `tddy_workspace_bins::workspace_bin(<name>)` looks. Binaries of several packages, or a
+            target not named like its binary, are staged as `<name>` symlinks in one `<crate>-test-bin-dir` directory
+            (`bazel/bin_dir.bzl`) that `TDDY_WORKSPACE_BIN_DIR` names instead.
+        stage_test_bins: True when the tests find binaries with `workspace_bin` and `test_bins` names a target not called like its binary
+            (`tddy-tools` is `//packages/tddy-tools-cli:tddy-tools-cli`): the symlink directory is staged even for one package.
+            It is implied by `test_bins` naming bin-only packages of more than one package.
         build_script: True for a package with a `build.rs`: it runs as a `cargo_build_script` (its
             build-dependencies from `[build-dependencies]`, the package's files as data) and its
             `OUT_DIR` output feeds the library and every test, as under cargo.
@@ -243,10 +250,20 @@ def tddy_rust_crate(
         bin_target = native.package_relative_label(bin_label)
         if bin_target.name == bin_name:
             bin_dirs[bin_target.package] = bin_name
-    if len(bin_dirs) > 1:
-        fail("test_bins: the binaries a test finds with workspace_bin must share one package, got %s" % sorted(bin_dirs))
-    for bin_dir in bin_dirs:
-        run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
+    if len(bin_dirs) == 1 and not stage_test_bins:
+        # A bin-only package named like its binary: `workspace_bin` finds it in that package's directory.
+        for bin_dir in bin_dirs:
+            run_env["TDDY_WORKSPACE_BIN_DIR"] = bin_dir
+    elif stage_test_bins or len(bin_dirs) > 1:
+        # Binaries of several packages, or a target not named like its binary (`tddy-tools` is `//packages/tddy-tools-cli`'s
+        # `tddy-tools-cli`): stage `<name>` symlinks to all of them in one directory (`#bazel-rust-3` 3/10).
+        workspace_bin_dir(
+            name = name + "-test-bin-dir",
+            bins = {label: bin_name for bin_name, label in test_bins.items()},
+            testonly = True,
+        )
+        bin_data.append(":" + name + "-test-bin-dir")
+        run_env["TDDY_WORKSPACE_BIN_DIR"] = native.package_name() + "/" + name + "-test-bin-dir"
 
     if test_toolchain:
         test_data = test_data + _TOOLCHAIN

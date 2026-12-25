@@ -34,16 +34,18 @@ fn persist_and_merge_post_pr_workflow_fields() {
     );
 
     // When
-    let status = Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
-        .args([
-            "persist-changeset-workflow",
-            "--session-dir",
-            dir.to_str().expect("utf8 path"),
-            "--data",
-            POST_PR_WORKFLOW_JSON,
-        ])
-        .status()
-        .expect("spawn tddy-tools");
+    let status = Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .args([
+        "persist-changeset-workflow",
+        "--session-dir",
+        dir.to_str().expect("utf8 path"),
+        "--data",
+        POST_PR_WORKFLOW_JSON,
+    ])
+    .status()
+    .expect("spawn tddy-tools");
 
     // Then
     assert!(

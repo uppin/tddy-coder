@@ -2,13 +2,14 @@
 
 mod common;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use std::fs;
 use tddy_core::output::SESSIONS_SUBDIR;
 
 fn tddy_coder_bin() -> Command {
-    cargo_bin_cmd!("tddy-coder")
+    assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )))
 }
 
 /// When --goal is omitted, the full workflow (plan -> acceptance-tests -> red -> green) runs.

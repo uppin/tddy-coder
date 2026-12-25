@@ -42,6 +42,7 @@ _ON_BAZEL = [
     "tddy-code-restructuring",
     "tddy-codegen",
     "tddy-coder",
+    "tddy-coder-cli",
     "tddy-coding-agent-specs",
     "tddy-coding-subagent",
     "tddy-connectrpc",
@@ -85,6 +86,7 @@ _ON_BAZEL = [
     "tddy-projects",
     "tddy-pty",
     "tddy-remote-git-repo",
+    "tddy-remote-git-repo-cli",
     "tddy-remote-shell",
     "tddy-room-client",
     "tddy-room-testkit",
@@ -110,6 +112,7 @@ _ON_BAZEL = [
     "tddy-session-split",
     "tddy-session-store",
     "tddy-session-sync",
+    "tddy-session-sync-cli",
     "tddy-session-tool-client",
     "tddy-session-worktree",
     "tddy-spawn",
@@ -125,6 +128,7 @@ _ON_BAZEL = [
     "tddy-tool-engine",
     "tddy-toolcall",
     "tddy-tools",
+    "tddy-tools-cli",
     "tddy-tui",
     "tddy-tui-testkit",
     "tddy-usage",
@@ -144,7 +148,6 @@ _ON_BAZEL = [
 # Crates with no BUILD.bazel yet, by path under packages/. An explicit list: a glob from the root would also take in the JS
 # packages' `src/`. Packages without a BUILD.bazel are part of this package, so the globs reach them.
 _OFF_BAZEL = [
-    "tddy-coder-cli",
     "tddy-daemon",
     "tddy-daemon-rpc",
     "tddy-desktop/src-tauri",
@@ -153,12 +156,9 @@ _OFF_BAZEL = [
     "tddy-livekit-compat-tests",
     "tddy-livekit-screen-capture",
     "tddy-rdp",
-    "tddy-remote-git-repo-cli",
     "tddy-screenshare",
     "tddy-session-lifecycle",
-    "tddy-session-sync-cli",
     "tddy-telegram-control",
-    "tddy-tools-cli",
     "tddy-vnc",
 ]
 
