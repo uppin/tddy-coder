@@ -127,6 +127,7 @@ _ON_BAZEL = [
     "tddy-task",
     "tddy-tauri-rpc",
     "tddy-telegram",
+    "tddy-telegram-control",
     "tddy-terminal-rpc",
     "tddy-test-hosts",
     "tddy-testing-commons",
@@ -160,7 +161,6 @@ _OFF_BAZEL = [
     "tddy-e2e",
     "tddy-livekit-compat-tests",
     "tddy-session-lifecycle",
-    "tddy-telegram-control",
 ]
 
 filegroup(
