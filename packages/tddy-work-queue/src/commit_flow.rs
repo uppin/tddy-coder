@@ -100,7 +100,7 @@ impl CommitFlow {
     /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
         let mut cmd = tddy_git::remote_git_command(
-            &tddy_git_exec::resolved_git_program().map_err(|e| CommitFlowError(e.to_string()))?,
+            git,
             &self.repo_dir,
             &tddy_git::GitRemoteSshEnv::ambient(),
         )
@@ -296,9 +296,7 @@ impl CommitFlow {
     }
 
     fn git_output(&self, args: &[&str]) -> Result<std::process::Output, CommitFlowError> {
-        tddy_git_exec::git_command()
-            .map_err(std::io::Error::from)
-            .and_then(|mut git| git.args(args).current_dir(&self.repo_dir).output())
+        git.command().args(args).current_dir(&self.repo_dir).output()
             .map_err(|e| CommitFlowError(format!("git {}: {e}", args.join(" "))))
     }
 }

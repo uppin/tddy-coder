@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitProgram;
 use std::time::Duration;
 use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
 
@@ -35,6 +36,7 @@ use super::WorktreeServiceImpl;
 impl WorktreeServiceImpl {
     /// A service reading and writing this daemon's own stats cache under `tddy_data_dir`.
     pub fn new(
+        git: GitProgram,
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
@@ -42,6 +44,7 @@ impl WorktreeServiceImpl {
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
         Self {
+            git,
             fs: Arc::clone(&fs),
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(
                 cache_root.clone(),
@@ -251,7 +254,7 @@ impl WorktreeServiceImpl {
         }
         let main_repo = self.resolve_main_repo(&os_user, project_id.trim())?;
         let worktree_path = PathBuf::from(worktree_path_raw);
-        if !worktrees::worktree_path_is_listed(&main_repo, &worktree_path) {
+        if !worktrees::worktree_path_is_listed(&self.git, &main_repo, &worktree_path) {
             log::warn!(
                 "resolve_listed_worktree: worktree_path not in git worktree list: {:?}",
                 worktree_path

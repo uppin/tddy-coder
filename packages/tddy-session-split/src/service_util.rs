@@ -483,7 +483,6 @@ pub async fn create_session_worktree(
         // Resolved here, not on the async runtime: looking for the agent probes sockets,
         // and a slow one must not park a runtime worker outside the spawn deadline.
         let ssh_env = git_remote_ssh_env_for(&os_user);
-        let git = tddy_git_exec::resolved_git_program()?;
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
             &repo_root,
@@ -619,7 +618,6 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .branch
                 .clone()
                 .ok_or_else(|| anyhow::anyhow!("no branch recorded after worktree setup"))?;
-            let git = tddy_git_exec::resolved_git_program()?;
             // Resolve the remote from the persisted integration base ref (`<remote>/<branch>`),
             // falling back to main-worktree detection then `origin` as the last resort.
             let remote = cs

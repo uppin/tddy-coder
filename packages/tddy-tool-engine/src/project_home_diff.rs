@@ -23,19 +23,18 @@ pub(crate) async fn worktree_diff(worktree: &Path, base_ref: &str) -> Result<Str
 }
 
 async fn diff_over_index(worktree: &Path, base_ref: &str, index: &Path) -> Result<String, String> {
-    git(worktree, index, &["read-tree", "HEAD"]).await?;
-    git(worktree, index, &["add", "-A"]).await?;
-    git(
-        worktree,
+    git_in(git, worktree, index, &["read-tree", "HEAD"]).await?;
+    git_in(git, worktree, index, &["add", "-A"]).await?;
+    git_in(
+        git, worktree,
         index,
         &["diff", "--cached", "--no-color", base_ref, "--"],
     )
     .await
 }
 
-async fn git(worktree: &Path, index: &Path, args: &[&str]) -> Result<String, String> {
-    let output = tddy_git_exec::tokio_git_command()
-        .map_err(|e| e.to_string())?
+async fn git_in(git: &GitProgram, worktree: &Path, index: &Path, args: &[&str]) -> Result<String, String> {
+    let output = git.tokio_command()
         .arg("-C")
         .arg(worktree)
         .args(args)

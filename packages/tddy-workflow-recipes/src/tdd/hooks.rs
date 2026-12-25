@@ -180,7 +180,7 @@ impl RunnerHooks for TddWorkflowHooks {
 
             match task_id {
                 "acceptance-tests" => {
-                    hooks_common::ensure_worktree_for_session(
+                    hooks_common::ensure_worktree_for_session(git, 
                         &*self.fs,
                         &session_dir,
                         context,

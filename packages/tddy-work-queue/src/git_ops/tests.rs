@@ -187,41 +187,35 @@ fn nothing_is_aborted_when_the_operation_never_started() {
 }
 
 fn init_repo_with_commit(dir: &std::path::Path) -> String {
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["init", "--quiet", "-b", "master"])
         .current_dir(dir)
         .status()
         .expect("git init");
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(dir)
         .status()
         .expect("git config email");
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["config", "user.name", "Test"])
         .current_dir(dir)
         .status()
         .expect("git config name");
     let f = dir.join("file.txt");
     std::fs::write(&f, "initial").expect("write file");
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(dir)
         .status()
         .expect("git add");
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "initial"])
         .current_dir(dir)
         .status()
         .expect("git commit");
     // Return HEAD sha
-    let out = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let out = git.command()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()
@@ -238,21 +232,18 @@ fn merge_base_returns_common_ancestor_in_real_repo() {
     let base_sha = init_repo_with_commit(root);
 
     // Create a feature branch with one more commit
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["checkout", "-b", "feature"])
         .current_dir(root)
         .status()
         .expect("git checkout feature");
     std::fs::write(root.join("feature.txt"), "feature").unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "feature commit"])
         .current_dir(root)
         .status()
@@ -278,8 +269,7 @@ fn rebase_onto_succeeds_for_clean_rebase() {
     init_repo_with_commit(root);
     // Record the initial commit as old_base
     let old_base_sha = {
-        let out = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let out = git.command()
             .args(["rev-parse", "HEAD"])
             .current_dir(root)
             .output()
@@ -288,42 +278,36 @@ fn rebase_onto_succeeds_for_clean_rebase() {
     };
 
     // Create new_base branch (adds base.txt)
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["checkout", "-b", "new-base"])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("base.txt"), "base change").unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "new base change"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // Create feature branch off old_base (adds feature.txt — no conflict with base.txt)
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["checkout", "-b", "feature", &old_base_sha])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("feature.txt"), "feature change").unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "feature change"])
         .current_dir(root)
         .status()
@@ -347,8 +331,7 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
     init_repo_with_commit(root);
 
     let old_base_sha = {
-        let out = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let out = git.command()
             .args(["rev-parse", "HEAD"])
             .current_dir(root)
             .output()
@@ -357,42 +340,36 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
     };
 
     // new-base changes file.txt (same file as feature will change → conflict)
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["checkout", "-b", "new-base"])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("file.txt"), "new base version").unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "new base version"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // feature branch also changes file.txt differently → guaranteed conflict
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["checkout", "-b", "feature", &old_base_sha])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("file.txt"), "feature version").unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    git.command()
         .args(["commit", "--quiet", "-m", "feature version"])
         .current_dir(root)
         .status()
@@ -408,8 +385,7 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
     );
 
     // …and no in-progress rebase must remain (git status clean enough to run git commands)
-    let _status_out = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let _status_out = git.command()
         .args(["rebase", "--show-current-patch"])
         .current_dir(root)
         .output();

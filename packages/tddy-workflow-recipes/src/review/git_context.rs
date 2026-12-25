@@ -1,5 +1,6 @@
 //! Git merge-base and diff context for the **inspect** step (deterministic, same in all environments).
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 /// Max bytes of `git diff --stat` output embedded in agent prompts (memory / model limits).
@@ -42,9 +43,8 @@ pub fn resolve_git_repo_root(start: &Path) -> Option<PathBuf> {
     }
 }
 
-fn git_output(repo: &Path, args: &[&str]) -> Result<String, String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+fn git_output(git: &GitProgram, repo: &Path, args: &[&str]) -> Result<String, String> {
+    let out = git.command()
         .current_dir(repo)
         .args(args)
         .output()
@@ -59,14 +59,10 @@ fn git_output(repo: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn git_merge_base(repo: &Path, other: &str) -> Option<String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo)
+fn git_merge_base(git: &GitProgram, repo: &Path, other: &str) -> Option<String> {
+    let out = git.command().current_dir(repo)
                 .args(["merge-base", "HEAD", other])
                 .output()
-        })
         .ok()?;
     if !out.status.success() {
         return None;
@@ -84,7 +80,7 @@ fn git_merge_base(repo: &Path, other: &str) -> Option<String> {
 ///
 /// This matches common CI/mainline workflows; operators may override focus via elicitation.
 #[must_use]
-pub fn merge_base_commit_for_review(repo: &Path) -> String {
+pub fn merge_base_commit_for_review(git: &GitProgram, repo: &Path) -> String {
     log::debug!("merge_base_commit_for_review: repo={}", repo.display());
     for candidate in [
         "origin/HEAD",
@@ -93,7 +89,7 @@ pub fn merge_base_commit_for_review(repo: &Path) -> String {
         "main",
         "master",
     ] {
-        if let Some(base) = git_merge_base(repo, candidate) {
+        if let Some(base) = git_merge_base(git, repo, candidate) {
             log::info!(
                 "merge_base_commit_for_review: using merge-base with {} -> {}",
                 candidate,
@@ -102,7 +98,7 @@ pub fn merge_base_commit_for_review(repo: &Path) -> String {
             return base;
         }
     }
-    if let Ok(h) = git_output(repo, &["rev-parse", "HEAD"]) {
+    if let Ok(h) = git_output(git, repo, &["rev-parse", "HEAD"]) {
         log::info!(
             "merge_base_commit_for_review: fallback to HEAD (no shared base with mainline refs) -> {}",
             h
@@ -115,14 +111,10 @@ pub fn merge_base_commit_for_review(repo: &Path) -> String {
 
 /// Diff stat and truncated diff for agent prompt context (read-only review scope).
 #[must_use]
-pub fn format_diff_context_for_prompt(repo: &Path, merge_base: &str) -> String {
-    let stat = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo)
+pub fn format_diff_context_for_prompt(git: &GitProgram, repo: &Path, merge_base: &str) -> String {
+    let stat = git.command().current_dir(repo)
                 .args(["diff", "--stat", &format!("{merge_base}..HEAD")])
-                .output()
-        });
+                .output();
     let stat_block = match stat {
         Ok(o) if o.status.success() => {
             let raw = String::from_utf8_lossy(&o.stdout);
@@ -144,13 +136,9 @@ pub fn format_diff_context_for_prompt(repo: &Path, merge_base: &str) -> String {
         Err(e) => format!("(git diff --stat failed: {e})"),
     };
 
-    let diff = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo)
+    let diff = git.command().current_dir(repo)
                 .args(["diff", &format!("{merge_base}..HEAD"), "--", "."])
-                .output()
-        });
+                .output();
     let diff_block = match diff {
         Ok(o) if o.status.success() => {
             let s = String::from_utf8_lossy(&o.stdout);

@@ -32,7 +32,7 @@ pub(crate) async fn open_conversation_worktree(
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|unsafe_id| Status::invalid_argument(unsafe_id.to_string()))?;
     ConversationWorktrees::new(
-        tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git.clone(),
         std::sync::Arc::new(tddy_fs::DiskFs),
         session_worktree,
         session_id,

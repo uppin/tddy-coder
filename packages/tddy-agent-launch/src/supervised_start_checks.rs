@@ -279,7 +279,7 @@ pub(crate) fn the_primary_checkout_of(
         service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
     let reused = tddy_core::worktree_path_for_branch(
-        &tddy_git_exec::resolved_git_program().ok()?,
+        git,
         &repo_root,
         tddy_core::local_branch_name(selected_branch),
     )?;

@@ -62,9 +62,9 @@ impl RunnerHooks for ReviewWorkflowHooks {
         let repo_root = working.as_ref().and_then(|p| resolve_git_repo_root(p));
 
         let git_block = if let Some(ref repo) = repo_root {
-            let base = merge_base_commit_for_review(repo);
+            let base = merge_base_commit_for_review(git, repo);
             log::debug!("[review hooks] repo={} merge_base={}", repo.display(), base);
-            format_diff_context_for_prompt(repo, &base)
+            format_diff_context_for_prompt(git, repo, &base)
         } else {
             log::info!(
                 "[review hooks] no git repo found from worktree_dir/output_dir/session_dir; diff context omitted"

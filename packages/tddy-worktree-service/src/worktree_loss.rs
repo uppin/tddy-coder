@@ -11,6 +11,7 @@
 //! Read here for a worktree on this host, and through a [`RemoteShell`] for one on a session's
 //! target — the same commands, the same parser.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 use tddy_remote_shell::{ExecOutput, ExecRequest, RemoteShell};
@@ -142,18 +143,18 @@ fn parse_count(count: &str) -> Result<u32, WorktreeSyncError> {
 /// What removing `worktree`, on this host, would lose. `base` is the commit the session was cut
 /// from, when it recorded one: commits it holds are not losses. A recorded base that no longer
 /// resolves holds nothing, so the commits it held are listed as losses.
-pub fn read_local_worktree_loss(
+pub fn read_local_worktree_loss(git: &GitProgram, 
     worktree: &Path,
     base: Option<&str>,
 ) -> Result<WorktreeLoss, WorktreeSyncError> {
-    let status = git_stdout(worktree, &PORCELAIN_STATUS_ARGS)?;
+    let status = git_stdout(git, worktree, &PORCELAIN_STATUS_ARGS)?;
     let dirty_files = parse_porcelain_status(&status)?;
     let base = match base {
-        Some(base) => local_base_commit(worktree, base)?,
+        Some(base) => local_base_commit(git, worktree, base)?,
         None => None,
     };
-    let count = git_stdout(worktree, &as_strs(&unpushed_count_args(base.as_deref())))?;
-    let listing = git_stdout(worktree, &as_strs(&unpushed_listing_args(base.as_deref())))?;
+    let count = git_stdout(git, worktree, &as_strs(&unpushed_count_args(base.as_deref())))?;
+    let listing = git_stdout(git, worktree, &as_strs(&unpushed_listing_args(base.as_deref())))?;
     Ok(WorktreeLoss {
         dirty_files,
         unpushed: parse_commit_lines(&listing),
@@ -166,9 +167,9 @@ fn as_strs(args: &[String]) -> Vec<&str> {
 }
 
 /// The commit `base` names in `worktree`'s repository; `None` when it names none.
-fn local_base_commit(worktree: &Path, base: &str) -> Result<Option<String>, WorktreeSyncError> {
+fn local_base_commit(git: &GitProgram, worktree: &Path, base: &str) -> Result<Option<String>, WorktreeSyncError> {
     let args = base_commit_args(base);
-    let out = run_git(worktree, &as_strs(&args))?;
+    let out = run_git(git, worktree, &as_strs(&args))?;
     match out.status.code() {
         Some(0) => Ok(Some(
             String::from_utf8_lossy(&out.stdout).trim().to_string(),

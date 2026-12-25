@@ -68,7 +68,7 @@ impl RunnerHooks for MergePrWorkflowHooks {
 
         if task_id == TASK_SYNC_MAIN {
             if let Some(ref session_dir) = context.get_sync::<PathBuf>("session_dir") {
-                hooks_common::ensure_worktree_for_session(
+                hooks_common::ensure_worktree_for_session(git, 
                     &*self.fs,
                     session_dir.as_path(),
                     context,
@@ -88,13 +88,13 @@ impl RunnerHooks for MergePrWorkflowHooks {
         let repo_root: Option<PathBuf> = working.as_ref().and_then(|p| resolve_git_repo_root(p));
 
         let git_block = if let Some(ref repo) = repo_root {
-            let base = merge_base_commit_for_review(repo);
+            let base = merge_base_commit_for_review(git, repo);
             log::debug!(
                 "[merge-pr hooks] repo={} merge_base={}",
                 repo.display(),
                 base
             );
-            format_diff_context_for_prompt(repo, &base)
+            format_diff_context_for_prompt(git, repo, &base)
         } else {
             log::info!(
                 "[merge-pr hooks] no git repo from worktree_dir/output_dir/session_dir; diff context omitted"

@@ -2,6 +2,7 @@
 //! PR commits and `mergeable` through the GitHub inbox, the behind count from remote tips in the queue
 //! owner's checkout (`base_sync::count_divergence`). Nothing local is touched; the clone is fetched.
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -45,7 +46,7 @@ async fn live_pr_commits(
 
 /// The behind count of `item` against its line `parent`, from remote tips; `None` when the parent is
 /// merged, planned (no live PR / no branch) or a tip cannot be read.
-async fn behind_of(
+async fn behind_of(git: &GitProgram, 
     inbox: &GithubInbox,
     repo: &RepoSlug,
     repo_root: Option<&PathBuf>,
@@ -66,14 +67,10 @@ async fn behind_of(
     let item_branch = item_branch.to_string();
     tokio::task::spawn_blocking(move || {
         let tip = |branch: &str| -> Option<String> {
-            let out = tddy_git_exec::git_command()
-                .map_err(std::io::Error::from)
-                .and_then(|mut git| {
-                    git.current_dir(&repo_root)
+            let out = git.command().current_dir(&repo_root)
                         .args(["rev-parse", "--verify", "--quiet"])
                         .arg(format!("origin/{branch}^{{commit}}"))
                         .output()
-                })
                 .ok()?;
             out.status
                 .success()
@@ -81,7 +78,7 @@ async fn behind_of(
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
         tddy_session_worktree::base_sync::count_divergence(
-            &tddy_git_exec::resolved_git_program().ok()?,
+            git,
             &repo_root,
             &base_sha,
             &head_sha,
@@ -121,7 +118,7 @@ async fn live_ancestors(
 }
 
 /// Every branch-owning item's chain health. `line` is the queue's line edges (inbox, else planned).
-pub async fn queue_chain_health(
+pub async fn queue_chain_health(git: &GitProgram, 
     inbox: &GithubInbox,
     repo: &RepoSlug,
     queue: &WorkQueue,
@@ -150,7 +147,7 @@ pub async fn queue_chain_health(
             LineEndpoint::Item(id) => by_id.get(id.as_str()).map(|p| p.branch.as_str()),
             LineEndpoint::Trunk(b) | LineEndpoint::External(b) => Some(b.as_str()),
         };
-        let behind = behind_of(
+        let behind = behind_of(git, 
             inbox,
             repo,
             repo_root.as_ref(),

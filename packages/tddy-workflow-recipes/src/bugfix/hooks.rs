@@ -197,7 +197,7 @@ impl RunnerHooks for BugfixWorkflowHooks {
                     merge_analyze_summary_into_prompt(&*self.fs, context, session_dir.as_path());
                     // Align with TDD `acceptance-tests`: create session worktree after triage names exist
                     // in `changeset.yaml` (from `analyze` submit), so reproduce runs against isolated tree.
-                    hooks_common::ensure_worktree_for_session(
+                    hooks_common::ensure_worktree_for_session(git, 
                         &*self.fs,
                         session_dir.as_path(),
                         context,

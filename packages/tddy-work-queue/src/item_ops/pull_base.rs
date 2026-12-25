@@ -1,5 +1,6 @@
 //! Taking a base branch's commits into a node's branch, inside that node's own worktree.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 /// How a node's branch takes its base's commits.
@@ -81,7 +82,7 @@ pub struct PullBaseReport {
 /// 6. A failed **push** is reported as `Ok` with `pushed = false` and a `push_error`, not as an
 ///    error (PRD D32). The local merge or rebase landed; rolling it back would be strictly worse
 ///    than saying so.
-pub fn pull_base_into_node_branch(
+pub fn pull_base_into_node_branch(git: &GitProgram, 
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -113,7 +114,6 @@ pub fn pull_base_into_node_branch(
         )
     })?;
 
-    let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
     let remote = tddy_git::detect_default_remote_name(&git, repo_root)
         .unwrap_or_else(|| "origin".to_string());
     let base_branch = tddy_git::local_branch_name_for_remote(base_branch, &remote);
@@ -150,7 +150,7 @@ pub fn pull_base_into_node_branch(
 
     // Before the fetch, before anything touches git state: a refusal here leaves the repository
     // byte-for-byte as it was found, remote-tracking refs included.
-    let outstanding = git_ops::worktree_is_clean(&worktree)
+    let outstanding = git_ops::worktree_is_clean(git, &worktree)
         .map_err(|e| format!("{OP}: could not read the state of '{branch}': {e}"))?;
     if !outstanding.is_empty() {
         if dirty_worktree_action.trim() != COMMIT_DIRTY_WORKTREE {
@@ -160,13 +160,13 @@ pub fn pull_base_into_node_branch(
                 outstanding.join(", ")
             ));
         }
-        commit_outstanding_work(OP, &worktree, &remote, &branch, commit_message)?;
+        commit_outstanding_work(git, OP, &worktree, &remote, &branch, commit_message)?;
     }
 
-    git_ops::fetch_ref(&worktree, &remote, base_branch)
+    git_ops::fetch_ref(git, &worktree, &remote, base_branch)
         .map_err(|e| format!("{OP}: could not fetch '{base_branch}' from '{remote}': {e}"))?;
     let base_ref = format!("{remote}/{base_branch}");
-    if git_ops::ref_sha(&worktree, &base_ref).is_none() {
+    if git_ops::ref_sha(git, &worktree, &base_ref).is_none() {
         return Err(format!(
             "{OP}: '{base_ref}' names no commit after fetching from '{remote}', so '{branch}' has \
              no base to take"
@@ -185,14 +185,14 @@ pub fn pull_base_into_node_branch(
     // rejection, and neither can clobber anyone's work.
     let lease_sha = match strategy {
         BaseSyncStrategy::Rebase => {
-            git_ops::ref_sha(&worktree, &format!("refs/remotes/{remote}/{branch}"))
+            git_ops::ref_sha(git, &worktree, &format!("refs/remotes/{remote}/{branch}"))
         }
         BaseSyncStrategy::Merge => None,
     };
 
     let outcome = match strategy {
-        BaseSyncStrategy::Merge => git_ops::merge_ref_into_worktree(&worktree, &base_ref),
-        BaseSyncStrategy::Rebase => git_ops::rebase_branch_onto_ref(&worktree, &base_ref),
+        BaseSyncStrategy::Merge => git_ops::merge_ref_into_worktree(git, &worktree, &base_ref),
+        BaseSyncStrategy::Rebase => git_ops::rebase_branch_onto_ref(git, &worktree, &base_ref),
     }
     .map_err(|e| {
         format!(
@@ -215,7 +215,7 @@ pub fn pull_base_into_node_branch(
             return Ok(PullBaseReport {
                 strategy: strategy.name(),
                 changed: false,
-                head_sha: git_ops::head_sha(&worktree)
+                head_sha: git_ops::head_sha(git, &worktree)
                     .map_err(|e| format!("{OP}: could not read the tip of '{branch}': {e}"))?,
                 pushed: false,
                 push_error: None,
@@ -227,8 +227,8 @@ pub fn pull_base_into_node_branch(
     // A push that fails is reported, never rolled back: the merge or rebase is real local work, and
     // undoing it would be strictly worse than saying the remote does not have it yet.
     let push = match lease_sha {
-        Some(lease_sha) => git_ops::force_push_with_lease(&worktree, &remote, &branch, &lease_sha),
-        None => git_ops::push_branch(&worktree, &remote, &branch),
+        Some(lease_sha) => git_ops::force_push_with_lease(git, &worktree, &remote, &branch, &lease_sha),
+        None => git_ops::push_branch(git, &worktree, &remote, &branch),
     };
     let push_error = push.err().map(|e| e.to_string());
 
@@ -243,7 +243,7 @@ pub fn pull_base_into_node_branch(
 
 /// Commit the worktree's outstanding tracked changes and push them, so the pull starts from a clean
 /// tree without any of the operator's work having been stashed, discarded or merged into.
-fn commit_outstanding_work(
+fn commit_outstanding_work(git: &GitProgram, 
     op: &str,
     worktree: &Path,
     remote: &str,
@@ -256,10 +256,10 @@ fn commit_outstanding_work(
             "{op}: committing the outstanding changes in '{branch}' first needs a commit message"
         ));
     }
-    crate::git_ops::commit_all_tracked(worktree, commit_message).map_err(|e| {
+    crate::git_ops::commit_all_tracked(git, worktree, commit_message).map_err(|e| {
         format!("{op}: could not commit the outstanding changes in '{branch}': {e}")
     })?;
-    crate::git_ops::push_branch(worktree, remote, branch).map_err(|e| {
+    crate::git_ops::push_branch(git, worktree, remote, branch).map_err(|e| {
         format!(
             "{op}: the outstanding changes in '{branch}' were committed but could not be pushed: \
              {e}"

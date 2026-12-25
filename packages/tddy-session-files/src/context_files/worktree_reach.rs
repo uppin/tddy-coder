@@ -56,8 +56,7 @@ impl<'a> WorktreeReach<'a> {
             Some(reach) => reach,
             None => Cow::Owned(
                 context_reach_on(
-                    &tddy_git_exec::resolved_git_program()
-                        .map_err(|e| Status::internal(e.to_string()))?,
+                    git,
                     &tddy_fs::DiskFs,
                     self.worktree_root,
                     self.globs,

@@ -5,6 +5,7 @@
 //! never quote different totals for one checkout. The counts are parsed by
 //! [`crate::worktree_diff::parse_git_diff_numstat`], the same parser the Worktrees screen reads with.
 
+use tddy_git_exec_contract::GitProgram;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
@@ -26,8 +27,8 @@ use crate::worktrees::{parse_git_diff_numstat, WorktreeNumstat};
 ///
 /// A checkout git cannot read snapshots as empty rather than failing — this feeds a periodic poll
 /// whose only recourse is to try again on the next tick.
-pub fn snapshot_worktree(worktree_root: &Path) -> WorktreeSnapshot {
-    snapshot_worktree_within(worktree_root, DEFAULT_SESSION_ROOM_GIT_TIMEOUT)
+pub fn snapshot_worktree(git: &GitProgram, worktree_root: &Path) -> WorktreeSnapshot {
+    snapshot_worktree_within(git, worktree_root, DEFAULT_SESSION_ROOM_GIT_TIMEOUT)
 }
 
 /// [`snapshot_worktree`] with the whole measurement — every `git` it runs — bounded by `budget`.
@@ -35,12 +36,12 @@ pub fn snapshot_worktree(worktree_root: &Path) -> WorktreeSnapshot {
 /// The budget is a deadline over the sequence, not a per-command allowance, so a repository that
 /// answers three commands slowly cannot spend three budgets: what the poll loop waits for is what
 /// the operator configured (`session_room.git_timeout_ms`), once.
-pub fn snapshot_worktree_within(worktree_root: &Path, budget: Duration) -> WorktreeSnapshot {
+pub fn snapshot_worktree_within(git: &GitProgram, worktree_root: &Path, budget: Duration) -> WorktreeSnapshot {
     let deadline = Instant::now() + budget;
-    let numstat = numstat_within(worktree_root, deadline);
+    let numstat = numstat_within(git, worktree_root, deadline);
     WorktreeSnapshot {
-        head_commit: git_stdout(worktree_root, &["rev-parse", "HEAD"], deadline),
-        branch: git_stdout(
+        head_commit: git_stdout(git, worktree_root, &["rev-parse", "HEAD"], deadline),
+        branch: git_stdout(git, 
             worktree_root,
             &["rev-parse", "--abbrev-ref", "HEAD"],
             deadline,
@@ -49,7 +50,7 @@ pub fn snapshot_worktree_within(worktree_root: &Path, budget: Duration) -> Workt
         changed_files: numstat.changed_files,
         lines_added: numstat.lines_added,
         lines_removed: numstat.lines_removed,
-        untracked_files: untracked_file_count(worktree_root, deadline),
+        untracked_files: untracked_file_count(git, worktree_root, deadline),
         // Deliberately NOT measured here. Writing a WIP tree is not a read: `git add -A` stages
         // the whole checkout and materialises loose blob and tree objects in the project's shared
         // object database. Doing that inside a function named "snapshot" would make every poll of
@@ -66,8 +67,8 @@ pub fn snapshot_worktree_within(worktree_root: &Path, budget: Duration) -> Workt
 
 /// The working tree's diff against HEAD, run and parsed exactly as [`crate::worktrees`] does it for
 /// the Worktrees screen — only under this module's deadline.
-fn numstat_within(worktree_root: &Path, deadline: Instant) -> WorktreeNumstat {
-    parse_git_diff_numstat(&git_stdout(
+fn numstat_within(git: &GitProgram, worktree_root: &Path, deadline: Instant) -> WorktreeNumstat {
+    parse_git_diff_numstat(&git_stdout(git, 
         worktree_root,
         &["diff", "--numstat", "HEAD"],
         deadline,
@@ -77,8 +78,8 @@ fn numstat_within(worktree_root: &Path, deadline: Instant) -> WorktreeNumstat {
 /// How many files in the checkout git has never been told about: the `??` entries of
 /// `git status --porcelain`, and only those. Every other status line describes a path the numstat
 /// diff has already accounted for.
-fn untracked_file_count(worktree_root: &Path, deadline: Instant) -> u32 {
-    git_stdout(worktree_root, &["status", "--porcelain"], deadline)
+fn untracked_file_count(git: &GitProgram, worktree_root: &Path, deadline: Instant) -> u32 {
+    git_stdout(git, worktree_root, &["status", "--porcelain"], deadline)
         .lines()
         .filter(|line| line.starts_with("??"))
         .count() as u32
@@ -92,19 +93,19 @@ fn untracked_file_count(worktree_root: &Path, deadline: Instant) -> u32 {
 /// answering — would otherwise cost one live process and one occupied pool thread *per poll*,
 /// forever: at a two-second interval that is a room quietly eating a process-wide pool (512 threads
 /// by default) that the spawn worker and every other blocking caller shares.
-pub fn git_stdout(worktree_root: &Path, args: &[&str], deadline: Instant) -> String {
-    git_stdout_with(worktree_root, args, &[], deadline)
+pub fn git_stdout(git: &GitProgram, worktree_root: &Path, args: &[&str], deadline: Instant) -> String {
+    git_stdout_with(git, worktree_root, args, &[], deadline)
 }
 
 /// [`git_stdout`] with extra environment for the child — `GIT_INDEX_FILE` for the WIP tree, the
 /// identity the session room's `publish_wip_ref` signs with — and the same "empty string when git could not answer".
-pub fn git_stdout_with(
+pub fn git_stdout_with(git: &GitProgram, 
     worktree_root: &Path,
     args: &[&str],
     envs: &[(&str, &OsStr)],
     deadline: Instant,
 ) -> String {
-    match git_output(worktree_root, args, envs, deadline) {
+    match git_output(git, worktree_root, args, envs, deadline) {
         Ok(stdout) => String::from_utf8_lossy(&stdout).trim().to_string(),
         Err(reason) => {
             warn!("snapshot_worktree: {reason}");
@@ -122,7 +123,7 @@ pub fn git_stdout_with(
 /// The failure is returned rather than logged here because the callers differ in what a failure
 /// means: a measurement that could not be taken is a warning and an empty reading, while a WIP ref
 /// that could not be published is an error its caller has to see.
-pub fn git_output(
+pub fn git_output(git: &GitProgram, 
     worktree_root: &Path,
     args: &[&str],
     envs: &[(&str, &OsStr)],
@@ -134,7 +135,7 @@ pub fn git_output(
             "no time left for git {args:?} in {worktree_root:?}; the measurement is incomplete"
         ));
     }
-    let mut command = tddy_git_exec::git_command().map_err(|e| e.to_string())?;
+    let mut command = git.command();
     for (name, value) in envs {
         command.env(name, value);
     }
@@ -212,8 +213,7 @@ mod tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        let output = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let output = git.command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

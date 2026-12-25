@@ -1,5 +1,6 @@
 //! Git operations for **merge-pr** (fetch `origin`, merge default branch into feature, push).
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use crate::review::resolve_git_repo_root;
@@ -21,9 +22,8 @@ pub struct MergePrSyncReport {
     pub strategy: &'static str,
 }
 
-fn run_git(repo: &Path, args: &[&str]) -> Result<std::process::Output, String> {
-    tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+fn run_git(git: &GitProgram, repo: &Path, args: &[&str]) -> Result<std::process::Output, String> {
+    git.command()
         .current_dir(repo)
         .args(args)
         .output()
@@ -37,7 +37,7 @@ fn run_git(repo: &Path, args: &[&str]) -> Result<std::process::Output, String> {
 }
 
 /// Fetch `origin`, merge **`origin/main`** (or configured remote/branch) into `HEAD`.
-pub fn sync_feature_with_origin_main(
+pub fn sync_feature_with_origin_main(git: &GitProgram, 
     config: &MergePrGitConfig,
 ) -> Result<MergePrSyncReport, String> {
     let Some(root) = config.session_worktree.as_ref() else {
@@ -65,7 +65,7 @@ pub fn sync_feature_with_origin_main(
     let branch = config.default_branch.as_deref().unwrap_or("main");
     let merge_ref = format!("{remote}/{branch}");
 
-    let fetch = run_git(&repo_root, &["fetch", remote])?;
+    let fetch = run_git(git, &repo_root, &["fetch", remote])?;
     if !fetch.status.success() {
         return Err(format!(
             "git fetch {remote} failed: {}",
@@ -73,12 +73,12 @@ pub fn sync_feature_with_origin_main(
         ));
     }
 
-    let merge = run_git(&repo_root, &["merge", &merge_ref, "--no-edit"])?;
+    let merge = run_git(git, &repo_root, &["merge", &merge_ref, "--no-edit"])?;
     if merge.status.success() {
         return Ok(MergePrSyncReport { strategy: "merge" });
     }
 
-    let ls = run_git(&repo_root, &["ls-files", "-u"])?;
+    let ls = run_git(git, &repo_root, &["ls-files", "-u"])?;
     if !ls.status.success() {
         return Err(format!(
             "git ls-files -u failed after merge attempt: {}",
@@ -103,9 +103,8 @@ pub fn sync_feature_with_origin_main(
 }
 
 /// Fail closed when the index still has unmerged paths.
-pub fn ensure_no_unmerged_paths(repo_root: &Path) -> Result<(), String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+pub fn ensure_no_unmerged_paths(git: &GitProgram, repo_root: &Path) -> Result<(), String> {
+    let out = git.command()
         .current_dir(repo_root)
         .args(["ls-files", "-u"])
         .output()

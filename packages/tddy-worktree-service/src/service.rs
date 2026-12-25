@@ -6,6 +6,7 @@
 //! user, the project to *this* host's main repo, and — for anything that touches a path — gate on
 //! git's own `worktree list`, so filesystem access can never escape a real checkout.
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -64,6 +65,8 @@ mod inspector;
 /// a `tokio::spawn`ed task which must own a `'static` service.
 #[derive(Clone)]
 pub struct WorktreeServiceImpl {
+    /// The git every worktree read and write here runs.
+    git: GitProgram,
     config: DaemonConfig,
     tddy_data_dir: PathBuf,
     user_resolver: SessionUserResolver,
@@ -153,12 +156,13 @@ impl WorktreeService for WorktreeServiceImpl {
         let repo = main_repo.clone();
         let refresh = req.refresh;
 
+        let git = self.git.clone();
         let snapshots = blocking_within(
             self.request_timeout(),
             "ListWorktreesForProject: cache read/refresh",
             move || {
                 if refresh {
-                    cache.refresh_stats_for_project(&pid, &repo);
+                    cache.refresh_stats_for_project(&git, &pid, &repo);
                 }
                 Ok(cache.list_cached_stats(&pid))
             },
@@ -229,8 +233,9 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let repo_blocking = main_repo.clone();
         let wt_blocking = worktree_path.clone();
+        let git = self.git.clone();
         let removed = blocking_within(self.request_timeout(), "RemoveWorktree", move || {
-            Ok(worktrees::remove_worktree_under_repo(
+            Ok(worktrees::remove_worktree_under_repo(&git, 
                 &repo_blocking,
                 &wt_blocking,
             ))
@@ -275,8 +280,9 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let repo_blocking = main_repo.clone();
         let wt_blocking = worktree_path.clone();
+        let git = self.git.clone();
         let cleaned = blocking_within(self.request_timeout(), "CleanWorktree", move || {
-            Ok(worktrees::clean_worktree_under_repo(
+            Ok(worktrees::clean_worktree_under_repo(&git, 
                 &repo_blocking,
                 &wt_blocking,
             ))
@@ -331,27 +337,24 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let repo_blocking = main_repo.clone();
         let session_dir_blocking = session_dir.clone();
+        let git = self.git.clone();
         let restored = blocking_within(
             self.request_timeout(),
             "RestoreSessionWorktree",
             move || {
-                Ok(tddy_git_exec::resolved_git_program()
-                    .map_err(|e| e.to_string())
-                    .and_then(|git| {
-                        tddy_core::resolve_persisted_worktree_integration_base_for_session(
-                            &git,
-                            &session_dir_blocking,
-                            &repo_blocking,
-                        )
-                        .and_then(|base_ref| {
-                            tddy_core::setup_worktree_for_session_with_integration_base(
-                                &git,
-                                &repo_blocking,
-                                &session_dir_blocking,
-                                &base_ref,
-                            )
-                        })
-                    }))
+                Ok(tddy_core::resolve_persisted_worktree_integration_base_for_session(
+                    &git,
+                    &session_dir_blocking,
+                    &repo_blocking,
+                )
+                .and_then(|base_ref| {
+                    tddy_core::setup_worktree_for_session_with_integration_base(
+                        &git,
+                        &repo_blocking,
+                        &session_dir_blocking,
+                        &base_ref,
+                    )
+                }))
             },
         )
         .await?;
@@ -380,8 +383,9 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let rel_path = req.rel_path.clone();
         let fs = Arc::clone(&self.fs);
+        let git = self.git.clone();
         let entries = blocking_within(self.request_timeout(), "ListWorktreeDirectory", move || {
-            Ok(crate::worktree_files::list_worktree_directory_entries_on(
+            Ok(crate::worktree_files::list_worktree_directory_entries_on(&git, 
                 &*fs,
                 &worktree_root,
                 &rel_path,
@@ -410,8 +414,9 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let rel_path = req.rel_path.clone();
         let fs = Arc::clone(&self.fs);
+        let git = self.git.clone();
         let content = blocking_within(self.request_timeout(), "ReadWorktreeFile", move || {
-            Ok(crate::worktree_files::read_worktree_file_utf8_on(
+            Ok(crate::worktree_files::read_worktree_file_utf8_on(&git, 
                 &*fs,
                 &worktree_root,
                 &rel_path,
@@ -449,11 +454,12 @@ impl WorktreeService for WorktreeServiceImpl {
         // runtime exactly as the unary read's do. Both can fail the call outright, which is why they
         // happen here rather than inside the stream: a refusal that arrived as a stream item would
         // have to be told apart from a mid-stream read error.
+        let git = self.git.clone();
         let bytes = blocking_within(
             self.request_timeout(),
             "StreamReadWorktreeFile",
             move || {
-                Ok(crate::worktree_files::read_worktree_file_bytes_on(
+                Ok(crate::worktree_files::read_worktree_file_bytes_on(&git, 
                     &*fs,
                     &worktree_root,
                     &rel_path,
@@ -501,11 +507,12 @@ impl WorktreeService for WorktreeServiceImpl {
         let repo = main_repo.clone();
         let snapshot_calculator = Arc::clone(&calculator);
         let snapshot_project = project_id.to_string();
+        let git = self.git.clone();
         let rows = blocking_within(
             self.request_timeout(),
             "StreamWorktreeStats: git worktree list + diff",
             move || {
-                Ok(worktrees::project_worktree_snapshot(
+                Ok(worktrees::project_worktree_snapshot(&git, 
                     &repo,
                     &snapshot_calculator,
                     &snapshot_project,
@@ -638,10 +645,11 @@ impl WorktreeService for WorktreeServiceImpl {
         // Membership-gate on git's own worktree list (mirrors RemoveWorktree::NotListed -> NotFound).
         let repo_check = main_repo.clone();
         let wt_check = worktree_path.clone();
+        let git = self.git.clone();
         let listed = blocking_within(
             self.request_timeout(),
             "CalculateWorktreeSize: worktree membership check",
-            move || Ok(worktrees::worktree_path_is_listed(&repo_check, &wt_check)),
+            move || Ok(worktrees::worktree_path_is_listed(&git, &repo_check, &wt_check)),
         )
         .await?;
         if !listed {

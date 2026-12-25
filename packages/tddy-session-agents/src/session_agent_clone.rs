@@ -1138,7 +1138,7 @@ impl CloneMirror {
     }
 
     async fn git_output(&self, args: &[&str]) -> Result<String, String> {
-        let mut command = tddy_git_exec::tokio_git_command().map_err(|e| e.to_string())?;
+        let mut command = git.tokio_command();
         command.args(args).current_dir(&self.worktree_path);
         // Carry the transport-shim env var so `git fetch origin` reaches the facilitating daemon's
         // `remote_git.RemoteGitService` over `tddy-remote-git-repo` (PRD AC37). Unset for a

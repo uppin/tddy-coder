@@ -297,8 +297,7 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
     // Given — a git repo with a tracked file and a gitignored file
     let repo = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        git.command()
             .args(args)
             .current_dir(repo.path())
             .env("GIT_AUTHOR_NAME", "T")

@@ -143,8 +143,7 @@ impl CutBranch {
     /// [`Self::delete`] by this daemon's own git.
     fn delete_here(&self) -> Result<(), String> {
         let refname = format!("refs/heads/{}", self.branch);
-        let present = tddy_git_exec::git_command()
-            .map_err(|e| e.to_string())?
+        let present = git.command()
             .current_dir(&self.repo_root)
             .args(["show-ref", "--verify", "--quiet", &refname])
             .status()
@@ -166,8 +165,7 @@ impl CutBranch {
                 ))
             }
         }
-        let out = tddy_git_exec::git_command()
-            .map_err(|e| e.to_string())?
+        let out = git.command()
             .current_dir(&self.repo_root)
             .args(["branch", "-D", &self.branch])
             .output()

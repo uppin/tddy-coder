@@ -37,6 +37,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
+use tddy_git_exec_contract::GitProgram;
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -90,6 +91,9 @@ pub use crate::project_home_target_host::{
 /// project a target may be in.
 #[async_trait]
 pub trait ProjectHomePort: Send + Sync {
+    /// The git this daemon runs, which the diff and the branch operations of these tools spawn.
+    fn git_program(&self) -> anyhow::Result<GitProgram>;
+
     /// Every session of `project_id` on this daemon except `home_session_id`.
     async fn list_sessions(
         &self,
@@ -156,8 +160,11 @@ pub trait ProjectHomePort: Send + Sync {
         tddy_worktree_service::session_git_ops::GitOpOutcome,
         tddy_worktree_service::session_git_ops::GitOpError,
     > {
+        let git = self.git_program().map_err(|e| {
+            tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string())
+        })?;
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::session_git_ops::run_git_op(&target, op, &identity)
+            tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
         })
         .await
         .map_err(|e| {
@@ -224,7 +231,7 @@ use tddy_worktree_service::session_target::resolve_session_target;
 /// A target or path refusal, and a failure of the port, come back as an `is_error` outcome whose
 /// message names what was refused. The role refusal is not here: it is the daemon's, and happens
 /// before this is called.
-pub async fn execute_project_home_tool(
+pub async fn execute_project_home_tool(git: &GitProgram, 
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     tool_name: &str,
@@ -243,7 +250,7 @@ pub async fn execute_project_home_tool(
         GET_SESSION_START => get_session_start(port, home, args).await,
         CANCEL_SESSION_START => cancel_session_start(port, home, args).await,
         DESCRIBE_SESSION_START_OPTIONS => describe_session_start_options(port, home, args).await,
-        READ_SESSION_WORKTREE => read_session_worktree(port, home, args).await,
+        READ_SESSION_WORKTREE => read_session_worktree(git, port, home, args).await,
         DIFF_SESSION_WORKTREE => diff_session_worktree(port, home, args).await,
         LIST_WORKTREES => run_list_worktrees(port, home, args).await,
         GET_WORKTREE => run_get_worktree(port, home, args).await,

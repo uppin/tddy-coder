@@ -140,7 +140,6 @@ pub async fn list_project_branches_as_user(
     let remote_for_closure = remote.clone();
     let branches =
         spawn_blocking_with_timeout(timeout, "ListProjectBranches: git remote refs", move || {
-            let git = tddy_git_exec::resolved_git_program()?;
             tddy_core::list_recent_remote_branches(&git, &repo_root, &remote_for_closure, limit)
                 .map_err(|e| anyhow::anyhow!("list_recent_remote_branches failed: {}", e))
         })
