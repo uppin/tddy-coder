@@ -4,7 +4,6 @@ tddy_rust_crate(
     name = "tddy-work-queue",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-fs",
         "//packages/tddy-git-exec",
         "//packages/tddy-git",
         "//packages/tddy-github",

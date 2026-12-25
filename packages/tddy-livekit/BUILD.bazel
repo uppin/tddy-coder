@@ -16,9 +16,7 @@ tddy_rust_crate(
     # `tddy-fs`, `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has
     # already unified (`tddy-fs` is built with `tokio` for the whole workspace).
     dev_deps = [
-        "//packages/tddy-core",
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
-        "//packages/tddy-workflow-recipes",
     ],
 )

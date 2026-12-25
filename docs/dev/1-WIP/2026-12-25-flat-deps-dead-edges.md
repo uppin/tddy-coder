@@ -3,7 +3,7 @@
 **Date**: 2026-12-25
 **Status**: 🚧 In Progress
 **Type**: Refactor
-**Complexity**: 2 — 14 crate(s), 25 allowlist row(s) cut, dependency deletions only
+**Complexity**: 2 — 22 allowlist row(s) cut (25 planned), dependency deletions and two `test_data` repoints
 **Snapshot mode:** full
 **PR**: [#1373](https://github.com/uppin/tddy-coder/pull/1373) · **Branch**: `feature/flat-deps/dead-edges` · **Title**: `refactor(deps): delete 25 dependencies no source file uses (#flat-deps 3/15)`
 
@@ -48,7 +48,7 @@ Full codebase exploration that grounded this plan: [initial-discovery.md](./2026
 
 ## Summary
 
-Cuts 25 deep → deep edge(s) of the flat-dependency allowlist ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour. Per row: delete the BUILD entry, the Cargo entry if present, and let `cargo` rewrite `Cargo.lock`. Before deleting P71–P75 (`tddy-coder` → `tddy-build-{buildroot,docker,qemu,rust,typescript}`) prove no plugin registry depends on linking them (grep `inventory`, `linkme`, `#[used]`, `ctor`); if one does, that row leaves this node and the decision is recorded.
+Cuts 22 deep → deep edge(s) (25 planned; `P200`, `T39`, `T74` are live, see § Decisions) of the flat-dependency allowlist ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour. Per row: delete the BUILD entry, the Cargo entry if present, and let `cargo` rewrite `Cargo.lock`. Before deleting P71–P75 (`tddy-coder` → `tddy-build-{buildroot,docker,qemu,rust,typescript}`) prove no plugin registry depends on linking them (grep `inventory`, `linkme`, `#[used]`, `ctor`); if one does, that row leaves this node and the decision is recorded.
 
 ## Background
 
@@ -56,8 +56,8 @@ The allowlist only shrinks (§ Allowlist). Baseline 2026-12-25: 661 rows (592 `P
 
 ## Responsibility
 
-- None new. Deletes the Bazel `deps`/`dev_deps` entries and the Cargo `[dependencies]`/`[dev-dependencies]` entries (and their `Cargo.lock` lines) of 25 edges that no `.rs` file of the dependent names.
-- Deleting the rows `P569`, `T60`, `P200`, `P100`, `P348`, `T19`, `T61`, `T2`, `T46`, `P565`, `T56`, `T39`, `T74`, `T36`, `T59`, `T20`, `P229`, `T16`, `T17`, `P73`, `T3`, `P71`, `P72`, `P74`, `P75` from `tools/flat-dependencies/allowlist.json` **and** their `MAY_STAY` lines in `tools/flat-dependencies/guard_test.py` (numbers never reused), and making the guard pass without them by cutting the edges.
+- None new. Deletes the Bazel `deps`/`dev_deps` entries and the Cargo `[dependencies]`/`[dev-dependencies]` entries (and their `Cargo.lock` lines) of the edges no `.rs` file of the dependent names; `tddy-core` and `tddy-github` read the sibling manifests and sources their shape tests need through `//:workspace-cargo-files`.
+- Deleting the rows `P569`, `T60`, `P100`, `P348`, `T19`, `T61`, `T2`, `T46`, `P565`, `T56`, `T36`, `T59`, `T20`, `P229`, `T16`, `T17`, `P73`, `T3`, `P71`, `P72`, `P74`, `P75` from `tools/flat-dependencies/allowlist.json` **and** their `MAY_STAY` lines in `tools/flat-dependencies/guard_test.py` (numbers never reused), and making the guard pass without them by cutting the edges.
 
 ## Boundaries
 
@@ -72,7 +72,6 @@ The allowlist only shrinks (§ Allowlist). Baseline 2026-12-25: 661 rows (592 `P
 |---|---|---|---|
 | `P569` | `tddy-work-queue` (deep_module) | `tddy-fs` | 5,358 / 4,976 |
 | `T60` | `tddy-core` (deep_module) | `tddy-fs` | 31 / 720 |
-| `P200` | `tddy-index-daemon` (deep_module) | `tddy-service` | 4,743 / 6,748 |
 | `P100` | `tddy-daemon-auth` (deep_module) | `tddy-core` | 1,500 / 4,914 |
 | `P348` | `tddy-telegram` (deep_module) | `tddy-core` | 1,005 / 570 |
 | `T19` | `tddy-livekit` (deep_module) | `tddy-core` | 2,221 / 958 |
@@ -81,8 +80,6 @@ The allowlist only shrinks (§ Allowlist). Baseline 2026-12-25: 661 rows (592 `P
 | `T46` | `tddy-tools` (deep_module) | `tddy-changeset` | 6,351 / 7,700 |
 | `P565` | `tddy-tools` (deep_module) | `tddy-sandbox` | 6,351 / 7,700 |
 | `T56` | `tddy-agent-backend` (deep_module) | `tddy-sandbox` | 8,692 / 6,071 |
-| `T39` | `tddy-supervisor` (deep_module) | `tddy-coding-agent-specs` | 6,276 / 6,637 |
-| `T74` | `tddy-usage` (deep_module) | `tddy-coding-agent-specs` | 1,596 / 1,287 |
 | `T36` | `tddy-session-worktree` (deep_module) | `tddy-remote-shell` | 1,054 / 2,578 |
 | `T59` | `tddy-core` (deep_module) | `tddy-actions` | 31 / 720 |
 | `T20` | `tddy-livekit` (deep_module) | `tddy-workflow-recipes` | 2,221 / 958 |
@@ -112,7 +109,7 @@ None — no node of the streak delivers anything this PR consumes.
 
 ## Draft PR contract
 
-The first push of this PR (commit 2): the rows P569, T60, P200, P100, P348, T19, T61, T2, T46, P565, T56, T39, T74, T36, T59, T20, P229, T16, T17, P73, T3, P71, P72, P74, P75 deleted from `allowlist.json` and `MAY_STAY`, and `bazel/acceptance/flat-deps-dead-edges.txt` listing the Bazel targets of the crates it touches plus `//tools/flat-dependencies:guard_test`. `guard_test` is then **red** — it names each deleted row's edge as forbidden and unlisted — and that is the acceptance test this PR turns green.
+The first push of this PR (commit 2): the rows `P569`, `T60`, `P100`, `P348`, `T19`, `T61`, `T2`, `T46`, `P565`, `T56`, `T36`, `T59`, `T20`, `P229`, `T16`, `T17`, `P73`, `T3`, `P71`, `P72`, `P74`, `P75` (`P200`, `T39`, `T74` were also deleted by that commit and are restored, § Decisions) deleted from `allowlist.json` and `MAY_STAY`, and `bazel/acceptance/flat-deps-dead-edges.txt` listing the Bazel targets of the crates it touches plus `//tools/flat-dependencies:guard_test`. `guard_test` is then **red** — it names each deleted row's edge as forbidden and unlisted — and that is the acceptance test this PR turns green.
 
 ## Green wave
 
@@ -147,10 +144,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Allowlist records the rows cut (661 → 639 on this branch)
 
 ## Technical Changes
 
@@ -164,7 +161,7 @@ None of those edges exist in the Bazel graph; `guard_test` passes with the rows 
 
 ### Delta
 
-Per row: delete the BUILD entry, the Cargo entry if present, and let `cargo` rewrite `Cargo.lock`. Before deleting P71–P75 (`tddy-coder` → `tddy-build-{buildroot,docker,qemu,rust,typescript}`) prove no plugin registry depends on linking them (grep `inventory`, `linkme`, `#[used]`, `ctor`); if one does, that row leaves this node and the decision is recorded.
+Per dead row: delete the BUILD entry, the Cargo entry if present, and the `Cargo.lock` line. Per manifest-reading row (`T60`, `T61`, `T59`, `T3`, `T16`, `T17`): point `test_data` at `//:workspace-cargo-files` (migration-to-bazel lesson 71d). `P71`–`P75`: the build plugins register nowhere by linking (no `inventory`, `linkme`, `ctor` or `#[used]`; `tddy-bsp` and `tddy-vm` register them explicitly).
 
 ## Acceptance Tests
 
@@ -181,6 +178,13 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-dead-edges.txt` (the clean
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+- **`P200` stays: live through codegen.** `tddy-codegen`'s `generate_tonic_adapter` emits `use tddy_service::to_tonic_status` into `tddy-index-daemon`'s `OUT_DIR`. It moves to the `tddy-service` node of tranche 2, where the Status conversion goes into a contract and the codegen follows. Row and `MAY_STAY` line restored byte-identical to master.
+- **`T39`, `T74` stay: live test-data edges, not dead.** `tddy-supervisor` and `tddy-usage` tests parse `tddy-coding-agent-specs/specs/*.yaml`; they move to a later `#flat-deps` node (e.g. `coding-agent-specs` exposes its specs through a contract). Restored byte-identical to master.
+- **Six manifest-reading edges cut through the root file group** (`T60`, `T61`, `T59`, `T3`, `T16`, `T17`): the discovery grepped Rust identifiers and missed `test_data`. Alternative (restore the rows) not needed.
+- **17 rows of other nodes restored** (`P425` `P437` `P451` `P494` `P550` `P554` `P588` `P589` `P596` `P495` `P551` `P439` `P471` `P579` `P545` `P415` `T64`): the contract commit deleted them by mistake. They were never deleted on master, so the list still only shrinks.
+- **Guide:** one sentence in § Allowlist; the dated § Metrics baseline is left as measured, since concurrent nodes would conflict on absolute counts.
+- **Pre-existing on this host:** `webrtc-sys` needs clang >= 21, so `//packages/tddy-livekit` (library and 5 suites) and 22 `//packages/tddy-daemon-auth` suites fail to build before and after (until `#1369`). CI's cargo run covers them.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -188,6 +192,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-dead-edges.txt` (the clean
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs

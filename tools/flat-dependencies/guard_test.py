@@ -211,6 +211,7 @@ MAY_STAY = {
     ("P197", "tddy-index-daemon", "tddy-code-restructuring"),
     ("P198", "tddy-index-daemon", "tddy-core"),
     ("P199", "tddy-index-daemon", "tddy-lsp"),
+    ("P200", "tddy-index-daemon", "tddy-service"),
     ("P201", "tddy-index-daemon", "tddy-zed-extensions"),
     ("P203", "tddy-livekit", "tddy-changeset"),
     ("P204", "tddy-livekit", "tddy-service"),
@@ -625,6 +626,7 @@ MAY_STAY = {
     ("T35", "tddy-session-lifecycle", "tddy-session-tool-client"),
     ("T37", "tddy-spawn", "tddy-coder"),
     ("T38", "tddy-spawn", "tddy-discovery"),
+    ("T39", "tddy-supervisor", "tddy-coding-agent-specs"),
     ("T40", "tddy-telegram-control", "tddy-agent-launch"),
     ("T41", "tddy-telegram-control", "tddy-github"),
     ("T42", "tddy-telegram-control", "tddy-projects"),
@@ -649,6 +651,7 @@ MAY_STAY = {
     ("T71", "tddy-daemon-rpc", "tddy-process-capture"),
     ("T72", "tddy-presenter", "tddy-graph"),
     ("T73", "tddy-session-lifecycle", "tddy-usage"),
+    ("T74", "tddy-usage", "tddy-coding-agent-specs"),
 }
 
 

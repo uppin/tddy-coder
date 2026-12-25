@@ -991,6 +991,11 @@
       "to": "tddy-lsp"
     },
     {
+      "row": "P200",
+      "from": "tddy-index-daemon",
+      "to": "tddy-service"
+    },
+    {
       "row": "P201",
       "from": "tddy-index-daemon",
       "to": "tddy-zed-extensions"
@@ -3164,6 +3169,11 @@
       "to": "tddy-discovery"
     },
     {
+      "row": "T39",
+      "from": "tddy-supervisor",
+      "to": "tddy-coding-agent-specs"
+    },
+    {
       "row": "T40",
       "from": "tddy-telegram-control",
       "to": "tddy-agent-launch",
@@ -3296,6 +3306,11 @@
       "from": "tddy-session-lifecycle",
       "to": "tddy-usage",
       "waits_for": "#1343"
+    },
+    {
+      "row": "T74",
+      "from": "tddy-usage",
+      "to": "tddy-coding-agent-specs"
     }
   ]
 }

@@ -28,7 +28,6 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", 
 # `tddy-daemon`, because the three modules that keep it there could not move — see the crate docs.
 teloxide = { version = "0.17.0", features = ["macros", "rustls"], default-features = false }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-core = { path = "../tddy-core" }
 # `elicitation` classifies presenter `ModeChanged` / `AppModeProto` events, both of which are
 # `tddy-service`'s generated types.
 tddy-service = { path = "../tddy-service" }

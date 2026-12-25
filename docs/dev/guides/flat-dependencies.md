@@ -278,7 +278,8 @@ Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and *
 deleted the 4 `T` rows whose only edge was the tests' dev-dependency on `tddy-fs` (`T57`/`T65`/`T67`/`T68`, numbers never
 reused), so the baseline stands at **597 `P` and 70 `T` rows**. Split PR 1 deleted no rows: its 12 edges never had
 any. The proof
-split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row.
+split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row. `#flat-deps` 3/15 (dead
+edges) deleted 10 `P` and 12 `T` rows.
 
 `#flat-deps 2/15` (`#1372`) deleted 7 rows (`P415`, `P471`, `P495`, `P545`, `P551`, `P579`, `T64`): 592 → 586 `P` rows and
 69 → 68 `T` rows. It added the contract part `tddy-git-exec-contract`, and `tddy-git-exec`'s fan-in from other deep

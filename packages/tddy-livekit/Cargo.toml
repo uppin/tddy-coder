@@ -37,8 +37,6 @@ serde_yaml = "0.9"
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-service = { path = "../tddy-service" }
-tddy-core = { path = "../tddy-core" }
-tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The workspace's polling waits: `docs/dev/guides/testing.md` mandates them over hand-rolled
 # sleep-poll loops, so a timeout reports what it last observed instead of only that it gave up.
