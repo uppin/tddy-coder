@@ -452,6 +452,7 @@ MAY_STAY = {
     ("P436", "tddy-cli-sessions", "tddy-task"),
     ("P437", "tddy-code-analysis", "tddy-fs"),
     ("P438", "tddy-code-restructuring", "tddy-fs"),
+    ("P439", "tddy-code-restructuring", "tddy-git-exec"),
     ("P440", "tddy-code-restructuring", "tddy-task"),
     ("P441", "tddy-coder", "tddy-actions"),
     ("P442", "tddy-coder", "tddy-fs"),
