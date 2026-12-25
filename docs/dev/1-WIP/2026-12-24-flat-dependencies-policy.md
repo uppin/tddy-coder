@@ -20,7 +20,7 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **ℹ INFORMATIVE**: Lists the 18 remaining `_OFF_BAZEL` crates; their rows in `tools/flat-dependencies/allowlist.json` carry `waits_for` the PR of `#1340`–`#1348` that brings them onto Bazel, so those PRs never add a row.
 - [`2026-12-25-flat-dependencies-split-order.md`](../todo/2026-12-25-flat-dependencies-split-order.md) — **➕ RECORDED HERE**: the order of the splits of the 11 packages over 10,000 lines.
 - **Code issues:** `packages/tddy-credential-sync/docs/code-issues/`, `packages/tddy-accounts/docs/code-issues/`, and `packages/tddy-fs/docs/code-issues/` contain **0 claimed issues** blocking this change.
-- **Lesson numbering coordination:** Highest lesson on `origin/master` (`cbc30abc7`) is **66** (`#1354`, merged). Open PR `#1355` reserves **67**. This PR reserves **Lesson 68** (verify against `origin/master` at `/green`).
+- **Lesson numbering coordination:** Highest lesson on `origin/master` (`cbc30abc7`) is **66** (`#1354`, merged). Open PR `#1362` holds **67–68**, open PR `#1355` holds **69**. This PR takes **Lesson 70** (verify against `origin/master` at `/green`).
 
 ## Flat-dependency classification & edges
 
