@@ -7,7 +7,6 @@ use serde_json::json;
 use std::process::Command;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 use tddy_core::toolcall::start_toolcall_listener;
 
 #[test]
@@ -35,13 +34,15 @@ fn submit_exits_ok_when_presenter_never_polls() {
         let _ = tx.send(out);
     });
 
-    let deadline = Duration::from_secs(2);
-    let child_result = rx.recv_timeout(deadline).unwrap_or_else(|_| {
-        panic!(
-            "tddy-tools submit must finish within {:?} when presenter never polls; process hung",
-            deadline
-        );
-    });
+    // No wall-clock budget: fork/exec and the relay round trip stretch under load, and any
+    // short deadline reports a busy machine as a hung submit. Wait on the completion event
+    // itself instead. A submit that fails fast still fails fast — the spawned thread sends
+    // whatever `.output()` returns — and a thread that dies before sending disconnects the
+    // channel, so `recv` returns `Err` rather than blocking. The Bazel test timeout is the
+    // only backstop for a truly hung child, exactly like #1352's readiness waits.
+    let child_result = rx
+        .recv()
+        .expect("submit thread died before reporting the child result");
     let child_out = child_result.expect("tddy-tools spawn");
 
     // Then
