@@ -120,17 +120,25 @@ pub(super) fn next_pgid_file() -> String {
 /// The command's process group is written to `pgid_file` on the workspace as soon as it exists,
 /// and the file is removed when the command has ended on its own — how a call the caller dropped
 /// stops the group it left behind.
+///
+/// The command runs in the background (its own process group), and dash — the usual workspace
+/// `sh` — hands a background job `/dev/null` for its stdin no matter what the shell's stdin is,
+/// where bash-as-`sh` inherits it. A `write_file` one-shot (`cat > …` fed from the decoded stdin
+/// file the wrapper's `exec <` arranged) therefore wrote an empty file on a dash workspace and
+/// the right bytes on a bash one. The wrapper copies its stdin to fd 4 first and hands that to
+/// the command explicitly (`<&4`), which dash honours; the watchdog closes fd 4 so a surviving
+/// one holds neither the command's stdin nor its output.
 fn bounded(command: &str, deadline: Duration, pgid_file: &str) -> String {
     let seconds = (deadline.as_secs() + u64::from(deadline.subsec_nanos() > 0)).max(1);
     let quoted = crate::shell_single_quote(command);
     let pgid = crate::shell_single_quote(pgid_file);
     format!(
         "PAGER=cat GIT_PAGER=cat GIT_TERMINAL_PROMPT=0; export PAGER GIT_PAGER GIT_TERMINAL_PROMPT; \
-         set -m; exec 3>&2 2>/dev/null; sh -c {quoted} 2>&3 3>&- & tddy_command=$!; \
+         set -m; exec 3>&2 2>/dev/null; exec 4<&0; sh -c {quoted} <&4 2>&3 3>&- 4>&- & tddy_command=$!; \
          printf '%s' \"$tddy_command\" > {pgid} 2>/dev/null; \
          ( sleep {seconds}; kill -s TERM -- -$tddy_command 2>/dev/null; \
          sleep {KILL_GRACE_SECONDS}; kill -s KILL -- -$tddy_command 2>/dev/null ) \
-         >/dev/null 2>&1 3>&- & tddy_watchdog=$!; \
+         >/dev/null 2>&1 3>&- 4>&- & tddy_watchdog=$!; \
          wait $tddy_command; tddy_status=$?; \
          kill -s TERM -- -$tddy_watchdog 2>/dev/null; rm -f {pgid}; exit $tddy_status"
     )
@@ -267,6 +275,44 @@ mod tests {
             "{wrapped}"
         );
         assert!(wrapped.contains("kill -s TERM -- -"), "{wrapped}");
+    }
+
+    /// The command must get the wrapper's stdin even though it runs in the background: dash
+    /// hands a background job `/dev/null` as its stdin, so a `cat > file` one-shot (a
+    /// `write_file`) wrote an empty file on dash workspaces while bash-as-`sh` wrote the bytes.
+    /// The wrapper hands its stdin over on fd 4 explicitly; this runs the wrapper under the
+    /// host's `/bin/sh` (dash on Debian/Ubuntu, bash on macOS) and expects the payload back.
+    #[test]
+    fn the_command_reads_the_wrappers_stdin_from_its_background_job() {
+        use std::io::Read as _;
+
+        // Given a wrapper whose stdin is a file holding a payload, running `cat`
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let payload = dir.path().join("payload");
+        std::fs::write(&payload, b"the written bytes\n").expect("the payload file");
+        let stdin = std::fs::File::open(&payload).expect("the payload opens for reading");
+        let pgid_file = dir.path().join("command.pgid");
+        let wrapped = bounded("cat", Duration::from_secs(30), &pgid_file.to_string_lossy());
+        let mut wrapper = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&wrapped)
+            .stdin(std::process::Stdio::from(stdin))
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("the wrapper starts");
+
+        // When the caller reads the command's output to its end
+        let mut stdout = wrapper.stdout.take().expect("stdout");
+        let mut read = Vec::new();
+        stdout
+            .read_to_end(&mut read)
+            .expect("the output is readable");
+        let status = wrapper.wait().expect("the wrapper ends");
+
+        // Then the command saw the wrapper's stdin, not /dev/null
+        assert!(status.success(), "the wrapper failed: {status}");
+        assert_eq!(read, b"the written bytes\n");
     }
 
     /// A watchdog that outlives the command must not hold the call open. The wrapper ends the
