@@ -21,6 +21,7 @@ tests that failed.
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
+| `Bazel` | the Bazel targets the PR reaches plus their dependents, built and tested on macOS (`bazel.yml`); **not required** — see [Bazel check](#bazel-check) | |
 
 `Rust lint` runs on its own. **`Rust build` runs first, and the Rust test checks
 wait on it**, because a number of suites exec a workspace binary by path rather
@@ -313,6 +314,28 @@ check as satisfied — that is the accepted trade, not an accident. Green on a w
 `Generated code` and the web checks passed, and the Rust jobs did not run because the diff could
 not have changed a Rust outcome. A change that later touches a Rust path flips the mode back to
 `full` and everything runs again.
+
+## Bazel check
+
+`.github/workflows/bazel.yml` runs one job, **`Bazel`**, beside the cargo checks. cargo is still the build of
+record: `Bazel` is **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red
+`Bazel` run blocks no merge. What it proves is that the Bazel build of every target the PR reaches — and of
+everything that depends on them — still builds, and that the hermetic tests among them pass.
+
+- **When**: a pull request whose build gate answers `build` (a draft only with `#forcebuild`) and whose
+  [CI mode](#web-only-and-docs-only-prs) is `full`; and a manual dispatch, which builds everything.
+  `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
+- **Where**: GitHub's macOS arm64 runner (`macos-15`) with the image's bazelisk, pinned to `.bazelversion`.
+- **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
+  cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
+  `Cargo.toml`, `.bazelrc` and the check's own files); `scripts/bazel-acceptance.sh` builds and tests that
+  list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
+  (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
+- **Cost**: no Bazel cache is kept between runs yet, so every run starts cold.
+
+The selection and the workflow are pinned by `scripts/bazel-affected.test.ts` and `scripts/bazel-ci.test.ts`,
+both in *CI script tests*.
 
 ## Generated code
 
@@ -851,7 +874,8 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Rust build`
 - `Web build`, `Web lint`, `Web tests shard 1/3`, `Web tests shard 2/3`, `Web tests shard 3/3` ([Web checks](#web-checks))
 
-`Storybook build` is not required.
+`Storybook build` is not required, and neither is `Bazel` ([Bazel check](#bazel-check)): cargo is the build of
+record.
 
 Do **not** add `VM boot control` or `Cloudinit VM boot` to that list yet — they
 are still being proven out, and a required check that flakes on QEMU would block

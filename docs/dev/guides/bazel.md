@@ -1,8 +1,9 @@
 # Bazel build of the Rust crates
 
-Bazel builds part of the Rust workspace **beside** nix + cargo, on a developer host only. cargo stays the
-build of record: CI runs no Bazel job, and nothing in `Cargo.toml`, `Cargo.lock`, `flake.nix`, `./test`
-or `.cargo/config.toml` depends on Bazel. Bazel needs no nix shell.
+Bazel builds the Rust workspace **beside** nix + cargo. cargo stays the build of record: nothing in
+`Cargo.toml`, `Cargo.lock`, `flake.nix`, `./test` or `.cargo/config.toml` depends on Bazel, and the one CI job
+that runs Bazel — the non-required `Bazel` PR check, [§ CI](#ci) — gates nothing a cargo job gates. Bazel needs
+no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -37,6 +38,8 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
+| `scripts/bazel-affected.ts` | Selects the targets a PR reaches plus their dependents, for the `Bazel` check ([§ CI](#ci)) |
+| `.github/workflows/bazel.yml` | The `Bazel` PR check |
 
 Bazel files are always named `BUILD.bazel`: macOS is case-insensitive, so a `BUILD` file would collide
 with a `build/` directory (`packages/tddy-service/build/` exists).
@@ -109,9 +112,36 @@ Nothing machine-specific is committed: a host without the proxy builds straight 
 
 `MODULE.bazel.lock` is git-ignored. With crate_universe it is ~5 MB, almost all of it generated crate
 BUILD content derived from `Cargo.lock`. Committed, every dependency change on master would leave it
-stale, and with no CI job to refresh it every Bazel run would rewrite it in the working tree. Kept
+stale, and nothing would refresh it, so every Bazel run would rewrite it in the working tree. Kept
 local, it caches the resolution per worktree; the versions it would pin are already fixed by
 `MODULE.bazel` (Bazel modules) and `Cargo.lock` (crates).
+
+## CI
+
+The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
+whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
+required check, and the snapshot release does not wait on it. It runs on GitHub's **macOS arm64** runner
+(`macos-15`), the host this layer is proven on; a Linux runner would need clang++ ≥ 21 and the glib, pipewire
+and webkit2gtk headers, which no Ubuntu image ships.
+
+1. `bazel query //... --output=streamed_jsonproto` writes the main repository's rules with their inputs.
+2. `scripts/bazel-affected.ts` takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
+   a stacked PR builds the stack below it) and selects:
+   - **everything**, when a changed path can change how every target builds: `MODULE.bazel`, `.bazelversion`,
+     `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`, `bazel/` (not `bazel/acceptance/`), any
+     `*.bzl`, `Cargo.lock`, any `Cargo.toml`, or the check's own files — and on a dispatch;
+   - otherwise the targets that read a changed file, every target of a package whose `BUILD.bazel` changed
+     or that lost a file, and every target that depends on those, transitively;
+   - **nothing**, when no changed path is an input of a target: the job passes with a notice.
+3. The selection becomes an acceptance list — `build`, `test`, and `qemu-test` / `nonhermetic-test` for the
+   non-hermetic tests, which are built but not run — and `scripts/bazel-acceptance.sh` runs it exactly as on a
+   developer host (`env -i`, the committed `.bazelversion`, `--nohome_rc`). `manual` targets are left out.
+
+The job writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
+plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
+crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
+
+Every run is cold: no Bazel cache is kept between runs yet.
 
 ## The acceptance runner
 

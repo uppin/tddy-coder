@@ -5,6 +5,8 @@ import {
   type Change,
   fullRebuildReason,
   type Graph,
+  parseCliArgs,
+  parseNameStatus,
   parseQueryJsonl,
   type Rule,
   type Selection,
@@ -365,5 +367,63 @@ describe("query parser", () => {
     // Then
     expect(selection.build).toContain("//packages/tddy-git-exec:tddy-git-exec");
     expect(selection.test).toContain("//packages/tddy-git-exec:tddy-git-exec-unit");
+  });
+});
+
+describe("command line", () => {
+  test("a pull request names the master ref, the head, the query and the list", () => {
+    // When
+    const args = parseCliArgs(["--master", "origin/master", "--head", "abc123", "--query", "q.jsonl", "--out", "list.txt"]);
+
+    // Then
+    expect(args).toEqual({ all: false, master: "origin/master", head: "abc123", query: "q.jsonl", out: "list.txt" });
+  });
+
+  test("--all needs only the query and the list", () => {
+    // When
+    const args = parseCliArgs(["--all", "--query", "q.jsonl", "--out", "list.txt"]);
+
+    // Then
+    expect(args).toEqual({ all: true, query: "q.jsonl", out: "list.txt" });
+  });
+
+  test.each([
+    [["--bogus"]],
+    [["--all", "--master", "origin/master", "--query", "q", "--out", "o"]],
+    [["--master", "origin/master", "--query", "q", "--out", "o"]],
+    [["--all", "--query", "q"]],
+    [["--all", "--all", "--query", "q", "--out", "o"]],
+    [["--all", "--query", "q", "--query", "r", "--out", "o"]],
+    [["--all", "--out", "o", "--query"]],
+  ])("%j is refused with the usage text", (argv) => {
+    // When
+    const parse = () => parseCliArgs(argv);
+
+    // Then
+    expect(parse).toThrow("usage:");
+  });
+
+  test("git's NUL-separated name-status becomes changes: A and D kept, every other status a modification", () => {
+    // Given
+    const output = ["M", "packages/core/src/a.rs", "T", "scripts/link", "D", "gone.rs", "A", "dir with space/new.rs", ""].join("\0");
+
+    // When
+    const changes = parseNameStatus(output);
+
+    // Then
+    expect(changes).toEqual([
+      { status: "M", path: "packages/core/src/a.rs" },
+      { status: "M", path: "scripts/link" },
+      { status: "D", path: "gone.rs" },
+      { status: "A", path: "dir with space/new.rs" },
+    ]);
+  });
+
+  test("an empty diff is no change", () => {
+    // When
+    const changes = parseNameStatus("");
+
+    // Then
+    expect(changes).toEqual([]);
   });
 });

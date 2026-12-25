@@ -5,7 +5,7 @@
 **Type**: Feature (CI / build infrastructure)
 **Complexity**: 3 — a pure selection function with a Bazel-graph parser, one new workflow on a macOS runner, a policy reversal across four documents
 **Snapshot mode:** full
-**PR**: _opened by /add-to-pr-stack_ · **Branch**: `feature/bazel-rust-3/bazel-pr-checks` · **Title**: `ci(bazel): build and test the affected Bazel targets and their dependents on PRs (#bazel-rust-3 11/12)`
+**PR**: [#1362](https://github.com/uppin/tddy-coder/pull/1362) · **Branch**: `feature/bazel-rust-3/bazel-pr-checks` · **Title**: `ci(bazel): build and test the affected Bazel targets and their dependents on PRs (#bazel-rust-3 11/12)`
 **PRD**: [2026-12-25-bazel-rust-3-bazel-pr-checks-prd.md](./2026-12-25-bazel-rust-3-bazel-pr-checks-prd.md)
 
 ## Initial Discovery

@@ -20,6 +20,10 @@
  * `targets=<count>`, the lines the workflow appends to $GITHUB_OUTPUT.
  */
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { git } from "./real-git";
+
 /** One changed path of the diff. `D` is a deletion; a rename arrives as a `D` of the old path and an `A` of the new. */
 export type Change = { status: "A" | "M" | "D"; path: string };
 
@@ -57,26 +61,232 @@ export type Selection = {
   nonhermetic: NonhermeticTest[];
 };
 
+/** Root-level paths that can change how every target builds, with why. */
+const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
+  ["MODULE.bazel", "the Bazel module (toolchains, rules, crate resolution)"],
+  [".bazelversion", "the Bazel version"],
+  [".bazelrc", "the Bazel flags"],
+  [".bazelignore", "the directories Bazel loads"],
+  ["REPO.bazel", "the repository's defaults and ignored directories"],
+  ["BUILD.bazel", "the root package (workspace members, exported manifests)"],
+  ["Cargo.lock", "the third-party crate resolution"],
+  ["scripts/bazel-affected.ts", "the target selection itself"],
+  ["scripts/bazel-acceptance.sh", "the runner the check drives"],
+  ["scripts/real-git.ts", "the git the selection reads the diff with"],
+  [".github/workflows/bazel.yml", "the Bazel check itself"],
+  [".github/workflows/build-gate.yml", "the gate that decides whether the check runs"],
+]);
+
 /**
  * Why a changed path forces a full rebuild, or `null` when it does not. A path that can change how
  * every target builds — the module, the toolchain and macro files, the crate resolution, the
  * selection machinery itself — is a full rebuild.
  */
 export function fullRebuildReason(path: string): string | null {
-  throw new Error(`not implemented: fullRebuildReason(${path})`);
+  const exact = FULL_REBUILD_FILES.get(path);
+  if (exact) return `${path}: ${exact}`;
+  // bazel/acceptance/ holds the developers' acceptance lists, which no target reads.
+  if (path.startsWith("bazel/") && !path.startsWith("bazel/acceptance/")) {
+    return `${path}: the shared macros, toolchains and patches`;
+  }
+  if (path.endsWith(".bzl")) return `${path}: a Starlark extension any package may load`;
+  if (path === "Cargo.toml" || path.endsWith("/Cargo.toml")) {
+    return `${path}: crate_universe re-resolves every crate from the manifests`;
+  }
+  return null;
 }
+
+/** The fields of one `streamed_jsonproto` line this script reads. */
+type QueryLine = {
+  type?: string;
+  rule?: {
+    name?: string;
+    ruleClass?: string;
+    attribute?: Array<{ name?: string; stringListValue?: string[] }>;
+    ruleInput?: string[];
+  };
+};
+
+const isMainRepoLabel = (label: string) => label.startsWith("//");
+/** The package path of a main-repository label: `//pkg/sub:name` → `pkg/sub`. */
+const packageOfLabel = (label: string) => label.slice(2, label.indexOf(":"));
 
 /** Read `bazel query //... --output=streamed_jsonproto` output into the graph. */
 export function parseQueryJsonl(text: string): Graph {
-  throw new Error(`not implemented: parseQueryJsonl(${text.length} bytes)`);
+  const rules: Rule[] = [];
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    const { type, rule } = JSON.parse(line) as QueryLine;
+    if (type !== "RULE" || !rule?.name || !isMainRepoLabel(rule.name)) continue;
+    rules.push({
+      label: rule.name,
+      kind: rule.ruleClass ?? "",
+      tags: rule.attribute?.find((a) => a.name === "tags")?.stringListValue ?? [],
+      inputs: rule.ruleInput ?? [],
+    });
+  }
+  // A package is known from its rules and from the main-repository files rules read, so a package
+  // that only exports files still owns them.
+  const labels = rules.flatMap((r) => [r.label, ...r.inputs.filter(isMainRepoLabel)]);
+  return { rules, packages: [...new Set(labels.map(packageOfLabel))] };
+}
+
+/** The nearest package containing `path`: the longest package path that is a directory prefix of it. */
+function packageOf(path: string, packages: readonly string[]): string {
+  let best = "";
+  for (const pkg of packages) {
+    if (pkg !== "" && path.startsWith(`${pkg}/`) && pkg.length > best.length) best = pkg;
+  }
+  return best;
+}
+
+const fileLabel = (path: string, pkg: string) => `//${pkg}:${pkg === "" ? path : path.slice(pkg.length + 1)}`;
+const isBuildFile = (path: string, pkg: string) => path === (pkg === "" ? "BUILD.bazel" : `${pkg}/BUILD.bazel`);
+
+/** Tags the `tddy_rust_crate` macro puts on every non-hermetic test beside its capability tag. */
+const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manual"]);
+const isTest = (rule: Rule) => rule.kind.endsWith("_test");
+const isManual = (rule: Rule) => rule.tags.includes("manual");
+const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
+const capabilityTag = (rule: Rule) => rule.tags.find((t) => !NOT_A_CAPABILITY.has(t)) ?? "nonhermetic";
+const sorted = (values: Iterable<string>) => [...values].sort();
+
+/** The labels a change list seeds: changed inputs, and whole packages for deletions and BUILD files. */
+function seedsOf(changes: Change[], graph: Graph): Set<string> {
+  const inputs = new Set(graph.rules.flatMap((r) => r.inputs));
+  const seeds = new Set<string>();
+  for (const change of changes) {
+    const pkg = packageOf(change.path, graph.packages);
+    if (change.status === "D" || isBuildFile(change.path, pkg)) {
+      // Something in the package may have globbed the file, or the package's targets changed.
+      for (const r of graph.rules) if (packageOfLabel(r.label) === pkg) seeds.add(r.label);
+      continue;
+    }
+    const label = fileLabel(change.path, pkg);
+    if (inputs.has(label)) seeds.add(label);
+  }
+  return seeds;
+}
+
+/** Every rule that is a seed or reaches one through its inputs, transitively. */
+function reverseClosure(seeds: Set<string>, graph: Graph): Rule[] {
+  const readers = new Map<string, Rule[]>();
+  for (const r of graph.rules) {
+    for (const input of r.inputs) {
+      const list = readers.get(input);
+      if (list) list.push(r);
+      else readers.set(input, [r]);
+    }
+  }
+  const affected = new Map<string, Rule>();
+  for (const r of graph.rules) if (seeds.has(r.label)) affected.set(r.label, r);
+  const queue = [...seeds];
+  for (let label = queue.pop(); label !== undefined; label = queue.pop()) {
+    for (const reader of readers.get(label) ?? []) {
+      if (affected.has(reader.label)) continue;
+      affected.set(reader.label, reader);
+      queue.push(reader.label);
+    }
+  }
+  return [...affected.values()];
 }
 
 /** The selection for a change list over a graph; `all` selects every target (a dispatch). */
 export function selectTargets(changes: Change[], graph: Graph, options: { all?: boolean } = {}): Selection {
-  throw new Error(`not implemented: selectTargets(${changes.length} changes, ${graph.rules.length} rules, ${String(options.all)})`);
+  const trigger = options.all
+    ? "every target was asked for (--all)"
+    : changes.map((c) => fullRebuildReason(c.path)).find((reason) => reason !== null);
+  if (trigger) return split("full", trigger, [], graph.rules);
+
+  const seeds = seedsOf(changes, graph);
+  if (seeds.size === 0) return split("none", "no changed path is an input of a Bazel target", [], []);
+  const affected = reverseClosure(seeds, graph);
+  return split("affected", `${seeds.size} seed(s) reach ${affected.length} target(s)`, sorted(seeds), affected);
+}
+
+/** Split selected rules into builds, hermetic tests and non-hermetic tests, leaving `manual` out. */
+function split(mode: Selection["mode"], reason: string, seeds: string[], rules: Rule[]): Selection {
+  const kept = rules.filter((r) => !isManual(r));
+  return {
+    mode,
+    reason,
+    seeds,
+    build: sorted(kept.filter((r) => !isTest(r)).map((r) => r.label)),
+    test: sorted(kept.filter((r) => isTest(r) && !isNonhermetic(r)).map((r) => r.label)),
+    nonhermetic: kept
+      .filter((r) => isTest(r) && isNonhermetic(r))
+      .map((r) => ({ tag: capabilityTag(r), label: r.label }))
+      .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
+  };
 }
 
 /** The selection as a scripts/bazel-acceptance.sh list. */
 export function toAcceptanceList(selection: Selection): string {
-  throw new Error(`not implemented: toAcceptanceList(${selection.mode})`);
+  const lines = [`# Bazel PR check — ${selection.mode}: ${selection.reason}`];
+  for (const label of selection.build) lines.push(`build ${label}`);
+  for (const label of selection.test) lines.push(`test ${label}`);
+  for (const { tag, label } of selection.nonhermetic) {
+    lines.push(tag === "qemu" ? `qemu-test ${label}` : `nonhermetic-test ${tag} ${label}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** What the CLI was asked for. */
+export type CliArgs = { query: string; out: string } & ({ all: true } | { all: false; master: string; head: string });
+
+const USAGE = `usage:
+  bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> --out <list>
+  bun scripts/bazel-affected.ts --all --query <jsonl> --out <list>`;
+
+/** Parse the CLI arguments; throws with the usage text on an unknown, missing or repeated one. */
+export function parseCliArgs(argv: readonly string[]): CliArgs {
+  const values = new Map<string, string>();
+  let all = false;
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === "--all" && !all) {
+      all = true;
+    } else if (["--master", "--head", "--query", "--out"].includes(flag) && !values.has(flag) && argv[i + 1] !== undefined) {
+      values.set(flag, argv[++i]);
+    } else {
+      throw new Error(`bazel-affected: unexpected argument '${flag}'\n${USAGE}`);
+    }
+  }
+  const [master, head, query, out] = ["--master", "--head", "--query", "--out"].map((f) => values.get(f));
+  if (!query || !out || (all ? master || head : !master || !head)) throw new Error(`bazel-affected: wrong arguments\n${USAGE}`);
+  return all ? { all, query, out } : { all, master: master as string, head: head as string, query, out };
+}
+
+/** `git diff --name-status -z --no-renames` output as changes; every status but A and D is a modification. */
+export function parseNameStatus(output: string): Change[] {
+  const fields = output.split("\0");
+  const changes: Change[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const letter = fields[i];
+    changes.push({ status: letter === "A" || letter === "D" ? letter : "M", path: fields[i + 1] });
+  }
+  return changes;
+}
+
+if (import.meta.main) {
+  let args: CliArgs;
+  try {
+    args = parseCliArgs(process.argv.slice(2));
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    process.exit(2);
+  }
+  const root = resolve(import.meta.dir, "..");
+  let changes: Change[] = [];
+  if (!args.all) {
+    // Cumulative, like the build gate's mode classifier: from the merge-base with master to the head.
+    const mergeBase = git(["merge-base", args.master, args.head], root).trim();
+    changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", mergeBase, args.head], root));
+  }
+  const selection = selectTargets(changes, parseQueryJsonl(readFileSync(args.query, "utf8")), { all: args.all });
+  const list = toAcceptanceList(selection);
+  writeFileSync(args.out, list);
+  process.stderr.write(`bazel-affected: ${selection.mode} — ${selection.reason}\n${list}`);
+  const count = selection.build.length + selection.test.length + selection.nonhermetic.length;
+  process.stdout.write(`mode=${selection.mode}\ntargets=${count}\n`);
 }

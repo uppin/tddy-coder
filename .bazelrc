@@ -63,5 +63,15 @@ test:seatbelt --test_tag_filters=seatbelt
 test:host-tools --test_env=PATH
 test:host-tools --test_tag_filters=host-tools
 
+# CI only: the Bazel workflow (.github/workflows/bazel.yml) turns this on through user.bazelrc.
+# Retry flaky downloads, plain log output, and a longer crate_universe splice timeout — the splice
+# reads the crates.io index, and rules_rust's default of 600 s is too short on a cold runner.
+common:ci --experimental_repository_downloader_retries=5
+common:ci --curses=no
+common:ci --color=yes
+common:ci --show_progress_rate_limit=30
+common:ci --repo_env=CARGO_BAZEL_TIMEOUT=1800
+test:ci --test_output=errors
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc
