@@ -553,64 +553,44 @@
       "to": "tddy-ssh-key"
     },
     {
-      "row": "P111",
-      "from": "tddy-daemon-livekit",
-      "to": "tddy-accounts",
-      "waits_for": "#1340"
-    },
-    {
       "row": "P112",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-core",
-      "waits_for": "#1340"
-    },
-    {
-      "row": "P113",
-      "from": "tddy-daemon-livekit",
-      "to": "tddy-credential-sync",
-      "waits_for": "#1340"
+      "to": "tddy-core"
     },
     {
       "row": "P114",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-daemon-kernel",
-      "waits_for": "#1340"
+      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P115",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-daemon-sandbox",
-      "waits_for": "#1340"
+      "to": "tddy-daemon-sandbox"
     },
     {
       "row": "P116",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-host-service",
-      "waits_for": "#1340"
+      "to": "tddy-host-service"
     },
     {
       "row": "P117",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-livekit",
-      "waits_for": "#1340"
+      "to": "tddy-livekit"
     },
     {
       "row": "P118",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-service",
-      "waits_for": "#1340"
+      "to": "tddy-service"
     },
     {
       "row": "P119",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-session-activity",
-      "waits_for": "#1340"
+      "to": "tddy-session-activity"
     },
     {
       "row": "P120",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-worktree-service",
-      "waits_for": "#1340"
+      "to": "tddy-worktree-service"
     },
     {
       "row": "P121",
@@ -2385,14 +2365,12 @@
     {
       "row": "P458",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-fs",
-      "waits_for": "#1340"
+      "to": "tddy-fs"
     },
     {
       "row": "P459",
       "from": "tddy-daemon-livekit",
-      "to": "tddy-metrics",
-      "waits_for": "#1340"
+      "to": "tddy-metrics"
     },
     {
       "row": "P460",
@@ -3120,19 +3098,12 @@
     {
       "row": "T5",
       "from": "tddy-daemon-auth",
-      "to": "tddy-daemon-livekit",
-      "waits_for": "#1340"
+      "to": "tddy-daemon-livekit"
     },
     {
       "row": "T6",
       "from": "tddy-daemon-auth",
       "to": "tddy-ssh-key"
-    },
-    {
-      "row": "T7",
-      "from": "tddy-daemon-livekit",
-      "to": "tddy-credentials",
-      "waits_for": "#1340"
     },
     {
       "row": "T8",
@@ -3379,8 +3350,7 @@
     {
       "row": "T53",
       "from": "tddy-worktree-service",
-      "to": "tddy-daemon-livekit",
-      "waits_for": "#1340"
+      "to": "tddy-daemon-livekit"
     },
     {
       "row": "T54",

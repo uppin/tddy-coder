@@ -119,7 +119,6 @@ excluded packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs docs/dev/t
 excluded packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/session_git_identity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/target_agent_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
 excluded packages/tddy-agent-launch/tests/target_shell_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md

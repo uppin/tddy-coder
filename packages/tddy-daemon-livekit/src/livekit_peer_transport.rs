@@ -2,10 +2,9 @@
 //!
 //! The adapter, and **only** the adapter: it publishes an advertisement into participant metadata,
 //! reports the advertisements it sees, and delivers a sealed payload to one participant. It decides
-//! nothing about who may receive a credential — [`SyncEngine`] does, on the other side of the port,
+//! nothing about who may receive a credential — `SyncEngine` does, on the other side of the port,
 //! where it can be tested against a fake peer that fails exactly one check.
 //!
-//! [`SyncEngine`]: tddy_credential_sync::SyncEngine
 //!
 //! # What this deliberately does not change
 //!
@@ -15,12 +14,19 @@
 //! its own blast radius. So this module rides the existing participant-metadata path rather than
 //! widening it.
 
+#![allow(unexpected_cfgs)]
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use livekit::prelude::Room;
 
-use tddy_credential_sync::{
+#[cfg(not(tddy_bazel_api))]
+use tddy_credential_sync::api::{
+    Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
+};
+#[cfg(tddy_bazel_api)]
+use tddy_credential_sync_api::api::{
     Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
 };
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;

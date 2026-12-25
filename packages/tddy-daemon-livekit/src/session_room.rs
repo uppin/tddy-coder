@@ -128,7 +128,7 @@ pub fn same_worktree_on(fs: &dyn tddy_fs::Fs, a: &Path, b: &Path) -> bool {
 
 pub use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
 
-pub use tddy_daemon_extensions::split_rooms::{RemoteSnapshotSource, SessionTokenMinter};
+pub use crate::api::{RemoteSnapshotSource, SessionTokenMinter};
 
 pub use crate::session_room::checkout_measurement::LocalCheckout;
 
