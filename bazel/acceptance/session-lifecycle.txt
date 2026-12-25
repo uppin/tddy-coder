@@ -149,8 +149,5 @@ test  //packages/tddy-model-registry:test-model_registry_service_acceptance
 test  //packages/tddy-tool-engine:test-tool_engine_acceptance
 test  //packages/tddy-worktree-service:test-branch_owner_unit
 test  //packages/tddy-worktree-service:test-remote_git_relay_acceptance
-build //packages/tddy-session-lifecycle/api:api
-test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-cli_spec_features_acceptance
-test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-tool_session_host_socket
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
