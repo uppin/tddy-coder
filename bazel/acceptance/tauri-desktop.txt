@@ -7,3 +7,5 @@ test  //packages/tddy-desktop/src-tauri:test-build_staging_unit
 test  //packages/tddy-desktop/src-tauri:test-native_notifications_acceptance
 test  //packages/tddy-desktop/src-tauri:test-native_notifications_unit
 test  //packages/tddy-desktop/src-tauri:test-quit_flow_terminations
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test

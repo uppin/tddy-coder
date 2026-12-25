@@ -41,9 +41,16 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-tauri-desktop.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- Moves the final workspace crate (`tddy-desktop`, `wiring`, `packages/tddy-desktop/src-tauri`) onto Bazel and into `FLAT_DEPENDENCY_PACKAGES`, bringing `_OFF_BAZEL` to **0** and `waits_for` rows to **0** so `//tools/flat-dependencies:guard_test` checks 100% of the Rust workspace live.
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0

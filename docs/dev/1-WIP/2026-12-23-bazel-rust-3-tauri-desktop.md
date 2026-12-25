@@ -23,6 +23,28 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-11-28-bazel9-feasibility.md`](../todo/2026-11-28-bazel9-feasibility.md) — **ℹ INFORMATIVE**: Historical feasibility study; stays as reference.
 - **Code issues:** `packages/tddy-desktop` / `packages/tddy-desktop/src-tauri` has no `docs/code-issues/` directory (unanalyzed; 0 claimed issues).
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-desktop` (`packages/tddy-desktop/src-tauri`) | `wiring` | Final `_OFF_BAZEL` workspace crate moved onto Bazel; closes `_OFF_BAZEL` to **0 crates** (100% of Cargo workspace members + all `api/` and `whole/` packages read by `//:flat_dependency_rules`) |
+
+- **Edges added (rule 11):**
+  - `//packages/tddy-desktop/src-tauri:*` (`wiring`) → its existing workspace dependencies (a wiring node may depend on any class).
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES` & `workspace-cargo-files`:**
+  - Remove `"tddy-desktop/src-tauri"` from `_OFF_BAZEL` (`_OFF_BAZEL = []`, empty!).
+  - Add `"tddy-desktop/src-tauri"` to `FLAT_DEPENDENCY_PACKAGES` (note: `guard_test.py::test_a_target_named_api_stands_apart_from_the_rest_of_its_crate` already verifies `node_of("//packages/tddy-desktop/src-tauri:tddy-desktop") == "tddy-desktop/src-tauri"`!).
+  - Wire `//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files` into `workspace-cargo-files` (note that the package path `tddy-desktop/src-tauri` differs from the crate target name `tddy-desktop`, so `workspace-cargo-files` must reference `//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files` explicitly rather than `"//packages/%s:%s-cargo-files"`).
+- **Allowlist rows:** 0 `waits_for` rows remain anywhere in `tools/flat-dependencies/allowlist.json`; 0 rows added.
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before / after | Test lines before / after | Treatment |
+  |---|---|---|---|
+  | `tddy-desktop` (`packages/tddy-desktop/src-tauri`) | 1,749 / ~1,790 (`build_staging.rs` helper) | 1,669 / ~1,740 | none |
+
 ## Affected packages
 
 - [`tddy-desktop`](../../../packages/tddy-desktop/src-tauri/)
@@ -50,6 +72,10 @@ beside cargo.
 - Close `docs/dev/todo/2026-12-22-bazel-livekit-webrtc.md`, `docs/dev/todo/2026-12-22-bazel-tauri-desktop.md`, and `docs/dev/todo/2026-12-22-bazel-rust-3-native-sdks.md` (✅ RESOLVED HERE)
 - `bazel/acceptance/tauri-desktop.txt`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - Root `BUILD.bazel`: empty `_OFF_BAZEL` to `[]`, add `"tddy-desktop/src-tauri"` to `FLAT_DEPENDENCY_PACKAGES`, and add `//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files` explicitly to `workspace-cargo-files`
+  - Confirm `tools/flat-dependencies/allowlist.json` has **0 `waits_for` rows** left and `scripts/flat-dependencies-check.sh` passes over 100% of workspace packages
+
 ## Boundaries
 
 - Does not build a Tauri `.app`/`.dmg`/`.deb`/AppImage bundle or embed `packages/tddy-web/dist` under Bazel (`tauri build` / `./release --desktop` stays on cargo, operator decision 2026-12-23)
@@ -73,6 +99,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 |---|---|---|---|
 | `n5 (#1343)` session-lifecycle (`feature/bazel-rust-3/session-lifecycle`) | `//packages/tddy-session-lifecycle` | `tddy-desktop` normal dep + `quit_flow_terminations.rs` | modify `n5 (#1343)`'s Bazel targets |
 | `n9 (#1347)` daemon (`feature/bazel-rust-3/daemon`) | `//packages/tddy-daemon` | `tddy-desktop` normal dep | modify `n9 (#1347)`'s Bazel targets |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Closes `_OFF_BAZEL` to 0 so `//:flat_dependency_rules` covers 100% of Cargo workspace members + `api/` + `whole/` | leave any `_OFF_BAZEL` crate or `waits_for` row, or add any allowlist row |
 
 ## Draft PR contract
 
@@ -161,6 +188,12 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
 
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] In root `BUILD.bazel`: remove `"tddy-desktop/src-tauri"` from `_OFF_BAZEL` (leaving `_OFF_BAZEL = []`), add `"tddy-desktop/src-tauri"` to `FLAT_DEPENDENCY_PACKAGES`, and wire `//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files` explicitly into `workspace-cargo-files`.
+2. [ ] Confirm `tools/flat-dependencies/allowlist.json` contains **0 `waits_for` entries** across the entire workspace.
+3. [ ] Verify `scripts/flat-dependencies-check.sh`, `scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt`, and `scripts/bazel-acceptance.sh --all` exit 0; record final cumulative Wave-3 Metrics before/after in the PR body.
+
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
@@ -226,7 +259,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (5 failing tests in `packages/tddy-desktop/src-tauri/tests/build_staging_unit.rs`)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
