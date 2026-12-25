@@ -21,6 +21,28 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Completes step 4 (LiveKit test crates on Bazel, container suites excluded per operator decision); `n10` claims final deletion.
 - **Code issues:** Neither `tddy-e2e` nor `tddy-livekit-compat-tests` has a `docs/code-issues/` directory (unanalyzed; 0 claimed issues).
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-e2e` (`packages/tddy-e2e`) | `wiring_tests_only` | Moves onto Bazel with **`testonly = True`** on every target (turning its library edges onto `library_for_tests` crates into test-only edges, as `#1357` requires) |
+| `tddy-livekit-compat-tests` (`packages/tddy-livekit-compat-tests`) | `wiring_tests_only` | Moves onto Bazel with **`testonly = True`** on every target |
+
+- **Edges added (rule 11):**
+  - `//packages/tddy-e2e:*` (`wiring_tests_only`, `testonly = True`) → its existing workspace dependencies (permitted for `wiring_tests_only`, including `library_for_tests` crates because every target of `tddy-e2e` is `testonly = True`).
+  - `//packages/tddy-livekit-compat-tests:*` (`wiring_tests_only`, `testonly = True`) → its existing workspace dependencies.
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move `tddy-e2e` and `tddy-livekit-compat-tests` from `_OFF_BAZEL` to `_ON_BAZEL` (auto-included in `FLAT_DEPENDENCY_PACKAGES`).
+- **Allowlist rows:** 0 `waits_for` rows, 0 rows cut, 0 rows added.
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before / after | Test lines before / after | Treatment |
+  |---|---|---|---|
+  | `tddy-e2e` | 1,033 / 1,033 | 6,681 / 6,681 | none |
+  | `tddy-livekit-compat-tests` | 0 / 0 | 5,605 / 5,605 | none |
+
 ## Affected packages
 
 - [`tddy-e2e`](../../../packages/tddy-e2e/)
@@ -48,6 +70,11 @@ beside cargo.
 - Root `BUILD.bazel`: export any root scripts read by `tddy-e2e` tests, and move `tddy-e2e` and `tddy-livekit-compat-tests` from `_OFF_BAZEL` to `_ON_BAZEL`
 - `bazel/acceptance/livekit-e2e-compat.txt` and `docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - Set `testonly = True` on `tddy_rust_crate` in both `packages/tddy-e2e/BUILD.bazel` and `packages/tddy-livekit-compat-tests/BUILD.bazel` (`wiring_tests_only`)
+  - Root `BUILD.bazel`: move both crates from `_OFF_BAZEL` to `_ON_BAZEL` (`FLAT_DEPENDENCY_PACKAGES`)
+  - Verify `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0
+
 ## Boundaries
 
 - Does not run the 25 Docker LiveKit server container tests in `tddy-livekit-compat-tests` under Bazel (operator decision 2026-12-23: excluded with TODO; cargo still runs them)
@@ -71,6 +98,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 | `n1 (#1339)` libwebrtc-livekit (`feature/bazel-rust-3/libwebrtc-livekit`) | `//packages/tddy-livekit`, `//packages/tddy-livekit-testkit` | `tddy-e2e` (under `livekit` feature) and `tddy-livekit-compat-tests` dev-deps | modify `n1 (#1339)`'s Bazel targets |
 | `n2 (#1340)` daemon-livekit (`feature/bazel-rust-3/daemon-livekit`) | `//packages/tddy-daemon-livekit` | `tddy-livekit-compat-tests` dev-deps | modify `n2 (#1340)`'s Bazel targets |
 | `n3 (#1341)` livekit-clis (`feature/bazel-rust-3/livekit-clis`) | `//packages/tddy-coder-cli` (`bin-tddy-coder`) + multi-package `test_bins` | `tddy-e2e/tests/stdio_remote_control_acceptance.rs` and `tddy-livekit-compat-tests` dev-deps | modify `n3 (#1341)`'s Bazel targets |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `tddy_rust_crate(testonly = True)`, `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Sets `testonly = True` on `tddy-e2e` and `tddy-livekit-compat-tests` (`wiring_tests_only`) | omit `testonly = True` or add any allowlist row |
 
 ## Draft PR contract
 
@@ -159,6 +187,12 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Level:** build + test targets under Bazel, run by `scripts/bazel-acceptance.sh`, plus scoped cargo/Bun tests for any Rust or script change this node introduces.
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
+
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] Pass `testonly = True` to `tddy_rust_crate` in both `packages/tddy-e2e/BUILD.bazel` and `packages/tddy-livekit-compat-tests/BUILD.bazel` (required for `wiring_tests_only`, and required by Bazel because `tddy-e2e` depends on `testonly = True` `library_for_tests` crates).
+2. [ ] Move both crates from `_OFF_BAZEL` to `_ON_BAZEL` in root `BUILD.bazel`.
+3. [ ] Verify `scripts/flat-dependencies-check.sh` and `scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt` exit 0; record final Metrics before/after in the PR body.
 
 ## Acceptance tests
 
@@ -296,7 +330,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress

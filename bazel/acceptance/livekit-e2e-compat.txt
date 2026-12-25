@@ -54,3 +54,5 @@ excluded packages/tddy-livekit-compat-tests/tests/terminal_service_livekit.rs do
 excluded packages/tddy-livekit-compat-tests/tests/token_generation_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
 excluded packages/tddy-livekit-compat-tests/tests/token_service_livekit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
 excluded packages/tddy-livekit-compat-tests/tests/webrtc_runtime_bounded.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test
