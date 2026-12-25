@@ -1,6 +1,23 @@
 --- a/build.rs
 +++ b/build.rs
-@@ -317,7 +317,11 @@
+@@ -187,13 +187,9 @@
+             // In order to avoid any ABI mismatches we use the sysroot's headers.
+             add_gio_headers(&mut builder);
+ 
+-            // Do not use pkg_config::probe_library, because we only require headers.
+-            for lib_name in ["glib-2.0", "gobject-2.0", "gio-2.0"] {
+-                let lib = pkg_config::Config::new().cargo_metadata(false).probe(lib_name).unwrap();
+-                for path in lib.include_paths {
+-                    builder.include(path);
+-                }
+-            }
++            // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-linux-cxx-driver.patch):
++            // `add_gio_headers` above already supplies glib-2.0/gobject-2.0/gio-2.0 headers from
++            // libwebrtc's bundled sysroot; calling host `pkg-config` leaks `/usr/include`.
+ 
+             add_lazy_load_so(
+                 &mut builder,
+@@ -317,7 +313,11 @@
              builder
                  .flag("-Wno-changes-meaning")
                  .flag("-Wno-deprecated-declarations")
