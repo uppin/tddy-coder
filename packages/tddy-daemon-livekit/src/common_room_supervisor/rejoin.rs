@@ -97,11 +97,14 @@ pub(super) async fn serve_rpc_participant_until_shutdown(
         // the calls this room serves are counted under the `livekit` listener.
         let multi = tddy_rpc::MultiRpcService::new(cloned_entries(&entries));
         let roster: Arc<dyn tddy_rpc::RpcService> = match &metrics {
-            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
-                multi,
-                Arc::clone(metrics),
-                tddy_metrics::listeners::LIVEKIT_ROSTER,
-            )),
+            Some(metrics) => {
+                let recorder = Arc::clone(metrics) as Arc<dyn tddy_rpc::RpcCallRecorder>;
+                Arc::new(tddy_rpc::InstrumentedRpcService::new(
+                    multi,
+                    recorder,
+                    tddy_metrics::listeners::LIVEKIT_ROSTER,
+                ))
+            }
             None => Arc::new(multi),
         };
         let joined = tddy_livekit::LiveKitParticipant::join(

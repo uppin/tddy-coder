@@ -14,7 +14,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-credential-sync",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-livekit",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-testing-commons",

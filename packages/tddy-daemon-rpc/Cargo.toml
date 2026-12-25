@@ -96,7 +96,7 @@ tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"]
 tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `start_session_tool_acceptance` reads the recipe names the start-options catalogue offers.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.

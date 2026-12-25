@@ -15,6 +15,7 @@ members = [
     "packages/tddy-bsp",
     "packages/tddy-demo-runner",
     "packages/tddy-fs",
+    "packages/tddy-fs-testing",
     "packages/tddy-graph",
     "packages/tddy-discovery",
     "packages/tddy-core",

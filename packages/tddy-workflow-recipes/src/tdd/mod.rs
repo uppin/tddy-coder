@@ -263,7 +263,7 @@ impl WorkflowRecipe for TddRecipe {
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
         self.primary_document_basename()
-            .and_then(|b| tddy_workflow::read_session_artifact_utf8(session_dir, &b))
+            .and_then(|b| crate::read_session_artifact_utf8_on(&tddy_fs::DiskFs, session_dir, &b))
     }
 
     fn goal_requires_session_dir(&self, goal_id: &GoalId) -> bool {

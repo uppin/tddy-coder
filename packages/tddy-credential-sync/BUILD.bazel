@@ -6,4 +6,5 @@ tddy_rust_crate(
         "//packages/tddy-credentials",
         "//packages/tddy-fs",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

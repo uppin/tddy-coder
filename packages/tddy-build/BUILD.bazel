@@ -10,4 +10,5 @@ tddy_rust_crate(
     # build.rs compiles the action and cache protos with prost-build.
     build_script = True,
     protoc = True,
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

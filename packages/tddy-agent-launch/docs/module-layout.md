@@ -309,7 +309,7 @@ daemon's own):
 
 With no user shell (`None` — no supervisor brokers this host, or the session's user is the
 daemon's own) each step runs in-process as before.
-`tests/user_session_spawn_guard.rs` reads this crate's production code (`tddy_fs::testing::production_code_in`)
+`tests/user_session_spawn_guard.rs` reads this crate's production code (`tddy_fs_testing::production_code_in`)
 and fails on any local process (`Command::new`, `CommandBuilder::new`, `.spawn_command`) or mint
 without a user shell (`as_user: None`) not on its `ALLOWED` list, each entry carrying why it never
 runs a user's process as the daemon — and on an entry whose site is gone. Paths still run as the

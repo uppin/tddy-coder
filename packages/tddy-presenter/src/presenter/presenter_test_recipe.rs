@@ -126,7 +126,9 @@ impl WorkflowRecipe for EmptyPresenterTestRecipe {
     }
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
-        tddy_workflow::read_session_artifact_utf8(session_dir, "SessionDoc.md")
+        let candidates = tddy_workflow::session_artifact_candidates(session_dir, "SessionDoc.md");
+        tddy_fs::first_existing_file(&tddy_fs::DiskFs, candidates)
+            .and_then(|p| tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, &p).ok())
     }
 
     fn goal_requires_session_dir(&self, _goal_id: &GoalId) -> bool {

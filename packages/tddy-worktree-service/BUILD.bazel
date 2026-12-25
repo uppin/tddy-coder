@@ -20,6 +20,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-connectrpc",
         "//packages/tddy-daemon-auth",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-livekit",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",

@@ -74,8 +74,7 @@ fn caller_capture_overrides_win_byte_for_byte_through_the_fs_port() {
 
 #[test]
 fn production_code_reaches_disk_only_through_the_fs_port() {
-    let hits =
-        tddy_fs::testing::direct_disk_io_in(std::path::Path::new(env!("CARGO_MANIFEST_DIR")));
+    let hits = tddy_fs_testing::direct_disk_io_in(std::path::Path::new(env!("CARGO_MANIFEST_DIR")));
     assert!(
         hits.is_empty(),
         "direct disk I/O left in production code:\n{}",

@@ -11,6 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],

@@ -40,7 +40,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "s
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 pretty_assertions = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "sync"] }

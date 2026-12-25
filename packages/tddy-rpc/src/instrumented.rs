@@ -1,35 +1,62 @@
-//! An [`RpcService`] that records every call it dispatches on the daemon's metrics.
+//! An [`RpcService`] that records every call it dispatches via [`RpcCallRecorder`].
 //!
 //! The wrapper owns no dispatch: [`MultiRpcService`] (or any inner service) answers, and this
-//! layer times the call and records it as [`tddy_metrics::RpcCall`] — `ok` when the inner
-//! service answered, the lowercase status code (`not_found`, `internal`, …) when it refused.
-//! Durations cover dispatch only: a server stream is recorded when it is established, not when
-//! its last message leaves.
+//! layer times the call and records it as [`RpcCall`] — `ok` when the inner service answered, the
+//! lowercase status code (`not_found`, `internal`, …) when it refused. Durations cover dispatch
+//! only: a server stream is recorded when it is established, not when its last message leaves.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use tddy_metrics::{DaemonMetrics, RpcCall};
 
 use crate::bridge::{BidiStreamOutput, RpcResult, RpcService};
 use crate::message::{RequestMetadata, RpcMessage};
 use crate::status::Status;
 
-/// [`RpcService`] dispatch with per-call metrics recording.
+/// The serving paths an RPC can arrive on, as the `listener` label names them.
+pub mod listeners {
+    /// The daemon's public web listener (`/rpc`).
+    pub const WEB: &str = "web";
+    /// Tddy Desktop's in-process service.
+    pub const DESKTOP: &str = "desktop";
+    /// The common room's LiveKit RPC participant.
+    pub const LIVEKIT_ROSTER: &str = "livekit";
+    /// The daemon's local Unix socket.
+    pub const LOCAL_SOCKET: &str = "local";
+    /// A session's agent-tool socket.
+    pub const AGENT_SOCKET: &str = "agent";
+}
+
+/// One RPC call, for `tddy_rpc_requests_total` and `tddy_rpc_request_duration_seconds`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RpcCall<'a> {
+    pub service: &'a str,
+    pub method: &'a str,
+    /// The serving path it arrived on ([`listeners`]).
+    pub listener: &'a str,
+    /// The Connect / gRPC status code name, e.g. `ok`, `not_found`.
+    pub code: &'a str,
+}
+
+/// Recording port for finished RPC calls emitted by [`InstrumentedRpcService`].
+pub trait RpcCallRecorder: Send + Sync {
+    fn rpc_completed(&self, call: &RpcCall<'_>, elapsed: Duration);
+}
+
+/// [`RpcService`] dispatch with per-call recording through an [`RpcCallRecorder`].
 pub struct InstrumentedRpcService<S> {
     inner: S,
-    metrics: Arc<DaemonMetrics>,
+    recorder: Arc<dyn RpcCallRecorder>,
     listener: &'static str,
 }
 
 impl<S> InstrumentedRpcService<S> {
-    /// Dispatch to `inner`, recording every call on `metrics` under `listener`
-    /// ([`tddy_metrics::listeners`]).
-    pub fn new(inner: S, metrics: Arc<DaemonMetrics>, listener: &'static str) -> Self {
+    /// Dispatch to `inner`, recording every call on `recorder` under `listener` ([`listeners`]).
+    pub fn new(inner: S, recorder: Arc<dyn RpcCallRecorder>, listener: &'static str) -> Self {
         Self {
             inner,
-            metrics,
+            recorder,
             listener,
         }
     }
@@ -40,7 +67,7 @@ impl<S> InstrumentedRpcService<S> {
     }
 
     fn record(&self, service: &str, method: &str, code: &str, started: Instant) {
-        self.metrics.rpc_completed(
+        self.recorder.rpc_completed(
             &RpcCall {
                 service,
                 method,
@@ -137,68 +164,81 @@ mod instrumented_rpc_service_acceptance {
         }
     }
 
-    fn stub_metrics() -> Arc<DaemonMetrics> {
-        Arc::new(DaemonMetrics::new("test"))
+    type RecordedCall = (String, String, String, String, Duration);
+
+    #[derive(Default)]
+    struct RecordingSpy {
+        calls: std::sync::Mutex<Vec<RecordedCall>>,
     }
 
-    fn wrapped() -> (InstrumentedRpcService<MultiRpcService>, Arc<DaemonMetrics>) {
-        let metrics = stub_metrics();
+    impl RecordingSpy {
+        fn recorded(&self) -> Vec<RecordedCall> {
+            self.calls.lock().expect("spy calls lock").clone()
+        }
+    }
+
+    impl RpcCallRecorder for RecordingSpy {
+        fn rpc_completed(&self, call: &RpcCall<'_>, elapsed: Duration) {
+            self.calls.lock().expect("spy calls lock").push((
+                call.service.to_string(),
+                call.method.to_string(),
+                call.listener.to_string(),
+                call.code.to_string(),
+                elapsed,
+            ));
+        }
+    }
+
+    fn wrapped() -> (InstrumentedRpcService<MultiRpcService>, Arc<RecordingSpy>) {
+        let spy = Arc::new(RecordingSpy::default());
+        let recorder: Arc<dyn RpcCallRecorder> = spy.clone();
         let multi = MultiRpcService::new(vec![ServiceEntry {
             name: "session.SessionService",
             service: Arc::new(OkService),
         }]);
-        let svc =
-            InstrumentedRpcService::new(multi, Arc::clone(&metrics), tddy_metrics::listeners::WEB);
-        (svc, metrics)
+        let svc = InstrumentedRpcService::new(multi, recorder, listeners::WEB);
+        (svc, spy)
     }
 
     #[tokio::test]
     async fn an_answered_call_counts_its_service_method_and_ok() {
         // Given an instrumented roster serving one method
-        let (svc, metrics) = wrapped();
+        let (svc, spy) = wrapped();
 
         // When the call is answered
         let result = svc
             .handle_rpc("session.SessionService", "ListSessions", &a_message())
             .await;
 
-        // Then the answer passes through and the call is counted as ok
+        // Then the answer passes through and the call is recorded as ok
         assert!(matches!(result, RpcResult::Unary(Ok(_))));
-        let text = metrics.encode();
-        assert!(
-            text.lines()
-                .any(|l| l.starts_with("tddy_rpc_requests_total")
-                    && l.contains("service=\"session.SessionService\"")
-                    && l.contains("method=\"ListSessions\"")
-                    && l.contains("code=\"ok\"")
-                    && l.ends_with(" 1")),
-            "{text}"
-        );
-        assert!(
-            text.contains("tddy_rpc_request_duration_seconds_count"),
-            "{text}"
-        );
+        let calls = spy.recorded();
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        let (service, method, listener, code, _elapsed) = &calls[0];
+        assert_eq!(service, "session.SessionService");
+        assert_eq!(method, "ListSessions");
+        assert_eq!(listener, listeners::WEB);
+        assert_eq!(code, "ok");
     }
 
     #[tokio::test]
     async fn a_refused_call_counts_its_status_code() {
         // Given an instrumented roster with no such service
-        let (svc, metrics) = wrapped();
+        let (svc, spy) = wrapped();
 
         // When the call is refused
         let result = svc
             .handle_rpc("no.SuchService", "Missing", &a_message())
             .await;
 
-        // Then the refusal passes through and the call is counted as not_found
+        // Then the refusal passes through and the call is recorded as not_found
         assert!(matches!(result, RpcResult::Unary(Err(_))));
-        let text = metrics.encode();
-        assert!(
-            text.lines()
-                .any(|l| l.starts_with("tddy_rpc_requests_total")
-                    && l.contains("code=\"not_found\"")
-                    && l.ends_with(" 1")),
-            "{text}"
-        );
+        let calls = spy.recorded();
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        let (service, method, listener, code, _elapsed) = &calls[0];
+        assert_eq!(service, "no.SuchService");
+        assert_eq!(method, "Missing");
+        assert_eq!(listener, listeners::WEB);
+        assert_eq!(code, "not_found");
     }
 }

@@ -28,7 +28,7 @@ tddy-usage = { path = "../tddy-usage" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 # `spec_confinement_unit.rs` reads the built-in ACP specs straight from their embedded YAML.
 serde_yaml = "0.9"

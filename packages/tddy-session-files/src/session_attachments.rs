@@ -17,13 +17,26 @@ use tddy_workflow::{session_artifacts_root, session_attachments_root};
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
 
-/// The attachment listing, derived in [`tddy_workflow::artifact_paths`].
-///
-/// It moved beside `session_attachments_root` — the function that defines the very directory it
-/// reads — because `session_room`, now in `tddy-daemon-livekit`, publishes the basenames in a
-/// room's metadata and cannot reach back into this crate for them. Re-exported so every caller's
-/// path is unchanged, and so there stays exactly one listing.
-pub use tddy_workflow::artifact_paths::{list_session_attachments, SessionAttachmentFile};
+/// One attachment file on disk under `artifacts/attachments/`.
+pub use tddy_workflow::artifact_paths::SessionAttachmentFile;
+
+/// Lists the session's attachments, sorted by basename so a listing is deterministic across
+/// filesystems. Regular files only — subdirectories and other non-regular entries are skipped. A
+/// session with no attachments directory (the common case) yields an empty list, not an error.
+pub fn list_session_attachments(session_dir: &Path) -> Vec<SessionAttachmentFile> {
+    list_session_attachments_on(&tddy_fs::DiskFs, session_dir)
+}
+
+/// [`list_session_attachments`] through the filesystem port.
+pub fn list_session_attachments_on(
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &Path,
+) -> Vec<SessionAttachmentFile> {
+    tddy_workflow::session_attachments_from(tddy_fs::regular_files_in(
+        fs,
+        &session_attachments_root(session_dir),
+    ))
+}
 
 /// Validates an attachment basename as a single safe path segment.
 ///
@@ -593,6 +606,69 @@ mod tests {
         assert_eq!(
             listed.iter().map(|f| f.path.clone()).collect::<Vec<_>>(),
             vec![session.attachments_dir().join("spec.md")]
+        );
+    }
+
+    // ---- listing over MemFs ---------------------------------------------------------------
+
+    #[test]
+    fn listing_on_memfs_returns_sorted_basenames_and_sizes() {
+        use tddy_fs::Fs;
+
+        // Given — three attachments written out of alphabetical order in MemFs
+        let fs = tddy_fs::MemFs::new();
+        let session_dir = Path::new("/session");
+        let dir = session_attachments_root(session_dir);
+        fs.create_dir_all(&dir).unwrap();
+        fs.write(&dir.join("zeta.md"), b"zeta\n").unwrap();
+        fs.write(&dir.join("alpha.md"), b"abc").unwrap();
+        fs.write(&dir.join("mid.png"), &[1u8, 2, 3, 4]).unwrap();
+
+        // When
+        let listed = super::list_session_attachments_on(&fs, session_dir);
+
+        // Then — basename order with byte sizes
+        assert_eq!(
+            basenames_and_sizes(&listed),
+            vec![
+                ("alpha.md".to_string(), 3),
+                ("mid.png".to_string(), 4),
+                ("zeta.md".to_string(), 5),
+            ]
+        );
+    }
+
+    #[test]
+    fn listing_on_memfs_returns_empty_when_attachments_dir_is_missing() {
+        // Given — an empty MemFs with no attachments directory
+        let fs = tddy_fs::MemFs::new();
+        let session_dir = Path::new("/session");
+
+        // When
+        let listed = super::list_session_attachments_on(&fs, session_dir);
+
+        // Then — empty listing, not an error
+        assert_eq!(basenames_and_sizes(&listed), Vec::new());
+    }
+
+    #[test]
+    fn listing_on_memfs_skips_subdirectories() {
+        use tddy_fs::Fs;
+
+        // Given — one regular attachment and a subdirectory beside it in MemFs
+        let fs = tddy_fs::MemFs::new();
+        let session_dir = Path::new("/session");
+        let dir = session_attachments_root(session_dir);
+        fs.create_dir_all(&dir.join("stray-dir")).unwrap();
+        fs.write(&dir.join("keep.md"), b"keep\n").unwrap();
+
+        // When
+        let listed = super::list_session_attachments_on(&fs, session_dir);
+
+        // Then — only the regular file is listed
+        assert_eq!(
+            basenames_and_sizes(&listed),
+            vec![("keep.md".to_string(), 5)]
         );
     }
 }

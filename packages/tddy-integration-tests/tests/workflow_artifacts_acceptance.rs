@@ -12,7 +12,6 @@ use tddy_core::output::create_session_dir_in;
 use tddy_core::workflow::build_context_header;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
-use tddy_workflow::{read_session_artifact_utf8, resolve_existing_session_artifact};
 use tddy_workflow_recipes::SessionArtifactManifest;
 use tddy_workflow_recipes::TddRecipe;
 
@@ -117,9 +116,12 @@ fn approval_content_matches_recipe_primary_artifact() {
     std::fs::write(&primary_path, "PRIMARY_PLAN_BODY_FROM_RECIPE_PATH").unwrap();
 
     // When
-    let resolved = resolve_existing_session_artifact(&base, &basename)
-        .expect("resolver must find primary session document for approval / elicitation");
-    let resolved_bytes = read_session_artifact_utf8(&base, &basename)
+    let resolved = tddy_fs::first_existing_file(
+        &tddy_fs::DiskFs,
+        tddy_workflow::session_artifact_candidates(&base, &basename),
+    )
+    .expect("resolver must find primary session document for approval / elicitation");
+    let resolved_bytes = tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, &resolved)
         .expect("read helper must load primary session document bytes");
     let recipe_bytes = std::fs::read_to_string(&primary_path).unwrap();
 

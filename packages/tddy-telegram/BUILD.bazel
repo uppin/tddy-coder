@@ -11,4 +11,5 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

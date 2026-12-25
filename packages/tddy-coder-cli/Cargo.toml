@@ -29,7 +29,7 @@ tddy-service = { path = "../tddy-service" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 anyhow = "1"
 assert_cmd = "2"
 env_logger = "0.11"

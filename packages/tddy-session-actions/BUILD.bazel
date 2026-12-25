@@ -8,5 +8,8 @@ tddy_rust_crate(
         "//packages/tddy-session-store",
         "//packages/tddy-task",
     ],
-    dev_deps = ["//packages/tddy-testing-commons"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-testing-commons",
+    ],
 )

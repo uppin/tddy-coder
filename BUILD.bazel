@@ -58,6 +58,7 @@ _ON_BAZEL = [
     "tddy-demo-vm-service",
     "tddy-discovery",
     "tddy-fs",
+    "tddy-fs-testing",
     "tddy-git",
     "tddy-git-clone",
     "tddy-git-exec",

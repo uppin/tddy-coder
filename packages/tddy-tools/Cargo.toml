@@ -75,7 +75,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `github_credential`'s test-only client: the GitHub REST client a token is asked for on behalf of.
 tddy-github = { path = "../tddy-github" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.

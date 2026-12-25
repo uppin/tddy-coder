@@ -4,7 +4,6 @@ tddy_rust_crate(
     name = "tddy-rpc",
     deps = [
         "//packages/tddy-limits",
-        "//packages/tddy-metrics",
     ],
     # build.rs compiles proto/rpc_envelope.proto with prost-build.
     build_script = True,

@@ -31,13 +31,12 @@ pub(crate) fn read_primary_session_document(
     let bn = manifest
         .primary_document_basename()
         .ok_or("recipe has no primary session document key (prd) in manifest")?;
-    let path = tddy_workflow::resolve_existing_session_artifact_on(fs, session_dir, &bn)
-        .ok_or_else(|| {
-            format!(
-                "primary planning document ({}) not found under {:?}",
-                bn, session_dir
-            )
-        })?;
+    let path = crate::resolve_session_artifact_on(fs, session_dir, &bn).ok_or_else(|| {
+        format!(
+            "primary planning document ({}) not found under {:?}",
+            bn, session_dir
+        )
+    })?;
     log::debug!(
         target: "tddy_workflow_recipes::tdd::hooks_common",
         "read_primary_session_document: {:?}",
@@ -53,7 +52,7 @@ pub(crate) fn read_primary_session_document_optional(
     manifest: &dyn SessionArtifactManifest,
 ) -> Option<String> {
     let bn = manifest.primary_document_basename()?;
-    tddy_workflow::read_session_artifact_utf8_on(fs, session_dir, &bn)
+    crate::read_session_artifact_utf8_on(fs, session_dir, &bn)
 }
 
 pub(crate) fn recipe_default_models_str(recipe: &dyn WorkflowRecipe) -> BTreeMap<String, String> {

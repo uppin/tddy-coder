@@ -25,7 +25,7 @@ tokio-util = { version = "0.7", features = ["rt"] }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 serial_test = "3"
 tempfile = "3"

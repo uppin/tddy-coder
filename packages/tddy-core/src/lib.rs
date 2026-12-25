@@ -24,10 +24,8 @@ pub use atomic_file::{write_atomic, write_atomic_labelled};
 pub use error::{BackendError, ParseError, WorkflowError};
 pub use ssh_exec::{contain_remote_path, shell_single_quote};
 pub use tddy_workflow::{
-    canonical_artifact_write_path, canonical_attachment_write_path, read_session_artifact_utf8,
-    read_session_artifact_utf8_or_placeholder, resolve_existing_session_artifact,
-    session_artifacts_root, session_attachments_root, SESSION_ARTIFACT_READ_PLACEHOLDER,
-    SESSION_ATTACHMENTS_SUBDIR,
+    canonical_artifact_write_path, canonical_attachment_write_path, session_artifacts_root,
+    session_attachments_root, SESSION_ARTIFACT_READ_PLACEHOLDER, SESSION_ATTACHMENTS_SUBDIR,
 };
 
 #[cfg(test)]

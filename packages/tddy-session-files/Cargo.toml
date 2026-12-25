@@ -30,9 +30,9 @@ tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `read_session_metadata` — a session id is untrusted client input that becomes a path component,
 # and `HOST_DOCUMENT_SCOPE_SESSION_WORKTREE` resolves through the session's own metadata.
 tddy-core = { path = "../tddy-core" }
-# `session_artifacts_root`, `session_attachments_root`, `SESSION_ATTACHMENTS_SUBDIR` and
-# `artifact_paths::list_session_attachments` — where a session keeps the documents it was started
-# with (`session_attachments.rs`, `session_context_docs.rs`, `stack_doc_attachments.rs`).
+# `session_artifacts_root`, `session_attachments_root`, `SESSION_ATTACHMENTS_SUBDIR`,
+# `SessionAttachmentFile`, and `session_attachments_from` — where a session keeps the documents it
+# was started with (`session_attachments.rs`, `session_context_docs.rs`, `stack_doc_attachments.rs`).
 tddy-workflow = { path = "../tddy-workflow" }
 # The recipe manifests `session_context_docs.rs` projects into context docs, and the exploration
 # basename `stack_doc_attachments.rs` offers a child: `writer::EXPLORATION_BASENAME`.
@@ -58,7 +58,7 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `chunking::MAX_CHUNK_FRAME_BYTES`: the frame size is pinned against the transport budget it has to
 # stay beneath rather than against a bare number (`context_file_frames_unit.rs`).
 tddy-livekit = { path = "../tddy-livekit" }

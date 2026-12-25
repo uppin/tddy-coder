@@ -16,7 +16,7 @@ pub mod types;
 pub use bridge::{
     BidiStreamOutput, MultiRpcService, ResponseBody, RpcBridge, RpcResult, RpcService, ServiceEntry,
 };
-pub use instrumented::InstrumentedRpcService;
+pub use instrumented::{listeners, InstrumentedRpcService, RpcCall, RpcCallRecorder};
 pub use locality::{caller_locality, require_this_machine, CallerLocality};
 pub use message::{HttpCaller, RequestMetadata, RequestTransport, RpcMessage};
 pub use status::{Code, Status};

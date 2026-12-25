@@ -11,6 +11,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-workspace-bins",
     ],
     # the tests start the stub ACP agent

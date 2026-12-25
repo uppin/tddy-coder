@@ -84,4 +84,5 @@ tddy_rust_crate(
         "tests/supervisor_session_lifetime.rs",
         "tests/supervisor_streamed_spawn.rs",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

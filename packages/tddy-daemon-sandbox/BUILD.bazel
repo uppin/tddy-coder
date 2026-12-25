@@ -24,6 +24,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-daemon-extensions",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-git-exec",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-session-tool-client",

@@ -5,4 +5,5 @@ tddy_rust_crate(
     deps = ["//packages/tddy-fs"],
     # The binding tests parse the shipped agent specs through `CARGO_MANIFEST_DIR/../tddy-coding-agent-specs`.
     test_data = ["//packages/tddy-coding-agent-specs:specs"],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )
