@@ -41,9 +41,18 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-screenshare-bridges.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`, no `bin_deps` and no per-target overrides):
+- Splits `//packages/tddy-screenshare/api` (`interface` by name; added to `FLAT_DEPENDENCY_PACKAGES`).
+- Moves the thin 26–47 line `src/main.rs` binaries of `tddy-rdp`, `tddy-vnc`, and `tddy-ios-emulator` (+ `bridge_binary.rs`) into `wiring` parts `packages/tddy-{rdp,vnc,ios-emulator}/whole/` (preserving binary names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), so the three protocol libraries depend solely on `//packages/tddy-screenshare/api` and reach **0 deep dependencies**.
+- Deletes allowlist rows `P202`, `P222`, `P390` and their `MAY_STAY` lines in `guard_test.py`; clears `waits_for: "#1342"` on `P240` and `P241`.
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/screenshare-bridges.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0
