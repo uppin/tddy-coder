@@ -59,8 +59,9 @@ tddy_rust_crate(
     # `transcript_follower_acceptance` reads a fixture of `tddy-coding-agent-specs`.
     test_data = [
         "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files",
-        # `session_git_identity` reads `tddy-daemon-livekit`'s sources.
-        "//packages/tddy-daemon-livekit:tddy-daemon-livekit-cargo-files",
+        # `session_git_identity` reads `tddy-daemon-livekit`'s sources: the whole workspace's, through the root texts and
+        # files (the flat-dependency guard refuses an edge from one deep module's target to another's `-cargo-files`).
+        "//:workspace-cargo-files",
     ],
     excluded_tests = [
         # `tmux` is a host tool the sandbox's `PATH` does not have.
