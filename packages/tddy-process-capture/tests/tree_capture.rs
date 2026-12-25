@@ -26,7 +26,8 @@ async fn every_process_of_the_tree_has_a_ps_line() {
         assert!(
             ps.lines()
                 .any(|line| line.split_whitespace().next() == Some(&pid.to_string())),
-            "no ps line for {pid}:\n{ps}"
+            "no ps line for {pid}:\n{ps}\ntools: {:?}",
+            report.tools
         );
     }
     let ps_tool = report
