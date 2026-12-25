@@ -26,7 +26,7 @@ Verified on this host before relying on it: a disk-cache hit bumps the mtime of 
 reads; only the `cas/` copies of action and command protos stay old, and no hit reads them (skill lesson 68).
 
 Evidence: `bun test ./scripts/bazel-cache.test.ts ./scripts/bazel-cache-ci.test.ts ./scripts/bazel-ci.test.ts
-./scripts/bazel-affected.test.ts` — 100 pass (prune and directory size on real temporary directories).
+./scripts/bazel-affected.test.ts` — 104 pass (prune and directory size on real temporary directories).
 
 Operator decision, 2026-12-25: keep `BAZEL_CACHE_MAX_GB=4` and the repository's 10 GB limit. The budget was already over
 10 GB on 2026-12-06, so a 4 GB Bazel entry may push the least recently read cargo keys out under LRU — accepted. A remote
