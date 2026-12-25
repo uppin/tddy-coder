@@ -1,0 +1,53 @@
+[package]
+name = "tddy-session-lifecycle-whole-tools-cli-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+anyhow = "1"
+tempfile = "3"
+futures-util = "0.3"
+async-trait = "0.1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
+bytes = "1"
+prost = "0.13"
+libc = "0.2"
+livekit = "0.12"
+serial_test = "3"
+pretty_assertions = { workspace = true }
+tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-coder = { path = "../../../tddy-coder" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
+tddy-livekit = { path = "../../../tddy-livekit" }
+tddy-livekit-testkit = { path = "../../../tddy-livekit-testkit" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-session-lifecycle = { path = "../.." }
+tddy-session-sync = { path = "../../../tddy-session-sync" }
+tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }
+tddy-actions = { path = "../../../tddy-actions", features = ["testing"] }
+tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
+tddy-github = { path = "../../../tddy-github" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-stdio = { path = "../../../tddy-stdio" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }

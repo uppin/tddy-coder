@@ -1408,230 +1408,177 @@
     {
       "row": "P279",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-accounts",
-      "waits_for": "#1343"
+      "to": "tddy-accounts"
     },
     {
       "row": "P280",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-agent-launch",
-      "waits_for": "#1343"
+      "to": "tddy-agent-launch"
     },
     {
       "row": "P281",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-automations",
-      "waits_for": "#1343"
+      "to": "tddy-automations"
     },
     {
       "row": "P282",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-cli-sessions",
-      "waits_for": "#1343"
-    },
-    {
-      "row": "P283",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-coder",
-      "waits_for": "#1343"
+      "to": "tddy-cli-sessions"
     },
     {
       "row": "P284",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-coding-agent-specs",
-      "waits_for": "#1343"
+      "to": "tddy-coding-agent-specs"
     },
     {
       "row": "P285",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-coding-subagent",
-      "waits_for": "#1343"
+      "to": "tddy-coding-subagent"
     },
     {
       "row": "P286",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-core",
-      "waits_for": "#1343"
+      "to": "tddy-core"
     },
     {
       "row": "P287",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-credentials",
-      "waits_for": "#1343"
+      "to": "tddy-credentials"
     },
     {
       "row": "P288",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-daemon-auth",
-      "waits_for": "#1343"
+      "to": "tddy-daemon-auth"
     },
     {
       "row": "P289",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-daemon-kernel",
-      "waits_for": "#1343"
+      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P290",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-daemon-sandbox",
-      "waits_for": "#1343"
+      "to": "tddy-daemon-sandbox"
     },
     {
       "row": "P291",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-demo-vm-service",
-      "waits_for": "#1343"
+      "to": "tddy-demo-vm-service"
     },
     {
       "row": "P292",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-discovery",
-      "waits_for": "#1343"
+      "to": "tddy-discovery"
     },
     {
       "row": "P293",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-github",
-      "waits_for": "#1343"
+      "to": "tddy-github"
     },
     {
       "row": "P294",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-github-inbox",
-      "waits_for": "#1343"
+      "to": "tddy-github-inbox"
     },
     {
       "row": "P295",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-host-service",
-      "waits_for": "#1343"
+      "to": "tddy-host-service"
     },
     {
       "row": "P296",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-metrics-store",
-      "waits_for": "#1343"
+      "to": "tddy-metrics-store"
     },
     {
       "row": "P297",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-model-registry",
-      "waits_for": "#1343"
+      "to": "tddy-model-registry"
     },
     {
       "row": "P298",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-projects",
-      "waits_for": "#1343"
+      "to": "tddy-projects"
     },
     {
       "row": "P299",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-remote-shell",
-      "waits_for": "#1343"
+      "to": "tddy-remote-shell"
     },
     {
       "row": "P300",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-sandbox-runner",
-      "waits_for": "#1343"
-    },
-    {
-      "row": "P301",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-semantic-index",
-      "waits_for": "#1343"
+      "to": "tddy-sandbox-runner"
     },
     {
       "row": "P302",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-service",
-      "waits_for": "#1343"
+      "to": "tddy-service"
     },
     {
       "row": "P303",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-session-activity",
-      "waits_for": "#1343"
+      "to": "tddy-session-activity"
     },
     {
       "row": "P304",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-session-agents",
-      "waits_for": "#1343"
+      "to": "tddy-session-agents"
     },
     {
       "row": "P305",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-session-files",
-      "waits_for": "#1343"
+      "to": "tddy-session-files"
     },
     {
       "row": "P306",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-session-split",
-      "waits_for": "#1343"
-    },
-    {
-      "row": "P307",
-      "from": "tddy-session-lifecycle",
-      "to": "tddy-session-sync",
-      "waits_for": "#1343"
+      "to": "tddy-session-split"
     },
     {
       "row": "P308",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-spawn",
-      "waits_for": "#1343"
+      "to": "tddy-spawn"
     },
     {
       "row": "P309",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-ssh-key",
-      "waits_for": "#1343"
+      "to": "tddy-ssh-key"
     },
     {
       "row": "P310",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-subagent-worktree",
-      "waits_for": "#1343"
+      "to": "tddy-subagent-worktree"
     },
     {
       "row": "P311",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-supervisor",
-      "waits_for": "#1343"
+      "to": "tddy-supervisor"
     },
     {
       "row": "P312",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-terminal-rpc",
-      "waits_for": "#1343"
+      "to": "tddy-terminal-rpc"
     },
     {
       "row": "P313",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-tool-engine",
-      "waits_for": "#1343"
+      "to": "tddy-tool-engine"
     },
     {
       "row": "P314",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-work-queue",
-      "waits_for": "#1343"
+      "to": "tddy-work-queue"
     },
     {
       "row": "P315",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-workflow-recipes",
-      "waits_for": "#1343"
+      "to": "tddy-workflow-recipes"
     },
     {
       "row": "P316",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-worktree-service",
-      "waits_for": "#1343"
+      "to": "tddy-worktree-service"
     },
     {
       "row": "P317",
@@ -2674,44 +2621,37 @@
     {
       "row": "P526",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-actions",
-      "waits_for": "#1343"
+      "to": "tddy-actions"
     },
     {
       "row": "P527",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-fs",
-      "waits_for": "#1343"
+      "to": "tddy-fs"
     },
     {
       "row": "P528",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-git-exec",
-      "waits_for": "#1343"
+      "to": "tddy-git-exec"
     },
     {
       "row": "P529",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-metrics",
-      "waits_for": "#1343"
+      "to": "tddy-metrics"
     },
     {
       "row": "P530",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-sandbox",
-      "waits_for": "#1343"
+      "to": "tddy-sandbox"
     },
     {
       "row": "P531",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-stdio",
-      "waits_for": "#1343"
+      "to": "tddy-stdio"
     },
     {
       "row": "P532",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-task",
-      "waits_for": "#1343"
+      "to": "tddy-task"
     },
     {
       "row": "P533",
@@ -3007,8 +2947,7 @@
     {
       "row": "P594",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-process-capture",
-      "waits_for": "#1343"
+      "to": "tddy-process-capture"
     },
     {
       "row": "P595",
@@ -3134,8 +3073,7 @@
     {
       "row": "T22",
       "from": "tddy-model-registry",
-      "to": "tddy-session-lifecycle",
-      "waits_for": "#1343"
+      "to": "tddy-session-lifecycle"
     },
     {
       "row": "T23",
@@ -3175,38 +3113,32 @@
     {
       "row": "T30",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-changeset",
-      "waits_for": "#1343"
+      "to": "tddy-changeset"
     },
     {
       "row": "T31",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-daemon-livekit",
-      "waits_for": "#1343"
+      "to": "tddy-daemon-livekit"
     },
     {
       "row": "T32",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-host-roster",
-      "waits_for": "#1343"
+      "to": "tddy-host-roster"
     },
     {
       "row": "T33",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-livekit",
-      "waits_for": "#1343"
+      "to": "tddy-livekit"
     },
     {
       "row": "T34",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-sandbox-cgroups",
-      "waits_for": "#1343"
+      "to": "tddy-sandbox-cgroups"
     },
     {
       "row": "T35",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-session-tool-client",
-      "waits_for": "#1343"
+      "to": "tddy-session-tool-client"
     },
     {
       "row": "T36",
@@ -3254,8 +3186,7 @@
     {
       "row": "T44",
       "from": "tddy-tool-engine",
-      "to": "tddy-session-lifecycle",
-      "waits_for": "#1343"
+      "to": "tddy-session-lifecycle"
     },
     {
       "row": "T45",
@@ -3310,8 +3241,7 @@
     {
       "row": "T55",
       "from": "tddy-worktree-service",
-      "to": "tddy-session-lifecycle",
-      "waits_for": "#1343"
+      "to": "tddy-session-lifecycle"
     },
     {
       "row": "T56",
@@ -3379,8 +3309,7 @@
     {
       "row": "T73",
       "from": "tddy-session-lifecycle",
-      "to": "tddy-usage",
-      "waits_for": "#1343"
+      "to": "tddy-usage"
     },
     {
       "row": "T74",

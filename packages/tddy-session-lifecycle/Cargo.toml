@@ -9,7 +9,8 @@ name = "tddy_session_lifecycle"
 path = "src/lib.rs"
 
 [features]
-local-model = ["tddy-semantic-index/local-model"]
+# Forwarded through `tddy-agent-launch`, which keeps the `tddy-semantic-index` edge: this crate never named it.
+local-model = ["tddy-agent-launch/local-model"]
 
 [dependencies]
 anyhow = "1"
@@ -25,7 +26,6 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "s
 bytes = "1"
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 prost = "0.13"
-tddy-coder = { path = "../tddy-coder" }
 tddy-core = { path = "../tddy-core" }
 # The symbols every daemon subsystem shares — `AgentActivityHub`, `now_unix_ms`,
 # `HOST_DOCUMENT_FRAME_BYTES`, the two session resolvers, `trim_to_option`. They live in their own
@@ -53,16 +53,10 @@ tddy-stdio = { path = "../tddy-stdio" }
 tddy-service = { path = "../tddy-service" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
 tddy-fs = { path = "../tddy-fs" }
-# The mirror algorithm an agent clone runs in-process (docs/ft/daemon/session-worktree-sync.md).
-# The same crate the standalone `tddy-session-sync` client is built from, used as a library: a
-# second implementation of "restore from the WIP ref, apply a delta, notice a divergence" would be
-# two mirrors that disagree, and the disagreement is silent.
-tddy-session-sync = { path = "../tddy-session-sync" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
-tddy-semantic-index = { path = "../tddy-semantic-index" }
 tokio-stream = "0.1"
 tddy-connectrpc = { path = "../tddy-connectrpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }

@@ -13,7 +13,10 @@
 //! runs nothing; tmux is a private server (`support::PrivateTmux`). The jailed start runs a real
 //! Seatbelt jail, so it is macOS-only: CI (ubuntu) never runs the `jailed` module.
 
+// The fixtures are `tddy-session-lifecycle`'s own, shared with its suites: one daemon builder, not two.
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

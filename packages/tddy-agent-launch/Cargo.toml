@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Agent session launch: the start, resume, relaunch and spawn paths for CLI, jailed and stacked sessions"
 
+[features]
+# `tddy-daemon`'s `local-model`, through `tddy-session-lifecycle`: the one crate of that chain that names `tddy-semantic-index`.
+local-model = ["tddy-semantic-index/local-model"]
+
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"
@@ -98,7 +102,5 @@ tddy-host-roster = { path = "../tddy-host-roster" }
 serde_json = "1"
 # `gh_cli::a_gh_cli`: the `gh` stub a Local gh identity is resolved against. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
-tddy-core = { path = "../tddy-core", features = ["testing"] }
 # The `ToolHost` a test declares, over the real filesystem.
-tddy-actions = { path = "../tddy-actions", features = ["testing"] }
+tddy-test-hosts = { path = "../tddy-test-hosts" }
