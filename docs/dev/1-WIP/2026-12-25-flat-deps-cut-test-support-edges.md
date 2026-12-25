@@ -119,6 +119,16 @@ Per `#1357`'s flat-dependency policy (`docs/dev/guides/flat-dependencies.md`, pl
 - **`temp_dir_with_git_repo`** uses a process-wide counter instead of `uuid` in `tddy_git_exec::testing`, so `tddy-git-exec` gains no dependency.
 - **`Cargo.lock` was edited by hand** (no cargo on the Mac); CI's `--locked` build is its check.
 
+## Validation Results
+
+- Ordinary branch (standalone off `master`); one unrelated commit behind `origin/master` (permissions docs, `muse.yaml`) — rebased before the push.
+- Snapshot mode: full (off).
+- Risk summary: Critical 0 · Warning 1 · Info 1. Diff scan of added Rust lines: no `todo!`, `unimplemented!`, `println!`, `#[allow]`, `FIXME`, or new `unwrap()`.
+- ⚠️ Warning: 18 tests of dependent crates fail in the Bazel sandbox on this Mac (PTY / child-process / `gh` tests, e.g. `tddy-spawn:test-child_exit_acceptance`, `tddy-agent-launch:test-agent_env_allow_list`): they produce no child output there and none of them touches a moved helper. Cargo CI is the check.
+- ℹ️ Info: `Cargo.lock` edited by hand.
+- Bazel: pin test 12/12; acceptance lists `process-libs sandbox-runner codegen vm-libs session-libs testing-commons agent-backend core-crates domain-libs git-seam runtime-libs`: all pass after the `tddy-actions` fs-port fix.
+- Changeset sync: every green step implemented (see *Implementation notes* for the deviations); nothing silently dropped.
+
 ## TODO
 
 - [x] Create changeset (this document)
