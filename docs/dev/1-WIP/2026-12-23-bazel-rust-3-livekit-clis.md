@@ -24,6 +24,35 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Updates progress on steps 2 & 3; `n10` claims final deletion.
 - **Code issues:** None of the 4 CLI crates (`tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`) has a `docs/code-issues/` directory (unanalyzed; 0 claimed issues).
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 5, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-coder-cli` (`packages/tddy-coder-cli`) | `wiring` | Moves onto Bazel (`rust_binary` wiring `tddy-coder` to LiveKit) |
+| `tddy-tools-cli` (`packages/tddy-tools-cli`) | `wiring` | Moves onto Bazel (`rust_binary` wiring `tddy-tools`, BSP, analysis, restructuring, LiveKit) |
+| `tddy-remote-git-repo-cli` (`packages/tddy-remote-git-repo-cli`) | `wiring` | Moves onto Bazel (`rust_binary` wiring `tddy-remote-git-repo` to LiveKit) |
+| `tddy-session-sync-cli` (`packages/tddy-session-sync-cli`) | `wiring` | Moves onto Bazel (`rust_binary` wiring `tddy-session-sync` to LiveKit) |
+| `tddy-integration-tests` (`packages/tddy-integration-tests`) | `wiring_tests_only` | Re-enables `test-tddy_coder_acp_agent_acceptance` with `test_bins` pointing at `//packages/tddy-coder-cli:bin-tddy-coder` (`wiring_tests_only` → `wiring` is permitted) |
+
+- **Edges added (rule 11):**
+  - `//packages/tddy-{coder,tools,remote-git-repo,session-sync}-cli:*` (`wiring`) → their existing workspace dependencies (wiring nodes may depend on any class).
+  - `//packages/tddy-integration-tests:test-tddy_coder_acp_agent_acceptance` (`wiring_tests_only`, `testonly = True`) → `//packages/tddy-coder-cli:bin-tddy-coder` (via `test_bins`).
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move all 4 CLI crates from `_OFF_BAZEL` to `_ON_BAZEL` (auto-included in `FLAT_DEPENDENCY_PACKAGES`).
+- **Allowlist rows:** 0 `waits_for` rows, 0 rows cut, 0 rows added (all 4 crates are `wiring`; no deep module depends on them).
+- **Important policy note for downstream PRs (`#1343`, `#1345`, `#1346`):** Because `tddy-tools-cli`, `tddy-coder-cli`, `tddy-remote-git-repo-cli`, and `tddy-session-sync-cli` are `wiring` nodes, **no `deep_module` may reference them in `test_bins`** (`guard_test` rejects `deep_module` → `wiring`, even in tests). Multi-package `test_bins` staging in `bazel/rust.bzl` is used by `wiring` and `wiring_tests_only` packages (`tddy-integration-tests`, `tddy-e2e`, `tddy-daemon`, `packages/*/whole/*`).
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before / after | Test lines before / after | Treatment |
+  |---|---|---|---|
+  | `tddy-coder-cli` | 194 / 194 | 2,016 / 2,016 | none |
+  | `tddy-tools-cli` | 284 / 284 | **10,659** (over limit) / **10,659** | **none** (Bazel migration adds 0 Rust lines; test split tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`) |
+  | `tddy-remote-git-repo-cli` | 72 / 72 | 71 / 71 | none |
+  | `tddy-session-sync-cli` | 74 / 74 | 43 / 43 | none |
+  | `tddy-integration-tests` | 0 / 0 | **13,397** (over limit) / **13,397** | **none** (`BUILD.bazel` re-enable only; 0 Rust lines added; split tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`) |
+
 ## Affected packages
 
 - [`tddy-remote-git-repo-cli`](../../../packages/tddy-remote-git-repo-cli/)
@@ -57,6 +86,10 @@ beside cargo.
 - Re-enable `tddy-integration-tests/tests/tddy_coder_acp_agent_acceptance.rs` (add `tddy-coder` to `test_bins` using the new multi-package staging dir alongside `tddy-acp-stub`, remove old `excluded` line from `bazel/acceptance/session-crates.txt`)
 - `bazel/acceptance/livekit-clis.txt`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - Root `BUILD.bazel`: move `tddy-coder-cli`, `tddy-tools-cli`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli` from `_OFF_BAZEL` to `_ON_BAZEL` (`FLAT_DEPENDENCY_PACKAGES`)
+  - Verify `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0 with 0 allowlist changes
+
 ## Boundaries
 
 - Does not change `MODULE.bazel` or `tddy-livekit` (`n1 (#1339)` owns them)
@@ -79,6 +112,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
 | `n1 (#1339)` libwebrtc-livekit (`feature/bazel-rust-3/libwebrtc-livekit`) | `//packages/tddy-livekit`, pinned `libwebrtc`, macOS `-ObjC` | all 4 CLI crates link `//packages/tddy-livekit` | modify `MODULE.bazel` libwebrtc annotations or `tddy-livekit/BUILD.bazel` |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | All 4 CLIs are `wiring`, `tddy-integration-tests` is `wiring_tests_only`; 0 allowlist rows added | modify `#1357` or add any allowlist row |
 
 ## Draft PR contract
 
@@ -175,6 +209,11 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Level:** build + test targets under Bazel, run by `scripts/bazel-acceptance.sh`, plus scoped cargo/Bun tests for any Rust or script change this node introduces.
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
+
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] Ensure all 4 CLI crates move from `_OFF_BAZEL` to `_ON_BAZEL` in root `BUILD.bazel` (so `FLAT_DEPENDENCY_PACKAGES` reads them).
+2. [ ] Verify `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) and `scripts/bazel-acceptance.sh bazel/acceptance/livekit-clis.txt` exit 0; record final Metrics before/after in the PR body.
 
 ## Acceptance tests
 
@@ -305,7 +344,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
