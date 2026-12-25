@@ -68,8 +68,6 @@ test  //packages/tddy-daemon-auth:test-vault_backoff_shared_acceptance
 test  //packages/tddy-daemon-auth:test-vault_lifetime_config_acceptance
 test  //packages/tddy-daemon-auth:test-vault_passphrase_from_this_machine_acceptance
 test  //packages/tddy-daemon-auth:test-vault_unlock_across_restart_acceptance
-excluded packages/tddy-daemon-auth/tests/cross_crate_session_token_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-auth.md
-excluded packages/tddy-daemon-auth/tests/token_service_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-auth.md
 build //packages/tddy-spawn:tddy-spawn
 test  //packages/tddy-spawn:tddy-spawn-unit
 test  //packages/tddy-spawn:test-agent_def_spawn_argv_unit

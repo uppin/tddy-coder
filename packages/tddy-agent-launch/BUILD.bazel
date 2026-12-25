@@ -56,7 +56,11 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
     ],
     # `transcript_follower_acceptance` reads a fixture of `tddy-coding-agent-specs`.
-    test_data = ["//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files"],
+    test_data = [
+        "//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files",
+        # `session_git_identity` reads `tddy-daemon-livekit`'s sources.
+        "//packages/tddy-daemon-livekit:tddy-daemon-livekit-cargo-files",
+    ],
     excluded_tests = [
         # `tmux` is a host tool the sandbox's `PATH` does not have.
         "tests/remote_agent_launch_acceptance.rs",
@@ -67,7 +71,5 @@ tddy_rust_crate(
         "tests/clone_askpass_acceptance.rs",
         "tests/local_own_session_ssh_key.rs",
         "tests/target_connection_key_acceptance.rs",
-        # Reads `tddy-daemon-livekit`'s sources, and that crate is not on Bazel yet.
-        "tests/session_git_identity.rs",
     ],
 )

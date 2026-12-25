@@ -22,30 +22,7 @@ use tddy_service::proto::livekit::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
-/// Why a roster read produced no rooms.
-///
-/// The two cases are different problems for whoever is looking at the panel: one is this daemon's
-/// configuration, the other is the LiveKit server or the path to it — so they reach the subscriber
-/// as different status codes rather than as one opaque `internal`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RosterError {
-    /// This daemon cannot address a LiveKit server API at all — credentials missing, or a
-    /// `livekit.url` that is not a WebSocket address. A deployment gap, not a fault of the server.
-    Unconfigured(String),
-    /// The server API was addressed and the read failed, timed out, or answered with an error.
-    ReadFailed(String),
-}
-
-impl From<RosterError> for Status {
-    fn from(err: RosterError) -> Self {
-        match err {
-            // A configuration gap is a precondition the caller's daemon has not met: retrying the
-            // subscription changes nothing until the operator configures LiveKit.
-            RosterError::Unconfigured(reason) => Status::failed_precondition(reason),
-            RosterError::ReadFailed(reason) => Status::internal(reason),
-        }
-    }
-}
+pub use crate::api::RosterError;
 
 /// Reads the current rooms and their participants from a LiveKit server.
 ///

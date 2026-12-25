@@ -31,8 +31,7 @@ use crate::session_room::registry::SessionRoomRegistry;
 use crate::session_room::registry::SessionTerminalBridge;
 use crate::session_room::session_room_name;
 
-/// LiveKit's id on the integration status board.
-pub const LIVEKIT_INTEGRATION_ID: &str = "livekit";
+pub use crate::api::LIVEKIT_INTEGRATION_ID;
 
 /// What the `livekit:` block alone says about the integration, before anything is dialled.
 ///
