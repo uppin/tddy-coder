@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tddy_fs::Fs;
+use tddy_fs_contract::Fs;
 
 use super::{VaultError, MAX_SET_ASIDE_VAULTS};
 

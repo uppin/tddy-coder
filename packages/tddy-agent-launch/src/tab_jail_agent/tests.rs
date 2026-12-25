@@ -19,7 +19,7 @@ use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailIn
 use tddy_rpc::Code;
 use tddy_sandbox_runner::ExecPlan;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
-use tddy_usage::{write_usage_context, UsageContextFile, USAGE_CONTEXT_FILE};
+use tddy_usage::{write_usage_context_on, UsageContextFile, USAGE_CONTEXT_FILE};
 
 use super::{TabJailAgentPlan, TabJailAgentPlanner};
 use crate::cli_harness_jail::closure_defs;
@@ -145,7 +145,8 @@ impl ASandboxedSession {
 
     /// The main has recorded the session's usage context, as its launch does.
     fn has_a_main_usage_context(&self) {
-        write_usage_context(
+        write_usage_context_on(
+            &tddy_fs::DiskFs,
             &self.session_dir,
             &UsageContextFile {
                 spec_id: "claude".to_string(),

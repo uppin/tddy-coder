@@ -3,7 +3,7 @@
 use std::path::Path;
 use tddy_rpc::Status;
 use tddy_sandbox::{
-    is_reached_through_link, matches_context_globs, prepare_context_write, prepend_preamble,
+    is_reached_through_link, matches_context_globs, prepare_context_write_on, prepend_preamble,
     ContextLink,
 };
 use tddy_worktree_service::worktree_files::validate_rel_path_shape;
@@ -46,7 +46,8 @@ pub(super) fn write_context_file(
         )));
     };
     let rel_path = rel_path.as_str();
-    let target = prepare_context_write(context_dir, rel_path).map_err(write_refusal)?;
+    let target =
+        prepare_context_write_on(&tddy_fs::DiskFs, context_dir, rel_path).map_err(write_refusal)?;
     // A path that held a link and now holds a file: the write must replace the link, not land in
     // whatever it pointed at — for a preamble file that would be another guidance file overwritten.
     unlink_if_symlink_on(fs, &target)?;
@@ -107,7 +108,8 @@ pub(super) fn write_context_link(
             "cannot write the link {rel_path:?} into the context dir: it names no relative path"
         )));
     };
-    let link = prepare_context_write(context_dir, &rel_path).map_err(write_refusal)?;
+    let link = prepare_context_write_on(&tddy_fs::DiskFs, context_dir, &rel_path)
+        .map_err(write_refusal)?;
     // `metadata`, as before: the walk does not follow a link, and a link is what lands here.
     match fs.metadata(&link) {
         Ok(m) if m.kind == tddy_fs::FsKind::Dir => {
@@ -127,7 +129,7 @@ pub(super) fn write_context_link(
             )))
         }
     }
-    tddy_sandbox::create_context_link(&link, &rel_path, target).map_err(|e| {
+    tddy_sandbox::create_context_link_on(&tddy_fs::DiskFs, &link, &rel_path, target).map_err(|e| {
         log::error!("context_sync: linking {rel_path} -> {target} failed: {e}");
         Status::internal(format!("failed to create the link {link:?}: {e}"))
     })

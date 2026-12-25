@@ -67,7 +67,7 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
     let storage = TempDir::new().unwrap();
     let keys = TempDir::new().unwrap();
     let host = TempDir::new().unwrap();
-    let before_restart = SessionVaults::new(storage.path());
+    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER,
@@ -88,7 +88,10 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
     before_restart
         .create(OWNER, &SecretString::new(THE_PASSPHRASE))
         .unwrap();
-    let vaults = Arc::new(SessionVaults::new(storage.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        storage.path(),
+    ));
     assert_eq!(vaults.state(OWNER), VaultState::Locked);
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
     let endpoint =

@@ -12454,6 +12454,7 @@ dependencies = [
  "prost 0.13.5",
  "tddy-credential-sync",
  "tddy-credentials",
+ "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service",
  "tddy-ssh-key",
@@ -12617,7 +12618,7 @@ dependencies = [
  "log",
  "serde",
  "serde_yaml",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
 ]
 
@@ -12861,7 +12862,7 @@ dependencies = [
  "serde",
  "serde_json",
  "syn 2.0.118",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
  "thiserror 2.0.18",
@@ -13112,7 +13113,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "subtle",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
  "thiserror 2.0.18",
@@ -13564,6 +13565,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon",
  "tddy-daemon-kernel",
+ "tddy-fs",
  "tddy-metrics",
  "tddy-rpc",
  "tddy-session-activity",
@@ -13625,6 +13627,7 @@ dependencies = [
  "strip-ansi-escapes",
  "tddy-core",
  "tddy-daemon-kernel",
+ "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-livekit",
  "tddy-livekit-testkit",
@@ -13650,8 +13653,9 @@ dependencies = [
 name = "tddy-fs"
 version = "0.1.0"
 dependencies = [
- "log",
  "tddy-fs",
+ "tddy-fs-contract",
+ "tddy-fs-mem",
  "tddy-fs-testing",
  "tempfile",
  "tokio",
@@ -13659,10 +13663,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-fs-contract"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-fs-mem"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-contract",
+]
+
+[[package]]
 name = "tddy-fs-testing"
 version = "0.1.0"
 dependencies = [
+ "tddy-fs-contract",
+ "tddy-fs-mem",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]
@@ -13768,7 +13790,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tokio",
  "uuid",
@@ -14094,7 +14116,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_yaml",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
 ]
@@ -14419,7 +14441,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "sha2 0.10.9",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-workspace-bins",
@@ -14605,6 +14627,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
+ "tddy-fs-testing",
  "tddy-sandbox",
  "tddy-sandbox-darwin",
  "tddy-sandbox-fixtures",
@@ -15172,6 +15195,7 @@ dependencies = [
  "serial_test",
  "tddy-connectrpc",
  "tddy-core",
+ "tddy-fs-testing",
  "tddy-github",
  "tddy-room-client",
  "tddy-rpc",
@@ -15260,7 +15284,7 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_json",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-task",
@@ -15308,7 +15332,7 @@ dependencies = [
  "log",
  "regex",
  "serial_test",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
  "thiserror 1.0.69",
@@ -15607,6 +15631,7 @@ dependencies = [
  "rstest 0.24.0",
  "serial_test",
  "tddy-core",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-testing-commons",
  "tokio",
@@ -15642,7 +15667,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
 ]

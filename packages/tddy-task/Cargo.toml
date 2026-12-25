@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 # The screen model behind `TerminalCapture::snapshot`: `Vt::dump()` reproduces both buffers, the
 # alternate screen, scroll region, saved cursor and charsets as one repaint.

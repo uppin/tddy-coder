@@ -17,7 +17,7 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_sandbox::{
-    clear_context_stale, diff_manifests, mark_context_stale, ContextEntry, ContextManifest,
+    clear_context_stale_on, diff_manifests, mark_context_stale_on, ContextEntry, ContextManifest,
 };
 
 // ---------------------------------------------------------------------------
@@ -87,8 +87,9 @@ impl ATargetRepo {
     }
 
     fn manifest_capped_at(&self, max_bytes: u64) -> ContextManifest {
-        ContextManifest::of_worktree(
+        ContextManifest::of_worktree_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             self.path(),
             CLAUDE_GLOBS,
             &guidance_files(),
@@ -596,7 +597,8 @@ fn a_failed_re_sync_marks_the_context_stale_in_the_preamble() {
     .expect("write");
 
     // When
-    mark_context_stale(ctx.path(), &guidance_files()).expect("mark_context_stale must succeed");
+    mark_context_stale_on(&tddy_fs_testing::DiskFs, ctx.path(), &guidance_files())
+        .expect("mark_context_stale must succeed");
 
     // Then
     let claude_md = std::fs::read_to_string(ctx.path().join("CLAUDE.md")).expect("read");
@@ -618,10 +620,11 @@ fn a_successful_re_sync_clears_the_staleness_line() {
     let ctx = tempfile::tempdir().expect("tempdir");
     let original = "## Managed Codebase\n\nThe real codebase is elsewhere.\n\n# Project rules\n";
     std::fs::write(ctx.path().join("CLAUDE.md"), original).expect("write");
-    mark_context_stale(ctx.path(), &guidance_files()).expect("mark");
+    mark_context_stale_on(&tddy_fs_testing::DiskFs, ctx.path(), &guidance_files()).expect("mark");
 
     // When
-    clear_context_stale(ctx.path(), &guidance_files()).expect("clear_context_stale must succeed");
+    clear_context_stale_on(&tddy_fs_testing::DiskFs, ctx.path(), &guidance_files())
+        .expect("clear_context_stale must succeed");
 
     // Then
     let claude_md = std::fs::read_to_string(ctx.path().join("CLAUDE.md")).expect("read");
@@ -641,8 +644,9 @@ fn marking_stale_twice_leaves_exactly_one_warning() {
     .expect("write");
 
     // When
-    mark_context_stale(ctx.path(), &guidance_files()).expect("mark");
-    mark_context_stale(ctx.path(), &guidance_files()).expect("mark again");
+    mark_context_stale_on(&tddy_fs_testing::DiskFs, ctx.path(), &guidance_files()).expect("mark");
+    mark_context_stale_on(&tddy_fs_testing::DiskFs, ctx.path(), &guidance_files())
+        .expect("mark again");
 
     // Then
     let claude_md = std::fs::read_to_string(ctx.path().join("CLAUDE.md")).expect("read");

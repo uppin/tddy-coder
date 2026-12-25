@@ -145,6 +145,15 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-contract.txt` (the clea
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+## Decisions taken in [G] (supersede the lines above where they differ)
+
+- `AsyncFs` moves into the contract part (feature `tokio`), not left in `tddy-fs`: a signature naming `tddy_fs::AsyncFs` would keep the edge. `tddy-fs` re-exports it.
+- `MemFs` moves to a new `library` part `tddy-fs/mem` (in-memory data structure, no I/O); `tddy-fs` re-exports it, so no other crate changes. `tddy-fs` cannot re-export from a library for tests.
+- `tddy-fs-testing` gets its own disk adapter (`src/disk.rs`, a copy of the production part of `tddy-fs`'s): a library for tests may not depend on, or borrow files from, a deep module (the guard rejects a `#[path]` include). `tddy-fs`'s conformance suite runs both.
+- The read helpers move to the contract as planned; their tests stay in `tddy-fs/tests/helpers.rs`.
+- `tddy-log` has no default filesystem: `init_tddy_logger`, `init_tddy_logger_legacy`, `redirect_debug_output` and `resolve_log_defaults` take the port; `set_log_fs` is gone.
+- `tddy-tui` (deep, no `tddy-fs` edge) takes `Arc<dyn Fs>` in `ViewState`, `TuiView`, `run_event_loop`, `run_virtual_tui`.
+
 ## TODO
 
 - [x] Record initial discovery

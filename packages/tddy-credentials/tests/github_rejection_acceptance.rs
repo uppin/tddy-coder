@@ -28,7 +28,7 @@ fn a_fresh_sign_in_token() -> CredentialRecord {
 
 fn open_vaults() -> (tempfile::TempDir, SessionVaults) {
     let storage = tempfile::tempdir().expect("a temporary directory");
-    let vaults = SessionVaults::new(storage.path());
+    let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path());
     vaults
         .retain(OPERATOR, a_fresh_sign_in_token())
         .expect("the first sign-in's token waits for the vault");

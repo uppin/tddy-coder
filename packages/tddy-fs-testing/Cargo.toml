@@ -3,9 +3,13 @@ name = "tddy-fs-testing"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Test-only source guards for crates migrating onto the filesystem port (tddy-fs), with zero workspace dependencies."
+description = "Test-only support for crates on the filesystem port: the port's disk and in-memory adapters, and source guards."
 
 [dependencies]
+tddy-fs-contract = { path = "../tddy-fs/contract" }
+tddy-fs-mem = { path = "../tddy-fs/mem" }
+# The disk adapter's atomic write names its swap files with it.
+uuid = { version = "1", features = ["v7"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -29,7 +29,7 @@ fn sample_state() -> PresenterState {
 fn workflow_complete_error_sets_error_recovery_mode() {
     // Given
     let mut state = sample_state();
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
     let err = "read refactoring-plan.md: No such file or directory (os error 2)";
 
@@ -57,7 +57,7 @@ fn workflow_complete_error_sets_error_recovery_mode() {
 fn should_quit_event_sets_quit_flag_in_state() {
     // Given
     let mut state = sample_state();
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
     apply_event(
         &mut state,
@@ -85,7 +85,7 @@ fn should_quit_event_sets_quit_flag_in_state() {
 fn workflow_error_preserves_goal_and_state_for_status_bar() {
     // Given
     let mut state = sample_state();
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
 
     // When
@@ -117,7 +117,7 @@ fn intent_received_quit_sets_should_quit_in_error_recovery() {
         error_message: "read refactoring-plan.md: No such file or directory (os error 2)"
             .to_string(),
     };
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
 
     // When
@@ -138,7 +138,7 @@ fn intent_received_quit_sets_should_quit_in_error_recovery() {
 #[test]
 fn error_recovery_exit_selection_enter_maps_to_quit_intent() {
     // Given
-    let mut vs = ViewState::new();
+    let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
     vs.error_recovery_selected = 2;
     let mode = AppMode::ErrorRecovery {
         error_message: "workflow failed".to_string(),
@@ -160,7 +160,7 @@ fn error_recovery_exit_selection_enter_maps_to_quit_intent() {
 fn workflow_error_then_quit_intent_exits() {
     // Given
     let mut state = sample_state();
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
     apply_event(
         &mut state,

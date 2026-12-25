@@ -4,7 +4,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_credentials::{CredentialStore, SecretString};
-use tddy_fs::{Fs, MemFs};
+use tddy_fs_contract::Fs;
+use tddy_fs_testing::MemFs;
 
 const THE_OPERATOR: &str = "operator";
 

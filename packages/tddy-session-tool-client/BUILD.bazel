@@ -13,6 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-stdio",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-connectrpc",
     ],
 )

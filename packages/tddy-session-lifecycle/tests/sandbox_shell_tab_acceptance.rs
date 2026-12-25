@@ -147,7 +147,8 @@ async fn two_jailed_tabs_of_one_session_get_distinct_jail_paths() {
         )
     );
     // ... with a tool-IPC socket that is neither the other tab's nor the main's
-    let main_socket = tddy_sandbox::SandboxSpec::short_ipc_socket_path(JAILED_SESSION_ID);
+    let main_socket =
+        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, JAILED_SESSION_ID);
     assert_eq!(
         BTreeSet::from([&one.paths.ipc_socket, &other.paths.ipc_socket, &main_socket]).len(),
         3,

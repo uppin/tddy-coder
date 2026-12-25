@@ -303,7 +303,11 @@ pub async fn wait_for_sandbox_ready(
         }
         if let Some(reason) = handle.try_exit_diagnostic() {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics(egress_dir, project_root);
+            let logs = tddy_sandbox::format_sandbox_diagnostics_on(
+                &tddy_fs::DiskFs,
+                egress_dir,
+                project_root,
+            );
             log::error!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "sandbox child died before ready marker: {reason}"
@@ -315,7 +319,11 @@ pub async fn wait_for_sandbox_ready(
         }
         if tokio::time::Instant::now() >= deadline {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics(egress_dir, project_root);
+            let logs = tddy_sandbox::format_sandbox_diagnostics_on(
+                &tddy_fs::DiskFs,
+                egress_dir,
+                project_root,
+            );
             return Err(format!(
                 "timed out waiting for sandbox ready marker at {} ({}s)\n{logs}",
                 ready_marker.display(),
@@ -359,7 +367,7 @@ pub fn build_sandbox_runner_env(
 
 /// Recursively copy a directory tree (follows symlinks).
 pub fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
-    tddy_sandbox::copy_tree(src, dst).map_err(|e| e.to_string())
+    tddy_sandbox::copy_tree_on(&tddy_fs::DiskFs, src, dst).map_err(|e| e.to_string())
 }
 
 /// Prepare the jail's context dir from the worktree's agent configuration.
@@ -373,7 +381,8 @@ pub fn prepare_context_dir(
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create(git, worktree_path, globs, guidance_files).map_err(|e| e.to_string())
+    SandboxContextDir::create_on(git, &tddy_fs::DiskFs, worktree_path, globs, guidance_files)
+        .map_err(|e| e.to_string())
 }
 
 /// Like [`prepare_context_dir`], but the prepended preamble names each entry in `replacements`
@@ -385,8 +394,15 @@ pub fn prepare_context_dir_with_subagent(
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_with_subagent(git, worktree_path, replacements, globs, guidance_files)
-        .map_err(|e| e.to_string())
+    SandboxContextDir::create_with_subagent_on(
+        git,
+        &tddy_fs::DiskFs,
+        worktree_path,
+        replacements,
+        globs,
+        guidance_files,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// Pick an ephemeral loopback TCP port on the host (for Seatbelt allow-listing before spawn).

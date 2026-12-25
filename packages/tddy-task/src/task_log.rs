@@ -162,7 +162,7 @@ impl State {
 #[derive(Debug)]
 pub struct TaskLog {
     cap_bytes: usize,
-    file: Option<(Arc<dyn tddy_fs::Fs>, PathBuf)>,
+    file: Option<(Arc<dyn tddy_fs_contract::Fs>, PathBuf)>,
     state: std::sync::Mutex<State>,
 }
 
@@ -178,7 +178,7 @@ impl TaskLog {
 
     /// A log mirrored to `path` (one JSON line per log line); an existing file is loaded.
     pub fn persisted(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         path: PathBuf,
         cap_bytes: usize,
     ) -> Result<Self, TaskLogError> {

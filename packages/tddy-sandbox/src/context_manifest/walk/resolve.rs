@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// a dropped manifest entry is a *delete* in the agent's context directory: a transient error would
 /// withdraw guidance with nothing anywhere saying so.
 fn resolve_within_root(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     entry: &Path,
     root: &Path,
 ) -> anyhow::Result<Option<(PathBuf, String)>> {
@@ -41,7 +41,7 @@ fn resolve_within_root(
 /// The link at `entry` (spelled `link_rel`), as `(canonical target, the link)`, or `None` when it
 /// must not travel ([`resolve_within_root`], then [`allow_listed_link`]).
 pub(super) fn resolve_link(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     entry: &Path,
     link_rel: &str,
     root: &Path,
@@ -66,7 +66,7 @@ pub(super) fn resolve_link(
 /// may not be ([`resolve_within_root`], then [`followed_preamble_target`]) or does not lead to a
 /// file — a `CLAUDE.md` that is a directory has no bytes to put the preamble in front of.
 pub(super) fn resolve_preamble_link(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     entry: &Path,
     link_rel: &str,
     root: &Path,
@@ -84,7 +84,7 @@ pub(super) fn resolve_preamble_link(
         return Ok(None);
     }
     // `metadata_follow`, as before: the question stays about the file itself.
-    if !matches!(fs.metadata_follow(&target), Ok(m) if m.kind == tddy_fs::FsKind::File) {
+    if !matches!(fs.metadata_follow(&target), Ok(m) if m.kind == tddy_fs_contract::FsKind::File) {
         log::debug!("context_manifest: {link_rel} -> {target_rel} is not a file; skipping it");
         return Ok(None);
     }

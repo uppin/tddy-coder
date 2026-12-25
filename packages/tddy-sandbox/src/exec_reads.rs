@@ -12,12 +12,9 @@ use crate::builder::{ReadReason, ReadSpec};
 ///
 /// A `(subpath "/Users/foo/bar")` grant does not permit `lstat("/Users")` — each directory on the
 /// path from `/` must be readable for `realpath` and Node module resolution.
-pub fn path_traversal_reads(path: &Path) -> Vec<ReadSpec> {
-    path_traversal_reads_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`path_traversal_reads`] through the filesystem port.
-pub fn path_traversal_reads_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Vec<ReadSpec> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn path_traversal_reads_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Vec<ReadSpec> {
     let resolved = if path.is_absolute() {
         fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
     } else {
@@ -212,7 +209,7 @@ mod tests {
     #[test]
     fn path_traversal_reads_include_ancestors_up_to_root() {
         let path = PathBuf::from("/Users/alice/.local/share/cursor-agent/versions/1.0/node");
-        let reads = path_traversal_reads(&path);
+        let reads = path_traversal_reads_on(&tddy_fs_testing::DiskFs, &path);
         assert!(
             reads.iter().any(|r| r.host == Path::new("/Users")),
             "/Users must be readable for traversal: {reads:?}"

@@ -22,7 +22,7 @@ pub const DAEMON_RESTARTED: &str = "daemon restarted";
 /// The on-disk home of kept tasks.
 #[derive(Debug, Clone)]
 pub struct TaskStore {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     root: PathBuf,
 }
 
@@ -39,12 +39,12 @@ pub(crate) struct KeptTaskRecord {
 }
 
 impl TaskStore {
-    pub fn new(fs: Arc<dyn tddy_fs::Fs>, root: PathBuf) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, root: PathBuf) -> Self {
         Self { fs, root }
     }
 
     /// The file-system port the store writes through.
-    pub fn fs(&self) -> Arc<dyn tddy_fs::Fs> {
+    pub fn fs(&self) -> Arc<dyn tddy_fs_contract::Fs> {
         Arc::clone(&self.fs)
     }
 

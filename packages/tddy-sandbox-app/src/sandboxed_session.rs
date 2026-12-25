@@ -473,7 +473,7 @@ pub async fn provision_with_interrupt(
     }
 
     let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-        let logs = tddy_sandbox::format_egress_logs(&egress_dir);
+        let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
         anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
     })?;
 
@@ -574,7 +574,7 @@ async fn finish_provisioning(
             JAIL_READY_TIMEOUT,
             args.egress_dir,
         ) => ready.map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs(args.egress_dir);
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, args.egress_dir);
             anyhow::anyhow!("{e}\n{logs}")
         }),
         () = interrupt => {

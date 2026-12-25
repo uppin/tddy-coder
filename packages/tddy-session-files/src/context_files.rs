@@ -153,8 +153,9 @@ pub fn context_manifest(
     log::debug!(
         "context_manifest: worktree_root={worktree_root:?} globs={globs:?} max_bytes={max_bytes}"
     );
-    let manifest = ContextManifest::of_worktree(
+    let manifest = ContextManifest::of_worktree_on(
         &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        &tddy_fs::DiskFs,
         worktree_root,
         globs,
         guidance_files,

@@ -433,12 +433,15 @@ pub fn run_main(git: GitProgram, mut args: Args, host: ParticipantHost) {
         tddy_core::stdio_safety::enforce_stdio_safe_log_output(&mut log_config);
     }
     let has_file_output = tddy_core::config_has_file_output(&log_config);
-    tddy_core::init_tddy_logger(log_config);
+    tddy_core::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
     if let Some(session_dir) = session_artifact_dir_for_args(&args) {
         let logs = session_dir.join("logs");
         let _ = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &logs);
         if !has_file_output {
-            tddy_core::redirect_debug_output(&logs.join("debug.log"));
+            tddy_core::redirect_debug_output(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                &logs.join("debug.log"),
+            );
         }
         log::set_max_level(log::LevelFilter::Debug);
         // Daemon runs headless (stdin/stdout/stderr = null). Redirect stderr to a real file
@@ -2823,7 +2826,12 @@ mod agent_def_handover_tests {
 /// Resolve conversation_output and debug_output defaults to session_dir/logs/ when not set.
 /// Returns the resolved conversation output path for use in context.
 fn resolve_log_defaults(args: &Args, session_dir: &Path) -> Option<PathBuf> {
-    tddy_core::resolve_log_defaults(args.conversation_output.clone(), None::<&Path>, session_dir)
+    tddy_core::resolve_log_defaults(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        args.conversation_output.clone(),
+        None::<&Path>,
+        session_dir,
+    )
 }
 
 /// Build context_values for a goal from args and session_dir.
@@ -3514,6 +3522,7 @@ fn run_full_workflow_tui(
         shutdown.store(true, Ordering::Relaxed);
     } else {
         tddy_tui::run_event_loop(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             conn,
             shutdown.as_ref(),
             None,

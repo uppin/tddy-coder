@@ -135,7 +135,7 @@ struct ThePeer {
 fn the_peer_whose_vault_is_locked() -> ThePeer {
     let storage = TempDir::new().unwrap();
     let dir = TempDir::new().unwrap();
-    let before_restart = SessionVaults::new(storage.path());
+    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER,
@@ -158,7 +158,7 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
         .unwrap();
     let clock = AHandDrivenClock::new();
     let vaults = Arc::new(
-        SessionVaults::new(storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_idle_lifetime(Some(IDLE_LIFETIME)),
     );

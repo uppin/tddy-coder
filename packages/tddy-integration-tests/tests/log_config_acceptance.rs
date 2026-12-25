@@ -107,7 +107,7 @@ fn output_file_writes_log_to_path_with_target_in_format() {
             only_paths: vec![],
         }),
     };
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
     log::debug!(target: "test_target", "file output message");
 
     let content = std::fs::read_to_string(&log_file).unwrap_or_default();
@@ -142,7 +142,7 @@ fn output_mute_discards_logs() {
         policies: vec![],
         rotation: None,
     };
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
     log::debug!(target: "muted", "should not appear anywhere");
     // No panic, no output - mute works
 }
@@ -177,7 +177,7 @@ fn log_rotation_renames_existing_file_with_timestamp() {
             only_paths: vec![],
         }),
     };
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
     log::debug!("new content");
 
     // Original file was renamed to debug.{timestamp}.log; new debug.log created for writing
@@ -239,7 +239,7 @@ fn log_rotation_prunes_beyond_max_rotated() {
             only_paths: vec![],
         }),
     };
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
 
     let rotated_count = std::fs::read_dir(&tmp)
         .unwrap()
@@ -333,7 +333,7 @@ fn output_fan_out_to_stderr_and_a_file_writes_the_line_to_the_file() {
     ));
 
     // When
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
     log::debug!(target: "fan_out_target", "fanned out to stderr and a file");
 
     // Then
@@ -360,7 +360,7 @@ fn output_fan_out_writes_the_same_line_to_both_of_its_destinations() {
     let _ = tddy_core::take_buffered_logs();
 
     // When
-    init_tddy_logger(config);
+    init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), config);
     log::debug!(target: "fan_out_target", "fanned out to a buffer and a file");
 
     // Then

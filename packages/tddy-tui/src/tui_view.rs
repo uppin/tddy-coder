@@ -1,6 +1,9 @@
 //! TuiView: implements PresenterView for the ratatui TUI.
 
+use std::sync::Arc;
+
 use tddy_core::{ActivityEntry, AppMode, PresenterView};
+use tddy_fs_contract::Fs;
 
 use crate::view_state::ViewState;
 
@@ -10,9 +13,10 @@ pub struct TuiView {
 }
 
 impl TuiView {
-    pub fn new() -> Self {
+    /// A view whose slash menu reads the project's skills through `fs`.
+    pub fn new(fs: Arc<dyn Fs>) -> Self {
         Self {
-            view_state: ViewState::new(),
+            view_state: ViewState::new(fs),
         }
     }
 
@@ -22,12 +26,6 @@ impl TuiView {
 
     pub fn view_state_mut(&mut self) -> &mut ViewState {
         &mut self.view_state
-    }
-}
-
-impl Default for TuiView {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

@@ -120,7 +120,7 @@ pub fn credential_vaults_in(dir: &Path, lifetimes: &VaultLifetimes) -> SessionVa
              nobody signed in"
         ),
     }
-    SessionVaults::new(dir)
+    SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), dir)
         .with_pending_lifetime(lifetimes.pending)
         .with_idle_lifetime(lifetimes.idle)
 }

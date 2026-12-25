@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_fs::FsMetadata;
+use tddy_fs_contract::FsMetadata;
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskFilter, TaskHandle, TaskLabels, TaskRegistry,
     TaskSpec, TaskState, TaskStatus, TaskStore, DAEMON_RESTARTED, LABEL_HOST,
@@ -52,7 +52,7 @@ impl TaskBody for RunsUntilCancelled {
 
 fn a_store() -> Arc<TaskStore> {
     Arc::new(TaskStore::new(
-        Arc::new(tddy_fs::MemFs::new()),
+        Arc::new(tddy_fs_testing::MemFs::new()),
         PathBuf::from("/data/tasks"),
     ))
 }
@@ -283,7 +283,7 @@ fn the_store_is_broken() -> io::Error {
     io::Error::other("the store's disk is broken")
 }
 
-impl tddy_fs::Fs for BrokenFs {
+impl tddy_fs_contract::Fs for BrokenFs {
     fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
         Err(the_store_is_broken())
     }

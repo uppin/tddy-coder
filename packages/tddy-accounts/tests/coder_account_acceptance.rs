@@ -117,9 +117,13 @@ fn adas_passphrase() -> SecretString {
 
 /// Ada chose a passphrase on an earlier run of the daemon, and her vault holds `records`.
 fn ada_created_her_vault_holding(dir: &Path, records: Vec<CredentialRecord>) {
-    let vault =
-        CredentialStore::create(&CredentialStore::path_in(dir, ADA), &adas_passphrase(), ADA)
-            .expect("Ada's vault is created");
+    let vault = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &CredentialStore::path_in(dir, ADA),
+        &adas_passphrase(),
+        ADA,
+    )
+    .expect("Ada's vault is created");
     for record in records {
         vault.put(record).expect("the record is retained");
     }
@@ -133,7 +137,10 @@ fn a_daemon_where_adas_vault_is_locked(
 ) -> World {
     let dir = tempfile::tempdir().expect("a temporary directory");
     ada_created_her_vault_holding(dir.path(), records);
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        dir.path(),
+    ));
     let subject_of: SessionSubjectResolver =
         Arc::new(|token: &str| (token == ADAS_SESSION).then(|| ADA.to_string()));
     let deployment = Arc::new(deployment);

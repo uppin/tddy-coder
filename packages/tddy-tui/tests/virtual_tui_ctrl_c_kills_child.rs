@@ -72,7 +72,14 @@ fn virtual_tui_rpc_ctrl_c_byte_kills_tracked_child_like_local_tui() {
     let (input_tx, input_rx) = mpsc::channel(64);
     let shutdown = Arc::new(AtomicBool::new(false));
 
-    run_virtual_tui(conn, output_tx, input_rx, shutdown.clone(), false);
+    run_virtual_tui(
+        tddy_fs_testing::disk_fs(),
+        conn,
+        output_tx,
+        input_rx,
+        shutdown.clone(),
+        false,
+    );
 
     // Let the VirtualTui thread create the terminal and enter its poll loop.
     std::thread::sleep(Duration::from_millis(80));

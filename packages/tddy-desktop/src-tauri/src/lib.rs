@@ -97,7 +97,7 @@ pub fn run() -> anyhow::Result<()> {
         .log
         .clone()
         .unwrap_or_else(|| tddy_core::default_log_config(None, None));
-    tddy_core::init_tddy_logger(log_config);
+    tddy_core::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
     log::info!(
         "[tddy-desktop] hosting tddy-daemon from {} (workspace {})",
         source.config_path.display(),

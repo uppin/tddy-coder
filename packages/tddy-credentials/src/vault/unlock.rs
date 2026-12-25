@@ -29,11 +29,13 @@ impl CredentialStore {
     /// handed. A slot that is gone (logged out, evicted) or a key that does not open it is
     /// [`VaultError::Locked`], and nothing is changed. So is an absent file — a refresh never
     /// creates a vault.
-    pub fn open_with_unlock_key(
+    ///
+    /// `fs` is the filesystem port it goes through; the returned vault keeps writing through it.
+    pub fn open_with_unlock_key_on(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         path: &Path,
         unlock: &UnlockKey,
     ) -> Result<SessionVault, VaultError> {
-        let fs = Arc::new(tddy_fs::DiskFs);
         let file = read_vault_file_on(fs.as_ref(), path)?.ok_or(VaultError::Locked)?;
         let data_key = unlock.open_slot_in(&file.unlock_slots)?;
         check_verifier(&file.verifier, &data_key)?;

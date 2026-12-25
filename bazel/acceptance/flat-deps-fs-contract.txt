@@ -6,6 +6,8 @@ build //packages/tddy-code-analysis:tddy-code-analysis
 build //packages/tddy-credentials/api:api
 build //packages/tddy-credentials:tddy-credentials
 build //packages/tddy-fs-testing:tddy-fs-testing
+build //packages/tddy-fs/contract:tddy-fs-contract
+build //packages/tddy-fs/mem:tddy-fs-mem
 build //packages/tddy-fs:tddy-fs
 build //packages/tddy-graph:tddy-graph
 build //packages/tddy-log:tddy-log
@@ -26,11 +28,14 @@ test //packages/tddy-credentials:test-github_rejection_acceptance
 test //packages/tddy-credentials:test-sealed_format_unit
 test //packages/tddy-fs-testing:tddy-fs-testing-unit
 test //packages/tddy-fs-testing:test-direct_disk_io
+test //packages/tddy-fs/contract:tddy-fs-contract-unit
+test //packages/tddy-fs/mem:tddy-fs-mem-unit
 test //packages/tddy-fs:tddy-fs-unit
 test //packages/tddy-fs:test-async_fs
 test //packages/tddy-fs:test-atomic_write
 test //packages/tddy-fs:test-conformance
 test //packages/tddy-fs:test-direct_disk_io
+test //packages/tddy-fs:test-helpers
 test //packages/tddy-graph:tddy-graph-unit
 test //packages/tddy-graph:test-fs_port
 test //packages/tddy-log:tddy-log-unit

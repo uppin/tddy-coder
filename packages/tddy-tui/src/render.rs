@@ -1579,7 +1579,7 @@ mod tests {
 
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.feature_slash_open = true;
         vs.feature_slash_entries = vec![
             tddy_core::SlashMenuEntry::BuiltinRecipe,
@@ -1634,7 +1634,7 @@ mod tests {
             skills_project_root: None,
             active_worktree_display: None,
         };
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
             dynamic_area: Rect::default(),
@@ -1738,7 +1738,7 @@ mod tests {
             text: "agent activity line".to_string(),
             kind: ActivityKind::AgentOutput,
         }];
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.running_input = "USER_PROMPT_STRIP".to_string();
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
@@ -1792,7 +1792,7 @@ mod tests {
         let mut state = make_state(select_mode_with_goal());
         state.current_goal = Some("plan".to_string());
         state.current_state = Some("Running".to_string());
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
             dynamic_area: Rect::default(),
@@ -1862,7 +1862,7 @@ mod tests {
         let mut state = make_state(select_mode_with_goal());
         state.current_goal = Some("plan".to_string());
         state.current_state = Some("Running".to_string());
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
             dynamic_area: Rect::default(),
@@ -1906,7 +1906,7 @@ mod tests {
         let mut state = make_state(select_mode_with_goal());
         state.current_goal = Some("plan".to_string());
         state.current_state = Some("Running".to_string());
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
             dynamic_area: Rect::default(),
@@ -1948,7 +1948,7 @@ mod tests {
         state.current_goal = Some("plan".to_string());
         state.current_state = Some("Running".to_string());
         state.goal_start_time = Instant::now();
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
 
         let before = status_bar_text_for_draw(&state, &mut vs);
         let e0 = elapsed_segment_from_goal_status_line(&before).expect("elapsed segment");
@@ -1973,7 +1973,7 @@ mod tests {
         state.current_goal = Some("acceptance-tests".to_string());
         state.current_state = Some("Running".to_string());
         state.goal_start_time = Instant::now();
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
 
         let line = status_bar_text_for_draw(&state, &mut vs);
         let lead = first_activity_char(&line).expect("leading char");
@@ -1997,7 +1997,7 @@ mod tests {
         running.current_goal = Some("plan".to_string());
         running.current_state = Some("Running".to_string());
         running.goal_start_time = start;
-        let mut vs_run = ViewState::new();
+        let mut vs_run = ViewState::new(tddy_fs_testing::disk_fs());
         let line_tick0 = status_bar_text_for_draw(&running, &mut vs_run);
         vs_run.spinner_tick = 4;
         let line_tick4 = status_bar_text_for_draw(&running, &mut vs_run);
@@ -2025,7 +2025,7 @@ mod tests {
         state_sel.current_goal = Some("plan".to_string());
         state_sel.current_state = Some("Running".to_string());
         state_sel.goal_start_time = start;
-        let mut vs_sel = ViewState::new();
+        let mut vs_sel = ViewState::new(tddy_fs_testing::disk_fs());
         let s0 = first_activity_char(&status_bar_text_for_draw(&state_sel, &mut vs_sel)).unwrap();
         vs_sel.spinner_tick = 4;
         let s4 = first_activity_char(&status_bar_text_for_draw(&state_sel, &mut vs_sel)).unwrap();
@@ -2056,7 +2056,7 @@ mod tests {
     #[test]
     fn editing_prompt_cursor_position_some_for_feature_input() {
         let state = make_state(AppMode::FeatureInput);
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.feature_edit.set_plain_text("hello");
         let pos = super::editing_prompt_cursor_position(&state, &vs, Rect::new(0, 20, 80, 2));
         assert!(
@@ -2092,7 +2092,7 @@ mod tests {
         state.current_state = Some("Running".to_string());
         state.goal_start_time = Instant::now();
         state.active_worktree_display = Some("wt-acceptance-marker/path".to_string());
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let line = status_bar_text_for_draw(&state, &mut vs);
         assert!(
             line.contains("wt-acceptance-marker"),
@@ -2109,7 +2109,7 @@ mod tests {
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();
         let state = make_state(AppMode::FeatureInput);
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
             dynamic_area: Rect::default(),
@@ -2167,7 +2167,7 @@ mod tests {
         let state = make_state(AppMode::ErrorRecovery {
             error_message: "timeout".to_string(),
         });
-        let vs = ViewState::new();
+        let vs = ViewState::new(tddy_fs_testing::disk_fs());
 
         // When
         let text = prompt_text(&state, &vs);
@@ -2190,7 +2190,7 @@ mod tests {
         let state = make_state(AppMode::ErrorRecovery {
             error_message: "backend timeout".to_string(),
         });
-        let vs = ViewState::new(); // error_recovery_selected defaults to 0
+        let vs = ViewState::new(tddy_fs_testing::disk_fs()); // error_recovery_selected defaults to 0
 
         terminal
             .draw(|frame| {
@@ -2235,7 +2235,7 @@ mod tests {
         let state = make_state(AppMode::MarkdownViewer {
             content: "# My PRD".to_string(),
         });
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = true;
         vs.markdown_end_button_selected = 1;
         let text = prompt_text(&state, &vs);
@@ -2257,7 +2257,7 @@ mod tests {
         let state = make_state(AppMode::DocumentReview {
             content: "# Plan".to_string(),
         });
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.document_review_selected = 1;
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
@@ -2300,7 +2300,7 @@ mod tests {
         let state = make_state(AppMode::MarkdownViewer {
             content: "# Long PRD\n\n".to_string() + &"line\n".repeat(200),
         });
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_scroll_offset = 50_000;
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
@@ -2352,7 +2352,7 @@ mod tests {
         let state = make_state(AppMode::MarkdownViewer {
             content: "# Tall plan\n\n".to_string() + &"paragraph line\n".repeat(120),
         });
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_scroll_offset = 0;
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),
@@ -2391,7 +2391,7 @@ mod tests {
         let state = make_state(AppMode::MarkdownViewer {
             content: "# Tall plan\n\n".to_string() + &"paragraph line\n".repeat(120),
         });
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_scroll_offset = usize::MAX;
         let mut areas = LayoutAreas {
             activity_log: Rect::default(),

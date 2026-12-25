@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use tddy_fs_contract::Fs;
+
 const MAX_BUFFER_LINES: usize = 200;
 
 const DEFAULT_LOG_FORMAT: &str = "{timestamp} [{level}] [{target}] {message}";
@@ -380,41 +382,19 @@ static LOG_CONFIG: once_cell::sync::Lazy<Mutex<Option<LogConfig>>> =
 static LOG_BUFFER: once_cell::sync::Lazy<Mutex<Vec<String>>> =
     once_cell::sync::Lazy::new(|| Mutex::new(Vec::with_capacity(64)));
 
-/// The filesystem the log files are written through: `DiskFs` until the composition root
-/// (the daemon, at logger init) installs another via [`set_log_fs`]. A log line is appended
-/// per write, as the `File` handles it replaces did.
-static LOG_FS: once_cell::sync::Lazy<Mutex<Arc<dyn tddy_fs::Fs>>> =
-    once_cell::sync::Lazy::new(|| Mutex::new(Arc::new(tddy_fs::DiskFs)));
-
-/// Install the filesystem log output goes through. Called once by the composition root
-/// before the logger is initialised; later calls replace the handle for files opened after.
-pub fn set_log_fs(fs: Arc<dyn tddy_fs::Fs>) {
-    if let Ok(mut guard) = LOG_FS.lock() {
-        *guard = fs;
-    }
-}
-
-fn log_fs() -> Arc<dyn tddy_fs::Fs> {
-    LOG_FS
-        .lock()
-        .map(|guard| Arc::clone(&guard))
-        .unwrap_or_else(|_| Arc::new(tddy_fs::DiskFs))
-}
-
-/// Open `path` for appending through the port, creating it if needed: the probe append of
-/// zero bytes is the open, and its error is the refusal the `OpenOptions` call reported.
-fn open_log_file(path: &Path) -> Result<Arc<dyn tddy_fs::Fs>, std::io::Error> {
-    let fs = log_fs();
+/// Open `path` for appending through `fs`, creating it if needed: the probe append of zero bytes is
+/// the open, and its error is the refusal the `OpenOptions` call reported. The returned handle is
+/// what every later line of that file is appended through.
+fn open_log_file(fs: &Arc<dyn Fs>, path: &Path) -> Result<Arc<dyn Fs>, std::io::Error> {
     fs.append(path, b"")?;
-    Ok(fs)
+    Ok(Arc::clone(fs))
 }
 
 /// An open log file: where it is, and the port it is appended through.
-type LogFileHandle = (PathBuf, Arc<dyn tddy_fs::Fs>);
+type LogFileHandle = (PathBuf, Arc<dyn Fs>);
 
-static FILE_OUTPUTS: once_cell::sync::Lazy<
-    Mutex<std::collections::HashMap<PathBuf, Arc<dyn tddy_fs::Fs>>>,
-> = once_cell::sync::Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
+static FILE_OUTPUTS: once_cell::sync::Lazy<Mutex<std::collections::HashMap<PathBuf, Arc<dyn Fs>>>> =
+    once_cell::sync::Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
 
 /// Legacy: for backward compat during transition.
 static DEBUG_OUTPUT_FILE: once_cell::sync::Lazy<Mutex<Option<LogFileHandle>>> =
@@ -576,18 +556,19 @@ fn has_file(output: &LogOutput) -> bool {
 /// Returns the resolved conversation output path. Call when session_dir becomes known.
 /// When LogConfig already has file output, skips redirect to avoid overwriting user config.
 pub fn resolve_log_defaults(
+    fs: Arc<dyn Fs>,
     conversation_output_path: Option<std::path::PathBuf>,
     debug_output_path: Option<impl AsRef<Path>>,
     session_dir: &Path,
 ) -> Option<std::path::PathBuf> {
     let logs = session_dir.join("logs");
     if debug_output_path.is_none() && !config_has_file_output_guard() {
-        let _ = log_fs().create_dir_all(&logs);
-        redirect_debug_output(&logs.join("debug.log"));
+        let _ = fs.create_dir_all(&logs);
+        redirect_debug_output(Arc::clone(&fs), &logs.join("debug.log"));
         log::set_max_level(log::LevelFilter::Debug);
     }
     if conversation_output_path.is_none() {
-        let _ = log_fs().create_dir_all(&logs);
+        let _ = fs.create_dir_all(&logs);
         Some(logs.join("conversation.jsonl"))
     } else {
         conversation_output_path
@@ -597,14 +578,14 @@ pub fn resolve_log_defaults(
 /// Redirect default log output to a file. Use when session_dir becomes known after init_tddy_logger.
 /// When using LogConfig, updates the default logger's output in config.loggers and opens the file.
 /// Flushes any buffered log lines (from TUI mode) into the file so early messages are preserved.
-pub fn redirect_debug_output(path: &Path) {
+pub fn redirect_debug_output(fs: Arc<dyn Fs>, path: &Path) {
     let path_buf = path.to_path_buf();
     if let Ok(mut guard) = LOG_CONFIG.lock() {
         if let Some(ref mut config) = *guard {
             if let Some(def) = config.loggers.get_mut(&config.default.logger) {
                 def.output = LogOutput::File(path_buf.clone());
             }
-            if let Ok(fs) = open_log_file(path) {
+            if let Ok(fs) = open_log_file(&fs, path) {
                 let buffered = take_buffered_logs();
                 for line in &buffered {
                     let _ = fs.append(path, format!("{line}\n").as_bytes());
@@ -616,7 +597,7 @@ pub fn redirect_debug_output(path: &Path) {
             return;
         }
     }
-    match open_log_file(path) {
+    match open_log_file(&fs, path) {
         Ok(fs) => {
             let buffered = take_buffered_logs();
             for line in &buffered {
@@ -656,18 +637,20 @@ fn validate_log_config(config: &LogConfig) -> Result<(), String> {
 
 /// Initialize the tddy logger with LogConfig. Call once at startup.
 /// Replaces the legacy 3-arg init; uses config for routing.
-pub fn init_tddy_logger(config: LogConfig) {
+///
+/// `fs` is the filesystem the log files are rotated, created and appended through.
+pub fn init_tddy_logger(fs: Arc<dyn Fs>, config: LogConfig) {
     if let Err(msg) = validate_log_config(&config) {
         panic!("{}", msg);
     }
-    rotate_log_files(&config);
+    rotate_log_files(fs.as_ref(), &config);
 
     let file_paths: Vec<PathBuf> = collect_file_outputs(&config);
     for path in &file_paths {
         if let Some(parent) = path.parent() {
-            let _ = log_fs().create_dir_all(parent);
+            let _ = fs.create_dir_all(parent);
         }
-        match open_log_file(path) {
+        match open_log_file(&fs, path) {
             Ok(fs) => {
                 if let Ok(mut guard) = FILE_OUTPUTS.lock() {
                     guard.insert(path.clone(), fs);
@@ -726,7 +709,7 @@ fn compute_max_level_from_config(config: &LogConfig) -> log::LevelFilter {
 }
 
 /// Rotate existing log files on startup: rename to {stem}.{ISO-8601}.{ext}, prune beyond max_rotated.
-fn rotate_log_files(config: &LogConfig) {
+fn rotate_log_files(fs: &dyn Fs, config: &LogConfig) {
     let max_rotated = config.rotation.as_ref().map(|r| r.max_rotated).unwrap_or(5);
     if max_rotated == 0 {
         return;
@@ -750,7 +733,7 @@ fn rotate_log_files(config: &LogConfig) {
                 continue;
             }
         }
-        if !log_fs().exists(&path) {
+        if !fs.exists(&path) {
             continue;
         }
         let parent = path.parent().unwrap_or(Path::new("."));
@@ -763,7 +746,6 @@ fn rotate_log_files(config: &LogConfig) {
         let timestamp = chrono::Local::now().format("%Y-%m-%dT%H-%M-%S");
         let rotated_name = format!("{}.{}{}", stem, timestamp, ext);
         let rotated_path = parent.join(&rotated_name);
-        let fs = log_fs();
         if fs.rename(&path, &rotated_path).is_err() {
             continue;
         }
@@ -802,12 +784,13 @@ fn rotate_log_files(config: &LogConfig) {
 /// When `webrtc_debug_output_path` is Some, libwebrtc logs (connection.cc, etc.) go to that file instead.
 #[allow(dead_code)]
 pub fn init_tddy_logger_legacy(
+    fs: Arc<dyn Fs>,
     debug: bool,
     debug_output_path: Option<&Path>,
     webrtc_debug_output_path: Option<&Path>,
 ) {
     if let Some(path) = debug_output_path {
-        match open_log_file(path) {
+        match open_log_file(&fs, path) {
             Ok(fs) => {
                 if let Ok(mut guard) = DEBUG_OUTPUT_FILE.lock() {
                     *guard = Some((path.to_path_buf(), fs));
@@ -822,7 +805,7 @@ pub fn init_tddy_logger_legacy(
         }
     }
     if let Some(path) = webrtc_debug_output_path {
-        match open_log_file(path) {
+        match open_log_file(&fs, path) {
             Ok(fs) => {
                 if let Ok(mut guard) = WEBRTC_DEBUG_OUTPUT_FILE.lock() {
                     *guard = Some((path.to_path_buf(), fs));

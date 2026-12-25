@@ -69,7 +69,7 @@ const EXCLUDE_MATCH_OPTIONS: MatchOptions = MatchOptions {
 ///
 /// It lives here, beside [`matches_context_globs`], rather than in `tddy_core`'s per-agent table,
 /// so that **both halves are excluded by one check**. Every consumer — the copier that builds a
-/// context directory, [`ContextManifest::of_worktree`], the daemon's allow-list reader and the
+/// context directory, [`ContextManifest::of_worktree_on`], the daemon's allow-list reader and the
 /// syncer's delete path — asks this one predicate, and a second list consulted by only one of them
 /// is precisely how a manifest comes to advertise a path the reader then refuses. `tddy_core`'s
 /// table documents the omission; this is where it is enforced.
@@ -263,7 +263,7 @@ fn hex_of(digest: &[u8]) -> String {
 ///
 /// The count comes back rather than being taken from a second `stat` so the two can never disagree:
 /// the size a manifest entry advertises is the size of the bytes its hash was taken over.
-fn hash_file(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<(String, u64)> {
+fn hash_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<(String, u64)> {
     // The port has no streaming read, so the bytes come whole and are hashed in
     // [`HASH_CHUNK_BYTES`] chunks — the same chunking the buffered reader used.
     let bytes = fs.read(path)?;
@@ -311,7 +311,7 @@ pub struct ContextManifest {
 /// Bytes held in memory at a time while hashing one file.
 ///
 /// The hash is the only thing wanted from the file, so there is no reason for its length to decide
-/// how much memory the walk costs — see [`ContextManifest::of_worktree`].
+/// how much memory the walk costs — see [`ContextManifest::of_worktree_on`].
 const HASH_CHUNK_BYTES: usize = 64 * 1024;
 
 impl ContextManifest {
@@ -329,27 +329,11 @@ impl ContextManifest {
     ///   whose every consumer then fails on it — and at setup that is a session which cannot start
     ///   at all. Omitting it is a *narrowing*: the agent sees less guidance, never guidance from
     ///   somewhere it should not have reached. A file that large is not guidance in any case.
-    pub fn of_worktree(
-        git: &GitProgram,
-        root: &Path,
-        globs: &[&str],
-        guidance_files: &[std::path::PathBuf],
-        max_bytes: u64,
-    ) -> anyhow::Result<Self> {
-        Self::of_worktree_on(
-            git,
-            &tddy_fs::DiskFs,
-            root,
-            globs,
-            guidance_files,
-            max_bytes,
-        )
-    }
-
-    /// [`ContextManifest::of_worktree`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub fn of_worktree_on(
         git: &GitProgram,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
         globs: &[&str],
         guidance_files: &[std::path::PathBuf],

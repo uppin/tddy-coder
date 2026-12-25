@@ -6,11 +6,11 @@ description = "The filesystem port: one trait for all disk I/O, with a real-disk
 
 [features]
 # `AsyncFs`, the facade `tokio::fs` call sites migrate onto.
-tokio = ["dep:tokio"]
+tokio = ["dep:tokio", "tddy-fs-contract/tokio"]
 
 [dependencies]
-# Reusable read-side helpers log candidate hits and skipped entries.
-log = "0.4"
+tddy-fs-contract = { path = "contract" }
+tddy-fs-mem = { path = "mem" }
 # Unique swap-file names for the atomic write.
 uuid = { version = "1", features = ["v7"] }
 tokio = { version = "1", features = ["rt"], optional = true }

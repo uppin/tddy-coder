@@ -463,5 +463,5 @@ impl LaunchSessions {
 
 /// The tab jail's egress log, for an error naming why its runner did not come up.
 fn egress_logs(dirs: &JailDirs) -> String {
-    tddy_sandbox::format_egress_logs(&dirs.egress_dir)
+    tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &dirs.egress_dir)
 }

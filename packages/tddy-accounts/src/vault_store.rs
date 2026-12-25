@@ -329,9 +329,13 @@ mod tests {
 
     /// Ada chose a passphrase on an earlier run of the daemon, and her vault holds `records`.
     fn ada_created_her_vault_holding(dir: &Path, records: Vec<CredentialRecord>) {
-        let vault =
-            CredentialStore::create(&CredentialStore::path_in(dir, ADA), &adas_passphrase(), ADA)
-                .expect("Ada's vault is created");
+        let vault = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &CredentialStore::path_in(dir, ADA),
+            &adas_passphrase(),
+            ADA,
+        )
+        .expect("Ada's vault is created");
         for record in records {
             vault.put(record).expect("the record is retained");
         }
@@ -339,7 +343,10 @@ mod tests {
 
     /// A daemon's vault registry over `dir`, and the store whose resolver knows Ada's token.
     fn a_daemon_over(dir: &Path) -> (Arc<SessionVaults>, SessionVaultAccountStore) {
-        let vaults = Arc::new(SessionVaults::new(dir));
+        let vaults = Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            dir,
+        ));
         let subject_of: SessionSubjectResolver =
             Arc::new(|token: &str| (token == ADAS_SESSION).then(|| ADA.to_string()));
         let store = SessionVaultAccountStore::new(Arc::clone(&vaults), subject_of);

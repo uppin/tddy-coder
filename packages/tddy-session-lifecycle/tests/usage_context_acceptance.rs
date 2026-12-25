@@ -17,7 +17,7 @@ use agent_registry_support::{
 };
 use pretty_assertions::assert_eq;
 use tddy_service::proto::session::StartSessionRequest;
-use tddy_usage::read_usage_context;
+use tddy_usage::read_usage_context_on;
 
 const COPY_ID: &str = "acme";
 const COPY_SESSION_TYPE: &str = "acme-cli";
@@ -45,7 +45,7 @@ fn the_recorded_context(
     Option<String>,
     Option<std::path::PathBuf>,
 ) {
-    let context = read_usage_context(&daemon.session_dir(session_id))
+    let context = read_usage_context_on(&tddy_fs::DiskFs, &daemon.session_dir(session_id))
         .unwrap_or_else(|| panic!("session {session_id} recorded no usage context"));
     (
         context.spec_id,

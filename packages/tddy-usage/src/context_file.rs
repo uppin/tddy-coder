@@ -36,13 +36,10 @@ pub struct UsageContextFile {
 /// Write `context` to `<session_dir>/usage-context.json`, replacing any earlier one (a resume or
 /// relaunch records the context it recomputed). The file is written to a sibling and renamed, so a
 /// reader never sees a half-written one.
-pub fn write_usage_context(session_dir: &Path, context: &UsageContextFile) -> std::io::Result<()> {
-    write_usage_context_on(&tddy_fs::DiskFs, session_dir, context)
-}
-
-/// [`write_usage_context`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn write_usage_context_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &UsageContextFile,
 ) -> std::io::Result<()> {
@@ -55,12 +52,12 @@ pub fn write_usage_context_on(
 
 /// The context `<session_dir>/usage-context.json` records, or `None` when the session has none
 /// (it predates the file, or its launch never got that far) or it does not parse.
-pub fn read_usage_context(session_dir: &Path) -> Option<UsageContextFile> {
-    read_usage_context_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_usage_context`] through the filesystem port.
-pub fn read_usage_context_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Option<UsageContextFile> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn read_usage_context_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<UsageContextFile> {
     let path = session_dir.join(USAGE_CONTEXT_FILE);
     let text = fs.read_to_string(&path).ok()?;
     match serde_json::from_str(&text) {
@@ -75,16 +72,10 @@ pub fn read_usage_context_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Option
 /// The session's usage snapshot from its recorded context: the binding `binding_for` returns for
 /// its spec, evaluated by [`crate::gather_session_usage`]. A session with no context reports only
 /// its tddy subagent conversations.
-pub fn gather_session_usage_for(
-    session_dir: &Path,
-    binding_for: &dyn Fn(&str) -> Option<UsageSection>,
-) -> Vec<ConversationRecord> {
-    gather_session_usage_for_on(&tddy_fs::DiskFs, session_dir, binding_for)
-}
-
-/// [`gather_session_usage_for`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn gather_session_usage_for_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     binding_for: &dyn Fn(&str) -> Option<UsageSection>,
 ) -> Vec<ConversationRecord> {
@@ -126,7 +117,7 @@ pub fn gather_session_usage_for_on(
 /// The rows of one registered conversation under its own agent's binding, its top row nested under
 /// the conversation it was registered with. No binding for its spec, no rows.
 fn registered_rows(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     conversation: &RegisteredConversation,
     binding_for: &dyn Fn(&str) -> Option<UsageSection>,
@@ -168,25 +159,37 @@ mod tests {
     #[test]
     fn a_written_context_reads_back() {
         let dir = tempfile::tempdir().unwrap();
-        write_usage_context(dir.path(), &context()).unwrap();
-        assert_eq!(read_usage_context(dir.path()), Some(context()));
+        write_usage_context_on(&tddy_fs_testing::DiskFs, dir.path(), &context()).unwrap();
+        assert_eq!(
+            read_usage_context_on(&tddy_fs_testing::DiskFs, dir.path()),
+            Some(context())
+        );
     }
 
     #[test]
     fn a_later_write_replaces_the_earlier_context() {
         let dir = tempfile::tempdir().unwrap();
-        write_usage_context(dir.path(), &context()).unwrap();
+        write_usage_context_on(&tddy_fs_testing::DiskFs, dir.path(), &context()).unwrap();
         let mut later = context();
         later.agent_home = Some(PathBuf::from("/jail/home"));
-        write_usage_context(dir.path(), &later).unwrap();
-        assert_eq!(read_usage_context(dir.path()), Some(later));
+        write_usage_context_on(&tddy_fs_testing::DiskFs, dir.path(), &later).unwrap();
+        assert_eq!(
+            read_usage_context_on(&tddy_fs_testing::DiskFs, dir.path()),
+            Some(later)
+        );
     }
 
     #[test]
     fn a_missing_or_unparseable_context_reads_as_none() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(read_usage_context(dir.path()), None);
+        assert_eq!(
+            read_usage_context_on(&tddy_fs_testing::DiskFs, dir.path()),
+            None
+        );
         std::fs::write(dir.path().join(USAGE_CONTEXT_FILE), "{not json").unwrap();
-        assert_eq!(read_usage_context(dir.path()), None);
+        assert_eq!(
+            read_usage_context_on(&tddy_fs_testing::DiskFs, dir.path()),
+            None
+        );
     }
 }

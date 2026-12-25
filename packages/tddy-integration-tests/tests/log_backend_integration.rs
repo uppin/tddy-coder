@@ -15,7 +15,12 @@ fn resolve_log_defaults_returns_conversation_path_when_none() {
     let tmp = tmp_dir.path().to_path_buf();
 
     // When
-    let result = resolve_log_defaults(None, None::<&std::path::Path>, &tmp);
+    let result = resolve_log_defaults(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        None,
+        None::<&std::path::Path>,
+        &tmp,
+    );
 
     // Then
     assert!(
@@ -47,7 +52,12 @@ fn resolve_log_defaults_returns_explicit_path_when_set() {
     let explicit = tmp.join("custom.jsonl");
 
     // When
-    let result = resolve_log_defaults(Some(explicit.clone()), None::<&std::path::Path>, &tmp);
+    let result = resolve_log_defaults(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        Some(explicit.clone()),
+        None::<&std::path::Path>,
+        &tmp,
+    );
 
     // Then
     assert_eq!(
@@ -66,8 +76,8 @@ fn redirect_debug_output_writes_to_file() {
     let tmp = tmp_dir.path().to_path_buf();
 
     let log_file = tmp.join("debug.log");
-    tddy_core::init_tddy_logger_legacy(true, None, None);
-    redirect_debug_output(&log_file);
+    tddy_core::init_tddy_logger_legacy(std::sync::Arc::new(tddy_fs::DiskFs), true, None, None);
+    redirect_debug_output(std::sync::Arc::new(tddy_fs::DiskFs), &log_file);
 
     log::debug!("test redirect message");
 

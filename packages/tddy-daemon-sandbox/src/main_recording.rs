@@ -128,7 +128,13 @@ impl JailRecording {
 
     /// A failed write is logged and the session carries on: the recording is a copy.
     async fn write_snapshot(&self) {
-        if let Err(error) = CaptureRecording::record(&self.capture, &self.path).await {
+        if let Err(error) = CaptureRecording::record_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &self.capture,
+            &self.path,
+        )
+        .await
+        {
             log::warn!(
                 target: "tddy_daemon_sandbox::main_recording",
                 "could not write the jailed main terminal's recording to {}: {error}",

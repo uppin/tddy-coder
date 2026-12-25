@@ -31,7 +31,7 @@ pub(crate) async fn common_dir(
 
 /// Add `/tmp/subagent-worktrees/` to `<common dir>/info/exclude` unless it is already there.
 pub(crate) async fn exclude_conversation_worktrees(
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     common: &Path,
 ) -> Result<(), WorktreeError> {
     let entry = format!("/{SUBAGENT_WORKTREES_DIR}/");
@@ -67,7 +67,7 @@ pub(crate) async fn exclude_conversation_worktrees(
 /// ignored. The caller's index, branch and files are never touched.
 pub(crate) async fn base_commit(
     program: &GitProgram,
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     caller: &Path,
 ) -> Result<String, WorktreeError> {
     uncommitted_state_as_commit(
@@ -85,7 +85,7 @@ pub(crate) async fn base_commit(
 /// never touched.
 pub(crate) async fn uncommitted_state_as_commit(
     program: &GitProgram,
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     dir: &Path,
     subject: &str,
 ) -> Result<String, WorktreeError> {
@@ -113,7 +113,7 @@ pub(crate) async fn uncommitted_state_as_commit(
 
 async fn snapshot_tree(
     program: &GitProgram,
-    fs: &tddy_fs::AsyncFs,
+    fs: &tddy_fs_contract::AsyncFs,
     dir: &Path,
     index: &Path,
     scratch: &Path,

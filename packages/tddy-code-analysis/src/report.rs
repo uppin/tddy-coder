@@ -15,17 +15,10 @@ use crate::error::Result;
 /// [`crate::complexity_cache::PassThroughComplexityCache`] and scores the tree once, as this
 /// function always did; a process that reports on the same tree more than once passes
 /// [`crate::complexity_cache::InMemoryComplexityCache`] and rescores only the files that changed.
-pub fn generate_report(
-    coverage_dir: &Path,
-    crate_root: &Path,
-    cache: &dyn ComplexityCache,
-) -> Result<JoinResult> {
-    generate_report_on(&tddy_fs::DiskFs, coverage_dir, crate_root, cache)
-}
-
-/// [`generate_report`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn generate_report_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     coverage_dir: &Path,
     crate_root: &Path,
     cache: &dyn ComplexityCache,
@@ -38,8 +31,8 @@ pub fn generate_report_on(
     while let Some(dir) = pending.pop() {
         for path in fs.read_dir(&dir)? {
             match fs.metadata(&path)?.kind {
-                tddy_fs::FsKind::Dir => pending.push(path),
-                tddy_fs::FsKind::File => {
+                tddy_fs_contract::FsKind::Dir => pending.push(path),
+                tddy_fs_contract::FsKind::File => {
                     if path.extension().and_then(|e| e.to_str()) != Some("rs") {
                         continue;
                     }
@@ -68,7 +61,7 @@ pub fn generate_report_on(
     Ok(joined)
 }
 
-/// Where [`generate_report`] writes its leaderboard, so a caller can say where to look for it
+/// Where [`generate_report_on`] writes its leaderboard, so a caller can say where to look for it
 /// without re-deriving the name.
 #[must_use]
 pub fn report_path(coverage_dir: &Path) -> std::path::PathBuf {
@@ -104,28 +97,10 @@ fn render_coverage_html(joined: &JoinResult) -> String {
 /// `cancelled` is the detection's, passed straight through: the pages are written from its result,
 /// so a detection that stopped writes none of them. Pass `&crate::never_cancelled` when nobody can
 /// hang up.
-pub fn generate_duplicate_tests_report(
-    coverage_dir: &Path,
-    out_dir: &Path,
-    min_signature: usize,
-    subset_ratio: f64,
-    include_test_sources: bool,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<DuplicateAnalysis> {
-    generate_duplicate_tests_report_on(
-        &tddy_fs::DiskFs,
-        coverage_dir,
-        out_dir,
-        min_signature,
-        subset_ratio,
-        include_test_sources,
-        cancelled,
-    )
-}
-
-/// [`generate_duplicate_tests_report`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn generate_duplicate_tests_report_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     coverage_dir: &Path,
     out_dir: &Path,
     min_signature: usize,
