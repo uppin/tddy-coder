@@ -44,7 +44,7 @@ until the next person runs `scripts/bazel-acceptance.sh --all` by hand. Lesson 6
 3. **Selection** (`scripts/bazel-affected.ts`, a pure function over the change list and the Bazel graph):
    - **Full rebuild** (fail-closed) when any changed path can change how *every* target builds:
      `MODULE.bazel`, `.bazelversion`, `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`,
-     anything under `bazel/`, any `*.bzl`, `Cargo.lock`, any `Cargo.toml`, and the selection machinery
+     anything under `bazel/` except the acceptance lists in `bazel/acceptance/`, any `*.bzl`, `Cargo.lock`, any `Cargo.toml`, and the selection machinery
      itself (`scripts/bazel-affected.ts`, `scripts/bazel-acceptance.sh`, `scripts/real-git.ts`,
      `.github/workflows/bazel.yml`, `.github/workflows/build-gate.yml`). A `workflow_dispatch` is always
      full.

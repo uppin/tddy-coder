@@ -110,11 +110,11 @@ Real dependency edges: `n10 → n11 → n12`.
 
 ## Scope
 
-- [ ] `scripts/bazel-affected.ts` + tests + query sample
-- [ ] `.github/workflows/bazel.yml`, `.bazelrc` `ci` config, `forcebuild.yml`
-- [ ] `scripts/bazel-ci.test.ts`; both tests in *CI script tests*
-- [ ] Docs: `AGENTS.md`, `bazel.md`, `ci.md`, skill rule + lesson
-- [ ] The check green on this PR
+- [x] `scripts/bazel-affected.ts` + tests + query sample (CLI arg and name-status parsing tested too)
+- [x] `.github/workflows/bazel.yml`, `.bazelrc` `ci` config, `forcebuild.yml`
+- [x] `scripts/bazel-ci.test.ts`; both tests in *CI script tests*
+- [x] Docs: `AGENTS.md`, `bazel.md`, `ci.md`, skill rule + lesson 67
+- [ ] The check green on this PR — needs #1340–#1348 green first (see *Green wave*)
 
 ## Technical changes
 
@@ -193,6 +193,22 @@ has no CI config.
 ## Validation results
 
 ### /validate-changes
+
+2026-12-25, against `origin/feature/bazel-rust-3/tauri-desktop` (leak check: 3 commits, all this PR's).
+
+- **Scope**: 15 files — `scripts/`, `.github/workflows/`, `.bazelrc`, docs. No Rust package, so no cargo build
+  applies; the gate is `bun test ./scripts/bazel-affected.test.ts ./scripts/bazel-ci.test.ts` → **71 pass, 0 fail**.
+- **Stack boundary**: no `BUILD.bazel`, `MODULE.bazel`, `bazel/*.bzl` or runner change; nothing from `## Dependencies`
+  re-implemented; no cache step (12/12's).
+- **Real graph**: on this host the selection read the real `bazel query //...` (1,551 rules, 120 packages) in ~0.3 s.
+  A change to `tddy-git-exec/src/lib.rs` selects 77 builds + 1,059 tests (it is under every test through the stub
+  git); `docs/` selects nothing; a full run is 266 builds, 1,249 tests, 18 non-hermetic (qemu, cgroups, host-root).
+- **Finding (stack, not this PR's to fix)**: the predecessors are still at their contract stage — e.g.
+  `bazel/acceptance/livekit-clis.txt` names `//packages/tddy-coder-cli:*`, whose `BUILD.bazel` does not exist yet, and
+  494 listed tests are not in the query. A full `Bazel` run on this PR reports that until #1340–#1348 are green.
+- **Security**: no secret; PR-controlled values reach shell only through `env:`; read-only permissions.
+- Snapshot mode: full (off).
+
 ### /validate-tests
 ### /validate-prod-ready
 ### /analyze-clean-code
