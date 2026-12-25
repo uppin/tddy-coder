@@ -16,7 +16,10 @@ works with the acceptance runner, which passes the version explicitly. Run by ha
 instead; upgrade it, or prefix `USE_BAZEL_VERSION=$(cat .bazelversion)`.
 
 Nothing else is installed by hand: rules_rust downloads the Rust toolchain (rustc **1.94.1**, the
-version the nix shell resolves), and the C toolchain is the host's Xcode / Command Line Tools clang.
+version the nix shell resolves), Linux uses a hermetic Clang + Debian Bullseye sysroot toolchain via
+`bazel_cc_hermetic` (`common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, no host `clang-21`,
+`libpipewire-0.3-dev`, `libspa-0.2-dev`, `libglib2.0-dev`, or `pkg-config` needed), and macOS uses the
+host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 
 ## Files
 
@@ -29,6 +32,8 @@ version the nix shell resolves), and the C toolchain is the host's Xcode / Comma
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
+| `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
+| `bazel/libclang.bzl`, `//bazel:libclang` | Pinned Debian Bullseye `libclang1-11` `.deb` bundle for `bindgen` on Linux (pure Python stdlib extractor; empty on macOS) |
 | `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
@@ -279,7 +284,7 @@ What is left of the Rust workspace after `#bazel-rust-2` reaches the native SDKs
 (Bazel rejects a tree artifact holding a dangling link). Two more things are particular to this crate: `cxx`'s own `cxx_cc` library is overridden in the `crate.annotation` for `cxx`, because Bazel's include
 check rejects its compile whenever the active Xcode SDK is not the Command Line Tools one; and a macOS link needs `-ObjC`, which `tddy-livekit`'s `build.rs` emits.
 Without `LK_CUSTOM_WEBRTC` the script **downloads** the archive; the sandbox allows network by default, so that succeeds silently: `--sandbox_default_allow_network=false` turns it into a failure naming the URL.
-**On Linux**, building `webrtc-sys` needs `clang++` **21 or newer** and the `glib-2.0`, `gobject-2.0` and `gio-2.0` development headers on the host. In addition: (1) `MODULE.bazel` hands `webrtc-sys` `include/cxx.h` and `src/cxx.cc` from `cxx`'s annotation (`DEP_CXXBRIDGE1_HEADER` as a bare `$(execpath …)`, which rules_rust already makes absolute) because `crate_universe` replaces `cxx`'s build script with `cxx_cc`; (2) `bazel/webrtc-sys-linux-cxx-driver.patch` (from `#1362` `962a73f31`) adds `--driver-mode=g++` to the Linux branch so the `.so.init.c` lazy-load shims compile as C++ when Bazel passes `clang` as `CXX`; (3) `bazel/webrtc-sys-out-dir.patch` sets `CARGO_TARGET_DIR` inside `OUT_DIR` before `cxx_build::bridges` so `cxx-build` does not try to write into `linux-sandbox`'s read-only `scratch` input directory (`os error 30`), then deletes that temp directory alongside the dangling symlinks. Building `tddy-livekit-screen-capture` (`xcap`) on Linux additionally requires host `libpipewire-0.3-dev` and `libspa-0.2-dev` (`pkg-config` for `libspa-sys`), and `MODULE.bazel` patches `khronos_api-3.1.0` (`bazel/khronos-api-relative-paths.patch`) so `webgl_exts.rs` uses `env!("CARGO_MANIFEST_DIR")` instead of build-script sandbox absolute paths.
+**On Linux**, `bazel_cc_hermetic` supplies Clang (**24** on `linux-x86_64`, **LLVM 21.1.8** on `linux-aarch64`) and the pinned Debian Bullseye sysroots (`//bazel:linux_sysroot`), so **no host `clang-21`, PipeWire/SPA/GLib dev packages, or `pkg-config` are required** (`.bazelrc` sets `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`). In addition: (1) `MODULE.bazel` hands `webrtc-sys` `include/cxx.h` and `src/cxx.cc` from `cxx`'s annotation (`DEP_CXXBRIDGE1_HEADER` as a bare `$(execpath …)`, which rules_rust already makes absolute) because `crate_universe` replaces `cxx`'s build script with `cxx_cc`, and `cxx_cc`'s `srcs` are `[]` on Linux via `select()` so `webrtc-sys`'s `std::__Cr`-compiled `cxx.o` is the single runtime; (2) `bazel/webrtc-sys-linux-cxx-driver.patch` adds `--driver-mode=g++` to the Linux branch so the `.so.init.c` lazy-load shims compile as C++ when Bazel passes `clang` as `CXX` and drops the redundant host `pkg-config` loop (`add_gio_headers` supplies bundled glib headers), while `build_script_env` sets `PKG_CONFIG`, `CUDA_HOME`, and `LK_JETSON_MMAPI_DIR` to `/nonexistent`; (3) `bazel/webrtc-sys-out-dir.patch` sets `CARGO_TARGET_DIR` inside `OUT_DIR` before `cxx_build::bridges` so `cxx-build` does not try to write into `linux-sandbox`'s read-only `scratch` input directory (`os error 30`), then deletes that temp directory alongside the dangling symlinks. For `tddy-livekit-screen-capture` (`xcap`), `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, and `libclang1-11` hermetically (with `bazel/libspa-sys-manifest-dir.patch`, `bazel/khronos-egl-no-pkg-config.patch`, `bazel/wayland-sys-no-pkg-config.patch`, and `bazel/khronos-api-relative-paths.patch`).
 
 `tddy_rust_api` accepts `proc_macro_crates = […]` for interface crates whose port traits use proc-macros such as `async-trait` (`//packages/tddy-screenshare/api`). `_NOT_PACKAGE_FILES` in `bazel/rust.bzl` excludes `"THIRD_PARTY_NOTICES"` so extensionless legal notice files are not placed into `compile_data` and misread as a second library target by `tools/flat-dependencies/guard.py`.
 
