@@ -31,6 +31,34 @@ _TOOLCHAIN = [
     "@rules_rust//rust/toolchain:current_rustfmt_files",
 ]
 
+def tddy_rust_api(crate_name, crates = [], deps = [], edition = "2021"):
+    """The `:api` subpackage of a crate (docs/dev/guides/flat-dependencies.md § Interfaces).
+
+    Declares `rust_library(name = "api")` with the contract root `lib.rs` (`#[path = "mod.rs"]
+    pub mod api;`) and the contract `mod.rs` and its submodules, plus the `api-cargo-files` filegroup
+    the parent package wires into its Cargo file groups. The target holds only port traits, value
+    types, events and errors: it depends on the third-party crates it names in `crates` (mapped to
+    `@crates//:<name>`, versioned where the universe resolves several, e.g. `"thiserror-2.0.18"`)
+    and the workspace labels in `deps`, never on an implementation. Code in `api/` reaches only
+    `crate::api::...` and those deps: reaching into the parent's `src/` fails the build, which is
+    the check the separate Cargo package of the source gives.
+    """
+    native.filegroup(
+        name = "api-cargo-files",
+        srcs = native.glob(["**"], exclude = _NOT_PACKAGE_FILES),
+        visibility = ["//visibility:public"],
+    )
+    rust_library(
+        name = "api",
+        crate_name = crate_name + "_api",
+        srcs = native.glob(["**/*.rs"]),
+        crate_root = "lib.rs",
+        deps = ["@crates//:" + name for name in crates] + deps,
+        edition = edition,
+        visibility = ["//visibility:public"],
+    )
+
+
 def tddy_rust_crate(
         name,
         deps = [],
@@ -58,6 +86,9 @@ def tddy_rust_crate(
         protoc = False,
         rustc_env = {},
         edition = "2021",
+        has_api = False,
+        testonly = False,
+        testonly_bins = [],
         visibility = ["//visibility:public"]):
     """Declares the Bazel targets of the Cargo package in the calling BUILD.bazel's directory.
 
@@ -135,6 +166,20 @@ def tddy_rust_crate(
         test_compile_data: files an integration test reads at compile time with `include_str!`/`include_bytes!` from outside the package (a sibling's `-cargo-files` filegroup), given to the `test-<stem>` targets only.
         rustc_env: extra compile-time environment for every target.
         edition: the Rust edition.
+        has_api: True when the package has an `api/` subpackage (`tddy_rust_api`): the library
+            depends on `:api`, and `api-cargo-files` joins the `<name>-cargo-files` filegroup and
+            the test runfiles, so the contract ships with the package's Cargo files (a directory
+            with a BUILD.bazel is a subpackage the parent's globs do not see behind). No
+            `_drop_upgraded_apis` yet: nothing swaps an `:api` for an implementation in a
+            `dev_deps` today (it would be a `T` row, and E0464 when the swap lands).
+        testonly: True for the library and binaries of the crate (libraries for tests and wiring
+            nodes tested only, whose edges the guard reads as test-only). Every `rust_test` is
+            `testonly` unconditionally — a test is only ever run, and only a `testonly` target may
+            depend on a `testonly` library — so marking the twelve crates breaks no consumer: a
+            program or library that depends on one fails the analysis instead, which is the refusal
+            the policy wants.
+        testonly_bins: binary names (keys of `bins`) that are `testonly` while the rest of the
+            crate is not (test fixtures living in a deep module, e.g. `fake_lsp` in `tddy-lsp`).
         visibility: visibility of the library and binaries.
     """
     crate_name = name.replace("-", "_")
@@ -142,20 +187,26 @@ def tddy_rust_crate(
     # What cargo reads to find a package's targets, for the tests that run `cargo metadata` over the
     # workspace or read a sibling crate's sources (`test_data = ["//packages/<krate>:<krate>-cargo-files"]`).
     # Every pattern may match nothing (lesson 7: a package with no `benches/` has none).
+    # With `has_api` the contract ships too: `api/` is a Bazel subpackage of its own (it has a
+    # BUILD.bazel), so the parent's globs do not see behind it — the `api-cargo-files` filegroup
+    # wires its sources into both Cargo file groups here.
+    api_files = ["//" + native.package_name() + "/api:api-cargo-files"] if has_api else []
     native.filegroup(
         name = name + "-cargo-files",
         srcs = native.glob(
             ["Cargo.toml", "build.rs", "src/**", "tests/**", "benches/**", "examples/**"],
             allow_empty = True,
-        ),
+        ) + api_files,
         visibility = ["//visibility:public"],
     )
 
     srcs = native.glob(["src/**/*.rs"], allow_empty = not lib and not bins)
-    package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES)
+    package_files = native.glob(["**"], exclude = _NOT_PACKAGE_FILES) + api_files
     compile_data = _without(package_files, srcs) + lib_compile_data
 
-    normal_deps = all_crate_deps(normal = True) + deps
+    api_dep = ["//" + native.package_name() + "/api:api"] if has_api else []
+
+    normal_deps = all_crate_deps(normal = True) + deps + api_dep
     if build_script:
         cargo_build_script(
             name = name + "-build-script",
@@ -225,6 +276,7 @@ def tddy_rust_crate(
             deps = normal_deps,
             proc_macro_deps = normal_proc_macros,
             visibility = visibility,
+            testonly = testonly,
             **common
         )
         unit_test_args = []
@@ -234,7 +286,7 @@ def tddy_rust_crate(
             rust_test(
                 name = name + "-unit",
                 crate = ":" + name,
-                deps = test_deps,
+                deps = test_deps + api_dep,
                 proc_macro_deps = test_proc_macros,
                 data = package_files + test_data + bin_data,
                 args = unit_test_args,
@@ -242,12 +294,13 @@ def tddy_rust_crate(
                 edition = edition,
                 crate_features = crate_features,
                 rustc_env = test_env,
+                testonly = True,
             )
             if nonhermetic_unit_tests:
                 rust_test(
                     name = "nonhermetic-" + name + "-unit",
                     crate = ":" + name,
-                    deps = test_deps,
+                    deps = test_deps + api_dep,
                     proc_macro_deps = test_proc_macros,
                     data = package_files + test_data + bin_data,
                     args = ["--exact"] + nonhermetic_unit_tests,
@@ -262,6 +315,7 @@ def tddy_rust_crate(
                         nonhermetic_tag,
                     ],
                     timeout = "long",
+                    testonly = True,
                 )
         elif nonhermetic_unit_tests:
             fail("nonhermetic_unit_tests requires unit_tests = True")
@@ -284,6 +338,7 @@ def tddy_rust_crate(
             deps = lib_deps + normal_deps,
             proc_macro_deps = normal_proc_macros,
             visibility = visibility,
+            testonly = testonly or bin_name in testonly_bins,
             **common
         )
 
@@ -308,6 +363,7 @@ def tddy_rust_crate(
             crate_features = crate_features,
             compile_data = _without(package_files, test_srcs) + test_compile_data,
             rustc_env = test_env,
+            testonly = True,
         )
 
     for excluded in excluded_tests:
@@ -343,4 +399,5 @@ def tddy_rust_crate(
                 nonhermetic_tag,
             ],
             timeout = "long",
+            testonly = True,
         )
