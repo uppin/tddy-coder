@@ -21,7 +21,7 @@ const BUGFIX_INTERVIEW_HANDOFF_RELATIVE: &str = ".workflow/bugfix_interview_hand
 fn bugfix_graph_orders_interview_before_analyze() {
     // Given
     let backend = Arc::new(StubBackend::new());
-    let recipe = BugfixRecipe;
+    let recipe = BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
     let ctx = Context::new();
 
@@ -83,7 +83,7 @@ fn bugfix_graph_orders_interview_before_analyze() {
 #[test]
 fn bugfix_interview_goal_opted_out_of_structured_submit() {
     // Given
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let gid = GoalId::new("interview");
 
     // Then

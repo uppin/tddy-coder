@@ -555,7 +555,7 @@ mod tests {
         let tddy_data_dir =
             std::env::temp_dir().join(format!("tddy-service-test-home-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
+        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
             .with_broadcast(event_tx)
             .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();
@@ -709,7 +709,7 @@ mod tddy_remote_livekit_acceptance {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
+        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
             .with_broadcast(event_tx)
             .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();
@@ -872,7 +872,7 @@ mod session_view_adapter_surface_acceptance {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
+        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
             .with_broadcast(event_tx)
             .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();

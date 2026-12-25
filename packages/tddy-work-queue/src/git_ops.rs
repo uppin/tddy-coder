@@ -398,7 +398,7 @@ impl Sync {
     /// A failure that never started one — `git merge` refusing because local changes would be
     /// overwritten, say — leaves neither, and aborting then reports "there is no merge to abort",
     /// which would bury the real reason under a bogus one.
-    fn left_state_in(self, dir: &std::path::Path) -> bool {
+    fn left_state_in(self, git: &GitProgram, dir: &std::path::Path) -> bool {
         match self {
             Self::Merge => ref_sha(git, dir, "MERGE_HEAD").is_some(),
             Self::Rebase => ["rebase-merge", "rebase-apply"]
@@ -430,7 +430,7 @@ fn abort_in_progress(git: &GitProgram,
     dir: &std::path::Path,
     operation: Sync,
 ) -> Result<(), tddy_core::WorkflowError> {
-    if !operation.left_state_in(dir) {
+    if !operation.left_state_in(git, dir) {
         return Ok(());
     }
     let out = run_git(git, dir, &[operation.name(), "--abort"])?;

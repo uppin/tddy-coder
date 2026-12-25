@@ -92,7 +92,7 @@ fn a_running_presenter() -> (
         .as_nanos();
     let tddy_data_dir = std::env::temp_dir().join(format!("tddy-acp-lk-{nanos}"));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
-    let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
+    let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx);
     let backend = SharedBackend::stub();

@@ -54,7 +54,8 @@ pub(crate) async fn read_session_worktree(git: &GitProgram,
         Ok(rel) => rel,
         Err(message) => return ToolOutcome::err(message),
     };
-    let read = tokio::task::spawn_blocking(move || read_or_list(git, &root, &rel)).await;
+    let git = git.clone();
+    let read = tokio::task::spawn_blocking(move || read_or_list(&git, &root, &rel)).await;
     match read {
         Ok(Ok(value)) => ToolOutcome::ok(value.to_string()),
         Ok(Err(message)) => ToolOutcome::err(format!("{READ_SESSION_WORKTREE}: {message}")),
@@ -113,7 +114,7 @@ fn contained_rel_path(worktree: &Path, path: &str) -> Result<String, String> {
     Ok(rel)
 }
 
-pub(crate) async fn diff_session_worktree(
+pub(crate) async fn diff_session_worktree(git: &GitProgram, 
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,
@@ -135,7 +136,7 @@ pub(crate) async fn diff_session_worktree(
         Ok(worktree) => worktree,
         Err(refused) => return ToolOutcome::err(refused.to_string()),
     };
-    match worktree_diff(worktree, &base_ref).await {
+    match worktree_diff(git, worktree, &base_ref).await {
         Ok(diff) => ToolOutcome::ok(
             json!({ "session_id": target.session_id, "base_ref": base_ref, "diff": diff })
                 .to_string(),

@@ -251,7 +251,7 @@ pub async fn execute_project_home_tool(git: &GitProgram,
         CANCEL_SESSION_START => cancel_session_start(port, home, args).await,
         DESCRIBE_SESSION_START_OPTIONS => describe_session_start_options(port, home, args).await,
         READ_SESSION_WORKTREE => read_session_worktree(git, port, home, args).await,
-        DIFF_SESSION_WORKTREE => diff_session_worktree(port, home, args).await,
+        DIFF_SESSION_WORKTREE => diff_session_worktree(git, port, home, args).await,
         LIST_WORKTREES => run_list_worktrees(port, home, args).await,
         GET_WORKTREE => run_get_worktree(port, home, args).await,
         READ_SESSION_ACTIVITY | READ_SESSION_TRANSCRIPT => {

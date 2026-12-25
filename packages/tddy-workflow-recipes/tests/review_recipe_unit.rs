@@ -95,7 +95,7 @@ fn branch_review_parser_accepts_minimal_valid_json_shape() {
 #[test]
 fn review_recipe_plan_refinement_goal_is_branch_review() {
     // Given
-    let r = ReviewRecipe;
+    let r = ReviewRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
     // Then
     assert_eq!(
@@ -108,7 +108,7 @@ fn review_recipe_plan_refinement_goal_is_branch_review() {
 #[test]
 fn review_recipe_build_graph_smoke() {
     // Given
-    let r = ReviewRecipe;
+    let r = ReviewRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let backend: Arc<dyn tddy_core::backend::CodingBackend> = Arc::new(StubBackend::new());
 
     // When / Then — must not panic

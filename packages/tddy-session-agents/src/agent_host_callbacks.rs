@@ -12,6 +12,7 @@
 //! `impl AgentRoster` changes its `impl` header and nothing in the body, and the `self.clone()` it
 //! hands to a task is textually the same.
 
+use tddy_git_exec_contract::GitResolver;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -120,6 +121,8 @@ pub struct AgentRoster {
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn AgentHostCallbacks>,
+    /// The git a clone's checkout, mirror and conversation worktrees run.
+    pub git: GitResolver,
 }
 
 impl AgentRoster {

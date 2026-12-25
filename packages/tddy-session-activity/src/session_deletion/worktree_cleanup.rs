@@ -4,6 +4,7 @@
 //! and so the fallback `remove_dir_all` checks its result honestly instead of logging success on
 //! failure.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use tddy_projects::project_storage;
@@ -57,7 +58,7 @@ pub(crate) fn remove_managed_worktree_dir(
     }
 }
 
-pub(super) fn remove_session_worktree(
+pub(super) fn remove_session_worktree(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     projects_dir: Option<&Path>,
     session_id: &str,
@@ -74,7 +75,7 @@ pub(super) fn remove_session_worktree(
             match project_storage::find_project(pd, project_id) {
                 Ok(Some(ref project)) => {
                     let repo_root = PathBuf::from(&project.main_repo_path);
-                    match worktrees::remove_worktree_under_repo(&repo_root, &worktree) {
+                    match worktrees::remove_worktree_under_repo(git, &repo_root, &worktree) {
                         Ok(()) => {
                             log::info!(
                                 "delete_session_directory: git worktree remove {:?} for {}",
@@ -119,7 +120,7 @@ pub(super) fn remove_session_worktree(
                 match remove_managed_worktree_dir(fs, &worktree, session_id) {
                     FallbackRemovalOutcome::Removed | FallbackRemovalOutcome::AlreadyGone => {
                         tddy_worktree_service::bazel_cache::release_on_this_host(&worktree);
-                        prune_worktree_registration(
+                        prune_worktree_registration(git,
                             projects_dir,
                             metadata.as_ref(),
                             &worktree,
@@ -142,7 +143,7 @@ pub(super) fn remove_session_worktree(
 }
 
 /// Drop the project repository's registration of a checkout that no longer exists.
-pub(super) fn prune_worktree_registration(
+pub(super) fn prune_worktree_registration(git: &GitProgram, 
     projects_dir: Option<&Path>,
     metadata: Option<&tddy_core::SessionMetadata>,
     worktree: &Path,

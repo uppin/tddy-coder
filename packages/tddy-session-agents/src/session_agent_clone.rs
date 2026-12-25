@@ -18,6 +18,7 @@
 //! that is reported as a divergence before it is repaired — a mirror that repairs itself without
 //! saying so hides a real fault (AC40).
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -441,6 +442,8 @@ impl HostedAgentClones {
 
 /// Everything the owning daemon needs to turn a fresh `workspace` checkout into a live mirror.
 pub struct CloneMirrorSpec {
+    /// The git the mirror fetches and restores the checkout with.
+    pub git: GitProgram,
     /// The facilitating daemon's session this checkout mirrors.
     pub session_id: String,
     pub facilitating_daemon_instance_id: String,
@@ -818,6 +821,7 @@ async fn re_admit(spec: &CloneMirrorSpec, _room_name: &str) -> Result<(String, S
 
 /// The mirror itself: the checkout, what it has applied, and the git it runs to stay equal.
 struct CloneMirror {
+    git: GitProgram,
     mirror: Mirror,
     worktree_path: PathBuf,
     /// The repository the WIP ref is fetched from.
@@ -880,6 +884,7 @@ impl CloneMirror {
             )
         });
         Ok(Self {
+            git: spec.git.clone(),
             mirror,
             worktree_path: spec.worktree_path.clone(),
             project_repo_path: spec.project_repo_path.clone(),
@@ -1138,7 +1143,7 @@ impl CloneMirror {
     }
 
     async fn git_output(&self, args: &[&str]) -> Result<String, String> {
-        let mut command = git.tokio_command();
+        let mut command = self.git.tokio_command();
         command.args(args).current_dir(&self.worktree_path);
         // Carry the transport-shim env var so `git fetch origin` reaches the facilitating daemon's
         // `remote_git.RemoteGitService` over `tddy-remote-git-repo` (PRD AC37). Unset for a

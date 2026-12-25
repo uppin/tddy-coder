@@ -681,8 +681,8 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-cli-full-wf-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
-    let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+    let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let hooks = Arc::new(TddWorkflowHooks::new(recipe.clone(), manifest));
     let engine = WorkflowEngine::new(
         recipe,

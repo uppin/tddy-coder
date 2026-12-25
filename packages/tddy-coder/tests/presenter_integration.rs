@@ -79,7 +79,7 @@ impl EventCollector {
 /// Creates a Presenter with broadcast and an EventCollector for assertions.
 fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) {
     let (event_tx, event_rx) = broadcast::channel(256);
-    let presenter = Presenter::new("stub", "default", Arc::new(TddRecipe), tddy_data_dir)
+    let presenter = Presenter::new("stub", "default", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
         .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
     (presenter, collector)
@@ -87,7 +87,7 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
 
 fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) {
     let (event_tx, event_rx) = broadcast::channel(256);
-    let presenter = Presenter::new("stub", "default", Arc::new(BugfixRecipe), tddy_data_dir)
+    let presenter = Presenter::new("stub", "default", Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
         .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
     (presenter, collector)
@@ -254,7 +254,7 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
     let mut presenter = Presenter::new(
         "stub",
         "default",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
         fresh_tddy_home("view-snapshot"),
     )
     .with_broadcast(event_tx)

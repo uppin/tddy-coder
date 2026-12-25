@@ -47,6 +47,7 @@
 
 mod worktree_reach;
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
@@ -144,7 +145,7 @@ pub fn context_agent_for_session(meta: &tddy_core::SessionMetadata) -> SessionCo
 /// passed for exactly that reason: a manifest advertising a path this host's own reader would then
 /// refuse is a setup fetch that cannot complete, so an over-cap file is left out of the manifest
 /// rather than promised and denied.
-pub fn context_manifest(
+pub fn context_manifest(git: &GitProgram, 
     worktree_root: &Path,
     globs: &[&str],
     guidance_files: &[PathBuf],
@@ -207,14 +208,14 @@ pub fn context_entry_from_wire(entry: ContextManifestEntry) -> ContextEntry {
 /// the size refusal: `max_bytes` is measured with a `stat` and refused **before** the read, because
 /// a caller cannot tell a truncated file from a whole one once the frames have started, and a
 /// truncated `CLAUDE.md` is a wrong `CLAUDE.md` — it silently drops the project's last rule.
-pub fn read_context_file_bytes(
+pub fn read_context_file_bytes(git: &GitProgram, 
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
     guidance_files: &[PathBuf],
     max_bytes: u64,
 ) -> Result<Vec<u8>, Status> {
-    read_context_file_bytes_on(
+    read_context_file_bytes_on(git, 
         &tddy_fs::DiskFs,
         worktree_root,
         rel_path,
@@ -225,7 +226,7 @@ pub fn read_context_file_bytes(
 }
 
 /// [`read_context_file_bytes`] through the filesystem port.
-pub fn read_context_file_bytes_on(
+pub fn read_context_file_bytes_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -243,7 +244,7 @@ pub fn read_context_file_bytes_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::of(worktree_root, globs, guidance_files),
+        &mut WorktreeReach::of(git, worktree_root, globs, guidance_files),
     )
 }
 
@@ -251,7 +252,7 @@ pub fn read_context_file_bytes_on(
 /// came from — rather than a fresh one. A source serving a tick calls this once per file it fetches,
 /// so the tick costs one walk instead of one per file, and its reads can reach nothing the manifest
 /// it is serving did not.
-pub fn read_context_file_bytes_within(
+pub fn read_context_file_bytes_within(git: &GitProgram, 
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -259,7 +260,7 @@ pub fn read_context_file_bytes_within(
     max_bytes: u64,
     reach: &ContextReach,
 ) -> Result<Vec<u8>, Status> {
-    read_context_file_bytes_within_on(
+    read_context_file_bytes_within_on(git, 
         &tddy_fs::DiskFs,
         worktree_root,
         rel_path,
@@ -272,7 +273,7 @@ pub fn read_context_file_bytes_within(
 
 /// [`read_context_file_bytes_within`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
-pub fn read_context_file_bytes_within_on(
+pub fn read_context_file_bytes_within_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -287,7 +288,7 @@ pub fn read_context_file_bytes_within_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::already_walked(worktree_root, globs, guidance_files, reach),
+        &mut WorktreeReach::already_walked(git, worktree_root, globs, guidance_files, reach),
     )
 }
 
@@ -337,14 +338,14 @@ fn read_one_context_file(
 ///   file by `max_bytes`; a batch could otherwise ask for a thousand files just under it and name
 ///   this host's allocation size. The sum is checked against the same cap the split client applies
 ///   to the manifest it derived these paths from, so both ends refuse the same set.
-pub fn read_context_files_bytes(
+pub fn read_context_files_bytes(git: &GitProgram, 
     worktree_root: &Path,
     rel_paths: &[String],
     globs: &[&str],
     guidance_files: &[PathBuf],
     max_bytes: u64,
 ) -> Result<Vec<(String, Vec<u8>)>, Status> {
-    read_context_files_bytes_on(
+    read_context_files_bytes_on(git, 
         &tddy_fs::DiskFs,
         worktree_root,
         rel_paths,
@@ -355,7 +356,7 @@ pub fn read_context_files_bytes(
 }
 
 /// [`read_context_files_bytes`] through the filesystem port.
-pub fn read_context_files_bytes_on(
+pub fn read_context_files_bytes_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_paths: &[String],
@@ -389,7 +390,7 @@ pub fn read_context_files_bytes_on(
     let mut resolved: Vec<(&String, PathBuf)> = Vec::with_capacity(rel_paths.len());
     let mut total_bytes: u64 = 0;
     // One walk for the whole batch.
-    let mut reach = WorktreeReach::of(worktree_root, globs, guidance_files);
+    let mut reach = WorktreeReach::of(git, worktree_root, globs, guidance_files);
     for rel_path in rel_paths {
         let canonical_file =
             resolve_allow_listed_context_file(fs, worktree_root, rel_path, globs, &mut reach)?;
