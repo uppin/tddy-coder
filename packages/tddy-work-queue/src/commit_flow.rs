@@ -99,9 +99,12 @@ impl CommitFlow {
     /// `git fetch origin --prune` — remote-tracking refs only, through the bounded
     /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
-        let mut cmd =
-            tddy_git::remote_git_command(&self.repo_dir, &tddy_git::GitRemoteSshEnv::ambient())
-                .map_err(CommitFlowError)?;
+        let mut cmd = tddy_git::remote_git_command(
+            &tddy_git_exec::resolved_git_program().map_err(|e| CommitFlowError(e.to_string()))?,
+            &self.repo_dir,
+            &tddy_git::GitRemoteSshEnv::ambient(),
+        )
+        .map_err(CommitFlowError)?;
         cmd.args(["fetch", "origin", "--prune", "--quiet"]);
         match tddy_git::run_bounded_remote_git(cmd, "git fetch origin") {
             Ok(out) if out.status.success() => Ok(()),

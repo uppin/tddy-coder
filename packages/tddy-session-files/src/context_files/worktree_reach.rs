@@ -54,15 +54,20 @@ impl<'a> WorktreeReach<'a> {
         let reach = match self.walked.take() {
             Some(reach) => reach,
             None => Cow::Owned(
-                context_reach(self.worktree_root, self.globs, self.guidance_files).map_err(
-                    |e| {
-                        log::error!(
-                            "resolve_allow_listed_context_file: walking {:?} failed: {e}",
-                            self.worktree_root
-                        );
-                        Status::internal(format!("failed to walk the context tree: {e}"))
-                    },
-                )?,
+                context_reach(
+                    &tddy_git_exec::resolved_git_program()
+                        .map_err(|e| Status::internal(e.to_string()))?,
+                    self.worktree_root,
+                    self.globs,
+                    self.guidance_files,
+                )
+                .map_err(|e| {
+                    log::error!(
+                        "resolve_allow_listed_context_file: walking {:?} failed: {e}",
+                        self.worktree_root
+                    );
+                    Status::internal(format!("failed to walk the context tree: {e}"))
+                })?,
             ),
         };
         Ok(self.walked.insert(reach))

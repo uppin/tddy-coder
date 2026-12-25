@@ -12,6 +12,7 @@
 use anyhow::Context as _;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_actions::tool::ToolHost;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
@@ -41,6 +42,7 @@ pub struct SpecBackendRequest {
 /// answers to (listing the buildable ids), for a spec with neither section and for a transport
 /// asked for that the spec does not declare.
 pub fn spec_backend_for(
+    git: GitProgram,
     tools_dir: &Path,
     id: &str,
     host: Arc<dyn ToolHost>,
@@ -63,7 +65,7 @@ pub fn spec_backend_for(
     )?;
     match chosen {
         SpecTransport::Headless => {
-            crate::headless_from_spec::headless_backend_from_spec(id, tools_dir, host)
+            crate::headless_from_spec::headless_backend_from_spec(git, id, tools_dir, host)
                 .map(SpecBackend::Headless)
         }
         SpecTransport::Acp => {
@@ -84,6 +86,7 @@ pub fn spec_backend_for(
 /// An unknown id is refused as `unknown agent "<id>": no coding agent of that id can run a
 /// workflow turn on this host. Known agents: <backend_agent_ids, comma-separated>`.
 pub fn build_spec_backend(
+    git: GitProgram,
     tools_dir: &Path,
     id: &str,
     host: Arc<dyn ToolHost>,
@@ -96,7 +99,7 @@ pub fn build_spec_backend(
         );
         return Ok(SharedBackend::stub());
     }
-    let backend = spec_backend_for(tools_dir, id, host, request.transport)?;
+    let backend = spec_backend_for(git, tools_dir, id, host, request.transport)?;
     let backend = match request.provider_route {
         Some(route) => backend.with_provider_route(route)?,
         None => backend,
@@ -122,6 +125,7 @@ pub struct BinaryPathFlags<'a> {
 /// [`build_spec_backend`] on a host the `--*-path` flags name binaries on. Never falls through to
 /// another agent.
 pub fn create_workflow_backend(
+    git: GitProgram,
     agent: &str,
     flags: BinaryPathFlags<'_>,
     tools_dir: &Path,
@@ -151,6 +155,7 @@ pub fn create_workflow_backend(
     let host = host_naming_binary(host, CODEX_ACP_BINARY_ENV, flags.codex_acp_cli);
     let host = host_naming_binary(host, OPENCODE_BINARY_ENV, flags.opencode_cli);
     build_spec_backend(
+        git,
         tools_dir,
         agent,
         host,

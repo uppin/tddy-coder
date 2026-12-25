@@ -16,6 +16,7 @@ name = "tddy-sandbox-app"
 path = "src/main.rs"
 
 [dependencies]
+tddy-git-exec = { path = "../tddy-git-exec" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
 anyhow = "1"

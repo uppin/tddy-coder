@@ -8,6 +8,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-cgroups",

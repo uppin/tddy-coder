@@ -88,6 +88,7 @@ fn telegram_chain_explicit_branch_choice_not_silently_dropped() {
     );
     assert!(
         tddy_telegram_control::telegram_session_control::merge_chain_integration_base_with_explicit_operator_overrides(
+            &tddy_workspace_bins::git_stub::git_program(),
             std::path::Path::new("/nonexistent-sessions-root"),
             "parent-id",
             std::path::Path::new("/nonexistent-child"),

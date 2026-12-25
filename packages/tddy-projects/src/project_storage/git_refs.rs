@@ -22,7 +22,10 @@ pub fn effective_remote_name_for_project(
         project_id,
         repo_root.display()
     );
-    if let Some(detected) = tddy_core::worktree::detect_default_remote_name(repo_root) {
+    if let Some(detected) = tddy_git_exec::resolved_git_program()
+        .ok()
+        .and_then(|git| tddy_core::worktree::detect_default_remote_name(&git, repo_root))
+    {
         log::debug!(
             "effective_remote_name_for_project: project_id={} detected remote={}",
             project_id,
@@ -87,14 +90,18 @@ pub fn effective_integration_base_ref_for_project(
             );
             let repo_root = std::path::Path::new(&project.main_repo_path);
             let remote = effective_remote_name_for_project(projects_dir, project_id, repo_root)?;
-            tddy_core::resolve_default_integration_base_ref_with_remote(repo_root, Some(&remote))
-                .map_err(|e| {
-                    anyhow::anyhow!(
-                        "resolve default integration base ref for project {}: {}",
-                        project_id,
-                        e
-                    )
-                })
+            tddy_core::resolve_default_integration_base_ref_with_remote(
+                &tddy_git_exec::resolved_git_program()?,
+                repo_root,
+                Some(&remote),
+            )
+            .map_err(|e| {
+                anyhow::anyhow!(
+                    "resolve default integration base ref for project {}: {}",
+                    project_id,
+                    e
+                )
+            })
         }
     }
 }

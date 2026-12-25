@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
+use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -80,6 +81,8 @@ async fn connect_sandbox_client(
 /// Tool handler that runs MCP tool calls in the session worktree via `tddy_tool_engine`.
 pub(crate) struct DaemonToolHandler {
     pub(crate) worktree: PathBuf,
+    /// The git a subagent conversation's own worktree is cut and committed with.
+    pub(crate) git: GitProgram,
     pub(crate) task_registry: tddy_task::TaskRegistry,
     /// Extra env applied to spawned shell commands — for a managed session this carries the
     /// per-session `TDDY_SOCKET` (+ `PATH`) so host-side `tddy-tools transition` reaches the
@@ -135,6 +138,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
         let outcome =
             crate::conversation_tool::execute_in_conversation(crate::conversation_tool::ToolCall {
                 worktree: &self.worktree,
+                git: &self.git,
                 conversation_id,
                 tool_name,
                 args_json,
@@ -257,6 +261,7 @@ impl tddy_rpc::RpcService for NoCallbackSandboxService {
 pub async fn dial_and_bridge(
     session_id: &str,
     worktree_path: PathBuf,
+    git: GitProgram,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
@@ -270,6 +275,7 @@ pub async fn dial_and_bridge(
     dial_and_bridge_with_egress(
         session_id,
         worktree_path,
+        git,
         handle,
         task_registry,
         stdout_tx,
@@ -291,6 +297,7 @@ pub async fn dial_and_bridge(
 pub async fn dial_and_bridge_with_egress(
     session_id: &str,
     worktree_path: PathBuf,
+    git: GitProgram,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
@@ -320,6 +327,7 @@ pub async fn dial_and_bridge_with_egress(
 
     let handler = DaemonToolHandler {
         worktree: worktree_path,
+        git,
         task_registry,
         session_env,
         session_dir,

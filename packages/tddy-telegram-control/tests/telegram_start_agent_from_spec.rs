@@ -370,6 +370,7 @@ impl AWorldBuilder {
             spawn_client: None,
             spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             os_user: current_os_user(),
+            git: tddy_workspace_bins::git_stub::git_program(),
             tddy_data_dir: sessions_base.clone(),
             projects_dir_override: Some(projects_dir),
             telegram_hooks: None,

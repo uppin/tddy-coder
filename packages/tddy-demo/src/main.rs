@@ -41,6 +41,14 @@ fn main() {
         }
     }
 
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+    };
+
     // The demo wires no room transport: a LiveKit flag is refused when it asks to join.
-    run_main(args, Arc::new(NoParticipantHost));
+    run_main(git, args, Arc::new(NoParticipantHost));
 }

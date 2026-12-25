@@ -335,19 +335,23 @@ impl WorktreeService for WorktreeServiceImpl {
             self.request_timeout(),
             "RestoreSessionWorktree",
             move || {
-                Ok(
-                    tddy_core::resolve_persisted_worktree_integration_base_for_session(
-                        &session_dir_blocking,
-                        &repo_blocking,
-                    )
-                    .and_then(|base_ref| {
-                        tddy_core::setup_worktree_for_session_with_integration_base(
-                            &repo_blocking,
+                Ok(tddy_git_exec::resolved_git_program()
+                    .map_err(|e| e.to_string())
+                    .and_then(|git| {
+                        tddy_core::resolve_persisted_worktree_integration_base_for_session(
+                            &git,
                             &session_dir_blocking,
-                            &base_ref,
+                            &repo_blocking,
                         )
-                    }),
-                )
+                        .and_then(|base_ref| {
+                            tddy_core::setup_worktree_for_session_with_integration_base(
+                                &git,
+                                &repo_blocking,
+                                &session_dir_blocking,
+                                &base_ref,
+                            )
+                        })
+                    }))
             },
         )
         .await?;

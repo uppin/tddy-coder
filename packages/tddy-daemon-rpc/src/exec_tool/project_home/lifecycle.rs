@@ -177,13 +177,16 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                         tddy_core::GitRemoteSshEnv::ambient()
                     }
                 };
+            let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+                &git,
                 &session_dir,
                 &main_repo,
                 &ssh_env,
             )
             .and_then(|base_ref| {
                 tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
+                    &git,
                     &main_repo,
                     &session_dir,
                     &base_ref,

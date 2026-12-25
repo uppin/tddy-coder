@@ -9,6 +9,7 @@ name = "tddy_telegram_control"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-fs = { path = "../tddy-fs" }
 anyhow = "1"
 async-trait = "0.1"

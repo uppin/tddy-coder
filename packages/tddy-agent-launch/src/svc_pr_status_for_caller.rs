@@ -315,7 +315,9 @@ impl LaunchSessions {
             self.config.spawn_worker_request_timeout(),
             "StartSession: first free suffixed branch name",
             move || {
+                let git = tddy_git_exec::resolved_git_program()?;
                 Ok(tddy_core::worktree::first_free_suffixed_branch_name(
+                    &git,
                     &repo_root,
                     &branch_for_suggestion,
                 ))

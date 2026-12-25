@@ -843,10 +843,14 @@ async fn a_conversation_worktree_of(
     daemon: &TmuxAgentDaemon,
     session_id: &str,
 ) -> ConversationWorktree {
-    ConversationWorktrees::new(daemon.recorded_worktree_of(session_id), session_id)
-        .ensure(&ConversationId::parse(CONVERSATION).unwrap())
-        .await
-        .expect("the conversation's worktree is cut")
+    ConversationWorktrees::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        daemon.recorded_worktree_of(session_id),
+        session_id,
+    )
+    .ensure(&ConversationId::parse(CONVERSATION).unwrap())
+    .await
+    .expect("the conversation's worktree is cut")
 }
 
 #[tokio::test]

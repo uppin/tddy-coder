@@ -184,8 +184,10 @@ pub(super) fn realign_node_to_effective_base(
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let remote =
-            tddy_git::detect_default_remote_name(repo_root).unwrap_or_else(|| "origin".to_string());
+        let remote = tddy_git_exec::resolved_git_program()
+            .ok()
+            .and_then(|git| tddy_git::detect_default_remote_name(&git, repo_root))
+            .unwrap_or_else(|| "origin".to_string());
         if let Err(e) = force_push_with_lease(repo_root, &remote, branch, &expected_sha) {
             log::warn!("{op}: force-push failed for {branch}: {e}");
         }

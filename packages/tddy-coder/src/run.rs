@@ -18,6 +18,7 @@ use tddy_core::{
     CodingBackend, GoalId, PendingWorkflowStart, SharedBackend, WorkflowEngine, WorkflowRecipe,
 };
 use tddy_discovery;
+use tddy_git_exec_contract::GitProgram;
 use tddy_workflow_recipes::{parse_evaluate_response, parse_refactor_response};
 
 use crate::participant_host::{
@@ -300,9 +301,14 @@ fn resolve_specialized_agent_defs(
 
 /// The backend `args` runs for `agent`, with the specialized defs and the provider route `args`
 /// names applied by [`create_workflow_backend`].
-fn create_backend_for_args(args: &Args, agent: &str) -> anyhow::Result<SharedBackend> {
+fn create_backend_for_args(
+    git: &GitProgram,
+    args: &Args,
+    agent: &str,
+) -> anyhow::Result<SharedBackend> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
+        git.clone(),
         agent,
         binary_path_flags(args),
         &tools_dir,
@@ -356,7 +362,7 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
 /// Use from both tddy-coder and tddy-demo binaries.
-pub fn run_main(mut args: Args, host: ParticipantHost) {
+pub fn run_main(git: GitProgram, mut args: Args, host: ParticipantHost) {
     assign_default_session_id(&mut args);
 
     // Initial resolve (args.tddy_data_dir set from CLI; config may override it below).
@@ -485,7 +491,7 @@ pub fn run_main(mut args: Args, host: ParticipantHost) {
     })
     .expect("failed to set Ctrl+C handler");
 
-    let result = run_with_args(&args, shutdown, host);
+    let result = run_with_args(&git, &args, shutdown, host);
 
     match result {
         Err(e) => {
@@ -1351,6 +1357,7 @@ fn run_codex_oauth_login(args: &Args) -> anyhow::Result<()> {
 
 /// Main entry point. Run the workflow with the given args.
 pub fn run_with_args(
+    git: &GitProgram,
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
@@ -1365,10 +1372,10 @@ pub fn run_with_args(
         verify_tddy_tools_available(a)?;
     }
     if args.daemon {
-        return run_daemon(args, shutdown, host);
+        return run_daemon(git, args, shutdown, host);
     }
     if args.acp {
-        return run_acp_agent(args, shutdown);
+        return run_acp_agent(git, args, shutdown);
     }
     if args.goal.is_none() {
         // --stdio dedicates real stdin/stdout to RPC framing — never a TTY in practice, but must
@@ -1377,9 +1384,9 @@ pub fn run_with_args(
         let use_tui =
             args.stdio || should_run_tui(io::stdin().is_terminal(), io::stderr().is_terminal());
         if use_tui {
-            return run_full_workflow_tui(args, shutdown, host);
+            return run_full_workflow_tui(git, args, shutdown, host);
         }
-        return run_full_workflow_plain(args, shutdown);
+        return run_full_workflow_plain(git, args, shutdown);
     }
 
     let resolved_agent = match &args.agent {
@@ -1394,7 +1401,7 @@ pub fn run_with_args(
         args.model.as_deref().unwrap_or("(default)")
     );
 
-    let backend = create_backend_for_args(args, &resolved_agent)?;
+    let backend = create_backend_for_args(git, args, &resolved_agent)?;
 
     if args.goal.as_deref() == Some("acceptance-tests") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
@@ -1590,9 +1597,9 @@ fn livekit_daemon_workflow_paths(
 ///
 /// Honors `--agent` (coding backend), `--recipe` (workflow), and `--tddy-data-dir` (session root).
 /// No TUI is rendered: physical fd 1 is the JSON-RPC channel.
-fn run_acp_agent(args: &Args, shutdown: Arc<AtomicBool>) -> anyhow::Result<()> {
+fn run_acp_agent(git: &GitProgram, args: &Args, shutdown: Arc<AtomicBool>) -> anyhow::Result<()> {
     let agent_str = args.agent.as_deref().unwrap_or("claude").to_string();
-    let backend = create_backend_for_args(args, &agent_str)?;
+    let backend = create_backend_for_args(git, args, &agent_str)?;
     let recipe = recipe_arc_for_args(args)?;
     let data_dir = resolve_tddy_data_dir(args);
     crate::acp_agent::run_acp(backend, recipe, data_dir, shutdown)
@@ -1655,7 +1662,12 @@ fn spawn_session_catalog_populate(
     });
 }
 
-fn run_daemon(args: &Args, shutdown: Arc<AtomicBool>, host: ParticipantHost) -> anyhow::Result<()> {
+fn run_daemon(
+    git: &GitProgram,
+    args: &Args,
+    shutdown: Arc<AtomicBool>,
+    host: ParticipantHost,
+) -> anyhow::Result<()> {
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
     // init would skip `set_max_level` and can leave FILE_OUTPUTS / routing inconsistent.
@@ -1674,7 +1686,7 @@ fn run_daemon(args: &Args, shutdown: Arc<AtomicBool>, host: ParticipantHost) -> 
     if args.agent.is_none() {
         verify_tddy_tools_available(agent_str)?;
     }
-    let backend = create_backend_for_args(args, agent_str)?;
+    let backend = create_backend_for_args(git, args, agent_str)?;
     let has_token = args.livekit_token.is_some();
     let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
     let livekit_enabled = args.livekit_url.is_some()
@@ -2374,6 +2386,7 @@ mod create_workflow_backend_specialized_agent_tests {
     use std::net::TcpListener;
     use tddy_core::backend::{CodingBackend, InvokeRequest};
     use tddy_discovery::agent_def::SpecializedAgentDef;
+    use tddy_workspace_bins::git_stub::git_program;
 
     /// Binds an ephemeral local port, accepts exactly one HTTP request, and replies with a
     /// `<final_answer>`-shaped completion. Returns the `http://127.0.0.1:PORT` base
@@ -2442,6 +2455,7 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         let backend = create_workflow_backend(
+            git_program(),
             "explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
@@ -2490,6 +2504,7 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         create_workflow_backend(
+            git_program(),
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
@@ -2537,6 +2552,7 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         let backend = create_workflow_backend(
+            git_program(),
             "my-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
@@ -2567,6 +2583,7 @@ mod agent_def_handover_tests {
     use std::path::{Path, PathBuf};
     use tddy_core::backend::CodingBackend;
     use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
+    use tddy_workspace_bins::git_stub::git_program;
 
     /// The def a registry assistant projects onto, carrying its provider's credential.
     fn a_repo_explorer_def() -> SpecializedAgentDef {
@@ -2721,6 +2738,7 @@ mod agent_def_handover_tests {
 
         // When
         let error = create_workflow_backend(
+            git_program(),
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
@@ -2787,6 +2805,7 @@ mod agent_def_handover_tests {
 
         // When
         let backend = create_workflow_backend(
+            git_program(),
             "claude",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
@@ -3042,6 +3061,7 @@ fn print_goal_output(
 }
 
 fn run_full_workflow_tui(
+    git: &GitProgram,
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
@@ -3139,10 +3159,12 @@ fn run_full_workflow_tui(
         p.set_backend_default_models(crate::agent_registry_cli::backend_default_models(
             tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
         ));
+        let git_for_factory = git.clone();
         p.configure_deferred_workflow_start(
             Box::new(move |agent: &str| {
                 verify_tddy_tools_available(agent).map_err(|e| e.to_string())?;
                 create_workflow_backend(
+                    git_for_factory.clone(),
                     agent,
                     BinaryPathFlags {
                         cursor_agent: cursor_path_for_factory.as_deref(),
@@ -3173,7 +3195,7 @@ fn run_full_workflow_tui(
         p.show_backend_selection(q, idx);
     } else {
         let agent = args.agent.as_deref().unwrap();
-        let backend = create_backend_for_args(args, agent)?;
+        let backend = create_backend_for_args(git, args, agent)?;
         presenter.lock().unwrap().start_workflow(
             backend,
             cli_output_dir_param(args),
@@ -3545,9 +3567,13 @@ fn waiting_for_input_has_pending_questions(
         .is_some_and(|qs| !qs.is_empty())
 }
 
-fn run_full_workflow_plain(args: &Args, shutdown: Arc<AtomicBool>) -> anyhow::Result<()> {
+fn run_full_workflow_plain(
+    git: &GitProgram,
+    args: &Args,
+    shutdown: Arc<AtomicBool>,
+) -> anyhow::Result<()> {
     let agent_str = resolve_agent_for_full_workflow_plain(args)?;
-    let backend = create_backend_for_args(args, &agent_str)?;
+    let backend = create_backend_for_args(git, args, &agent_str)?;
 
     let recipe = recipe_arc_for_args(args)?;
     let mut session_dir = args.session_dir.clone().context("session directory")?;

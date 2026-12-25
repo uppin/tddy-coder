@@ -30,7 +30,11 @@ pub(super) async fn conversation_worktrees_in(
             Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
         }
     };
-    let worktrees = ConversationWorktrees::new(session_worktree, session_id);
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
+    };
+    let worktrees = ConversationWorktrees::new(git, session_worktree, session_id);
     let mut planned = Vec::new();
     for name in names {
         plan_conversation_worktree(session_worktree, &worktrees, &mut planned, name).await;

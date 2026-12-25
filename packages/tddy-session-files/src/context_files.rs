@@ -153,11 +153,17 @@ pub fn context_manifest(
     log::debug!(
         "context_manifest: worktree_root={worktree_root:?} globs={globs:?} max_bytes={max_bytes}"
     );
-    let manifest = ContextManifest::of_worktree(worktree_root, globs, guidance_files, max_bytes)
-        .map_err(|e| {
-            log::error!("context_manifest: walking {worktree_root:?} failed: {e}");
-            Status::internal(format!("failed to build context manifest: {e}"))
-        })?;
+    let manifest = ContextManifest::of_worktree(
+        &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        worktree_root,
+        globs,
+        guidance_files,
+        max_bytes,
+    )
+    .map_err(|e| {
+        log::error!("context_manifest: walking {worktree_root:?} failed: {e}");
+        Status::internal(format!("failed to build context manifest: {e}"))
+    })?;
     let entries: Vec<ContextManifestEntry> = manifest
         .entries()
         .iter()

@@ -11,10 +11,11 @@ pub(crate) fn base_sync_through_cache(
     branch: &str,
     base_branch: &str,
 ) -> Result<tddy_core::base_sync::BranchBaseSync, String> {
-    let refs = tddy_core::base_sync::resolve_base_sync_refs(repo_root, branch, base_branch)?;
+    let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+    let refs = tddy_core::base_sync::resolve_base_sync_refs(&git, repo_root, branch, base_branch)?;
     let key = tddy_worktree_service::base_sync_cache::BaseSyncKey::new(repo_root, &refs);
     tddy_worktree_service::base_sync_cache::shared().get_or_probe(key, || {
-        tddy_core::base_sync::compare_base_sync_refs(repo_root, &refs)
+        tddy_core::base_sync::compare_base_sync_refs(&git, repo_root, &refs)
     })
 }
 
@@ -63,9 +64,10 @@ pub(crate) fn worktree_leg(
 ) -> tddy_service::proto::work_queue::BranchWorktree {
     use tddy_service::proto::work_queue::BranchWorktree;
 
-    let Some(path) =
-        repo_root.and_then(|root| tddy_core::worktree::worktree_path_for_branch(root, branch))
-    else {
+    let Some(path) = repo_root.and_then(|root| {
+        let git = tddy_git_exec::resolved_git_program().ok()?;
+        tddy_core::worktree::worktree_path_for_branch(&git, root, branch)
+    }) else {
         return BranchWorktree::default();
     };
     let dirty_paths = worktree_dirty_paths(&path);

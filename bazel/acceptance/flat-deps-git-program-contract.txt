@@ -4,6 +4,7 @@
 build //packages/tddy-agent-backend:tddy-agent-backend
 build //packages/tddy-code-restructuring:tddy-code-restructuring
 build //packages/tddy-git-exec:tddy-git-exec
+build //packages/tddy-git-exec/contract:tddy-git-exec-contract
 build //packages/tddy-git:tddy-git
 build //packages/tddy-presenter:tddy-presenter
 build //packages/tddy-sandbox:tddy-sandbox

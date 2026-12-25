@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use anyhow::{anyhow, Context};
 use tddy_actions::tool::{ResolvedTool, ToolHost};
@@ -101,6 +102,7 @@ fn renderer_and_spec_for(
 /// usable headless section.
 ///
 pub fn headless_backend_from_spec(
+    git: GitProgram,
     agent: &str,
     tools_dir: &Path,
     host: Arc<dyn ToolHost>,
@@ -118,7 +120,7 @@ pub fn headless_backend_from_spec(
             .collect(),
         default_model: spec.agent.models.default.clone(),
     };
-    let backend = SpecHeadlessBackend::new(Arc::new(renderer), protocol, routed_agent(&spec))
+    let backend = SpecHeadlessBackend::new(git, Arc::new(renderer), protocol, routed_agent(&spec))
         .with_curated_models(curated);
     Ok(match listing {
         Some(listing) => backend.with_model_listing(listing),

@@ -110,6 +110,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let remote =
             effective_remote_name_for_project(&projects_dir, &project.project_id, repo_path)?;
         let page_peek = match list_recent_remote_branches_skip(
+            &deps.git,
             repo_path,
             &remote,
             list_offset,
@@ -328,8 +329,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 .checked_add(branch_idx)
                 .and_then(|n| n.checked_sub(1))
                 .ok_or_else(|| anyhow::anyhow!("invalid branch index"))?;
-            let picked = list_recent_remote_branches_skip(repo_path, &remote, global_idx, 1)
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            let picked =
+                list_recent_remote_branches_skip(&deps.git, repo_path, &remote, global_idx, 1)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
             let chain = picked
                 .first()
                 .ok_or_else(|| anyhow::anyhow!("invalid branch index (list may have changed)"))?;
@@ -579,8 +581,12 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 wf.new_branch_name = None;
             }
             TelegramBranchConflictChoice::UseSuggestedName => {
-                let suggested =
-                    first_free_suffixed_branch_name_off_reactor(repo_path, &owned_branch).await?;
+                let suggested = first_free_suffixed_branch_name_off_reactor(
+                    &deps.git,
+                    repo_path,
+                    &owned_branch,
+                )
+                .await?;
                 let wf = cs.workflow.get_or_insert_with(Default::default);
                 wf.branch_worktree_intent = Some(BranchWorktreeIntent::NewBranchFromBase);
                 wf.new_branch_name = Some(suggested);

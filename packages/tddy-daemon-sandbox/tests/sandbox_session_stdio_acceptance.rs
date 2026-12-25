@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tddy_sandbox_fixtures::write_exec_plan;
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_runner_env, dial_and_bridge, pick_free_loopback_port, spawn_sandbox_runner,
@@ -162,6 +163,7 @@ async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_ov
         dial_and_bridge(
             session_id,
             worktree.clone(),
+            git_program(),
             &mut handle,
             task_registry,
             stdout_tx,

@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::ToolHost;
@@ -123,7 +124,7 @@ impl ATddyHome {
     }
 
     fn transport_of(&self, agent: &str, asked: Option<SpecTransport>) -> SpecTransport {
-        spec_backend_for(&self.tools_dir(), agent, self.host(), asked)
+        spec_backend_for(git_program(), &self.tools_dir(), agent, self.host(), asked)
             .unwrap_or_else(|e| panic!("`{agent}` builds a spec backend: {e:#}"))
             .transport()
     }
@@ -131,8 +132,14 @@ impl ATddyHome {
     fn refusal_of(&self, agent: &str, request: SpecBackendRequest) -> String {
         format!(
             "{:#}",
-            build_spec_backend(&self.tools_dir(), agent, self.host(), request)
-                .expect_err("the agent is refused")
+            build_spec_backend(
+                git_program(),
+                &self.tools_dir(),
+                agent,
+                self.host(),
+                request
+            )
+            .expect_err("the agent is refused")
         )
     }
 }
@@ -195,6 +202,7 @@ fn the_stub_agent_builds_the_simulated_response_backend() {
 
     // When
     let backend = build_spec_backend(
+        git_program(),
         &home.tools_dir(),
         "stub",
         home.host(),

@@ -196,7 +196,8 @@ impl WorkQueueRpcHandler {
                 move || {
                     Ok(
                         match repo_root.as_deref().and_then(|root| {
-                            tddy_core::worktree::remote_branch_ref_sha(root, &remote_branch)
+                            let git = tddy_git_exec::resolved_git_program().ok()?;
+                            tddy_core::worktree::remote_branch_ref_sha(&git, root, &remote_branch)
                         }) {
                             Some(sha) => BranchRemote { exists: true, sha },
                             None => BranchRemote::default(),
@@ -288,6 +289,7 @@ impl WorkQueueRpcHandler {
         }
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
+            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
             sessions_base,
             Some(work_queue_parent.to_string()),
             repo_root,
