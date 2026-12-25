@@ -11,6 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
     ],
     bins = {"fake_lsp": "tests/bin/fake_lsp.rs"},
+    testonly_bins = ["fake_lsp"],
     # The tests start `fake_lsp` through `CARGO_BIN_EXE_fake_lsp`.
     test_bins = {"fake_lsp": ":bin-fake_lsp"},
 )

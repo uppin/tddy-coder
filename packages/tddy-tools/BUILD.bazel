@@ -30,5 +30,6 @@ tddy_rust_crate(
         "//packages/tddy-github",
     ],
     bins = {"execute-tool-stdio-fixture": "tests/fixtures/execute_tool_fixture.rs"},
+    testonly_bins = ["execute-tool-stdio-fixture"],
     test_bins = {"execute-tool-stdio-fixture": ":bin-execute-tool-stdio-fixture"},
 )

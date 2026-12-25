@@ -3,6 +3,11 @@
 # Actions see a fixed PATH and no inherited environment, so a nix or direnv shell cannot leak in.
 common --incompatible_strict_action_env
 
+# Every Rust target compiles with `--cfg=tddy_bazel_api`: Cargo never sets it, so it names the
+# Bazel build. The `:api` dispatch (`mod _api_dispatch`) and the consumers' interface imports key
+# on it; foreign crates ignore the unknown cfg.
+build --@rules_rust//rust/settings:extra_rustc_flag=--cfg=tddy_bazel_api
+
 # One disk cache for every worktree on the host: a second worktree reuses the first one's actions.
 # Bazel collects it in the background so it stays under 10 GB and drops entries unused for 30 days.
 common --disk_cache=~/.cache/bazel-disk-cache
