@@ -10,6 +10,11 @@ Nothing here auto-applies: each harness picks its rules up as described below.
   (`permissions.allow` / `permissions.deny` of `command(...)` prefixes).
   Inject for a session with:
   `agy --settings .agents/permissions/antigravity.json`
+- `repo-policy.sh` + `muse-hooks.json` — the same policy as a Claude-style
+  PreToolUse hook for Muse: deny tiers exit 2 with a reason, the
+  allow-list prints an `{"decision":"approve"}` envelope. Unit-tested via
+  stdin pipes (18 cases: 8 denies, 5 allows, 5 neutral fall-throughs).
+  No harness auto-loads them yet — see the Muse section.
 - This README — what each harness honours, what was probed, and the limits.
 
 ## What Antigravity honours
@@ -42,24 +47,39 @@ Nothing here auto-applies: each harness picks its rules up as described below.
 
 - No project-level permission file support found. `muse exec` in a scratch
   workspace with `.muse/settings.json` containing an unknown key prints no
-  unknown-key warning, trusted or not — the file is not read.
-- Global `~/.config/muse/settings.json` only selects
-  `permissions.default_profile` (here `:unrestricted`); prompts are driven by
-  the launch approval mode (`on-request` default), not by file rules, and no
-  local schema documents authorable per-command rules. So this directory
-  ships no Muse rules file: there is nothing for it to be read by.
-- Launch wiring: the repo spec (`packages/tddy-coding-agent-specs/specs/muse.yaml`)
-  cannot pass a policy — its slots are `unsupported` and its argv is fixed,
-  so there is no flag slot to add a narrow policy to. Probed against a real
-  `muse` binary: `--approval-mode` (untrusted|on-request|never) and
-  `--permission-profile <ID>` both exist, but the mode is global (never is a
-  blanket allow-all, forbidden) and named profiles must be defined somewhere
-  no local schema documents — profile objects need `approval` plus three
-  more dimensions (`network` and `filesystem` structs probed; per-command
-  rules do not appear in the profile shape at all). What it would take:
-  spec argv/slot support for the two flags, plus a documented profile
-  definition supporting per-command narrowing that does not exist today.
-  Until then: no Muse launch change; leave prompts driven by launch mode.
+  unknown-key warning, trusted or not — the file is not read. `-c` key
+  overrides (`-c a=1`, `-c permissions.allow=...`) and `-c <json>` are
+  refused outright (`unknown -c/--config`, `Failed to parse -c as JSON`),
+  so (a) — pointing Muse at a policy file — does not exist. Named profiles
+  (c) need four dimensions and carry no per-command rules (probed), and
+  every probe spelling fails closed the same way as an unknown key.
+- What Muse DOES honour: Claude-style PreToolUse hooks (b). A
+  `{hooks: {PreToolUse: [{matcher: Bash, hooks: [{type: command,
+  command: <path>}]}}]}` document piped via `--hooks` fires once per Bash
+  call with `tool_input.command` on stdin; exit 2 denies with a message on
+  stderr (`blocked by ...`, observed end-to-end); exit 0 with an
+  `{"decision":"approve"}` envelope is the documented prompt-skip.
+  `repo-policy.sh` implements this PR's tiers against that schema
+  (deny: `--no-verify`, bare force push, `stack unstack`, rm at/above
+  `/ $HOME /home /etc /usr /var` or outside the session worktree, curl/wget
+  downloads, readers pointed at `.env`; allow: the same read-only
+  prefixes as `antigravity.json`; everything else falls through to the
+  normal approval flow), and `muse-hooks.json` is the registration
+  manifest (relative hook path as checked in; the launch spec should render
+  it absolute per worktree — relative resolution was verified working, but
+  against which base directory is unpinned).
+- Pickup gap: `--hooks` was verified only as an explicit CLI flag. No
+  project-level auto-load of these hooks was found — `.muse/settings.json`
+  is unread (above), and no other project manifest is documented locally.
+  So the remaining wiring is launch-side: tddy's muse-cli spec
+  (`packages/tddy-coding-agent-specs/specs/muse.yaml`, fixed argv, no flag
+  slots) needs a slot/argv entry that passes
+  `--hooks <worktree>/.agents/permissions/muse-hooks.json`, the same shape
+  as the agy `--settings` wiring. Until that code change lands, no Muse
+  session picks these rules up; prompts stay driven by launch mode.
+- Assumed, not observed: the approve envelope skipping an interactive
+  prompt (headless `exec` never prompts, so only the no-envelope path was
+  observable), and deny-wins precedence inside the shared hook protocol.
 
 ## Rule design (both lists)
 
