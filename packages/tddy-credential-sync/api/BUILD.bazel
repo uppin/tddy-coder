@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_credential_sync",
+    crates = ["serde", "thiserror-2.0.18"],
+    deps = ["//packages/tddy-credentials/api:api"],
+)

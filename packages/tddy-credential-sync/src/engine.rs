@@ -14,10 +14,10 @@ use zeroize::Zeroizing;
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
 
 use crate::journal::{RefusalReason, SyncJournal, SyncStatus};
-use crate::transport::{
-    Ack, GroupSecret, PeerAdvertisement, PeerId, PeerTransport, RecordKey, SignedAdvertisement,
-    WrappedRecords,
+use crate::api::{
+    Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey, SignedAdvertisement, WrappedRecords,
 };
+use crate::transport::GroupSecret;
 use crate::transport_key::{TransportPublicKey, VaultTransportKey};
 
 /// Resolves an advertised key id to the public key that must have signed the advertisement.
@@ -73,7 +73,7 @@ pub enum SyncError {
 
     /// The transport could not carry it. Authorisation is unaffected.
     #[error(transparent)]
-    Transport(#[from] crate::transport::TransportError),
+    Transport(#[from] crate::api::TransportError),
 
     /// A payload addressed to this daemon did not open under the agreed secret.
     #[error("a payload addressed to this daemon did not authenticate")]

@@ -32,7 +32,8 @@ impl SessionVaults {
 mod tests {
     use std::path::Path;
 
-    use crate::record::{AccountId, CredentialRecord, ProviderId, FIRST_VERSION};
+    use crate::api::{AccountId, ProviderId};
+    use crate::record::{CredentialRecord, FIRST_VERSION};
     use crate::secret::SecretString;
     use crate::sessions::{SessionVaults, VaultState};
     use crate::vault::{CredentialStore, VaultError};
