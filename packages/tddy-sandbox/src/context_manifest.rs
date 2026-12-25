@@ -16,6 +16,7 @@ pub(crate) mod walk;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{LazyLock, PoisonError, RwLock};
+use tddy_git_exec_contract::GitProgram;
 
 use glob::{MatchOptions, Pattern};
 use sha2::{Digest, Sha256};
@@ -329,16 +330,25 @@ impl ContextManifest {
     ///   at all. Omitting it is a *narrowing*: the agent sees less guidance, never guidance from
     ///   somewhere it should not have reached. A file that large is not guidance in any case.
     pub fn of_worktree(
+        git: &GitProgram,
         root: &Path,
         globs: &[&str],
         guidance_files: &[std::path::PathBuf],
         max_bytes: u64,
     ) -> anyhow::Result<Self> {
-        Self::of_worktree_on(&tddy_fs::DiskFs, root, globs, guidance_files, max_bytes)
+        Self::of_worktree_on(
+            git,
+            &tddy_fs::DiskFs,
+            root,
+            globs,
+            guidance_files,
+            max_bytes,
+        )
     }
 
     /// [`ContextManifest::of_worktree`] through the filesystem port.
     pub fn of_worktree_on(
+        git: &GitProgram,
         fs: &dyn tddy_fs::Fs,
         root: &Path,
         globs: &[&str],
@@ -346,7 +356,7 @@ impl ContextManifest {
         max_bytes: u64,
     ) -> anyhow::Result<Self> {
         let mut entries = Vec::new();
-        for file in walk_context_files(fs, root, globs, guidance_files)? {
+        for file in walk_context_files(git, fs, root, globs, guidance_files)? {
             if let Some(target) = file.symlink_target {
                 // A link carries no bytes; its identity is where it points, so retargeting it
                 // changes its hash and the diff fetches it although no file's bytes moved.

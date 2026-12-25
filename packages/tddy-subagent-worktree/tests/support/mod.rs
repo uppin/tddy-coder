@@ -5,6 +5,7 @@
 #![allow(dead_code)] // each suite uses a different slice of this module
 
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_subagent_worktree::{
     ConversationId, ConversationWorktree, ConversationWorktrees, SyncOutcome, WorktreeError,
@@ -147,7 +148,7 @@ impl CallerWorktree {
     }
 
     pub fn conversations(&self) -> ConversationWorktrees {
-        ConversationWorktrees::new(&self.path, SESSION_ID)
+        ConversationWorktrees::new(git_program(), &self.path, SESSION_ID)
     }
 
     pub fn head(&self) -> String {

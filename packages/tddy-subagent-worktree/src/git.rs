@@ -11,6 +11,7 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::process::Stdio;
 
+use tddy_git_exec_contract::GitProgram;
 use tokio::io::AsyncWriteExt;
 
 use crate::worktree::WorktreeError;
@@ -39,6 +40,7 @@ pub(crate) struct RawOutput {
 /// or not it succeeded — for the callers that read a non-zero exit (`git apply --3way` exits 1 on a
 /// conflict it has written markers for).
 pub(crate) async fn git_raw<I, S>(
+    program: &GitProgram,
     dir: &Path,
     args: I,
     env: &[(&str, &OsStr)],
@@ -57,7 +59,7 @@ where
         context: format!("running git {} in {}", shown.join(" "), dir.display()),
         source,
     };
-    let mut command = tddy_git_exec::tokio_git_command().map_err(|e| io(e.into()))?;
+    let mut command = program.tokio_command();
     command
         .args(NEUTRAL_CONFIG)
         .args(&args)
@@ -105,6 +107,7 @@ where
 
 /// Run `git <args>` in `dir` and return its stdout; a non-zero exit is an error naming the command.
 pub(crate) async fn git<I, S>(
+    program: &GitProgram,
     dir: &Path,
     args: I,
     env: &[(&str, &OsStr)],
@@ -114,7 +117,7 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let (shown, output) = git_raw(dir, args, env, stdin).await?;
+    let (shown, output) = git_raw(program, dir, args, env, stdin).await?;
     if !output.success {
         return Err(WorktreeError::Git {
             args: shown,

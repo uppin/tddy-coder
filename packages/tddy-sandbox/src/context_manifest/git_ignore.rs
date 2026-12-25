@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// Which of `rel_paths` (relative to `root`, canonical) git ignores, asked in **one**
 /// `git check-ignore --stdin -z` per call rather than one process per file.
@@ -17,6 +18,7 @@ use std::path::Path;
 /// link then brings nothing a glob does not also name, and the agent reads less of what the project
 /// ships rather than something it should not have.
 pub(super) fn git_ignored<'a>(
+    git: &GitProgram,
     root: &Path,
     rel_paths: impl Iterator<Item = &'a str>,
 ) -> BTreeSet<String> {
@@ -24,7 +26,7 @@ pub(super) fn git_ignored<'a>(
     if asked.is_empty() {
         return asked;
     }
-    match ask_git_check_ignore(root, &asked) {
+    match ask_git_check_ignore(git, root, &asked) {
         Ok(ignored) => ignored,
         Err(e) => {
             log::warn!(
@@ -37,14 +39,18 @@ pub(super) fn git_ignored<'a>(
     }
 }
 
-fn ask_git_check_ignore(root: &Path, asked: &BTreeSet<String>) -> anyhow::Result<BTreeSet<String>> {
+fn ask_git_check_ignore(
+    git: &GitProgram,
+    root: &Path,
+    asked: &BTreeSet<String>,
+) -> anyhow::Result<BTreeSet<String>> {
     use std::io::Write;
     use std::process::Stdio;
 
     // Answered by `root`'s own repository and nothing else: an inherited `GIT_DIR` or
     // `GIT_WORK_TREE` would point the query at another one, and without a ceiling a `root` that is not
     // itself a repository would be answered by whatever repository encloses it instead of failing.
-    let mut command = tddy_git_exec::git_command()?;
+    let mut command = git.command();
     for variable in [
         "GIT_DIR",
         "GIT_WORK_TREE",

@@ -49,6 +49,7 @@ impl ConversationWorktree {
             None => self.resolve_commit(self.branch()).await?,
         };
         let (shown, ancestry) = git_raw(
+            &self.git,
             self.root(),
             ["merge-base", "--is-ancestor", &from, &to],
             &[],
@@ -109,7 +110,7 @@ impl ConversationWorktree {
             .into_iter()
             .chain(format.iter().copied())
             .chain([from, to]);
-        git(self.root(), args, &[], None).await
+        git(&self.git, self.root(), args, &[], None).await
     }
 
     /// The full hash of the bound `named`, which must be the base or one of `subagent_commits`;

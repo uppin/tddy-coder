@@ -12,6 +12,7 @@ use support::{
 use tddy_subagent_worktree::{
     FileCounts, LineCounts, PullOutcome, WorktreeChange, SUBAGENT_WORKTREES_DIR,
 };
+use tddy_workspace_bins::git_stub::git_program;
 
 #[tokio::test]
 async fn looking_up_a_conversation_that_never_wrote_creates_nothing() {
@@ -227,7 +228,8 @@ async fn ensuring_twice_finds_the_same_worktree_and_base() {
 async fn two_sessions_can_hold_conversations_of_the_same_name() {
     // Given
     let caller = a_caller_worktree().in_a_linked_worktree().build();
-    let other_session = tddy_subagent_worktree::ConversationWorktrees::new(caller.path(), "sess-2");
+    let other_session =
+        tddy_subagent_worktree::ConversationWorktrees::new(git_program(), caller.path(), "sess-2");
 
     // When
     let mine = caller

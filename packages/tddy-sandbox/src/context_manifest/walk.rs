@@ -11,6 +11,7 @@ use crate::context_manifest::matches_context_globs;
 use crate::context_manifest::normalize_context_path;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 /// One allow-listed path in a worktree: an ordinary file, or a symlink that travels as a link.
 pub(crate) struct ContextFile {
@@ -72,13 +73,14 @@ pub(crate) struct ContextFile {
 ///
 /// A dangling link is skipped: it has no bytes to sync and never had.
 pub(crate) fn walk_context_files(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<Vec<ContextFile>> {
     let root = fs.canonicalize(root)?;
-    Ok(context_tree(fs, &root, globs, guidance_files)?
+    Ok(context_tree(git, fs, &root, globs, guidance_files)?
         .files
         .into_values()
         .collect())
@@ -98,6 +100,7 @@ struct ContextTree {
 /// withholds; pull in what the surviving links reach; drop the pulled-in files git ignores or the
 /// predicate withholds.
 fn context_tree(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
@@ -126,6 +129,7 @@ fn context_tree(
         })
         .collect();
     let ignored = git_ignored(
+        git,
         root,
         found_links
             .iter()
@@ -158,6 +162,7 @@ fn context_tree(
     // A pulled-in file the globs also name is listed on the globs' authority, as it already is.
     pulled.retain(|rel_path, _| !listed.contains_key(rel_path));
     let ignored = git_ignored(
+        git,
         root,
         pulled
             .keys()
@@ -208,22 +213,24 @@ impl ContextReach {
 
 /// What the walk of `root` lists ([`ContextReach`]).
 pub fn context_reach(
+    git: &GitProgram,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<ContextReach> {
-    context_reach_on(&tddy_fs::DiskFs, root, globs, guidance_files)
+    context_reach_on(git, &tddy_fs::DiskFs, root, globs, guidance_files)
 }
 
 /// [`context_reach`] through the filesystem port.
 pub fn context_reach_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<ContextReach> {
     let root = fs.canonicalize(root)?;
-    let tree = context_tree(fs, &root, globs, guidance_files)?;
+    let tree = context_tree(git, fs, &root, globs, guidance_files)?;
     let files = tree
         .files
         .into_values()
