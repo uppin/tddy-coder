@@ -4,6 +4,7 @@
 mod session_record;
 mod tmux_probe;
 
+use tddy_git_exec_contract::GitProgram;
 use super::resume_guard::{claim_the_main_launch, log_resumed, log_resuming};
 use crate::agent_token_renewal::SessionTokenRenewal;
 use crate::cli_agent_steps::conversation::ConversationStart;
@@ -184,7 +185,7 @@ impl crate::launch_ports::LaunchSessions {
             )
             .await?;
         let tab_worktree = worktree.clone();
-        let resumed = resume_cli_harness_session(
+        let resumed = resume_cli_harness_session(&self.git_program()?, 
             &session_agent,
             &self.cli_manager,
             &self.host.session_account_access(&req.session_token),
@@ -302,7 +303,7 @@ impl crate::launch_ports::LaunchSessions {
 /// Resume a CLI harness session: the agent's spec rendered with `resume` (`--continue`, or its
 /// recorded resume token) in its worktree, with its provider route re-resolved from the vault as it
 /// stands now. Refused when the worktree is gone — there is nothing for `--continue` to continue.
-async fn resume_cli_harness_session(
+async fn resume_cli_harness_session(git: &GitProgram, 
     session_agent: &CliSessionAgent,
     cli_manager: &Arc<CliSessionManager>,
     account_access: &SessionAccountAccess,
@@ -456,7 +457,7 @@ async fn resume_cli_harness_session(
             _ => None,
         }
     } else {
-        super::start_steps::place_slot_files_and_pointer(
+        super::start_steps::place_slot_files_and_pointer(git, 
             &*fs,
             spec,
             &worktree_path,

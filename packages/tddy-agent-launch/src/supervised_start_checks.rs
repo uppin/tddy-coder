@@ -7,6 +7,7 @@
 //!   `primary_checkout_holder_via_shell`): finds any reused branch worktree via
 //!   `git worktree list --porcelain` and canonicalizes paths through the user's shell.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
@@ -255,7 +256,7 @@ impl SessionListing for DiskSessionListing {
 
 /// The project primary checkout an agent session's start would work in (in-process path).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn the_primary_checkout_of(
+pub(crate) fn the_primary_checkout_of(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     tddy_data_dir: &Path,
     os_user: &str,
@@ -290,7 +291,7 @@ pub(crate) fn the_primary_checkout_of(
 
 /// Local chain-base resolution: runs through the user's supervised shell when present, otherwise
 /// off the async worker in-process.
-pub(crate) async fn resolve_local_chain_base_ref(
+pub(crate) async fn resolve_local_chain_base_ref(git: &GitProgram, 
     lookup: &crate::work_queue_parent::WorkItemBaseLookup<'_>,
 ) -> Result<Option<String>, tddy_rpc::Status> {
     if let Some(shell) = service_util::supervised_shell_for_user(lookup.os_user) {
@@ -306,8 +307,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
         .map_err(tddy_rpc::Status::failed_precondition);
     }
     tddy_core::resolve_chain_base_ref_off_worker(
-        tddy_git_exec::resolved_git_program()
-            .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?,
+        git.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
         lookup.repo_root.to_path_buf(),
@@ -321,7 +321,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
 /// Resolve the branch name recorded for a freshly cut CLI session worktree, detecting the
 /// project's effective remote through `os_user`'s supervised shell when present.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn resolved_spawned_branch(
+pub(crate) async fn resolved_spawned_branch(git: &GitProgram, 
     session_dir: &Path,
     branch_worktree_intent: &str,
     new_branch_name: &str,
@@ -332,7 +332,7 @@ pub(crate) async fn resolved_spawned_branch(
     os_user: &str,
 ) -> Result<String, tddy_rpc::Status> {
     let remote =
-        tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(
+        tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(git, 
             projects_dir,
             project_id,
             repo_root,

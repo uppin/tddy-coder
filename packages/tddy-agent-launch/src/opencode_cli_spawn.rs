@@ -23,6 +23,7 @@ mod resume_guard;
 pub(crate) mod session_start;
 mod start_steps;
 
+use tddy_git_exec_contract::GitProgram;
 use std::sync::Arc;
 
 use tddy_core::output::SESSIONS_SUBDIR;
@@ -58,7 +59,7 @@ use start_steps::{
     report_the_started_session,
 };
 
-pub(crate) async fn start_cli_harness_session(
+pub(crate) async fn start_cli_harness_session(git: &GitProgram, 
     start: CliSessionStart<'_>,
 ) -> Result<Response<StartSessionResponse>, Status> {
     let CliSessionStart {
@@ -162,7 +163,7 @@ pub(crate) async fn start_cli_harness_session(
     let CliWorktree {
         path: worktree_path,
         project,
-    } = provision_cli_worktree(
+    } = provision_cli_worktree(git, 
         &*fs,
         &CliWorktreeStart {
             session_type: kind.name,
@@ -383,7 +384,7 @@ pub(crate) async fn start_cli_harness_session(
             _ => None,
         }
     } else {
-        place_slot_files_and_pointer(
+        place_slot_files_and_pointer(git, 
             &*fs,
             spec,
             &worktree_path,

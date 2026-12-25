@@ -250,6 +250,9 @@ impl DaemonSessionHost {
     /// every mutable field is behind an `Arc`.
     pub(crate) fn launch_sessions(&self) -> LaunchSessions {
         LaunchSessions {
+            git: std::sync::Arc::new(|| {
+                tddy_git_exec::resolved_git_program().map_err(Into::into)
+            }),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),

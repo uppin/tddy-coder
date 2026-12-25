@@ -58,7 +58,7 @@ impl LaunchSessions {
         ) {
             tddy_core::WorkQueueParentRoute::NoParent => Ok(None),
             tddy_core::WorkQueueParentRoute::Local => {
-                crate::supervised_start_checks::resolve_local_chain_base_ref(lookup).await
+                crate::supervised_start_checks::resolve_local_chain_base_ref(&self.git_program()?, lookup).await
             }
             tddy_core::WorkQueueParentRoute::OwnedByPeer { daemon_instance_id } => {
                 let base_ref = self
@@ -311,6 +311,7 @@ impl LaunchSessions {
         )?;
         let repo_root = PathBuf::from(&project.main_repo_path);
         let branch_for_suggestion = branch.clone();
+        let git = self.git_program()?;
         let suggested_branch_name = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: first free suffixed branch name",
@@ -399,11 +400,13 @@ impl LaunchSessions {
             )
             .await?
         } else {
+            let git = self.git_program()?;
             service_util::spawn_blocking_with_timeout(
                 self.config.spawn_worker_request_timeout(),
                 "StartSession: the primary checkout a start would work in, and who holds it",
                 move || {
                     let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
+                        &git,
                         &*fs,
                         &tddy_data_dir,
                         &os_user,
