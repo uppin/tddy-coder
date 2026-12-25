@@ -4611,7 +4611,7 @@ mod start_goal_for_session_continue_contract_tests {
 
     #[test]
     fn tdd_failed_after_green_implementing_resumes_green() {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(
             recipe.as_ref(),
             &failed_after_green_implementing_tdd(),
@@ -4624,7 +4624,7 @@ mod start_goal_for_session_continue_contract_tests {
         let mut cs = Changeset::default();
         cs.state.current = WorkflowState::new("Failed");
         cs.state.history.clear();
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("interview"));
     }
@@ -4653,7 +4653,7 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t4".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4676,7 +4676,7 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("acceptance-tests"));
     }
@@ -4701,7 +4701,7 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4714,7 +4714,7 @@ mod start_goal_for_session_continue_contract_tests {
             state: WorkflowState::new("GreenImplementing"),
             at: "t".into(),
         });
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4733,7 +4733,7 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t2".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("reproduce"));
     }

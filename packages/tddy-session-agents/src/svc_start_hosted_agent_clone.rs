@@ -80,7 +80,9 @@ impl AgentRoster {
         )
         .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         let state = self.state();
+        let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         hosted_clone_start::start_hosted_agent_clone(
+            git,
             placement,
             codebase_session_id,
             project_id,
@@ -190,6 +192,7 @@ impl AgentRoster {
             tddy_core::AgentPlacementRecord::Shared => None,
             tddy_core::AgentPlacementRecord::Clone => Some(
                 crate::clone_placement::open_session_clone(
+                    &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                     session_id,
                     conversation_id,
                     session_dir,

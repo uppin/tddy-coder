@@ -9,8 +9,8 @@ use tddy_workflow_recipes::{SessionArtifactManifest, TddSmallRecipe, TddSmallWor
 #[test]
 fn tdd_small_hooks_before_task_unknown_task_is_noop() {
     // Given
-    let recipe: Arc<dyn tddy_core::WorkflowRecipe> = Arc::new(TddSmallRecipe);
-    let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddSmallRecipe);
+    let recipe: Arc<dyn tddy_core::WorkflowRecipe> = Arc::new(TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+    let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let hooks = TddSmallWorkflowHooks::new(recipe, manifest);
     let ctx = Context::new();
 

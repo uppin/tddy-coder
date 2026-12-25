@@ -65,6 +65,7 @@ async fn behind_of(git: &GitProgram,
         }
     }
     let item_branch = item_branch.to_string();
+    let git = git.clone();
     tokio::task::spawn_blocking(move || {
         let tip = |branch: &str| -> Option<String> {
             let out = git.command().current_dir(&repo_root)
@@ -78,7 +79,7 @@ async fn behind_of(git: &GitProgram,
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
         tddy_session_worktree::base_sync::count_divergence(
-            git,
+            &git,
             &repo_root,
             &base_sha,
             &head_sha,
@@ -127,7 +128,7 @@ pub async fn queue_chain_health(git: &GitProgram,
 ) -> Vec<ItemChainHealth> {
     if let Some(root) = &repo_root {
         // Remote tips only; a failed fetch leaves the last known tips, which is a reading, not a guess.
-        let flow = shared_for(root);
+        let flow = shared_for(git, root);
         let _ = tokio::task::spawn_blocking(move || flow.fetch()).await;
     }
     let items = item_branches(queue, line);

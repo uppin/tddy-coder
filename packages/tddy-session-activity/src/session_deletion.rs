@@ -4,6 +4,7 @@
 //! `.session.yaml` records is never signalled here: the OS may have reissued it, so a session's
 //! processes are stopped through what holds them (its terminals and process tab).
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use std::time::Duration;
@@ -272,13 +273,13 @@ pub fn close_session_room(rooms: &dyn tddy_daemon_extensions::SessionRooms, sess
 /// `std::fs::remove_dir_all` (leaving a dangling git worktree registration). `agents` says which
 /// agent sessions own a worktree; `None` for a caller with no registry, whose agent sessions are then
 /// treated as owning none.
-pub fn delete_session_directory(
+pub fn delete_session_directory(git: &GitProgram, 
     sessions_base: &Path,
     session_id: &str,
     projects_dir: Option<&Path>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
 ) -> Result<(), Status> {
-    delete_session_directory_on(
+    delete_session_directory_on(git, 
         &tddy_fs::DiskFs,
         sessions_base,
         session_id,
@@ -288,7 +289,7 @@ pub fn delete_session_directory(
 }
 
 /// [`delete_session_directory`] through the filesystem port.
-pub fn delete_session_directory_on(
+pub fn delete_session_directory_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     sessions_base: &Path,
     session_id: &str,
@@ -340,7 +341,7 @@ pub fn delete_session_directory_on(
         .filter(|worktree| records_its_own_worktree(&session_dir, Path::new(worktree)));
 
     // For session types that own their worktree, remove the linked git worktree.
-    worktree_cleanup::remove_session_worktree(
+    worktree_cleanup::remove_session_worktree(git, 
         fs,
         projects_dir,
         session_id,
@@ -370,7 +371,7 @@ pub fn delete_session_directory_on(
         .map(PathBuf::from)
         .filter(|w| w.starts_with(&session_dir) && !fs.exists(w))
     {
-        worktree_cleanup::prune_worktree_registration(
+        worktree_cleanup::prune_worktree_registration(git, 
             projects_dir,
             metadata.as_ref(),
             &worktree,

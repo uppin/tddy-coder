@@ -8,6 +8,7 @@ pub mod github;
 
 pub use hooks::{merge_pr_github_tools_awareness_line, MergePrWorkflowHooks};
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -35,8 +36,17 @@ const MERGE_PR_REPORT_GOAL: &str = "merge-pr-report";
 const MERGE_PR_REPORT_BASENAME: &str = "merge-pr-report.json";
 
 /// Shipped **merge-pr** workflow recipe (CLI name `merge-pr`).
-#[derive(Clone, Copy, Default, Debug)]
-pub struct MergePrRecipe;
+#[derive(Clone, Debug)]
+pub struct MergePrRecipe {
+    /// The git the worktree and diff hooks of this recipe run.
+    git: GitProgram,
+}
+
+impl MergePrRecipe {
+    pub fn new(git: GitProgram) -> Self {
+        Self { git }
+    }
+}
 
 impl WorkflowRecipe for MergePrRecipe {
     fn name(&self) -> &str {
@@ -45,7 +55,7 @@ impl WorkflowRecipe for MergePrRecipe {
 
     fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
         log::info!("MergePrRecipe::build_graph: analyze -> sync-main -> finalize -> end");
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let analyze = Arc::new(BackendInvokeTask::from_recipe(
             TASK_ANALYZE,
             GoalId::new(TASK_ANALYZE),
@@ -81,7 +91,9 @@ impl WorkflowRecipe for MergePrRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(MergePrWorkflowHooks::new(event_tx))
+        Arc::new(MergePrWorkflowHooks::new(
+            self.git.clone(),
+            event_tx))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

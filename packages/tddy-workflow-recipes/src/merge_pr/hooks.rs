@@ -1,5 +1,6 @@
 //! Workflow hooks for **merge-pr** (`analyze` → `sync-main` → `finalize` → `end`).
 
+use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -22,13 +23,15 @@ use super::{TASK_ANALYZE, TASK_FINALIZE, TASK_SYNC_MAIN};
 
 /// Hooks for merge-pr: read-only analysis, then worktree-isolated sync + finalize.
 pub struct MergePrWorkflowHooks {
+    git: GitProgram,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     fs: std::sync::Arc<dyn tddy_fs::Fs>,
 }
 
 impl MergePrWorkflowHooks {
-    pub fn new(event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
+    pub fn new(git: GitProgram, event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
         Self {
+            git,
             event_tx,
             fs: std::sync::Arc::new(tddy_fs::DiskFs),
         }
@@ -68,7 +71,7 @@ impl RunnerHooks for MergePrWorkflowHooks {
 
         if task_id == TASK_SYNC_MAIN {
             if let Some(ref session_dir) = context.get_sync::<PathBuf>("session_dir") {
-                hooks_common::ensure_worktree_for_session(git, 
+                hooks_common::ensure_worktree_for_session(&self.git, 
                     &*self.fs,
                     session_dir.as_path(),
                     context,
@@ -88,13 +91,13 @@ impl RunnerHooks for MergePrWorkflowHooks {
         let repo_root: Option<PathBuf> = working.as_ref().and_then(|p| resolve_git_repo_root(p));
 
         let git_block = if let Some(ref repo) = repo_root {
-            let base = merge_base_commit_for_review(git, repo);
+            let base = merge_base_commit_for_review(&self.git, repo);
             log::debug!(
                 "[merge-pr hooks] repo={} merge_base={}",
                 repo.display(),
                 base
             );
-            format_diff_context_for_prompt(git, repo, &base)
+            format_diff_context_for_prompt(&self.git, repo, &base)
         } else {
             log::info!(
                 "[merge-pr hooks] no git repo from worktree_dir/output_dir/session_dir; diff context omitted"

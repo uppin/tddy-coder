@@ -4,6 +4,7 @@
 //! `ExecuteTool` RPCs. It is lighter than a `claude-cli` session: no PTY is spawned,
 //! no LiveKit bridge is created, and no agent process runs.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use tddy_core::output::SESSIONS_SUBDIR;
@@ -99,7 +100,7 @@ pub enum WorkspacePlacement {
 /// the caller, once the roster is seeded and the index — which reads the host worktree directly —
 /// is built.
 #[allow(clippy::too_many_arguments)]
-pub async fn start_workspace_session(
+pub async fn start_workspace_session(git: &GitProgram, 
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
@@ -111,7 +112,7 @@ pub async fn start_workspace_session(
     tddy_data_dir: &Path,
     orchestrator: Option<&crate::service_util::OrchestratorLink>,
 ) -> Result<Response<StartSessionResponse>, Status> {
-    start_workspace_session_on(
+    start_workspace_session_on(git, 
         &tddy_fs::DiskFs,
         os_user,
         session_id,
@@ -129,7 +130,7 @@ pub async fn start_workspace_session(
 
 /// [`start_workspace_session`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
-pub async fn start_workspace_session_on(
+pub async fn start_workspace_session_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     os_user: &str,
     session_id: &str,
@@ -230,6 +231,7 @@ pub async fn start_workspace_session_on(
                 .await?
             } else {
                 let os_user = os_user.to_string();
+                let git = git.clone();
                 tokio::task::spawn_blocking(move || {
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
@@ -349,14 +351,14 @@ pub async fn start_workspace_session_on(
 /// - **It belongs under the sessions base, not under the project.** The checkout goes inside the
 ///   session directory so it is removed with the session, and so an operator looking at their
 ///   project does not find another agent's checkout beside their own.
-pub async fn start_agent_clone_session(
+pub async fn start_agent_clone_session(git: &GitProgram, 
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
     project_id: &str,
     tddy_data_dir: &Path,
 ) -> Result<Response<StartSessionResponse>, Status> {
-    start_agent_clone_session_on(
+    start_agent_clone_session_on(git, 
         &tddy_fs::DiskFs,
         os_user,
         session_id,
@@ -368,7 +370,7 @@ pub async fn start_agent_clone_session(
 }
 
 /// [`start_agent_clone_session`] through the filesystem port.
-pub async fn start_agent_clone_session_on(
+pub async fn start_agent_clone_session_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     os_user: &str,
     session_id: &str,
@@ -396,6 +398,7 @@ pub async fn start_agent_clone_session_on(
 
     let repo_root_for_git = repo_root.clone();
     let worktree_for_git = worktree_path.clone();
+    let git = git.clone();
     tokio::task::spawn_blocking(move || {
         // Detached: see the type's note. `HEAD` is the project's own tip, which is only a
         // starting point — the mirror's first restore moves it to the session's.

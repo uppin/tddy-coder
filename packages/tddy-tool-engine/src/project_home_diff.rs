@@ -5,6 +5,7 @@
 //! the worktree's whole state: `read-tree HEAD`, then `add -A` (which honours `.gitignore`), then
 //! `diff --cached <base>`. The worktree's own index is never written.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,17 +13,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 ///
 /// `base_ref` comes from the target session's own records, so one that git would read as an option
 /// (a leading `-`) is refused rather than passed on.
-pub(crate) async fn worktree_diff(worktree: &Path, base_ref: &str) -> Result<String, String> {
+pub(crate) async fn worktree_diff(git: &GitProgram, worktree: &Path, base_ref: &str) -> Result<String, String> {
     if base_ref.starts_with('-') {
         return Err(format!("base ref {base_ref:?} is not a ref"));
     }
     let index = temp_index_path();
-    let diff = diff_over_index(worktree, base_ref, &index).await;
+    let diff = diff_over_index(git, worktree, base_ref, &index).await;
     let _ = tddy_fs::Fs::remove_file(&tddy_fs::DiskFs, &index);
     diff
 }
 
-async fn diff_over_index(worktree: &Path, base_ref: &str, index: &Path) -> Result<String, String> {
+async fn diff_over_index(git: &GitProgram, worktree: &Path, base_ref: &str, index: &Path) -> Result<String, String> {
     git_in(git, worktree, index, &["read-tree", "HEAD"]).await?;
     git_in(git, worktree, index, &["add", "-A"]).await?;
     git_in(

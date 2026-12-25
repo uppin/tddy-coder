@@ -139,16 +139,23 @@ impl SplitSessions {
             jail.stop();
         }
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
-        match crate::as_user_session_deletion::delete_session_directory_as_user(
-            os_user,
-            sessions_base,
-            checkout_session_id,
-            projects_dir.as_deref(),
-            // The checkout is a `workspace` session: it owns its worktree whatever agents the host has.
-            None,
-        )
-        .await
-        {
+        let deleted = match (self.git)() {
+            Ok(git) => {
+                crate::as_user_session_deletion::delete_session_directory_as_user(
+                    &git,
+                    os_user,
+                    sessions_base,
+                    checkout_session_id,
+                    projects_dir.as_deref(),
+                    // The checkout is a `workspace` session: it owns its worktree whatever agents
+                    // the host has.
+                    None,
+                )
+                .await
+            }
+            Err(e) => Err(Status::internal(e.to_string())),
+        };
+        match deleted {
             Ok(()) => log::info!(
                 "StartSession: tore down jailed checkout session {checkout_session_id} after its agent could not be spawned"
             ),

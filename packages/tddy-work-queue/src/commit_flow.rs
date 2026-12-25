@@ -10,6 +10,7 @@
 //! listed first; `prediction` = `git merge-tree --write-tree` of the commit onto `origin/<item>` with the
 //! commit's parent as merge base.
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -73,6 +74,7 @@ impl std::error::Error for CommitFlowError {}
 
 /// Commit analysis over one clone (the queue owner's worktree), cached by remote tips.
 pub struct CommitFlow {
+    git: GitProgram,
     repo_dir: PathBuf,
     /// Per item: the tips its inbox was read at and the answer — replaced when the tips move, so
     /// the cache holds one entry per item for the daemon's lifetime.
@@ -88,8 +90,9 @@ struct Chain<'a> {
 }
 
 impl CommitFlow {
-    pub fn new(repo_dir: impl Into<PathBuf>) -> Self {
+    pub fn new(git: GitProgram, repo_dir: impl Into<PathBuf>) -> Self {
         Self {
+            git,
             repo_dir: repo_dir.into(),
             inbox_cache: Mutex::new(HashMap::new()),
             hits: AtomicU64::new(0),
@@ -100,7 +103,7 @@ impl CommitFlow {
     /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
         let mut cmd = tddy_git::remote_git_command(
-            git,
+            &self.git,
             &self.repo_dir,
             &tddy_git::GitRemoteSshEnv::ambient(),
         )
@@ -296,7 +299,7 @@ impl CommitFlow {
     }
 
     fn git_output(&self, args: &[&str]) -> Result<std::process::Output, CommitFlowError> {
-        git.command().args(args).current_dir(&self.repo_dir).output()
+        self.git.command().args(args).current_dir(&self.repo_dir).output()
             .map_err(|e| CommitFlowError(format!("git {}: {e}", args.join(" "))))
     }
 }
@@ -402,7 +405,10 @@ impl CommitFlow {
 }
 
 /// The one [`CommitFlow`] of a clone, so its cache outlives a request.
-pub fn shared_for(repo_dir: &std::path::Path) -> std::sync::Arc<CommitFlow> {
+pub fn shared_for(
+    git: &GitProgram,
+    repo_dir: &std::path::Path,
+) -> std::sync::Arc<CommitFlow> {
     use std::sync::{Arc, OnceLock};
     static FLOWS: OnceLock<Mutex<HashMap<PathBuf, Arc<CommitFlow>>>> = OnceLock::new();
     let mut flows = FLOWS
@@ -412,6 +418,6 @@ pub fn shared_for(repo_dir: &std::path::Path) -> std::sync::Arc<CommitFlow> {
     Arc::clone(
         flows
             .entry(repo_dir.to_path_buf())
-            .or_insert_with(|| Arc::new(CommitFlow::new(repo_dir))),
+            .or_insert_with(|| Arc::new(CommitFlow::new(git.clone(), repo_dir))),
     )
 }

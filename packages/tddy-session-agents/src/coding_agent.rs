@@ -361,7 +361,9 @@ impl AgentRoster {
         let clone = match record.placement {
             tddy_core::AgentPlacementRecord::Shared => None,
             tddy_core::AgentPlacementRecord::Clone => {
+                let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
                 let worktree = crate::clone_placement::open_conversation_worktree(
+                    &git,
                     &launch.worktree,
                     session_id,
                     conversation_id,

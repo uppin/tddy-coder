@@ -11,6 +11,7 @@
 //! | Agent            | Matching session row: `agent` |
 //! | Model            | `changeset.models[tag]` for that row’s `tag` |
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 use std::time::Duration;
 
@@ -405,7 +406,7 @@ pub fn holds_worktree(
 }
 
 /// Copies enrichment display strings into a proto `SessionEntry` (daemon list path).
-pub fn apply_session_list_status_to_proto(
+pub fn apply_session_list_status_to_proto(git: &GitProgram, 
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
     entry: &mut ProtoSessionEntry,
@@ -430,7 +431,7 @@ pub fn apply_session_list_status_to_proto(
     entry.branch = status.branch;
     entry.pending_elicitation =
         crate::pending_elicitation::pending_elicitation_for_session_dir(session_dir);
-    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session(
+    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session(git, 
         &status.recipe,
         session_dir,
     )

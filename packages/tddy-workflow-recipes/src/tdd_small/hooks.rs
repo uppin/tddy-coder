@@ -1,5 +1,6 @@
 //! Hooks for the `tdd-small` workflow: merged red, single post-green submit, shared green/refactor/docs.
 
+use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -28,6 +29,7 @@ mod after;
 
 /// Hooks for the `tdd-small` workflow.
 pub struct TddSmallWorkflowHooks {
+    git: GitProgram,
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -37,10 +39,12 @@ pub struct TddSmallWorkflowHooks {
 impl TddSmallWorkflowHooks {
     /// CLI path: file I/O only (no events).
     pub fn new(
+        git: GitProgram,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
     ) -> Self {
         Self {
+            git,
             recipe,
             manifest,
             event_tx: None,
@@ -50,11 +54,13 @@ impl TddSmallWorkflowHooks {
 
     /// Hooks with optional TUI event channel.
     pub fn with_event_tx_optional(
+        git: GitProgram,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: Option<tddy_core::workflow::recipe::WorkflowEventSender>,
     ) -> Self {
         Self {
+            git,
             recipe,
             manifest,
             event_tx,
@@ -161,7 +167,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
 
             match task_id {
                 "red" => {
-                    hooks_common::ensure_worktree_for_session(git, 
+                    hooks_common::ensure_worktree_for_session(&self.git, 
                         &*self.fs,
                         &session_dir,
                         context,

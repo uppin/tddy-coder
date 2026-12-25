@@ -109,7 +109,7 @@ fn approval_content_matches_recipe_primary_artifact() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("artifacts")).unwrap();
 
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let basename = recipe
         .primary_document_basename()
         .expect("TddRecipe primary document basename");
@@ -148,7 +148,7 @@ fn approval_content_matches_recipe_primary_artifact() {
 #[test]
 fn context_header_uses_recipe_artifact_basenames() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let basenames: Vec<&str> = recipe.context_header_filenames();
 
     let dir = std::env::temp_dir().join(format!("tddy-ctx-header-recipe-{}", std::process::id()));

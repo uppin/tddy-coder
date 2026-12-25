@@ -21,6 +21,7 @@ pub(crate) mod refactor;
 pub(crate) mod update_docs;
 mod validate_subagents;
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -34,8 +35,17 @@ use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
 
 /// Default TDD workflow (feature development with plan → acceptance tests → red/green → …).
-#[derive(Clone, Copy, Default, Debug)]
-pub struct TddRecipe;
+#[derive(Clone, Debug)]
+pub struct TddRecipe {
+    /// The git the worktree and diff hooks of this recipe run.
+    git: GitProgram,
+}
+
+impl TddRecipe {
+    pub fn new(git: GitProgram) -> Self {
+        Self { git }
+    }
+}
 
 impl TddRecipe {
     /// Human-readable goal label (matches former `Goal` display / CLI UX).
@@ -148,14 +158,16 @@ impl WorkflowRecipe for TddRecipe {
     }
 
     fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         graph::build_full_tdd_workflow_graph(backend, recipe, fs)
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
-        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
+        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(hooks::TddWorkflowHooks::with_event_tx_optional(
+            self.git.clone(),
+            
             recipe, manifest, event_tx,
         ))
     }
@@ -343,7 +355,7 @@ mod planning_intent_tests {
     #[test]
     fn agent_cli_plan_mode_is_true_only_for_plan_goal() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
         // When / Then
         assert!(
@@ -379,7 +391,7 @@ mod planning_intent_tests {
     #[test]
     fn orchestration_system_prompt_describes_transition_and_subagent_protocol() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
         let current = GoalId::new("interview");
 
         // When
@@ -402,7 +414,7 @@ mod planning_intent_tests {
     /// `system_prompt`), not the generic fallback, for a known goal.
     #[test]
     fn goal_instructions_returns_per_goal_static_instructions() {
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
         let red = r.goal_instructions(&GoalId::new("red"));
         assert!(red.contains("Red phase"), "red instructions: {red}");
         assert!(
@@ -415,7 +427,7 @@ mod planning_intent_tests {
     #[test]
     fn plan_refinement_goal_is_plan_not_interview() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
         // When / Then
         assert_eq!(r.plan_refinement_goal(), GoalId::new("plan"));
@@ -431,7 +443,7 @@ mod exploration_artifact_tests {
     #[test]
     fn tdd_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = TddRecipe;
+        let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
         // When / Then
         assert!(

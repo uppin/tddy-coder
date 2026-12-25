@@ -60,7 +60,7 @@ fn bugfix_host_clarification_gate_surfaces_recovery_for_interview_goal() {
     use tddy_workflow_recipes::bugfix::BugfixRecipe;
 
     // Given
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let ctx = Context::new();
     ctx.set_sync(
         "output",
@@ -86,7 +86,7 @@ fn bugfix_host_clarification_gate_skips_numbered_steps_without_questions() {
     use tddy_workflow_recipes::bugfix::BugfixRecipe;
 
     // Given
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let ctx = Context::new();
     ctx.set_sync("output", "1. Clone the repository\n2. Run cargo build");
 

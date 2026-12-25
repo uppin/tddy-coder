@@ -17,6 +17,7 @@
 //! [`SessionArtifactManifest::known_artifacts`], and nothing else under the session directory is
 //! readable through this surface (mirrors the guard shape in [`crate::session_workflow_files`]).
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -62,12 +63,12 @@ pub struct ContextDoc {
 ///
 /// Docs are surfaced only when the recipe is known — a blank name never falls back to a default
 /// recipe (the resolver maps `""` to tdd, so the blank case is guarded here before calling it).
-fn manifest_for_recipe(recipe_name: &str) -> Option<Arc<dyn SessionArtifactManifest>> {
+fn manifest_for_recipe(git: &GitProgram, recipe_name: &str) -> Option<Arc<dyn SessionArtifactManifest>> {
     if recipe_name.trim().is_empty() {
         log::debug!("session_context_docs: blank recipe name — no context docs");
         return None;
     }
-    match workflow_recipe_and_manifest_from_cli_name(recipe_name) {
+    match workflow_recipe_and_manifest_from_cli_name(git, recipe_name) {
         Ok((_, manifest)) => Some(manifest),
         Err(e) => {
             log::debug!("session_context_docs: unknown recipe {recipe_name:?}: {e}");
@@ -154,19 +155,19 @@ fn per_pr_context_docs(fs: &dyn tddy_fs::Fs, artifacts_root: &Path) -> Vec<Conte
 ///
 /// The manifest half is empty for a blank or unknown recipe (manifest docs are surfaced only when
 /// the recipe is known); attachments are listed either way.
-pub fn context_docs_for_session(recipe_name: &str, session_dir: &Path) -> Vec<ContextDoc> {
-    context_docs_for_session_on(&tddy_fs::DiskFs, recipe_name, session_dir)
+pub fn context_docs_for_session(git: &GitProgram, recipe_name: &str, session_dir: &Path) -> Vec<ContextDoc> {
+    context_docs_for_session_on(git, &tddy_fs::DiskFs, recipe_name, session_dir)
 }
 
 /// [`context_docs_for_session`] through the filesystem port.
-pub fn context_docs_for_session_on(
+pub fn context_docs_for_session_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     recipe_name: &str,
     session_dir: &Path,
 ) -> Vec<ContextDoc> {
     let mut docs: Vec<ContextDoc> = Vec::new();
 
-    if let Some(manifest) = manifest_for_recipe(recipe_name) {
+    if let Some(manifest) = manifest_for_recipe(git, recipe_name) {
         let artifacts_root = session_artifacts_root(session_dir);
         let descriptions = manifest.artifact_doc_descriptions();
 
@@ -235,16 +236,16 @@ pub fn context_docs_for_session_on(
 /// UTF-8 reader is the wrong shape for it. An attachment basename is therefore refused like any
 /// other non-manifest name; clients render attachments from the listing (name, size, path) until a
 /// type-aware content fetch exists.
-pub fn read_session_context_doc_utf8(
+pub fn read_session_context_doc_utf8(git: &GitProgram, 
     recipe_name: &str,
     session_dir: &Path,
     basename: &str,
 ) -> Result<String, Status> {
-    read_session_context_doc_utf8_on(&tddy_fs::DiskFs, recipe_name, session_dir, basename)
+    read_session_context_doc_utf8_on(git, &tddy_fs::DiskFs, recipe_name, session_dir, basename)
 }
 
 /// [`read_session_context_doc_utf8`] through the filesystem port.
-pub fn read_session_context_doc_utf8_on(
+pub fn read_session_context_doc_utf8_on(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     recipe_name: &str,
     session_dir: &Path,
@@ -262,7 +263,7 @@ pub fn read_session_context_doc_utf8_on(
         ));
     }
 
-    let Some(manifest) = manifest_for_recipe(recipe_name) else {
+    let Some(manifest) = manifest_for_recipe(git, recipe_name) else {
         return Err(Status::permission_denied(
             "no context docs are available for this recipe",
         ));
