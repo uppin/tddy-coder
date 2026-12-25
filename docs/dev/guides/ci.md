@@ -979,6 +979,11 @@ Three comment triggers, handled by `.github/workflows/automerge.yml`:
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
 
+**Use it on a standalone PR whose base is `master`, and nowhere else.** It cannot land a PR
+that is a member of a registered `gh stack` — see
+[Registered stacks: `#automerge` does not apply](#registered-stacks-automerge-does-not-apply)
+below. A stack lands with `gh stack merge`.
+
 A request that fails gets 😕. Only commenters with `write`, `maintain` or
 `admin` are obeyed; the workflow asks the API for the actual permission level
 rather than trusting the comment's `author_association`, which reports `MEMBER`
@@ -1045,6 +1050,78 @@ the ruleset and excludes the VM checks.
 The merge itself uses the repo's squash defaults (`COMMIT_OR_PR_TITLE` /
 `COMMIT_MESSAGES`), which is what produces the `... (#406)` subjects in
 `git log`.
+
+### Registered stacks: `#automerge` does not apply
+
+**Measured 2026-12-25/26** on throwaway PRs against a scratch base branch (never `master`), `gh`
+stack extension v0.3.0. Three tiny PRs A → B → C were registered with
+`gh stack link --base <scratch-base> A B C`, then:
+
+| Attempt | Outcome |
+|---|---|
+| `#automerge` on the **middle** PR (B) | Workflow run failed, reaction 😕, PR still open, nothing armed. [Run 51861550682](https://github.com/uppin/tddy-coder/actions/runs/51861550682) |
+| `#automerge` on the **bottom** PR (A) | The same: failed, 😕, nothing merged, stack intact. [Run 51861900043](https://github.com/uppin/tddy-coder/actions/runs/51861900043) |
+| `gh pr merge A --squash` and `gh pr merge A --squash --auto`, by hand | The same error, so it is not the workflow |
+| `gh stack merge A --yes --squash` | **Merged A** into the base (its own squash commit); GitHub retargeted B onto the base and rewrote B's head SHA |
+| `gh stack merge --yes --squash` on what was left (B, C) | **Merged B and C**, one squash commit each, in order; the stack closed |
+
+The error in every refused case is GitHub's, raised by the `mergePullRequest` GraphQL mutation that
+`gh pr merge` (and so `automerge.yml`) uses:
+
+```
+GraphQL: This pull request is part of a stack and must be merged using the asynchronous merge REST API.
+```
+
+So **for a registered stack member, `#automerge` is a no-op that ends in 😕** — bottom, middle or top.
+It does not merge the PR into its parent's branch (the old `pr-stack` worry), and it does not arm
+anything; it simply fails. The rule is therefore:
+
+| PR | Lands with |
+|---|---|
+| Standalone, base `master` (not in any registered stack) | `#automerge` (or `gh pr merge --squash`) |
+| Member of a registered stack | `gh stack merge [<PR#>] --yes --squash` — run it from the **orchestrator/operator**, never a worker. `<PR#>` merges everything from the bottom up to and including that PR, atomically (all or nothing); no argument merges the whole stack |
+
+What `gh stack merge` changes about the old per-PR loop:
+
+- **Contiguous from the bottom only.** A mid-stack PR cannot be merged on its own; `gh stack merge <N>`
+  takes everything below `<N>` with it. Drafts are refused (`pull request #N is a draft; mark it
+  ready for review before merging`) — and PRs that `gh stack link` itself creates are **drafts**, so
+  mark them ready first.
+- **Still a member after its parents land.** With A merged and B the only open PR (already retargeted
+  to the base), the stack stayed open and `#automerge` on B still failed with the same error
+  ([run 51862908038](https://github.com/uppin/tddy-coder/actions/runs/51862908038)). Only `gh stack merge`
+  lands it.
+- **No repoint.** Merging A retargeted B to the base on its own, and GitHub rewrote B's head
+  commit. `/repoint` is for the old chain-of-base-branches model; do not run it on a registered stack.
+- **Requirements still apply.** GitHub evaluates the ruleset when the merge runs, and
+  `gh stack merge` has no bypass (its own help: *"Bypassing merge requirements is not supported for
+  stacks"*), so on `master` every PR in the merged group needs the required checks green first.
+  Wait with `scripts/ci-status.sh --watch <PR>`; there is no `--auto` here (below).
+- **One squash commit per PR.** The probe's base received three commits, one per PR, not one for the
+  group.
+- **Merge queues** are supported by GitHub for stacks: a base that uses one gets the stack added to
+  the queue instead of merged directly (`gh stack merge --help`). This repo's `master` has no merge
+  queue.
+
+**What this probe could not test, and why it matters.** The scratch base carried no required
+checks, so `automerge.yml` always took its `gh pr merge --squash --auto` branch (`gh pr checks
+--required` exits non-zero when nothing is required). The branch it takes on `master` when the
+required checks are already green is `gh pr merge --squash` — measured above to fail with the same
+error — and when they are still pending it is the same `--auto`, which also failed in the probe
+for a stack member. Whether `--auto` against a *blocked* stack PR on `master` fails the same way
+(it is a different GraphQL mutation internally) was **not** exercised, because forcing it needs a
+ruleset on the scratch base and the probe did not change repository settings. GitHub's own
+position: its [GA changelog](https://github.blog/changelog/2026-10-06-stacked-pull-requests-generally-available)
+says "auto-merge for stacks" is *rolling out over the next few weeks* as a **native GitHub
+feature that selects a group of PRs**, which is not what `gh pr merge --auto` does. Until a probe
+on a real stack with pending required checks shows otherwise, treat native auto-merge as
+unavailable for stack members and wait for the checks yourself.
+
+GitHub documents the API side: *"If you merge via the API and want to use stacked pull
+requests, you'll need to use the asynchronous merge API for stacks"* ([Merging stacked pull
+requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-stacked-pull-requests)).
+Making `automerge.yml` call that endpoint for stack members would be a code change to the
+workflow, and is **not** done here.
 
 ## Forks
 

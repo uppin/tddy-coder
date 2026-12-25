@@ -1,5 +1,5 @@
 ---
-description: "Land every PR of a stack in three waves: a global comment sweep with the reaction protocol (thumbs-up / thumbs-down+reply / rocket) into a living merge plan, then a bottom-up per-PR fix pass gated locally only - no CI wait, then the bottom-up CI gate, the #automerge squash gate, and the repoint that nothing does for you once a predecessor lands"
+description: "Land every PR of a stack in three waves: a global comment sweep with the reaction protocol (thumbs-up / thumbs-down+reply / rocket) into a living merge plan, then a bottom-up per-PR fix pass gated locally only - no CI wait, then the bottom-up CI gate, then `gh stack merge` (a registered stack's only landing path - #automerge fails on a stack member), with the repoint reserved for an unregistered chain"
 ---
 
 ## Merge Stack — Land a Stack, Bottom-Up, in Three Waves
@@ -10,7 +10,7 @@ Land every PR in a stack, in three waves:
 |---|---|---|---|
 | **1 — Sweep** | whole stack, once | validate every open review comment against the code, signal each verdict with a **reaction**, route each fix to the PR that owns it in a living merge plan | the plan is written and its decisions recorded |
 | **2 — Fix** | PR-by-PR, bottom-up | apply each PR's assigned fixes, **local pass only** (`cargo fmt` / `cargo clippy` / `./test -p …`) — push and move on, **never waiting for CI** | local checks green |
-| **3 — Merge** | PR-by-PR, bottom-up | re-sweep new comments, fix whatever CI surfaced, clear the four required checks, squash-merge through the `#automerge` gate, then **repoint** the successor — because nothing does it for you | the four required checks green, per PR |
+| **3 — Merge** | PR-by-PR, bottom-up | re-sweep new comments, fix whatever CI surfaced, clear the required checks, squash-merge with **`gh stack merge`** (a registered stack; `#automerge` fails on a stack member), then verify the successor — GitHub retargets it itself; only an *unregistered* chain needs a **repoint** | the required checks green, per PR |
 
 Wave 2 exists so every PR's fixes are pushed early: by the time Wave 3 reaches a PR, its CI has been
 running since Wave 2 pushed it — the fix pass and the CI runs pipeline instead of serializing. That
@@ -43,9 +43,12 @@ gh pr list --state open --json number,headRefName,baseRefName
 git merge-base --is-ancestor origin/<base> origin/<branch>   # is this PR current with its base?
 ```
 
-Merging is `gh pr merge --squash` or the `#automerge` comment gate; repointing is `/repoint`.
-**Registering a stack does not make GitHub merge or restack it** — this command is the loop that
-does, one PR at a time.
+Merging a **registered** stack is `gh stack merge <N> --yes --squash`; `gh pr merge` and the
+`#automerge` comment are **refused by GitHub for any stack member** ("part of a stack and must be merged
+using the asynchronous merge REST API" — [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)). For an unregistered chain
+of base branches, merging is `gh pr merge --squash` or `#automerge`, and repointing is `/repoint`.
+**Registering a stack does not make GitHub merge it** — this command is the loop that does, one PR at a
+time (GitHub does retarget the next PR after `gh stack merge`; it does not run the merge).
 
 Branch names follow **`feature/<stack-slug>/<node>`**, one namespace per stack, which pairs with the
 `(#<slug> K/N)` group in the titles.
@@ -99,8 +102,9 @@ answers):
 - a red check that will not go green after a third consecutive push — never skip it, never
   `#forcemerge`
 
-**Not stops** (stay in the loop): checks still pending, `#automerge` taking a few seconds
-to leave its 🚀, GitHub's auto-merge queue holding a PR until the last check lands, a red check you
+**Not stops** (stay in the loop): checks still pending, `gh stack merge` still being evaluated by GitHub
+(or, on a standalone PR, `#automerge` taking a few seconds to leave its 🚀 / GitHub's auto-merge queue holding
+it until the last check lands), a red check you
 can fix in this PR, a comment you can verify is already addressed. A status line to the user is
 optional and does not end the run.
 
@@ -124,10 +128,10 @@ That gap is exactly what `/repoint` exists for, and why
 Wave 3 has a repoint step (3f) rather than a "verify the restack happened" step. Do not wait for a
 restack; there isn't one.
 
-**2. The merge gate is a comment, not a button.** `master` carries a ruleset requiring four checks,
-so a PR is blocked until they pass, and the repo's mechanism for landing one is
-`.github/workflows/automerge.yml` — see [§ The merge gate](#3d-clear-the-merge-gate-automerge).
-That workflow always merges **squashed**.
+**2. The merge gate depends on whether the PR is in a registered stack.** `master` carries a ruleset
+requiring the Rust checks, so a PR is blocked until they pass. A **registered stack** lands with
+`gh stack merge <N>` (3d); the comment gate `.github/workflows/automerge.yml` is for a standalone PR or
+an unregistered chain and **fails on a stack member**. Both merge **squashed**.
 
 **3. Bottom-up order is load-bearing.** A successor's diff is only meaningful once its predecessor
 has landed and it has been repointed. Never merge PRₖ₊₁ before PRₖ reports `MERGED`.
@@ -162,8 +166,8 @@ gh api repos/{owner}/{repo} --jq '{delete_branch_on_merge, allow_squash_merge, a
 merge deletes the predecessor's branch for you — which retargets the successor's base ref (good) and
 would **close** any open PR based on a branch you delete by hand later (golden rule 2). Plan the
 repoint order around whichever is true, and say in the report that the setting forced it.
-`allow_auto_merge: false` means `#automerge` cannot arm and will report a failure reaction instead
-of merging.
+`allow_auto_merge: false` means `#automerge` cannot arm (on a standalone PR) and will report a failure
+reaction instead of merging; on a registered stack it fails regardless, so this setting is irrelevant there.
 
 **Merging is irreversible and outward-facing.** The invocation is the request to land; before the
 first merge, re-read the plan and confirm no `⛔` row still blocks the PR about to merge.
@@ -615,9 +619,33 @@ regenerated TypeScript side (`packages/tddy-web/src/gen/*_pb.ts`), and nothing t
 against each other — the halves drift silently and the failure surfaces at runtime, not as a build
 break. Regenerate, then `grep -r` the old name across `packages/` before you call the check fixed.
 
-**3d. Clear the merge gate (`#automerge`).**
+**3d. Clear the merge gate.**
 
-The gate is a comment, handled by `.github/workflows/automerge.yml`
+**Registered stack (the normal case — `gh stack view` shows it): `gh stack merge`.** `#automerge` and
+`gh pr merge` do **not** work on any member of a registered stack — GitHub rejects them with *"This pull
+request is part of a stack and must be merged using the asynchronous merge REST API"*, the workflow
+reacts 😕 and nothing merges. Measured on the bottom PR, the middle PR and by hand
+([ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)). Land the PR with:
+
+```bash
+gh stack merge <N> --yes --squash     # <N> and every PR below it, atomically; below-<N> PRs are already merged
+```
+
+- It needs `<N>` and everything below it **ready (not draft) with the required checks green** — GitHub
+  evaluates the ruleset at merge time and `gh stack merge` has no bypass. Wait with
+  `scripts/ci-status.sh --watch <N>`; there is no armed/auto variant to lean on.
+- It merges contiguously from the bottom: you cannot land a mid-stack PR alone, so 3d for PRₖ runs only
+  after PRₖ₋₁ is `MERGED`.
+- One squash commit per PR. It takes **no `--subject`**, so the title caveat below applies in its
+  strict form: reword a one-commit PR's commit before merging.
+- GitHub retargets the next PR to the base and rewrites its head. **3f is therefore a verification,
+  not a repoint.**
+- You may batch several already-green PRs in one call (`gh stack merge <top>`), which GitHub merges
+  atomically (all or nothing); the one-at-a-time loop is the default because a red check in PRₖ₊₁
+  must not block PRₖ.
+
+**Standalone PR on `master`, or an unregistered chain: the `#automerge` comment.** The gate is a comment,
+handled by `.github/workflows/automerge.yml`
 ([`docs/dev/guides/ci.md` § Automerge](../../docs/dev/guides/ci.md#automerge)):
 
 | Comment | Effect | Reaction |
@@ -677,7 +705,8 @@ until [ "$(gh pr view <N> --json state --jq .state)" = "MERGED" ]; do sleep 15; 
 gh pr view <N> --json mergeCommit --jq .mergeCommit.oid
 ```
 
-An armed `#automerge` is **not** a merge — GitHub holds the PR until the last required check lands.
+(A `gh stack merge` is synchronous: it prints `✓ Merged #N` or the ruleset's refusal.) An armed
+`#automerge` on a standalone PR is **not** a merge — GitHub holds it until the last required check lands.
 Poll to `MERGED` before touching the next PR. If it never gets there, read `gh pr checks <N>` and
 `mergeStateStatus`: `BLOCKED` with everything green usually means a required context is not
 reporting at all — a hard stop to report (to the orchestrator, which names it to the operator
@@ -687,7 +716,12 @@ Mark the PR ✅ in the plan with its squash SHA, and check that no ledger row st
 **A row still open against a merged PR is a defect that just shipped** — say so, and raise it as a
 follow-up rather than pretending it landed.
 
-**3f. Repoint the successors — nothing does it for you.**
+**3f. Repoint the successors — an unregistered chain only; on a registered stack, verify.**
+
+For a **registered stack**, `gh stack merge` already retargeted the successor onto the base and rewrote
+its head, so run only the check below and expect `base=master`, `OPEN`, `MERGEABLE` and `files=` its own
+count; do **not** run `/repoint` (it would rebase over GitHub's rewrite). If those do not hold, that is a
+defect to report, not a repoint to improvise. The rest of this step is for an unregistered chain.
 
 ```bash
 git fetch origin --prune
@@ -770,8 +804,8 @@ point.
 
 ### Final report
 
-Per PR: number, node id, final title as it landed, squash SHA, and how it was merged (`#automerge` /
-direct `gh pr merge --squash`), and the decisions recorded along the way. Then the
+Per PR: number, node id, final title as it landed, squash SHA, and how it was merged (`gh stack merge` for a registered stack; `#automerge` /
+direct `gh pr merge --squash` for a standalone PR or unregistered chain), and the decisions recorded along the way. Then the
 final topology (`gh pr list --state open`), the state of anything still open,
 and any fix you made along the way — a merged PR's title cannot be corrected, so say what went to
 `master`.
@@ -831,12 +865,14 @@ Mark anything not green with an explicit visual indicator rather than burying it
   not quietly close it.
 - **Bottom-up, one at a time.** Wave 2 fixes and Wave 3 merges both walk the stack from the bottom;
   never merge PRₖ₊₁ before PRₖ reports `MERGED`. A multi-parent node waits for **all** its parents.
-- **Squash, always.** `#automerge` merges squashed; a direct merge passes `--squash`. Never a merge
+- **Squash, always.** `gh stack merge` and `#automerge` merge squashed; a direct merge passes `--squash`. Never a merge
   commit, never a rebase-merge.
-- **Nothing restacks for you.** Every merge is followed by a repoint of its successors
-  (`/repoint`, or an `--onto` rebase by hand). Never assume GitHub did it.
+- **Restack depends on registration.** After a `gh stack merge`, GitHub retargets and rewrites the
+  successor itself — verify it, do not repoint. On an *unregistered* chain nothing restacks for you:
+  every merge is followed by a repoint of its successors (`/repoint`, or an `--onto` rebase by hand).
 - **Set the subject deliberately.** `COMMIT_OR_PR_TITLE` uses a one-commit PR's *commit* subject;
-  `#automerge` cannot override it. Reword the commit, or merge with `--subject`.
+  `#automerge` and `gh stack merge` cannot override it. Reword the commit, or (standalone PR / unregistered
+  chain only) merge with `gh pr merge --subject`.
 - **Never `#forcemerge`.** Fix red CI in the PR that broke it; never patch it in a successor; never
   cancel or force a workflow, re-run only a genuine infra failure once; stop after the same check
   fails on a third consecutive push to one PR.

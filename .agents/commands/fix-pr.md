@@ -282,10 +282,12 @@ report — repeated red on the same target means the diagnosis is wrong or the f
 environmental, and more blind pushes only burn CI. Likewise stop and report (to your orchestrator
 when you have one) if a fix for one failure keeps causing another.
 
-**This command does not merge.** Landing the PR is `/squash-pr` (single PR) or `/merge-pr-stack` (a
-whole stack), and the merge gate is the `#automerge` comment described in
-`docs/dev/guides/ci.md` § Automerge. Never post `#automerge` — and above all never `#forcemerge`,
-which merges past red or still-running checks — from here.
+**This command does not merge.** Landing the PR is `/squash-pr` (a standalone PR based on `master`, via the
+`#automerge` comment described in `docs/dev/guides/ci.md` § Automerge) or `/merge-pr-stack` (a whole
+registered stack, via `gh stack merge` — `#automerge` fails on a stack member,
+[ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
+Never post `#automerge` or run `gh stack merge` — and above all never `#forcemerge`, which merges past
+red or still-running checks — from here.
 
 ## Report
 

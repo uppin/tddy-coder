@@ -18,7 +18,7 @@ file says what each modifier **is**, so that a tag means the same thing in every
 | `#glm` (`#cursor-subagent` is the same tag) | Offload the same implementation stages to the Cursor agent CLI (`agent -p`, one session per stage continued with `--resume`) on the model `glm-5p3-flash` (`agent --model glm-5p3-flash`), driven by a Sonnet · low subagent, on this machine. Honoured wherever `#muse` is | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
 | `#composer` | The same offload on the newest Composer model. The **only** tag that selects Composer: `#glm` and `#cursor-subagent` never do | [`cursor-subagent`](../cursor-subagent/SKILL.md) |
 | `#sccache` | Run every `cargo`/`./dev cargo`/`./test` command through the **shared local sccache** whose cache lives in the **main checkout** (`<main>/.sccache`), so every worktree reuses the others' compiled crates. Environment only: no repo or `~/.cargo` change. Honoured by every flow that compiles Rust | § [*`#sccache`*](#sccache--the-shared-local-compile-cache) below |
-| `#automerge` | Merge intent: `/green-yolo` runs its Phase D | `.agents/commands/green-yolo.md` § *Phase D* |
+| `#automerge` | Merge intent: `/green-yolo` runs its Phase D (posts the comment on a standalone PR only; on a registered-stack member it ends at READY, NOT MERGED and leaves `gh stack merge` to the orchestrator) | `.agents/commands/green-yolo.md` § *Phase D* |
 
 **Implications**: `#glm` and `#cursor-subagent` are one modifier, on `glm-5p3-flash`; `#composer` implies
 neither and neither implies it. `#sccache` combines with any other modifier, and an offload driver puts the § *`#sccache`* exports in the offloaded agent's prompt. No other modifier implies another, and no command implies
@@ -76,6 +76,13 @@ on GitHub, not on the agent, and are posted only where a command says so. Writin
 invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
 the modifier is the developer's merge intent, and `/green-yolo` Phase D decides whether the comment
 follows.
+
+The `#automerge` **comment** only lands a **standalone PR whose base is `master`**. On a PR that is a
+member of a registered `gh stack` it does nothing but fail with 😕 (GitHub: *"part of a stack and must be
+merged using the asynchronous merge REST API"* — measured on the bottom, the middle and by hand with
+`gh pr merge`; see [ci.md § Registered stacks](../../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
+A stack lands with `gh stack merge`, which is the orchestrator's, never a worker's. So the `#automerge`
+*modifier* on a stack member means "land this when the orchestrator lands the stack", not "post the comment".
 
 ## Where a modifier comes from
 
