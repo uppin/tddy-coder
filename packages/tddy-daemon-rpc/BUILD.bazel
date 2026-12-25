@@ -58,14 +58,34 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
     ],
+    # macOS Seatbelt suites: a nested sandbox profile is refused inside Bazel's sandbox (lesson 51)
+    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md`).
     excluded_tests = [
-        "tests/async_start_acceptance.rs",
         "tests/in_jail_conversation_acceptance.rs",
         "tests/sandboxed_codebase_seatbelt_acceptance.rs",
-        "tests/settling_git_key_gate_acceptance.rs",
-        "tests/workspace_tool_sandbox_acceptance.rs",
         "tests/workspace_tool_sandbox_seatbelt_acceptance.rs",
     ],
-    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
-    test_data = ["//:workspace-cargo-files"],
+    # Suites that run the host's OpenSSH tools (`ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
+    # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        "tests/async_start_acceptance.rs",
+        "tests/settling_git_key_gate_acceptance.rs",
+    ],
+    # Reads tddy-session-lifecycle's and tddy-daemon's sources and manifests through `CARGO_MANIFEST_DIR/..`.
+    per_test_data = {
+        "tests/rpc_handlers_shape.rs": ["//:workspace-cargo-files"],
+    },
+    # Binaries the suites start: the stub agent, `tddy-tools` (the daemon's toolchain finds it, `async_start`) and
+    # `tddy-askpass` (`settling_git_key_gate`). A binary is no edge the flat-dependency guard reads (`guard.py`), so the
+    # wiring `tddy-tools-cli` here adds none. Three packages' binaries, so one staged directory (lesson 72).
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
+    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/tddy-daemon-rpc-test-bin-dir"},
 )
