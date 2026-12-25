@@ -5,6 +5,7 @@
 //! A destination therefore either does not exist or holds a complete clone — never a half-written
 //! one that a later start's "already present" check would mistake for a project.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use crate::git_progress::GitProgress;
@@ -109,6 +110,7 @@ fn group_exists(group: libc::pid_t) -> bool {
 /// Skips (Ok) when `destination` already exists.
 #[cfg(unix)]
 pub fn clone_with_progress(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     os_user: &str,
     git_url: &str,
@@ -131,7 +133,7 @@ pub fn clone_with_progress(
         destination.display()
     );
     let partial = partial_sibling(destination)?;
-    let outcome = run_into(os_user, git_url, &partial, env, on_started, on_progress);
+    let outcome = run_into(git, os_user, git_url, &partial, env, on_started, on_progress);
     match outcome {
         Ok(()) => fs.rename(&partial, destination).map_err(|e| {
             remove_partial(fs, &partial);
@@ -151,6 +153,7 @@ pub fn clone_with_progress(
 
 #[cfg(not(unix))]
 pub fn clone_with_progress(
+    _git: &GitProgram,
     _fs: &dyn tddy_fs::Fs,
     _os_user: &str,
     _git_url: &str,
@@ -188,6 +191,7 @@ fn remove_partial(fs: &dyn tddy_fs::Fs, partial: &Path) {
 /// Run `git clone --progress` into `partial` and read its stderr until it closes.
 #[cfg(unix)]
 fn run_into(
+    git: &GitProgram,
     os_user: &str,
     git_url: &str,
     partial: &Path,
@@ -205,7 +209,7 @@ fn run_into(
     // Refused here, before any fork, when this process cannot become `os_user`.
     let change = plan_privilege_change(target)?;
 
-    let mut command = tddy_git_exec::git_command()?;
+    let mut command = git.command();
     command
         .args(["clone", "--progress"])
         .arg(git_url)

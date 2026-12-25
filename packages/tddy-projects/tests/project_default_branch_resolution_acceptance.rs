@@ -100,8 +100,12 @@ fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_
     .expect("register legacy project");
 
     // When
-    let resolved =
-        effective_integration_base_ref_for_project(&projects_dir, "legacy-1").expect("resolve");
+    let resolved = effective_integration_base_ref_for_project(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &projects_dir,
+        "legacy-1",
+    )
+    .expect("resolve");
 
     // Then — the live probe picks the branch the repo actually has, not a hardcoded origin/master.
     assert_eq!(resolved, "origin/main");
@@ -139,8 +143,12 @@ fn a_stored_default_branch_wins_over_the_legacy_probe() {
     .expect("register project with stored default");
 
     // When
-    let resolved =
-        effective_integration_base_ref_for_project(&projects_dir, "set-1").expect("resolve");
+    let resolved = effective_integration_base_ref_for_project(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &projects_dir,
+        "set-1",
+    )
+    .expect("resolve");
 
     // Then — the stored ref is authoritative; the probe (which would pick origin/master) never runs.
     assert_eq!(resolved, "origin/release/2025");
