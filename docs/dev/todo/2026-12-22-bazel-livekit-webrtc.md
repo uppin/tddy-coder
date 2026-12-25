@@ -31,7 +31,6 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-coder-cli` | 25 | root | — |
 | `tddy-daemon` | 29 | root | — |
 | `tddy-desktop` | 30 | root | `2026-12-22-bazel-tauri-desktop.md` |
 | `tddy-e2e` | 16 | root | — |
@@ -39,8 +38,5 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 | `tddy-livekit-compat-tests` | 1 | root | — |
 | `tddy-livekit-screen-capture` | 15 | root | — |
 | `tddy-rdp` | 16 | root | — |
-| `tddy-remote-git-repo-cli` | 15 | root | — |
 | `tddy-screenshare` | 15 | root | — |
-| `tddy-session-sync-cli` | 15 | root | — |
-| `tddy-tools-cli` | 25 | root | — |
 | `tddy-vnc` | 16 | root | — |

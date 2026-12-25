@@ -200,7 +200,7 @@ fn cli_accepts_evaluate_goal() {
 #[cfg(unix)]
 fn standalone_demo_goal() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-demo-standalone");
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-demo-standalone-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     create_fake_claude_quick_exit(&tmp).expect("create fake claude");
@@ -250,7 +250,8 @@ fn standalone_demo_goal() {
 #[test]
 fn cli_accepts_validate_goal() {
     // Given
-    let session_dir = std::env::temp_dir().join("tddy-cli-validate-test");
+    let session_dir =
+        std::env::temp_dir().join(format!("tddy-cli-validate-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&session_dir);
 
     // When -- validate should be recognized by the argument parser
@@ -292,7 +293,8 @@ fn cli_accepts_validate_goal() {
 #[cfg(unix)]
 fn cli_accepts_update_docs_goal() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-update-docs-test");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-cli-update-docs-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     create_fake_claude_quick_exit(&tmp).expect("create fake claude");
@@ -353,7 +355,7 @@ fn cli_accepts_update_docs_goal() {
 #[cfg(unix)]
 fn cli_accepts_refactor_goal() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-refactor-test");
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-refactor-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     create_fake_claude_quick_exit(&tmp).expect("create fake claude");
@@ -401,7 +403,8 @@ fn cli_accepts_refactor_goal() {
 #[cfg(unix)]
 fn log_config_file_output_redirects_logs() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-log-config-file-test");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-log-config-file-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
     let debug_file = tmp.join("debug.log");

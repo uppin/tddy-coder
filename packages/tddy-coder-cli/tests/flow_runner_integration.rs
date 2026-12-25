@@ -10,7 +10,8 @@ mod common;
 use std::path::PathBuf;
 
 fn temp_output_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-plan-test");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-flowrunner-plan-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create output dir");
     dir

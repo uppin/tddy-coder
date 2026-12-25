@@ -41,7 +41,8 @@ fn web_port_alone_errors_with_clear_message() {
 #[test]
 fn web_bundle_path_alone_errors_with_clear_message() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-web-bundle-path-alone");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-web-bundle-path-alone-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let mut cmd = tddy_coder_bin();
@@ -129,7 +130,8 @@ impl Drop for KillOnDrop {
 #[cfg(unix)]
 fn daemon_with_web_flags_serves_index_html_at_root() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-web-daemon-serve-test");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-web-daemon-serve-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 
