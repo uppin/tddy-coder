@@ -740,7 +740,10 @@ units. Never done: a 6h revision that moves a node out of a registered stack —
 `gh stack unstack`, a hard safety rule; the orchestrator names it to the operator.
 
 Never done by a stage agent: `#forcebuild` and dispatching workflows on a branch (the orchestrator's
-recorded decision). Never done at all: `#automerge` (a merge the user has not asked for), `#forcemerge`,
+recorded decision), and landing. Landing is the orchestrator's, with no operator approval: a
+standalone PR (base master) with `#automerge` once green and mergeable, a stack bottom-up with
+`gh stack merge` once green ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+Never done at all: `#forcemerge`,
 `gh stack unstack`,
 `--force` on a push (an explicit `--force-with-lease` with the expected SHA is pre-approved), on
 `git worktree add` or on a rebase (the one exception is `git worktree remove --force` in step 3, which

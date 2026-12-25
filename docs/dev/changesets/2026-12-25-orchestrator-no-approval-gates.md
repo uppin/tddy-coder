@@ -19,7 +19,9 @@ Operator request, 2026-12-25.
   own replies — a closing **Waiting on you** list with what to do and where — and no child relies on the
   operator reading its view. A child's operator question is relayed and answered back, replacing the
   2026-12-02 "do not relay" rule. Its goal becomes each stack ready to merge to master in the shortest
-  possible time, with any blocker on that path handled at P0.
+  possible time, with any blocker on that path handled at P0. Landing needs no operator approval: the
+  orchestrator lands a green, mergeable standalone PR with `#automerge` and a stack bottom-up with
+  `gh stack merge`; a worker never merges.
 
 Package record: [tddy-agent-launch](../../../packages/tddy-agent-launch/docs/changesets/2026-12-25-orchestrator-no-approval-gates.md).
 Feature doc: [Project concept § Role prompt](../../ft/daemon/project-concept.md).

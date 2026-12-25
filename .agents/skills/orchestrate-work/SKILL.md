@@ -159,7 +159,7 @@ rebasing its own branch, reading CI, opening/readying its own PR, deleting its o
 
 | Never | Why |
 |---|---|
-| merge; auto-merge and force-merge tokens | merging is the operator's call |
+| merge; auto-merge and force-merge tokens | landing is the orchestrator's (§9); `#forcemerge` is never posted by anyone |
 | force-build tokens | a second one cancels the running CI |
 | dispatching workflows | dispatch runs do not count as the PR's checks |
 | unstacking or re-registering a stack | breaks the stack; never unstack — re-registering is the orchestrator's |
@@ -295,15 +295,16 @@ The operator is only in your session. No worker relies on them reading its view.
 | Situation | Do |
 |---|---|
 | A former approval gate (a plan, tests, a link change, a deferral, a reply, a fork) | never ask, never park: take the recommended option — yours or the worker's — and record it in the PR's `## Decisions` ([AGENTS.md](../../../AGENTS.md#decisions--no-operator-approval-gates)) |
-| What truly needs the operator (a credential or login, a path grant, others' resources, a merge they have not asked for) | do not do it yourself; name it in your own reply's closing **Waiting on you** list — which task or PR, what to do, where to do it, since when — and keep everything else moving |
+| Ready to land (green and mergeable) | land it yourself, no approval: a standalone PR (base master) with an `#automerge` comment, a stack bottom-up with `gh stack merge`; never `#forcemerge` |
+| What truly needs the operator (a credential or login, a path grant, others' resources) | do not do it yourself; name it in your own reply's closing **Waiting on you** list — which task or PR, what to do, where to do it, since when — and keep everything else moving |
 | A hand move the tooling refused | not done by hand: record a TODO and continue |
 | Notifications | only on completion or a real block — never routine progress |
 | Every stage transition | update the work queue (§1), then re-post the status table: **task, PR, stage, state, head SHA** |
 | Trunk moves (earlier tasks merged) | refresh, check which open tasks need a rebase, tell those workers |
 
 **Final report**: what is green (with counts), the decisions taken (each recorded in its PR), cleanup
-done, then **Waiting on you**: the merge of every ready stack and anything else only the operator
-can do, each with what to do and where — or one line saying nothing waits.
+done, what landed, then **Waiting on you**: anything only the operator can do, each with what to do and
+where — or one line saying nothing waits.
 
 ## 10. Common failure modes
 

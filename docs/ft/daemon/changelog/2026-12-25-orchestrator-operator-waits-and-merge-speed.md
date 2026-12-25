@@ -6,4 +6,5 @@ that waits on the operator is named in the orchestrator's own replies, in a clos
 there and answered back into the child, never left in the child's view. Children no longer wait on operator
 approval gates; they decide and record each decision in the PR under `## Decisions`. The orchestrator's goal
 is each stack ready to merge to master in the shortest possible time, with any blocker on that path handled
-at P0. See [Project concept § Role prompt](../project-concept.md).
+at P0, and it lands what is ready without operator approval (`#automerge` for a standalone PR,
+`gh stack merge` bottom-up for a stack). See [Project concept § Role prompt](../project-concept.md).

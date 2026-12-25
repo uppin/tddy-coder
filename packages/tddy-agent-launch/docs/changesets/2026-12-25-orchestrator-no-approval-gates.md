@@ -8,7 +8,8 @@
   you** list names every operator item with what to do and where). *Answer a session's question* now
   answers itself or relays the question to the operator and answers back, replacing the "do not relay" rule;
   the status-update rule ends with blockers, then **Waiting on you**. *Keep the queue moving* gains
-  *Blockers first* and *Ready to merge*.
+  *Blockers first* and *Land what is ready* (no operator approval: `#automerge` for a standalone PR,
+  `gh stack merge` bottom-up for a stack).
 - **Tests** (`tests/project_home_prompt_activity_guidance.rs`) — the "do not relay" pin is replaced by pins
   for the operator-only-here assumption, the **Waiting on you** list, no approval gates, and the goal.
 

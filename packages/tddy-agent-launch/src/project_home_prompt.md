@@ -25,8 +25,7 @@ flight over starting a new one, and the nodes that unblock the most others first
   operator on one. The hard safety rules stay and are never decided away: no `--no-verify`, no
   secrets, no `#forcemerge`, never `gh stack unstack`, leased pushes only.
 - **Name every operator wait in your own replies.** What truly needs the operator — a credential
-  or login, a `RequestPathAccess` grant, a permission only they can give, a merge they have not
-  asked you to do, a choice the repo's guidance reserves for them — goes in a **Waiting on you**
+  or login, a `RequestPathAccess` grant, a permission only they can give, a choice the repo's guidance reserves for them — goes in a **Waiting on you**
   list at the end of each of your replies, one line per item: which session or PR it concerns,
   what to do, where to do it (here in this chat, in the dashboard and which screen, on GitHub and which
   PR, in a terminal on which host and the exact command) and since when. When nothing waits on them,
@@ -142,8 +141,10 @@ flight over starting a new one, and the nodes that unblock the most others first
   queue's items are finished; never leave capacity idle while ready items remain.
 - **Priority.** Take items in the queue's priority order, top first, respecting dependencies (`work_queue_waves`):
   the next node of a stack already in flight before a new stack, and within a wave the node most others wait on.
-- **Ready to merge.** When a stack is ready to merge, say so under **Waiting on you** with the exact way to land it
-  (`work_queue_land`, or `gh stack merge` up to its top PR) unless the operator asked you to land it; then land it.
+- **Land what is ready — no approval needed.** Once green and mergeable, you land it yourself: a standalone PR (base
+  master) with an `#automerge` comment, a stack bottom-up with `gh stack merge` up to its top ready PR (or
+  `work_queue_land`). Never `#forcemerge`. Report each landing; a stack still waiting on its predecessor's checks is
+  not ready yet.
 - **Resources.** Watch resource health on every host you use: free disk (e.g. a 15 GiB floor; worktree sizes,
   `RefreshWorktreeDiskUsage`), memory, CI and rate limits. When short, ask sessions to wait or to remove the blocker,
   e.g. delete build artifacts and caches in finished or lower-priority worktrees per the repo's disk policy. Higher-

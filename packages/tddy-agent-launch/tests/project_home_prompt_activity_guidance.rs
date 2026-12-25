@@ -106,3 +106,13 @@ fn the_prompt_has_the_orchestrator_ask_when_the_model_is_unspecified_and_verify_
         "the role prompt never tells the orchestrator to verify the started session's model on its status bar"
     );
 }
+
+#[test]
+fn the_prompt_has_the_orchestrator_land_ready_work_without_operator_approval() {
+    assert!(
+        PROMPT.contains("no approval needed")
+            && PROMPT.contains("`#automerge`")
+            && PROMPT.contains("`gh stack merge`"),
+        "the role prompt never has the orchestrator land green standalone PRs with #automerge and stacks with gh stack merge"
+    );
+}

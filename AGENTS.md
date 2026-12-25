@@ -207,8 +207,11 @@ work goes on.
 - **A worker with an orchestrator sends the decision in its report** (`tddy-tools send`); the
   orchestrator may overrule it. The operator is assumed to be only in the orchestrator's session:
   nothing relies on them reading a worker's view, and what truly needs them (a credential, a path
-  grant, a merge they have not asked for, a choice this file reserves for them) is named by the
-  orchestrator in its own replies, with what to do and where.
+  grant, a choice this file reserves for them) is named by the orchestrator in its own replies, with
+  what to do and where.
+- **Landing is the orchestrator's, with no operator approval**: once green and mergeable, a
+  standalone PR (base master) lands with an `#automerge` comment, and a stack lands bottom-up with
+  `gh stack merge`. A worker never merges.
 - **Decide for the fastest safe path to master**: take your own recommendation, finish the work rather
   than defer it, and fix rather than park.
 - **The hard safety rules stay and are never decided away**: never `--no-verify`, never commit
