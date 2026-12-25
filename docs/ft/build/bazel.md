@@ -38,8 +38,9 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
   `linux-aarch64` LLVM 21.1.8) with `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, and
   `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`,
-  `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, and `libclang1-11` — so no host `clang-21`, PipeWire/SPA/GLib dev
-  packages, or `pkg-config` are required on Linux under Bazel (macOS stays on Xcode/CLT).
+  `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, `libfontconfig`, and `libclang1-11` — plus bundled `freetype-sys`
+  and `libz-sys` — so no host `clang-21`, PipeWire/SPA/GLib/FreeType/Fontconfig dev packages, or `pkg-config` are
+  required on Linux under Bazel (macOS stays on Xcode/CLT).
 - The four LiveKit client CLIs (`tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`) build and
   test too. A test that starts binaries of several packages (or a target not named like its binary) is handed one staged
   directory of `<name>` symlinks as `TDDY_WORKSPACE_BIN_DIR`, which re-enables `tddy-integration-tests`' ACP test with

@@ -13,6 +13,7 @@ exports_files([
     "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
+    "yeslogic-fontconfig-sys-no-pkg-config.patch",
 ])
 
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.

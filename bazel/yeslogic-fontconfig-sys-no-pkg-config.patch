@@ -1,0 +1,17 @@
+--- a/build.rs
++++ b/build.rs
+@@ -5,6 +5,14 @@ fn main() {
+         println!("cargo:rustc-cfg=feature=\"dlopen\"");
+     }
+     if !(dlopen || cfg!(feature = "dlopen")) {
++        // Applied under Bazel only (tddy-coder's bazel/yeslogic-fontconfig-sys-no-pkg-config.patch):
++        // On Linux, link `fontconfig` by bare name so Bazel's hermetic `--sysroot` resolves
++        // `libfontconfig.so` (and its DT_NEEDED `libexpat.so.1` / `libfreetype.so.6`) without
++        // host `pkg-config` emitting `-L /usr/lib/<triplet>`.
++        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
++            println!("cargo:rustc-link-lib=fontconfig");
++            return;
++        }
+         pkg_config::find_library("fontconfig").unwrap();
+     }
+ }
