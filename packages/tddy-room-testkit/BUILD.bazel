@@ -1,0 +1,15 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-room-testkit",
+    deps = [
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-host-service",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+    ],
+    # Test support only: `wiring_tests_only` in the flat-dependency classification.
+    testonly = True,
+)

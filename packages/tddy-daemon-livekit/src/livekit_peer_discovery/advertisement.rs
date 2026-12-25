@@ -74,23 +74,7 @@ pub fn sandboxed_codebase_support() -> Option<SandboxedCodebaseSupport> {
     })
 }
 
-/// This daemon's signing identity as it goes on the wire, ready to advertise.
-///
-/// Two opaque strings, deliberately: the crate that owns the keypair
-/// (`tddy_daemon_auth::DaemonSigningKey`) builds this and hands it in, so the key material and the
-/// crypto types stay off this crate's dependency path while the fleet still learns the key.
-///
-/// [`Default`] advertises no key: the advertisement then omits the pair, and peers refuse the
-/// daemon's tokens rather than guess. No production daemon runs discovery without a key —
-/// `runtime::build` starts the loop only for a daemon that signs — so it serves the suites that
-/// exercise discovery without a signing identity.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AdvertisedSigningKey {
-    /// The key id, as `tddy_github::session_token_v2::KeyId` renders it.
-    pub key_id: String,
-    /// SPKI DER, base64url without padding.
-    pub public_key: String,
-}
+pub use crate::api::AdvertisedSigningKey;
 
 fn is_zero(value: &u64) -> bool {
     *value == 0

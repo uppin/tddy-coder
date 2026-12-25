@@ -51,6 +51,7 @@ _ON_BAZEL = [
     "tddy-daemon-auth",
     "tddy-daemon-extensions",
     "tddy-daemon-kernel",
+    "tddy-daemon-livekit",
     "tddy-daemon-sandbox",
     "tddy-demo",
     "tddy-demo-runner",
@@ -86,6 +87,7 @@ _ON_BAZEL = [
     "tddy-remote-git-repo",
     "tddy-remote-shell",
     "tddy-room-client",
+    "tddy-room-testkit",
     "tddy-rpc",
     "tddy-sandbox",
     "tddy-sandbox-app",
@@ -145,7 +147,6 @@ _ON_BAZEL = [
 _OFF_BAZEL = [
     "tddy-coder-cli",
     "tddy-daemon",
-    "tddy-daemon-livekit",
     "tddy-daemon-rpc",
     "tddy-desktop/src-tauri",
     "tddy-e2e",
@@ -154,7 +155,6 @@ _OFF_BAZEL = [
     "tddy-livekit-screen-capture",
     "tddy-rdp",
     "tddy-remote-git-repo-cli",
-    "tddy-room-testkit",
     "tddy-screenshare",
     "tddy-session-lifecycle",
     "tddy-session-sync-cli",
@@ -192,6 +192,7 @@ filegroup(
 FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-credential-sync/api",
     "tddy-credentials/api",
+    "tddy-daemon-livekit/api",
 ]
 
 # Every rule of those packages with its inputs, for //tools/flat-dependencies:guard_test (the edges between targets).

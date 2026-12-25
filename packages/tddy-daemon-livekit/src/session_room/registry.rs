@@ -92,21 +92,7 @@ pub struct SessionRoomHosting<'a> {
     pub session_dir: &'a Path,
 }
 
-/// What makes a session's terminal drivable over LiveKit, named here so [`SessionRoomRegistry`] can
-/// establish it in the same breath as the room without knowing what a PTY is.
-///
-/// The room and the terminal bridge are two participants serving one session, and they are wanted
-/// at the same moment: when something reaches that session *over LiveKit*. The desktop's own host
-/// is reached over IPC and needs neither, which is why neither is created when a session starts.
-#[async_trait::async_trait]
-pub trait SessionTerminalBridge: Send + Sync {
-    /// Put a participant serving `session_id`'s terminal into the room a remote client drives it
-    /// from, unless one is already there or this session has no terminal to bridge.
-    ///
-    /// A session with no terminal is not a failure — not every session type has one, and the room
-    /// is not the terminal's to refuse. A session that has one and could not be bridged is.
-    async fn bridge(&self, session_id: &str) -> Result<(), Status>;
-}
+pub use crate::api::SessionTerminalBridge;
 
 /// Which stage of opening a session's room failed.
 ///
