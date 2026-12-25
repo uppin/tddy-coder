@@ -281,7 +281,7 @@ split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefor
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications (15 edges total). Every one is cut in two
-separate split PRs off `master` that land **before** `#1357` (order: `#1358` + `#1359` → `#1357` → wave-3 rebase):
+separate split PRs off `master` that land **before** `#1357` (order: `#1358` → `#1359` → `#1357` → wave-3 rebase; `#1359` rebases onto `master` after `#1358` merges):
 
 | Split PR | Edge | Kind | Why no row may hold it |
 | --- | --- | --- | --- |
