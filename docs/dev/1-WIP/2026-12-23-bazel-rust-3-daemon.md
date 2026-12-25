@@ -22,6 +22,30 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Completes step 3; `n10` claims final deletion.
 - **Code issues:** `packages/tddy-daemon/docs/code-issues/` has 4 open unclaimed code-shape findings + 1 already marked Resolved in #1145 — all unrelated to adding Bazel files.
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 5, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-daemon` (`packages/tddy-daemon`) | `wiring` | Moves onto Bazel (multi-user composition root and binary) |
+| `tddy-model-registry` (`packages/tddy-model-registry`) | `deep_module` | **Cuts forbidden test edge `tddy-model-registry` → `tddy-daemon`** and re-enables `tddy-model-registry-unit` + `test-model_registry_service_acceptance` |
+
+- **Forbidden edge cut (3 of 3 wave-3 "edges no row may hold"):**
+  - **`tddy-model-registry` → `tddy-daemon` (test-only):** `packages/tddy-model-registry/tests/model_registry_service_acceptance.rs` (lines 620 & 634) is the ONLY Rust code in `tddy-model-registry` importing `tddy_daemon` — and it only uses `tddy_daemon::config::DaemonConfig`, which is merely a re-export of `tddy_daemon_kernel::config::DaemonConfig` (`tddy-daemon-kernel` is already a direct dependency of `tddy-model-registry`!).
+  - **Fix:** Swap those 2 lines in `model_registry_service_acceptance.rs` to `tddy_daemon_kernel::config::DaemonConfig`, delete `tddy-daemon = { path = "../tddy-daemon" }` from `packages/tddy-model-registry/Cargo.toml` `[dev-dependencies]`, remove `unit_tests = False` and `excluded_tests` in `packages/tddy-model-registry/BUILD.bazel` (without adding `//packages/tddy-daemon` to `dev_deps`). **Wave-3 forbidden edges reach 0!**
+- **Edges added (rule 11):**
+  - `//packages/tddy-daemon:*` (`wiring`) → its existing workspace dependencies (a wiring node may depend on any class).
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move `tddy-daemon` from `_OFF_BAZEL` to `_ON_BAZEL` (auto-included in `FLAT_DEPENDENCY_PACKAGES`).
+- **Allowlist rows:** 0 `waits_for` rows, 0 rows cut, 0 rows added.
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before / after | Test lines before / after | Treatment |
+  |---|---|---|---|
+  | `tddy-daemon` | 6,167 / 6,167 | **17,513** (over limit) / **17,513** | **none** (Bazel migration adds 0 Rust lines; test split tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`) |
+  | `tddy-model-registry` | 2,464 / 2,464 | 3,402 / 3,402 | none |
+
 ## Affected packages
 
 - [`tddy-daemon`](../../../packages/tddy-daemon/)
@@ -47,6 +71,12 @@ beside cargo.
 - Root `BUILD.bazel`: move `tddy-daemon` from `_OFF_BAZEL` to `_ON_BAZEL`
 - Re-enable `tddy-model-registry` (`dev_deps += ["//packages/tddy-daemon", "//packages/tddy-session-lifecycle"]`, drop `unit_tests = False` and `excluded_tests`, remove old `excluded` line from `bazel/acceptance/sandbox-runner.txt`), plus any `tddy-session-lifecycle` test that only waited on `bin-tddy-daemon` (Lesson 38)
 - `bazel/acceptance/daemon.txt` and `docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md`
+
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - **Cut forbidden test edge `tddy-model-registry` → `tddy-daemon`:** replace the 2 `tddy_daemon::config::DaemonConfig` lines in `packages/tddy-model-registry/tests/model_registry_service_acceptance.rs` with `tddy_daemon_kernel::config::DaemonConfig` and remove `tddy-daemon` from `packages/tddy-model-registry/Cargo.toml` `[dev-dependencies]` (never adding `//packages/tddy-daemon` to `tddy-model-registry/BUILD.bazel`)
+  - Re-enable `tddy-model-registry-unit` and `test-model_registry_service_acceptance` in `packages/tddy-model-registry/BUILD.bazel`
+  - Root `BUILD.bazel`: move `tddy-daemon` from `_OFF_BAZEL` to `_ON_BAZEL` (`FLAT_DEPENDENCY_PACKAGES`)
+  - Verify `scripts/flat-dependencies-check.sh` exits 0
 
 ## Boundaries
 
@@ -74,6 +104,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 | `n5 (#1343)` session-lifecycle (`feature/bazel-rust-3/session-lifecycle`) | `//packages/tddy-session-lifecycle` | `tddy-daemon` normal dep | modify `n5 (#1343)`'s Bazel targets |
 | `n7 (#1345)` daemon-rpc (`feature/bazel-rust-3/daemon-rpc`) | `//packages/tddy-daemon-rpc` | `tddy-daemon` normal dep | modify `n7 (#1345)`'s Bazel targets |
 | `n8 (#1346)` telegram-control (`feature/bazel-rust-3/telegram-control`) | `//packages/tddy-telegram-control` | `tddy-daemon` normal dep | modify `n8 (#1346)`'s Bazel targets |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Cuts forbidden edge `tddy-model-registry` → `tddy-daemon` (final wave-3 edge no row may hold) | add `//packages/tddy-daemon` to `tddy-model-registry/BUILD.bazel` or add any allowlist row |
 
 ## Draft PR contract
 
@@ -168,6 +199,13 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Level:** build + test targets under Bazel, run by `scripts/bazel-acceptance.sh`, plus scoped cargo/Bun tests for any Rust or script change this node introduces.
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
+
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] **Cut forbidden edge `tddy-model-registry` → `tddy-daemon`:** replace `tddy_daemon::config::DaemonConfig` with `tddy_daemon_kernel::config::DaemonConfig` at lines 620 & 634 of `packages/tddy-model-registry/tests/model_registry_service_acceptance.rs`, and remove `tddy-daemon` from `packages/tddy-model-registry/Cargo.toml` `[dev-dependencies]`.
+2. [ ] In `packages/tddy-model-registry/BUILD.bazel`, remove `unit_tests = False` and `excluded_tests = ["tests/model_registry_service_acceptance.rs"]` (relying on `//packages/tddy-session-lifecycle` already wired in `#1343` under `T22`, with NO `//packages/tddy-daemon` dep!).
+3. [ ] Move `tddy-daemon` from `_OFF_BAZEL` to `_ON_BAZEL` in root `BUILD.bazel`.
+4. [ ] Verify `scripts/flat-dependencies-check.sh` and `scripts/bazel-acceptance.sh bazel/acceptance/daemon.txt` exit 0; record final Metrics before/after in the PR body.
 
 ## Acceptance tests
 
@@ -286,7 +324,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress

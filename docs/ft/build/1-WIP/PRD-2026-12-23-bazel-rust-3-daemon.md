@@ -41,9 +41,17 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-daemon.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- **Cuts the 3rd and final wave-3 forbidden edge (`tddy-model-registry` → `tddy-daemon`, test-only)** with a 2-line import swap to `tddy_daemon_kernel::config::DaemonConfig` and removing `tddy-daemon` from `packages/tddy-model-registry/Cargo.toml` `[dev-dependencies]`.
+- `tddy-daemon` is classified `wiring` (6,167 prod / 17,513 test — Rule 10 treatment `none`, 0 Rust lines added; split tracked in `2026-12-25-flat-dependencies-split-order.md`).
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/daemon.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0
