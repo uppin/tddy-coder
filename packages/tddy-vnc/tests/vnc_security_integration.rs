@@ -8,6 +8,8 @@
 //! TLSPlain by comparing the received username and password, Apple Remote Desktop by computing
 //! the Diffie-Hellman secret from the server's own private key and decrypting the credentials.
 
+#![allow(unexpected_cfgs)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,7 +21,12 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
-use tddy_screenshare::{AuthenticationRefused, ConnectTarget, Credentials, ScreenSharingClient};
+#[cfg(not(tddy_bazel_api))]
+use tddy_screenshare::api as screenshare_api;
+#[cfg(tddy_bazel_api)]
+use tddy_screenshare_api::api as screenshare_api;
+
+use screenshare_api::{AuthenticationRefused, ConnectTarget, Credentials, ScreenSharingClient};
 use tddy_vnc::vnc_client::VncClientState;
 
 // ── RFB security type numbers ─────────────────────────────────────────────────

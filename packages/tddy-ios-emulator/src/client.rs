@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
+use crate::screenshare_api::{AdvertisedMethod, ConnectTarget, Credentials, ScreenSharingClient};
 use anyhow::Context as _;
-use tddy_screenshare::{AdvertisedMethod, ConnectTarget, Credentials, ScreenSharingClient};
 
 use crate::error::SimulatorError;
 use crate::geometry::{DeviceViewport, ScreenPoint};

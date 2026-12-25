@@ -1,3 +1,4 @@
+use crate::screenshare_api::Credentials;
 use crate::security::types::SecurityError;
 use crate::security::vencrypt::username_and_password;
 use crate::security::AES_BLOCK_LEN;
@@ -8,7 +9,6 @@ use aes::cipher::{generic_array::GenericArray, BlockEncrypt, KeyInit};
 use md5::{Digest, Md5};
 use num_bigint::BigUint;
 use rustls::crypto::ring;
-use tddy_screenshare::Credentials;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// What an Apple Remote Desktop server sends before the client answers.

@@ -1,0 +1,12 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-livekit-screen-capture",
+    bins = {"tddy-livekit-screen-capture": "src/main.rs"},
+    deps = [
+        "//packages/tddy-fs",
+        "//packages/tddy-livekit",
+    ],
+    dev_deps = ["//packages/tddy-fs-testing"],
+    test_bins = {"tddy-livekit-screen-capture": ":bin-tddy-livekit-screen-capture"},
+)

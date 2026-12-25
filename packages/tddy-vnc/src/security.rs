@@ -37,13 +37,13 @@ mod vencrypt;
 
 use std::time::Duration;
 
+use crate::screenshare_api::{AdvertisedMethod, Credentials};
 #[cfg(test)]
 use aes::cipher::generic_array::GenericArray;
 #[cfg(test)]
 use aes::cipher::KeyInit;
 #[cfg(test)]
 use num_bigint::BigUint;
-use tddy_screenshare::{AdvertisedMethod, Credentials};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 const VENCRYPT_PLAIN: u32 = 256;

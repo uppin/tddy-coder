@@ -10,6 +10,8 @@
 //! `RdpServer` uses `Rc` internally (making its futures `!Send`), so `FakeRdpServer`
 //! runs on a dedicated OS thread with a single-threaded Tokio runtime and a `LocalSet`.
 
+#![allow(unexpected_cfgs)]
+
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,7 +25,12 @@ use ironrdp_server::{
 use tokio::sync::mpsc;
 
 use tddy_rdp::rdp_client::RdpClient;
-use tddy_screenshare::client::{ConnectTarget, Credentials, ScreenSharingClient as _};
+#[cfg(not(tddy_bazel_api))]
+use tddy_screenshare::api as screenshare_api;
+#[cfg(tddy_bazel_api)]
+use tddy_screenshare_api::api as screenshare_api;
+
+use screenshare_api::{ConnectTarget, Credentials, ScreenSharingClient as _};
 
 // ── Crypto provider ───────────────────────────────────────────────────────────
 

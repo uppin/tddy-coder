@@ -51,9 +51,12 @@ const WIRING: &[&str] = &[
     "tddy-session-sync-cli",
     "tddy-tools-cli",
     "tddy-rdp",
+    "tddy-rdp-whole",
     "tddy-vnc",
+    "tddy-vnc-whole",
     // The iOS Simulator bridge: a screen-sharing bridge binary like tddy-vnc and tddy-rdp.
     "tddy-ios-emulator",
+    "tddy-ios-emulator-whole",
     "tddy-e2e",
 ];
 

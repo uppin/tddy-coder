@@ -4,9 +4,16 @@
 //!
 //! Run: `TDDY_IOS_SIM_UDID=<udid> cargo test -p tddy-ios-emulator --test simulator_production -- --ignored`
 
+#![allow(unexpected_cfgs)]
+
+#[cfg(not(tddy_bazel_api))]
+use tddy_screenshare::api as screenshare_api;
+#[cfg(tddy_bazel_api)]
+use tddy_screenshare_api::api as screenshare_api;
+
 use pretty_assertions::assert_ne;
+use screenshare_api::{ConnectTarget, Credentials, ScreenSharingClient};
 use tddy_ios_emulator::IosSimulatorClient;
-use tddy_screenshare::{ConnectTarget, Credentials, ScreenSharingClient};
 
 #[tokio::test]
 #[ignore = "needs a booted iOS Simulator on a macOS host"]

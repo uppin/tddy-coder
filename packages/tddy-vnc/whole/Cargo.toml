@@ -1,0 +1,18 @@
+[package]
+name = "tddy-vnc-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring binary for tddy-vnc: binds VncClientState into tddy-screenshare's bridge loop"
+
+[[bin]]
+name = "tddy-vnc"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+env_logger = "0.11"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+tddy-vnc = { path = ".." }
+tddy-screenshare = { path = "../../tddy-screenshare" }
