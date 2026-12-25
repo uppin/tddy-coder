@@ -71,9 +71,6 @@ common:ci --curses=no
 common:ci --color=yes
 common:ci --show_progress_rate_limit=30
 common:ci --repo_env=CARGO_BAZEL_TIMEOUT=1800
-# The CI runner is Ubuntu 24.04, whose default cc is GCC: webrtc-sys's build script rejects GCC and any
-# clang below 21, so the auto-configured C toolchain is clang 21 (installed by .github/workflows/bazel.yml).
-common:ci --repo_env=CC=/usr/bin/clang-21
 test:ci --test_output=errors
 
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).

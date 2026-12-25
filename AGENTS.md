@@ -19,7 +19,7 @@
 **Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
 
 **Bazel** builds the Rust workspace beside cargo — no nix; cargo stays the build of record. On a PR the
-non-required **`Bazel`** check (`.github/workflows/bazel.yml`, Ubuntu 24.04 with clang 21) builds and tests the Bazel targets the
+non-required **`Bazel`** check (`.github/workflows/bazel.yml`, Ubuntu 24.04) builds and tests the Bazel targets the
 change reaches plus their dependents; `scripts/bazel-acceptance.sh --all` checks every crate locally. See
 [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); moving a crate follows the
 [`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill, which records each lesson in the

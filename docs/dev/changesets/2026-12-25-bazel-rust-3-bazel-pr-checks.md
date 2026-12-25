@@ -20,7 +20,7 @@ stays the build of record.
 - **`.bazelrc`**: a `ci` config (download retries, plain progress, `CARGO_BAZEL_TIMEOUT=1800`), turned on by the job
   through the untracked `user.bazelrc`.
 - **Docs**: `AGENTS.md` (Toolchain), `docs/dev/guides/bazel.md` § CI, `docs/dev/guides/ci.md` § Bazel check and the
-  required-checks note, the `migration-to-bazel` skill's rules and lesson 67.
+  required-checks note, the `migration-to-bazel` skill's rules and lesson 82.
 
 Evidence: `bun test ./scripts/bazel-affected.test.ts ./scripts/bazel-ci.test.ts` — 79 pass. On this host the selection read
 the real query (1,551 rules, 120 packages, ~0.3 s): a `tddy-git-exec` source selects 77 builds and 1,059 tests (it sits
@@ -28,9 +28,9 @@ under every test through the stub git), a `docs/` change selects nothing, a full
 non-hermetic tests. Every run is cold until the cache of 12/12 (#1363).
 
 Decisions: the Ubuntu 24.04 x86_64 runner (operator decision 2026-12-25, over the macOS host the layer was proven on),
-with clang 21 from apt.llvm.org (key checked by fingerprint) as Bazel's C compiler through `common:ci
---repo_env=CC=/usr/bin/clang-21`, and the nix shell's Linux `-dev` packages from apt — chosen over a hermetic
-`toolchains_llvm` module, which would add a `bazel_dep` and a 1–2 GB archive per cold run; the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
+with no C toolchain or media `-dev` packages installed by the job — clang, `libclang` and the media sysroot come from
+Bazel's hermetic toolchain (#1369), which this check depends on; only `pkg-config`, the Tauri WebKitGTK/GTK stack,
+`libfontconfig-dev` and `zsh` come from apt; the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
 any file no target declares; a separate workflow so a red `Bazel` run never holds the snapshot release.
 
 At wrap time the stack below (#1340–#1348) was still at its contract stage, so this PR's own full `Bazel` run reports their

@@ -326,8 +326,8 @@ everything that depends on them — still builds, and that the hermetic tests am
   [CI mode](#web-only-and-docs-only-prs) is `full`; and a manual dispatch, which builds everything.
   `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
-  `.bazelversion`. The job installs clang 21 from LLVM's apt repository (signing key checked by fingerprint) and the
-  `-dev` packages the nix dev shell gives cargo; `--config=ci` makes clang 21 Bazel's C compiler.
+  `.bazelversion`. The C/C++ toolchain and the media libraries come from Bazel (#1369); the job installs only the
+  Tauri (WebKitGTK/GTK) and fontconfig `-dev` packages, `pkg-config` and `zsh`.
 - **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
   cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
   `Cargo.toml`, `.bazelrc` and the check's own files); `scripts/bazel-acceptance.sh` builds and tests that

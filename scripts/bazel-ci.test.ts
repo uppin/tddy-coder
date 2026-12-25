@@ -81,34 +81,38 @@ describe("the Bazel workflow", () => {
     expect(job["timeout-minutes"]).toBeGreaterThan(0);
   });
 
-  test("installs clang 21 from apt.llvm.org, checking the signing key's fingerprint, before Bazel runs", () => {
+  test("installs no C toolchain: Bazel brings its own clang and libclang (#1369)", () => {
+    // When
+    const run = steps(bazelJob()).map((step) => step.run ?? "").join("\n");
+
+    // Then
+    expect(run).not.toContain("apt.llvm.org");
+    expect(run).not.toMatch(/\bclang\b|libclang/);
+  });
+
+  test("installs the libraries the host still provides, before Bazel runs, and none Bazel delivers", () => {
     // Given
     const all = steps(bazelJob());
-    const install = all.findIndex((step) => /apt\.llvm\.org/.test(step.run ?? ""));
+    const install = all.findIndex((step) => /apt-get install/.test(step.run ?? ""));
     const query = all.findIndex((step) => /bazel.*query/.test(step.run ?? ""));
 
     // Then
     expect(install).toBeGreaterThanOrEqual(0);
     expect(install).toBeLessThan(query);
-    const run = all[install].run ?? "";
-    expect(run).toContain("llvm-toolchain-noble-21");
-    expect(run).toContain("6084F3CF814B57C1CF12EFD515CF4D18AF4F7421");
-    expect(run).toMatch(/apt-get install[^\n]*\bclang-21\b/);
-  });
-
-  test("installs the system libraries the Linux build links, the ones the nix dev shell provides", () => {
-    // When
-    const run = stepRunning(bazelJob(), /apt\.llvm\.org/)?.run ?? "";
-
-    // Then: webrtc-sys (glib), libspa-sys (pipewire, libclang), xcap (wayland, gbm, xcb), Tauri (WebKitGTK 4.1)
-    for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libclang-21-dev", "libwayland-dev", "libgbm-dev", "libxcb1-dev", "libwebkit2gtk-4.1-dev", "libgtk-3-dev", "libsoup-3.0-dev", "librsvg2-dev"]) {
-      expect(run).toContain(pkg);
+    const words = (all[install].run ?? "").split(/\s+/);
+    // Tauri (WebKitGTK 4.1 and its GTK stack) and fontconfig are probed on the host through pkg-config
+    for (const pkg of ["pkg-config", "libfontconfig-dev", "libwebkit2gtk-4.1-dev", "libgtk-3-dev", "libsoup-3.0-dev", "librsvg2-dev"]) {
+      expect(words).toContain(pkg);
+    }
+    // #1369's sysroot delivers these; webrtc-sys runs with no host pkg-config, so it never finds libva
+    for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libspa-0.2-dev", "libwayland-dev", "libdrm-dev", "libegl-dev", "libgbm-dev", "libxcb1-dev", "libva-dev"]) {
+      expect(words).not.toContain(pkg);
     }
   });
 
   test("installs zsh, the login shell tddy-agent-launch's Coder back-channel test starts", () => {
     // When
-    const run = stepRunning(bazelJob(), /apt\.llvm\.org/)?.run ?? "";
+    const run = stepRunning(bazelJob(), /apt-get install/)?.run ?? "";
 
     // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell; the runner image has none
     expect(run.split(/\s+/)).toContain("zsh");
@@ -269,11 +273,11 @@ describe("around the Bazel workflow", () => {
     }
   });
 
-  test("the ci config makes Bazel's C toolchain clang 21, which webrtc-sys requires (it rejects GCC)", () => {
+  test(".bazelrc names no host C compiler, so the C toolchain is the one Bazel delivers", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
 
     // Then
-    expect(bazelrc).toMatch(/^common:ci --repo_env=CC=\/usr\/bin\/clang-21$/m);
+    expect(bazelrc).not.toMatch(/--repo_env=CC=/);
   });
 });

@@ -8,8 +8,10 @@ name: Bazel
 # draft until it is marked ready for review or carries a `#forcebuild` comment (build-gate.yml,
 # forcebuild.yml). See docs/dev/guides/ci.md § Bazel check.
 #
-# Runs on Ubuntu 24.04 with clang 21 from apt.llvm.org (the ci config makes it Bazel's C
-# compiler). No Bazel cache is kept between runs yet: every run starts cold.
+# Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
+# GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
+# job installs only what Bazel does not deliver. No Bazel cache is kept between runs yet: every run
+# starts cold.
 
 on:
   pull_request:
@@ -39,8 +41,8 @@ jobs:
     # Bazel target.
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
-    # Ubuntu is a reviewed change. The image ships clang 18 and none of the GUI/media headers, so
-    # the steps below add clang 21 and the libraries the nix dev shell provides.
+    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain (#1369); the image has no
+    # WebKitGTK or fontconfig headers and no zsh, so a step below adds them.
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -62,33 +64,19 @@ jobs:
       # bun runs scripts/bazel-affected.ts; no nix shell, as in the build gate.
       - uses: oven-sh/setup-bun@v2
 
-      # webrtc-sys's build script rejects GCC and any clang below 21 (docs/dev/guides/bazel.md);
-      # Ubuntu 24.04 ships 18, so clang 21 comes from LLVM's own apt repository, whose signing key
-      # is checked by fingerprint. The -dev packages are the ones the nix dev shell gives cargo
-      # (flake.nix): glib for webrtc-sys, pipewire + libclang (bindgen) for libspa-sys, wayland /
-      # gbm / drm / egl / xcb for xcap, WebKitGTK 4.1 and its GTK stack for Tauri.
-      - name: Install clang 21 and the Linux system libraries
+      # No C toolchain and no media -dev packages here: Bazel delivers clang, libclang and the
+      # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
+      # no host pkg-config. What is left is still probed on the host through pkg-config: WebKitGTK
+      # 4.1 and its GTK stack for Tauri, and fontconfig (yeslogic-fontconfig-sys, under tddy-e2e).
+      # zsh is the login shell tddy-agent-launch's Coder back-channel test starts.
+      - name: Install the Tauri and fontconfig libraries, and zsh
         run: |
           set -euo pipefail
-          key=/etc/apt/keyrings/apt.llvm.org.asc
-          sudo install -d -m 0755 /etc/apt/keyrings
-          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee "$key" >/dev/null
-          fingerprint="$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" { print $10; exit }')"
-          if [ "$fingerprint" != "6084F3CF814B57C1CF12EFD515CF4D18AF4F7421" ]; then
-            echo "::error::the apt.llvm.org signing key has fingerprint '$fingerprint', not LLVM's 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421"
-            exit 1
-          fi
-          echo "deb [signed-by=$key] https://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" \
-            | sudo tee /etc/apt/sources.list.d/llvm-toolchain-21.list
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends clang-21 libclang-21-dev pkg-config \
-            libglib2.0-dev libfontconfig-dev libva-dev \
-            libwayland-dev wayland-protocols libdrm-dev libegl-dev libgbm-dev libxcb1-dev \
-            libpipewire-0.3-dev libspa-0.2-dev \
+          sudo apt-get install -y -q --no-install-recommends pkg-config libfontconfig-dev \
             libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev glib-networking librsvg2-dev \
             libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libatk1.0-dev \
             zsh
-          /usr/bin/clang-21 --version | head -1
 
       - name: Bazel is the image's bazelisk
         run: |
