@@ -2008,11 +2008,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P423",
-      "from": "tddy-agent-launch",
-      "to": "tddy-stdio"
-    },
-    {
       "row": "P424",
       "from": "tddy-agent-launch",
       "to": "tddy-task"
@@ -2058,11 +2053,6 @@
       "to": "tddy-pty"
     },
     {
-      "row": "P435",
-      "from": "tddy-cli-sessions",
-      "to": "tddy-stdio"
-    },
-    {
       "row": "P436",
       "from": "tddy-cli-sessions",
       "to": "tddy-task"
@@ -2096,11 +2086,6 @@
       "row": "P443",
       "from": "tddy-coder",
       "to": "tddy-pty"
-    },
-    {
-      "row": "P444",
-      "from": "tddy-coder",
-      "to": "tddy-stdio"
     },
     {
       "row": "P445",
@@ -2141,11 +2126,6 @@
       "row": "P455",
       "from": "tddy-daemon-kernel",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "P456",
-      "from": "tddy-daemon-kernel",
-      "to": "tddy-stdio"
     },
     {
       "row": "P457",
@@ -2193,11 +2173,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P467",
-      "from": "tddy-daemon-sandbox",
-      "to": "tddy-stdio"
-    },
-    {
       "row": "P468",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-task"
@@ -2236,11 +2211,6 @@
       "row": "P477",
       "from": "tddy-index-daemon",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P478",
-      "from": "tddy-index-daemon",
-      "to": "tddy-stdio"
     },
     {
       "row": "P479",
@@ -2356,11 +2326,6 @@
       "row": "P507",
       "from": "tddy-sandbox-runner",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "P508",
-      "from": "tddy-sandbox-runner",
-      "to": "tddy-stdio"
     },
     {
       "row": "P509",
@@ -2523,11 +2488,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P543",
-      "from": "tddy-session-tool-client",
-      "to": "tddy-stdio"
-    },
-    {
       "row": "P544",
       "from": "tddy-session-worktree",
       "to": "tddy-fs"
@@ -2556,11 +2516,6 @@
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P553",
-      "from": "tddy-supervisor",
-      "to": "tddy-stdio"
     },
     {
       "row": "P555",
@@ -2603,19 +2558,9 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P563",
-      "from": "tddy-toolcall",
-      "to": "tddy-stdio"
-    },
-    {
       "row": "P564",
       "from": "tddy-tools",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P566",
-      "from": "tddy-tools",
-      "to": "tddy-stdio"
     },
     {
       "row": "P567",
@@ -2986,11 +2931,6 @@
       "row": "T66",
       "from": "tddy-telegram-control",
       "to": "tddy-actions"
-    },
-    {
-      "row": "T69",
-      "from": "tddy-workflow-recipes",
-      "to": "tddy-stdio"
     },
     {
       "row": "T70",

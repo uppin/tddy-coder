@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 12 crate(s), 12 allowlist row(s) cut, a new contract part + constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/stdio-contract` · **Title**: `refactor(stdio): inject stdio endpoints through a contract and cut every visible stdio edge (#flat-deps 4/15)`
+**PR**: [#1374](https://github.com/uppin/tddy-coder/pull/1374) · **Branch**: `feature/flat-deps/stdio-contract` · **Title**: `refactor(stdio): inject stdio endpoints through a contract and cut every visible stdio edge (#flat-deps 4/15)`
 
 ## Initial Discovery
 
@@ -159,8 +159,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-stdio-contract.txt` (the c
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
