@@ -35,8 +35,9 @@ tddy_rust_crate(
     },
     stage_test_bins = True,
     # The script-contract tests read the shipped root scripts and templates, found as `CARGO_MANIFEST_DIR/../..`.
-    test_data = [
-        "//:e2e-root-files",
-        "//:workspace-cargo-files",
-    ],
+    test_data = ["//:e2e-root-files"],
+    per_test_data = {
+        # Checks that the installed supervisor config names no coding agent, by the spec file names.
+        "tests/install_supervisor.rs": ["//packages/tddy-coding-agent-specs:specs"],
+    },
 )

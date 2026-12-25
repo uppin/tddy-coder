@@ -223,6 +223,7 @@ fn run_install_args_in(
 ) -> std::process::ExitStatus {
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
+    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(args);
     for (k, v) in env {
@@ -591,6 +592,7 @@ fn install_user_mode_writes_user_service_and_config() {
     // When
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
+    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(["--systemd", "--user"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");
@@ -658,6 +660,7 @@ fn install_user_mode_puts_the_git_ssh_shim_on_the_user_bin_path() {
     // When
     let mut cmd = Command::new("bash");
     cmd.current_dir(root);
+    cmd.env("PATH", tddy_e2e::test_util::path_without_relative_entries());
     cmd.arg(root.join("install"));
     cmd.args(["--systemd", "--user"]);
     cmd.env("INSTALL_NO_SYSTEMCTL", "1");

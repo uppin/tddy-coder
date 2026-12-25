@@ -55,3 +55,13 @@ impl PresenterView for NoopView {
     fn on_agent_output(&mut self, _text: &str) {}
     fn on_inbox_changed(&mut self, _inbox: &[String]) {}
 }
+
+/// This process's `PATH` without its relative entries — the value to hand a script run from a
+/// checkout copy. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so from a
+/// directory holding the repo's `install` a bare `install -m …` resolved to the script itself
+/// instead of coreutils' `install`. Under cargo `PATH` holds no relative entry: the same value.
+pub fn path_without_relative_entries() -> std::ffi::OsString {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::env::split_paths(&path).filter(|entry| entry.is_absolute()))
+        .expect("PATH entries rejoin")
+}

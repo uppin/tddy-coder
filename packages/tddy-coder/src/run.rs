@@ -3242,7 +3242,9 @@ fn run_full_workflow_tui(
             let result: anyhow::Result<()> = rt.block_on(async move {
                 let addr: std::net::SocketAddr = ([0, 0, 0, 0], port).into();
                 let listener = tokio::net::TcpListener::bind(addr).await?;
-                log::info!("gRPC server listening on port {}", port);
+                // The bound address, not `port`: `--grpc 0` asks the kernel for a free port, and a
+                // caller learns which one from this line.
+                log::info!("gRPC server listening on {}", listener.local_addr()?);
                 tonic::transport::Server::builder()
                     .add_service(
                         tddy_service::gen::tddy_remote_server::TddyRemoteServer::new(service),

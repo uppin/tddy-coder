@@ -16,10 +16,11 @@ use tddy_e2e::dev_script_contract::shell_code_lines;
 
 const SCRIPT: &str = "scripts/dev-process.sh";
 
+/// Absolute, because the checkouts a port is derived from run the script from another directory;
+/// `CARGO_MANIFEST_DIR` is relative under Bazel (a no-op under cargo).
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
+    std::path::absolute(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .expect("absolute repo root")
 }
 
 struct Outcome {
@@ -738,12 +739,17 @@ impl RunRecord {
     }
 }
 
+/// Whether `pid` still runs. A killed process its reaper has not collected yet is a zombie, which
+/// `kill -0` still reports: under Bazel a disowned leftover is reparented to the test runner's shell
+/// (`linux-sandbox` gives the test its own pid namespace), which reaps it when it next gets to it.
 fn alive(pid: &str) -> bool {
-    Command::new("kill")
-        .args(["-0", pid])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+    let out = Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .expect("run ps");
+    let stat = String::from_utf8_lossy(&out.stdout);
+    let stat = stat.trim();
+    !stat.is_empty() && !stat.starts_with('Z')
 }
 
 /// A detached process group standing in for an earlier run's daemon: it outlives the shell that

@@ -26,6 +26,7 @@ filegroup(
         "scripts/dev-runtime-binaries.sh",
         "scripts/package-deb.sh",
         "supervisor.yaml.production",
+        "test",
         "web-dev",
         ".config/livekit-server.image",
     ],
