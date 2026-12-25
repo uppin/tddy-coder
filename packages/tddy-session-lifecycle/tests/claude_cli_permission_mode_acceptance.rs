@@ -197,6 +197,23 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
     std::fs::write(projects_dir.join("projects.yaml"), yaml).unwrap();
 }
 
+/// [`write_echo_argv_script`] holding the PTY open afterwards, like a real agent: a stub that exits at
+/// once is gone from the manager before a test can look it up there.
+fn write_echo_argv_then_wait_script(dir: &std::path::Path) -> std::path::PathBuf {
+    let script_path = dir.join("stub_claude.sh");
+    std::fs::write(
+        &script_path,
+        "#!/bin/sh\necho \"ARGV: $@\"\nexec cat >/dev/null\n",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    script_path
+}
+
 fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
     let script_path = dir.join("stub_claude.sh");
     std::fs::write(&script_path, "#!/bin/sh\necho \"ARGV: $@\"\n").unwrap();
@@ -516,7 +533,7 @@ async fn start_session_rpc_threads_permission_mode_to_pty() {
     register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
 
     let stub_dir = tempfile::tempdir().unwrap();
-    let stub_path = write_echo_argv_script(stub_dir.path());
+    let stub_path = write_echo_argv_then_wait_script(stub_dir.path());
 
     let (_cfg_dir, config) = write_config_with_binary(stub_path.to_str().unwrap());
 

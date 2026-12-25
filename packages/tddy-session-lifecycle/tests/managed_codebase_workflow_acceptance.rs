@@ -141,7 +141,13 @@ fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path)
 /// Executable stub that echoes its argv (for asserting the claude argument list).
 fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
     let script_path = dir.join("stub_claude_argv.sh");
-    std::fs::write(&script_path, "#!/bin/sh\necho \"ARGV: $@\"\n").unwrap();
+    // Hold the PTY open like a real agent: a stub that exits at once is gone from the manager before
+    // the test looks it up there.
+    std::fs::write(
+        &script_path,
+        "#!/bin/sh\necho \"ARGV: $@\"\nexec cat >/dev/null\n",
+    )
+    .unwrap();
     make_executable(&script_path);
     script_path
 }
@@ -159,6 +165,8 @@ fn write_env_echo_script(dir: &std::path::Path) -> std::path::PathBuf {
             "for a in \"$@\"; do if [ \"$prev\" = \"--mcp-config\" ]; then cfg=\"$a\"; fi; prev=\"$a\"; done\n",
             "sock=$(sed -n 's/.*\"TDDY_SOCKET\": *\"\\([^\"]*\\)\".*/\\1/p' \"$cfg\" 2>/dev/null)\n",
             "echo \"ENVDUMP TDDY_SOCKET=[$sock]\"\n",
+            // Hold the PTY open like a real agent (see `write_echo_argv_script`).
+            "exec cat >/dev/null\n",
         ),
     )
     .unwrap();
@@ -179,6 +187,8 @@ fn write_argv_and_env_script(dir: &std::path::Path) -> std::path::PathBuf {
             "for a in \"$@\"; do if [ \"$prev\" = \"--mcp-config\" ]; then cfg=\"$a\"; fi; prev=\"$a\"; done\n",
             "sock=$(sed -n 's/.*\"TDDY_SOCKET\": *\"\\([^\"]*\\)\".*/\\1/p' \"$cfg\" 2>/dev/null)\n",
             "echo \"ENVDUMP TDDY_SOCKET=[$sock]\"\n",
+            // Hold the PTY open like a real agent (see `write_echo_argv_script`).
+            "exec cat >/dev/null\n",
         ),
     );
     script_path
