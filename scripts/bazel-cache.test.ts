@@ -15,7 +15,7 @@ import { type CacheEntry, cachesToDelete, type DiskEntry, directoryBytes, entrie
 
 const GIB = 1024 ** 3;
 const MASTER = "refs/heads/master";
-const PREFIX = "bazel-v1-Linux-X64-ubuntu24-clang21-";
+const PREFIX = "bazel-v1-Linux-X64-ubuntu24-";
 
 const entry = (id: number, key: string, ref: string, createdAt: string): CacheEntry => ({ id, key, ref, createdAt, sizeInBytes: 3 * GIB });
 
@@ -69,7 +69,7 @@ describe("retention", () => {
     // Given
     const caches = [
       entry(1, `${PREFIX}a-1`, MASTER, "2026-12-25T10:00:00Z"),
-      entry(2, "bazel-v1-Linux-ARM64-ubuntu24-clang21-a-1", MASTER, "2026-12-20T10:00:00Z"),
+      entry(2, "bazel-v1-Linux-ARM64-ubuntu24-a-1", MASTER, "2026-12-20T10:00:00Z"),
       entry(3, "nix-Linux-abc", MASTER, "2026-12-01T10:00:00Z"),
       entry(4, "v0-rust-test-shard-1-Linux-x64-abc", "refs/pull/9/merge", "2026-12-01T10:00:00Z"),
       entry(5, "webrtc-a545de4-linux-x64-release", MASTER, "2026-11-01T10:00:00Z"),

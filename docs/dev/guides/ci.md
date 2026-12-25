@@ -855,12 +855,12 @@ each entry is a multi-GB tarball that would otherwise pile up and evict the carg
 
 | | |
 |---|---|
-| Key | `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-clang21-…`; a clang point release keeps the key, as it keeps Bazel's action keys); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-` |
+| Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
 | Holds | Bazel's `--disk_cache` and `--repository_cache` (downloads only: `--config=ci` turns the repo contents cache off) |
 | Writer | a push to `master` only (`actions/cache/save`); pull requests and dispatches restore (`actions/cache/restore`) and never save, so no PR entry competes for the budget |
 | Trim | a marker is written before the build; afterwards `scripts/bazel-cache.ts prune` deletes every disk-cache file older than it — what the run neither read nor wrote. A hit bumps the entry's action result and output blobs, so nothing a later hit needs is lost |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed disk cache plus the repository cache; above it the save is skipped with a warning naming the size |
-| Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/toolchain prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
+| Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
 
 Steady state is one entry per os/arch of at most 4 GB — inside a budget that was already over 10 GB on 2026-12-06, so it

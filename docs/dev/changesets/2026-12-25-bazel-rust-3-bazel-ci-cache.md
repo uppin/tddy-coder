@@ -9,9 +9,9 @@ run the repository out of cache.
 - **Writer**: `bazel.yml` also runs on pushes to `master`, selecting every target. Only that run saves
   (`actions/cache/save@v6`). Pull requests and dispatches restore (`actions/cache/restore@v6`) and never save, so a PR adds
   nothing to the shared 10 GB.
-- **Key**: `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>`,
-  restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-` (the runner is
-  Ubuntu 24.04 with clang 21 since 11/12; a clang point release keeps the key).
+- **Key**: `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>`,
+  restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` (the C/C++ toolchain is
+  Bazel's, pinned by checksum in `MODULE.bazel` (#1369), so no host compiler version names the key).
 - **Content**: `~/.cache/bazel-disk-cache` and `~/.cache/bazel-repository-cache`; `common:ci --repo_contents_cache=` keeps
   extracted repositories out.
 - **Trim and ceiling**: a marker is written right after the restore. Before saving, `scripts/bazel-cache.ts prune` deletes
@@ -23,7 +23,7 @@ run the repository out of cache.
 - **Concurrency**: `master` runs are no longer cancelled by the next push, so a busy `master` still saves.
 
 Verified on this host before relying on it: a disk-cache hit bumps the mtime of the `ac/` entry and the output blobs it
-reads; only the `cas/` copies of action and command protos stay old, and no hit reads them (skill lesson 68).
+reads; only the `cas/` copies of action and command protos stay old, and no hit reads them (skill lesson 83).
 
 Evidence: `bun test ./scripts/bazel-cache.test.ts ./scripts/bazel-cache-ci.test.ts ./scripts/bazel-ci.test.ts
 ./scripts/bazel-affected.test.ts` — 108 pass (prune and directory size on real temporary directories).

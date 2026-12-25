@@ -61,7 +61,7 @@ jobs:
       # The trimmed disk cache above this is not saved: an entry this size already pushes the
       # repository's 10 GB toward evicting the cargo keys.
       BAZEL_CACHE_MAX_GB: "4"
-    # For the retention job: whether this run saved an entry, and the os/arch/toolchain prefix to trim.
+    # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
     outputs:
       saved: ${{ steps.save.outcome == 'success' && 'true' || 'false' }}
       prefix: ${{ steps.key.outputs.prefix }}
@@ -108,21 +108,18 @@ jobs:
           echo "Bazel launcher: $bazel_bin"
           USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
 
-      # The toolchain is part of the cache key: the runner image (ImageOS, e.g. ubuntu24) and clang's
-      # major version. A 21.1.x point release keeps the key, as it keeps Bazel's own action keys (the
-      # auto-configured toolchain names the compiler by its path, /usr/bin/clang-21, not by a hash);
-      # a new major or image starts a new entry (docs/dev/guides/bazel.md: after a host toolchain
-      # upgrade, delete the disk cache).
+      # The runner image (ImageOS, e.g. ubuntu24) is part of the cache key: it provides the host
+      # libraries the build still links (WebKitGTK, GTK, fontconfig). The C/C++ toolchain needs no
+      # segment of its own: MODULE.bazel pins it by checksum (#1369) and is hashed into the key, and
+      # Bazel's action keys cover the toolchain's files.
       - name: Cache key
         id: key
         run: |
           set -euo pipefail
-          clang_major="$(/usr/bin/clang-21 -dumpversion | cut -d. -f1)"
-          toolchain="${ImageOS}-clang${clang_major}"
-          echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
-          echo "prefix=bazel-v1-${RUNNER_OS}-${RUNNER_ARCH}-${toolchain}-" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "prefix=bazel-v1-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-" >> "$GITHUB_OUTPUT"
 
-      # Every run restores: the same Bazel inputs first, then any entry of this os/arch/toolchain (the
+      # Every run restores: the same Bazel inputs first, then any entry of this os/arch/image (the
       # second restore key is the `prefix` output spelled out, which the retention job trims). The
       # caches are content-addressed, so an older entry is a partial hit, never a wrong one. A
       # pull_request run reads master's entries; only a master push saves (below).
@@ -132,10 +129,10 @@ jobs:
           path: |
             ~/.cache/bazel-disk-cache
             ~/.cache/bazel-repository-cache
-          key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.toolchain }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
+          key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
-            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.toolchain }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
-            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.toolchain }}-
+            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
+            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-
 
       # Everything Bazel reads or writes from here on is newer than this marker; the prune before
       # the save deletes what is older. After the restore, whose files keep their saved mtimes.
@@ -206,7 +203,7 @@ jobs:
           path: |
             ~/.cache/bazel-disk-cache
             ~/.cache/bazel-repository-cache
-          key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.toolchain }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
+          key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,
   # so one entry per os/arch remains. Its own job so that no step running the tree's build holds
