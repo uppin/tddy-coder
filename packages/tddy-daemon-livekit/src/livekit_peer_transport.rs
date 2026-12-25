@@ -19,12 +19,12 @@ use std::sync::Arc;
 
 use livekit::prelude::Room;
 
-#[cfg(tddy_bazel_api)]
-use tddy_credential_sync_api::api::{
-    Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
-};
 #[cfg(not(tddy_bazel_api))]
 use tddy_credential_sync::api::{
+    Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
+};
+#[cfg(tddy_bazel_api)]
+use tddy_credential_sync_api::api::{
     Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords,
 };
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
