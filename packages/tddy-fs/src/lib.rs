@@ -8,10 +8,8 @@
 #[cfg(feature = "tokio")]
 mod async_fs;
 mod disk;
+mod helpers;
 mod mem;
-/// Support for tests of crates migrating onto the port.
-#[cfg(feature = "testing")]
-pub mod testing;
 
 use std::fmt::Debug;
 use std::io;
@@ -21,6 +19,7 @@ use std::time::SystemTime;
 #[cfg(feature = "tokio")]
 pub use async_fs::AsyncFs;
 pub use disk::DiskFs;
+pub use helpers::{first_existing_file, regular_files_in};
 pub use mem::MemFs;
 
 /// What [`Fs::metadata`] reports about a path.

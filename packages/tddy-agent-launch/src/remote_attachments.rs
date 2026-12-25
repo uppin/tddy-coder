@@ -20,7 +20,8 @@ pub(crate) async fn copy_attachments_to_target(
     session_dir: &Path,
     worktree: &str,
 ) -> Result<(), Status> {
-    let attachments = tddy_workflow::list_session_attachments(session_dir);
+    let attachments =
+        tddy_session_files::session_attachments::list_session_attachments_on(fs, session_dir);
     if attachments.is_empty() {
         return Ok(());
     }

@@ -392,11 +392,14 @@ async fn serve(
         // socket are counted under the `agent` listener.
         let multi = MultiRpcService::new(entries);
         let dispatch: Arc<dyn tddy_rpc::RpcService> = match &metrics {
-            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
-                multi,
-                Arc::clone(metrics),
-                tddy_metrics::listeners::AGENT_SOCKET,
-            )),
+            Some(metrics) => {
+                let recorder = Arc::clone(metrics) as Arc<dyn tddy_rpc::RpcCallRecorder>;
+                Arc::new(tddy_rpc::InstrumentedRpcService::new(
+                    multi,
+                    recorder,
+                    tddy_metrics::listeners::AGENT_SOCKET,
+                ))
+            }
             None => Arc::new(multi),
         };
         let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(

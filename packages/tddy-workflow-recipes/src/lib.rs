@@ -71,3 +71,22 @@ pub use writer::{
     write_impl_session_file, write_progress_file, write_red_output_file, write_session_file,
     SESSIONS_SUBDIR,
 };
+
+pub(crate) fn resolve_session_artifact_on(
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &std::path::Path,
+    basename: &str,
+) -> Option<std::path::PathBuf> {
+    tddy_fs::first_existing_file(
+        fs,
+        tddy_workflow::session_artifact_candidates(session_dir, basename),
+    )
+}
+
+pub(crate) fn read_session_artifact_utf8_on(
+    fs: &dyn tddy_fs::Fs,
+    session_dir: &std::path::Path,
+    basename: &str,
+) -> Option<String> {
+    resolve_session_artifact_on(fs, session_dir, basename).and_then(|p| fs.read_to_string(&p).ok())
+}

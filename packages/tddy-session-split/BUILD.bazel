@@ -30,6 +30,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-room-client",
     ],
 )

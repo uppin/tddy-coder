@@ -1,0 +1,11 @@
+[package]
+name = "tddy-fs-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test-only source guards for crates migrating onto the filesystem port (tddy-fs), with zero workspace dependencies."
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"

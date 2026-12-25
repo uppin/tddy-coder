@@ -45,7 +45,7 @@ libc = "0.2"
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `coder_log_config_yaml`'s round-trip test parses the child config with the child's own type, so
 # the daemon and `tddy-coder` cannot disagree about its shape. A dev dependency only — no
 # production path here links the CLI.

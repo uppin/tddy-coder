@@ -12,4 +12,5 @@ tddy_rust_crate(
     # `cloud_init_layer_parent_unit` creates its fixture images with the host's `qemu-img`:
     # a non-hermetic target, never a hermetic `test-` one.
     nonhermetic_tests = ["tests/cloud_init_layer_parent_unit.rs"],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

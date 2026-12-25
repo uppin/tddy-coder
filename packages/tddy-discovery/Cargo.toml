@@ -37,7 +37,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 wiremock = "0.6"

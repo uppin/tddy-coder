@@ -14,4 +14,5 @@ tddy_rust_crate(
         "//packages/tddy-git:tddy-git-cargo-files",
         "//packages/tddy-session-worktree:tddy-session-worktree-cargo-files",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

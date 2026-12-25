@@ -5,4 +5,5 @@ tddy_rust_crate(
     deps = ["//packages/tddy-fs"],
     lib = False,
     bins = {"tddy-acp-stub": "src/main.rs"},
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

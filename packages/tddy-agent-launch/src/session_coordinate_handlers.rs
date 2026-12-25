@@ -272,10 +272,11 @@ impl LaunchSessions {
 
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, &req.session_id);
-        let attachments = tddy_workflow::artifact_paths::list_session_attachments(&session_dir)
-            .into_iter()
-            .map(|a| a.basename)
-            .collect();
+        let attachments =
+            tddy_session_files::session_attachments::list_session_attachments(&session_dir)
+                .into_iter()
+                .map(|a| a.basename)
+                .collect();
 
         Ok(Response::new(GetWorktreeSnapshotResponse {
             head_commit: snapshot.head_commit,

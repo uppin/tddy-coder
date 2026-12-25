@@ -364,9 +364,7 @@ pub(crate) fn before_update_docs(
         let available = if *key == "prd" {
             manifest
                 .primary_document_basename()
-                .map(|bn| {
-                    tddy_workflow::resolve_existing_session_artifact(session_dir, &bn).is_some()
-                })
+                .map(|bn| crate::resolve_session_artifact_on(fs, session_dir, &bn).is_some())
                 .unwrap_or(false)
         } else {
             session_dir.join(filename).exists()

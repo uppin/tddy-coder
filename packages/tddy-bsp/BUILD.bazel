@@ -18,6 +18,6 @@ tddy_rust_crate(
         "//packages/tddy-task",
     ],
     dev_deps = [
-        "//packages/tddy-fs",
+        "//packages/tddy-fs-testing",
     ],
 )

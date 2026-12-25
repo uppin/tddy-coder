@@ -7,4 +7,5 @@ tddy_rust_crate(
         "//packages/tddy-session-store",
         "//packages/tddy-task",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

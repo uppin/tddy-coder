@@ -7,4 +7,5 @@ tddy_rust_crate(
         "//packages/tddy-limits",
         "//packages/tddy-metrics",
     ],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

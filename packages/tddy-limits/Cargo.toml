@@ -7,4 +7,4 @@ description = "Named, visible limits for the daemon's bounded resources, and the
 [dependencies]
 
 [dev-dependencies]
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }

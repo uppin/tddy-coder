@@ -26,6 +26,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-changeset",
         "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-github",
     ],
     bins = {"execute-tool-stdio-fixture": "tests/fixtures/execute_tool_fixture.rs"},

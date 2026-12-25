@@ -34,4 +34,4 @@ tddy-task = { path = "../tddy-task" }
 serial_test = "3"
 tempfile = "3"
 # The port guard this crate's `tests/fs_port.rs` runs over its own `src/`.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }

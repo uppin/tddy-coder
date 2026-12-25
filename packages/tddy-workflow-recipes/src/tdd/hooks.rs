@@ -399,11 +399,7 @@ impl RunnerHooks for TddWorkflowHooks {
             .get_sync("session_dir")
             .or_else(|| context.get_sync("output_dir"))?;
         let basename = self.manifest.primary_document_basename()?;
-        let prd_path = tddy_workflow::resolve_existing_session_artifact_on(
-            &*self.fs,
-            &session_dir,
-            &basename,
-        )?;
+        let prd_path = crate::resolve_session_artifact_on(&*self.fs, &session_dir, &basename)?;
         log::debug!(
             "[tdd hooks] elicitation DocumentApproval reading {:?}",
             prd_path

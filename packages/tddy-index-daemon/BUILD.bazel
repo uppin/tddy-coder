@@ -15,6 +15,7 @@ tddy_rust_crate(
         "//packages/tddy-zed-extensions",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-workspace-bins",
     ],
     bins = {"tddy-index-daemon": "src/main.rs"},

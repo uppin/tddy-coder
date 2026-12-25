@@ -44,7 +44,7 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
 # `rt-multi-thread` is what the live-rust-analyzer acceptance suites need and the library does not:
 # the restructure backend is synchronous and reaches the shared LSP client through

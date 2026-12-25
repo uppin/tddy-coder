@@ -17,4 +17,5 @@ tddy_rust_crate(
     ],
     bins = {"tddy-sandbox-runner": "src/main.rs"},
     test_bins = {"tddy-sandbox-runner": ":bin-tddy-sandbox-runner"},
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

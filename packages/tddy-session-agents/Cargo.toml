@@ -78,7 +78,7 @@ tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 # `session_agent_roster`'s tests persist a roster into a real session directory.

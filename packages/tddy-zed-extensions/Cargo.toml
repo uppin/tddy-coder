@@ -61,7 +61,7 @@ testkit = []
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 tempfile = "3"
 # `TaskRegistry`, which the `LspRegistry` the language-server suite starts its server through takes.

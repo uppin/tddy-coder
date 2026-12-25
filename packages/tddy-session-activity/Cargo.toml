@@ -80,7 +80,7 @@ libc = "0.2"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `#[tokio::test]` in `tests/operator_channel_subscriber_acceptance.rs` — the bus publishes async;
 # `time`: the usage stream tests wait on its poller with a deadline.
 tokio = { version = "1", features = ["macros", "rt", "time"] }

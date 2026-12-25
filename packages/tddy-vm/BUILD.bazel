@@ -12,6 +12,7 @@ tddy_rust_crate(
         "//packages/tddy-task",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-vm-testkit",
     ],
     # These start `qemu-img` or `qemu-system-aarch64`, host tools Bazel must not fetch:

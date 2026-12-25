@@ -100,11 +100,14 @@ pub(crate) fn start_daemon(
         // Instrumented when the runtime built a registry, so the calls this in-process service
         // answers are counted under the `desktop` listener.
         let roster: Arc<dyn tddy_rpc::RpcService> = match daemon.metrics.clone() {
-            Some(metrics) => Arc::new(tddy_rpc::InstrumentedRpcService::new(
-                MultiRpcService::new(daemon.entries),
-                metrics,
-                listeners::DESKTOP,
-            )),
+            Some(metrics) => {
+                let recorder: Arc<dyn tddy_rpc::RpcCallRecorder> = metrics;
+                Arc::new(tddy_rpc::InstrumentedRpcService::new(
+                    MultiRpcService::new(daemon.entries),
+                    recorder,
+                    listeners::DESKTOP,
+                ))
+            }
             None => Arc::new(MultiRpcService::new(daemon.entries)),
         };
         let state = ipc::RpcState::new(MultiConnectionHost::new(ipc::DaemonRosters::over(roster)));

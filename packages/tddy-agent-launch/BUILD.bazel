@@ -51,6 +51,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-changeset",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-test-hosts",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",

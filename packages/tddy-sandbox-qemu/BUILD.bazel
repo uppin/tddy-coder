@@ -9,4 +9,5 @@ tddy_rust_crate(
     ],
     bins = {"tddy-sandbox-qemu": "src/main.rs"},
     test_bins = {"tddy-sandbox-qemu": ":bin-tddy-sandbox-qemu"},
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

@@ -12,6 +12,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-code-restructuring",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",
     ],
     test_bins = {"fake_lsp": ":bin-fake_lsp"},

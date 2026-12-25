@@ -42,19 +42,7 @@ pub enum StartResult {
     Failed,
 }
 
-/// The serving paths an RPC can arrive on, as the `listener` label names them.
-pub mod listeners {
-    /// The daemon's public web listener (`/rpc`).
-    pub const WEB: &str = "web";
-    /// Tddy Desktop's in-process service.
-    pub const DESKTOP: &str = "desktop";
-    /// The common room's LiveKit RPC participant.
-    pub const LIVEKIT_ROSTER: &str = "livekit";
-    /// The daemon's local Unix socket.
-    pub const LOCAL_SOCKET: &str = "local";
-    /// A session's agent-tool socket.
-    pub const AGENT_SOCKET: &str = "agent";
-}
+pub use tddy_rpc::{listeners, RpcCall, RpcCallRecorder};
 
 /// Which kind of LiveKit room an event belongs to — a kind, never a room name, so the label set
 /// stays bounded.
@@ -126,17 +114,6 @@ pub struct MetricSample {
     pub value: f64,
     /// A running total rather than a level.
     pub counter: bool,
-}
-
-/// One RPC call, for `tddy_rpc_requests_total` and `tddy_rpc_request_duration_seconds`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RpcCall<'a> {
-    pub service: &'a str,
-    pub method: &'a str,
-    /// The serving path it arrived on ([`listeners`]).
-    pub listener: &'a str,
-    /// The Connect / gRPC status code name, e.g. `ok`, `not_found`.
-    pub code: &'a str,
 }
 
 /// The daemon's metric families.
@@ -373,6 +350,12 @@ impl DaemonMetrics {
             buffer.push_str(&encode_limits(&limits.readings()));
         }
         buffer
+    }
+}
+
+impl RpcCallRecorder for DaemonMetrics {
+    fn rpc_completed(&self, call: &RpcCall<'_>, elapsed: Duration) {
+        Self::rpc_completed(self, call, elapsed);
     }
 }
 

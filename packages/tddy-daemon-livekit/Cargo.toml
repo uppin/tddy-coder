@@ -52,8 +52,8 @@ tddy-service = { path = "../tddy-service" }
 # `session_delta_stores` implements it beside the ring. One-directional — the activity service names
 # no LiveKit crate.
 tddy-session-activity = { path = "../tddy-session-activity" }
-# `list_session_attachments`, beside the `session_attachments_root` that names the directory it
-# reads: a session room publishes the basenames in its metadata.
+# `session_attachments_root` and `session_attachments_from` — a session room publishes the
+# attachment basenames in its metadata (listing them through `tddy_fs::regular_files_in`).
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
@@ -66,7 +66,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "s
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # LiveKit's own verifier: a minted token is checked the way the server checks it.
 livekit-api = "0.5"
 futures-util = "0.3"

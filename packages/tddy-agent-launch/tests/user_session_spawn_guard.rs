@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use tddy_fs::testing::{production_code_in, ProductionLine};
+use tddy_fs_testing::{production_code_in, ProductionLine};
 
 /// A local process built in production code.
 const LOCAL_PROCESS: [&str; 3] = ["Command::new(", "CommandBuilder::new(", ".spawn_command("];

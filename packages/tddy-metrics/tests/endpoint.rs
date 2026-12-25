@@ -213,3 +213,40 @@ fn registered_limits_are_served_as_limit_families() {
         "{text}"
     );
 }
+
+#[tokio::test]
+async fn an_instrumented_rpc_service_records_through_daemon_metrics() {
+    use tddy_rpc::RpcService;
+
+    // Given an instrumented empty roster wired to DaemonMetrics via RpcCallRecorder
+    let metrics = Arc::new(DaemonMetrics::new("1.2.3"));
+    let recorder = Arc::clone(&metrics) as Arc<dyn tddy_rpc::RpcCallRecorder>;
+    let svc = tddy_rpc::InstrumentedRpcService::new(
+        tddy_rpc::MultiRpcService::new(vec![]),
+        recorder,
+        tddy_metrics::listeners::WEB,
+    );
+    let message = tddy_rpc::RpcMessage::new(
+        vec![],
+        tddy_rpc::RequestMetadata::over(tddy_rpc::RequestTransport::Direct),
+    );
+
+    // When a call to a missing service is dispatched
+    let result = svc.handle_rpc("no.SuchService", "Missing", &message).await;
+
+    // Then the refusal passes through and DaemonMetrics records the call and its duration
+    assert!(matches!(result, tddy_rpc::RpcResult::Unary(Err(_))));
+    let text = metrics.encode();
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("tddy_rpc_requests_total{")
+                && l.contains("code=\"not_found\"")
+                && l.contains("listener=\"web\"")
+                && l.ends_with(" 1")),
+        "{text}"
+    );
+    assert!(
+        text.contains("tddy_rpc_request_duration_seconds_count"),
+        "{text}"
+    );
+}

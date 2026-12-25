@@ -20,15 +20,17 @@ PermissionHint}` still resolve, through the engine's re-export.
 
 ## `artifact_paths` module
 
+Pure path and ordering helpers with no filesystem I/O:
+
 - **`session_artifacts_root`**: `session_dir/artifacts/` for new layouts.
 - **`canonical_artifact_write_path`**: preferred write path under `artifacts/` for a basename.
 - **`SESSION_ATTACHMENTS_SUBDIR`** / **`session_attachments_root`**: `session_dir/artifacts/attachments/` for user-attached documents (recipe-independent session artifacts).
-- **`canonical_attachment_write_path`**: preferred write path under `artifacts/attachments/` for a basename (no validation — policy lives in **`tddy-daemon`** `session_attachments`).
-- **`resolve_existing_session_artifact`**: resolves an existing file preferring `artifacts/`, then a legacy layout under `sessions/<uuid>/`, then the session directory root.
-- **`resolve_existing_primary_planning_document`**: resolves the recipe’s primary planning document (e.g. `prd` key) using the same search order.
-- **`read_session_artifact_utf8`**: reads UTF-8 from a resolved path when present.
+- **`canonical_attachment_write_path`**: preferred write path under `artifacts/attachments/` for a basename (no validation — policy lives in **`tddy-session-files`** `session_attachments`).
+- **`session_artifact_candidates`**: ordered candidate paths for a basename — `artifacts/<basename>`, then a legacy `<sessions>/<uuid>/<basename>` ancestor if present, then `<session_dir>/<basename>` (deduplicated).
+- **`SessionAttachmentFile`** / **`session_attachments_from`**: turns `(PathBuf, u64)` entries into basename-sorted attachment records, skipping entries with no filename.
+- **`SESSION_ARTIFACT_READ_PLACEHOLDER`**: message substituted when an artifact is missing or unreadable.
 
-Callers include TDD hooks (`before_*` / `after_*`), `TddRecipe::read_primary_session_document_utf8`, the daemon attachment store, and integration tests that assert layout behavior.
+Callers perform disk I/O through their own **`tddy-fs`** handle — composing `tddy_fs::first_existing_file` over `session_artifact_candidates`, or `tddy_fs::regular_files_in` into `session_attachments_from` (hosted as `list_session_attachments[_on]` in **`tddy-session-files`**).
 
 Product contract for attachments: [session-attachments.md](../../../docs/ft/coder/session-attachments.md).
 

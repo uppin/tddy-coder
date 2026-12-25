@@ -32,7 +32,7 @@ tddy-git-exec = { path = "../tddy-git-exec" }
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites that exercise the stack operations and the merge journal over a session's stack.
 tddy-work-queue = { path = "../tddy-work-queue" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.

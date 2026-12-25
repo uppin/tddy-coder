@@ -126,8 +126,11 @@ impl WorktreeSource for LocalCheckout {
 /// The basenames of what the session shares, so a joining agent discovers them from the room's
 /// metadata instead of asking for a listing it would first have to know to request.
 pub(super) fn attachment_basenames(session_dir: &Path) -> Vec<String> {
-    tddy_workflow::list_session_attachments(session_dir)
-        .into_iter()
-        .map(|attachment| attachment.basename)
-        .collect()
+    tddy_workflow::session_attachments_from(tddy_fs::regular_files_in(
+        &tddy_fs::DiskFs,
+        &tddy_workflow::session_attachments_root(session_dir),
+    ))
+    .into_iter()
+    .map(|attachment| attachment.basename)
+    .collect()
 }

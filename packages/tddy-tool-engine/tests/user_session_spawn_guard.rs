@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use tddy_fs::testing::{production_code_in, ProductionLine};
+use tddy_fs_testing::{production_code_in, ProductionLine};
 
 const LOCAL_PROCESS: [&str; 4] = [
     "Command::new(",

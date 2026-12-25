@@ -1,9 +1,9 @@
 # The filesystem port (`tddy-fs`)
 
 Every disk read and write in tddy goes through `Fs`, so behaviour that depends on disk is driven
-against `MemFs` in a test and against `DiskFs` in production. The crate is std-only plus `uuid`
-(and `tokio` behind the `tokio` feature), so any crate — including crypto leaves — can depend on
-it.
+against `MemFs` in a test and against `DiskFs` in production. The crate is std-only plus `uuid` and
+`log` (and `tokio` behind the `tokio` feature), so any crate — including crypto leaves — can depend
+on it.
 
 ## The trait
 
@@ -23,6 +23,10 @@ it.
   `FsMetadata` (kind, length, Unix mode, mtime, owning uid, device and inode numbers), `exists`,
   `set_mode`, `canonicalize`
 - kinds: `FsKind` covers files, directories, symlinks and unix-domain sockets
+- read helpers: `first_existing_file(fs, candidates)` (returns the first candidate path that
+  resolves via `metadata_follow` to a regular file) and `regular_files_in(fs, dir)` (returns
+  `(path, len)` for regular files in `dir`, empty when `dir` is absent, following symlinks via
+  `metadata_follow`)
 
 ## The atomic write
 
@@ -55,13 +59,13 @@ An existing free function keeps its signature and delegates to a new `<fn>_on(fs
 (or `Arc<dyn Fs>` where the result keeps writing) with `DiskFs`. Tests call the `_on` form with
 `MemFs`; callers outside the migrated crate are untouched.
 
-`tddy_fs::testing::direct_disk_io_in(crate_dir)` (the `testing` feature) reports every place
-under `src/` where production code reaches the disk without the port — `std::fs`, `tokio::fs`,
-or a bare `fs::` path — skipping `#[cfg(test)]` items and comments. A symlink to a `.rs` file is
-scanned like the file it names (Bazel lays a test's data out as symlinks, and a guard that skipped
-them would scan nothing and pass); a symlinked directory is not followed. Each migrated crate runs it
-over itself in `tests/fs_port.rs` and takes `tddy-fs` with the `testing` feature as a
-dev-dependency.
+`tddy_fs_testing::direct_disk_io_in(crate_dir)` (in the `tddy-fs-testing` `library_for_tests`
+crate, which has zero workspace dependencies) reports every place under `src/` where production
+code reaches the disk without the port — `std::fs`, `tokio::fs`, or a bare `fs::` path — skipping
+`#[cfg(test)]` items and comments. A symlink to a `.rs` file is scanned like the file it names
+(Bazel lays a test's data out as symlinks, and a guard that skipped them would scan nothing and
+pass); a symlinked directory is not followed. Each migrated crate runs it over itself in
+`tests/fs_port.rs` and takes `tddy-fs-testing` as a dev-dependency.
 
 ## Migrated crates
 

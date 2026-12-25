@@ -25,7 +25,7 @@ serde_yml = "0.0.12"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
-tddy-fs = { path = "../tddy-fs", features = ["testing"] }
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 assert_cmd = "2"
 predicates = "3"
 tempfile = "3"
