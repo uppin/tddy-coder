@@ -5,7 +5,7 @@
 **Type**: Feature (CI / build infrastructure)
 **Complexity**: 3 — two pure decisions (prune, retention) with a small CLI, cache steps and a privileged job in one workflow, cache-budget documentation
 **Snapshot mode:** full
-**PR**: _opened by /add-to-pr-stack_ · **Branch**: `feature/bazel-rust-3/bazel-ci-cache` · **Title**: `ci(bazel): publish the Bazel cache from master, reuse it in PRs, keep one entry (#bazel-rust-3 12/12)`
+**PR**: [#1363](https://github.com/uppin/tddy-coder/pull/1363) · **Branch**: `feature/bazel-rust-3/bazel-ci-cache` · **Title**: `ci(bazel): publish the Bazel cache from master, reuse it in PRs, keep one entry (#bazel-rust-3 12/12)`
 **PRD**: [2026-12-25-bazel-rust-3-bazel-ci-cache-prd.md](./2026-12-25-bazel-rust-3-bazel-ci-cache-prd.md)
 
 ## Initial Discovery
@@ -70,7 +70,7 @@ workflow 11/12 creates, so it cannot sit lower.
 ## Draft PR contract
 
 Commit 1: these documents. Commit 2: `scripts/bazel-cache.ts` exporting the four functions with their types and bodies
-that throw `not implemented`, and the two failing test files. The workflow changes land in green.
+that throw `not implemented`, and the two failing test files (20 of 20 fail). The workflow changes land in green.
 
 ## Green wave
 

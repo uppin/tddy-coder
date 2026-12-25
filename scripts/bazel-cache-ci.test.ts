@@ -1,0 +1,169 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * The Bazel CI cache in the workflow: `master` pushes build everything and are the only runs that save;
+ * every run restores the newest entry of its os/arch; the save is trimmed and capped first; and a
+ * separate job — the only one holding `actions: write` — deletes the previous entries after a save.
+ *
+ * These assertions read the workflow as data (Bun.YAML), so they pin properties, not step text.
+ *
+ * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-ci-cache.md (#bazel-rust-3 12/12)
+ */
+
+type Step = { name?: string; id?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Job = {
+  name?: string;
+  if?: string;
+  needs?: string | string[];
+  permissions?: Record<string, string>;
+  outputs?: Record<string, string>;
+  steps?: Step[];
+};
+type Workflow = { on: Record<string, unknown>; permissions?: Record<string, string>; jobs: Record<string, Job> };
+
+const ROOT = join(import.meta.dir, "..");
+const bazel = () => Bun.YAML.parse(readFileSync(join(ROOT, ".github", "workflows", "bazel.yml"), "utf8")) as Workflow;
+
+const MASTER_PUSH = ["github.event_name == 'push'", "github.ref == 'refs/heads/master'"];
+
+const jobNamed = (name: string): [string, Job] => {
+  const found = Object.entries(bazel().jobs).filter(([, job]) => job.name === name);
+  expect(found).toHaveLength(1);
+  return found[0];
+};
+const steps = (job: Job) => job.steps ?? [];
+const indexOf = (job: Job, match: (step: Step) => boolean) => steps(job).findIndex(match);
+const usesAction = (prefix: string) => (step: Step) => (step.uses ?? "").startsWith(prefix);
+const runs = (pattern: RegExp) => (step: Step) => pattern.test(step.run ?? "");
+
+describe("the Bazel cache", () => {
+  test("master pushes run the check, which selects every target outside a pull request", () => {
+    // When
+    const wf = bazel();
+
+    // Then
+    expect(wf.on.push).toEqual({ branches: ["master"] });
+  });
+
+  test("every run restores the newest entry of its os/arch, from the disk and repository caches", () => {
+    // Given
+    const [, job] = jobNamed("Bazel");
+
+    // When
+    const restore = steps(job).find(usesAction("actions/cache/restore"));
+
+    // Then
+    expect(restore).toBeDefined();
+    expect(String(restore?.with?.path)).toContain("~/.cache/bazel-disk-cache");
+    expect(String(restore?.with?.path)).toContain("~/.cache/bazel-repository-cache");
+    expect(String(restore?.with?.key)).toStartWith("bazel-v1-");
+    const prefixes = String(restore?.with?.["restore-keys"]).trim().split("\n").map((line) => line.trim());
+    expect(prefixes).toHaveLength(2);
+    for (const prefix of prefixes) expect(prefix).toStartWith("bazel-v1-");
+    expect(restore?.if).toBeUndefined();
+  });
+
+  test("the key names the os, the arch, the Xcode version and the Bazel inputs", () => {
+    // Given
+    const [, job] = jobNamed("Bazel");
+
+    // When
+    const key = String(steps(job).find(usesAction("actions/cache/restore"))?.with?.key);
+
+    // Then
+    expect(key).toContain("runner.os");
+    expect(key).toContain("runner.arch");
+    expect(key).toMatch(/xcode/i);
+    for (const input of ["MODULE.bazel", ".bazelversion", ".bazelrc", "Cargo.lock"]) expect(key).toContain(input);
+    expect(key).toContain("github.run_id");
+  });
+
+  test("only a master push saves, after trimming to the working set and checking the ceiling", () => {
+    // Given
+    const [, job] = jobNamed("Bazel");
+
+    // When
+    const marker = indexOf(job, runs(/bazel-cache-marker/));
+    const acceptance = indexOf(job, runs(/scripts\/bazel-acceptance\.sh/));
+    const prune = indexOf(job, runs(/bun scripts\/bazel-cache\.ts prune/));
+    const save = indexOf(job, usesAction("actions/cache/save"));
+
+    // Then
+    expect(marker).toBeGreaterThanOrEqual(0);
+    expect(marker).toBeLessThan(acceptance);
+    expect(prune).toBeGreaterThan(acceptance);
+    expect(save).toBeGreaterThan(prune);
+    for (const index of [prune, save]) for (const clause of MASTER_PUSH) expect(steps(job)[index].if ?? "").toContain(clause);
+    expect(steps(job)[save].if ?? "").toContain("steps.prune.outputs.save == 'true'");
+    expect(steps(job)[prune].id).toBe("prune");
+    expect(steps(job)[prune].run).toContain("--max-gb");
+  });
+
+  test("the save writes the key the restore looked for", () => {
+    // Given
+    const [, job] = jobNamed("Bazel");
+
+    // When
+    const restore = steps(job).find(usesAction("actions/cache/restore"));
+    const save = steps(job).find(usesAction("actions/cache/save"));
+
+    // Then
+    expect(save?.with?.key).toBe(restore?.with?.key);
+    expect(save?.with?.path).toBe(restore?.with?.path);
+  });
+
+  test("the Bazel job holds no write permission: the workflow stays read-only", () => {
+    // When
+    const wf = bazel();
+    const [, job] = jobNamed("Bazel");
+
+    // Then
+    expect(wf.permissions).toEqual({ contents: "read", "pull-requests": "read" });
+    expect(job.permissions).toBeUndefined();
+  });
+
+  test("a separate retention job alone holds actions: write, after a master save, and keeps one entry", () => {
+    // Given
+    const [bazelId] = jobNamed("Bazel");
+
+    // When
+    const [, retention] = jobNamed("Bazel cache retention");
+
+    // Then
+    expect(retention.permissions).toEqual({ actions: "write", contents: "read" });
+    expect(([] as string[]).concat(retention.needs ?? [])).toContain(bazelId);
+    for (const clause of MASTER_PUSH) expect(retention.if ?? "").toContain(clause);
+    expect(retention.if ?? "").toContain(`needs.${bazelId}.outputs.saved == 'true'`);
+    expect(steps(retention).some(runs(/bun scripts\/bazel-cache\.ts retention --prefix /))).toBe(true);
+  });
+
+  test("the Bazel job tells the retention job whether it saved, and under which prefix", () => {
+    // When
+    const [, job] = jobNamed("Bazel");
+
+    // Then
+    expect(Object.keys(job.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
+  });
+});
+
+describe("around the cache", () => {
+  test("the ci config turns the repo contents cache off, so the entry holds downloads, not extractions", () => {
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then
+    expect(bazelrc).toMatch(/^common:ci --repo_contents_cache=$/m);
+  });
+
+  test("CI's script tests run both cache tests", () => {
+    // When
+    const ci = Bun.YAML.parse(readFileSync(join(ROOT, ".github", "workflows", "ci.yml"), "utf8")) as Workflow;
+    const scriptTests = steps(ci.jobs["generated-code"]).find((step) => step.name === "CI script tests");
+
+    // Then
+    expect(scriptTests?.run).toContain("./scripts/bazel-cache.test.ts");
+    expect(scriptTests?.run).toContain("./scripts/bazel-cache-ci.test.ts");
+  });
+});
