@@ -314,8 +314,10 @@ A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label
 That path breaks the moment a test hands the child another working directory, so such a test wraps it in
 `tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_<bin>"))`, which leaves cargo's absolute path alone. A label named
 like its binary (a bin-only package, `//packages/tddy-acp-stub`) also sets `TDDY_WORKSPACE_BIN_DIR` to its package, which is
-where `workspace_bin("<bin>")` looks; a `bin-<bin>` target is reached through `CARGO_BIN_EXE_*` only, and the two kinds
-must not mix over more than one package (the macro fails). Lesson 46.
+where `workspace_bin("<bin>")` looks. Binaries of several packages, or a target not named like its binary
+(`tddy-tools` is `//packages/tddy-tools-cli:tddy-tools-cli`), set `stage_test_bins = True`: `bazel/bin_dir.bzl`'s
+`workspace_bin_dir` rule stages `<name>` symlinks to all of them in one `<crate>-test-bin-dir` directory that
+`TDDY_WORKSPACE_BIN_DIR` names (the macro does it without the flag once two bin-only packages are named). Lessons 46, 72.
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`
