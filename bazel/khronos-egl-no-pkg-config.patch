@@ -1,0 +1,15 @@
+--- a/build.rs
++++ b/build.rs
+@@ -4,9 +4,8 @@
+ fn main() {
+ 	#[cfg(all(feature = "static", not(feature = "no-pkg-config")))]
+ 	{
+-		pkg_config::Config::new()
+-			.atleast_version("1")
+-			.probe("egl")
+-			.unwrap();
++		// Applied under Bazel only (tddy-coder's bazel/khronos-egl-no-pkg-config.patch):
++		// avoid host `pkg-config` emitting `-L /usr/lib/...`; Bazel's `--sysroot` provides libEGL.so.
++		println!("cargo:rustc-link-lib=EGL");
+ 	}
+ }

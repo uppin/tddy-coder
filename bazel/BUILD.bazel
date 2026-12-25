@@ -1,13 +1,19 @@
 # Starlark for the Rust build: tddy_rust_crate in rust.bzl. See docs/dev/guides/bazel.md.
 load(":cmake.bzl", "cmake")
+load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
+load(":linux_sysroot.bzl", "linux_sysroot")
 load(":protoc.bzl", "protoc")
 
 exports_files([
     "khronos-api-relative-paths.patch",
+    "khronos-egl-no-pkg-config.patch",
+    "libspa-sys-manifest-dir.patch",
     "rust.bzl",
+    "wayland-sys-no-pkg-config.patch",
     "webrtc-sys-linux-cxx-driver.patch",
     "webrtc-sys-out-dir.patch",
+    "yeslogic-fontconfig-sys-no-pkg-config.patch",
 ])
 
 # The prebuilt cmake of the execution platform, for a third-party build script that spawns `cmake` from `PATH`.
@@ -51,6 +57,34 @@ libwebrtc_dir(
         ":linux_x64": "@libwebrtc_linux_x64//:files",
         ":mac_arm64": "@libwebrtc_mac_arm64//:files",
         ":mac_x64": "@libwebrtc_mac_x64//:files",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# Pinned Linux sysroot (from `bazel_cc_hermetic`) supplying `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`,
+# `libX11`, and `libglib-2.0` headers/libraries without host `pkg-config`. Empty on macOS.
+linux_sysroot(
+    name = "linux_sysroot",
+    archive = select({
+        ":linux_arm64": "@cc_archive_debian_bullseye_arm64_any//:all_files",
+        ":linux_x64": "@cc_archive_debian_bullseye_amd64_any//:all_files",
+        "//conditions:default": None,
+    }),
+    triplet = select({
+        ":linux_arm64": "aarch64-linux-gnu",
+        ":linux_x64": "x86_64-linux-gnu",
+        "//conditions:default": "",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# Pinned Debian Bullseye `libclang1-11` runtime bundle for `bindgen` (`libspa-sys`, `pipewire-sys`). Empty on macOS.
+libclang_dir(
+    name = "libclang",
+    archive = select({
+        ":linux_arm64": "@libclang_linux_arm64//:files",
+        ":linux_x64": "@libclang_linux_x64//:files",
+        "//conditions:default": None,
     }),
     visibility = ["//visibility:public"],
 )

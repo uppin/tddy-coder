@@ -35,7 +35,12 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   `clone_helper` suite runs its binary against `tddy-git-stub` through `test_bins`.
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
   for the four host platforms (a Bun test fails when the pin drifts from `Cargo.lock`), so no build downloads it behind
-  Bazel's back. On Linux the build needs `clang++` 21 or newer and the glib/gobject/gio development headers on the host.
+  Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
+  `linux-aarch64` LLVM 21.1.8) with `common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1`, and
+  `//bazel:linux_sysroot` + `//bazel:libclang` deliver `libpipewire-0.3` (`0.3.65`), `libspa-0.2`, `libxcb`, `libX11`,
+  `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`, `libfontconfig`, and `libclang1-11` — plus bundled `freetype-sys`
+  and `libz-sys` — so no host `clang-21`, PipeWire/SPA/GLib/FreeType/Fontconfig dev packages, or `pkg-config` are
+  required on Linux under Bazel (macOS stays on Xcode/CLT).
 - The four LiveKit client CLIs (`tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`) build and
   test too. A test that starts binaries of several packages (or a target not named like its binary) is handed one staged
   directory of `<name>` symlinks as `TDDY_WORKSPACE_BIN_DIR`, which re-enables `tddy-integration-tests`' ACP test with
@@ -43,8 +48,8 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - The screen-sharing and remote-display bridge crates build and test on Bazel too: `tddy-screenshare` (split with its
   `//packages/tddy-screenshare/api` interface), `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator` (each library depending only
   on `//packages/tddy-screenshare/api`, with its thin binary in a `packages/<crate>/whole/` wiring part keeping binary
-  names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (which on Linux additionally
-  needs `libpipewire-0.3-dev` and `libspa-0.2-dev` host headers for `xcap`).
+  names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (whose Linux `xcap`/PipeWire/SPA
+  dependencies are delivered hermetically by `//bazel:linux_sysroot` and `//bazel:libclang`).
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

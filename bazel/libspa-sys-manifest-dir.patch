@@ -1,0 +1,14 @@
+--- a/build.rs
++++ b/build.rs
+@@ -56,7 +56,9 @@
+     }
+ 
+     let mut cc = cc::Build::new();
+     cc.files(cc_files);
+-    cc.include(env!("CARGO_MANIFEST_DIR"));
++    // Applied under Bazel only (tddy-coder's bazel/libspa-sys-manifest-dir.patch):
++    // `env!("CARGO_MANIFEST_DIR")` bakes the compile-action sandbox path, which is gone when the build script runs.
++    cc.include(".");
+     cc.includes(libs.all_include_paths());
+ 
+     #[cfg(feature = "v0_3_65")]
