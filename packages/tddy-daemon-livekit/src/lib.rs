@@ -35,6 +35,8 @@
 //! [`AdvertisedSigningKey`]: the crate publishes them and reads peers' back
 //! ([`peer_signing_public_keys`]), and parses none of them.
 
+#![allow(unexpected_cfgs)]
+
 // The interface: under Bazel the `tddy_daemon_livekit_api` crate, under Cargo the `api/` directory
 // beside this file; the implementation depends on its interface and re-exports it.
 #[cfg(not(tddy_bazel_api))]

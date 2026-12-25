@@ -14,6 +14,8 @@
 //! its own blast radius. So this module rides the existing participant-metadata path rather than
 //! widening it.
 
+#![allow(unexpected_cfgs)]
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
