@@ -67,6 +67,14 @@ tddy_rust_crate(
         "@platforms//os:linux": ["//packages/tddy-sandbox-cgroups"],
         "//conditions:default": [],
     }),
+    excluded_tests = [
+        # Starts a LiveKit Docker container via `testcontainers` (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+        "tests/session_room_acceptance.rs",
+    ],
+    per_test_data = {
+        "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs:specs"],
+        "tests/no_agent_name_gates.rs": ["//:workspace-cargo-files"],
+    },
     # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`: binaries of three packages,
     # so a staged directory of all (`#bazel-rust-3` 3/10, lesson 72). `tddy-tools` is `//packages/tddy-tools-cli`'s `tddy-tools-cli`.
     test_bins = {

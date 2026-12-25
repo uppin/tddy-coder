@@ -72,15 +72,15 @@ fn vaults_holding_ada_and_grace(dir: &Path) -> Arc<SessionVaults> {
     vaults
 }
 
-/// A stand-in for `tddy-coder` that records its argv to `args.<pid>` in `dir`, then outlives the
-/// startup watch: it runs for the seconds named in `dir/lifetime` when that file exists (read when
-/// the process starts, so a test can give a later start a different lifetime), else five.
+/// A stand-in for `tddy-coder` that records its argv to `args.<pid>` in `dir`, then stays alive
+/// until `dir/hold` is removed when that gate file exists, or runs for the seconds named in
+/// `dir/lifetime` (else five).
 fn a_tool_that_records_its_argv(dir: &Path) -> PathBuf {
     let path = dir.join("fake-tddy-coder.sh");
     std::fs::write(
         &path,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{dir}/args.$$\"\nsleep \"$(cat {dir}/lifetime 2>/dev/null || echo 5)\"\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{dir}/args.$$\"\nif [ -f \"{dir}/hold\" ]; then\n  while [ -f \"{dir}/hold\" ]; do sleep 0.05; done\nelse\n  sleep \"$(cat {dir}/lifetime 2>/dev/null || echo 5)\"\nfi\n",
             dir = dir.display()
         ),
     )
@@ -288,6 +288,16 @@ impl World {
     /// How long, in seconds, the stand-in tool runs for each start from now on.
     fn tools_run_for(&self, seconds: u32) {
         std::fs::write(self.tools.path().join("lifetime"), seconds.to_string()).unwrap();
+    }
+
+    /// Hold every started stand-in tool alive until [`Self::release_held_tools`] removes the gate.
+    fn hold_tools_until_released(&self) {
+        std::fs::write(self.tools.path().join("hold"), "").unwrap();
+    }
+
+    /// Release held stand-in tools so they exit immediately.
+    fn release_held_tools(&self) {
+        let _ = std::fs::remove_file(self.tools.path().join("hold"));
     }
 
     /// Record `session_id` on disk the way a real coder does, so the daemon knows it exists.
@@ -655,9 +665,9 @@ async fn refusal_once_stopped(socket: &Path, session_id: &str) -> String {
 
 #[tokio::test]
 async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
-    // Given a started session whose coder runs for one second, and which has a record on disk
+    // Given a started session whose coder stays alive until released, and which has a record on disk
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
-    world.tools_run_for(1);
+    world.hold_tools_until_released();
     world.start(ADA_PROJECT, "tdd").await;
     let child = world.the_only_child().await;
     world.record_session(&child.session_id(), ADA_PROJECT);
@@ -666,7 +676,8 @@ async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
         Ok("ghp_ada_token".to_string())
     );
 
-    // When the coder's process exits
+    // When the coder's process is released and exits
+    world.release_held_tools();
     let refusal = refusal_once_stopped(&child.host_session_socket(), &child.session_id()).await;
 
     // Then the daemon has dropped the session, and no token is in the refusal

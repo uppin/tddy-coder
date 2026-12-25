@@ -49,9 +49,18 @@ pub fn bin_dir_for(exe: &Path, override_dir: Option<&OsStr>) -> PathBuf {
 }
 
 /// [`bin_dir_for`] of the running executable, honouring [`WORKSPACE_BIN_DIR_ENV`].
+///
+/// A relative override directory (as Bazel's `test_bins` sets `TDDY_WORKSPACE_BIN_DIR` relative to
+/// the runfiles root) is resolved to an absolute path so binaries looked up through
+/// [`workspace_bin`] remain valid when launched in another working directory.
 pub fn workspace_bin_dir() -> PathBuf {
     let exe = std::env::current_exe().expect("the running test knows its own executable");
-    bin_dir_for(&exe, std::env::var_os(WORKSPACE_BIN_DIR_ENV).as_deref())
+    let dir = bin_dir_for(&exe, std::env::var_os(WORKSPACE_BIN_DIR_ENV).as_deref());
+    if dir.is_absolute() {
+        dir
+    } else {
+        PathBuf::from(absolute_program(&dir.to_string_lossy()))
+    }
 }
 
 /// The workspace binary `name` in [`workspace_bin_dir`] (with the platform's executable suffix).

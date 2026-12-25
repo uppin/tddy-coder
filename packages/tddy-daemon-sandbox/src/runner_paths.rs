@@ -4,6 +4,19 @@
 
 use std::path::{Path, PathBuf};
 
+/// Turn a relative `CARGO_BIN_EXE_*` path into an absolute path against the process working
+/// directory so callers checking `Path::is_absolute()` or changing working directory still locate
+/// the binary. Already-absolute paths pass through unchanged.
+fn absolutize_cargo_bin(bin: String) -> String {
+    let path = Path::new(&bin);
+    if path.is_absolute() {
+        return bin;
+    }
+    std::env::current_dir()
+        .map(|cwd| cwd.join(path).to_string_lossy().into_owned())
+        .unwrap_or(bin)
+}
+
 /// Resolve the `tddy-tools` binary for sandbox MCP and hook wiring.
 ///
 /// Priority: explicit config → `CARGO_BIN_EXE_tddy-tools` (cargo test) → sibling of
@@ -14,7 +27,7 @@ pub fn resolve_tddy_tools_path(configured: Option<&str>) -> String {
     }
     if let Ok(bin) = std::env::var("CARGO_BIN_EXE_tddy-tools") {
         if !bin.trim().is_empty() {
-            return bin;
+            return absolutize_cargo_bin(bin);
         }
     }
     if let Ok(exe) = std::env::current_exe() {
@@ -44,7 +57,7 @@ pub fn resolve_tddy_tools_path(configured: Option<&str>) -> String {
 pub fn resolve_sandbox_runner_path() -> String {
     if let Ok(bin) = std::env::var("CARGO_BIN_EXE_tddy-sandbox-runner") {
         if !bin.trim().is_empty() {
-            return bin;
+            return absolutize_cargo_bin(bin);
         }
     }
     if let Ok(exe) = std::env::current_exe() {
@@ -118,6 +131,29 @@ fn detect_binary_load_paths(binary: &str) -> Vec<PathBuf> {
     paths
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn absolutize_cargo_bin_leaves_an_absolute_path_alone() {
+        assert_eq!(
+            absolutize_cargo_bin("/usr/local/bin/tddy-tools".to_string()),
+            "/usr/local/bin/tddy-tools"
+        );
+    }
+
+    #[test]
+    fn absolutize_cargo_bin_turns_a_relative_path_into_an_absolute_one() {
+        let resolved = absolutize_cargo_bin("packages/tddy-tools-cli/tddy-tools-cli".to_string());
+        assert!(
+            Path::new(&resolved).is_absolute(),
+            "expected absolute path, got {resolved}"
+        );
+        assert!(resolved.ends_with("packages/tddy-tools-cli/tddy-tools-cli"));
+    }
+}
+
 #[cfg(not(target_os = "macos"))]
 fn detect_binary_load_paths(_binary: &str) -> Vec<PathBuf> {
     vec![]
@@ -151,4 +187,27 @@ pub fn build_allow_read_paths(runner_argv: &[String]) -> Vec<PathBuf> {
         }
     }
     paths
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn absolutize_cargo_bin_leaves_an_absolute_path_alone() {
+        assert_eq!(
+            absolutize_cargo_bin("/usr/local/bin/tddy-tools".to_string()),
+            "/usr/local/bin/tddy-tools"
+        );
+    }
+
+    #[test]
+    fn absolutize_cargo_bin_turns_a_relative_path_into_an_absolute_one() {
+        let resolved = absolutize_cargo_bin("packages/tddy-tools-cli/tddy-tools-cli".to_string());
+        assert!(
+            Path::new(&resolved).is_absolute(),
+            "expected absolute path, got {resolved}"
+        );
+        assert!(resolved.ends_with("packages/tddy-tools-cli/tddy-tools-cli"));
+    }
 }
