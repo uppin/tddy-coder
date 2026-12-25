@@ -742,7 +742,9 @@ units. Never done: a 6h revision that moves a node out of a registered stack —
 Never done by a stage agent: `#forcebuild` and dispatching workflows on a branch (the orchestrator's
 recorded decision), and landing. Landing is the orchestrator's, with no operator approval: a
 standalone PR (base master) with `#automerge` once green and mergeable, a stack bottom-up with
-`gh stack merge` once green ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
+`gh stack merge` once green (`#automerge` does **not** work on a registered-stack member — measured:
+GitHub refuses it with *"part of a stack and must be merged using the asynchronous merge REST API"* —
+so never post it on a stack node; [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)) ([AGENTS.md § Decisions](../../AGENTS.md#decisions--no-operator-approval-gates)).
 Never done at all: `#forcemerge`,
 `gh stack unstack`,
 `--force` on a push (an explicit `--force-with-lease` with the expected SHA is pre-approved), on

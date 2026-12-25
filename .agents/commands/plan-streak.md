@@ -946,14 +946,18 @@ mode) — bottom-up, one branch at a time. Never `git rebase --update-refs` from
 unpushed first, then `git worktree remove --force <path> && git worktree prune`. **Never delete the
 branch.**
 
-Landing: each stack with **`/merge-pr-stack`** — bottom-up, one PR at a time, with the whole-stack
-comment sweep first, then the local-gated fix pass, then the CI gate and the `#automerge` squash gate,
-then the repoint that nothing does for you once a parent lands. Each standalone PR lands on its own,
-like any single PR. `/merge` and `/repoint` are the by-hand fallback.
+Landing: each registered stack with **`/merge-pr-stack`** — the whole-stack comment sweep first, then
+the local-gated fix pass, then the CI gate, then **`gh stack merge`** (bottom-up, atomic; GitHub retargets
+the next PR itself, so there is no repoint). Each standalone PR lands on its own with `#automerge`, like
+any single PR. `/merge` and `/repoint` are the by-hand fallback for an *unregistered* chain.
 
-> **Never arm `#automerge` on a stacked node that is not its stack's root.** It merges a PR into
-> **its own base**, which for a stacked PR is its predecessor's branch — folding that node's work into
-> its predecessor's PR. Arm it only once a node's base is `master`.
+> **`#automerge` does not work on a registered-stack member.** Measured on a scratch stack: on the bottom,
+> the middle, and with a hand-run `gh pr merge --squash`/`--auto`, GitHub refuses with *"This pull request
+> is part of a stack and must be merged using the asynchronous merge REST API"* and the workflow reacts 😕;
+> nothing merges. Never post it on a stack node — land the stack with `gh stack merge`
+> ([ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
+> (On an unregistered chain of base branches `#automerge` would instead merge a node into its
+> predecessor's branch — also never wanted.)
 
 ## Out-of-Scope Ideas
 

@@ -74,6 +74,14 @@ rather than after, and say in the report that the order was forced by the repo s
 
 ### The merge gate: `#automerge`
 
+> **Standalone PRs only.** `#automerge` (and a direct `gh pr merge`) lands a PR that is **not** a member
+> of a registered `gh stack` and whose base is `master`. On a registered-stack member — bottom, middle or
+> top — GitHub rejects the merge (*"part of a stack and must be merged using the asynchronous merge REST
+> API"*) and the workflow reacts 😕 (measured: [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
+> If this PR is in a registered stack, do **not** use this command to land it: the stack lands with
+> `gh stack merge <N>`, which the orchestrator runs (see `/merge-pr-stack`). Detect it first
+> (`gh stack view`).
+
 `master` carries a ruleset requiring the Rust checks (`Rust lint`, `Rust build`, `Rust tests`) and the
 web checks (`Web build`, `Web lint`, `Web tests shard 1/3`…`3/3`, see `docs/dev/guides/ci.md` § Web checks), so a PR is not mergeable until they pass. The repo's own mechanism for landing one is
 a **comment trigger**, handled by `.github/workflows/automerge.yml`

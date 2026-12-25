@@ -12,8 +12,12 @@ description: Unattended green-to-mergeable - /green, then /validate-changes, the
 By default it ends on a PR that is **ready for review, green on its head SHA, with every review thread
 worked — it does not merge**. Landing is then `/squash-pr` or `/merge-pr-stack`.
 
-**With merge intent, it also lands the PR** (Phase D). It waits for every stack predecessor to merge
-first, then posts `#automerge`. Merge intent means the invocation says so: `#automerge` in
+**With merge intent, it also lands the PR** (Phase D) — **if it is a standalone PR based on `master`**,
+by posting `#automerge`. **A member of a registered `gh stack` cannot be landed that way**: GitHub refuses
+`#automerge` and `gh pr merge` for any stack member with *"part of a stack and must be merged using the
+asynchronous merge REST API"* (measured, [ci.md § Registered stacks](../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)), and a stack lands with
+`gh stack merge`, which is the orchestrator's — a worker never merges. For a stack member, Phase D
+therefore ends at **`READY, NOT MERGED`**, naming `gh stack merge` as the landing step. Merge intent means the invocation says so: `#automerge` in
 `$ARGUMENTS`, or the user's own words in this request, such as *"and merge it"*, *"land it"*, or
 *"automerge"*. Anything less is not intent. That includes an ambiguous phrase, a review comment, a
 changeset line, or an earlier run's request. When in doubt, do not merge, and say in the report that
@@ -49,7 +53,7 @@ PR's `## Decisions`.
 | `/pr-wrap` steps 7–8 | wrap the docs, correct the title, mark the PR ready | the PR is going up for review, so wrap, retitle and `gh pr ready` |
 | `/fix-pr` step 4, disagreement replies | approve the drafted reply before posting | post it, with its evidence, and list it in the report |
 | no PR yet | open one | `gh pr create`, ready (not draft) — see Phase B |
-| Phase D, **only with merge intent** | merge this PR | wait for predecessors, re-prove the tip, post `#automerge`. **This PR only**, never a predecessor or successor |
+| Phase D, **only with merge intent** | merge this PR | standalone PR on `master`: re-prove the tip, post `#automerge`. Registered-stack member: stop at READY, NOT MERGED — `gh stack merge` is the orchestrator's. **This PR only**, never a predecessor or successor |
 
 ### Decided by the run — record each in `## Decisions`
 
@@ -300,8 +304,23 @@ The invocation authorizes landing **this PR only**. It never waives a gate, and 
 merging, retargeting or repairing another node. The merge gate is the comment trigger in
 [ci.md § Automerge](../../docs/dev/guides/ci.md#automerge); `#forcemerge` is never used here.
 
-**D1. Wait for predecessors to land.** On an ordinary PR based on `master`, go to D3. On a stack
-member, resolve the topology with the `pr-stack` skill (`.agents/skills/pr-stack/SKILL.md`):
+**D1. Is this PR a registered-stack member?** On an ordinary PR based on `master` that is in no stack,
+go to D3. Check:
+
+```bash
+gh stack view          # or: gh api repos/<owner>/<repo>/stacks, find this PR in a stack with open=true
+```
+
+**A registered-stack member is never landed here.** `#automerge` on it fails with 😕 (bottom, middle or
+top — measured), and `gh pr merge` fails the same way; the stack lands with `gh stack merge`, run by the
+orchestrator. Stop Phase D at **`READY, NOT MERGED`**, name the stack and what `gh stack merge <N>` will
+need (every PR from the bottom up to this one ready, not draft, required checks green), and record it
+in `## Decisions`. Do not run `gh stack merge` yourself.
+
+This holds even after every predecessor has merged: the last open PR of a registered stack stays a
+stack member until the stack closes (measured — `#automerge` on it still fails). The rest of D1–D2
+applies only to an **unregistered** chain of base branches. Resolve the topology with the
+`pr-stack` skill (`.agents/skills/pr-stack/SKILL.md`):
 
 ```bash
 gh stack view
@@ -316,8 +335,8 @@ gh pr view <predecessor> --json number,state,mergedAt --jq '"#\(.number) \(.stat
 - A predecessor **closed without merging** → decide (see *Decided by the run*): repoint, or stop at
   ready and say why. Record it in `## Decisions`.
 
-**Never arm `#automerge` while the base is a parent branch** — it would merge this PR into its
-parent's PR (`plan-streak` Step 11).
+**Never arm `#automerge` while the base is a parent branch** — on an unregistered chain it would merge
+this PR into its parent's PR (`plan-streak` Step 11); on a registered stack it simply fails.
 
 **D2. Re-prove the PR on its new base.** GitHub does not restack for you here; repoint it with
 `/repoint` (or `/pr-stack-rebase` single mode once the base is `master`). Fetch, and confirm
@@ -343,7 +362,7 @@ base state **read-only** and report any repoint they need. Do not operate on the
 [ ] A. /green + /validate-changes — red verified, green, no gaps, committed + pushed
 [ ] B. /pr-wrap (auto-accept) — cleanups applied, splits done, no code issues added, TODOs decided, docs wrapped, PR ready
 [ ] C. /fix-pr — checks terminal on head SHA, threads worked, final sweep clean, ready gate passed
-[ ] D. merge intent only: predecessors MERGED, base master, tip re-proved, #automerge posted, MERGED observed
+[ ] D. merge intent only: standalone PR — base master, tip re-proved, #automerge posted, MERGED observed; stack member — stopped at READY, NOT MERGED (`gh stack merge` is the orchestrator's)
 ```
 
 ## Report
@@ -356,7 +375,7 @@ base state **read-only** and report any repoint they need. Do not operate on the
 | A /green + /validate-changes | ✅ N tests green · no gaps |
 | B /pr-wrap | ✅ fixes applied (N) · 🔴/✅ file splits · ✅ compliance checklist 7/7 · ✅ code issues added: 0 (N fixed in place) · docs wrapped · title corrected |
 | C /fix-pr | ✅ N rounds (pushes) · checks green on `<sha>` · N threads · ready gate ✅ |
-| D #automerge | ✅ MERGED `<merge-sha>` / ⏳ waiting on #N / n/a (no merge intent) |
+| D #automerge | ✅ MERGED `<merge-sha>` / ⏳ READY, NOT MERGED — registered stack member, awaits `gh stack merge` / n/a (no merge intent) |
 
 ### Decisions taken on your behalf
 - Every cleanup, refactor and split applied in Phase B, with file:line or commit
@@ -369,7 +388,7 @@ base state **read-only** and report any repoint they need. Do not operate on the
 ### Still open
 - 🔴 the hard stop, if any, and exactly what unblocks it
 - ⚠️ deferrals taken · infra re-runs · a top-node *Extra node* verdict and what was decided
-- Next (no merge intent): `/squash-pr` (base is master) or `/merge-pr-stack` (stack), or re-run with `#automerge`
+- Next (no merge intent): `/squash-pr` (standalone, base is master) or `/merge-pr-stack` (stack → `gh stack merge`), or re-run with `#automerge` (standalone PRs only)
 ```
 
 The "Decisions taken on your behalf" section is not optional. Nobody saw these decisions before
@@ -389,8 +408,9 @@ they reached GitHub, so the report is where the developer reviews them.
 - **Scoped local gates, CI for the rest.** Never run a full-workspace build, test or clippy locally.
 - **Wait on the head SHA, not on a pending count.** Pin `$SHA` and re-pin after every push.
 - **Sweep threads once more after CI is terminal.**
-- **Merge only with expressed merge intent**: after every predecessor has merged and the base is
-  `master`, through a separate `#automerge` comment, for this PR only. Never `#forcemerge`, never
+- **Merge only with expressed merge intent**, and only a standalone PR whose base is `master`: through a
+  separate `#automerge` comment, for this PR only. A registered-stack member is never landed from here
+  (`#automerge` fails on it; `gh stack merge` is the orchestrator's). Never `#forcemerge`, never
   `gh pr merge`. Never cancel or force a check; re-run only a genuine infra failure, once, recorded. Never `--no-verify`, never amend,
   never `gh stack submit --open`.
 - **Re-enter `/green` at most once** (from `/validate-changes` gaps or a "solve now" TODO). A second

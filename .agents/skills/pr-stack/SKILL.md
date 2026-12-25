@@ -16,7 +16,7 @@ description: >-
   loop (`/green` rebases onto its base and checks its dependencies first, commits and pushes;
   `/validate-changes` and `/pr-wrap` rebase before any code diff), milestone pushes, the
   not-on-its-base's-latest-tip trap, recurring shared-file conflicts, approval dismissal, the
-  `#automerge` / `#forcemerge` comment gate, CI reading with `scripts/ci-status.sh`, and recovery.
+  `#automerge` / `#forcemerge` comment gate (standalone PRs only — a registered stack lands with `gh stack merge`), CI reading with `scripts/ci-status.sh`, and recovery.
   Load this whenever working a stack. `/plan-streak` and `/yolo-streak` plan and run a STREAK — a
   set of PRs where only the dependent ones are joined into stacks — and apply this skill to each
   stack in it. The `/add-to-pr-stack`,
@@ -992,8 +992,9 @@ parent wraps, and `/pr-stack-rebase` brings that deletion in when the base moves
 The dependency is encoded in **branches**, so branch lifetime and merge order matter — get them wrong
 and GitHub silently **closes** PRs.
 
-1. **Merge bottom-up.** Land the bottom PR first and never one before its predecessor. Nothing in
-   GitHub enforces this, not even for a registered stack. A PR is ready to merge only when it is
+1. **Merge bottom-up.** Land the bottom PR first and never one before its predecessor. For a
+   registered stack GitHub enforces this when you merge with `gh stack merge` (a group must be
+   contiguous from the bottom); a chain of plain base branches has nothing enforcing it. A PR is ready to merge only when it is
    open, everything below it has merged, and it has no conflicts — check that, rather than trusting
    the order the PRs happen to be listed in.
 2. **A branch must stay intact until no open PR bases on it.** A parent's branch is its children's
@@ -1003,11 +1004,15 @@ and GitHub silently **closes** PRs.
    Never pass `--delete-branch` to `gh pr merge` while any open PR still bases on that branch, and be
    careful with a repo-level `delete_branch_on_merge` — nothing in this repo restacks a dependent for
    you.
-3. **Merging is the `#automerge` comment gate** (see **Landing sequence**) or
-   `gh pr merge <N> --squash`. Registering a stack does **not** make GitHub merge it for you.
-   Whichever you use, **one PR at a time** — never start the next before the current one reports
-   merged, because the repoint in between is what keeps the next one's diff honest.
-4. **After a merge, repoint every dependent — nothing does it for you.** The merged branch is now
+3. **A registered stack lands with `gh stack merge`; `#automerge` and `gh pr merge` cannot land a
+   stack member.** GitHub refuses both for any PR that is part of a stack — bottom, middle or top —
+   with *"This pull request is part of a stack and must be merged using the asynchronous merge REST
+   API"* (measured; see [ci.md § Registered stacks](../../../docs/dev/guides/ci.md#registered-stacks-automerge-does-not-apply)).
+   `gh stack merge [<PR#>] --yes --squash` merges everything from the bottom up to `<PR#>`
+   atomically. `#automerge` / `gh pr merge --squash` are for a **standalone PR based on `master`**
+   (and for the unregistered-chain fallback below). Registering a stack does **not** make GitHub
+   merge it for you — someone still runs `gh stack merge`.
+4. **After a merge, repoint every dependent — nothing does it for you** (*unregistered chains only: on a registered stack `gh stack merge` retargets the next PR to the base and rewrites its head itself, so there is nothing to repoint*). The merged branch is now
    dead weight (and about to be deleted), so the next PR's base must move to `master` and its history
    must move with it. `/repoint` does `git rebase --onto <new base> <old base> <branch>`,
    `git push --force-with-lease`, and a `PATCH` on the PR base. Record the pre-rebase tip first, so
@@ -1083,8 +1088,23 @@ reports merged:
    Remember what the gate deliberately does **not** cover: VM-backed tests, cgroups sandbox tests,
    Cypress e2e, `tddy-desktop`. Green CI is not a substitute for `./vm-tests` when you touched that
    area — see [`docs/dev/guides/ci.md`](../../../docs/dev/guides/ci.md).
-3. **Merge.** The
-   repo's merge gate is a **comment**, handled by `.github/workflows/automerge.yml`:
+3. **Merge.** **If the stack is registered (`gh stack view` shows it), this is the command, run by
+   the orchestrator or operator — never a worker:**
+
+   ```bash
+   gh stack merge <N> --yes --squash   # N and everything below it, atomically; omit <N> for the whole stack
+   ```
+
+   It takes the PRs contiguously from the bottom (a mid-stack PR cannot be merged alone), refuses
+   drafts (PRs that `gh stack link` creates are drafts — ready them first), has no bypass for
+   requirements (the required checks must already be green on every PR in the group), makes one
+   squash commit per PR, and leaves the remaining PRs retargeted to the base with their heads
+   rewritten by GitHub. Because of that, **skip step 4 (repoint) for a registered stack** — and
+   re-verify the remaining PRs' `baseRefName` and `changedFiles` instead. Do not use `#automerge`
+   below on a registered stack: it fails.
+
+   The rest of this step is for a **standalone PR based on `master`**, and the unregistered-chain
+   fallback. The repo's merge gate there is a **comment**, handled by `.github/workflows/automerge.yml`:
 
    | Comment | Effect | Reaction |
    |---|---|---|
@@ -1100,11 +1120,13 @@ reports merged:
    reaction at all**, so "nothing happened" can mean "not permitted", not "not seen". A malformed or
    failed request gets 😕.
 
-   > **The trap that is specific to stacks: `#automerge` merges a PR into its own base, which for a
-   > stacked PR is its parent's branch, not `master`.** Arming it on a non-bottom node folds that
-   > node's work into its parent's PR — sometimes what you want, usually not. Arm `#automerge` on a
-   > node **only** once its base is `master` (i.e. it is a root, or it has already been repointed
-   > after its parents merged).
+   > **The trap that is specific to stacks.** On a **registered** stack member `#automerge` does not
+   > merge anything: GitHub rejects the merge ("part of a stack … asynchronous merge REST API") and the
+   > workflow reacts 😕. Measured on a scratch stack: the same on the middle PR, on the bottom PR, and
+   > for a hand-run `gh pr merge --squash` / `--auto`. On an **unregistered** chain of base branches
+   > `#automerge` merges a PR into its own base — its parent's branch, not `master` — which folds the
+   > node's work into its parent's PR. Either way: arm `#automerge` on a node **only** when it is not a
+   > registered stack member **and** its base is `master`.
 
    `#forcemerge` is held to the same `write` bar as `#automerge` and leaves a durable trace: after
    the merge succeeds, the workflow comments naming who asked, linking their comment, and quoting the
@@ -1114,7 +1136,7 @@ reports merged:
    `#forcemerge` is a hard safety rule
    ([AGENTS.md § Decisions](../../../AGENTS.md#decisions--no-operator-approval-gates)); it is the
    operator's own tool.
-4. **Repoint every dependent** — `/repoint` per dependent PR. Then verify: each
+4. **Repoint every dependent** (unregistered chain only — skip for a registered stack, see step 3) — `/repoint` per dependent PR. Then verify: each
    dependent should now report the new base, be mergeable, and show **only its own file count**
    (`gh pr view <N> --json changedFiles,baseRefName,mergeable`). If it does not, repair it (below).
 5. **Only now delete the merged branch**, and only if nothing else bases on it.
@@ -1124,8 +1146,8 @@ A red check is work, not a stop: pull the failure (`scripts/ci-status.sh --failu
 **in the PR that broke it**, push, wait again. Never `#forcemerge`, and never patch it in a
 descendant.
 
-**`/merge-pr-stack` does not pause for the user while CI runs.** An armed `#automerge` that has not
-fired yet, a repoint in progress, a check still queued — those are the command's job; stay in the
+**`/merge-pr-stack` does not pause for the user while CI runs.** A `gh stack merge` that GitHub is still
+evaluating, an armed `#automerge` (standalone PR) that has not fired yet, a repoint in progress, a check still queued — those are the command's job; stay in the
 loop until the requested PRs report merged. Yield only for a hard stop: an unresolvable conflict,
 unpushed work on a stack branch, a check still red after a third push, or anything that would delete
 a branch or a file somebody else owns. Everything else is decided and recorded
@@ -1178,9 +1200,11 @@ and hold to it:
   the merged branch and move on. More steps, easier to get wrong, but it keeps each PR's diff honest
   for reviewers right up until it lands.
 
-Per PR, bottom-up: `/repoint` onto `master` (if not already) → `/merge` (bring `origin/master` in) →
-resolve → push → `gh pr comment <N> --body '#automerge'` (or `gh pr merge <N> --squash`) → wait for
-merged → **then** delete the branch, once no open PR still bases on it.
+Per PR, bottom-up, **for an unregistered chain** (a registered stack lands with `gh stack merge <N>`,
+which retargets the next PR itself — nothing below applies): `/repoint` onto `master` (if not already) →
+`/merge` (bring `origin/master` in) → resolve → push → `gh pr comment <N> --body '#automerge'` (or
+`gh pr merge <N> --squash`) → wait for merged → **then** delete the branch, once no open PR still bases
+on it.
 
 Wrapping is not part of this sequence: each PR's documents were wrapped when it was set ready for
 review.
@@ -1445,8 +1469,10 @@ Two things to know about arming it again:
 - `#automerge` asks the **checks API** (`gh pr checks --required`), not `mergeStateStatus`, because
   that field answers "is this blocked *for you*", not what the ruleset requires. So re-arming
   it after a force-push is safe: it will queue rather than merge while checks are re-running.
-- It is still a merge **into this PR's base**. On a non-bottom stacked PR, that base is a parent's
-  branch. Re-read golden rule 2 before arming anything.
+- It is still a merge **into this PR's base**, and it only exists for a PR that is **not** a registered
+  stack member — on one it fails (golden rule 3). On a registered stack, after a conflict-resolution
+  push, re-prove the checks (`scripts/ci-status.sh --watch <N>`) and run `gh stack merge` instead.
+  On an unregistered non-bottom PR the base is a parent's branch; re-read golden rule 2 first.
 
 ## Recovery — a PR closed because its base branch was deleted
 
