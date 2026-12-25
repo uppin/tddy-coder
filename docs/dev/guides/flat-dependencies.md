@@ -274,13 +274,15 @@ break the rule. **The list may only shrink. A new row is forbidden.**
   edge from a deep module to a wiring node, or an edge of a program or library to a library for tests. Those are cut
   before the guard can pass.
 
-Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and **74 `T` rows** (25 waiting). The proof
+Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and **74 `T` rows** (25 waiting). Split PR 2
+deleted the 4 `T` rows whose only edge was the tests' dev-dependency on `tddy-fs` (`T57`/`T65`/`T67`/`T68`, numbers never
+reused), so the baseline stands at **597 `P` and 70 `T` rows**. The proof
 split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row.
 
 ### Edges no row may hold
 
-Measured on the same graph after the operator's 2026-12-25 reclassifications (15 edges total). Every one is cut in two
-separate split PRs off `master` that land **before** `#1357` (order: `#1358` → `#1359` → `#1357` → wave-3 rebase; `#1359` rebases onto `master` after `#1358` merges):
+Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, of which 12
+remain (`#1359` cut its 3 after `#1358` merged; `#1358`'s 12 land **before** `#1357`, then `#1357` → wave-3 rebase):
 
 | Split PR | Edge | Kind | Why no row may hold it |
 | --- | --- | --- | --- |
@@ -302,8 +304,9 @@ separate split PRs off `master` that land **before** `#1357` (order: `#1358` →
 
 ## Classification
 
-`crates.json` has a row for each of the 136 workspace crates, on 2026-12-25: **98 deep modules, 7 libraries, 3
-contracts, 13 wiring nodes, 8 libraries for tests and 7 wiring nodes (tests only)**. A change to any class needs the
+`crates.json` has a row for each of the 137 workspace crates (`tddy-fs-testing` joined as a library for tests in
+split PR 2): **98 deep modules, 7 libraries, 3 contracts, 13 wiring nodes, 9 libraries for tests and 7 wiring nodes
+(tests only)**. A change to any class needs the
 reason in its changeset and an entry under _Corrections_.
 
 Remaining judgement calls kept as libraries for now (reclassifying `tddy-rpc` and its transport codecs would cascade
@@ -365,7 +368,7 @@ packages). **Record these numbers in the PR body of any PR that changes the grap
 | Metric | Baseline | Target |
 | --- | --- | --- |
 | Deep → deep production edges (`P` rows) | 597 (110 waiting for `#1340`–`#1348`) | 0 |
-| Deep → deep test-only edges (`T` rows) | 74 (25 waiting for `#1340`–`#1348`) | 0 |
+| Deep → deep test-only edges (`T` rows) | 70 (25 waiting for `#1340`–`#1348`; 4 deleted by split PR 2) | 0 |
 | Edges no row may hold | 12 in `#1358` (lands before `#1357`; `#1359`'s 3 have landed) | 0 |
 | Library, contract or interface → deep or wiring edges (production) | 2 (`tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`; cut in `#1359`) | 0 |
 | Deep module implementations on the longest chain | 28 | 1 |
