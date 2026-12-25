@@ -1,4 +1,5 @@
 load("//bazel:python_test.bzl", "python_test")
+load("@rules_rust//rust:defs.bzl", "rust_test")
 
 exports_files([
     "allowlist.json",
@@ -34,4 +35,20 @@ python_test(
     size = "small",
     main = "lines_test.py",
     deps = ["lines.py"],
+)
+
+# The diamond `tddy-accounts -> :api <- tddy-credential-sync`: a wiring node that depends on the
+# implementation and on a consumer of `:api` links once, and the types unify.
+rust_test(
+    name = "api_diamond_wiring_test",
+    srcs = ["api_diamond_wiring_test.rs"],
+    crate_root = "api_diamond_wiring_test.rs",
+    deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-credential-sync",
+        "//packages/tddy-credential-sync/api:api",
+        "//packages/tddy-credentials/api:api",
+    ],
+    edition = "2021",
+    testonly = True,
 )

@@ -38,6 +38,19 @@ fn tokio_fs_and_an_imported_fs_module_are_reported_too() {
 }
 
 #[test]
+fn disk_io_in_the_interface_is_reported_too() {
+    let krate = a_crate_with(&[(
+        "api/mod.rs",
+        "pub fn load() { std::fs::read(\"x\").ok(); }\n",
+    )]);
+
+    assert_eq!(
+        direct_disk_io_in(krate.path()),
+        vec!["api/mod.rs:1: pub fn load() { std::fs::read(\"x\").ok(); }".to_string()]
+    );
+}
+
+#[test]
 fn test_code_comments_and_port_calls_are_not_reported() {
     let krate = a_crate_with(&[(
         "src/lib.rs",
