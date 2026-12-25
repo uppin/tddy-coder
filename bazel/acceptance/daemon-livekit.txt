@@ -25,3 +25,6 @@ test  //packages/tddy-daemon-auth:tddy-daemon-auth-unit
 test  //packages/tddy-daemon-auth:test-cross_crate_session_token_acceptance
 test  //packages/tddy-daemon-auth:test-token_service_acceptance
 test  //packages/tddy-agent-launch:test-session_git_identity
+build //packages/tddy-daemon-livekit/api:api
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test

@@ -23,6 +23,48 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Updates progress on step 3; `n10` claims final deletion.
 - **Code issues:** `packages/tddy-daemon-livekit/docs/code-issues/` has 2 unclaimed code-shape findings (`complexity-patch-parse-take-c-quoted.md`, `heavy-params-metadata-publish-connect-common-room-publish-metadata.md`) — unrelated to adding Bazel files. `tddy-room-testkit` has no `docs/code-issues/` (unanalyzed).
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 6, 7, 10 and 11). This PR rebases onto `master` after `#1357` lands and never modifies `#1357`.
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-daemon-livekit` (`packages/tddy-daemon-livekit`) | `deep_module` | Moves onto Bazel; gains `//packages/tddy-daemon-livekit/api`; cuts `P111`, `P113`, `T7` |
+| `//packages/tddy-daemon-livekit/api` | `interface` (by name) | New `:api` subpackage: `SessionTokenMinter`, `WorktreeSource`, `RemoteSnapshotSource`, `SessionTerminalBridge`, `AdvertisedSigningKey`, `LIVEKIT_INTEGRATION_ID`, `RosterError`, `RoomRoster` (no LiveKit SDK deps) |
+| `tddy-room-testkit` (`packages/tddy-room-testkit`) | `wiring_tests_only` | Moves onto Bazel with **`testonly = True`** on every target |
+| `tddy-credential-sync` / `//packages/tddy-credential-sync/api` | `deep_module` / `interface` | Consumed via `//packages/tddy-credential-sync/api` (shipped in `#1357`) |
+| `tddy-daemon-auth` (`packages/tddy-daemon-auth`) | `deep_module` | Re-enables unit + 2 integration tests; `dev_deps` on `//packages/tddy-daemon-livekit` matches existing row `T5` |
+| `tddy-worktree-service` (`packages/tddy-worktree-service`) | `deep_module` | Adds `dev_deps` on `//packages/tddy-daemon-livekit` so existing row `T53` matches a live Bazel edge |
+| `tddy-agent-launch` (`packages/tddy-agent-launch`) | `deep_module` | Re-enables `test-session_git_identity` via `test_data` (`tddy-daemon-livekit-cargo-files`, texts/files only) |
+
+- **Edges added (rule 11):**
+  - `//packages/tddy-daemon-livekit:tddy-daemon-livekit` → `//packages/tddy-daemon-livekit/api` (own interface)
+  - `//packages/tddy-daemon-livekit:tddy-daemon-livekit` → `//packages/tddy-credential-sync/api` (interface; replaces `tddy-credential-sync` implementation)
+  - `//packages/tddy-daemon-livekit/api:api` → `//packages/tddy-daemon-extensions`, `//packages/tddy-workflow`, `//packages/tddy-rpc` (libraries and contracts only — `//packages/tddy-fs` dropped because `#1357` reclassified `tddy-fs` to `deep_module`)
+  - `//packages/tddy-room-testkit:*` (`wiring_tests_only`, `testonly = True`) → its existing dependencies
+  - `//packages/tddy-daemon-auth:*` (tests) → `//packages/tddy-daemon-livekit:tddy-daemon-livekit` (pre-existing row `T5`, `waits_for` cleared)
+  - `//packages/tddy-worktree-service:*` (tests) → `//packages/tddy-daemon-livekit:tddy-daemon-livekit` (pre-existing row `T53`, `waits_for` cleared)
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move `tddy-daemon-livekit` and `tddy-room-testkit` from `_OFF_BAZEL` to `_ON_BAZEL` and append `"tddy-daemon-livekit/api"` to `FLAT_DEPENDENCY_PACKAGES`.
+- **Allowlist rows cut (3 rows + 3 `MAY_STAY` lines deleted in `tools/flat-dependencies/guard_test.py`):**
+  - `P111` (`tddy-daemon-livekit` → `tddy-accounts`) — dead dependency (0 refs in `src/` and `tests/`); delete from `packages/tddy-daemon-livekit/Cargo.toml` and omit from `BUILD.bazel`.
+  - `P113` (`tddy-daemon-livekit` → `tddy-credential-sync`) — `src/livekit_peer_transport.rs` uses only `{Ack, PeerId, PeerTransport, SignedAdvertisement, TransportError, WrappedRecords}`, all exported by `//packages/tddy-credential-sync/api` (`#1357`).
+  - `T7` (`tddy-daemon-livekit` → `tddy-credentials`) — dead dev-dependency (0 refs in `src/` and `tests/`); delete from `packages/tddy-daemon-livekit/Cargo.toml` and omit from `BUILD.bazel`.
+- **Remaining `waits_for: "#1340"` rows cleared (10 rows stay active without `waits_for`):** `P112`, `P114`–`P120`, `T5`, `T53`.
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** (beyond the pre-existing allowlisted rows `P112`, `P114`–`P120`, `T5`, `T53` that move onto Bazel unchanged) and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before | Production lines after | Test lines before / after | Treatment |
+  |---|---|---|---|---|
+  | `tddy-daemon-livekit` | 5,518 | ~5,400 (+ `:api` ~120) | 4,565 / 4,565 | none |
+  | `tddy-room-testkit` | 689 | 689 | 173 / 173 | none |
+  | `tddy-daemon-auth` | 1,500 | 1,500 | 4,915 / 4,915 | none |
+  | `tddy-worktree-service` | 5,827 | 5,827 | 7,194 / 7,194 | none |
+  | `tddy-agent-launch` | **34,709** (over limit) | **34,709** (unchanged) | **20,356** / 20,356 | **none** (Bazel `BUILD.bazel` edit only; 0 Rust lines added; split order tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`) |
+
+- **Alignment note — `#1357` stateful-library reclassification (2026-12-25; do not re-plan yet — align after `#1357`'s new head lands):**
+  - `#1357` (`66ac53d02`) appended **2 new `P` rows** with `waits_for: "#1340"` (both real live deps, keep and clear `waits_for` at green): **`P458`** (`tddy-daemon-livekit` → `tddy-fs`) and **`P459`** (`tddy-daemon-livekit` → `tddy-metrics`). Existing `P111`/`P113`/`T7` cuts are unchanged. *(Also note: `#1358` moves `session_room_exec_tool_acceptance.rs` into `packages/tddy-room-testkit/tests/` with `tddy-daemon-rpc` as a Cargo dev-dep; `#1340` keeps that test excluded on a TODO until `#1345` brings `tddy-daemon-rpc` onto Bazel.)*
+  - **`:api` fix applied above:** dropped `//packages/tddy-fs` from `//packages/tddy-daemon-livekit/api` so the interface depends only on libraries and contracts (`tddy-daemon-extensions`, `tddy-workflow`, `tddy-rpc`). `tddy-room-testkit` (`wiring_tests_only`) is unaffected.
+
 ## Affected packages
 
 - [`tddy-daemon-livekit`](../../../packages/tddy-daemon-livekit/)
@@ -51,6 +93,15 @@ beside cargo.
 - Re-enable `tddy-daemon-auth` (`cross_crate_session_token_acceptance.rs`, `token_service_acceptance.rs`, and `-unit`) and `tddy-agent-launch`'s `session_git_identity.rs` (`test_data` for `tddy-daemon-livekit-cargo-files`), removing old `excluded` lines from `bazel/acceptance/daemon-kernel.txt` and `bazel/acceptance/agent-launch.txt`
 - `bazel/acceptance/daemon-livekit.txt`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - `packages/tddy-daemon-livekit/api/` (`BUILD.bazel` via `tddy_rust_api`, `lib.rs`, `mod.rs`) re-exported through `mod _api_dispatch` in `packages/tddy-daemon-livekit/src/lib.rs` (`has_api = True`)
+  - `packages/tddy-room-testkit/BUILD.bazel`: set `testonly = True` on every target (`wiring_tests_only`)
+  - Remove dead deps `tddy-accounts` (`P111`) and `tddy-credentials` (`T7`) from `packages/tddy-daemon-livekit/Cargo.toml`; switch `src/livekit_peer_transport.rs` and `BUILD.bazel` to `//packages/tddy-credential-sync/api` (`P113`)
+  - Wire `//packages/tddy-daemon-livekit` into `packages/tddy-worktree-service/BUILD.bazel` `dev_deps` so `T53` matches a live Bazel edge
+  - Root `BUILD.bazel`: add `"tddy-daemon-livekit/api"` to `FLAT_DEPENDENCY_PACKAGES`
+  - `tools/flat-dependencies/allowlist.json` & `tools/flat-dependencies/guard_test.py` (`MAY_STAY`): delete `P111`, `P113`, `T7`; clear `waits_for: "#1340"` on `P112`, `P114`–`P120`, `T5`, `T53`
+  - Verify `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0
+
 ## Boundaries
 
 - Does not change `MODULE.bazel` or `tddy-livekit` (`n1 (#1339)` owns them)
@@ -72,6 +123,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
 | `n1 (#1339)` libwebrtc-livekit (`feature/bazel-rust-3/libwebrtc-livekit`) | `//packages/tddy-livekit`, pinned `libwebrtc` annotation, macOS `-ObjC` | `tddy-daemon-livekit` links `//packages/tddy-livekit` | modify `MODULE.bazel` libwebrtc annotations or `tddy-livekit/BUILD.bazel` |
+| `#1357` flat-dependencies-policy (`feature/bazel-rust-3/flat-dependencies-policy`, standalone off `master`) | `tddy_rust_api`, `tddy_rust_crate(has_api, testonly)`, `//packages/tddy-credential-sync/api`, `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Consumes `//packages/tddy-credential-sync/api`, creates `//packages/tddy-daemon-livekit/api`, sets `testonly = True` on `tddy-room-testkit`, deletes `P111`/`P113`/`T7` + `MAY_STAY` | modify `#1357` or add any allowlist row |
 
 ## Draft PR contract
 
@@ -169,6 +221,18 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
 
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] Rebase onto `master` after `#1357` merges so `tddy_rust_api`, `has_api`, `testonly`, `//packages/tddy-credential-sync/api`, `FLAT_DEPENDENCY_PACKAGES`, and `scripts/flat-dependencies-check.sh` are present.
+2. [ ] Remove dead deps `tddy-accounts` (`[dependencies]`) and `tddy-credentials` (`[dev-dependencies]`) from `packages/tddy-daemon-livekit/Cargo.toml` (0 refs in `src/` and `tests/`).
+3. [ ] Create `packages/tddy-daemon-livekit/api/{BUILD.bazel,lib.rs,mod.rs}` exporting `SessionTokenMinter`, `WorktreeSource`, `RemoteSnapshotSource`, `SessionTerminalBridge`, `AdvertisedSigningKey`, `LIVEKIT_INTEGRATION_ID`, `RosterError`, `RoomRoster` with zero LiveKit SDK deps; wire `mod _api_dispatch` in `packages/tddy-daemon-livekit/src/lib.rs` and `has_api = True` in `packages/tddy-daemon-livekit/BUILD.bazel`.
+4. [ ] Switch `packages/tddy-daemon-livekit/src/livekit_peer_transport.rs` and `packages/tddy-daemon-livekit/BUILD.bazel` `deps` to `//packages/tddy-credential-sync/api` (cutting `P113`).
+5. [ ] Set `testonly = True` on `tddy_rust_crate` in `packages/tddy-room-testkit/BUILD.bazel`.
+6. [ ] Add `//packages/tddy-daemon-livekit` to `packages/tddy-worktree-service/BUILD.bazel` `dev_deps` so `T53` matches a live Bazel edge (alongside `T5` on `tddy-daemon-auth`).
+7. [ ] Update root `BUILD.bazel`: move `tddy-daemon-livekit` and `tddy-room-testkit` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-daemon-livekit/api"` to `FLAT_DEPENDENCY_PACKAGES`.
+8. [ ] Update `tools/flat-dependencies/allowlist.json` and `MAY_STAY` in `tools/flat-dependencies/guard_test.py`: delete `P111`, `P113`, `T7` (never reusing row numbers) and strip `"waits_for": "#1340"` from `P112`, `P114`–`P120`, `T5`, `T53`.
+9. [ ] Verify `scripts/flat-dependencies-check.sh` exits 0 (`//tools/flat-dependencies:guard_test` and `:lines_test`) and `scripts/bazel-acceptance.sh bazel/acceptance/daemon-livekit.txt` exits 0; record final Metrics before/after in the PR body.
+
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/daemon-livekit.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
@@ -252,7 +316,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
