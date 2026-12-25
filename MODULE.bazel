@@ -98,6 +98,9 @@ register_toolchains("@cc_toolchains//:all")
 libwebrtc = use_extension("//bazel:libwebrtc.bzl", "libwebrtc")
 use_repo(libwebrtc, "libwebrtc_linux_arm64", "libwebrtc_linux_x64", "libwebrtc_mac_arm64", "libwebrtc_mac_x64")
 
+libclang = use_extension("//bazel:libclang.bzl", "libclang")
+use_repo(libclang, "libclang_linux_arm64", "libclang_linux_x64")
+
 protoc = use_extension("@toolchains_protoc//protoc:extensions.bzl", "protoc")
 protoc.toolchain(version = "v27.3")
 use_repo(protoc, "toolchains_protoc_hub")
@@ -197,6 +200,89 @@ crate.annotation(
     crate = "khronos_api",
     patch_args = ["-p1"],
     patches = ["@@//bazel:khronos-api-relative-paths.patch"],
+)
+
+# `khronos-egl` and `wayland-sys` (pulled in on Linux by `xcap` via `libwayshot-xcap`) call host `pkg-config`, which
+# emits `-L /usr/lib/<triplet>` and makes `ld.lld` mix host glibc with the pinned Bullseye sysroot's `Scrt1.o`.
+# Link by bare library name so Bazel's `--sysroot` resolves `libEGL.so` / `libwayland-*.so` hermetically.
+crate.annotation(
+    crate = "khronos-egl",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:khronos-egl-no-pkg-config.patch"],
+    build_script_env = {"PKG_CONFIG": "/nonexistent"},
+)
+
+crate.annotation(
+    crate = "wayland-sys",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:wayland-sys-no-pkg-config.patch"],
+    build_script_env = {"PKG_CONFIG": "/nonexistent"},
+)
+
+# `libspa-sys` and `pipewire-sys` (pulled in on Linux by `xcap` via `pipewire`) probe `libpipewire-0.3` and `libspa-0.2`
+# via `system-deps` and run `bindgen` (`libclang`). Point both at the pinned Chromium Debian Bullseye sysroot and our
+# pinned `libclang1-11` `.deb` bundle so neither touches host `pkg-config`, host headers, or host `libclang`.
+crate.annotation(
+    crate = "libspa-sys",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:libspa-sys-manifest-dir.patch"],
+    build_script_data = [
+        "@@//bazel:libclang",
+        "@@//bazel:linux_sysroot",
+    ],
+    build_script_env = {
+        "BINDGEN_EXTRA_CLANG_ARGS": "--sysroot=$${pwd}/$(SYSROOT_DIR) -isystem $${pwd}/$(LIBCLANG_INCLUDE_DIR)",
+        "LD_LIBRARY_PATH": "$${pwd}/$(LIBCLANG_DIR)",
+        "LIBCLANG_PATH": "$${pwd}/$(LIBCLANG_DIR)",
+        "PKG_CONFIG": "/nonexistent",
+        "SYSTEM_DEPS_LIBPIPEWIRE_INCLUDE": "$${pwd}/$(SYSROOT_DIR)/usr/include/pipewire-0.3:$${pwd}/$(SYSROOT_DIR)/usr/include/spa-0.2",
+        "SYSTEM_DEPS_LIBPIPEWIRE_LIB": "pipewire-0.3",
+        "SYSTEM_DEPS_LIBPIPEWIRE_NO_PKG_CONFIG": "1",
+        "SYSTEM_DEPS_LIBPIPEWIRE_SEARCH_NATIVE": "$${pwd}/$(SYSROOT_DIR)/usr/lib/$(SYSROOT_TRIPLET)",
+        "SYSTEM_DEPS_LIBSPA_INCLUDE": "$${pwd}/$(SYSROOT_DIR)/usr/include/spa-0.2",
+        "SYSTEM_DEPS_LIBSPA_LIB": "pipewire-0.3",
+        "SYSTEM_DEPS_LIBSPA_NO_PKG_CONFIG": "1",
+        "SYSTEM_DEPS_LIBSPA_SEARCH_NATIVE": "$${pwd}/$(SYSROOT_DIR)/usr/lib/$(SYSROOT_TRIPLET)",
+    },
+    build_script_toolchains = [
+        "@@//bazel:libclang",
+        "@@//bazel:linux_sysroot",
+    ],
+)
+
+crate.annotation(
+    crate = "libspa",
+    build_script_data = ["@@//bazel:linux_sysroot"],
+    build_script_env = {
+        "PKG_CONFIG": "/nonexistent",
+        "SYSTEM_DEPS_LIBSPA_INCLUDE": "$${pwd}/$(SYSROOT_DIR)/usr/include/spa-0.2",
+        "SYSTEM_DEPS_LIBSPA_LIB": "pipewire-0.3",
+        "SYSTEM_DEPS_LIBSPA_NO_PKG_CONFIG": "1",
+        "SYSTEM_DEPS_LIBSPA_SEARCH_NATIVE": "$${pwd}/$(SYSROOT_DIR)/usr/lib/$(SYSROOT_TRIPLET)",
+    },
+    build_script_toolchains = ["@@//bazel:linux_sysroot"],
+)
+
+crate.annotation(
+    crate = "pipewire-sys",
+    build_script_data = [
+        "@@//bazel:libclang",
+        "@@//bazel:linux_sysroot",
+    ],
+    build_script_env = {
+        "BINDGEN_EXTRA_CLANG_ARGS": "--sysroot=$${pwd}/$(SYSROOT_DIR) -isystem $${pwd}/$(LIBCLANG_INCLUDE_DIR)",
+        "LD_LIBRARY_PATH": "$${pwd}/$(LIBCLANG_DIR)",
+        "LIBCLANG_PATH": "$${pwd}/$(LIBCLANG_DIR)",
+        "PKG_CONFIG": "/nonexistent",
+        "SYSTEM_DEPS_LIBPIPEWIRE_INCLUDE": "$${pwd}/$(SYSROOT_DIR)/usr/include/pipewire-0.3:$${pwd}/$(SYSROOT_DIR)/usr/include/spa-0.2",
+        "SYSTEM_DEPS_LIBPIPEWIRE_LIB": "pipewire-0.3",
+        "SYSTEM_DEPS_LIBPIPEWIRE_NO_PKG_CONFIG": "1",
+        "SYSTEM_DEPS_LIBPIPEWIRE_SEARCH_NATIVE": "$${pwd}/$(SYSROOT_DIR)/usr/lib/$(SYSROOT_TRIPLET)",
+    },
+    build_script_toolchains = [
+        "@@//bazel:libclang",
+        "@@//bazel:linux_sysroot",
+    ],
 )
 
 # `cxx`: crate_universe compiles `src/cxx.cc` with a native `cc_library` (`cxx_cc`), and Bazel's include check rejects that compile on

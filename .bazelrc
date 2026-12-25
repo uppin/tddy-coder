@@ -3,6 +3,12 @@
 # Actions see a fixed PATH and no inherited environment, so a nix or direnv shell cannot leak in.
 common --incompatible_strict_action_env
 
+# Enable OS-specific config blocks (`common:linux`, …).
+common --enable_platform_specific_config
+# On Linux, refuse Bazel's auto-detected host C/C++ toolchain: `@cc_toolchains` (`bazel_cc_hermetic`)
+# supplies Clang + Debian Bullseye sysroots for x86_64 and aarch64. macOS keeps Xcode/CLT.
+common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
 # Every Rust target compiles with `--cfg=tddy_bazel_api`: Cargo never sets it, so it names the
 # Bazel build. The `:api` dispatch (`mod _api_dispatch`) and the consumers' interface imports key
 # on it; foreign crates ignore the unknown cfg.

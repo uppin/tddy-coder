@@ -1,0 +1,30 @@
+--- a/build.rs
++++ b/build.rs
+@@ -1,5 +1,3 @@
+-use pkg_config::Config;
+-
+ fn main() {
+     if std::env::var_os("CARGO_FEATURE_DLOPEN").is_some() {
+         // Do not link to anything
+@@ -7,15 +5,17 @@
+     }
+ 
++    // Applied under Bazel only (tddy-coder's bazel/wayland-sys-no-pkg-config.patch):
++    // avoid host `pkg-config` emitting `-L /usr/lib/...`; Bazel's `--sysroot` provides libwayland-*.so.
+     if std::env::var_os("CARGO_FEATURE_CLIENT").is_some() {
+-        Config::new().probe("wayland-client").unwrap();
++        println!("cargo:rustc-link-lib=wayland-client");
+     }
+     if std::env::var_os("CARGO_FEATURE_CURSOR").is_some() {
+-        Config::new().probe("wayland-cursor").unwrap();
++        println!("cargo:rustc-link-lib=wayland-cursor");
+     }
+     if std::env::var_os("CARGO_FEATURE_EGL").is_some() {
+-        Config::new().probe("wayland-egl").unwrap();
++        println!("cargo:rustc-link-lib=wayland-egl");
+     }
+     if std::env::var_os("CARGO_FEATURE_SERVER").is_some() {
+-        Config::new().probe("wayland-server").unwrap();
++        println!("cargo:rustc-link-lib=wayland-server");
+     }
+ }
