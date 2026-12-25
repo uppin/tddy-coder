@@ -62,6 +62,14 @@ tddy_rust_crate(
         # files (the flat-dependency guard refuses an edge from one deep module's target to another's `-cargo-files`).
         "//:workspace-cargo-files",
     ],
+    # `real_git_interop` finds `tddy-askpass` and `tddy-tools` with `workspace_bin`: binaries
+    # of two packages, and `tddy-tools`' target is not named like its binary, so a staged
+    # directory of both (`stage_test_bins`).
+    test_bins = {
+        "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
     excluded_tests = [
         # `tmux` is a host tool the sandbox's `PATH` does not have.
         "tests/remote_agent_launch_acceptance.rs",
