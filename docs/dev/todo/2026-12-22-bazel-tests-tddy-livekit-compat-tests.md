@@ -5,7 +5,7 @@
 
 ## Why it was deferred
 
-Initial Pass 2 grep screen of `tddy-livekit-compat-tests`'s tests (Lesson 34: `/green` runs every non-Docker entry once and keeps only proven failures). LiveKit Docker container suites stay excluded per operator decision (2026-12-23); cargo still runs every test (`./test -p tddy-livekit-compat-tests`, CI).
+Every suite below starts a LiveKit server container (`LiveKitTestkit::start()`), a host service Bazel's sandbox does not provide, so they stay excluded per operator decision (2026-12-23); the crate's other targets (library, `-unit`, `livekit_test_placement`) run on Bazel (#1344). Cargo still runs every test (`./test -p tddy-livekit-compat-tests`, CI).
 
 | Test | Why it is left out |
 |---|---|

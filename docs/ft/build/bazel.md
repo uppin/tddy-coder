@@ -54,6 +54,10 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part; tests that run the host's `tmux`,
   `ssh` or `ssh-keygen` are built by the acceptance run and run with `bazel test --config=host-tools`, and the tests
   of `tddy-tool-engine` and `tddy-worktree-service` that waited for it are back on Bazel.
+- The end-to-end suites build and test on Bazel too: all 24 of `tddy-e2e`'s (the PTY, gRPC and stdio workflows against
+  staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
+  templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-container
+  suites stay with cargo.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

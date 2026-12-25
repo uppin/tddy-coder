@@ -1,4 +1,4 @@
-# build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/10)
+# build(bazel): build tddy-e2e and tddy-livekit-compat-tests (#bazel-rust-3 6/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/livekit-e2e-compat.txt
 build //packages/tddy-e2e:tddy-e2e
 test  //packages/tddy-e2e:tddy-e2e-unit

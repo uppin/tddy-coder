@@ -324,6 +324,11 @@ not name can differ between the two.
 A test that includes a source file with `include_str!(concat!(env!("CARGO_MANIFEST_DIR"), …))` writes the path relative
 to the test file instead (`include_str!("../src/x.rs")`): `CARGO_MANIFEST_DIR` is a runfiles-relative path under Bazel,
 and `include_str!` resolves a relative path against the source file.
+A test that reads the repository root (`CARGO_MANIFEST_DIR/../..`) gets the files it reads as `test_data`
+(`//:e2e-root-files` for `tddy-e2e`'s script contracts), and makes that root absolute before it hands a child another working
+directory. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so a test that runs a script from a directory
+holding a file named like a command the script calls (`install`) passes the child
+`tddy_e2e::test_util::path_without_relative_entries()` as `PATH`. Lesson 75.
 
 A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label>"}`: the label joins the tests' `data` and
 `CARGO_BIN_EXE_<bin>` is set at compile time to its path relative to the runfiles root, where the tests run (`$(rootpath)`).
