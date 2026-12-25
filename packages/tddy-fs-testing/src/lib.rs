@@ -38,12 +38,15 @@ impl std::fmt::Display for ProductionLine {
     }
 }
 
-/// Every production line under `crate_dir/src`, in file order: a file that is `#![cfg(test)]` and
-/// every `#[cfg(test)]` item are left out, and so are comments. What a guard over a crate's own
-/// production code reads — [`direct_disk_io_in`], and any other pattern a crate keeps out of it.
+/// Every production line under `crate_dir/src` and `crate_dir/api`, in file order: a file that is
+/// `#![cfg(test)]` and every `#[cfg(test)]` item are left out, and so are comments. What a guard
+/// over a crate's own production code reads — [`direct_disk_io_in`], and any other pattern a crate
+/// keeps out of it. The contract stays free of direct disk I/O too, so `api/` is scanned beside
+/// `src/`; a crate without an `api/` reads nothing extra.
 pub fn production_code_in(crate_dir: &Path) -> Vec<ProductionLine> {
     let mut files = Vec::new();
     collect_rs_files(&crate_dir.join("src"), &mut files);
+    collect_rs_files(&crate_dir.join("api"), &mut files);
     files.sort();
     let mut lines = Vec::new();
     for file in files {

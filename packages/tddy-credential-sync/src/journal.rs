@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::transport::{PeerId, RecordKey};
+use crate::api::{AccountSyncSummary, PeerId, RecordKey};
 
 /// Why a peer was not admitted.
 ///
@@ -133,35 +133,17 @@ impl SyncJournal {
     pub fn account_summary(&self, record: &RecordKey) -> Option<AccountSyncSummary> {
         self.for_record(record)
             .iter()
-            .map(|entry| AccountSyncSummary::of(&entry.status))
+            .map(|entry| summary_of(&entry.status))
             .max()
     }
 }
 
-/// One account's aggregate standing across every peer it has been offered to.
-///
-/// Ordered worst first by [`Ord`] so [`SyncJournal::account_summary`] can take a plain `max()`: a
-/// refusal means this deployment is misconfigured and nobody will fix it without being told; a
-/// conflict means two edits raced and a person may want to know which won; undeliverable is the
-/// network and often clears on its own; pending is ordinary mid-flight state; synced is every peer
-/// that has been told having acknowledged — the quiet, correct outcome, and so the least severe.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum AccountSyncSummary {
-    Synced,
-    Pending,
-    Undeliverable,
-    Conflict,
-    Refused,
-}
-
-impl AccountSyncSummary {
-    fn of(status: &SyncStatus) -> Self {
-        match status {
-            SyncStatus::Refused(_) => Self::Refused,
-            SyncStatus::Conflict => Self::Conflict,
-            SyncStatus::Undeliverable => Self::Undeliverable,
-            SyncStatus::Pending | SyncStatus::Sent => Self::Pending,
-            SyncStatus::Acknowledged => Self::Synced,
-        }
+fn summary_of(status: &SyncStatus) -> AccountSyncSummary {
+    match status {
+        SyncStatus::Refused(_) => AccountSyncSummary::Refused,
+        SyncStatus::Conflict => AccountSyncSummary::Conflict,
+        SyncStatus::Undeliverable => AccountSyncSummary::Undeliverable,
+        SyncStatus::Pending | SyncStatus::Sent => AccountSyncSummary::Pending,
+        SyncStatus::Acknowledged => AccountSyncSummary::Synced,
     }
 }

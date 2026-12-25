@@ -4,6 +4,8 @@
 //! be obtained by sealing a file under a passphrase, so a test built on one would be exercising that
 //! crate's cryptography rather than anything this crate owes.
 
+#![allow(unexpected_cfgs)]
+
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -12,7 +14,10 @@ use prost::Message;
 use tddy_accounts::{
     build_accounts_entry, AccountStore, AccountsError, AccountsServiceImpl, SyncStatusSource,
 };
-use tddy_credential_sync::AccountSyncSummary;
+#[cfg(not(tddy_bazel_api))]
+use tddy_credential_sync::api::AccountSyncSummary;
+#[cfg(tddy_bazel_api)]
+use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::accounts::{

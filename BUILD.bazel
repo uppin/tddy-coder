@@ -184,3 +184,26 @@ filegroup(
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
 )
+
+# The Bazel packages below packages/ that the flat-dependency guard reads: every crate on Bazel, and — added with them —
+# the `api/` subpackages and the parts of crates (docs/dev/guides/flat-dependencies.md § Parts of a crate). A package
+# missing here is one the guard cannot see behind; it names an edge into one.
+FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
+    "tddy-credential-sync/api",
+    "tddy-credentials/api",
+]
+
+# Every rule of those packages with its inputs, for //tools/flat-dependencies:guard_test (the edges between targets).
+genquery(
+    name = "flat_dependency_rules",
+    expression = "kind(rule, %s)" % " + ".join(["siblings(//packages/%s:BUILD.bazel)" % name for name in FLAT_DEPENDENCY_PACKAGES]),
+    opts = [
+        "--output=streamed_jsonproto",
+        "--noimplicit_deps",
+        "--noproto:locations",
+        "--noproto:default_values",
+        "--proto:output_rule_attrs=testonly",
+    ],
+    scope = ["//packages/%s:BUILD.bazel" % name for name in FLAT_DEPENDENCY_PACKAGES],
+    visibility = ["//tools/flat-dependencies:__pkg__"],
+)

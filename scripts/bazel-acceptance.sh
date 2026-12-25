@@ -166,12 +166,19 @@ if [[ ${#nonhermetic_entries[@]} -gt 0 ]]; then
   done
 fi
 
-run_bazel build --keep_going -- "${all_labels[@]}"
+build_rc=0
+run_bazel build --keep_going -- "${all_labels[@]}" || build_rc=$?
+test_rc=0
 if [[ ${#unique_tests[@]} -gt 0 ]]; then
-  run_bazel test --keep_going -- "${unique_tests[@]}"
+  # A missing target fails the build above without failing the ones that exist: still run them.
+  run_bazel test --keep_going -- "${unique_tests[@]}" || test_rc=$?
 fi
 if [[ ${#seatbelt_run_labels[@]} -gt 0 ]]; then
   run_bazel test --config=seatbelt --keep_going -- "${seatbelt_run_labels[@]}"
 fi
 
+if [[ $build_rc -ne 0 || $test_rc -ne 0 ]]; then
+  echo "bazel-acceptance: ✗ ${#lists[@]} list(s) checked (build rc=$build_rc, test rc=$test_rc)" >&2
+  exit 1
+fi
 echo "bazel-acceptance: ✓ ${#lists[@]} list(s) pass"

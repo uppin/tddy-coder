@@ -4,5 +4,6 @@ tddy_rust_crate(
     name = "tddy-stdio",
     deps = ["//packages/tddy-rpc"],
     bins = {"stdio-echo-fixture": "tests/fixtures/echo_child.rs"},
+    testonly_bins = ["stdio-echo-fixture"],
     test_bins = {"stdio-echo-fixture": ":bin-stdio-echo-fixture"},
 )
