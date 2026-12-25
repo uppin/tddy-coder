@@ -35,6 +35,7 @@ test //packages/tddy-coding-agent-specs:test-headless_others_render_golden
 test //packages/tddy-coding-agent-specs:test-headless_protocol_spec_unit
 test //packages/tddy-coding-agent-specs:test-headless_render_golden
 test //packages/tddy-coding-agent-specs:test-host_agent_variant
+test //packages/tddy-coding-agent-specs:test-muse_spec_acceptance
 test //packages/tddy-coding-agent-specs:test-pass_env_schema
 test //packages/tddy-coding-agent-specs:test-remote_hooks_render_acceptance
 test //packages/tddy-coding-agent-specs:test-route_body_drift_acceptance

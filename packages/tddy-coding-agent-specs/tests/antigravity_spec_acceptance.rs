@@ -86,11 +86,20 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
         .expect("fallback resume renders");
 
     // Then
-    assert_eq!(bare_start, vec!["/usr/local/bin/agy"]);
+    assert_eq!(
+        bare_start,
+        vec![
+            "/usr/local/bin/agy",
+            "--settings",
+            ".agents/permissions/antigravity.json"
+        ]
+    );
     assert_eq!(
         full_start,
         vec![
             "/usr/local/bin/agy",
+            "--settings",
+            ".agents/permissions/antigravity.json",
             "--model",
             "gemini-4-neon-high",
             "--prompt-interactive",
@@ -101,12 +110,19 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
     );
     assert_eq!(
         skip_permissions_start,
-        vec!["/usr/local/bin/agy", "--dangerously-skip-permissions"]
+        vec![
+            "/usr/local/bin/agy",
+            "--settings",
+            ".agents/permissions/antigravity.json",
+            "--dangerously-skip-permissions"
+        ]
     );
     assert_eq!(
         resume_with_conversation,
         vec![
             "/usr/local/bin/agy",
+            "--settings",
+            ".agents/permissions/antigravity.json",
             "--conversation",
             "conv-123",
             "--mode",
@@ -115,7 +131,14 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
     );
     assert_eq!(
         resume_fallback,
-        vec!["/usr/local/bin/agy", "--continue", "--mode", "plan"]
+        vec![
+            "/usr/local/bin/agy",
+            "--settings",
+            ".agents/permissions/antigravity.json",
+            "--continue",
+            "--mode",
+            "plan"
+        ]
     );
 }
 
