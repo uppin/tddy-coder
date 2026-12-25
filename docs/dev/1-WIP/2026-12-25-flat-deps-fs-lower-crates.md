@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 10 crate(s), 10 allowlist row(s) cut, constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/fs-lower-crates` · **Title**: `refactor(fs): inject the Fs port into actions, build, git, lsp, session-store, supervisor and four more (#flat-deps 6/15)`
+**PR**: [#1376](https://github.com/uppin/tddy-coder/pull/1376) · **Branch**: `feature/flat-deps/fs-lower-crates` · **Title**: `refactor(fs): inject the Fs port into actions, build, git, lsp, session-store, supervisor and four more (#flat-deps 6/15)`
 
 ## Initial Discovery
 
@@ -156,8 +156,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-lower-crates.txt` (the 
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
