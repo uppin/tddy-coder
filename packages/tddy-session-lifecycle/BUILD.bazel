@@ -70,6 +70,9 @@ tddy_rust_crate(
     excluded_tests = [
         # Starts a LiveKit Docker container via `testcontainers` (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
         "tests/session_room_acceptance.rs",
+        # Starts a session on the SSH host alias `buildbox`, which it never stubs: it needs a real, reachable host by that
+        # name (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+        "tests/ssh_exec_start_acceptance.rs",
     ],
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs:specs"],
@@ -83,4 +86,7 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
+    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/tddy-session-lifecycle-test-bin-dir"},
 )

@@ -162,8 +162,9 @@ A started terminal can attach to a **tmux session already running on the session
 tmux server of the **session's OS user** — the sessions that user started in their own terminals.
 
 - **`ListTmuxSessions(session_token, session_id)`** lists them: name, window count, attached-client
-  count. The daemon runs `tmux list-sessions -F '#{session_name}\t#{session_windows}\t#{session_attached}'`
-  as the OS user the token maps to. No tmux server running answers an **empty list**; a tmux that
+  count. The daemon runs `tmux -u list-sessions -F '#{session_name}\t#{session_windows}\t#{session_attached}'`
+  as the OS user the token maps to (`-u`: without a UTF-8 locale — a daemon under systemd — the tmux client
+  prints each tab as `_`, and no session would be listed). No tmux server running answers an **empty list**; a tmux that
   cannot be found or run answers `FAILED_PRECONDITION` naming tmux.
 - **`StartTerminalSession`** with `kind = "tmux"` and `tmux_session = <name>` (field 5) starts
   `tmux -T clipboard attach-session -t =<name>` in the session's worktree, **as the session's OS
@@ -292,7 +293,7 @@ tmux **on the target** unless the caller opted out — the unset choice is the t
 A target session's **tmux tabs run on the target** too (`#target-tmux` 2/2):
 
 - **`ListTmuxSessions`** for a session whose record names a target lists the target login's tmux
-  sessions (its login shell is asked for `tmux`, then `tmux list-sessions`), resolving the target as
+  sessions (its login shell is asked for `tmux`, then `tmux -u list-sessions`), resolving the target as
   the caller's subject. No tmux server is an empty list; no `tmux` on the target's login `PATH` is
   `FAILED_PRECONDITION` naming tmux; an unreachable target `UNAVAILABLE`. The daemon host's tmux is
   never listed for a target session.

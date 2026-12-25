@@ -246,9 +246,7 @@ impl Drop for ATddyVariableInTheDaemon {
 
 /// The real `tddy-tools`, built beside this test binary.
 pub fn tddy_tools_binary() -> PathBuf {
-    std::env::var_os("CARGO_BIN_EXE_tddy-tools")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
+    tddy_workspace_bins::bin_exe("tddy-tools")
 }
 
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no
@@ -421,6 +419,8 @@ impl Drop for AJailGuard {
 /// A daemon whose `<tddyhome>/tools` holds the files a test dropped in.
 pub struct ARegistryDaemon {
     pub service: Arc<DaemonSessionHost>,
+    /// The agent terminals `service` serves: a stopped agent is gone once its terminal is.
+    manager: Arc<CliSessionManager>,
     /// The registry the daemon was given, as the daemon runtime loads it.
     pub registry: CodingAgentRegistry,
     /// `<tddyhome>` — the daemon's data dir and sessions base — canonical.
@@ -556,6 +556,7 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let vaults = vault_dir
         .as_ref()
         .map(|dir| vaults_holding_the_meta_account(dir.path()));
+    let manager = Arc::new(CliSessionManager::new());
     let service = a_running_daemon(
         &config,
         &tddy_home,
@@ -563,9 +564,11 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
         &stub_bin,
         &host_home,
         vaults.clone(),
+        Arc::clone(&manager),
     );
     ARegistryDaemon {
         service,
+        manager,
         registry,
         tddy_home,
         stub_bin,
@@ -592,8 +595,9 @@ fn a_running_daemon(
     stub_bin: &Path,
     host_home: &Path,
     vaults: Option<Arc<SessionVaults>>,
+    manager: Arc<CliSessionManager>,
 ) -> Arc<DaemonSessionHost> {
-    let host = a_session_host(config.clone(), tddy_home.to_path_buf());
+    let host = a_session_host(config.clone(), tddy_home.to_path_buf(), manager);
     let host = match vaults {
         Some(vaults) => host.with_credential_vaults(vaults),
         None => host,
@@ -715,6 +719,19 @@ impl ARegistryDaemon {
                 _ => Ok(()),
             }
         })
+        .await;
+        // The daemon forgets the agent's terminal once it has seen the exit, in a task of its own:
+        // until then a resume is refused as "already running".
+        tddy_testing_commons::wait::eventually_awaiting(
+            "the daemon has let the stopped agent go",
+            TERMINAL_OBSERVE,
+            || async {
+                match self.manager.get(session_id).await {
+                    None => Ok(()),
+                    Some(_) => Err(format!("{session_id}'s agent terminal is still served")),
+                }
+            },
+        )
         .await;
     }
 
@@ -852,6 +869,7 @@ impl ARegistryDaemon {
         std::fs::write(tools_dir.join(name), yaml).unwrap();
         self.registry =
             CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+        self.manager = Arc::new(CliSessionManager::new());
         self.service = a_running_daemon(
             &self.config,
             &self.tddy_home,
@@ -859,6 +877,7 @@ impl ARegistryDaemon {
             &self.stub_bin,
             &self.host_home,
             self.vaults.clone(),
+            Arc::clone(&self.manager),
         );
         self
     }
@@ -1091,7 +1110,11 @@ fn a_caller_token() -> &'static str {
     })
 }
 
-fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost {
+fn a_session_host(
+    config: DaemonConfig,
+    tddy_home: PathBuf,
+    manager: Arc<CliSessionManager>,
+) -> DaemonSessionHost {
     let sessions_base = tddy_home.clone();
     let user = current_os_user();
     DaemonSessionHost::new(
@@ -1105,7 +1128,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        manager,
         tddy_agent_launch::host_coding_agents::no_coding_agents(),
     )
     .with_session_tokens(this_daemons_session_tokens().clone())

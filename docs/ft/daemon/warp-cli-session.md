@@ -120,7 +120,9 @@ tmux session on the host, as the session's OS user, with everything
 What differs is where the resume token is read from:
 
 - **The pane is kept.** The tmux session is created with `remain-on-exit` (`set-option -t =<name>:
-  remain-on-exit on`), so when `warp` exits its pane stays, dead, with its final screen.
+  remain-on-exit on`), so when `warp` exits its pane stays, dead, with its final screen. The option is
+  set in the same tmux invocation that makes the agent's window (`new-window … ; set-option …`), so a
+  `warp` that exits within milliseconds of its start still leaves its pane.
 - **The agent's exit runs the reader, a client's never does.** A watcher polls the pane
   (`display-message -p '#{pane_dead}'`, once a second). Once the agent has exited, the reader runs on
   the pane's whole scrollback (`capture-pane -p -S -`) exactly as on a PTY run's output — the last
@@ -136,12 +138,6 @@ What differs is where the resume token is read from:
   fresh tmux session running `warp --resume <TOKEN>`. A Resume that finds the pane already dead —
   `warp` exited while no daemon watched it — first runs the reader on that final screen and ends the
   tmux session, so it continues the conversation that run printed.
-
-Known limitation:
-
-- `remain-on-exit` is set by a second tmux command right after `new-session`. A `warp` that exits
-  before it is set (within milliseconds of the start) loses its pane, and the start is reported as
-  failed.
 
 ## Terminal access, persistence and delete
 

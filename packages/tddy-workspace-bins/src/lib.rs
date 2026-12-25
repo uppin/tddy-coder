@@ -69,6 +69,17 @@ pub fn workspace_bin(name: &str) -> PathBuf {
     workspace_bin_dir().join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// The binary `name` the test was built beside: `CARGO_BIN_EXE_<name>` read at run time when it is
+/// set, else [`workspace_bin`]. Always absolute: Bazel sets that variable to a runfiles-relative
+/// path, which a symlink to it (a stub `PATH` directory) or a child in another working directory
+/// would resolve against the wrong directory — see [`absolute_program`].
+pub fn bin_exe(name: &str) -> PathBuf {
+    match std::env::var_os(format!("CARGO_BIN_EXE_{name}")) {
+        Some(path) if !path.is_empty() => PathBuf::from(absolute_program(&path.to_string_lossy())),
+        _ => workspace_bin(name),
+    }
+}
+
 /// `program` as an absolute path: unchanged when it already is one, joined onto the process's working
 /// directory when it is not.
 ///

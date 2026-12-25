@@ -25,9 +25,7 @@ type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 fn tddy_tools_binary() -> PathBuf {
-    std::env::var_os("CARGO_BIN_EXE_tddy-tools")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
+    tddy_workspace_bins::bin_exe("tddy-tools")
 }
 
 fn write_config() -> (tempfile::TempDir, DaemonConfig) {

@@ -44,4 +44,7 @@ tddy_rust_crate(
     # `tddy-tools submit` runs from a stub agent's shell: the real binary, staged as `tddy-tools`.
     test_bins = {"tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli"},
     stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
+    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/whole/tools-cli-tests/tddy-session-lifecycle-whole-tools-cli-tests-test-bin-dir"},
 )

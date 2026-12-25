@@ -23,6 +23,7 @@ use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_cli_sessions::tmux::{
     parse_list_sessions, LIST_SESSIONS_FORMAT, TDDY_BOOT_WINDOW, TDDY_TMUX_HISTORY_LIMIT,
+    UTF8_CLIENT_FLAG,
 };
 use tddy_core::ssh_exec::shell_single_quote;
 use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError};
@@ -62,7 +63,7 @@ pub async fn list_target_tmux_sessions(
     let listing = in_the_worktree(
         worktree,
         &format!(
-            "exec tmux list-sessions -F {}",
+            "exec tmux {UTF8_CLIENT_FLAG} list-sessions -F {}",
             shell_single_quote(LIST_SESSIONS_FORMAT)
         ),
     );

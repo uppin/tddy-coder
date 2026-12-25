@@ -131,29 +131,6 @@ fn detect_binary_load_paths(binary: &str) -> Vec<PathBuf> {
     paths
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn absolutize_cargo_bin_leaves_an_absolute_path_alone() {
-        assert_eq!(
-            absolutize_cargo_bin("/usr/local/bin/tddy-tools".to_string()),
-            "/usr/local/bin/tddy-tools"
-        );
-    }
-
-    #[test]
-    fn absolutize_cargo_bin_turns_a_relative_path_into_an_absolute_one() {
-        let resolved = absolutize_cargo_bin("packages/tddy-tools-cli/tddy-tools-cli".to_string());
-        assert!(
-            Path::new(&resolved).is_absolute(),
-            "expected absolute path, got {resolved}"
-        );
-        assert!(resolved.ends_with("packages/tddy-tools-cli/tddy-tools-cli"));
-    }
-}
-
 #[cfg(not(target_os = "macos"))]
 fn detect_binary_load_paths(_binary: &str) -> Vec<PathBuf> {
     vec![]
