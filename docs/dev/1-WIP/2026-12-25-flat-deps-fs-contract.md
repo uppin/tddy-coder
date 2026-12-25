@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 9 crate(s), 9 allowlist row(s) cut, a new contract part + constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/fs-contract` · **Title**: `refactor(fs): move the Fs port into a contract part and inject it into the lowest nine crates (#flat-deps 1/15)`
+**PR**: [#1371](https://github.com/uppin/tddy-coder/pull/1371) · **Branch**: `feature/flat-deps/fs-contract` · **Title**: `refactor(fs): move the Fs port into a contract part and inject it into the lowest nine crates (#flat-deps 1/15)`
 
 ## Initial Discovery
 
@@ -149,8 +149,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-contract.txt` (the clea
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
