@@ -72,8 +72,10 @@ _ON_BAZEL = [
     "tddy-host-service",
     "tddy-index-daemon",
     "tddy-integration-tests",
+    "tddy-ios-emulator",
     "tddy-limits",
     "tddy-livekit",
+    "tddy-livekit-screen-capture",
     "tddy-livekit-testkit",
     "tddy-log",
     "tddy-lsp",
@@ -85,6 +87,7 @@ _ON_BAZEL = [
     "tddy-process-capture",
     "tddy-projects",
     "tddy-pty",
+    "tddy-rdp",
     "tddy-remote-git-repo",
     "tddy-remote-git-repo-cli",
     "tddy-remote-shell",
@@ -101,6 +104,7 @@ _ON_BAZEL = [
     "tddy-sandbox-runner",
     "tddy-sandbox-testkit",
     "tddy-screen-sharing",
+    "tddy-screenshare",
     "tddy-semantic-index",
     "tddy-service",
     "tddy-session-actions",
@@ -136,6 +140,7 @@ _ON_BAZEL = [
     "tddy-vm",
     "tddy-vm-build",
     "tddy-vm-testkit",
+    "tddy-vnc",
     "tddy-work-queue",
     "tddy-workflow",
     "tddy-workflow-engine",
@@ -152,14 +157,9 @@ _OFF_BAZEL = [
     "tddy-daemon-rpc",
     "tddy-desktop/src-tauri",
     "tddy-e2e",
-    "tddy-ios-emulator",
     "tddy-livekit-compat-tests",
-    "tddy-livekit-screen-capture",
-    "tddy-rdp",
-    "tddy-screenshare",
     "tddy-session-lifecycle",
     "tddy-telegram-control",
-    "tddy-vnc",
 ]
 
 filegroup(
@@ -181,6 +181,9 @@ filegroup(
         ":cargo-files-off-bazel",
         "Cargo.lock",
         "Cargo.toml",
+        "//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole-cargo-files",
+        "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
+        "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
 )
@@ -192,6 +195,10 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",
+    "tddy-ios-emulator/whole",
+    "tddy-rdp/whole",
+    "tddy-screenshare/api",
+    "tddy-vnc/whole",
 ]
 
 # Every rule of those packages with its inputs, for //tools/flat-dependencies:guard_test (the edges between targets).

@@ -10,7 +10,7 @@
 
 use crate::client::{ConnectTarget, ScreenSharingClient};
 
-pub use tddy_daemon_extensions::desktop_inspect::{
+pub use crate::api::{
     read_inspect_report, write_inspect_report, AdvertisedMethod, InspectReport, InspectTarget,
     INSPECT_FLAG,
 };

@@ -1,0 +1,15 @@
+--- a/build.rs
++++ b/build.rs
+@@ -317,7 +317,11 @@
+             builder
+                 .flag("-Wno-changes-meaning")
+                 .flag("-Wno-deprecated-declarations")
+-                .flag("-std=c++20");
++                .flag("-std=c++20")
++                // Applied under Bazel only (tddy-coder's bazel/webrtc-sys-linux-cxx-driver.patch). Bazel hands the script its C
++                // toolchain's `clang` as CXX, not `clang++`, so the `.so.init.c` shims above compile as C and reject `-std=c++20`;
++                // the C++ driver mode compiles them as C++, as `clang++` does under cargo.
++                .flag("--driver-mode=g++");
+         }
+         "macos" => {
+             println!("cargo:rustc-link-lib=framework=Foundation");

@@ -11,6 +11,7 @@ load(":bin_dir.bzl", "workspace_bin_dir")
 # Files of a package that are never build inputs.
 _NOT_PACKAGE_FILES = [
     "BUILD.bazel",
+    "THIRD_PARTY_NOTICES",
     "target/**",
     "node_modules/**",
 ]
@@ -32,17 +33,18 @@ _TOOLCHAIN = [
     "@rules_rust//rust/toolchain:current_rustfmt_files",
 ]
 
-def tddy_rust_api(crate_name, crates = [], deps = [], edition = "2021"):
+def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], edition = "2021"):
     """The `:api` subpackage of a crate (docs/dev/guides/flat-dependencies.md § Interfaces).
 
     Declares `rust_library(name = "api")` with the contract root `lib.rs` (`#[path = "mod.rs"]
     pub mod api;`) and the contract `mod.rs` and its submodules, plus the `api-cargo-files` filegroup
     the parent package wires into its Cargo file groups. The target holds only port traits, value
     types, events and errors: it depends on the third-party crates it names in `crates` (mapped to
-    `@crates//:<name>`, versioned where the universe resolves several, e.g. `"thiserror-2.0.18"`)
-    and the workspace labels in `deps`, never on an implementation. Code in `api/` reaches only
-    `crate::api::...` and those deps: reaching into the parent's `src/` fails the build, which is
-    the check the separate Cargo package of the source gives.
+    `@crates//:<name>`, versioned where the universe resolves several, e.g. `"thiserror-2.0.18"`),
+    the third-party proc-macro crates in `proc_macro_crates` (mapped to `@crates//:<name>` as
+    `proc_macro_deps`), and the workspace labels in `deps`, never on an implementation. Code in
+    `api/` reaches only `crate::api::...` and those deps: reaching into the parent's `src/` fails
+    the build, which is the check the separate Cargo package of the source gives.
     """
     native.filegroup(
         name = "api-cargo-files",
@@ -55,6 +57,7 @@ def tddy_rust_api(crate_name, crates = [], deps = [], edition = "2021"):
         srcs = native.glob(["**/*.rs"]),
         crate_root = "lib.rs",
         deps = ["@crates//:" + name for name in crates] + deps,
+        proc_macro_deps = ["@crates//:" + name for name in proc_macro_crates],
         edition = edition,
         visibility = ["//visibility:public"],
     )

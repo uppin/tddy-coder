@@ -1,11 +1,18 @@
 //! iOS Simulator bridge for tddy screen sharing.
 //!
-//! [`IosSimulatorClient`] implements [`tddy_screenshare::ScreenSharingClient`] over three ports:
+//! [`IosSimulatorClient`] implements [`screenshare_api::ScreenSharingClient`] over three ports:
 //! [`Simctl`] (which devices exist and which are booted), [`SimulatorWindows`] (the Simulator.app
 //! window showing a device, and its pixels) and [`InputSink`] (touch and keyboard events, sent to the
 //! device's `dtuhidd` in production — [`dtuhid`]). [`DeviceViewport`] crops the window to the device
 //! screen and maps device pixels to points on it, which the input adapter sends as positions on the
 //! device screen.
+
+#![allow(unexpected_cfgs)]
+
+#[cfg(not(tddy_bazel_api))]
+pub(crate) use tddy_screenshare::api as screenshare_api;
+#[cfg(tddy_bazel_api)]
+pub(crate) use tddy_screenshare_api::api as screenshare_api;
 
 pub mod client;
 pub mod dtuhid;

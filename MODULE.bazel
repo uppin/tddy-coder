@@ -79,20 +79,48 @@ crate.annotation(
 # `-std=c++20` to `CXXFLAGS` (rules_rust appends `build_script_env` `CXXFLAGS` after the toolchain's own).
 # `cxx-build` also leaves two symlinks in OUT_DIR that point outside it (`cxxbridge/crate/webrtc-sys` into the manifest directory
 # rules_rust empties afterwards, `cxxbridge/include/rust/cxx.h` into a scratch directory of another action), and Bazel rejects an
-# output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` deletes both at the end of the script. rules_rust 0.75 has no
-# per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
+# output tree with a dangling link: `bazel/webrtc-sys-out-dir.patch` keeps cxx-build's target dir inside OUT_DIR (so linux-sandbox's
+# read-only scratch input never fails with os error 30) and deletes the symlinks and target dir at the end of the script. rules_rust
+# 0.75 has no per-crate way to keep the manifest directory (its retain list is a global build setting), so the patch is the narrowest answer.
+# On Linux the script also compiles a second copy of `cxx`'s runtime (`src/cxx.cc`) against libwebrtc's hermetic libc++, and finds
+# it through `DEP_CXXBRIDGE1_HEADER` (`<cxx root>/include/cxx.h`), which cargo sets from `cxx`'s `links = "cxxbridge1"` build script.
+# crate_universe replaces that build script with the `cxx_cc` library below, so nothing exports it: the annotation hands the script
+# both files (`cxx_runtime_sources`) and names the header itself, as a bare `$(execpath …)`: rules_rust already prefixes a location
+# with the execroot, so `$${pwd}/` in front doubles it. The `cxx` version is the one in `Cargo.lock` (borrowed from #1362 95d14a8c2).
+# macOS never reads the variable.
+# Bazel hands the script its C toolchain's `clang` as `CXX`, where cargo users name `clang++`; the Linux branch also compiles
+# `.so.init.c` shims in the same C++ build, which the plain driver compiles as C and rejects with `-std=c++20`.
+# `bazel/webrtc-sys-linux-cxx-driver.patch` (from #1362 962a73f31) adds `--driver-mode=g++` to that branch only, so they compile as C++, as under cargo.
 # A label of this repository is `@@//bazel:…` here (lesson 55).
 crate.annotation(
     crate = "webrtc-sys",
     patch_args = ["-p1"],
-    patches = ["@@//bazel:webrtc-sys-out-dir.patch"],
-    build_script_data = ["@@//bazel:libwebrtc"],
+    patches = [
+        "@@//bazel:webrtc-sys-out-dir.patch",
+        "@@//bazel:webrtc-sys-linux-cxx-driver.patch",
+    ],
+    build_script_data = [
+        "@@//bazel:libwebrtc",
+        "@crates__cxx-1.0.194//:cxx_runtime_sources",
+        "@crates__cxx-1.0.194//:include/cxx.h",
+    ],
     build_script_env = {
         "CXXFLAGS": "-std=c++20",
+        "DEP_CXXBRIDGE1_HEADER": "$(execpath @crates__cxx-1.0.194//:include/cxx.h)",
         "LK_CUSTOM_WEBRTC": "$${pwd}/$(WEBRTC_DIR)",
     },
     build_script_toolchains = ["@@//bazel:libwebrtc"],
     compile_data = ["@@//bazel:libwebrtc"],
+)
+
+# `khronos_api` (pulled in on Linux by `xcap` via `egl`/`gl_generator`): its build.rs writes the
+# build-script sandbox's absolute `env::current_dir()` path into `OUT_DIR/webgl_exts.rs`, which no
+# longer exists when rustc compiles the library in a separate sandbox. Patching build.rs to emit
+# `concat!(env!("CARGO_MANIFEST_DIR"), ...)` lets rustc read the XMLs from its own `compile_data`.
+crate.annotation(
+    crate = "khronos_api",
+    patch_args = ["-p1"],
+    patches = ["@@//bazel:khronos-api-relative-paths.patch"],
 )
 
 # `cxx`: crate_universe compiles `src/cxx.cc` with a native `cc_library` (`cxx_cc`), and Bazel's include check rejects that compile on
@@ -120,6 +148,18 @@ cc_library(
     strip_include_prefix = "include",
     visibility = ["//visibility:public"],
 )
+
+# `webrtc-sys`'s Linux build script compiles this runtime a second time (see its annotation above).
+filegroup(
+    name = "cxx_runtime_sources",
+    srcs = [
+        "include/cxx.h",
+        "src/cxx.cc",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["include/cxx.h"])
 """,
 )
 use_repo(crate, "crates")

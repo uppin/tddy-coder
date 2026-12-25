@@ -1,12 +1,19 @@
 //! `IosSimulatorClient` over in-memory ports: which devices it connects to, the frame it streams,
 //! and where viewer input lands.
 
+#![allow(unexpected_cfgs)]
+
 mod common;
+
+#[cfg(not(tddy_bazel_api))]
+use tddy_screenshare::api as screenshare_api;
+#[cfg(tddy_bazel_api)]
+use tddy_screenshare_api::api as screenshare_api;
 
 use common::*;
 use pretty_assertions::assert_eq;
+use screenshare_api::ScreenSharingClient;
 use tddy_ios_emulator::{DeviceState, InputEvent, ScreenPoint, SimulatorError, SpecialKey};
-use tddy_screenshare::ScreenSharingClient;
 
 const LEFT_BUTTON: u32 = 1;
 const NO_BUTTON: u32 = 0;
@@ -201,7 +208,7 @@ async fn a_printable_key_types_its_character_once_and_return_is_pressed_and_rele
 #[tokio::test]
 async fn a_simulator_advertises_no_sign_in_methods() {
     // Given
-    let target = tddy_screenshare::ConnectTarget {
+    let target = screenshare_api::ConnectTarget {
         host: "localhost".into(),
         port: 0,
         device: Some(IPHONE_UDID.into()),

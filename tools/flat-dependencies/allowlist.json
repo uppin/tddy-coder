@@ -1031,12 +1031,6 @@
       "to": "tddy-zed-extensions"
     },
     {
-      "row": "P202",
-      "from": "tddy-ios-emulator",
-      "to": "tddy-screenshare",
-      "waits_for": "#1342"
-    },
-    {
       "row": "P203",
       "from": "tddy-livekit",
       "to": "tddy-changeset"
@@ -1132,12 +1126,6 @@
       "to": "tddy-service"
     },
     {
-      "row": "P222",
-      "from": "tddy-rdp",
-      "to": "tddy-screenshare",
-      "waits_for": "#1342"
-    },
-    {
       "row": "P223",
       "from": "tddy-remote-git-repo",
       "to": "tddy-service"
@@ -1225,14 +1213,12 @@
     {
       "row": "P240",
       "from": "tddy-screenshare",
-      "to": "tddy-livekit",
-      "waits_for": "#1342"
+      "to": "tddy-livekit"
     },
     {
       "row": "P241",
       "from": "tddy-screenshare",
-      "to": "tddy-service",
-      "waits_for": "#1342"
+      "to": "tddy-service"
     },
     {
       "row": "P242",
@@ -2020,12 +2006,6 @@
       "row": "P389",
       "from": "tddy-vm",
       "to": "tddy-service"
-    },
-    {
-      "row": "P390",
-      "from": "tddy-vnc",
-      "to": "tddy-screenshare",
-      "waits_for": "#1342"
     },
     {
       "row": "P391",

@@ -1,3 +1,4 @@
+use crate::screenshare_api::Credentials;
 use crate::security::TYPE_APPLE_REMOTE_DESKTOP;
 use crate::security::TYPE_NONE;
 use crate::security::TYPE_VENCRYPT;
@@ -5,7 +6,6 @@ use crate::security::TYPE_VNC_AUTH;
 use crate::security::VENCRYPT_PLAIN;
 use crate::security::VENCRYPT_TLS_PLAIN;
 use std::time::Duration;
-use tddy_screenshare::Credentials;
 
 /// One entry of the server's security-types list (RFB 3.8 §7.1.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

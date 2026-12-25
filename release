@@ -82,7 +82,7 @@ in_shell cargo build --release \
   -p tddy-askpass \
   -p tddy-session-sync-cli \
   -p tddy-index-daemon \
-  -p tddy-ios-emulator \
+  -p tddy-ios-emulator-whole \
   -p tddy-git-clone
 
 if [[ "$want_installers" == true && "$want_desktop" != true ]]; then

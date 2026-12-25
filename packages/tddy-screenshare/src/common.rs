@@ -12,20 +12,7 @@ pub fn rgba_to_abgr(pixels: &[u8]) -> Vec<u8> {
     abgr
 }
 
-/// Map an ASCII character to its X11 keysym.
-///
-/// Returns `None` for characters outside the printable ASCII range or without a
-/// direct keysym mapping.
-pub fn char_to_keysym(c: char) -> Option<u32> {
-    match c {
-        ' '..='~' => Some(c as u32),
-        '\r' | '\n' => Some(0xff0d), // XK_Return
-        '\t' => Some(0xff09),        // XK_Tab
-        '\x08' => Some(0xff08),      // XK_BackSpace
-        '\x1b' => Some(0xff1b),      // XK_Escape
-        _ => None,
-    }
-}
+pub use crate::api::char_to_keysym;
 
 #[cfg(test)]
 mod tests {

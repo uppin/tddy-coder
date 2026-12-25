@@ -1,3 +1,4 @@
+use crate::screenshare_api::Credentials;
 use crate::security::types::first_missing_for_account;
 use crate::security::types::SecurityError;
 use crate::security::VENCRYPT_PLAIN_HEADER_LEN;
@@ -7,7 +8,6 @@ use rustls::crypto::{ring, CryptoProvider};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, SignatureScheme};
 use std::sync::Arc;
-use tddy_screenshare::Credentials;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// VeNCrypt 0.2 version exchange, then the server's subtype list.

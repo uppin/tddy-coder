@@ -56,8 +56,8 @@ const INSPECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// names the one the desktop insisted on. Anything else is a desktop tddy cannot sign in to.
 fn advertised_by(
     confirm: nego::ConnectionConfirm,
-) -> Result<Vec<tddy_screenshare::AdvertisedMethod>> {
-    use tddy_screenshare::AdvertisedMethod;
+) -> Result<Vec<crate::screenshare_api::AdvertisedMethod>> {
+    use crate::screenshare_api::AdvertisedMethod;
 
     match confirm {
         nego::ConnectionConfirm::Response { protocol, .. }
@@ -103,12 +103,12 @@ pub struct RdpClient {
 }
 
 #[async_trait::async_trait]
-impl tddy_screenshare::ScreenSharingClient for RdpClient {
+impl crate::screenshare_api::ScreenSharingClient for RdpClient {
     /// Sends an X.224 Connection Request offering TLS and CredSSP, and reads the protocol the
     /// Connection Confirm selects (or the failure code it answers with); then disconnects.
     async fn inspect(
-        target: &tddy_screenshare::ConnectTarget,
-    ) -> Result<Vec<tddy_screenshare::AdvertisedMethod>> {
+        target: &crate::screenshare_api::ConnectTarget,
+    ) -> Result<Vec<crate::screenshare_api::AdvertisedMethod>> {
         let stream = TcpStream::connect(format!("{}:{}", target.host, target.port))
             .await
             .context("TCP connect")?;
@@ -143,8 +143,8 @@ impl tddy_screenshare::ScreenSharingClient for RdpClient {
     }
 
     async fn connect(
-        target: &tddy_screenshare::ConnectTarget,
-        credentials: &tddy_screenshare::Credentials,
+        target: &crate::screenshare_api::ConnectTarget,
+        credentials: &crate::screenshare_api::Credentials,
     ) -> Result<Self> {
         Self::connect_impl(&target.host, target.port, credentials).await
     }
@@ -246,7 +246,7 @@ impl RdpClient {
     pub(crate) async fn connect_impl(
         host: &str,
         port: u16,
-        credentials: &tddy_screenshare::Credentials,
+        credentials: &crate::screenshare_api::Credentials,
     ) -> Result<Self> {
         // 1. TCP
         let stream = TcpStream::connect(format!("{host}:{port}"))
@@ -295,7 +295,7 @@ impl RdpClient {
             // An NLA failure is how the desktop turns a sign-in down, so it is tagged by type for
             // the bridge to report as an authentication failure.
             if matches!(e.kind(), ConnectorErrorKind::Credssp(_)) {
-                anyhow::Error::new(tddy_screenshare::AuthenticationRefused(e.to_string()))
+                anyhow::Error::new(crate::screenshare_api::AuthenticationRefused(e.to_string()))
                     .context("connect_finalize: NLA authentication failed")
             } else {
                 anyhow::Error::new(e).context("connect_finalize")
@@ -333,7 +333,7 @@ impl RdpClient {
     }
 }
 
-fn connector_config(credentials: &tddy_screenshare::Credentials) -> Config {
+fn connector_config(credentials: &crate::screenshare_api::Credentials) -> Config {
     Config {
         desktop_size: DesktopSize {
             width: 256,

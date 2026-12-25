@@ -299,7 +299,12 @@
     "tddy-ios-emulator": {
       "path": "packages/tddy-ios-emulator",
       "class": "deep_module",
-      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-ios-emulator is wiring)"
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (binary in tddy-ios-emulator/whole is wiring)"
+    },
+    "tddy-ios-emulator-whole": {
+      "path": "packages/tddy-ios-emulator/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-ios-emulator binding IosSimulatorClient into tddy-screenshare"
     },
     "tddy-limits": {
       "path": "packages/tddy-limits",
@@ -379,7 +384,12 @@
     "tddy-rdp": {
       "path": "packages/tddy-rdp",
       "class": "deep_module",
-      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-rdp is wiring)"
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (binary in tddy-rdp/whole is wiring)"
+    },
+    "tddy-rdp-whole": {
+      "path": "packages/tddy-rdp/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-rdp binding RdpClient into tddy-screenshare"
     },
     "tddy-remote-git-repo": {
       "path": "packages/tddy-remote-git-repo",
@@ -654,7 +664,12 @@
     "tddy-vnc": {
       "path": "packages/tddy-vnc",
       "class": "deep_module",
-      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (bin-tddy-vnc is wiring)"
+      "note": "Protocol bridge library implementing tddy_screenshare::api::ScreenSharingClient (binary in tddy-vnc/whole is wiring)"
+    },
+    "tddy-vnc-whole": {
+      "path": "packages/tddy-vnc/whole",
+      "class": "wiring",
+      "note": "Thin wiring binary tddy-vnc binding VncClientState into tddy-screenshare"
     },
     "tddy-work-queue": {
       "path": "packages/tddy-work-queue",
