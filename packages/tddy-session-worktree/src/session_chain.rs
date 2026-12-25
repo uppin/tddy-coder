@@ -540,7 +540,7 @@ mod tests {
         write_changeset(&child_session_dir, &cs).unwrap();
 
         // When / Then
-        integrate_chain_base_into_session_worktree_bootstrap(&git_program(), 
+        integrate_chain_base_into_session_worktree_bootstrap(&git_program(),
             base.join("sessions-home").as_path(),
             "parent-sid",
             &child_session_dir,
