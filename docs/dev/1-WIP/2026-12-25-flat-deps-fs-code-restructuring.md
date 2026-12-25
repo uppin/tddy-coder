@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 1 crate(s), 1 allowlist row(s) cut, constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/fs-code-restructuring` · **Title**: `refactor(fs,code-restructuring): inject the Fs port into the restructuring engine (#flat-deps 8/15)`
+**PR**: [#1378](https://github.com/uppin/tddy-coder/pull/1378) · **Branch**: `feature/flat-deps/fs-code-restructuring` · **Title**: `refactor(fs,code-restructuring): inject the Fs port into the restructuring engine (#flat-deps 8/15)`
 
 ## Initial Discovery
 
@@ -143,8 +143,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-code-restructuring.txt`
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes

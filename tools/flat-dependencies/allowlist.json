@@ -2218,11 +2218,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P438",
-      "from": "tddy-code-restructuring",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P439",
       "from": "tddy-code-restructuring",
       "to": "tddy-git-exec"
