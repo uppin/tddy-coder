@@ -373,11 +373,7 @@ async fn resuming_an_opencode_session_continues_the_worktrees_last_session() {
     daemon.assert_agent_is_running(STOPPED_SESSION_ID).await;
     assert_eq!(
         daemon.last_spawn_args().await,
-        vec![
-            "--hooks".to_string(),
-            ".agents/permissions/muse-hooks.json".to_string(),
-            "--continue".to_string(),
-        ]
+        vec!["--continue".to_string()]
     );
 }
 
