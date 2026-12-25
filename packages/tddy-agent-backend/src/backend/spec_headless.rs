@@ -26,6 +26,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::adapters::headless::{
     render_env, EnvTemplate, HeadlessModelListing, HeadlessProtocol, SystemPromptDelivery,
@@ -64,6 +65,8 @@ pub struct SpecHeadlessBackend {
     renderer: Arc<dyn HeadlessRenderer>,
     protocol: HeadlessProtocol,
     agent: RoutedAgent,
+    /// The git that keeps a turn's files out of the worktree's commits.
+    git: GitProgram,
     provider_route: Option<HarnessRoute>,
     model_listing: Option<HeadlessModelListing>,
     curated_models: BackendModels,
@@ -91,6 +94,7 @@ impl SpecHeadlessBackend {
     /// says, with [`DEFAULT_TURN_DEADLINE`], no provider route, no model listing (the curated
     /// catalogue answers `list_models`) and no progress callback.
     pub fn new(
+        git: GitProgram,
         renderer: Arc<dyn HeadlessRenderer>,
         protocol: HeadlessProtocol,
         agent: RoutedAgent,
@@ -99,6 +103,7 @@ impl SpecHeadlessBackend {
             renderer,
             protocol,
             agent,
+            git,
             provider_route: None,
             model_listing: None,
             curated_models: BackendModels::default(),
@@ -417,7 +422,7 @@ impl CodingBackend for SpecHeadlessBackend {
 
         let mut files: Vec<(PathBuf, Vec<u8>)> = temp_system_prompt.into_iter().collect();
         files.extend(invocation.files.iter().cloned());
-        let mut turn_files = TurnFiles::write(&files, &workdir)?;
+        let mut turn_files = TurnFiles::write(&self.git, &files, &workdir)?;
         // What removes the turn's scratch pointer directory when the turn ends: `None` for a
         // pointer inside the request's session directory, which outlives the turn.
         let mut scratch_pointer_dir = None;

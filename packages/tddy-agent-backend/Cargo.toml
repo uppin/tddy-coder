@@ -28,7 +28,7 @@ tddy-session-store = { path = "../tddy-session-store" }
 tddy-toolcall = { path = "../tddy-toolcall" }
 # The usage binding model and its agent-agnostic evaluation (`#usage-binding`).
 tddy-usage = { path = "../tddy-usage" }
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

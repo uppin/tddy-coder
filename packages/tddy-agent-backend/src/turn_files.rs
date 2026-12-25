@@ -11,6 +11,7 @@
 //! commit could carry it.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::error::BackendError;
 use crate::session_pointer::{SessionPointer, SessionPointerHeld, SESSION_POINTER_FILENAME};
@@ -40,12 +41,17 @@ impl Default for TurnFiles {
 impl TurnFiles {
     /// Writes `files` owner-only (creating their directories), git-excluding each that lies under
     /// `workdir`, and returns the guard that removes them.
-    pub fn write(files: &[(PathBuf, Vec<u8>)], workdir: &Path) -> Result<Self, BackendError> {
-        Self::write_on(std::sync::Arc::new(tddy_fs::DiskFs), files, workdir)
+    pub fn write(
+        git: &GitProgram,
+        files: &[(PathBuf, Vec<u8>)],
+        workdir: &Path,
+    ) -> Result<Self, BackendError> {
+        Self::write_on(git, std::sync::Arc::new(tddy_fs::DiskFs), files, workdir)
     }
 
     /// [`TurnFiles::write`] through the filesystem port.
     pub fn write_on(
+        git: &GitProgram,
         fs: std::sync::Arc<dyn tddy_fs::Fs>,
         files: &[(PathBuf, Vec<u8>)],
         workdir: &Path,
@@ -56,7 +62,7 @@ impl TurnFiles {
             created_dirs: Vec::new(),
         };
         for (path, contents) in files {
-            turn_files.write_one(path, contents, workdir)?;
+            turn_files.write_one(git, path, contents, workdir)?;
         }
         Ok(turn_files)
     }
@@ -105,6 +111,7 @@ impl TurnFiles {
 
     fn write_one(
         &mut self,
+        git: &GitProgram,
         path: &Path,
         contents: &[u8],
         workdir: &Path,
@@ -118,11 +125,12 @@ impl TurnFiles {
                 path.display()
             )));
         }
-        self.write_one_replacing(path, contents, workdir)
+        self.write_one_replacing(git, path, contents, workdir)
     }
 
     fn write_one_replacing(
         &mut self,
+        git: &GitProgram,
         path: &Path,
         contents: &[u8],
         workdir: &Path,
@@ -135,6 +143,7 @@ impl TurnFiles {
         if let Ok(relative) = path.strip_prefix(workdir) {
             // Excluded before it is written, so it is never an untracked file git would offer.
             exclude_from_git_on(
+                git,
                 &*self.fs,
                 workdir,
                 &format!("/{}", relative.to_string_lossy()),
@@ -193,12 +202,17 @@ fn held_pointer(
 
 /// Adds `pattern` (`/.cursor/mcp.json`) to the `info/exclude` of the repository `worktree` is a
 /// checkout of, unless it is there already. Refused when `worktree` is not a git checkout.
-pub fn exclude_from_git(worktree: &Path, pattern: &str) -> Result<(), BackendError> {
-    exclude_from_git_on(&tddy_fs::DiskFs, worktree, pattern)
+pub fn exclude_from_git(
+    git: &GitProgram,
+    worktree: &Path,
+    pattern: &str,
+) -> Result<(), BackendError> {
+    exclude_from_git_on(git, &tddy_fs::DiskFs, worktree, pattern)
 }
 
 /// [`exclude_from_git`] through the filesystem port.
 pub fn exclude_from_git_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree: &Path,
     pattern: &str,
@@ -209,14 +223,12 @@ pub fn exclude_from_git_on(
             worktree.display()
         ))
     };
-    let output = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.arg("-C")
-                .arg(worktree)
-                .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-                .output()
-        })
+    let output = git
+        .command()
+        .arg("-C")
+        .arg(worktree)
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .output()
         .map_err(|e| {
             BackendError::InvocationFailed(format!(
                 "git could not be run to keep {pattern} out of commits: {e}"

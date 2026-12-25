@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::path::Path;
+use tddy_workspace_bins::git_stub::git_program;
 
 use predicates::prelude::*;
 use tddy_zed_extensions::testkit::{self, APP, APP_TOML};
@@ -21,7 +22,7 @@ fn a_data_dir_with_demo_toml_installed() -> tempfile::TempDir {
 /// A committed git worktree holding [`APP`] as [`APP_TOML`].
 fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    testkit::commit_baseline(workspace.path(), &[(APP, APP_TOML)]);
+    testkit::commit_baseline(&git_program(), workspace.path(), &[(APP, APP_TOML)]);
     workspace
 }
 

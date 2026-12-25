@@ -11,6 +11,7 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -47,7 +48,7 @@ fn a_data_dir_with_a_diagnosing_extension_language() -> tempfile::TempDir {
 /// A committed git worktree holding [`APP`] as [`APP_TOML`] and no Cargo package.
 fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    testkit::commit_baseline(workspace.path(), &[(APP, APP_TOML)]);
+    testkit::commit_baseline(&git_program(), workspace.path(), &[(APP, APP_TOML)]);
     workspace
 }
 

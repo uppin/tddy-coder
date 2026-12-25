@@ -6,6 +6,7 @@
 //! lifetime.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 /// The workspace file a `demo-toml` suite changes, relative to the workspace root.
 pub const APP: &str = "config/app.toml";
@@ -62,12 +63,17 @@ pub fn declare_in_demo_toml_on(fs: &dyn tddy_fs::Fs, data: &Path, table: &str) {
 /// Write `files` — paths relative to `workspace` and their text — and commit them as the baseline
 /// of a new git repository at `workspace`. Signing is off, so a developer's signing setup cannot
 /// fail or stall the commit.
-pub fn commit_baseline(workspace: &Path, files: &[(&str, &str)]) {
-    commit_baseline_on(&tddy_fs::DiskFs, workspace, files)
+pub fn commit_baseline(git: &GitProgram, workspace: &Path, files: &[(&str, &str)]) {
+    commit_baseline_on(git, &tddy_fs::DiskFs, workspace, files)
 }
 
 /// [`commit_baseline`] through the filesystem port.
-pub fn commit_baseline_on(fs: &dyn tddy_fs::Fs, workspace: &Path, files: &[(&str, &str)]) {
+pub fn commit_baseline_on(
+    git: &GitProgram,
+    fs: &dyn tddy_fs::Fs,
+    workspace: &Path,
+    files: &[(&str, &str)],
+) {
     for (path, text) in files {
         let file = workspace.join(path);
         if let Some(parent) = file.parent() {
@@ -93,8 +99,8 @@ pub fn commit_baseline_on(fs: &dyn tddy_fs::Fs, workspace: &Path, files: &[(&str
             "baseline",
         ],
     ] {
-        let status = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let status = git
+            .command()
             .args(args)
             .current_dir(workspace)
             .status()

@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
@@ -313,6 +314,7 @@ impl HeadlessRenderer for ARendererFor {
 fn the_generic_backend_is_named_by_its_specs_id() {
     // Given
     let backend = SpecHeadlessBackend::new(
+        git_program(),
         Arc::new(ARendererFor("lark")),
         HeadlessProtocol::default(),
         RoutedAgent {
@@ -383,7 +385,8 @@ fn a_turns_files_are_git_excluded_while_they_exist_and_removed_when_the_turn_end
     let files = vec![(mcp_config.clone(), b"{}".to_vec())];
 
     // When
-    let written = TurnFiles::write(&files, checkout.path()).expect("the turn's files are written");
+    let written = TurnFiles::write(&git_program(), &files, checkout.path())
+        .expect("the turn's files are written");
     let while_running = (mcp_config.exists(), checkout.excluded());
     drop(written);
 
@@ -399,7 +402,7 @@ fn a_turns_session_pointer_lives_in_the_session_dir_and_goes_with_the_turn() {
     // Given — a turn running in a checkout, with its session directory under `<tddy_home>`
     let checkout = a_checkout();
     let session_dir = tempfile::tempdir().expect("session dir");
-    let mut files = TurnFiles::write(&[], checkout.path()).expect("no files");
+    let mut files = TurnFiles::write(&git_program(), &[], checkout.path()).expect("no files");
     files
         .write_session_pointer(session_dir.path(), &a_pointer(checkout.path()))
         .expect("the pointer is written");
@@ -454,7 +457,7 @@ fn turn_files_in_a_directory_that_is_not_a_git_checkout_are_refused() {
     )];
 
     // When
-    let written = TurnFiles::write(&files, not_a_checkout.path());
+    let written = TurnFiles::write(&git_program(), &files, not_a_checkout.path());
 
     // Then
     assert_eq!(

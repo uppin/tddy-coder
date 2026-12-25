@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_agent_backend::adapters::{
     AdapterRegistry, ConversationIdAdapter, ConversationMint, CursorCreateChat, HeadlessInvocation,
@@ -233,6 +234,7 @@ async fn model_listing_sees_no_unlisted_daemon_variable() {
     a_daemon_with_a_session_marker_and_tddy_config();
     let agent = AnEnvRecordingAgent::then("exit 0");
     let backend = SpecHeadlessBackend::new(
+        git_program(),
         Arc::new(ARenderer {
             program: agent.program(),
             env: Vec::new(),
@@ -296,6 +298,7 @@ async fn a_routed_turns_route_variable_stands_over_a_daemon_variable_of_the_same
     a_daemon_with_a_session_marker_and_tddy_config();
     let agent = AnEnvRecordingAgent::then(A_CLAUDE_RESULT);
     let backend = SpecHeadlessBackend::new(
+        git_program(),
         Arc::new(ARenderer {
             program: agent.program(),
             env: vec![

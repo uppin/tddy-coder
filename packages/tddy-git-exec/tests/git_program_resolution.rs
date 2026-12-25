@@ -113,5 +113,5 @@ fn the_command_runs_the_program_this_process_resolved() {
     // When
     let command = git_command().unwrap();
     // Then
-    assert_eq!(PathBuf::from(command.get_program()), program.path());
+    assert_eq!(PathBuf::from(command.get_program()), program);
 }

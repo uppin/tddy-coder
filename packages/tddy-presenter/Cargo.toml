@@ -26,4 +26,4 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 tempfile = "3"
 tddy-graph = { path = "../tddy-graph" }
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
