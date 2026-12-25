@@ -28,6 +28,18 @@ the `:api` each part gets and the rebuild query before and after, and #1357 is t
 Until the order is planned, rule 10 still binds every changeset: a change to one of these packages states its lines
 before and after and its treatment (ground-softening or sweep).
 
+## Re-measure before #1357 lands
+
+The table above was measured on master `23d90ad3d`. The two split PRs that land before #1357 move tests between
+packages: #1358 moves tests out of `tddy-vm`, `tddy-sandbox-darwin`, `tddy-daemon-rpc`, `tddy-connectrpc` and
+`tddy-model-registry` into `tddy-vm-testkit`, `tddy-sandbox-testkit`, `tddy-room-testkit`, `tddy-service` and
+`tddy-daemon`, and test helpers out of `tddy-testing-commons` and `tddy-test-hosts`; #1359 adds `tddy-fs-testing` and
+deletes `tddy-workflow`'s readers. When #1357 rebases onto them (its changeset, green step 3), re-run
+`python3 tools/flat-dependencies/lines.py` and update this table and the guide's § Packages over the limit with the
+date and master commit. `tddy-daemon-rpc` (tests 48,408) and `tddy-daemon` (tests 17,513) are the rows expected to
+move; no package is expected to cross 10,000 lines in either direction. The allowlist is re-measured in the same step:
+rows are only deleted there, never added.
+
 ## What would close it
 
 A table *The order* in § Size of the guide, as tinker-studio has: one row per split (package, what moves, about how
