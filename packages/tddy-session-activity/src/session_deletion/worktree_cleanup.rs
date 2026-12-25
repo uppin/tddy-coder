@@ -156,13 +156,9 @@ pub(super) fn prune_worktree_registration(
     let Ok(Some(project)) = project_storage::find_project(projects_dir, project_id) else {
         return;
     };
-    match tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(&project.main_repo_path)
+    match git.command().current_dir(&project.main_repo_path)
                 .args(["worktree", "prune"])
-                .output()
-        }) {
+                .output() {
         Ok(out) if out.status.success() => log::info!(
             "delete_session_directory: pruned the registration of {:?} for {}",
             worktree,

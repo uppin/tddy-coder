@@ -14,8 +14,7 @@ struct ANodeInItsOwnWorktree {
 }
 
 fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
-    let out = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let out = git.command()
         .args(args)
         .current_dir(dir)
         .output()

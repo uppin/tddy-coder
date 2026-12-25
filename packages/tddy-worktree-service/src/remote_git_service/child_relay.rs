@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitProgram;
 use crate::remote_git_service::pumps::pump_output;
 use crate::remote_git_service::pumps::supervise_child;
 use crate::remote_git_service::pumps::supervise_streamed;
@@ -32,7 +33,10 @@ pub trait PackSpawner: Send + Sync {
 }
 
 /// Default [`PackSpawner`]: delegates to [`GitChildRelay::spawn_pack_verb`].
-pub struct RealPackSpawner;
+pub struct RealPackSpawner {
+    /// The git a local pack verb runs.
+    pub git: GitProgram,
+}
 
 #[async_trait::async_trait]
 impl PackSpawner for RealPackSpawner {
@@ -42,7 +46,7 @@ impl PackSpawner for RealPackSpawner {
         argv: Vec<String>,
         env: Vec<(String, String)>,
     ) -> Result<(GitChildRelay, GitServerFrames), Status> {
-        GitChildRelay::spawn_pack_verb(execution, argv, env).await
+        GitChildRelay::spawn_pack_verb(&self.git, execution, argv, env).await
     }
 }
 
@@ -78,13 +82,14 @@ impl GitChildRelay {
     /// Spawn a pack verb through [`PackExecution`]. Local is [`spawn_with_env`]. Remote streams
     /// it through the remote-shell port's ssh transport to the session's Host alias.
     pub async fn spawn_pack_verb(
+        git: &GitProgram,
         execution: &PackExecution,
         argv: Vec<String>,
         env: Vec<(String, String)>,
     ) -> Result<(GitChildRelay, GitServerFrames), Status> {
         match execution {
             PackExecution::Local { repo_path } => {
-                let argv = Self::resolve_local_git_program(argv)?;
+                let argv = Self::resolve_local_git_program(git, argv);
                 Self::spawn_with_env(argv, repo_path.clone(), env)
             }
             PackExecution::Remote {
@@ -122,19 +127,17 @@ impl GitChildRelay {
         Ok(Self::spawn_streamed(streamed))
     }
 
-    /// The `git` element of a locally spawned pack argv, resolved through the `TDDY_GIT_BIN`
-    /// seam (`tddy-git-exec`) the rest of the crate already uses: the child inherits a scrubbed
-    /// environment, so a bare `git` would find whatever `git` is first on its `PATH` — in tests,
-    /// the fixture shim, which refuses without the variable — instead of the git the test selected
-    /// (`real_git_interop` or the stub). The remote-ssh path keeps literal `git`: it runs on the far
-    /// side, where the local variable must not leak.
-    fn resolve_local_git_program(argv: Vec<String>) -> Result<Vec<String>, Status> {
-        let program = tddy_git_exec::git_program().map_err(|e| Status::internal(e.to_string()))?;
+    /// The `git` element of a locally spawned pack argv, replaced with the program the service was
+    /// given (`TDDY_GIT_BIN`, resolved by the daemon): the child inherits a scrubbed environment, so
+    /// a bare `git` would find whatever `git` is first on its `PATH` — in tests, the fixture shim,
+    /// which refuses without the variable — instead of the git the test selected. The remote-ssh
+    /// path keeps literal `git`: it runs on the far side, where the local selection must not leak.
+    fn resolve_local_git_program(git: &GitProgram, argv: Vec<String>) -> Vec<String> {
         let mut resolved = argv;
-        if let Some(git) = resolved.iter_mut().find(|arg| arg.as_str() == "git") {
-            *git = program.to_string_lossy().into_owned();
+        if let Some(element) = resolved.iter_mut().find(|arg| arg.as_str() == "git") {
+            *element = git.path().to_string_lossy().into_owned();
         }
-        Ok(resolved)
+        resolved
     }
 
     /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and

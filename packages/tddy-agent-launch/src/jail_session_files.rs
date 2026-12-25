@@ -74,7 +74,7 @@ pub(super) fn prepare_jail_context_dir(
         .collect();
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
-        &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git,
         worktree_path,
         &replacements,
         &glob_refs,

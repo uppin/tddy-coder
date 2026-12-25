@@ -3,6 +3,7 @@
 //! Every command runs with `GIT_TERMINAL_PROMPT=0`: a daemon has no terminal to answer a
 //! credential prompt, so a push that needs one fails instead of waiting for it.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 use super::{GitOp, GitOpError, GitOpOutcome, PushIdentity, ResetMode};
@@ -35,11 +36,13 @@ pub(super) fn push_credential_wiring(token: &str) -> ([String; 2], [(&'static st
 
 /// Run `op` in `worktree` with `identity` applied to every git command it starts.
 pub(super) fn run(
+    git_program: &GitProgram,
     worktree: &Path,
     identity: &PushIdentity,
     op: GitOp,
 ) -> Result<GitOpOutcome, GitOpError> {
     let git = Git {
+        program: git_program,
         worktree,
         env: &identity.env,
         remote_name: identity.remote_name.as_deref(),
@@ -73,6 +76,7 @@ pub(super) fn run(
 
 /// One worktree and the environment its git commands run with.
 struct Git<'a> {
+    program: &'a GitProgram,
     worktree: &'a Path,
     env: &'a [(String, String)],
     remote_name: Option<&'a str>,
@@ -92,8 +96,7 @@ impl Git<'_> {
     }
 
     fn run_inner(&self, args: &[&str], credential: bool) -> Result<String, GitOpError> {
-        let mut command = tddy_git_exec::git_command()
-            .map_err(|e| GitOpError::Git(format!("git {}: {e}", args.join(" "))))?;
+        let mut command = self.program.command();
         if credential {
             if let Some(token) = self.account_token {
                 let (cfg_args, cfg_env) = push_credential_wiring(token);

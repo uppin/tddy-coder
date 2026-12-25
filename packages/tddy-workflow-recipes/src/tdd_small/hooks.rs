@@ -161,7 +161,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
 
             match task_id {
                 "red" => {
-                    hooks_common::ensure_worktree_for_session(
+                    hooks_common::ensure_worktree_for_session(git, 
                         &*self.fs,
                         &session_dir,
                         context,

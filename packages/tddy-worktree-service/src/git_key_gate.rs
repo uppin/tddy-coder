@@ -11,6 +11,7 @@
 //! This crate owns the port only. The implementation over `tddy-ssh-key`'s loader is
 //! `tddy-daemon-rpc`'s, because `tddy-spawn` (the OS-user shell) sits above this crate.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 use async_trait::async_trait;
@@ -49,14 +50,14 @@ pub trait GitKeyGate: Send + Sync {
 /// Settle the key for `remote` of `worktree` through `gate`, as `os_user`. The destination is the
 /// remote's configured URL (`remote.<name>.url`, before any `insteadOf` rewrite), with the options
 /// of `daemon.yaml`'s `git.ssh_command`. A remote not reached over SSH settles at once.
-pub async fn settle_the_remote_key(
+pub async fn settle_the_remote_key(git: &GitProgram, 
     gate: &dyn GitKeyGate,
     worktree: &Path,
     remote: &str,
     os_user: &str,
     asking: KeyAsking,
 ) -> Result<(), WorktreeSyncError> {
-    let Some(destination) = the_remote_destination(worktree, remote)? else {
+    let Some(destination) = the_remote_destination(git, worktree, remote)? else {
         // Not reached over SSH — no key is involved, and nobody is asked.
         return Ok(());
     };
@@ -69,11 +70,11 @@ pub async fn settle_the_remote_key(
 /// before any `insteadOf` rewrite), with the options the URL itself carries (its port as `-p`).
 /// `None` for a remote that has no URL — nothing git could reach over SSH — and for one reached
 /// over another transport.
-fn the_remote_destination(
+fn the_remote_destination(git: &GitProgram, 
     worktree: &Path,
     remote: &str,
 ) -> Result<Option<SshDestination>, WorktreeSyncError> {
-    let url = crate::worktree_sync::git_stdout(
+    let url = crate::worktree_sync::git_stdout(git, 
         worktree,
         &["config", "--get", &format!("remote.{remote}.url")],
     )

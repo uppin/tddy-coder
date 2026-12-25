@@ -1,5 +1,6 @@
 //! Planned-node writers: add, update, delete, and the plan-level parent rewrite.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 use tddy_core::changeset::WorkItem;
@@ -314,7 +315,7 @@ fn remove_node_reparenting_children(
 /// effective base, force-pushed with lease, and its open PR re-targeted.
 ///
 /// [`repoint_work_item`]: super::repoint_work_item
-pub fn set_work_item_parents(
+pub fn set_work_item_parents(git: &GitProgram, 
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -355,7 +356,7 @@ pub fn set_work_item_parents(
     // A node that owns no branch is a plan-only move: there is nothing to rebase and no pull request
     // of its own to re-target, so the persisted parent change is the whole effect.
     if let Some(branch) = moved.branch.as_deref() {
-        realign_node_to_effective_base(
+        realign_node_to_effective_base(git, 
             OP,
             session_dir,
             repo_root,

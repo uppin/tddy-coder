@@ -1,6 +1,7 @@
 //! Shared helpers for [`super::hooks::TddWorkflowHooks`] and [`crate::tdd_small::hooks::TddSmallWorkflowHooks`]
 //! to avoid behavioral drift between classic TDD and `tdd-small`.
 
+use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -135,7 +136,7 @@ pub(crate) fn before_plan(
 
 /// Ensure worktree exists (shared by classic `acceptance-tests` and `tdd-small` merged `red`).
 /// `log_label` prefixes stub-backend and error logs for traceability.
-pub(crate) fn ensure_worktree_for_session(
+pub(crate) fn ensure_worktree_for_session(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     session_dir: &Path,
     context: &Context,
@@ -176,8 +177,7 @@ pub(crate) fn ensure_worktree_for_session(
     // session_dir); the direct read is correct and avoids a misleading unused argument.
     let chain_base = cs.worktree_integration_base_ref.as_deref();
     match setup_worktree_for_session_with_optional_chain_base(
-        &tddy_git_exec::resolved_git_program()
-            .map_err(|e| format!("worktree creation failed: {e}"))?,
+        git,
         &repo_root,
         session_dir,
         chain_base,

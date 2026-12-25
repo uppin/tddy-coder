@@ -1,5 +1,6 @@
 //! Git worktree listing, stats cache, path policy, and removal helpers (Worktrees manager PRD).
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Component, Path, PathBuf};
 
 use log::{debug, info, warn};
@@ -194,14 +195,10 @@ pub fn validate_worktree_path_within_repo_root(
     Ok(resolved)
 }
 
-pub(crate) fn git_worktree_list_stdout(main_repo: &Path) -> String {
-    match tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(main_repo)
+pub(crate) fn git_worktree_list_stdout(git: &GitProgram, main_repo: &Path) -> String {
+    match git.command().current_dir(main_repo)
                 .args(["worktree", "list"])
-                .output()
-        }) {
+                .output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
         Ok(o) => {
             warn!(
@@ -241,8 +238,8 @@ pub use crate::worktree_diff::{
 
 /// True when `worktree_path` appears in `git worktree list` for `repo_root`. Used to gate
 /// filesystem access to a worktree behind git's own membership view.
-pub fn worktree_path_is_listed(repo_root: &Path, worktree_path: &Path) -> bool {
-    let stdout = git_worktree_list_stdout(repo_root);
+pub fn worktree_path_is_listed(git: &GitProgram, repo_root: &Path, worktree_path: &Path) -> bool {
+    let stdout = git_worktree_list_stdout(git, repo_root);
     let rows = parse_git_worktree_list(&stdout);
     worktree_path_in_rows(&rows, worktree_path)
 }
@@ -250,7 +247,7 @@ pub fn worktree_path_is_listed(repo_root: &Path, worktree_path: &Path) -> bool {
 /// Remove a secondary worktree via `git worktree remove` as the project OS user.
 /// The path must appear in `git worktree list` for `repo_root` and must not be the primary
 /// (first-listed) worktree. Worktrees may live outside the main repo directory (sibling paths).
-pub fn remove_worktree_under_repo(
+pub fn remove_worktree_under_repo(git: &GitProgram, 
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -258,13 +255,9 @@ pub fn remove_worktree_under_repo(
         "remove_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo_root)
+    let out = git.command().current_dir(repo_root)
                 .args(["worktree", "list"])
                 .output()
-        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -296,13 +289,9 @@ pub fn remove_worktree_under_repo(
     // untracked files" is the usual one — and a `status()` child inherits the daemon's own stderr,
     // which puts that message somewhere nothing collects it and, under the TUI, straight through the
     // display. Captured, it becomes the reason the caller's error carries.
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo_root)
+    let out = git.command().current_dir(repo_root)
                 .args(["worktree", "remove", wt_str])
                 .output()
-        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
 
     if !out.status.success() {
@@ -325,7 +314,7 @@ pub fn remove_worktree_under_repo(
 /// before leaves nothing to do, and one whose directory was deleted outside git leaves only its
 /// registration, which the prune clears. `git worktree remove` runs only while the directory is
 /// there, since git refuses a path it does not list.
-pub fn force_remove_worktree_under_repo(
+pub fn force_remove_worktree_under_repo(git: &GitProgram, 
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -337,10 +326,10 @@ pub fn force_remove_worktree_under_repo(
         .to_str()
         .ok_or_else(|| RemoveWorktreeError::Io("worktree path is not valid UTF-8".to_string()))?;
     if path_is_present_on(&tddy_fs::DiskFs, worktree_path)? {
-        run_worktree_command(repo_root, &["worktree", "remove", "--force", wt_str])?;
+        run_worktree_command(git, repo_root, &["worktree", "remove", "--force", wt_str])?;
     }
-    run_worktree_command(repo_root, &["worktree", "prune"])?;
-    worktree_is_gone_from(&tddy_fs::DiskFs, repo_root, worktree_path)?;
+    run_worktree_command(git, repo_root, &["worktree", "prune"])?;
+    worktree_is_gone_from(git, &tddy_fs::DiskFs, repo_root, worktree_path)?;
     crate::bazel_cache::release_on_this_host(worktree_path);
     Ok(())
 }
@@ -367,7 +356,7 @@ pub fn path_is_present_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<bool, Rem
 
 /// The post-condition of a removal: `worktree_path` is neither on disk nor among `repo_root`'s
 /// worktrees.
-fn worktree_is_gone_from(
+fn worktree_is_gone_from(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     repo_root: &Path,
     worktree_path: &Path,
@@ -378,13 +367,9 @@ fn worktree_is_gone_from(
             worktree_path.display()
         )));
     }
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo_root)
+    let out = git.command().current_dir(repo_root)
                 .args(["worktree", "list", "--porcelain"])
                 .output()
-        })
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -411,10 +396,8 @@ fn worktree_is_gone_from(
 }
 
 /// `git <args>` in `repo_root`, its stderr the error's message when it fails.
-fn run_worktree_command(repo_root: &Path, args: &[&str]) -> Result<(), RemoveWorktreeError> {
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| git.current_dir(repo_root).args(args).output())
+fn run_worktree_command(git: &GitProgram, repo_root: &Path, args: &[&str]) -> Result<(), RemoveWorktreeError> {
+    let out = git.command().current_dir(repo_root).args(args).output()
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if out.status.success() {
         return Ok(());
@@ -432,7 +415,7 @@ fn run_worktree_command(repo_root: &Path, args: &[&str]) -> Result<(), RemoveWor
 /// Clear a secondary worktree in place with `git clean -fdx` (drops untracked + ignored files,
 /// e.g. build output, to reclaim disk without removing the worktree). The path must appear in
 /// `git worktree list` for `repo_root` and must not be the primary (first-listed) worktree.
-pub fn clean_worktree_under_repo(
+pub fn clean_worktree_under_repo(git: &GitProgram, 
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), CleanWorktreeError> {
@@ -440,13 +423,9 @@ pub fn clean_worktree_under_repo(
         "clean_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo_root)
+    let out = git.command().current_dir(repo_root)
                 .args(["worktree", "list"])
                 .output()
-        })
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(CleanWorktreeError::GitFailed {
@@ -470,13 +449,9 @@ pub fn clean_worktree_under_repo(
         }
     }
 
-    let status = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(worktree_path)
+    let status = git.command().current_dir(worktree_path)
                 .args(["clean", "-fdx"])
                 .status()
-        })
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
 
     if !status.success() {
@@ -572,8 +547,7 @@ mod tests {
 
     /// `git -C <dir> <args>`, which must succeed.
     fn git(dir: &Path, args: &[&str]) {
-        let out = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let out = git.command()
             .arg("-C")
             .arg(dir)
             .args(args)

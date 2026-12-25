@@ -96,6 +96,10 @@ impl ProjectHomeTerminalPort for FakeTerminals {
 
 #[async_trait]
 impl ProjectHomePort for FakeTerminals {
+    fn git_program(&self) -> anyhow::Result<tddy_git_exec_contract::GitProgram> {
+        Ok(tddy_workspace_bins::git_stub::git_program())
+    }
+
     async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>> {
         Ok(self.records.clone())
     }

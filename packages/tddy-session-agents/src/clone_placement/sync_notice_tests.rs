@@ -65,8 +65,7 @@ impl SubagentSession for RecordingAgent {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let out = git.command()
         .arg("-C")
         .arg(dir)
         .args(args)

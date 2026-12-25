@@ -5,6 +5,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
+use tddy_git_exec_contract::GitProgram;
 use crate::project_home_diff::worktree_diff;
 use crate::project_home_tools::resolve_target;
 use crate::project_home_tools::ProjectHomePort;
@@ -32,7 +33,7 @@ fn parse_target_args(tool_name: &str, args: Value) -> Result<TargetArgs, ToolOut
         .map_err(|e| ToolOutcome::err(format!("{tool_name}: invalid arguments: {e}")))
 }
 
-pub(crate) async fn read_session_worktree(
+pub(crate) async fn read_session_worktree(git: &GitProgram, 
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,
@@ -53,7 +54,7 @@ pub(crate) async fn read_session_worktree(
         Ok(rel) => rel,
         Err(message) => return ToolOutcome::err(message),
     };
-    let read = tokio::task::spawn_blocking(move || read_or_list(&root, &rel)).await;
+    let read = tokio::task::spawn_blocking(move || read_or_list(git, &root, &rel)).await;
     match read {
         Ok(Ok(value)) => ToolOutcome::ok(value.to_string()),
         Ok(Err(message)) => ToolOutcome::err(format!("{READ_SESSION_WORKTREE}: {message}")),
@@ -63,17 +64,17 @@ pub(crate) async fn read_session_worktree(
 
 /// A directory listing when `rel` is a directory, otherwise the file's text. Both go through the
 /// worktree reader that the Code pane uses, so a git-ignored or `.git` path is not readable here.
-fn read_or_list(root: &Path, rel: &str) -> Result<Value, String> {
+fn read_or_list(git: &GitProgram, root: &Path, rel: &str) -> Result<Value, String> {
     if rel.is_empty() || root.join(rel).is_dir() {
         let entries =
-            list_worktree_directory_entries(root, rel).map_err(|s| s.message().to_string())?;
+            list_worktree_directory_entries(git, root, rel).map_err(|s| s.message().to_string())?;
         return Ok(
             json!({ "path": rel, "entries": entries.iter().map(|e| json!({
             "name": e.name, "is_dir": e.is_dir, "size_bytes": e.size_bytes
         })).collect::<Vec<_>>() }),
         );
     }
-    let file = read_worktree_file_utf8(root, rel).map_err(|s| s.message().to_string())?;
+    let file = read_worktree_file_utf8(git, root, rel).map_err(|s| s.message().to_string())?;
     Ok(json!({
         "path": rel,
         "content": file.content_utf8,

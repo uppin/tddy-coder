@@ -11,6 +11,7 @@
 //!
 //! PRD: docs/ft/daemon/project-concept.md § Git tools.
 
+use tddy_git_exec_contract::GitProgram;
 use std::fmt;
 
 use crate::session_target::SessionTarget;
@@ -159,6 +160,7 @@ pub trait SessionGitOpRunner: Send + Sync {
 ///
 /// The gate is checked before any git process starts, so a refused operation changes nothing.
 pub fn run_git_op(
+    git: &GitProgram,
     target: &SessionTarget,
     op: GitOp,
     push_identity: &PushIdentity,
@@ -169,7 +171,7 @@ pub fn run_git_op(
         });
     }
     let worktree = target.worktree().map_err(GitOpError::NoWorktree)?;
-    run::run(worktree, push_identity, op)
+    run::run(git, worktree, push_identity, op)
 }
 
 #[cfg(test)]
@@ -226,8 +228,7 @@ mod tests {
     // ── push remote (`#orchestrators` 10/11) ──────────────────────────────────────────────────
 
     fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
-        let out = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let out = git.command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

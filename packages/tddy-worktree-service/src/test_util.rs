@@ -5,6 +5,7 @@
 //! one because `tddy-daemon` depends on this crate and not the other way round, and a test-only
 //! dependency back would make the graph cyclic for a `TEST_TOKEN`.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -51,8 +52,13 @@ pub fn test_user_resolver() -> SessionUserResolver {
 }
 
 /// A [`WorktreeServiceImpl`] rooted at `tddy_data_dir`, serving `os_user`.
-pub fn test_service(tddy_data_dir: PathBuf, os_user: &str) -> WorktreeServiceImpl {
+pub fn test_service(
+    git: GitProgram,
+    tddy_data_dir: PathBuf,
+    os_user: &str,
+) -> WorktreeServiceImpl {
     WorktreeServiceImpl::new(
+        git,
         test_config_for_os_user(os_user),
         tddy_data_dir,
         test_user_resolver(),
@@ -66,9 +72,9 @@ pub fn current_os_user() -> String {
 
 /// Skip-proofing for the git-backed suites: a missing `git` fails loudly rather than silently
 /// passing a test that never cut a worktree.
-pub fn require_git() {
-    let ok = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+pub fn require_git(git: &GitProgram) {
+    let ok = git
+        .command()
         .arg("--version")
         .status()
         .map(|s| s.success())

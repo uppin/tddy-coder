@@ -232,7 +232,6 @@ pub async fn start_workspace_session_on(
                 let os_user = os_user.to_string();
                 tokio::task::spawn_blocking(move || {
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
-                    let git = tddy_git_exec::resolved_git_program()?;
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
                         &repo_root,
@@ -400,10 +399,7 @@ pub async fn start_agent_clone_session_on(
     tokio::task::spawn_blocking(move || {
         // Detached: see the type's note. `HEAD` is the project's own tip, which is only a
         // starting point — the mirror's first restore moves it to the session's.
-        let output = tddy_git_exec::git_command()
-            .map_err(std::io::Error::from)
-            .and_then(|mut git| {
-                git.args([
+        let output = git.command().args([
                     "worktree",
                     "add",
                     "--detach",
@@ -412,7 +408,6 @@ pub async fn start_agent_clone_session_on(
                 ])
                 .current_dir(&repo_root_for_git)
                 .output()
-            })
             .map_err(|e| format!("could not run git worktree add: {e}"))?;
         match output.status.success() {
             true => Ok(()),

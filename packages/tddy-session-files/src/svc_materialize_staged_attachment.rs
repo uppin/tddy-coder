@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitResolver;
 use tddy_service::proto::session::HostDocumentRef;
 
 /// The scope every side of this resolves against — `types.proto`'s, which `connection.proto` and
@@ -33,6 +34,8 @@ pub struct AttachmentState<'a> {
     pub peer_routing: &'a tddy_host_service::peer_routing::PeerRouting,
     /// The filesystem attachments materialize through — `DiskFs` in production.
     pub fs: &'a dyn tddy_fs::Fs,
+    /// The git that lists a session worktree's files, for a document read out of one.
+    pub git: &'a GitResolver,
 }
 
 impl AttachmentState<'_> {
@@ -209,7 +212,7 @@ impl AttachmentState<'_> {
         let ref_daemon = host_doc.daemon_instance_id.trim();
 
         let bytes = if ref_daemon.is_empty() || ref_daemon == local_instance_id {
-            crate::host_documents::read_host_document_bytes_on(
+            crate::host_documents::read_host_document_bytes_on(&(self.git)().map_err(|e| Status::internal(e.to_string()))?, 
                 self.fs,
                 os_user,
                 self.tddy_data_dir,
@@ -222,7 +225,7 @@ impl AttachmentState<'_> {
         } else {
             let route = self.peer_routing.classify_daemon_route(ref_daemon)?;
             match route {
-                PeerRoute::Local => crate::host_documents::read_host_document_bytes_on(
+                PeerRoute::Local => crate::host_documents::read_host_document_bytes_on(&(self.git)().map_err(|e| Status::internal(e.to_string()))?, 
                     self.fs,
                     os_user,
                     self.tddy_data_dir,

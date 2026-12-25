@@ -6,6 +6,7 @@
 //! since — not what had landed at the last fetch. A refresh is only ever a fast-forward; a home with
 //! commits of its own is refused, never reset.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 
 /// Where a home worktree stands against its trunk's remote tip, just fetched.
@@ -47,31 +48,31 @@ impl std::fmt::Display for RefreshRefusal {
 }
 
 /// Fetch `trunk_ref`'s branch and report where `home` stands against it.
-pub fn base_freshness(home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
-    crate::home_worktree::fetch_ref(home, trunk_ref).map_err(|e| e.to_string())?;
-    standing(home, trunk_ref)
+pub fn base_freshness(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
+    crate::home_worktree::fetch_ref(git, home, trunk_ref).map_err(|e| e.to_string())?;
+    standing(git, home, trunk_ref)
 }
 
 /// Fetch `trunk_ref`'s branch and fast-forward `home` to it, reporting where it then stands.
-pub fn refresh_home(home: &Path, trunk_ref: &str) -> Result<BaseFreshness, RefreshRefusal> {
-    crate::home_worktree::fetch_ref(home, trunk_ref)
+pub fn refresh_home(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, RefreshRefusal> {
+    crate::home_worktree::fetch_ref(git, home, trunk_ref)
         .map_err(|e| RefreshRefusal::Git(e.to_string()))?;
-    let at = standing(home, trunk_ref).map_err(RefreshRefusal::Git)?;
+    let at = standing(git, home, trunk_ref).map_err(RefreshRefusal::Git)?;
     if at.ahead > 0 {
         return Err(RefreshRefusal::Diverged(at));
     }
     if at.behind > 0 {
-        crate::home_worktree::git(home, &["merge", "--ff-only", trunk_ref])
+        crate::home_worktree::git_in(git, home, &["merge", "--ff-only", trunk_ref])
             .map_err(|e| RefreshRefusal::Git(e.to_string()))?;
     }
-    standing(home, trunk_ref).map_err(RefreshRefusal::Git)
+    standing(git, home, trunk_ref).map_err(RefreshRefusal::Git)
 }
 
 /// Where `home` stands against `trunk_ref` as it resolves now (no fetch).
-fn standing(home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
-    use crate::home_worktree::git;
+fn standing(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
+    use crate::home_worktree::git_in;
     let rev = |spec: &str| {
-        git(
+        git_in(git, 
             home,
             &[
                 "rev-parse",
@@ -84,7 +85,7 @@ fn standing(home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
     };
     let home_commit = rev("HEAD")?;
     let remote_tip = rev(trunk_ref)?;
-    let counts = git(
+    let counts = git_in(git, 
         home,
         &[
             "rev-list",
@@ -128,10 +129,10 @@ impl CutBase {
     /// Read `worktree`'s cut base. A branch with no upstream has no remote tip to be behind, so
     /// it is zero behind; a worktree whose `HEAD` cannot be read, or an upstream count that is not
     /// a number, is an error.
-    pub fn of_worktree(worktree: &Path) -> Result<Self, String> {
-        use crate::home_worktree::git;
-        let commit = git(worktree, &CUT_BASE_COMMIT_ARGS).map_err(|e| e.to_string())?;
-        let behind = match git(worktree, &CUT_BASE_BEHIND_ARGS) {
+    pub fn of_worktree(git: &GitProgram, worktree: &Path) -> Result<Self, String> {
+        use crate::home_worktree::git_in;
+        let commit = git_in(git, worktree, &CUT_BASE_COMMIT_ARGS).map_err(|e| e.to_string())?;
+        let behind = match git_in(git, worktree, &CUT_BASE_BEHIND_ARGS) {
             Ok(count) => count
                 .parse()
                 .map_err(|_| format!("unreadable behind count: {count}"))?,
@@ -142,7 +143,7 @@ impl CutBase {
 }
 
 /// The branch checked out in `worktree`.
-pub fn branch_of_worktree(worktree: &Path) -> Result<String, String> {
-    crate::home_worktree::git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
+pub fn branch_of_worktree(git: &GitProgram, worktree: &Path) -> Result<String, String> {
+    crate::home_worktree::git_in(git, worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
         .map_err(|e| e.to_string())
 }

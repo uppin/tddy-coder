@@ -73,7 +73,7 @@ tokio = { version = "1", features = ["sync", "time", "process"] }
 # the owning daemon registered.
 tddy-projects = { path = "../tddy-projects" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
-tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["tokio"] }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

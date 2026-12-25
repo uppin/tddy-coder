@@ -86,6 +86,7 @@ impl AHost {
             context_scopes: Arc::new(NoContextScope),
             context_read_deadline: std::time::Duration::from_secs(300),
             fs: Arc::new(tddy_fs::DiskFs),
+            git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         }
     }
 
