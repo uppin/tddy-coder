@@ -155,8 +155,19 @@ impl RecordingTui {
 
 /// A jailed child registered on a host: nothing the daemon owns is a PTY, so what it was typed is
 /// what arrives on the jail's stdin channel.
+///
+/// The host's registry keeps the jail's state for as long as the daemon lives, so dropping this
+/// stops the stand-in runner: a leftover `sleep` would outlive the test, and a runner that waits
+/// for every child (Bazel's) would wait for it.
 struct JailedChild {
     stdin: mpsc::UnboundedReceiver<Vec<u8>>,
+    state: Arc<SandboxSessionState>,
+}
+
+impl Drop for JailedChild {
+    fn drop(&mut self) {
+        self.state.stop();
+    }
 }
 
 async fn a_jailed_child_of(host: &Host, session_id: &str) -> JailedChild {
@@ -184,9 +195,9 @@ async fn a_jailed_child_of(host: &Host, session_id: &str) -> JailedChild {
     host.daemon
         .connection()
         .sandbox_sessions()
-        .insert(session_id.to_string(), state)
+        .insert(session_id.to_string(), Arc::clone(&state))
         .await;
-    JailedChild { stdin }
+    JailedChild { stdin, state }
 }
 
 /// A process standing in for the jail's runner: nothing on the terminal surface reads it, but it
