@@ -23,6 +23,7 @@ tddy_rust_crate(
         "//packages/tddy-agent-skills:tddy-agent-skills-cargo-files",
         "//packages/tddy-changeset:tddy-changeset-cargo-files",
         "//packages/tddy-fs:tddy-fs-cargo-files",
+        "//packages/tddy-fs-testing:tddy-fs-testing-cargo-files",
         "//packages/tddy-log:tddy-log-cargo-files",
         "//packages/tddy-presenter:tddy-presenter-cargo-files",
         "//packages/tddy-session-actions:tddy-session-actions-cargo-files",
