@@ -154,6 +154,7 @@ _ON_BAZEL = [
     "tddy-task",
     "tddy-tauri-rpc",
     "tddy-telegram",
+    "tddy-telegram-control",
     "tddy-terminal-rpc",
     "tddy-testing-commons",
     "tddy-tool-engine",
@@ -182,7 +183,6 @@ _ON_BAZEL = [
 _OFF_BAZEL = [
     "tddy-daemon",
     "tddy-desktop/src-tauri",
-    "tddy-telegram-control",
 ]
 
 filegroup(
