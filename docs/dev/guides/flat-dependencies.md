@@ -249,11 +249,11 @@ deep module and not several.
 
 Today (production edges, on 2026-12-25):
 
-- The longest chain is **29 hops**, and **24 implementations of deep modules** stand on it: `tddy-desktop/src-tauri` →
+- The longest chain is **29 hops**, and **28 implementations of deep modules** stand on it: `tddy-desktop/src-tauri` →
   `tddy-daemon` → `tddy-daemon-rpc` → `tddy-session-lifecycle` → `tddy-agent-launch` → … → `tddy-core` → … →
   `tddy-changeset` → `tddy-session-store` → `tddy-actions` → `tddy-task` → `tddy-fs`.
-- The longest library chain is **3 hops** (`tddy-stdio` → `tddy-rpc` → `tddy-metrics` → `tddy-limits`). A third library
-  hop means a library is doing a deep module's job.
+- The longest library chain is **2 hops** (`tddy-tauri-rpc` → `tddy-rpc` → `tddy-limits`), meeting the target now that
+  `tddy-stdio` and `tddy-metrics` are deep modules.
 - Test dependencies count toward the 5 hops once the `T` rows of the allowlist are gone.
 
 ## Allowlist of today's violations
@@ -275,47 +275,44 @@ break the rule. **The list may only shrink. A new row is forbidden.**
   edge from a deep module to a wiring node, or an edge of a program or library to a library for tests. Those are cut
   before the guard can pass.
 
-Baseline, 2026-12-25: **411 `P` rows** (95 waiting for `#1340`–`#1348`) and **55 `T` rows** (21 waiting). The proof
+Baseline, 2026-12-25: **597 `P` rows** (110 waiting for `#1340`–`#1348`) and **74 `T` rows** (25 waiting). The proof
 split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row.
 
 ### Edges no row may hold
 
-Measured on the same graph. Each is cut before the guard passes:
+Measured on the same graph after the operator's 2026-12-25 reclassifications (15 edges total). Every one is cut in two
+separate split PRs off `master` that land **before** `#1357` (order: `#1358` + `#1359` → `#1357` → wave-3 rebase):
 
-| Edge | Kind | Why no row may hold it |
-| --- | --- | --- |
-| `tddy-testing-commons` → `tddy-core` | production (test-only once `testonly`) | A library for tests depends on libraries and contracts only |
-| `tddy-tui-testkit` → `tddy-service` | production (test-only once `testonly`) | The same |
-| `tddy-tui-testkit` → `tddy-core`, `tddy-workflow-recipes` | test-only | The same, its tests too |
-| `tddy-session-lifecycle` → `tddy-test-hosts` | production (`pub mod test_util`) | A program or library has no edge to a library for tests |
-| `tddy-model-registry` → `tddy-daemon` | test-only | A deep module never depends on a wiring node |
-| `tddy-daemon-rpc` → `tddy-room-testkit` | test-only | The same: the tests that need a real hub are wiring-level tests |
-| `tddy-sandbox-darwin` → `tddy-sandbox-testkit` | test-only | The same |
-| `tddy-vm` → `tddy-vm-testkit` | test-only | The same |
-| `tddy-connectrpc` → `tddy-service` | test-only | A library depends on libraries and contracts only, its tests too |
-| `tddy-usage` → `tddy-coding-agent-specs` | test-only | The same |
+| Split PR | Edge | Kind | Why no row may hold it |
+| --- | --- | --- | --- |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-testing-commons` → `tddy-core` | production (test-only once `testonly`) | A library for tests depends on libraries and contracts only |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-testing-commons` → `tddy-git-exec` | production (test-only once `testonly`) | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-testing-commons` → `tddy-task` | production (test-only once `testonly`) | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-testing-commons` → `tddy-sandbox` | production (unused dependency) | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-test-hosts` → `tddy-actions` | production (test-only once `testonly`) | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-acp-stub` → `tddy-fs` | production (test-only once `testonly`) | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-session-lifecycle` → `tddy-test-hosts` | production (`pub mod test_util`) | A program or library has no edge to a library for tests |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-model-registry` → `tddy-daemon` | test-only | A deep module never depends on a wiring node |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-daemon-rpc` → `tddy-room-testkit` | test-only | The same: the tests that need a real hub are wiring-level tests |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-sandbox-darwin` → `tddy-sandbox-testkit` | test-only | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-vm` → `tddy-vm-testkit` | test-only | The same |
+| `#1358` (Split PR 1: tests & test kits) | `tddy-connectrpc` → `tddy-service` | test-only | A library depends on libraries and contracts only, its tests too |
+| `#1359` (Split PR 2: libraries do no I/O) | `tddy-limits` → `tddy-fs` | test-only (`tddy_fs::testing`) | A library depends on libraries and contracts only, its tests too |
+| `#1359` (Split PR 2: libraries do no I/O) | `tddy-workflow` → `tddy-fs` | production (`artifact_paths` readers) | A contract holds no I/O or behaviour |
+| `#1359` (Split PR 2: libraries do no I/O) | `tddy-rpc` → `tddy-metrics` | production (`instrumented.rs`) | A library depends on libraries and contracts only |
 
 ## Classification
 
-`crates.json` has a row for each of the 136 workspace crates, on 2026-12-25: 85 deep modules, 20 libraries, 3 contracts,
-13 wiring nodes, 9 libraries for tests and 6 wiring nodes (tests only). A change to any class needs the reason in its
-changeset and an entry under _Corrections_.
+`crates.json` has a row for each of the 136 workspace crates, on 2026-12-25: **98 deep modules, 7 libraries, 3
+contracts, 13 wiring nodes, 8 libraries for tests and 7 wiring nodes (tests only)**. A change to any class needs the
+reason in its changeset and an entry under _Corrections_.
 
-Judgement calls, so they can be reviewed — each is a library today, and each holds state or does I/O, which a library
-does not. Each is open: correcting it to a deep module adds a row for every deep module that depends on it.
+Remaining judgement calls kept as libraries for now (reclassifying `tddy-rpc` and its transport codecs would cascade
+into `tddy-daemon-extensions` and `tddy-room-client`, adding ~81 rows):
 
 | Package | What makes it doubtful | Deep dependents (rows a correction adds) |
 | --- | --- | --- |
-| `tddy-fs` | The port is a contract; the real-disk adapter does I/O | 60 |
-| `tddy-task` | `TaskRegistry` keeps tasks, spawns and cancels them; captures go to disk | 26 |
-| `tddy-git-exec` | Reads the environment to choose the git executable | 19 |
-| `tddy-sandbox` | Plan builders, and a port that spawns confined processes | 13 |
-| `tddy-stdio`, `tddy-connectrpc`, `tddy-tauri-rpc` | Transport adapters: I/O | 12, 2, 0 |
-| `tddy-session-store` | Session directories on disk | 9 |
-| `tddy-actions` | "Runtime primitives" | 9 |
-| `tddy-metrics` | Serves `/metrics` on a listener of its own | 5 |
-| `tddy-pty` | Spawns a PTY and pumps its I/O | 5 |
-| `tddy-log`, `tddy-process-capture` | A log sink; a process-tree capture | 2, 2 |
+| `tddy-connectrpc`, `tddy-tauri-rpc` | Transport adapters over `tddy-rpc`: I/O | 2, 0 |
 
 ### Corrections
 
@@ -326,15 +323,35 @@ only.
   implementations: it replays agent activity through `tddy-core` and drives a `VirtualTui` of `tddy-tui`. As a library its
   edges to `tddy-core`, `tddy-tui` and (in tests) `tddy-workflow-recipes` could stand on no row, and its 40 deep
   dependents were hidden. The correction **adds** 42 `P` rows and one `T` row; none leaves.
+- **Nine stateful/I-O crates: library → deep module** (operator decision, 2026-12-25; appends `P412`–`P580` and
+  `T56`–`T70`, never renumbering existing rows):
+  - `tddy-fs`: `DiskFs` does disk I/O and `AsyncFs` runs it on a blocking pool.
+  - `tddy-task`: mutex-held `TaskRegistry` spawns and cancels tasks.
+  - `tddy-git-exec`: reads `TDDY_GIT_BIN` and `PATH`, and builds the git process.
+  - `tddy-sandbox`: spawns child processes (`Command::new`) and manages their pipes.
+  - `tddy-stdio`: owns child-process pipes.
+  - `tddy-session-store`: reads and writes session directories through `DiskFs` and runs actions over `TaskRegistry`.
+  - `tddy-actions`: runs processes through `tokio::process`.
+  - `tddy-metrics`: serves `/metrics` on a `TcpListener`, holds mutex counters, and reads `/proc/{pid}/stat`.
+  - `tddy-pty`: calls `openpty` and runs mutex-held I/O pumps.
+- **Four additional I-O/stateful crates: library → deep module** (operator decision, 2026-12-25; appends `P581`–`P597`
+  and `T71`–`T74`, never renumbering existing rows):
+  - `tddy-log`: holds global `LOG_FS` state defaulting to `DiskFs` and writes log files to disk.
+  - `tddy-graph`: `Session::new` builds `AsyncFs` over `DiskFs` and persists graph sessions to disk.
+  - `tddy-usage`: reads agent usage files on disk through `DiskFs` and opens bundled SQLite databases.
+  - `tddy-process-capture`: spawns external diagnostic commands, walks `ProcessTree` via `tddy-metrics`, and writes
+    `summary.json` to disk.
+- **`tddy-tui-testkit`: library for tests → wiring node (tests only)** (operator decision, 2026-12-25). It wraps a real
+  `tddy_service::VirtualTuiSession`, and its only users are `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
+  wiring nodes — the class's own definition ("the `testonly` library that several such test programs share"). This clears
+  3 of the original 11 edges no row may hold (`tddy-tui-testkit` → `tddy-service`, `tddy-core`, `tddy-workflow-recipes`).
 - **The class `testonly` is split in two**, as the source has it. `tddy-acp-stub`, `tddy-demo-tui`, `tddy-git-stub`,
-  `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons`, `tddy-tui-testkit` and
-  `tddy-workspace-bins` stand in for a module in the tests of others: **libraries for tests**. `tddy-e2e`,
-  `tddy-integration-tests` and `tddy-livekit-compat-tests` hold tests of several real modules, and `tddy-room-testkit`,
-  `tddy-sandbox-testkit` and `tddy-vm-testkit` build real modules for them: **wiring nodes (tests only)**. A test target
-  may no longer depend on anything: the three edges of deep modules onto those three testkits, and the edges of two
-  libraries for tests onto deep modules, are in [_Edges no row may hold_](#edges-no-row-may-hold). Every target of
-  both classes is `testonly = True`; that is what turns the production edges of `tddy-e2e` onto two libraries for tests
-  into test-only ones.
+  `tddy-livekit-testkit`, `tddy-sandbox-fixtures`, `tddy-test-hosts`, `tddy-testing-commons` and `tddy-workspace-bins`
+  stand in for a module in the tests of others: **libraries for tests**. `tddy-e2e`, `tddy-integration-tests` and
+  `tddy-livekit-compat-tests` hold tests of several real modules, and `tddy-room-testkit`, `tddy-sandbox-testkit`,
+  `tddy-tui-testkit` and `tddy-vm-testkit` build real modules for them: **wiring nodes (tests only)**. Every target of
+  both classes is `testonly = True`; that is what turns the production edges of `tddy-e2e` onto libraries for tests into
+  test-only ones.
 - **`tddy-daemon-extensions`, `tddy-room-client`, `tddy-workflow`: library → contract.** Their rows said "pure contract".
   The rule treats both classes alike; no row changes.
 - **The ten per-target overrides are gone.** The class comes from the package and from the name `api`. The seven
@@ -343,21 +360,21 @@ only.
 
 ## Metrics
 
-Baseline measured on 2026-12-25 (master `23d90ad3d`, production edges between packages). **Record these numbers in the
-PR body of any PR that changes the graph, before and after.**
+Baseline measured on 2026-12-25 (master `23d90ad3d`, after the operator's reclassifications; production edges between
+packages). **Record these numbers in the PR body of any PR that changes the graph, before and after.**
 
 | Metric | Baseline | Target |
 | --- | --- | --- |
-| Deep → deep production edges (`P` rows) | 411 | 0 |
-| Deep → deep test-only edges (`T` rows) | 55 | 0 |
-| Edges no row may hold | 11 (the table above) | 0 |
-| Library, contract or interface → deep or wiring edges (production) | 0 | 0 |
-| Deep module implementations on the longest chain | 24 | 1 |
+| Deep → deep production edges (`P` rows) | 597 (110 waiting for `#1340`–`#1348`) | 0 |
+| Deep → deep test-only edges (`T` rows) | 74 (25 waiting for `#1340`–`#1348`) | 0 |
+| Edges no row may hold | 15 (12 in `#1358`, 3 in `#1359`; both land before `#1357`) | 0 |
+| Library, contract or interface → deep or wiring edges (production) | 2 (`tddy-workflow` → `tddy-fs`, `tddy-rpc` → `tddy-metrics`; cut in `#1359`) | 0 |
+| Deep module implementations on the longest chain | 28 | 1 |
 | Longest chain in in-repo hops (production) | 29 | 5 |
-| Longest library-to-library chain | 3 | 2 |
-| Fan-in of the top 5 packages, direct dependents | `tddy-fs` 79, `tddy-rpc` 55, `tddy-service` 47, `tddy-core` 46, `tddy-task` 33 | libraries, contracts and interfaces may stay high but must stay small and stable; no implementation of a deep module has a deep dependent |
-| Fan-in of a deep module from other deep modules | `tddy-service` 40, `tddy-core` 39, `tddy-daemon-kernel` 23, `tddy-github` 16, `tddy-discovery` 14 | 0 |
-| Share of deep modules with no deep dependency | 13 of 85 (15%) | all |
+| Longest library-to-library chain | 2 (`tddy-tauri-rpc` → `tddy-rpc` → `tddy-limits`) | 2 |
+| Fan-in of the top 5 packages, direct dependents | `tddy-fs` 79, `tddy-rpc` 56, `tddy-service` 47, `tddy-core` 47, `tddy-task` 33 | libraries, contracts and interfaces may stay high but must stay small and stable; no implementation of a deep module has a deep dependent |
+| Fan-in of a deep module from other deep modules | `tddy-fs` 68, `tddy-service` 40, `tddy-core` 39, `tddy-task` 29, `tddy-daemon-kernel` 23, `tddy-git-exec` 20 | 0 |
+| Share of deep modules with no deep dependency | 5 of 98 (5%) | all |
 | Largest direct dependency count of one package | `tddy-session-lifecycle` 51 | 10 or fewer |
 | Packages over 10,000 lines (production or tests) | 11 | 0 |
 
