@@ -41,9 +41,18 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-daemon-livekit.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- Adds `//packages/tddy-daemon-livekit/api` (`interface` by name; added to `FLAT_DEPENDENCY_PACKAGES`), compiled as a Cargo module (`mod _api_dispatch`) and a Bazel subpackage (`tddy_rust_api`).
+- Sets `testonly = True` on every target of `tddy-room-testkit` (`wiring_tests_only`).
+- Cuts 3 allowlist rows (`P111` dead `tddy-accounts`, `P113` `tddy-credential-sync` via `:api`, `T7` dead `tddy-credentials`) and deletes their `MAY_STAY` entries in `tools/flat-dependencies/guard_test.py`; clears `waits_for: "#1340"` on the remaining 10 rows (`P112`, `P114`–`P120`, `T5`, `T53`).
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` (and `scripts/flat-dependencies-check.sh`) to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/daemon-livekit.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0
