@@ -28,8 +28,8 @@
     },
     "tddy-actions": {
       "path": "packages/tddy-actions",
-      "class": "library",
-      "note": "Unified action spec and runtime primitives (leaf over tddy-fs, tddy-task)"
+      "class": "deep_module",
+      "note": "Unified action spec and runtime primitives. Corrected from library: it runs actions as processes and tasks through tddy-fs and tddy-task, see § Corrections"
     },
     "tddy-agent-backend": {
       "path": "packages/tddy-agent-backend",
@@ -233,8 +233,8 @@
     },
     "tddy-fs": {
       "path": "packages/tddy-fs",
-      "class": "library",
-      "note": "Filesystem port trait, real-disk and in-memory adapters, atomic writes"
+      "class": "deep_module",
+      "note": "Filesystem port trait, the real-disk adapter DiskFs, the in-memory MemFs, atomic writes. Corrected from library: DiskFs does the disk I/O of 60+ crates, and AsyncFs runs it on a blocking pool, see § Corrections"
     },
     "tddy-git": {
       "path": "packages/tddy-git",
@@ -248,8 +248,8 @@
     },
     "tddy-git-exec": {
       "path": "packages/tddy-git-exec",
-      "class": "library",
-      "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH)"
+      "class": "deep_module",
+      "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH). Corrected from library: it reads the environment and PATH and builds the git process that every caller runs, see § Corrections"
     },
     "tddy-git-stub": {
       "path": "packages/tddy-git-stub",
@@ -338,8 +338,8 @@
     },
     "tddy-metrics": {
       "path": "packages/tddy-metrics",
-      "class": "library",
-      "note": "Per-instance Prometheus metrics registry and /metrics listener"
+      "class": "deep_module",
+      "note": "Per-instance Prometheus metrics registry and /metrics listener. Corrected from library: it keeps the counters of the daemon between calls, serves /metrics and walks the process tree in /proc, see § Corrections"
     },
     "tddy-metrics-store": {
       "path": "packages/tddy-metrics-store",
@@ -368,8 +368,8 @@
     },
     "tddy-pty": {
       "path": "packages/tddy-pty",
-      "class": "library",
-      "note": "Transport-agnostic PTY spawn and I/O pump"
+      "class": "deep_module",
+      "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see § Corrections"
     },
     "tddy-rdp": {
       "path": "packages/tddy-rdp",
@@ -408,8 +408,8 @@
     },
     "tddy-sandbox": {
       "path": "packages/tddy-sandbox",
-      "class": "library",
-      "note": "Cross-platform sandbox port abstraction and plan builders"
+      "class": "deep_module",
+      "note": "Cross-platform sandbox port abstraction and plan builders. Corrected from library: it decides what a jail may reach and launches the platform runner, see § Corrections"
     },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",
@@ -513,8 +513,8 @@
     },
     "tddy-session-store": {
       "path": "packages/tddy-session-store",
-      "class": "library",
-      "note": "Session directory on-disk storage primitives and workflow error type"
+      "class": "deep_module",
+      "note": "Session directory on-disk storage primitives and workflow error type. Corrected from library: it reads and writes the session directory and runs session actions over TaskRegistry, see § Corrections"
     },
     "tddy-session-sync": {
       "path": "packages/tddy-session-sync",
@@ -548,8 +548,8 @@
     },
     "tddy-stdio": {
       "path": "packages/tddy-stdio",
-      "class": "library",
-      "note": "stdio/IPC transport adapter for tddy-rpc"
+      "class": "deep_module",
+      "note": "stdio/IPC transport adapter for tddy-rpc. Corrected from library: it owns the child process pipes and the frame pump over them, see § Corrections"
     },
     "tddy-subagent-worktree": {
       "path": "packages/tddy-subagent-worktree",
@@ -563,8 +563,8 @@
     },
     "tddy-task": {
       "path": "packages/tddy-task",
-      "class": "library",
-      "note": "Long-running background Task abstraction, registry, and cancellation"
+      "class": "deep_module",
+      "note": "Long-running background Task abstraction, registry, and cancellation. Corrected from library: TaskRegistry keeps the live tasks and their status between calls and spawns and cancels them, see § Corrections"
     },
     "tddy-tauri-rpc": {
       "path": "packages/tddy-tauri-rpc",
@@ -623,8 +623,8 @@
     },
     "tddy-tui-testkit": {
       "path": "packages/tddy-tui-testkit",
-      "class": "library_for_tests",
-      "note": "VT100-backed Playwright-style harness for VirtualTui tests. Depends on tddy-service, and its tests on tddy-core and tddy-workflow-recipes: edges no row may hold"
+      "class": "wiring_tests_only",
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring nodes tddy-e2e and tddy-livekit-compat-tests use it. Corrected from library for tests, see § Corrections"
     },
     "tddy-usage": {
       "path": "packages/tddy-usage",
