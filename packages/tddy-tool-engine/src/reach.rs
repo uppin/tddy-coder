@@ -394,7 +394,7 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
         let git = |args: &[&str]| {
-            assert!(git.command()
+            assert!(&tddy_workspace_bins::git_stub::git_program().command()
                 .args(args)
                 .current_dir(&root)
                 .output()
@@ -406,7 +406,7 @@ mod tests {
         std::fs::write(root.join(".git/info/exclude"), ".env\n").unwrap();
         std::fs::write(root.join(".env"), "TOKEN=1\n").unwrap();
         std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
-        let reach = world.reach().with_worktrees(vec![root.clone()]);
+        let reach = world.reach().with_worktrees(tddy_workspace_bins::git_stub::git_program(), vec![root.clone()]);
         let read = |path: PathBuf| {
             let reach = reach.clone();
             async move {

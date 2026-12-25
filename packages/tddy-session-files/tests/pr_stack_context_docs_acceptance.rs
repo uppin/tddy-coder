@@ -73,7 +73,7 @@ impl OrchestratorSession {
     }
 
     fn context_docs(&self) -> Vec<ContextDoc> {
-        context_docs_for_session("bugfix", self.path())
+        context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "bugfix", self.path())
     }
 }
 

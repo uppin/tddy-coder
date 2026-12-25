@@ -458,7 +458,7 @@ mod tests {
         fs::write(artifacts.join("exploration.md"), golden).unwrap();
 
         // When — reading it by its allowlisted basename
-        let content = read_session_context_doc_utf8("bugfix", session.path(), "exploration.md")
+        let content = read_session_context_doc_utf8(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path(), "exploration.md")
             .expect("an allowlisted context doc must be readable");
 
         // Then — the exact bytes come back
@@ -473,7 +473,7 @@ mod tests {
         fs::write(artifacts.join(".env"), "SECRET=x\n").unwrap();
 
         // When — attempting to read it through the context-doc surface
-        let result = read_session_context_doc_utf8("bugfix", session.path(), ".env");
+        let result = read_session_context_doc_utf8(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path(), ".env");
 
         // Then — the read is refused
         assert_permission_denied(result);
@@ -486,7 +486,7 @@ mod tests {
         artifacts_dir_in(session.path());
 
         // When — a traversal basename tries to escape the artifacts root
-        let result = read_session_context_doc_utf8("bugfix", session.path(), "../../secret");
+        let result = read_session_context_doc_utf8(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path(), "../../secret");
 
         // Then — the read is refused
         assert_permission_denied(result);
@@ -502,7 +502,7 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path());
 
         // Then — the recipe's manifest docs keep their order and precede the attachment
         assert_eq!(
@@ -523,7 +523,7 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path());
 
         // Then — the attachment is keyed by its basename and describes a file that is on disk
         find_doc_of_kind(&docs, ContextDocKind::Attachment, "notes.md")
@@ -543,7 +543,7 @@ mod tests {
         attach_document(session.path(), "spec.md", "# Spec\n");
 
         // When
-        let docs = context_docs_for_session("", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "", session.path());
 
         // Then — no manifest docs, but the attachment is still surfaced
         assert_eq!(
@@ -560,7 +560,7 @@ mod tests {
         attach_document(session.path(), "spec.md", "# Spec\n");
 
         // When
-        let docs = context_docs_for_session("not-a-real-recipe", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "not-a-real-recipe", session.path());
 
         // Then — no manifest docs, but the attachment is still surfaced
         assert_eq!(
@@ -577,7 +577,7 @@ mod tests {
         fs::write(artifacts.join("exploration.md"), "# Exploration\n").unwrap();
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path());
 
         // Then — the present doc reports its byte size
         find_doc_of_kind(&docs, ContextDocKind::Manifest, "exploration")
@@ -592,7 +592,7 @@ mod tests {
         artifacts_dir_in(session.path());
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs = context_docs_for_session(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path());
 
         // Then — the missing doc reports zero size
         find_doc_of_kind(&docs, ContextDocKind::Manifest, "fix_plan")
@@ -608,7 +608,7 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When — the manifest-only reader is asked for it
-        let result = read_session_context_doc_utf8("bugfix", session.path(), "notes.md");
+        let result = read_session_context_doc_utf8(&tddy_workspace_bins::git_stub::git_program(), "bugfix", session.path(), "notes.md");
 
         // Then — refused: attachments may be binary, so they are listed but not read here
         assert_permission_denied(result);

@@ -71,7 +71,7 @@ mod tests {
     #[tokio::test]
     async fn a_base_ref_git_would_read_as_an_option_is_refused() {
         // Given a base ref a target session's record could carry
-        let refused = worktree_diff(Path::new("."), "--output=/tmp/x")
+        let refused = worktree_diff(&tddy_workspace_bins::git_stub::git_program(), Path::new("."), "--output=/tmp/x")
             .await
             .expect_err("an option-shaped base ref is refused");
 

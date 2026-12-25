@@ -14,7 +14,7 @@ struct ANodeInItsOwnWorktree {
 }
 
 fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
-    let out = git.command()
+    let out = &tddy_workspace_bins::git_stub::git_program().command()
         .args(args)
         .current_dir(dir)
         .output()
@@ -73,7 +73,7 @@ fn rebase_onto_runs_in_the_worktree_that_holds_the_branch() {
     let node = a_node_in_its_own_worktree();
 
     // When it is rebased onto new-base, from the repository
-    let result = rebase_onto(&node.root, "new-base", &node.fork_point, "feature");
+    let result = rebase_onto(&tddy_workspace_bins::git_stub::git_program(), &node.root, "new-base", &node.fork_point, "feature");
 
     // Then it succeeds, the node's worktree holds the rebased branch with new-base's work on
     // disk, and the repository's own checkout is still on master
@@ -97,7 +97,7 @@ fn rebase_onto_refuses_a_dirty_node_worktree_and_leaves_it_untouched() {
     let before = node.tip("feature");
 
     // When it is rebased onto new-base
-    let result = rebase_onto(&node.root, "new-base", &node.fork_point, "feature");
+    let result = rebase_onto(&tddy_workspace_bins::git_stub::git_program(), &node.root, "new-base", &node.fork_point, "feature");
 
     // Then it is refused naming the uncommitted file, and neither the branch nor the edit moved
     let refusal = result

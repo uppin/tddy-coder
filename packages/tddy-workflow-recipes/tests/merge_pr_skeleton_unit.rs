@@ -12,7 +12,7 @@ const RED_SYNC_MSG: &str = "merge-pr RED skeleton: sync_feature_with_origin_main
 #[test]
 fn merge_pr_hooks_before_task_ok_for_analyze() {
     // Given
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
 
     // When
@@ -35,7 +35,7 @@ fn merge_pr_hooks_before_task_ok_for_analyze() {
 #[test]
 fn merge_pr_hooks_before_task_ok_for_sync_main_no_worktree() {
     // Given
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
 
     // When — sync-main without session_dir skips worktree setup but still sets prompt
@@ -53,7 +53,7 @@ fn merge_pr_hooks_before_task_ok_for_sync_main_no_worktree() {
 #[test]
 fn merge_pr_git_sync_errors_without_session_worktree() {
     // When
-    let r = git_ops::sync_feature_with_origin_main(&MergePrGitConfig::default());
+    let r = git_ops::sync_feature_with_origin_main(&tddy_workspace_bins::git_stub::git_program(), &MergePrGitConfig::default());
     let err = r.unwrap_err();
 
     // Then
@@ -73,7 +73,7 @@ fn merge_pr_git_clean_tempdir_has_no_unmerged_paths() {
     let tmp = tempfile::tempdir().expect("tempdir");
 
     // When / Then — must not error
-    git_ops::ensure_no_unmerged_paths(tmp.path()).expect("no unmerged paths in non-repo");
+    git_ops::ensure_no_unmerged_paths(&tddy_workspace_bins::git_stub::git_program(), tmp.path()).expect("no unmerged paths in non-repo");
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn merge_pr_git_sync_errors_when_path_not_a_git_repo() {
     };
 
     // When
-    let r = git_ops::sync_feature_with_origin_main(&cfg);
+    let r = git_ops::sync_feature_with_origin_main(&tddy_workspace_bins::git_stub::git_program(), &cfg);
     let err = r.unwrap_err();
 
     // Then
@@ -169,7 +169,7 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
         ..Default::default()
     };
     write_changeset(&session_dir, &cs).expect("write changeset");
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("output_dir", clone.clone());
     ctx.set_sync("session_dir", session_dir);
@@ -191,7 +191,7 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
 #[test]
 fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authenticate_them() {
     // Given a session whose host answers the tools' token requests
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync(
         tddy_workflow_recipes::github_pr_tools::GITHUB_PR_TOOLS_AVAILABLE_KEY,
@@ -215,7 +215,7 @@ fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authentic
 #[test]
 fn merge_pr_prompt_does_not_advertise_the_github_pr_tools_without_a_credential_to_ask_for() {
     // Given a session whose context says nothing about a credential
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
 
     // When the analyze task is prepared

@@ -122,8 +122,8 @@ mod tests {
     fn resolved_recipes_are_distinct_by_name() {
         // When
         let (bugfix, _) =
-            workflow_recipe_and_manifest_from_cli_name("bugfix").expect("resolve bugfix");
-        let (tdd, _) = workflow_recipe_and_manifest_from_cli_name("tdd").expect("resolve tdd");
+            workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "bugfix").expect("resolve bugfix");
+        let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("resolve tdd");
 
         // Then
         assert_ne!(bugfix.name(), tdd.name());
@@ -132,8 +132,8 @@ mod tests {
     #[test]
     fn resolver_matches_free_function_for_tdd() {
         // When
-        let a = resolve_workflow_recipe_from_cli_name("tdd").expect("tdd");
-        let b = workflow_recipe_and_manifest_from_cli_name("tdd")
+        let a = resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd");
+        let b = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd")
             .expect("pair")
             .0;
 
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn manifest_matches_recipe_for_tdd() {
         // When
-        let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name("tdd").expect("tdd");
+        let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd");
 
         // Then
         assert_eq!(recipe.name(), "tdd");
@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn resolver_resolves_free_prompting() {
         // When
-        let (r, _) = workflow_recipe_and_manifest_from_cli_name("free-prompting").expect("resolve");
+        let (r, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "free-prompting").expect("resolve");
 
         // Then
         assert_eq!(r.name(), "free-prompting");
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn resolver_resolves_grill_me() {
         // When
-        let (r, _) = workflow_recipe_and_manifest_from_cli_name("grill-me").expect("resolve");
+        let (r, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "grill-me").expect("resolve");
 
         // Then
         assert_eq!(r.name(), "grill-me");

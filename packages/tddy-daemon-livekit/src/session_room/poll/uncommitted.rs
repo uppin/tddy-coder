@@ -57,7 +57,7 @@ impl SessionRoomPoll {
         let staged_root = worktree_root.clone();
 
         let staged = tokio::task::spawn_blocking(move || {
-            let wip_tree = write_wip_tree_within(&staged_root, git_timeout);
+            let wip_tree = write_wip_tree_within(git, &staged_root, git_timeout);
             if wip_tree.is_empty() {
                 return String::new();
             }
@@ -67,7 +67,7 @@ impl SessionRoomPoll {
                 return String::new();
             }
             if let Err(reason) =
-                publish_wip_ref(&staged_root, &session_id, &head_commit, &wip_tree)
+                publish_wip_ref(git, &staged_root, &session_id, &head_commit, &wip_tree)
             {
                 warn!(
                     "session_room: {room_name} could not publish its opening uncommitted state: {reason}"
@@ -117,10 +117,10 @@ impl SessionRoomPoll {
 
         let produced = tokio::task::spawn_blocking(move || {
             let next = WorktreeSnapshot {
-                wip_tree: write_wip_tree_within(&worktree_root, git_timeout),
+                wip_tree: write_wip_tree_within(git, &worktree_root, git_timeout),
                 ..next
             };
-            let delta = tick_delta(&worktree_root, &previous, &next, seq);
+            let delta = tick_delta(git, &worktree_root, &previous, &next, seq);
             if !next.wip_tree.is_empty() {
                 // Held across the publish: see [`WipRefRelease`].
                 let released = lock_wip_ref(&wip_ref_released);
@@ -129,7 +129,7 @@ impl SessionRoomPoll {
                         "session_room: {room_name} closed while this tick was measuring; its uncommitted state was not republished"
                     );
                 } else if let Err(reason) =
-                    publish_wip_ref(&worktree_root, &session_id, &next.head_commit, &next.wip_tree)
+                    publish_wip_ref(git, &worktree_root, &session_id, &next.head_commit, &next.wip_tree)
                 {
                     // A client can still be handed this tick's delta; what it loses is the ref it
                     // would recover from if it ever fell behind, which is worth saying so.

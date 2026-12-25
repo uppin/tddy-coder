@@ -15,7 +15,7 @@ fn bugfix_analyze_persists_branch_and_worktree() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp session dir");
     write_changeset(&dir, &Changeset::default()).expect("seed changeset.yaml");
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", dir.clone());
     let result = TaskResult {
@@ -60,7 +60,7 @@ fn bugfix_analyze_sets_workflow_new_branch_name_when_intent_is_new_branch_from_b
         ..Default::default()
     };
     write_changeset(&dir, &cs).expect("seed changeset.yaml");
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", dir.clone());
     let result = TaskResult {

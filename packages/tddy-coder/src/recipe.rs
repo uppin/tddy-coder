@@ -2,6 +2,7 @@
 //!
 //! Delegates to [`tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name`] (single source of truth).
 
+use tddy_git_exec_contract::GitProgram;
 use std::sync::Arc;
 
 use tddy_core::WorkflowRecipe;
@@ -28,9 +29,9 @@ pub fn default_unspecified_workflow_recipe_cli_name() -> &'static str {
 pub struct WorkflowRecipeResolver;
 
 impl WorkflowRecipeResolver {
-    pub fn from_cli_name(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
+    pub fn from_cli_name(git: &GitProgram, name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        resolve_workflow_recipe_from_cli_name(name)
+        resolve_workflow_recipe_from_cli_name(git, name)
     }
 }
 

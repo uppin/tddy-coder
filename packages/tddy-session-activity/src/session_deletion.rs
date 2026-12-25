@@ -488,7 +488,7 @@ mod tests {
         let dir = unified_session_dir_path(&base, sid);
         std::fs::create_dir_all(dir.join("logs")).unwrap();
 
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory(&tddy_workspace_bins::git_stub::git_program(), &base, sid, None, None);
         assert!(r.is_ok(), "expected delete to succeed without metadata");
         assert!(!dir.exists(), "directory should be removed");
     }
@@ -507,7 +507,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         write_dead_pid_session(&dir, sid, pid);
 
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory(&tddy_workspace_bins::git_stub::git_program(), &base, sid, None, None);
         assert!(r.is_ok(), "expected delete to succeed for inactive session");
         assert!(!dir.exists(), "directory should be removed");
     }
@@ -530,7 +530,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let base = temp.path().join("sessions_this_daemon");
         std::fs::create_dir_all(&base).unwrap();
-        let err = delete_session_directory(&base, "session-owned-on-another-daemon", None, None)
+        let err = delete_session_directory(&tddy_workspace_bins::git_stub::git_program(), &base, "session-owned-on-another-daemon", None, None)
             .unwrap_err();
         assert_eq!(err.code, tddy_rpc::Code::FailedPrecondition);
     }
@@ -696,7 +696,7 @@ mod tests {
         };
         tddy_core::write_session_metadata(&dir, &metadata).unwrap();
 
-        let r = delete_session_directory(base, sid, None, None);
+        let r = delete_session_directory(&tddy_workspace_bins::git_stub::git_program(), base, sid, None, None);
         assert!(r.is_ok(), "delete should succeed: {r:?}");
         assert!(!dir.exists(), "session directory should be removed");
 
@@ -764,7 +764,7 @@ mod tests {
         tddy_core::write_session_metadata(&dir, &metadata).unwrap();
 
         // When — the session is deleted with no projects dir (external checkout, no project)
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory(&tddy_workspace_bins::git_stub::git_program(), &base, sid, None, None);
 
         // Then — the session dir is gone but the user's checkout is left intact
         assert!(r.is_ok(), "expected delete to succeed");

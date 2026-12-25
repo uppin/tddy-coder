@@ -118,7 +118,7 @@ fn review_recipe_build_graph_smoke() {
 #[test]
 fn review_hooks_before_task_smoke() {
     // Given
-    let hooks = ReviewWorkflowHooks::new(None);
+    let hooks = ReviewWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
 
     // When / Then — must not error

@@ -349,7 +349,7 @@ mod legacy_stack_recipe_tests {
             let metadata = a_session_recorded_with_recipe(recipe);
 
             // When
-            let resolved = recorded_managed_recipe(&metadata).map(|_| ());
+            let resolved = recorded_managed_recipe(&tddy_workspace_bins::git_stub::git_program(), &metadata).map(|_| ());
 
             // Then
             let refusal = resolved
