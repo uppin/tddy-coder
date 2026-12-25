@@ -1,0 +1,36 @@
+load("//bazel:python_test.bzl", "python_test")
+
+# On-Bazel crates checked by this split PR's pin test (zero edits to any crate BUILD.bazel).
+_ON_BAZEL_TARGETS = [
+    "//packages/tddy-limits:tddy-limits",
+    "//packages/tddy-rpc:tddy-rpc",
+    "//packages/tddy-workflow:tddy-workflow",
+]
+
+genquery(
+    name = "library_io_rules",
+    expression = "kind(rule, %s)" % " + ".join(["siblings(%s)" % t for t in _ON_BAZEL_TARGETS]),
+    opts = [
+        "--output=streamed_jsonproto",
+        "--noimplicit_deps",
+        "--noproto:locations",
+        "--noproto:default_values",
+        "--proto:output_rule_attrs=testonly",
+    ],
+    scope = _ON_BAZEL_TARGETS,
+)
+
+python_test(
+    name = "library_io_cuts_test",
+    size = "small",
+    main = "library_io_cuts_test.py",
+    data = [
+        ":library_io_rules",
+        "//:Cargo.toml",
+        "//:workspace-cargo-files",
+    ],
+    env = {
+        "RULES": "$(rootpath :library_io_rules)",
+        "WORKSPACE_CARGO_TOML": "$(rootpath //:Cargo.toml)",
+    },
+)
