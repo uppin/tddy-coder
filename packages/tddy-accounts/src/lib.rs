@@ -15,6 +15,8 @@
 //! [`AccountSummary::has_secret`]: tddy_service::proto::accounts::AccountSummary::has_secret
 //! [`linking`]: crate::linking
 
+#![allow(unexpected_cfgs)]
+
 mod attempts;
 mod coder_account;
 mod deadline;
