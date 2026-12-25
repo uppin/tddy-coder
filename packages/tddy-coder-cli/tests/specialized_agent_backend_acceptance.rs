@@ -10,7 +10,6 @@
 //! checked in `run.rs`'s own test module, where the function is callable directly and no process needs
 //! spawning to observe a return value.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 
 mod common;
@@ -37,7 +36,9 @@ fn a_tddy_home_defining(name: &str) -> tempfile::TempDir {
 }
 
 fn run_coder(home: &tempfile::TempDir, args: &[&str]) -> std::process::Output {
-    let mut cmd: Command = cargo_bin_cmd!("tddy-coder");
+    let mut cmd: Command = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )));
     cmd.args(["--tddy-data-dir", home.path().to_str().expect("utf-8 path")])
         .args(args);
     cmd.output().expect("tddy-coder binary must be runnable")

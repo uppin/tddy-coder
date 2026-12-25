@@ -8,7 +8,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use prost::Message as _;
 use tddy_rpc::{MultiRpcService, RpcMessage, RpcResult, RpcService, ServiceEntry, Status};
@@ -147,7 +146,9 @@ impl Drop for AnAgentToolSocket {
 /// environment nor anything above the suite's own directory — so each test sets exactly the
 /// session it is about.
 fn tddy_tools_without_a_session_environment() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     for (name, _) in std::env::vars() {
         if name.starts_with("TDDY_") {
             cmd.env_remove(name);

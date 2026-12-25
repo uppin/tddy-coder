@@ -164,5 +164,4 @@ test  //packages/tddy-integration-tests:test-workflow_graph
 test  //packages/tddy-integration-tests:test-workflow_runner_debug_log
 excluded packages/tddy-integration-tests/tests/chain_pr_base_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/session_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
-excluded packages/tddy-integration-tests/tests/tddy_coder_acp_agent_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
 excluded packages/tddy-integration-tests/tests/worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md

@@ -36,6 +36,10 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
   for the four host platforms (a Bun test fails when the pin drifts from `Cargo.lock`), so no build downloads it behind
   Bazel's back. On Linux the build needs `clang++` 21 or newer and the glib/gobject/gio development headers on the host.
+- The four LiveKit client CLIs (`tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`) build and
+  test too. A test that starts binaries of several packages (or a target not named like its binary) is handed one staged
+  directory of `<name>` symlinks as `TDDY_WORKSPACE_BIN_DIR`, which re-enables `tddy-integration-tests`' ACP test with
+  `tddy-coder` and `tddy-acp-stub` side by side.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

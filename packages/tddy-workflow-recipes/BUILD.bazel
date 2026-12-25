@@ -29,3 +29,10 @@ tddy_rust_crate(
     # `include_dir!("$CARGO_MANIFEST_DIR/generated")` reads it at compile time, relative to rustc's working directory.
     rustc_env = {"CARGO_MANIFEST_DIR": "packages/tddy-workflow-recipes"},
 )
+
+# The committed `generated/` files, for the tests of other crates that read them (`include_str!("../../tddy-workflow-recipes/generated/…")`).
+filegroup(
+    name = "generated-files",
+    srcs = glob(["generated/**"]),
+    visibility = ["//visibility:public"],
+)

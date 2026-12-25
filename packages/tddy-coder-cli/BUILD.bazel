@@ -1,0 +1,27 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-coder-cli",
+    bins = {"tddy-coder": "src/main.rs"},
+    deps = [
+        "//packages/tddy-coder",
+        "//packages/tddy-fs",
+        "//packages/tddy-livekit",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+    ],
+    dev_deps = [
+        "//packages/tddy-core",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-task",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workspace-bins",
+    ],
+    # The tests start the package's own `tddy-coder` binary (`CARGO_BIN_EXE_tddy-coder`).
+    test_bins = {"tddy-coder": ":bin-tddy-coder"},
+    stage_test_bins = True,
+    # `specialized_agent_backend_acceptance` reads the shipped `dev.daemon.yaml` from an ancestor of the package.
+    test_data = ["//:dev.daemon.yaml"],
+)

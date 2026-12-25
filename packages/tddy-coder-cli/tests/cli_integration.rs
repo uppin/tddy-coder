@@ -2,13 +2,14 @@
 
 mod common;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use std::fs;
 use tddy_core::output::SESSIONS_SUBDIR;
 
 fn tddy_coder_bin() -> Command {
-    cargo_bin_cmd!("tddy-coder")
+    assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )))
 }
 
 /// When --goal is omitted, the full workflow (plan -> acceptance-tests -> red -> green) runs.
@@ -16,7 +17,10 @@ fn tddy_coder_bin() -> Command {
 #[cfg(unix)]
 fn cli_runs_full_workflow_when_goal_omitted() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-full-workflow-test");
+    let tmp = std::env::temp_dir().join(format!(
+        "tddy-cli-full-workflow-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 
@@ -46,7 +50,7 @@ fn cli_runs_full_workflow_when_goal_omitted() {
 #[cfg(unix)]
 fn cli_accepts_goal_plan() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-goal-test");
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-goal-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let mut cmd = tddy_coder_bin();
@@ -82,7 +86,10 @@ fn cli_accepts_goal_plan() {
 #[cfg(unix)]
 fn cli_plain_mode_plan_approval_approve_proceeds() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-plan-approval-test");
+    let tmp = std::env::temp_dir().join(format!(
+        "tddy-cli-plan-approval-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 
@@ -140,7 +147,10 @@ fn cli_plain_mode_plan_approval_approve_proceeds() {
 #[cfg(unix)]
 fn cli_displays_agent_and_model_before_goal_execution() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-agent-model-display");
+    let tmp = std::env::temp_dir().join(format!(
+        "tddy-cli-agent-model-display-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&tmp);
     let _ = std::fs::create_dir_all(&tmp);
 
@@ -208,7 +218,8 @@ fn cli_displays_agent_and_model_before_goal_execution() {
 #[cfg(unix)]
 fn cli_displays_state_transitions() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-state-transitions");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-cli-state-transitions-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let _ = std::fs::create_dir_all(&tmp);
 
@@ -273,7 +284,8 @@ fn cli_displays_state_transitions() {
 #[cfg(unix)]
 fn cli_accepts_prompt_flag_instead_of_stdin() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-prompt-flag-test");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-cli-prompt-flag-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let mut cmd = tddy_coder_bin();
@@ -375,7 +387,7 @@ fn cli_q_and_a_flow_produces_prd_after_answers() {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let tmp = std::env::temp_dir().join(format!("tddy-cli-qa-{}", id));
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-qa-{}-{}", std::process::id(), id));
     let _ = std::fs::create_dir_all(&tmp);
 
     let mut cmd = tddy_coder_bin();
@@ -489,7 +501,7 @@ fn cli_accepts_goal_acceptance_tests_with_session_dir() {
 #[cfg(unix)]
 fn cli_accepts_goal_red_with_session_dir() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-red-goal-test");
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-red-goal-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let session_dir = tmp.join("plan-output");
@@ -546,7 +558,7 @@ fn cli_accepts_goal_red_with_session_dir() {
 #[cfg(unix)]
 fn cli_accepts_goal_green_with_session_dir() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-green-goal-test");
+    let tmp = std::env::temp_dir().join(format!("tddy-cli-green-goal-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let session_dir = tmp.join("plan-output");
@@ -666,7 +678,8 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     backend.push_ok(REFACTOR);
     backend.push_ok(UPDATE_DOCS);
 
-    let storage_dir = std::env::temp_dir().join("tddy-cli-full-wf-engine");
+    let storage_dir =
+        std::env::temp_dir().join(format!("tddy-cli-full-wf-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe);
@@ -738,7 +751,10 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
 #[cfg(unix)]
 fn plan_goal_without_output_dir_creates_session_under_tddy_sessions_dir() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-cli-session-dir-home-test");
+    let tmp = std::env::temp_dir().join(format!(
+        "tddy-cli-session-dir-home-test-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 

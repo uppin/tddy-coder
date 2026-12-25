@@ -2,7 +2,6 @@
 //! `poll_tool_calls()`. Exercises the CLI + socket path; `tddy-core` has a lower-level regression
 //! (`toolcall_relay_presenter_stuck`) using a raw stream.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::json;
 use std::process::Command;
 use std::sync::mpsc;
@@ -19,7 +18,11 @@ fn submit_exits_ok_when_presenter_never_polls() {
     let (socket_path, _hold_tool_rx) =
         start_toolcall_listener(None, None, tddy_data_dir).expect("start listener");
     let sock = socket_path.clone();
-    let bin = cargo_bin_cmd!("tddy-tools").get_program().to_owned();
+    let bin = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .get_program()
+    .to_owned();
 
     let data = json!({"goal": "plan", "prd": "# minimal"}).to_string();
 

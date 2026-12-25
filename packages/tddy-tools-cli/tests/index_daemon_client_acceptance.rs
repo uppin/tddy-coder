@@ -32,7 +32,9 @@ const THE_DAEMON_SHOULD_COME_UP_WITHIN: Duration = Duration::from_secs(30);
 /// tests — the daemon belongs to another package — so the sibling lookup is what resolves.
 fn the_index_daemon() -> PathBuf {
     if let Some(from_cargo) = std::env::var_os("CARGO_BIN_EXE_tddy-index-daemon") {
-        return PathBuf::from(from_cargo);
+        return PathBuf::from(tddy_workspace_bins::absolute_program(
+            &from_cargo.to_string_lossy(),
+        ));
     }
     let mut candidate = std::env::current_exe().expect("the test executable's own path");
     candidate.pop();
@@ -51,7 +53,9 @@ fn the_index_daemon() -> PathBuf {
 /// The variable is removed rather than left alone so a developer who has run `./run-index-daemon`
 /// in their own shell does not change what this suite tests.
 fn a_restructure_run_in(workspace: &Path) -> Command {
-    let mut run = Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+    let mut run = Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     run.current_dir(workspace);
     run.env_remove("TDDY_INDEX_SOCKET");
     run.env_remove("TDDY_SOCKET");

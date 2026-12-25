@@ -22,7 +22,7 @@ In this order — each step releases the crates after it:
 
 1. **libwebrtc** — ✅ done in `#bazel-rust-3` 1/10 (PR #1339): `tddy-livekit` and `tddy-livekit-testkit` are on Bazel. Originally: a `crate.annotation` for `webrtc-sys` (an `http_archive` of the libwebrtc this host pins through `LK_CUSTOM_WEBRTC`, `build_script_env`), as `#bazel-rust-2` 19/19
    did for cmake: a pinned download, no host path. Then `tddy-livekit` (its `build.rs` adds `-ObjC` on macOS: a `select()` linkopt).
-2. **the crates that only wait on `tddy-livekit`**: `tddy-screenshare`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, then `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`.
+2. **the crates that only wait on `tddy-livekit`** (✅ `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli` done in `#bazel-rust-3` 3/10, with `tddy-coder-cli` from step 3): `tddy-screenshare`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, then `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`.
    `tddy-tools-cli` also releases the tests that need the `tddy-tools` binary (`tddy-daemon-sandbox`, `tddy-sandbox-app`, `tddy-agent-launch`).
 3. **`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-coder-cli`, `tddy-daemon`**, in that order.
    (`tddy-daemon-livekit` and `tddy-room-testkit` are on Bazel as of #1340, which also released `tddy-agent-launch`'s `session_git_identity`.)

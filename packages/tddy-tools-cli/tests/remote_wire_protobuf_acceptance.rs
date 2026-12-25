@@ -10,7 +10,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use async_trait::async_trait;
 use tddy_connectrpc::connect_router;
 use tddy_rpc::{
@@ -231,7 +230,9 @@ async fn run_start_session(relay: &tempfile::TempDir, agents: &[&str]) -> std::p
     let relay_dir = relay.path().to_path_buf();
     let agents: Vec<String> = agents.iter().map(|agent| agent.to_string()).collect();
     tokio::task::spawn_blocking(move || {
-        let mut cmd = cargo_bin_cmd!("tddy-tools");
+        let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         cmd.args(["remote", "start-session", "--base-dir"])
             .arg(&relay_dir)
             .args(["--session-token", "test-token"]);

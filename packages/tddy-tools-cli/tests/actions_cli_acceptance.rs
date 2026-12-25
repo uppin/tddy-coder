@@ -3,7 +3,6 @@
 //! Red phase: subcommands and action manifest plumbing are not implemented yet. Each test asserts
 //! the contract from the PRD (JSON shapes, exit codes, security) so production work can turn them green.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use serde_json::Value;
 use std::fs;
@@ -13,7 +12,9 @@ use tddy_core::changeset::Changeset;
 use tddy_core::write_changeset;
 
 fn tddy_tools_bin() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.env_remove("TDDY_SOCKET");
     cmd
 }

@@ -9,7 +9,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::Value;
 
 /// The session's toolcall listener, standing in for the daemon's: records each request's
@@ -88,7 +87,9 @@ async fn a_shell_run_tddy_tools_submit_reaches_the_session_through_the_pointer_w
     let output = tokio::task::spawn_blocking({
         let cwd = worktree.path().join("src");
         move || {
-            let mut cmd = cargo_bin_cmd!("tddy-tools");
+            let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+                "CARGO_BIN_EXE_tddy-tools"
+            )));
             for (name, _) in std::env::vars() {
                 if name.starts_with("TDDY_") {
                     cmd.env_remove(name);

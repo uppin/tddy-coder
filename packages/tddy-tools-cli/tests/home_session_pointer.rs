@@ -7,7 +7,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::{json, Value};
 use tddy_core::session_pointer::{
     prepend_path_entry, write_session_tools_wrapper, SessionPointerOwner, SESSION_POINTER_FILENAME,
@@ -88,7 +87,9 @@ async fn per_session_wrapper_on_path_reaches_the_session_from_any_cwd_with_no_td
     .expect("write pointer");
 
     let bin_dir = session_dir.join(SESSION_TOOLS_BIN_SUBDIR);
-    let real_tddy_tools = PathBuf::from(env!("CARGO_BIN_EXE_tddy-tools"));
+    let real_tddy_tools = PathBuf::from(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     let _wrapper = write_session_tools_wrapper(&bin_dir, &real_tddy_tools, &pointer_path)
         .expect("write per-session tddy-tools wrapper");
 
@@ -169,7 +170,9 @@ fn tddy_tools_ignores_a_session_pointer_planted_in_the_working_directory_or_pare
     // When — running `tddy-tools list-schemas` directly in the repo root and in the nested dir
     // with no `--session-file` and no `TDDY_*` env vars
     let run_in = |cwd: &std::path::Path| {
-        let mut cmd = cargo_bin_cmd!("tddy-tools");
+        let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         for (name, _) in std::env::vars() {
             if name.starts_with("TDDY_") {
                 cmd.env_remove(name);

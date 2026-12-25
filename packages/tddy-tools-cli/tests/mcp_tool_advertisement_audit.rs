@@ -196,7 +196,9 @@ impl FullyConfiguredSession {
     }
 
     fn spawn(&self) -> Child {
-        let mut cmd = tokio::process::Command::new(env!("CARGO_BIN_EXE_tddy-tools"));
+        let mut cmd = tokio::process::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         cmd.arg("--mcp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -7,11 +7,11 @@
 
 mod common;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use std::path::PathBuf;
 
 fn temp_output_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join("tddy-flowrunner-plan-test");
+    let dir =
+        std::env::temp_dir().join(format!("tddy-flowrunner-plan-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create output dir");
     dir
@@ -27,7 +27,9 @@ fn run_plan_via_flow_runner_produces_session_directory() {
     let sessions_base = temp_output_dir();
     let sessions_base_str = sessions_base.to_str().expect("path");
 
-    let mut cmd = cargo_bin_cmd!("tddy-coder");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )));
     cmd.args([
         "--tddy-data-dir",
         sessions_base_str,

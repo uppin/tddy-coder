@@ -4,12 +4,13 @@
 
 mod common;
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 use std::process::Command as StdCommand;
 
 fn tddy_coder_bin() -> Command {
-    cargo_bin_cmd!("tddy-coder")
+    assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )))
 }
 
 /// --web-port without --web-bundle-path exits with a clear error.
@@ -40,7 +41,8 @@ fn web_port_alone_errors_with_clear_message() {
 #[test]
 fn web_bundle_path_alone_errors_with_clear_message() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-web-bundle-path-alone");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-web-bundle-path-alone-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
 
     let mut cmd = tddy_coder_bin();
@@ -128,7 +130,8 @@ impl Drop for KillOnDrop {
 #[cfg(unix)]
 fn daemon_with_web_flags_serves_index_html_at_root() {
     // Given
-    let tmp = std::env::temp_dir().join("tddy-web-daemon-serve-test");
+    let tmp =
+        std::env::temp_dir().join(format!("tddy-web-daemon-serve-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
 
@@ -151,22 +154,24 @@ fn daemon_with_web_flags_serves_index_html_at_root() {
         port
     };
 
-    let child = StdCommand::new(assert_cmd::cargo::cargo_bin!("tddy-coder"))
-        .env_clear()
-        .args(["--tddy-data-dir", sessions_base.to_str().unwrap()])
-        .args([
-            "--agent",
-            "stub",
-            "--daemon",
-            "--grpc",
-            &grpc_port.to_string(),
-            "--web-port",
-            &web_port.to_string(),
-            "--web-bundle-path",
-            tmp.to_str().unwrap(),
-        ])
-        .spawn()
-        .expect("spawn tddy-coder daemon");
+    let child = StdCommand::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-coder"
+    )))
+    .env_clear()
+    .args(["--tddy-data-dir", sessions_base.to_str().unwrap()])
+    .args([
+        "--agent",
+        "stub",
+        "--daemon",
+        "--grpc",
+        &grpc_port.to_string(),
+        "--web-port",
+        &web_port.to_string(),
+        "--web-bundle-path",
+        tmp.to_str().unwrap(),
+    ])
+    .spawn()
+    .expect("spawn tddy-coder daemon");
 
     let _guard = KillOnDrop(child);
 

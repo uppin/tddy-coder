@@ -31,16 +31,18 @@ fn persist_changeset_workflow_accepts_branch_intent_and_round_trips() {
     write_changeset(&dir, &Changeset::default()).expect("seed changeset");
 
     // When
-    let status = Command::new(env!("CARGO_BIN_EXE_tddy-tools"))
-        .args([
-            "persist-changeset-workflow",
-            "--session-dir",
-            dir.to_str().expect("utf8 path"),
-            "--data",
-            BRANCH_INTENT_WORKFLOW_JSON,
-        ])
-        .status()
-        .expect("spawn tddy-tools");
+    let status = Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )))
+    .args([
+        "persist-changeset-workflow",
+        "--session-dir",
+        dir.to_str().expect("utf8 path"),
+        "--data",
+        BRANCH_INTENT_WORKFLOW_JSON,
+    ])
+    .status()
+    .expect("spawn tddy-tools");
 
     // Then
     assert!(

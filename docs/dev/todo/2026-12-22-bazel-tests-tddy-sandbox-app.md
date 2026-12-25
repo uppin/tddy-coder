@@ -17,5 +17,5 @@ checks that this file names it.
 
 ## What would close it
 
-- **two binaries** — `tddy-tools-cli` on Bazel (`2026-12-22-bazel-rust-3-native-sdks.md`, step 2), and a `test_bins` that can name binaries of more than one package: a directory holding all of them (a `genrule` or `pkg_files`) as `TDDY_WORKSPACE_BIN_DIR`.
+- **two binaries** — closed by `#bazel-rust-3` 3/10: `tddy-tools-cli` is on Bazel and `test_bins` with `stage_test_bins = True` stages binaries of several packages into one `TDDY_WORKSPACE_BIN_DIR` (`bazel/bin_dir.bzl`). Only the seatbelt below keeps the file out.
 - **the seatbelt** — run it with `no-sandbox` (the `test_tags` of `#bazel-rust-2` 5/19, PR #1308); a nested seatbelt cannot work, as for `tddy-sandbox-darwin` (`#bazel-rust-2` 12/19).

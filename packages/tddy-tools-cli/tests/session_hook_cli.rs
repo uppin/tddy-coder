@@ -3,13 +3,14 @@
 //! These tests validate the subcommand surface, fail-quiet contract, and argument
 //! parsing. No real daemon is required — failure or unreachability must always exit 0.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 
 /// Build a `tddy-tools` command with TDDY_SOCKET cleared so it never
 /// accidentally hits a live session relay in the test environment.
 fn tddy_tools_bin() -> Command {
-    let mut cmd = cargo_bin_cmd!("tddy-tools");
+    let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_tddy-tools"
+    )));
     cmd.env_remove("TDDY_SOCKET");
     cmd
 }
@@ -439,8 +440,13 @@ async fn a_cursor_post_tool_use_hook_posts_its_tool_call_with_the_tools_id() {
     assert_eq!(activity.event, "PostToolUse");
     assert_eq!(activity.tool_name, "Shell");
     assert_eq!(activity.tool_use_id, "tool-1");
+    // Compared as values: the key order of the rendering depends on serde_json's `preserve_order`, which Cargo's
+    // feature unification and Bazel's resolution do not agree on.
+    let result: serde_json::Value =
+        serde_json::from_str(&activity.result_json).expect("the result is JSON");
     assert_eq!(
-        activity.result_json, r#"{"exitCode":0,"output":"src"}"#,
+        result,
+        serde_json::json!({"exitCode": 0, "output": "src"}),
         "the string tool_output must arrive parsed"
     );
 }

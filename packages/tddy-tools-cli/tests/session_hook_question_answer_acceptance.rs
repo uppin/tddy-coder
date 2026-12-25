@@ -20,7 +20,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use prost::Message as _;
 use tddy_rpc::{MultiRpcService, RpcBridge, RpcMessage, RpcResult, RpcService, ServiceEntry};
 use tddy_service::proto::activity::{
@@ -187,7 +186,9 @@ fn answered_with_labels_and_free_text() -> AwaitQuestionAnswerResponse {
 async fn stdout_of_the_awaiting_hook_against(daemon: &ADaemon) -> String {
     let daemon = daemon.base_url.clone();
     tokio::task::spawn_blocking(move || {
-        let mut hook = cargo_bin_cmd!("tddy-tools");
+        let mut hook = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         hook.env_remove("TDDY_SOCKET")
             .args(["session-hook", "--session", SESSION, "--daemon", &daemon])
             .args(["--os-user", "testuser", "--hook-token", HOOK_TOKEN])

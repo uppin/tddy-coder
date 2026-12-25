@@ -3,7 +3,6 @@
 //! The schema library moved to `tddy-workflow-recipes`; what the CLI does with it did not, so this
 //! test stays with the binary it drives.
 
-use assert_cmd::cargo::cargo_bin_cmd;
 use assert_cmd::Command;
 
 use tddy_workflow_recipes::schema::{get_schema, validate_output};
@@ -12,7 +11,9 @@ use tddy_workflow_recipes::schema::{get_schema, validate_output};
 #[test]
 fn tddy_tools_lists_branch_review_goal() {
     fn tddy_tools_bin() -> Command {
-        let mut cmd = cargo_bin_cmd!("tddy-tools");
+        let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
+            "CARGO_BIN_EXE_tddy-tools"
+        )));
         cmd.env_remove("TDDY_SOCKET");
         cmd
     }
