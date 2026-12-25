@@ -100,6 +100,7 @@ members = [
     "packages/tddy-work-queue",
     "packages/tddy-workspace-bins",
     "packages/tddy-daemon-rpc",
+    "packages/tddy-daemon-rpc/whole/wiring-tests",
     "packages/tddy-actions",
     "packages/tddy-task",
     "packages/tddy-lsp",

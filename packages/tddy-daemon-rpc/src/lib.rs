@@ -10,6 +10,16 @@
 //! No handler holds the host. The lifecycle crate reaches these handlers only through its own
 //! `DaemonRpcFamilies` port, which the composition root fills.
 
+#![allow(unexpected_cfgs)]
+
+// The interface: under Bazel the `tddy_daemon_rpc_api` crate, under Cargo the `api/` directory
+// beside this file; the implementation depends on its interface and re-exports it.
+#[cfg(not(tddy_bazel_api))]
+#[path = "../api/mod.rs"]
+pub mod api;
+#[cfg(tddy_bazel_api)]
+pub use tddy_daemon_rpc_api::api;
+
 pub mod catalog;
 pub mod code_navigation;
 mod code_session;

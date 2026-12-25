@@ -22,18 +22,7 @@ use crate::{detect_session_tool_transport, SessionToolTransport};
 /// How long the daemon's answer may take before the question is reported as failed.
 const ANSWER_DEADLINE: Duration = Duration::from_secs(10);
 
-/// What the session's configured transport said to the question "which exec tools may this session
-/// use".
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SessionExecToolAnswer {
-    /// The daemon's answer: the exec tool names this session may be offered.
-    Admitted(Vec<String>),
-    /// No session-tool transport is configured, so there is no daemon to ask and no exec tool is
-    /// registered to admit.
-    NoTransport,
-    /// The daemon was asked and did not answer usefully, or did not answer within the deadline.
-    Failed(String),
-}
+pub use crate::api::SessionExecToolAnswer;
 
 /// Ask the daemon which exec tools this session may use.
 ///

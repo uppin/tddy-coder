@@ -76,6 +76,7 @@ _ON_BAZEL = [
     "tddy-daemon-extensions",
     "tddy-daemon-kernel",
     "tddy-daemon-livekit",
+    "tddy-daemon-rpc",
     "tddy-daemon-sandbox",
     "tddy-demo",
     "tddy-demo-runner",
@@ -180,7 +181,6 @@ _ON_BAZEL = [
 # packages' `src/`. Packages without a BUILD.bazel are part of this package, so the globs reach them.
 _OFF_BAZEL = [
     "tddy-daemon",
-    "tddy-daemon-rpc",
     "tddy-desktop/src-tauri",
     "tddy-telegram-control",
 ]
@@ -204,6 +204,7 @@ filegroup(
         ":cargo-files-off-bazel",
         "Cargo.lock",
         "Cargo.toml",
+        "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
@@ -220,11 +221,14 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",
+    "tddy-daemon-rpc/api",
+    "tddy-daemon-rpc/whole/wiring-tests",
     "tddy-git-exec/contract",
     "tddy-ios-emulator/whole",
     "tddy-rdp/whole",
     "tddy-screenshare/api",
     "tddy-session-lifecycle/whole/tools-cli-tests",
+    "tddy-session-tool-client/api",
     "tddy-vnc/whole",
 ]
 

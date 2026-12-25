@@ -148,7 +148,7 @@ excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_acceptance.rs doc
 excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
 build //packages/tddy-daemon-rpc/api:api
 build //packages/tddy-session-tool-client/api:api
-test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-session_room_exec_tool_acceptance
+test  //packages/tddy-room-testkit:test-session_room_exec_tool_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-approval_round_trip_through_the_tool_client
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_placement_acceptance
 test  //tools/flat-dependencies:guard_test

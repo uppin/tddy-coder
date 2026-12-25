@@ -53,31 +53,7 @@ pub(crate) mod position_query;
 use convert::{index_position, web_definition, web_hover, web_progress, web_references};
 use position_query::PositionQuery;
 
-/// The coordinate the web addresses this service at: `package code_navigation` +
-/// `service CodeNavigationService` in `tddy-service/proto/code_navigation.proto`.
-pub const CODE_NAVIGATION_SERVICE: &str = "code_navigation.CodeNavigationService";
-
-/// The error a source reports when it cannot hand out a channel; only its `Display` is surfaced.
-pub type IndexChannelError = Box<dyn std::error::Error + Send + Sync>;
-
-/// Where the index daemon's channel comes from. The daemon implements it for the registry that
-/// manages the index daemon process; this crate only dials through it.
-#[async_trait::async_trait]
-pub trait IndexChannelSource: Send + Sync {
-    /// A channel to the index daemon, starting it if nothing has yet.
-    async fn connect(&self) -> Result<Channel, IndexChannelError>;
-
-    /// A channel to the index daemon only if it is already running — `None` otherwise. Never starts
-    /// it: a passive watcher has no business spawning the process it watches.
-    async fn connect_if_running(&self) -> Result<Option<Channel>, IndexChannelError>;
-
-    /// Counts a holder of a channel from [`Self::connect`] as use of the running index daemon, so
-    /// it is not stopped for sitting idle while that holder is open. Never starts it.
-    async fn keep_alive(&self);
-
-    /// How often a holder of a long-lived channel calls [`Self::keep_alive`] to stay counted as use.
-    fn keep_alive_every(&self) -> std::time::Duration;
-}
+pub use crate::api::{IndexChannelError, IndexChannelSource, CODE_NAVIGATION_SERVICE};
 
 /// `code_navigation.CodeNavigationService`, over this daemon's worktree authorisation and its
 /// managed index daemon.

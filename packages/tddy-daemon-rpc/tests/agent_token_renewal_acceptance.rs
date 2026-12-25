@@ -3,11 +3,16 @@
 //!
 //! Incident: orchestrator 01a20f10 lost every tool when its 24 h agent token expired (2026-11-27).
 
+#![allow(unexpected_cfgs)]
+
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{ExecToolService as _, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::{signing_test_host, SignedTestCredentials};
-use tddy_session_tool_client::session_token::RENEW_AGENT_SESSION_TOKEN_TOOL;
+#[cfg(not(tddy_bazel_api))]
+use tddy_session_tool_client::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
+#[cfg(tddy_bazel_api)]
+use tddy_session_tool_client_api::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
 
 const SESSION: &str = "01a20f10-orchestrator";
 

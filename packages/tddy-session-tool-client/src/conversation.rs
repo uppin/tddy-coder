@@ -26,14 +26,7 @@ use crate::{
     not_configured_error, SessionToolEnvelope, SessionToolTransport,
 };
 
-/// A worktree operation a conversation asks its daemon for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConversationWorktreeOp {
-    /// Hand everything committed since the base to the session worktree, 3-way.
-    Pull,
-    /// Delete the worktree, its branch and its base ref.
-    Remove,
-}
+pub use crate::api::ConversationWorktreeOp;
 
 /// Run `tool_name` for `conversation_id` over whichever transport this process was given — the
 /// same transports as [`crate::dispatch_session_tool`], with the conversation named on the wire.

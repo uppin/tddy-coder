@@ -191,6 +191,11 @@
       "class": "deep_module",
       "note": "The daemon's RPC-family handlers, above the session lifecycle they call into"
     },
+    "tddy-daemon-rpc-whole-wiring-tests": {
+      "path": "packages/tddy-daemon-rpc/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers"
+    },
     "tddy-daemon-sandbox": {
       "path": "packages/tddy-daemon-sandbox",
       "class": "deep_module",

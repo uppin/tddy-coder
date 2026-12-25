@@ -18,7 +18,6 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
@@ -40,37 +39,7 @@ use tokio::time::Instant;
 use super::project_home::turn::{paste_and_submit_to, terminal_submit_key};
 use super::ExecToolRpcHandler;
 
-/// How many cues may wait for the waker before a new one is dropped. A dropped cue loses nothing:
-/// the next event, or the gap's timer, looks at the orchestrator again.
-pub const WAKE_CUE_CAPACITY: usize = 1_024;
-
-/// How long a wake waits after the event that triggered it, and the least time between two wakes of
-/// one orchestrator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WakeTimings {
-    pub settle: Duration,
-    pub min_gap: Duration,
-}
-
-impl Default for WakeTimings {
-    /// 2 s to settle, 30 s between wakes.
-    fn default() -> Self {
-        Self {
-            settle: Duration::from_secs(2),
-            min_gap: Duration::from_secs(30),
-        }
-    }
-}
-
-/// One notification's session, handed from the bus to the waker.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WakeCue {
-    pub session_id: String,
-    pub os_user: String,
-    /// The project the cue concerns, when the cue's session is not one this host holds — a record
-    /// another host relayed here (n5). `None`: read from the session's own record.
-    pub project_id: Option<String>,
-}
+pub use crate::api::{WakeCue, WakeTimings, WAKE_CUE_CAPACITY};
 
 /// The waker's end of the trigger's channel, held until the waker starts.
 pub struct WakeCues(mpsc::Receiver<WakeCue>);
@@ -446,6 +415,8 @@ impl ExecToolRpcHandler {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
     use tddy_session_activity::session_notifications::{
         SessionNotificationKind, SessionNotificationSource,
