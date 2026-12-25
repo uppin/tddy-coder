@@ -41,9 +41,17 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-livekit-clis.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- All 4 CLI crates are classified `wiring` in `tools/flat-dependencies/crates.json`; `tddy-integration-tests` is `wiring_tests_only` (`testonly = True` from `#1357`). Zero allowlist rows are added or modified.
+- Notes Rule 10 over-limit test counts on `tddy-tools-cli` (10,659) and `tddy-integration-tests` (13,397) with treatment `none` (0 Rust lines added; split order tracked in `docs/dev/todo/2026-12-25-flat-dependencies-split-order.md`).
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/livekit-clis.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0

@@ -71,3 +71,5 @@ test  //packages/tddy-coder-cli:test-sigint_session_output
 test  //packages/tddy-coder-cli:test-specialized_agent_backend_acceptance
 test  //packages/tddy-coder-cli:test-web_bundle_acceptance
 test  //packages/tddy-integration-tests:test-tddy_coder_acp_agent_acceptance
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test
