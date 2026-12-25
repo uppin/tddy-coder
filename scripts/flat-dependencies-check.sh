@@ -41,9 +41,14 @@ run_bazel() {
 }
 
 echo "flat-dependencies-check: running //tools/flat-dependencies:guard_test and :lines_test"
-run_bazel test //tools/flat-dependencies:guard_test //tools/flat-dependencies:lines_test
+test_rc=0
+run_bazel test //tools/flat-dependencies:guard_test //tools/flat-dependencies:lines_test || test_rc=$?
 
 echo "flat-dependencies-check: packages over or near the 10,000-line limit (rule 10; information only)"
 (cd "$ROOT" && PATH="$CLEAN_PATH" python3 tools/flat-dependencies/lines.py | awk 'NR == 1 || / (over|near) the limit$/')
 
+if [ "$test_rc" -ne 0 ]; then
+  echo "flat-dependencies-check: ✗ the guard above names what breaks the policy; the size list still printed" >&2
+  exit "$test_rc"
+fi
 echo "flat-dependencies-check: ✓ the flat-dependency guard passes"
