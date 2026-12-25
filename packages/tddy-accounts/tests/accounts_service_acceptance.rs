@@ -14,10 +14,10 @@ use prost::Message;
 use tddy_accounts::{
     build_accounts_entry, AccountStore, AccountsError, AccountsServiceImpl, SyncStatusSource,
 };
-#[cfg(tddy_bazel_api)]
-use tddy_credential_sync_api::api::AccountSyncSummary;
 #[cfg(not(tddy_bazel_api))]
 use tddy_credential_sync::api::AccountSyncSummary;
+#[cfg(tddy_bazel_api)]
+use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::accounts::{

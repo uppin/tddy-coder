@@ -13,10 +13,10 @@ use zeroize::Zeroizing;
 
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, Tombstone, VaultEntry};
 
-use crate::journal::{RefusalReason, SyncJournal, SyncStatus};
 use crate::api::{
     Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey, SignedAdvertisement, WrappedRecords,
 };
+use crate::journal::{RefusalReason, SyncJournal, SyncStatus};
 use crate::transport::GroupSecret;
 use crate::transport_key::{TransportPublicKey, VaultTransportKey};
 

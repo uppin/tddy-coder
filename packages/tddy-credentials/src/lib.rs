@@ -50,9 +50,9 @@ pub mod vault;
 #[cfg(not(tddy_bazel_api))]
 #[path = "../api/mod.rs"]
 pub mod api;
+pub use api::{AccountId, ProviderId};
 #[cfg(tddy_bazel_api)]
 pub use tddy_credentials_api::api;
-pub use api::{AccountId, ProviderId};
 
 pub use record::{CredentialRecord, Tombstone, VaultEntry, FIRST_VERSION};
 pub use secret::{SecretBytes, SecretString};

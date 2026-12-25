@@ -8,10 +8,10 @@
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(tddy_bazel_api)]
-use tddy_credentials_api::api::{AccountId, ProviderId};
 #[cfg(not(tddy_bazel_api))]
 use tddy_credentials::api::{AccountId, ProviderId};
+#[cfg(tddy_bazel_api)]
+use tddy_credentials_api::api::{AccountId, ProviderId};
 
 /// Stable identity of a peer daemon, as its transport names it.
 ///
