@@ -166,17 +166,29 @@ async fn run_stage(stage: &PipelineStage, stdin: Option<&str>) -> Result<String,
         cmd.stdin(Stdio::piped());
         cmd.stdout(Stdio::piped());
         let mut child = cmd.spawn().map_err(|e| ActionError::Spawn(e.to_string()))?;
-        if let Some(mut stdin_pipe) = child.stdin.take() {
+        // Feed stdin while the stage runs, not before waiting on it: a stage
+        // that prints its result and exits without reading stdin (the common
+        // transform shape) closes the pipe, and a feed that only starts after
+        // spawn loses that race under load and fails the whole pipeline with
+        // Broken pipe. The stage's exit status stays the verdict, so a
+        // BrokenPipe on the feed is not an error; any other feed error is.
+        let stdin_pipe = child.stdin.take();
+        // The feed owns the pipe, so it closes when the feed ends and a stage
+        // that reads to EOF can finish.
+        let feed = async move {
             use tokio::io::AsyncWriteExt;
-            stdin_pipe
-                .write_all(input.as_bytes())
-                .await
-                .map_err(ActionError::Io)?;
-        }
-        let out = child
-            .wait_with_output()
-            .await
-            .map_err(|e| ActionError::Spawn(e.to_string()))?;
+            match stdin_pipe {
+                Some(mut pipe) => match pipe.write_all(input.as_bytes()).await {
+                    Ok(()) => Ok(()),
+                    Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+                    Err(e) => Err(ActionError::Io(e)),
+                },
+                None => Ok(()),
+            }
+        };
+        let (out, fed) = tokio::join!(child.wait_with_output(), feed);
+        fed?;
+        let out = out.map_err(|e| ActionError::Spawn(e.to_string()))?;
         if !out.status.success() {
             return Err(ActionError::Spawn(format!(
                 "stage {} exited {}",
