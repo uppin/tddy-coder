@@ -7,10 +7,10 @@
 
 #![allow(unexpected_cfgs)]
 
-#[cfg(tddy_bazel_api)]
-use tddy_credential_sync_api::api::AccountSyncSummary;
 #[cfg(not(tddy_bazel_api))]
 use tddy_credential_sync::api::AccountSyncSummary;
+#[cfg(tddy_bazel_api)]
+use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials::{AccountId, ProviderId};
 
 /// Where one `(provider, account)` record stands across every peer it has been offered to.

@@ -4,8 +4,8 @@
 //! peers it can see, and deliver a sealed payload to one of them — three things a room, a mesh or
 //! an in-memory fake can all do.
 
-use subtle::ConstantTimeEq;
 use crate::crypto::hmac_sha256;
+use subtle::ConstantTimeEq;
 
 /// The deployment's shared answer to *"may that daemon hold my credentials?"*.
 ///

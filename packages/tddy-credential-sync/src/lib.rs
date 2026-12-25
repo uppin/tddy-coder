@@ -63,9 +63,9 @@ pub use transport_key::{TransportPublicKey, VaultTransportKey};
 #[cfg(not(tddy_bazel_api))]
 #[path = "../api/mod.rs"]
 pub mod api;
-#[cfg(tddy_bazel_api)]
-pub use tddy_credential_sync_api::api;
 pub use api::{
     AccountSyncSummary, Ack, PeerAdvertisement, PeerId, PeerTransport, RecordKey,
     SignedAdvertisement, TransportError, WrappedRecords,
 };
+#[cfg(tddy_bazel_api)]
+pub use tddy_credential_sync_api::api;

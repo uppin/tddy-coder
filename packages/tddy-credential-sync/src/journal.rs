@@ -138,7 +138,6 @@ impl SyncJournal {
     }
 }
 
-
 fn summary_of(status: &SyncStatus) -> AccountSyncSummary {
     match status {
         SyncStatus::Refused(_) => AccountSyncSummary::Refused,
