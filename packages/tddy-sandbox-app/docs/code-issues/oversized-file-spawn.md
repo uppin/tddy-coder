@@ -15,6 +15,7 @@
 | 2026-10-22 | 823 | first record; 788 at PR #670's merge-base (`655970c72`), already over budget. +35 in #670: `AgentKind::{OpenCode, Muse}`, their parsing, and `unstarted_agent_kind` (the refusal for both, see `docs/dev/todo/2026-10-22-sandbox-app-cannot-start-opencode-or-muse.md`). |
 | 2026-11-03 | 663 | **better** by 160 in PR #799 (`#agent-tools` 10/12): `AgentKind` and the per-agent home seeding are gone, and the jail is launched from the spec (`agent_exec_plan_for_jail`, `lower_tool_jail`). Rendering lives in the new `agent_spec.rs` (289 lines). Still 163 over |
 | 2026-11-07 | 668 | **better** by 2 over the 670 at #832's merge-base (`#agent-tools` 24/28): the runner argv no longer carries `--model`. Still 168 over. Not split: this PR did not grow it |
+| 2026-12-25 | 684 | **worse** by 2 (682 → 684): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 
 ## What the tool found
 

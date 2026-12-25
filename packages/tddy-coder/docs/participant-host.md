@@ -30,7 +30,7 @@ modes ask for: with API credentials the coder re-mints for its room and reconnec
 `serve_until_ended` serves and waits, logging a refusal rather than returning it, so the workflow
 keeps running without the room.
 
-`run_main(args, host)` and `run_with_args(args, shutdown, host)` take the host; every join site in
+`run_main(git, args, host)` and `run_with_args(git, args, shutdown, host)` take the git program and the host; every join site in
 `run.rs` (daemon and TUI, with and without credentials) goes through it. The daemon-spawned session
 participant (`session_participant::spawn_session_participant_with`) joins once, under its session
 identity, with its token.

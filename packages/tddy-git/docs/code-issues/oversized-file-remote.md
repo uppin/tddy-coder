@@ -14,6 +14,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-19 | 630 | first detection, at #1257 wrap. #1257 changed 23+/28− (net −5): the bounded runner lives in new module `remote_process.rs`, `remote.rs` only re-routed its `.output()` call sites |
+| 2026-12-25 | 650 | **worse** by 36 (614 → 650): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 
 ## What would close it — candidate seams (not proven)
 

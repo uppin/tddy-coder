@@ -206,15 +206,18 @@ which turns the Mach-port exception thread off — a signal landing on that thre
 
 ## Which git runs
 
-Every crate that spawns git builds its command with `tddy_git_exec::git_command()` (or `tokio_git_command()` with the
-crate's `tokio` feature), never `Command::new("git")`; `tddy-git-exec`'s guard test fails on any `packages/*/src` file
-that does. With `TDDY_GIT_BIN` unset the program is plain `git` on `PATH`, as before. Set, it must name an executable
+Every crate that spawns git builds its command from the resolved git program, never `Command::new("git")`;
+`tddy-git-exec`'s guard test fails on any `packages/*/src` file that does. `tddy-git-exec` owns the resolution
+(`resolved_git_program()`, and `git_command()` / `tokio_git_command()` with the crate's `tokio` feature, for the callers
+that resolve and spawn in one place). A crate that may not depend on it
+([flat dependencies](flat-dependencies.md)) takes a `GitProgram` (the contract part `tddy-git-exec-contract`) from its
+caller and spawns with `GitProgram::command()` / `tokio_command()`. With `TDDY_GIT_BIN` unset the program is plain `git` on `PATH`, as before. Set, it must name an executable
 file (a relative path resolves once against the directory the process started in, because Bazel passes
 runfiles-relative paths and a test may change directory later), or the call fails with an error naming the variable:
 there is no fall back to `git` on `PATH`. The variable is re-read on every call, so a test can set it for its own
 duration. This is the one switch the stub-git nodes of `#bazel-rust-2` use to run tests against `tddy-git-stub`.
-A crate that gains a git spawn gains `tddy-git-exec` in `Cargo.toml` and, when it is on Bazel, in `deps` (`dev_deps` for
-a test-only use). Where a site's function cannot return the error, a bad `TDDY_GIT_BIN` is reported the way that site
+A crate that gains a git spawn gains `tddy-git-exec-contract` (or, where it resolves the program itself,
+`tddy-git-exec`) in `Cargo.toml` and, when it is on Bazel, in `deps` (`dev_deps` for a test-only use). Where a site's function cannot return the error, a bad `TDDY_GIT_BIN` is reported the way that site
 already reports a git that cannot be run.
 
 ## The stub git
