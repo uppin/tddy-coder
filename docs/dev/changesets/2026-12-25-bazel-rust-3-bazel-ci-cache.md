@@ -9,8 +9,9 @@ run the repository out of cache.
 - **Writer**: `bazel.yml` also runs on pushes to `master`, selecting every target. Only that run saves
   (`actions/cache/save@v6`). Pull requests and dispatches restore (`actions/cache/restore@v6`) and never save, so a PR adds
   nothing to the shared 10 GB.
-- **Key**: `bazel-v1-<os>-<arch>-xcode<version>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>`,
-  restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-xcode<version>-`.
+- **Key**: `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>`,
+  restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-clang<major>-` (the runner is
+  Ubuntu 24.04 with clang 21 since 11/12; a clang point release keeps the key).
 - **Content**: `~/.cache/bazel-disk-cache` and `~/.cache/bazel-repository-cache`; `common:ci --repo_contents_cache=` keeps
   extracted repositories out.
 - **Trim and ceiling**: a marker is written right after the restore. Before saving, `scripts/bazel-cache.ts prune` deletes
@@ -27,6 +28,6 @@ reads; only the `cas/` copies of action and command protos stay old, and no hit 
 Evidence: `bun test ./scripts/bazel-cache.test.ts ./scripts/bazel-cache-ci.test.ts ./scripts/bazel-ci.test.ts
 ./scripts/bazel-affected.test.ts` — 100 pass (prune and directory size on real temporary directories).
 
-Open at wrap time, for the operator: the repository's cache budget was already over 10 GB on 2026-12-06, so even one 4 GB
-entry pushes the least recently read cargo keys out. Raising the repository's cache limit (admin setting, billed beyond
-10 GB) or lowering the ceiling is their call. A remote cache service was out of scope (external, not approved).
+Operator decision, 2026-12-25: keep `BAZEL_CACHE_MAX_GB=4` and the repository's 10 GB limit. The budget was already over
+10 GB on 2026-12-06, so a 4 GB Bazel entry may push the least recently read cargo keys out under LRU — accepted. A remote
+cache service was out of scope (external, not approved).

@@ -65,9 +65,10 @@ describe("the Bazel cache", () => {
     expect(restore?.if).toBeUndefined();
   });
 
-  test("the key names the os, the arch, the Xcode version and the Bazel inputs", () => {
+  test("the key names the os, the arch, the toolchain (runner image and clang major) and the Bazel inputs", () => {
     // Given
     const [, job] = jobNamed("Bazel");
+    const keyStep = steps(job).find((step) => step.id === "key");
 
     // When
     const key = String(steps(job).find(usesAction("actions/cache/restore"))?.with?.key);
@@ -75,7 +76,9 @@ describe("the Bazel cache", () => {
     // Then
     expect(key).toContain("runner.os");
     expect(key).toContain("runner.arch");
-    expect(key).toMatch(/xcode/i);
+    expect(key).toContain("steps.key.outputs.toolchain");
+    expect(keyStep?.run ?? "").toContain("ImageOS");
+    expect(keyStep?.run ?? "").toMatch(/clang-21 -dumpversion/);
     for (const input of ["MODULE.bazel", ".bazelversion", ".bazelrc", "Cargo.lock"]) expect(key).toContain(input);
     expect(key).toContain("github.run_id");
   });
