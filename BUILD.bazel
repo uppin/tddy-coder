@@ -229,6 +229,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-screenshare/api",
     "tddy-session-lifecycle/whole/tools-cli-tests",
     "tddy-session-tool-client/api",
+    "tddy-telegram-control/api",
+    "tddy-telegram/api",
     "tddy-vnc/whole",
 ]
 

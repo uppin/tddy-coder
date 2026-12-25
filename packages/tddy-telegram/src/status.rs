@@ -19,8 +19,7 @@ use teloxide::prelude::{Bot, Requester};
 
 use crate::sender::{InlineKeyboardRows, TelegramSender};
 
-/// Telegram's id on the integration status board.
-pub const TELEGRAM_INTEGRATION_ID: &str = "telegram";
+pub use crate::api::{BotIdentity, TELEGRAM_INTEGRATION_ID};
 
 /// What stands in for the bot token wherever an error text would have carried it.
 const REDACTED_TOKEN: &str = "<bot-token>";
@@ -129,13 +128,6 @@ impl<S: TelegramSender> TelegramSender for ReportingSender<S> {
         let outcome = self.inner.send_html_message(chat_id, html, silent).await;
         self.reported(outcome)
     }
-}
-
-/// Asks Telegram who the bot is — the check that tells a working token from a revoked one before
-/// any message is due.
-#[async_trait]
-pub trait BotIdentity: Send + Sync {
-    async fn check_identity(&self) -> anyhow::Result<()>;
 }
 
 /// [`BotIdentity`] over the Bot API's `getMe`.

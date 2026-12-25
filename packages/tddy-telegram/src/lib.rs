@@ -1,3 +1,5 @@
+#![allow(unexpected_cfgs)]
+
 //! Telegram as a session front-end: starting and controlling sessions from a chat, notifying on
 //! agent activity, and the elicitation loop that asks an operator a question and waits.
 //!
@@ -34,6 +36,17 @@
 //! plane's `TelegramDaemonHooks` implements. Nothing here names the control plane as a path — the
 //! doc references to it are deliberately plain code spans, not intra-doc links, because this crate
 //! cannot see it.
+
+// The interface: under Bazel the `tddy_telegram_api` crate, under Cargo the `api/` directory
+// beside this file. The implementation depends on its interface and re-exports it, so
+// `tddy_telegram::api::TelegramSender` is the same type for every caller; the module re-exports
+// stay for existing callers. The `cfg` names the Bazel build (`.bazelrc` sets it for every Rust
+// target; Cargo never does).
+#[cfg(not(tddy_bazel_api))]
+#[path = "../api/mod.rs"]
+pub mod api;
+#[cfg(tddy_bazel_api)]
+pub use tddy_telegram_api::api;
 
 pub mod active_elicitation;
 pub mod elicitation;
