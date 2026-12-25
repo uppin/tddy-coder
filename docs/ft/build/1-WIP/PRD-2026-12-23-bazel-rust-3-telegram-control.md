@@ -41,9 +41,18 @@ adaptation (each kept cargo-green with its own cargo test).
 
 See the changeset `docs/dev/1-WIP/2026-12-23-bazel-rust-3-telegram-control.md` (§ Green steps).
 
+## Flat-dependency policy alignment (2026-12-25)
+
+Re-planned against `#1357` (`cfc7ccc56c`, `docs/dev/guides/flat-dependencies.md`):
+- Splits pure contracts into `//packages/tddy-telegram/api` and `//packages/tddy-telegram-control/api` (`FLAT_DEPENDENCY_PACKAGES`), keeping stateful coordinators out of `:api` per Planning Rule 8 (leaving `P360` clean until a future wiring refactor).
+- Removes the hidden `deep_module` → `wiring` `test_bins` edge to `tddy-tools-cli` by using a stub executable in `tests/telegram_start_agent_from_spec.rs`.
+- Clears the final 12 `waits_for: "#1346"` rows (`P352`–`P360`, `T40`–`T42`), bringing `waits_for` rows across the workspace to **0**.
+- Adds `test //tools/flat-dependencies:guard_test` and `test //tools/flat-dependencies:lines_test` to the acceptance contract.
+
 ## Acceptance criteria
 
 - [ ] `scripts/bazel-acceptance.sh bazel/acceptance/telegram-control.txt` exits 0 on a macOS host with no nix on `PATH`
 - [ ] `scripts/bazel-acceptance.sh --all` exits 0 (no earlier list regressed)
 - [ ] Every test left out is recorded in its crate's `docs/dev/todo/` file with the real cause it failed for
 - [ ] The PR's cargo CI is green
+- [ ] `scripts/flat-dependencies-check.sh` (`//tools/flat-dependencies:guard_test` and `:lines_test`) exits 0

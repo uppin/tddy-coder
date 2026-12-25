@@ -28,3 +28,7 @@ test  //packages/tddy-telegram-control:test-telegram_start_claude_acceptance
 test  //packages/tddy-telegram-control:test-telegram_start_cursor_acceptance
 test  //packages/tddy-telegram-control:test-telegram_tracked_session_acceptance
 test  //packages/tddy-telegram-control:test-telegram_workflow_launch_acceptance
+build //packages/tddy-telegram/api:api
+build //packages/tddy-telegram-control/api:api
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test

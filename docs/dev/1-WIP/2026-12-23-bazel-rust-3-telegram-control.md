@@ -20,6 +20,38 @@ Step 2b verdicts (`docs/dev/todo/` and `packages/*/docs/code-issues/`):
 - [`2026-12-22-bazel-rust-3-native-sdks.md`](../todo/2026-12-22-bazel-rust-3-native-sdks.md) — **⚠ DURING**: Updates progress on step 3 (`tddy-telegram-control` moved); `n10` claims final deletion.
 - **Code issues:** `packages/tddy-telegram-control/docs/code-issues/` has 11 unclaimed code-shape findings (6 complexity, 1 CRAP, 4 oversized-file) — unrelated to adding Bazel files.
 
+## Flat-dependency classification & edges
+
+Re-planned 2026-12-25 against the updated flat-dependency policy in `#1357` (`cfc7ccc56c`, [`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md), planning rules 1, 2, 5, 8, 10 and 11).
+
+| Package / target | Class (`crates.json`) | Role in this PR |
+|---|---|---|
+| `tddy-telegram-control` (`packages/tddy-telegram-control`) | `deep_module` | Moves onto Bazel; gains `//packages/tddy-telegram-control/api` (`has_api = True`) |
+| `//packages/tddy-telegram-control/api` | `interface` (by name) | New `:api` subpackage: control-plane hook/event contracts (pure traits & value types) |
+| `tddy-telegram` (`packages/tddy-telegram`) | `deep_module` | Gains `//packages/tddy-telegram/api` (`has_api = True`) |
+| `//packages/tddy-telegram/api` | `interface` (by name) | New `:api` subpackage: `TelegramSender`, `InlineKeyboardRows`, `TELEGRAM_INTEGRATION_ID`, and pure elicitation/message value types (NO stateful coordinators, NO `TeloxideSender`, NO `TelegramGithubMappingStore` — rule 8 forbids putting behaviour/state/I/O into an interface) |
+
+- **Hidden forbidden edge prevented (`tddy-telegram-control` → `tddy-tools-cli` via `test_bins`):**
+  - `tests/telegram_start_agent_from_spec.rs` only symlinked `tddy-tools` into `AStubBin` alongside stub scripts (`claude`, `agent`, `acme`) for PATH discovery — it never executes `tddy-tools`. Replacing that symlink with a 2-line stub executable script (`#!/bin/sh\nexit 0`) removes any `test_bins` edge from `tddy-telegram-control` (`deep_module`) to `//packages/tddy-tools-cli` (`wiring`), which `guard_test` forbids.
+- **Why `P360` (`tddy-telegram-control` → `tddy-telegram`) stays in `allowlist.json` here:**
+  - `tddy-telegram-control` calls `tddy-telegram`'s stateful coordinators (`ActiveElicitationCoordinator`, `TelegramTrackedSessionCoordinator`, `TelegramGithubMappingStore` which does disk I/O) and `TeloxideSender`. Putting stateful coordinators or I/O into `//packages/tddy-telegram/api` would violate § *Interfaces* and Planning Rule 8. Therefore `//packages/tddy-telegram/api` holds strictly pure traits/types/constants, and `P360` stays active (with `waits_for: "#1346"` cleared) until a follow-up wiring refactor injects those coordinators from `tddy-daemon` (**Operator Step 6e 2026-12-25: KEEP `P360` APPROVED**).
+- **Edges added (rule 11):**
+  - `//packages/tddy-telegram-control:tddy-telegram-control` → `//packages/tddy-telegram-control/api` (own interface)
+  - `//packages/tddy-telegram:tddy-telegram` → `//packages/tddy-telegram/api` (own interface)
+  - `//packages/tddy-telegram/api:api` and `//packages/tddy-telegram-control/api:api` → libraries & contracts only
+- **Root `BUILD.bazel` `FLAT_DEPENDENCY_PACKAGES`:** move `tddy-telegram-control` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-telegram-control/api"` and `"tddy-telegram/api"`.
+- **Allowlist rows (`waits_for: "#1346"`):** 0 rows cut (no behaviour stuffed into `:api`), 0 rows added; clear `"waits_for": "#1346"` on all 12 rows (`P352`–`P360`, `T40`–`T42`).
+- **Confirmations (rule 1):** This PR adds **no edge from a deep module to the implementation of another** (beyond the 12 pre-existing allowlisted rows moving onto Bazel) and adds **no allowlist row**.
+- **Size (rule 10 — `tools/flat-dependencies/lines.py` on `origin/master` `23d90ad3d`):**
+
+  | Target | Production lines before | Production lines after | Test lines before / after | Treatment |
+  |---|---|---|---|---|
+  | `tddy-telegram-control` | 5,987 | ~5,880 (+ `:api` ~110) | 7,561 / 7,561 | none |
+  | `tddy-telegram` | 1,005 | ~920 (+ `:api` ~85) | 571 / 571 | none |
+
+- **Alignment note — `#1357` stateful-library reclassification (2026-12-25; do not re-plan yet — align after `#1357`'s new head lands):**
+  - `#1357` (`66ac53d02`) appended **2 new rows** with `waits_for: "#1346"` (both real refs; keep and clear `waits_for` at green): **`P556`** (`tddy-telegram-control` → `tddy-fs`) and **`T66`** (`tddy-telegram-control` → `tddy-actions`). Neither `//packages/tddy-telegram/api` nor `//packages/tddy-telegram-control/api` depends on any reclassified crate.
+
 ## Affected packages
 
 - [`tddy-telegram-control`](../../../packages/tddy-telegram-control/)
@@ -46,6 +78,13 @@ beside cargo.
 - Root `BUILD.bazel`: move `tddy-telegram-control` from `_OFF_BAZEL` to `_ON_BAZEL`
 - `bazel/acceptance/telegram-control.txt`
 
+- **Flat-dependency alignment (`#1357` @ `cfc7ccc56c`):**
+  - Create `packages/tddy-telegram/api/` and `packages/tddy-telegram-control/api/` (`tddy_rust_api`, `mod _api_dispatch`, `has_api = True`, pure traits/types/constants only — no stateful coordinators or I/O in `:api`)
+  - Replace PATH-only `tddy_tools_binary()` symlink in `packages/tddy-telegram-control/tests/telegram_start_agent_from_spec.rs` with a stub executable script (`#!/bin/sh\nexit 0`), avoiding a forbidden `deep_module` → `wiring` `test_bins` edge to `//packages/tddy-tools-cli`
+  - Root `BUILD.bazel`: move `tddy-telegram-control` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-telegram/api"` and `"tddy-telegram-control/api"` to `FLAT_DEPENDENCY_PACKAGES`
+  - Clear `waits_for: "#1346"` on `P352`–`P360` and `T40`–`T42` in `tools/flat-dependencies/allowlist.json`
+  - Verify `scripts/flat-dependencies-check.sh` exits 0
+
 ## Boundaries
 
 - Does not touch `tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-daemon`, or `tddy-desktop` (`n5 (#1343)`, `n7 (#1345)`, `n9`, `n10` own them)
@@ -67,6 +106,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 |---|---|---|---|
 | `n3 (#1341)` livekit-clis (`feature/bazel-rust-3/livekit-clis`) | `//packages/tddy-tools-cli` + `test_bins` | `telegram_start_agent_from_spec.rs` invokes `tddy-tools` | modify `n3 (#1341)`'s Bazel targets |
 | `n5 (#1343)` session-lifecycle (`feature/bazel-rust-3/session-lifecycle`) | `//packages/tddy-session-lifecycle` | `tddy-telegram-control` normal dep | modify `packages/tddy-session-lifecycle/BUILD.bazel` |
+| `#1357` flat-dependencies-policy (standalone off `master`) | `tddy_rust_api`, `has_api`, `guard_test`, `lines_test`, `FLAT_DEPENDENCY_PACKAGES` | Creates `//packages/tddy-telegram/api` and `//packages/tddy-telegram-control/api`; clears `waits_for: "#1346"` on 12 rows | put `tddy-tools-cli` in `test_bins`, put stateful coordinators into `:api`, or add any allowlist row |
 
 ## Draft PR contract
 
@@ -153,6 +193,15 @@ Numbered; `/green` works them in order and ticks them here and in the PR's Progr
 **Why this level:** the deliverable is a build layer; its observable behaviour is that every listed target builds and passes inside Bazel's sandbox with no nix on `PATH`.
 **Regression:** `scripts/bazel-acceptance.sh --all` re-runs every earlier list; CI's cargo run proves nothing in cargo broke.
 
+### Flat-dependency green steps (re-plan 2026-12-25, after `#1357` lands on `master`)
+
+1. [ ] Create `packages/tddy-telegram/api/{BUILD.bazel,lib.rs,mod.rs}` (`TelegramSender`, `InlineKeyboardRows`, `TELEGRAM_INTEGRATION_ID`, pure message/elicitation types — no stateful coordinators or I/O) and wire `mod _api_dispatch` + `has_api = True`.
+2. [ ] Create `packages/tddy-telegram-control/api/{BUILD.bazel,lib.rs,mod.rs}` (control-plane hook/event contracts) and wire `mod _api_dispatch` + `has_api = True`.
+3. [ ] Replace `symlink(tddy_tools_binary(), stubs.binary("tddy-tools"))` in `packages/tddy-telegram-control/tests/telegram_start_agent_from_spec.rs` with a stub executable script (`#!/bin/sh\nexit 0`) so `packages/tddy-telegram-control/BUILD.bazel` needs no `test_bins` edge to `//packages/tddy-tools-cli` (`wiring`).
+4. [ ] Update root `BUILD.bazel`: move `tddy-telegram-control` from `_OFF_BAZEL` to `_ON_BAZEL` and add `"tddy-telegram/api"` and `"tddy-telegram-control/api"` to `FLAT_DEPENDENCY_PACKAGES`.
+5. [ ] Strip `"waits_for": "#1346"` from `P352`–`P360` and `T40`–`T42` in `tools/flat-dependencies/allowlist.json` (all 12 rows now match live Bazel edges; **`waits_for` reaches 0 across the entire workspace!**).
+6. [ ] Verify `scripts/flat-dependencies-check.sh` exits 0 and `scripts/bazel-acceptance.sh bazel/acceptance/telegram-control.txt` exits 0; record final Metrics before/after in the PR body.
+
 ## Acceptance tests
 
 **Check:** `scripts/bazel-acceptance.sh bazel/acceptance/telegram-control.txt` (exit 0 on macOS outside nix), then `scripts/bazel-acceptance.sh --all`.
@@ -204,6 +253,8 @@ None planned up front (Lesson 34: `/green` screens every test first and excludes
 
 ## Decisions & trade-offs
 
+- **Operator Step 6e decision (2026-12-25, Q3):** **KEEP `P360`** (`tddy-telegram-control` → `tddy-telegram`) — only pure traits and constants go in `//packages/tddy-telegram/api`; a later daemon-wiring PR cuts `P360`.
+
 - **Operator decisions (2026-12-23):**
   1. **10-node linear stack (`stack libwebrtc-livekit`):** keep all 20 remaining crates in one `#bazel-rust-3` stack so `_OFF_BAZEL` reaches 0 at `n10`, accepting the flattening cost of leaves `n4 (#1342)` and `n6 (#1344)` inside Waves 2 and 3.
   2. **External `MODULE.bazel` dependencies approved (`n1 (#1339)`):** `http_archive` for the 4 pinned `webrtc-a545de4` prebuilt `libwebrtc` zips (`github.com/livekit/rust-sdks`) + BCR `platforms` and `rules_cc` (zero new Cargo crates).
@@ -239,7 +290,7 @@ _Populated during development._
 - [x] Create changeset (this document)
 - [x] Create failing acceptance tests
 - [x] Run acceptance tests (verify they fail)
-- [x] USER REVIEW — acceptance tests (pre-approved by operator after `n1` review, 2026-12-23)
+- [ ] USER REVIEW — acceptance tests (Step 6e — STOP HERE; re-planned 2026-12-25 against updated flat-dependency policy `#1357` @ `cfc7ccc56c`)
 - [x] TDD Red — write failing unit/integration tests (n/a: Bazel-layer node; acceptance list is its red)
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
