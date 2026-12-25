@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 8 crate(s), 8 allowlist row(s) cut, constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/fs-session-activity` · **Title**: `refactor(fs): inject the Fs port into session-activity, daemon-sandbox, daemon-livekit and five more (#flat-deps 14/15)`
+**PR**: [#1384](https://github.com/uppin/tddy-coder/pull/1384) · **Branch**: `feature/flat-deps/fs-session-activity` · **Title**: `refactor(fs): inject the Fs port into session-activity, daemon-sandbox, daemon-livekit and five more (#flat-deps 14/15)`
 
 ## Initial Discovery
 
@@ -164,8 +164,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-session-activity.txt` (
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
