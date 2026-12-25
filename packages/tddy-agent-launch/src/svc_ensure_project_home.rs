@@ -29,6 +29,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 
 use tddy_core::read_session_metadata;
@@ -360,7 +361,7 @@ impl LaunchSessions {
             Status::failed_precondition("the home session has no worktree to resume in")
         })?;
         progress.begin_phase(StartStep::Worktree);
-        fast_forward_home(&scope.projects_dir, &home, &scope.project)?;
+        fast_forward_home(&self.git_program()?, &scope.projects_dir, &home, &scope.project)?;
         progress.end_phase(StartStep::Worktree);
         self.resume_session_reporting_to(
             ResumeSessionRequest {
@@ -401,11 +402,11 @@ impl LaunchSessions {
 /// `HEAD`), exactly as every other consumer of the project's integration base does
 /// ([`tddy_projects::project_storage::effective_integration_base_ref_for_project`]). The resolution
 /// is never written back: the default branch stays a runtime-resolvable property.
-pub(crate) fn main_branch_ref_of(
+pub(crate) fn main_branch_ref_of(git: &GitProgram, 
     projects_dir: &Path,
     project: &ProjectData,
 ) -> Result<String, Status> {
-    tddy_projects::project_storage::effective_integration_base_ref_for_project(
+    tddy_projects::project_storage::effective_integration_base_ref_for_project(git, 
         projects_dir,
         &project.project_id,
     )
@@ -418,12 +419,12 @@ pub(crate) fn main_branch_ref_of(
 }
 
 /// Fast-forward `home` to `project`'s main branch ref.
-pub(crate) fn fast_forward_home(
+pub(crate) fn fast_forward_home(git: &GitProgram, 
     projects_dir: &Path,
     home: &Path,
     project: &ProjectData,
 ) -> Result<(), Status> {
-    fast_forward_home_worktree(home, &main_branch_ref_of(projects_dir, project)?)
+    fast_forward_home_worktree(git, home, &main_branch_ref_of(git, projects_dir, project)?)
         .map_err(home_worktree_failure)
 }
 

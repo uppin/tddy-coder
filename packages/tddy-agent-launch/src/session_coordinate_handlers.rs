@@ -1,5 +1,6 @@
 //! Family C session RPCs at the `session.SessionService` coordinate.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -261,8 +262,10 @@ impl LaunchSessions {
 
         let budget = self.config.session_room_git_timeout();
         let measured_root = worktree_root.clone();
+        let git = self.git_program()?;
         let snapshot = tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktree_measurement::snapshot_worktree_within(
+                &git,
                 &measured_root,
                 budget,
             )
@@ -362,7 +365,7 @@ impl LaunchSessions {
 /// `timeout`. Tailing a session reads its transcript once, on the listing that first sees it,
 /// so the seed is paid for on the blocking thread rather than on the reactor.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn read_and_enrich_own_sessions(
+pub(crate) async fn read_and_enrich_own_sessions(git: &GitProgram, 
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference: Arc<
@@ -376,12 +379,13 @@ pub(crate) async fn read_and_enrich_own_sessions(
     timeout: std::time::Duration,
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
+    let git = git.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
         let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
             .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         for s in sessions {
-            let entry = session_entry_from_listing(
+            let entry = session_entry_from_listing(&git, 
                 &sessions_base_blocking,
                 &local_daemon_id,
                 &session_agent_inference,
@@ -458,7 +462,7 @@ fn orchestration_mark_proto(
     }
 }
 
-fn session_entry_from_listing(
+fn session_entry_from_listing(git: &GitProgram, 
     sessions_base_blocking: &Path,
     local_daemon_id: &str,
     session_agent_inference: &Arc<
@@ -475,7 +479,7 @@ fn session_entry_from_listing(
     let mut entry = session_entry_of_listing(local_daemon_id, s);
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
-    if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
+    if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(git, 
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,

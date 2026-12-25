@@ -6,6 +6,7 @@
 //! captured for one OS user at construction. The peer lister asks each eligible peer once per
 //! pacing interval with the newest subscribed watcher's token.
 
+use tddy_git_exec_contract::GitResolver;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
@@ -26,6 +27,7 @@ use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartL
 
 /// This host's sessions for one OS user, as the feed lists them.
 pub struct OwnSessionLister {
+    git: GitResolver,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference:
@@ -50,7 +52,9 @@ impl SessionLister for OwnSessionLister {
             .union(self.sandbox_manager.live_sessions().await)
             .union(self.tab_jails.live_agent_sessions().await)
             .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
+        let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         read_and_enrich_own_sessions(
+            &git,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
             Arc::clone(&self.session_agent_inference),
@@ -269,10 +273,12 @@ impl LaunchSessions {
             daemon_instance_id: local_daemon_id.clone(),
         });
         let sessions_dir = sessions_base.join(tddy_core::output::SESSIONS_SUBDIR);
+        let git = Arc::clone(&self.git);
         let (feed, created) =
             self.session_list_feeds
                 .get_or_create_with(os_user, session_token, move |token| {
                     let own: Arc<dyn SessionLister> = Arc::new(OwnSessionLister {
+                        git,
                         sessions_base,
                         local_daemon_id: local_daemon_id.clone(),
                         session_agent_inference,
@@ -324,6 +330,7 @@ impl LaunchSessions {
         let sessions_base = self.sessions_base_for_os_user(os_user)?;
         let live = self.live_sessions().await;
         read_and_enrich_own_sessions(
+            &self.git_program()?,
             sessions_base,
             local_instance_id_for_config(&self.config),
             Arc::clone(&self.session_agent_inference),

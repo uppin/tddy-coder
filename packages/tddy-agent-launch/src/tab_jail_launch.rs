@@ -426,7 +426,7 @@ impl LaunchSessions {
         let bridge = dial_and_bridge_with_egress(
             session_id,
             launch.worktree.clone(),
-            git.clone(),
+            self.git_program()?,
             &mut handle,
             self.task_registry.clone(),
             stdout_tx.clone(),

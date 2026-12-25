@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitProgram;
 use tddy_session_agents::roster_replacement::roster_replacement_pairs;
 
 use tddy_rpc::Status;
@@ -36,7 +37,7 @@ pub(super) fn prepare_relaunch_dirs(
     ))
 }
 
-pub(super) fn refresh_relaunch_context_dir(
+pub(super) fn refresh_relaunch_context_dir(git: &GitProgram, 
     fs: &dyn tddy_fs::Fs,
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],
