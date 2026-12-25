@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 8 crate(s), 8 allowlist row(s) cut, a new contract part + constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/git-program-contract` · **Title**: `refactor(git-exec): pass the resolved git program as a contract value to the lowest eight crates (#flat-deps 2/15)`
+**PR**: [#1372](https://github.com/uppin/tddy-coder/pull/1372) · **Branch**: `feature/flat-deps/git-program-contract` · **Title**: `refactor(git-exec): pass the resolved git program as a contract value to the lowest eight crates (#flat-deps 2/15)`
 
 ## Initial Discovery
 
@@ -151,8 +151,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-git-program-contract.txt` 
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
