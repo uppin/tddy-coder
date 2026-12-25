@@ -515,7 +515,10 @@ async fn start_session_work_on_selected_branch_shares_the_owning_sessions_worktr
     // Given — the owning session's worktree for the branch already exists on disk. This is what the
     // operator's "add another agent" choice re-submits, so it must land on the same checkout.
     let world = a_world();
-    let owner_worktree = world.repo.parent().unwrap().join("feat-auth-owner");
+    // A directory of its own: a fixed name beside the repository (`$TMPDIR/feat-auth-owner`) is shared
+    // by every run, so a run that left it behind failed the next one's `git worktree add`.
+    let owner_dir = tempfile::tempdir().unwrap();
+    let owner_worktree = owner_dir.path().join("feat-auth-owner");
     git(
         &world.repo,
         &[

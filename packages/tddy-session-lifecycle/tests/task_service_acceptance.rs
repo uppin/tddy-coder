@@ -857,7 +857,8 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
 #[tokio::test]
 #[cfg(unix)]
 async fn cancel_task_cancels_a_bash_pty_task() {
-    // Given — a long-lived bash PTY tool
+    // Given — a long-lived bash PTY tool: `cat` reading its terminal stays up until cancelled
+    // (`/bin/sleep` with no operand exits 1 at once, so the task could complete before the cancel)
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new();
     let registry = manager.task_registry();
     let bridge = test_bridge(registry.clone());
@@ -868,7 +869,7 @@ async fn cancel_task_cancels_a_bash_pty_task() {
             "cancel-bash-session",
             worktree.path().to_path_buf(),
             "claude-opus-4-8",
-            vec!["/bin/sleep".to_string()],
+            vec!["/bin/cat".to_string()],
             "claude-cli",
             None,
             None,
@@ -883,7 +884,7 @@ async fn cancel_task_cancels_a_bash_pty_task() {
         .start_terminal(
             "cancel-bash-session",
             worktree.path().to_path_buf(),
-            "/bin/sleep",
+            "/bin/cat",
             None,
         )
         .await

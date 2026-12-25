@@ -1,4 +1,4 @@
-# build(bazel): build tddy-session-lifecycle with Bazel (#bazel-rust-3 5/10)
+# build(bazel): build tddy-session-lifecycle with Bazel (#bazel-rust-3 5/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/session-lifecycle.txt
 build //packages/tddy-session-lifecycle:tddy-session-lifecycle
 test  //packages/tddy-session-lifecycle:tddy-session-lifecycle-unit
@@ -23,10 +23,6 @@ test  //packages/tddy-session-lifecycle:test-claude_cli_jail_from_spec_acceptanc
 test  //packages/tddy-session-lifecycle:test-claude_cli_participant_metadata_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_permission_mode_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_session_acceptance
-test  //packages/tddy-session-lifecycle:test-claude_cli_tmux_reattach_acceptance
-test  //packages/tddy-session-lifecycle:test-cli_harness_tmux_acceptance
-test  //packages/tddy-session-lifecycle:test-close_target_session
-test  //packages/tddy-session-lifecycle:test-coder_target_session_acceptance
 test  //packages/tddy-session-lifecycle:test-context_rpc_session_scope_acceptance
 test  //packages/tddy-session-lifecycle:test-context_sync_acceptance
 test  //packages/tddy-session-lifecycle:test-cursor_cli_from_spec_acceptance
@@ -34,7 +30,6 @@ test  //packages/tddy-session-lifecycle:test-cursor_cli_hooks_acceptance
 test  //packages/tddy-session-lifecycle:test-cursor_cli_resume_chat_acceptance
 test  //packages/tddy-session-lifecycle:test-cursor_cli_session_acceptance
 test  //packages/tddy-session-lifecycle:test-delete_session_escalation
-test  //packages/tddy-session-lifecycle:test-derived_host_start_acceptance
 test  //packages/tddy-session-lifecycle:test-dormant_session_tabs_acceptance
 test  //packages/tddy-session-lifecycle:test-effective_spawn_branch_acceptance
 test  //packages/tddy-session-lifecycle:test-ensure_project_home_session_acceptance
@@ -45,7 +40,6 @@ test  //packages/tddy-session-lifecycle:test-harness_clis_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-headless_claude_subagent_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-headless_subagents_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-host_coding_agents
-test  //packages/tddy-session-lifecycle:test-host_launch_one_call_start_acceptance
 test  //packages/tddy-session-lifecycle:test-host_without_integrations
 test  //packages/tddy-session-lifecycle:test-launcher_names_no_agent
 test  //packages/tddy-session-lifecycle:test-list_sessions_enriched
@@ -58,16 +52,13 @@ test  //packages/tddy-session-lifecycle:test-no_agent_name_gates
 test  //packages/tddy-session-lifecycle:test-opencode_cli_session
 test  //packages/tddy-session-lifecycle:test-operator_session_starter_unit
 test  //packages/tddy-session-lifecycle:test-orchestrator_session_acceptance
-test  //packages/tddy-session-lifecycle:test-orchestrator_target_start_acceptance
 test  //packages/tddy-session-lifecycle:test-passphrase_notices_acceptance
 test  //packages/tddy-session-lifecycle:test-pr_stack_spawn_args
-test  //packages/tddy-session-lifecycle:test-refused_delete_keeps_the_session_acceptance
-test  //packages/tddy-session-lifecycle:test-remote_hooks_session_acceptance
 test  //packages/tddy-session-lifecycle:test-remote_managed_worktree_acceptance
-test  //packages/tddy-session-lifecycle:test-remote_target_session_acceptance
 test  //packages/tddy-session-lifecycle:test-resume_session_requires_a_recorded_tool_path
 test  //packages/tddy-session-lifecycle:test-rpc_families_port_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_agent_tab_acceptance
+test  //packages/tddy-session-lifecycle:test-sandbox_behavior_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_shell_tab_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_shell_tab_jail_linux
 test  //packages/tddy-session-lifecycle:test-sandbox_shutdown_acceptance
@@ -78,6 +69,7 @@ test  //packages/tddy-session-lifecycle:test-sandboxed_cli_harness_acceptance
 test  //packages/tddy-session-lifecycle:test-sandboxed_codebase_lifecycle_acceptance
 test  //packages/tddy-session-lifecycle:test-sandboxed_codebase_placement_acceptance
 test  //packages/tddy-session-lifecycle:test-sandboxed_cursor_cli_acceptance
+test  //packages/tddy-session-lifecycle:test-sandboxed_session_lifecycle_acceptance
 test  //packages/tddy-session-lifecycle:test-session_attach_staging_scope_acceptance
 test  //packages/tddy-session-lifecycle:test-session_branch_conflict_acceptance
 test  //packages/tddy-session-lifecycle:test-session_ended_notification_acceptance
@@ -97,7 +89,6 @@ test  //packages/tddy-session-lifecycle:test-session_workflow_files_rpc
 test  //packages/tddy-session-lifecycle:test-sessions_base_path_mismatch
 test  //packages/tddy-session-lifecycle:test-signal_session
 test  //packages/tddy-session-lifecycle:test-split_session_roster_routing_acceptance
-test  //packages/tddy-session-lifecycle:test-ssh_exec_start_acceptance
 test  //packages/tddy-session-lifecycle:test-stack_node_link_failure_tolerance_acceptance
 test  //packages/tddy-session-lifecycle:test-staging_rpc_acceptance
 test  //packages/tddy-session-lifecycle:test-start_cancel_acceptance
@@ -105,7 +96,8 @@ test  //packages/tddy-session-lifecycle:test-start_phase_acceptance
 test  //packages/tddy-session-lifecycle:test-start_task_log_acceptance
 test  //packages/tddy-session-lifecycle:test-stream_agent_activity_delta_rpc_acceptance
 test  //packages/tddy-session-lifecycle:test-supervisor_spawn_delegation
-test  //packages/tddy-session-lifecycle:test-tab_roster_acceptance
+test  //packages/tddy-session-lifecycle:test-target_agent_tab_acceptance
+test  //packages/tddy-session-lifecycle:test-target_shell_tab_acceptance
 test  //packages/tddy-session-lifecycle:test-task_service_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_control_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_input_ack_acceptance
@@ -113,9 +105,6 @@ test  //packages/tddy-session-lifecycle:test-terminal_input_while_holding_contro
 test  //packages/tddy-session-lifecycle:test-terminal_mode_replay_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_session_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_session_usage_acceptance
-test  //packages/tddy-session-lifecycle:test-tmux_new_session_acceptance
-test  //packages/tddy-session-lifecycle:test-tmux_tabs_acceptance
-test  //packages/tddy-session-lifecycle:test-tmux_wrapped_tab_acceptance
 test  //packages/tddy-session-lifecycle:test-token_renewal_constants_agree
 test  //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test  //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
@@ -129,21 +118,32 @@ test  //packages/tddy-session-lifecycle:test-workspace_session_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_deletion_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_placement_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_start_acceptance
-test  //packages/tddy-session-lifecycle:test-yaml_only_agent_acceptance
-excluded packages/tddy-session-lifecycle/tests/claude_cli_tmux_session_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/close_session.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/delete_session.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/primary_checkout_claim_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/resume_tab_roster_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/sandbox_behavior_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/sandboxed_session_lifecycle_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-cli_spec_features_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_reattach_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-cli_harness_tmux_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-close_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-close_target_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-coder_target_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-delete_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-derived_host_start_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-host_launch_one_call_start_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-orchestrator_target_start_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-primary_checkout_claim_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-refused_delete_keeps_the_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_hooks_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_target_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-resume_tab_roster_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-shutdown_terminations
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tab_roster_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-target_git_key_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_new_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-yaml_only_agent_acceptance
+excluded packages/tddy-session-lifecycle/tests/ssh_exec_start_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 excluded packages/tddy-session-lifecycle/tests/session_room_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 excluded packages/tddy-session-lifecycle/whole/tools-cli-tests/tests/session_sync_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/shutdown_terminations.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/target_agent_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/target_git_key_session_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-excluded packages/tddy-session-lifecycle/tests/target_shell_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
-test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-cli_spec_features_acceptance
 test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-tool_session_host_socket
 test  //packages/tddy-model-registry:test-model_registry_service_acceptance
 test  //packages/tddy-tool-engine:test-tool_engine_acceptance

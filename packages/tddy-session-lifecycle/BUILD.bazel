@@ -74,6 +74,37 @@ tddy_rust_crate(
         # name (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
         "tests/ssh_exec_start_acceptance.rs",
     ],
+    # Tests that run host tools Bazel does not deliver — `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen`
+    # (a target reached over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`
+    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        # tmux
+        "tests/claude_cli_tmux_reattach_acceptance.rs",
+        "tests/claude_cli_tmux_session_acceptance.rs",
+        "tests/cli_harness_tmux_acceptance.rs",
+        "tests/close_session.rs",
+        "tests/coder_target_session_acceptance.rs",
+        "tests/delete_session.rs",
+        "tests/primary_checkout_claim_acceptance.rs",
+        "tests/refused_delete_keeps_the_session_acceptance.rs",
+        "tests/resume_tab_roster_acceptance.rs",
+        "tests/shutdown_terminations.rs",
+        "tests/tab_roster_acceptance.rs",
+        "tests/tmux_new_session_acceptance.rs",
+        "tests/tmux_tabs_acceptance.rs",
+        "tests/tmux_wrapped_tab_acceptance.rs",
+        "tests/yaml_only_agent_acceptance.rs",
+        # ssh
+        "tests/close_target_session.rs",
+        "tests/derived_host_start_acceptance.rs",
+        "tests/host_launch_one_call_start_acceptance.rs",
+        "tests/orchestrator_target_start_acceptance.rs",
+        "tests/remote_hooks_session_acceptance.rs",
+        "tests/remote_target_session_acceptance.rs",
+        # ssh-keygen
+        "tests/target_git_key_session_acceptance.rs",
+    ],
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs:specs"],
         "tests/no_agent_name_gates.rs": ["//:workspace-cargo-files"],
