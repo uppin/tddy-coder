@@ -5,7 +5,7 @@
 **Type**: Refactor
 **Complexity**: 4 — 6 crate(s), 6 allowlist row(s) cut, a new contract part + constructor/port threading across crate boundaries
 **Snapshot mode:** full
-**PR**: _(pass 2)_ · **Branch**: `feature/flat-deps/metrics-automations-contract` · **Title**: `refactor(metrics,automations): reach metrics and automations through their APIs and cut six edges (#flat-deps 5/15)`
+**PR**: [#1375](https://github.com/uppin/tddy-coder/pull/1375) · **Branch**: `feature/flat-deps/metrics-automations-contract` · **Title**: `refactor(metrics,automations): reach metrics and automations through their APIs and cut six edges (#flat-deps 5/15)`
 
 ## Initial Discovery
 
@@ -148,8 +148,8 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-metrics-automations-contra
 
 - [x] Record initial discovery
 - [x] Create changeset
-- [ ] Create failing acceptance tests (rows deleted; guard red)
-- [ ] Run acceptance tests (verify they fail)
+- [x] Create failing acceptance tests (rows deleted; guard red)
+- [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
 - [ ] TDD Green — cut every edge
 - [ ] Validate changes
