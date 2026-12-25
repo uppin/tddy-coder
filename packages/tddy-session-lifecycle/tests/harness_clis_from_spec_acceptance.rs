@@ -294,14 +294,18 @@ mod host {
         session_id: Option<&str>,
         hook_token: Option<&str>,
     ) {
-        let head: Vec<&str> = argv[..expected.len() + 1]
+        // Every muse launch also carries the repo-bound permission policy first
+        // (`--hooks .agents/permissions/muse-hooks.json`, from muse.yaml, #1361).
+        let repo_hooks = ["--hooks", ".agents/permissions/muse-hooks.json"];
+        let head: Vec<&str> = argv[..expected.len() + 1 + repo_hooks.len()]
             .iter()
             .map(String::as_str)
             .collect();
         let mut want = vec![stub];
+        want.extend(repo_hooks);
         want.extend(expected.iter().copied());
         assert_eq!(head, want);
-        let tail = &argv[expected.len() + 1..];
+        let tail = &argv[expected.len() + 1 + repo_hooks.len()..];
         assert_eq!(tail.len(), 2, "one -c hooks entry after {expected:?}");
         assert_eq!(tail[0], "-c");
         let value = tail[1]

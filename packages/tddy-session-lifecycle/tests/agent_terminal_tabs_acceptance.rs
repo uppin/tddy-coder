@@ -189,7 +189,13 @@ async fn an_agent_terminal_runs_that_harness_in_the_sessions_worktree() {
         .expect("a Muse tab starts");
 
     // Then Muse Code is started fresh — no model, no prompt — where the main agent works
-    assert_eq!(daemon.muse.last_spawn_args().await, Vec::<String>::new());
+    assert_eq!(
+        daemon.muse.last_spawn_args().await,
+        vec![
+            "--hooks".to_string(),
+            ".agents/permissions/muse-hooks.json".to_string(),
+        ]
+    );
     assert_eq!(daemon.muse.last_working_directory().await, daemon.worktree);
 }
 

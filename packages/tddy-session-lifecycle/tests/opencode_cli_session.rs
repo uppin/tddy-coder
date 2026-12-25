@@ -507,16 +507,18 @@ async fn starting_a_muse_session_opens_with_its_first_prompt() {
     daemon.assert_agent_is_running(&session_id).await;
     let argv = daemon.last_spawn_args().await;
     assert_eq!(
-        argv[..3],
+        argv[..5],
         vec![
+            "--hooks".to_string(),
+            ".agents/permissions/muse-hooks.json".to_string(),
             "--model".to_string(),
             MUSE_MODEL.to_string(),
             "fix the flaky test".to_string(),
         ]
     );
-    assert_eq!(argv.len(), 5, "one -c hooks entry: {argv:?}");
-    assert_eq!(argv[3], "-c");
-    let value = argv[4]
+    assert_eq!(argv.len(), 7, "one -c hooks entry: {argv:?}");
+    assert_eq!(argv[5], "-c");
+    let value = argv[6]
         .strip_prefix("hooks=")
         .expect("the entry is hooks=<json>");
     let hooks: serde_json::Value = serde_json::from_str(value).expect("the entry is JSON");
@@ -621,7 +623,11 @@ async fn resuming_a_muse_session_continues_its_session() {
     daemon.assert_agent_is_running(STOPPED_SESSION_ID).await;
     assert_eq!(
         daemon.last_spawn_args().await,
-        vec!["--continue".to_string()]
+        vec![
+            "--hooks".to_string(),
+            ".agents/permissions/muse-hooks.json".to_string(),
+            "--continue".to_string(),
+        ]
     );
 }
 

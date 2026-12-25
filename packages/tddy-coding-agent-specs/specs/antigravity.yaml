@@ -1,10 +1,13 @@
 # Antigravity CLI (`agy`) — the interactive coding agent behind `antigravity-cli` sessions.
 #
 # Verified against `agy --help` and `agy models`:
-#   agy [--model M] [--prompt-interactive PROMPT]
+#   agy --settings .agents/permissions/antigravity.json [--model M] [--prompt-interactive PROMPT]
 #       (--dangerously-skip-permissions | [--mode MODE]) <slot flags>   a start
-#   agy --continue (--dangerously-skip-permissions | [--mode MODE])
-#       <slot flags>                                                    a resume
+#   agy --settings .agents/permissions/antigravity.json --continue
+#       (--dangerously-skip-permissions | [--mode MODE]) <slot flags>   a resume
+# The settings path is worktree-relative: a launch's working directory is its worktree, and
+# the file is the repo-bound permission rules from #1360. An orchestrator launch's
+# `settings_permissions` slot still splices its own `--settings` afterwards, and wins there.
 #
 # Override whole with `<tddyhome>/tools/antigravity.yaml`. `TDDY_ANTIGRAVITY_CLI` names the binary.
 schema_version: 1
@@ -19,6 +22,8 @@ run:
   transport: pty
   argv:
     - "{binary}"
+    - "--settings"
+    - ".agents/permissions/antigravity.json"
     - if: resume
       then:
         - if: conversation_id
