@@ -25,7 +25,7 @@ pub(crate) const MAIN_VARIABLES: &[&str] =
 /// matching `main.path` merged into one row), then its children depth-first, siblings by id.
 /// `None` when the session has no conversation id to look for.
 pub(crate) fn conversation_rows(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     source: &JsonlSource,
     ctx: &UsageContext,
 ) -> Option<Vec<ConversationRecord>> {
@@ -112,7 +112,7 @@ struct Identified {
 /// root file matching `main.match`, its children every file declaring a conversation as its parent,
 /// to any depth. `None` when no file qualifies as the main conversation.
 fn identified_rows(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     source: &JsonlSource,
     identity: &IdentitySpec,
     ctx: &UsageContext,
@@ -177,7 +177,7 @@ fn identified_rows(
 /// The rows of every file declaring `parent_id` as its parent, depth-first, siblings by id.
 #[allow(clippy::too_many_arguments)]
 fn spawned_rows<'a>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     parent_id: &str,
     files: &'a [Identified],
     depth: usize,
@@ -212,7 +212,7 @@ fn spawned_rows<'a>(
 }
 
 /// The JSON lines among the file's first [`HEADER_LINES`]; an unreadable file has none.
-fn header_values(fs: &dyn tddy_fs::Fs, file: &Path) -> Vec<serde_json::Value> {
+fn header_values(fs: &dyn tddy_fs_contract::Fs, file: &Path) -> Vec<serde_json::Value> {
     // The port has no streaming read, so the file is read whole and only its first
     // [`HEADER_LINES`] lines are parsed — the same lines the streaming reader reached.
     let Ok(text) = fs.read_to_string(file) else {
@@ -234,7 +234,7 @@ fn header_string(header: &[serde_json::Value], field: &FieldPath) -> Option<Stri
 /// The child conversations of `parent_file`, each with its own descendants, in sibling order.
 #[allow(clippy::too_many_arguments)]
 fn children_of(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     parent_file: &Path,
     children: &ChildrenSpec,
     parent_id: &str,
@@ -286,7 +286,12 @@ fn in_sibling_order(
 
 /// The child's display name: the sidecar's field, else the spec's default; its id when the spec
 /// declares no name.
-fn child_name(fs: &dyn tddy_fs::Fs, children: &ChildrenSpec, file: &Path, id: &str) -> String {
+fn child_name(
+    fs: &dyn tddy_fs_contract::Fs,
+    children: &ChildrenSpec,
+    file: &Path,
+    id: &str,
+) -> String {
     let Some(name) = &children.name else {
         return id.to_string();
     };
@@ -346,7 +351,7 @@ fn glob_files(pattern: &str) -> Vec<PathBuf> {
 
 /// One conversation's row, folded from `files` (none: a zero row on the fallback model).
 fn row(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &str,
     id: &str,
     parent_id: Option<&str>,

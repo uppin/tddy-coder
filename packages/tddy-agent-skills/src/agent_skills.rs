@@ -154,15 +154,15 @@ pub fn folder_name_matches_frontmatter_name(folder_name: &str, name: &str) -> Op
 }
 
 /// Hint for cache invalidation: filesystem metadata token for `.agents/skills` (mtime or missing).
-pub fn agents_skills_scan_cache_token(project_root: &Path) -> Option<u64> {
-    agents_skills_scan_cache_token_on(&tddy_fs::DiskFs, project_root)
-}
-
-/// [`agents_skills_scan_cache_token`] through the filesystem port.
-pub fn agents_skills_scan_cache_token_on(fs: &dyn tddy_fs::Fs, project_root: &Path) -> Option<u64> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn agents_skills_scan_cache_token_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    project_root: &Path,
+) -> Option<u64> {
     let skills_root = project_root.join(AGENTS_SKILLS_DIR);
     let meta = fs.metadata(&skills_root).ok()?;
-    if meta.kind != tddy_fs::FsKind::Dir {
+    if meta.kind != tddy_fs_contract::FsKind::Dir {
         log::debug!(
             "agents_skills_scan_cache_token: path exists but not a dir {}",
             skills_root.display()
@@ -182,7 +182,7 @@ pub fn agents_skills_scan_cache_token_on(fs: &dyn tddy_fs::Fs, project_root: &Pa
 }
 
 fn scan_one_skill_dir(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     skills_root: &Path,
     folder_name: String,
     report: &mut SkillScanReport,
@@ -190,7 +190,8 @@ fn scan_one_skill_dir(
     let skill_dir = skills_root.join(&folder_name);
     let skill_md_path = skill_dir.join("SKILL.md");
     // `metadata_follow`, as before: `is_file` follows a link.
-    if !matches!(fs.metadata_follow(&skill_md_path), Ok(m) if m.kind == tddy_fs::FsKind::File) {
+    if !matches!(fs.metadata_follow(&skill_md_path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
+    {
         log::debug!(
             "scan_one_skill_dir: skip {} (no SKILL.md)",
             skill_dir.display()
@@ -265,13 +266,10 @@ fn scan_one_skill_dir(
 }
 
 /// Scan `.agents/skills/<name>/SKILL.md` under `project_root` and classify valid vs invalid skills.
-pub fn scan_skills_at_project_root(project_root: &Path) -> SkillScanReport {
-    scan_skills_at_project_root_on(&tddy_fs::DiskFs, project_root)
-}
-
-/// [`scan_skills_at_project_root`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn scan_skills_at_project_root_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     project_root: &Path,
 ) -> SkillScanReport {
     let skills_root = project_root.join(AGENTS_SKILLS_DIR);
@@ -293,7 +291,7 @@ pub fn scan_skills_at_project_root_on(
     };
     for entry in entries {
         // `metadata`, as before: the walk does not follow a link, and a link holds no skill.
-        if !matches!(fs.metadata(&entry), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+        if !matches!(fs.metadata(&entry), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir) {
             continue;
         }
         let folder_name = entry
@@ -312,12 +310,12 @@ pub fn scan_skills_at_project_root_on(
 }
 
 /// Entries shown when the user types `/` in the feature prompt: built-ins plus valid skills.
-pub fn slash_menu_entries(project_root: &Path) -> Vec<SlashMenuEntry> {
-    slash_menu_entries_on(&tddy_fs::DiskFs, project_root)
-}
-
-/// [`slash_menu_entries`] through the filesystem port.
-pub fn slash_menu_entries_on(fs: &dyn tddy_fs::Fs, project_root: &Path) -> Vec<SlashMenuEntry> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn slash_menu_entries_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    project_root: &Path,
+) -> Vec<SlashMenuEntry> {
     log::debug!(
         "slash_menu_entries: project_root={}",
         project_root.display()
@@ -342,13 +340,13 @@ pub fn slash_menu_entries_on(fs: &dyn tddy_fs::Fs, project_root: &Path) -> Vec<S
     items
 }
 
-/// Same ordering as [`slash_menu_entries`], as [`SlashMenuItem`] (for tests and callers that only need ids).
-pub fn slash_menu_items(project_root: &Path) -> Vec<SlashMenuItem> {
-    slash_menu_items_on(&tddy_fs::DiskFs, project_root)
-}
-
-/// [`slash_menu_items`] through the filesystem port.
-pub fn slash_menu_items_on(fs: &dyn tddy_fs::Fs, project_root: &Path) -> Vec<SlashMenuItem> {
+/// Same ordering as [`slash_menu_entries_on`], as [`SlashMenuItem`] (for tests and callers that only need ids).
+///
+/// `fs` is the filesystem port it goes through.
+pub fn slash_menu_items_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    project_root: &Path,
+) -> Vec<SlashMenuItem> {
     slash_menu_entries_on(fs, project_root)
         .into_iter()
         .map(|e| match e {
@@ -360,16 +358,10 @@ pub fn slash_menu_items_on(fs: &dyn tddy_fs::Fs, project_root: &Path) -> Vec<Sla
 }
 
 /// Read `.agents/skills/<skill_name>/SKILL.md` and return the markdown body after YAML frontmatter.
-pub fn read_skill_markdown_body_for_compose(
-    project_root: &Path,
-    skill_name: &str,
-) -> Result<String, String> {
-    read_skill_markdown_body_for_compose_on(&tddy_fs::DiskFs, project_root, skill_name)
-}
-
-/// [`read_skill_markdown_body_for_compose`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn read_skill_markdown_body_for_compose_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     project_root: &Path,
     skill_name: &str,
 ) -> Result<String, String> {
@@ -518,7 +510,7 @@ mod agent_skills_unit_red {
         std::fs::create_dir_all(root.join(AGENTS_SKILLS_DIR).join("x")).expect("mkdir");
 
         // When
-        let token = agents_skills_scan_cache_token(&root);
+        let token = agents_skills_scan_cache_token_on(&tddy_fs_testing::DiskFs, &root);
 
         // Then
         assert!(

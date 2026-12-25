@@ -160,7 +160,7 @@ async fn the_sweep_closes_an_idle_vault_nobody_looked_at() {
     let clock = AHandDrivenClock::new();
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_pending_lifetime(None)
             .with_idle_lifetime(Some(AN_HOUR)),

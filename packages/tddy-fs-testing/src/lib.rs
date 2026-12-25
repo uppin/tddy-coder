@@ -1,6 +1,29 @@
-//! Test support for crates migrating onto the port.
+//! Test support for crates on the filesystem port: the adapters their tests drive, and the guards over
+//! their own production code.
+//!
+//! [`DiskFs`] is the real disk and [`MemFs`] an in-memory tree; both implement the contract's `Fs`, so
+//! they are what a test hands to a module's port.
+
+mod disk;
 
 use std::path::{Path, PathBuf};
+
+pub use disk::DiskFs;
+pub use tddy_fs_contract::{Fs, FsKind, FsMetadata};
+pub use tddy_fs_mem::MemFs;
+
+/// A `DiskFs` as the port a module takes.
+#[must_use]
+pub fn disk_fs() -> std::sync::Arc<dyn Fs> {
+    std::sync::Arc::new(DiskFs)
+}
+
+/// An empty `MemFs` as the port a module takes. Use [`MemFs::new`] to keep the concrete handle for
+/// fault injection.
+#[must_use]
+pub fn mem_fs() -> std::sync::Arc<dyn Fs> {
+    std::sync::Arc::new(MemFs::new())
+}
 
 /// Every place under `crate_dir/src` where production code reaches the disk without the port:
 /// `std::fs`, `tokio::fs`, or a bare `fs::` path, as `"<relative file>:<line>: <text>"`.

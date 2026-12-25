@@ -77,7 +77,7 @@ pub(crate) struct ContextFile {
 /// A dangling link is skipped: it has no bytes to sync and never had.
 pub(crate) fn walk_context_files(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
@@ -95,7 +95,7 @@ struct ContextTree {
     links: Vec<ContextLink>,
 }
 
-/// The walk behind [`walk_context_files`] and [`context_reach`], under the canonical `root`.
+/// The walk behind [`walk_context_files`] and [`context_reach_on`], under the canonical `root`.
 ///
 /// In this order, so nothing is crawled on behalf of a link that is about to be dropped: list the
 /// allow-listed tree; drop the links (and followed preamble links) whose unnamed target git
@@ -104,7 +104,7 @@ struct ContextTree {
 /// predicate withholds.
 fn context_tree(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
@@ -215,19 +215,11 @@ impl ContextReach {
 }
 
 /// What the walk of `root` lists ([`ContextReach`]).
-pub fn context_reach(
-    git: &GitProgram,
-    root: &Path,
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
-) -> anyhow::Result<ContextReach> {
-    context_reach_on(git, &tddy_fs::DiskFs, root, globs, guidance_files)
-}
-
-/// [`context_reach`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn context_reach_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
@@ -254,7 +246,7 @@ pub fn context_reach_on(
 /// the link itself.
 #[allow(clippy::too_many_arguments)]
 fn collect_allow_listed(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &Path,
     dir_rel: &str,
     root: &Path,
@@ -280,7 +272,7 @@ fn collect_allow_listed(
         };
         // `metadata`, so a link is seen as a link rather than as whatever it points at.
         let file_type = fs.metadata(&entry)?.kind;
-        if file_type == tddy_fs::FsKind::Symlink {
+        if file_type == tddy_fs_contract::FsKind::Symlink {
             if is_preamble_path(&rel_path, guidance_files) {
                 if let Some(target) =
                     resolve_preamble_link(fs, &entry, &rel_path, root, globs, guidance_files)?
@@ -315,7 +307,7 @@ fn collect_allow_listed(
                 },
             );
             links.push((target, link));
-        } else if file_type == tddy_fs::FsKind::Dir {
+        } else if file_type == tddy_fs_contract::FsKind::Dir {
             if could_contain_matches(&rel_path, globs) {
                 collect_allow_listed(
                     fs,
@@ -328,7 +320,9 @@ fn collect_allow_listed(
                     links,
                 )?;
             }
-        } else if file_type == tddy_fs::FsKind::File && matches_context_globs(&rel_path, globs) {
+        } else if file_type == tddy_fs_contract::FsKind::File
+            && matches_context_globs(&rel_path, globs)
+        {
             found.insert(
                 rel_path.clone(),
                 ContextFile {
@@ -351,7 +345,7 @@ fn collect_allow_listed(
 /// not expose `.claude/settings.local.json`, and no symlink inside it is followed or listed (one
 /// hop). [`is_reached_through_link`] asks the receiving syncer's half of the same question.
 fn pull_in_link_target(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     target: &Path,
     target_rel: &str,
     read_as: &str,
@@ -359,7 +353,7 @@ fn pull_in_link_target(
 ) -> anyhow::Result<()> {
     // `target` is canonical, so this is the target itself and never another link.
     let file_type = fs.metadata(target)?.kind;
-    if file_type == tddy_fs::FsKind::File {
+    if file_type == tddy_fs_contract::FsKind::File {
         found
             .entry(target_rel.to_string())
             .or_insert_with(|| ContextFile {
@@ -367,7 +361,7 @@ fn pull_in_link_target(
                 source: target.to_path_buf(),
                 symlink_target: None,
             });
-    } else if file_type == tddy_fs::FsKind::Dir {
+    } else if file_type == tddy_fs_contract::FsKind::Dir {
         for entry in fs.read_dir(target)? {
             let Some(name) = entry
                 .file_name()
@@ -384,7 +378,7 @@ fn pull_in_link_target(
                 );
                 continue;
             }
-            if fs.metadata(&entry)?.kind == tddy_fs::FsKind::Symlink {
+            if fs.metadata(&entry)?.kind == tddy_fs_contract::FsKind::Symlink {
                 log::debug!(
                     "context_manifest: {rel_path} is a link inside a pulled-in tree; links pull \
                      in one hop only, so it is not listed"

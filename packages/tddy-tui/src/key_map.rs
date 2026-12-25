@@ -255,7 +255,7 @@ mod tests {
     #[test]
     fn feature_input_enter_with_text_returns_submit() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.feature_edit.set_plain_text("Build auth");
 
         // When / Then
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn feature_input_enter_empty_returns_none() {
         // Given
-        let vs = ViewState::new();
+        let vs = ViewState::new(tddy_fs_testing::disk_fs());
 
         // When / Then
         let intent = key_event_to_intent(enter_key(), &AppMode::FeatureInput, &vs, false);
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn enter_at_end_approve_returns_approve_session_document() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = true;
         vs.markdown_end_button_selected = 0;
         let mode = AppMode::MarkdownViewer {
@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn enter_at_end_refine_returns_refine_session_document() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = true;
         vs.markdown_end_button_selected = 1;
         let mode = AppMode::MarkdownViewer {
@@ -309,7 +309,7 @@ mod tests {
     #[test]
     fn enter_when_not_at_end_returns_none() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = false;
         let mode = AppMode::MarkdownViewer {
             content: "plan content".to_string(),
@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn enter_on_resume_option_maps_to_resume_from_error_intent() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.error_recovery_selected = 0;
         let mode = AppMode::ErrorRecovery {
             error_message: "some error".to_string(),
@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn enter_on_continue_with_agent_option_maps_to_continue_with_agent_intent() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.error_recovery_selected = 1;
         let mode = AppMode::ErrorRecovery {
             error_message: "some error".to_string(),
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn enter_on_exit_option_maps_to_quit_intent() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.error_recovery_selected = 2;
         let mode = AppMode::ErrorRecovery {
             error_message: "some error".to_string(),
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn markdown_viewer_approval_and_refine_use_alt_modifier() {
         // Given
-        let vs = ViewState::new();
+        let vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::MarkdownViewer {
             content: "# PRD".to_string(),
         };

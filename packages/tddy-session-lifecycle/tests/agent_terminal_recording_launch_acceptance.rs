@@ -156,7 +156,7 @@ const OBSERVE: Duration = Duration::from_secs(10);
 /// The recording at `path` once it holds the stub's output.
 async fn recording_of_the_stub(path: &std::path::Path) -> CaptureRecording {
     eventually("a recording of the stub agent's output", OBSERVE, || {
-        let recording = CaptureRecording::read(path)
+        let recording = CaptureRecording::read_on(&tddy_fs::DiskFs, path)
             .map_err(|e| format!("{} is not a readable recording yet: {e}", path.display()))?;
         if String::from_utf8_lossy(&recording.data).contains("STUB-AGENT-OUTPUT") {
             Ok(recording)

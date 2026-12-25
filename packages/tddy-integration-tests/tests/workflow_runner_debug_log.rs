@@ -28,7 +28,7 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
 
     let session_id = "test-debug-log-session";
 
-    tddy_core::init_tddy_logger_legacy(false, None, None);
+    tddy_core::init_tddy_logger_legacy(std::sync::Arc::new(tddy_fs::DiskFs), false, None, None);
 
     run_workflow(
         &tddy_fs::DiskFs,

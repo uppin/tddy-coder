@@ -560,7 +560,7 @@ async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
         .into_inner()
         .session_id;
 
-    let tool_ipc = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&session_id);
+    let tool_ipc = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, &session_id);
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     while !tool_ipc.exists() {

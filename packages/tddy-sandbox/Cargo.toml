@@ -6,7 +6,7 @@ description = "Cross-platform sandbox abstraction for running confined agent pro
 
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 libc = "0.2"
 # `#fs-port`: the filesystem port every disk read and write goes through.
 anyhow = "1"

@@ -14,7 +14,7 @@ impl ConversationWorktree {
     /// for its staging state and never written, and the pulled changes arrive unstaged.
     pub(crate) async fn apply_3way(
         &self,
-        fs: &tddy_fs::AsyncFs,
+        fs: &tddy_fs_contract::AsyncFs,
         patch: &[u8],
         touched: &[u8],
     ) -> Result<Vec<String>, WorktreeError> {

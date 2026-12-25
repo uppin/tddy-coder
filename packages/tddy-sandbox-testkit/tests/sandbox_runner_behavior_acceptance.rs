@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_sandbox::format_egress_logs;
+use tddy_sandbox::format_egress_logs_on;
 use tddy_sandbox_darwin::SandboxRunnerArgs;
 use tddy_sandbox_fixtures::write_exec_plan_with_shim;
 use tddy_sandbox_fixtures::{
@@ -47,7 +47,7 @@ async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
             panic!(
                 "timed out waiting for sandbox-runner ready marker at {}\n{}",
                 ready_marker.display(),
-                format_egress_logs(egress)
+                format_egress_logs_on(&tddy_fs_testing::DiskFs, egress)
             );
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -141,7 +141,7 @@ async fn sandbox_runner_streams_demo_tui_dimensions_on_session_channel() {
         assert!(
             terminal_text.contains("DEMO TUI W="),
             "demo-tui must render PTY dimensions, got:\n{terminal_text}\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -186,7 +186,7 @@ async fn sandbox_runner_relays_claude_llm_egress_via_session_channel() {
         assert!(
             terminal_text.contains(EGRESS_PROBE_SESSION_CHANNEL_OK),
             "LLM egress must relay via SessionChannel EgressRequest, got:\n{terminal_text}\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -227,7 +227,7 @@ async fn sandbox_runner_tunnels_https_proxy_connect_via_session_channel() {
         assert!(
             terminal_text.contains(CONNECT_PROBE_TUNNEL_OK),
             "HTTPS_PROXY CONNECT must tunnel via SessionChannel, got:\n{terminal_text}\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;

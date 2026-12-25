@@ -845,6 +845,7 @@ async fn a_conversation_worktree_of(
 ) -> ConversationWorktree {
     ConversationWorktrees::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
         daemon.recorded_worktree_of(session_id),
         session_id,
     )

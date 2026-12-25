@@ -7,7 +7,7 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_builtin_binding, the_row, the_tree, usage};
-use tddy_usage::account;
+use tddy_usage::account_on;
 
 const OPUS: &str = "claude-opus-4-8";
 const HAIKU: &str = "claude-haiku-4-5";
@@ -22,7 +22,11 @@ fn a_message_written_as_several_lines_is_counted_once() {
         .assistant_message_in_blocks("msg_02", OPUS, usage(3, 40), 3);
 
     // When
-    let records = account(&the_builtin_binding("claude.yaml"), &home.session("sess-1"));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("claude.yaml"),
+        &home.session("sess-1"),
+    );
 
     // Then
     let main = the_row(&records, "sess-1");
@@ -45,7 +49,11 @@ fn cache_read_and_cache_write_are_reported_beside_fresh_input() {
         );
 
     // When
-    let records = account(&the_builtin_binding("claude.yaml"), &home.session("sess-1"));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("claude.yaml"),
+        &home.session("sess-1"),
+    );
 
     // Then
     let main = the_row(&records, "sess-1");
@@ -76,7 +84,11 @@ fn a_subagent_of_a_subagent_is_a_child_of_its_parent() {
     .assistant_message("msg_b", HAIKU, usage(30, 3));
 
     // When
-    let records = account(&the_builtin_binding("claude.yaml"), &home.session("sess-1"));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("claude.yaml"),
+        &home.session("sess-1"),
+    );
 
     // Then
     assert_eq!(
@@ -107,7 +119,11 @@ fn a_subagent_is_named_from_its_sidecar_and_defaults_when_it_has_none() {
         .assistant_message("msg_b", HAIKU, usage(30, 3));
 
     // When
-    let records = account(&the_builtin_binding("claude.yaml"), &home.session("sess-1"));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("claude.yaml"),
+        &home.session("sess-1"),
+    );
 
     // Then
     assert_eq!(
@@ -130,7 +146,11 @@ fn every_transcript_matching_the_main_path_is_merged() {
         .garbage_line();
 
     // When
-    let records = account(&the_builtin_binding("claude.yaml"), &home.session("sess-1"));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("claude.yaml"),
+        &home.session("sess-1"),
+    );
 
     // Then
     let main = the_row(&records, "sess-1");
@@ -152,7 +172,8 @@ fn a_session_with_no_transcript_reports_a_zero_row_with_the_fallback_model() {
     let home = an_agent_home();
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("claude.yaml"),
         &home.session("sess-missing"),
     );
@@ -180,7 +201,8 @@ fn the_claude_acp_spec_reads_the_same_transcripts() {
         .assistant_message_in_blocks("msg_01", OPUS, usage(7, 70).with_cache(700, 0), 2);
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("claude-acp.yaml"),
         &home.session("sess-1"),
     );

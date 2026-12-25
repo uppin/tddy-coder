@@ -471,7 +471,10 @@ async fn stub_backend_fail_parse_returns_malformed() {
 async fn flow_runner_single_task_execution() {
     let dir = std::env::temp_dir().join(format!("tddy-workflow-single-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let task = Arc::new(EchoTask::new("echo"));
     let graph = Arc::new(
@@ -503,7 +506,10 @@ async fn flow_runner_single_task_execution() {
 async fn session_resume_after_save() {
     let dir = std::env::temp_dir().join(format!("tddy-workflow-resume-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let t1 = Arc::new(EchoTask::new("t1"));
     let t2 = Arc::new(EchoTask::new("t2"));
@@ -574,7 +580,10 @@ async fn flow_runner_tdd_full_sequence_completes() {
     let dir = std::env::temp_dir().join(format!("tddy-flowrunner-full-seq-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create dir");
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let backend = Arc::new(StubBackend::new());
     let graph = Arc::new(build_tdd_workflow_graph(
@@ -789,7 +798,10 @@ async fn flow_runner_hooks_called_in_order() {
     let dir = std::env::temp_dir().join(format!("tddy-flowrunner-hooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let hooks = Arc::new(RecordHooks::new());
     let t1 = Arc::new(EchoTask::new("t1"));
@@ -828,7 +840,10 @@ async fn flow_runner_none_hooks_works() {
         std::env::temp_dir().join(format!("tddy-flowrunner-none-hooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let task = Arc::new(EchoTask::new("echo"));
     let graph = Arc::new(
@@ -865,7 +880,10 @@ async fn flow_runner_before_task_error_propagates() {
         std::env::temp_dir().join(format!("tddy-flowrunner-before-err-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let hooks = Arc::new(FailBeforeHooks);
     let task = Arc::new(EchoTask::new("echo"));
@@ -902,7 +920,10 @@ async fn flow_runner_on_error_called_when_task_fails() {
     let dir = std::env::temp_dir().join(format!("tddy-flowrunner-on-error-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let hooks = Arc::new(RecordHooks::new());
     let task = Arc::new(FailingTask::new("fail"));
@@ -961,7 +982,10 @@ async fn flow_runner_returns_elicitation_needed_when_hook_signals() {
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let hooks = Arc::new(ElicitationHooks::new("t1"));
     let t1 = Arc::new(EchoTask::new("t1"));
@@ -1019,7 +1043,10 @@ async fn flow_runner_returns_paused_when_no_elicitation() {
         std::env::temp_dir().join(format!("tddy-flowrunner-no-elicit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let hooks = Arc::new(ElicitationHooks::new("other_task"));
     let t1 = Arc::new(EchoTask::new("t1"));
@@ -1217,9 +1244,10 @@ async fn ac_setup_flow(
     std::fs::create_dir_all(session_dir.join(WORKFLOW_ENGINE_STORAGE_SUBDIR))
         .expect("workflow storage dir seed");
 
-    let storage = Arc::new(FileSessionStorage::new(workflow_engine_storage_dir(
-        &session_dir,
-    )));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        workflow_engine_storage_dir(&session_dir),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
     let graph = ac_invoke_only_graph(backend);
     let workflow_session_key = format!("acct-wf-{}", uuid::Uuid::now_v7());
     let session = Session::new_from_task(

@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use std::path::PathBuf;
 use std::process::Child;
-use tddy_fs::Fs as _;
 
 /// Specification for spawning a confined process.
 #[derive(Debug, Clone)]
@@ -35,9 +34,9 @@ pub struct SandboxSpec {
 impl SandboxSpec {
     /// Pick a short, canonical AF_UNIX socket path that fits within `SUN_LEN` (104 bytes on
     /// macOS), regardless of how deep the session directory is. Lives under the real per-user
-    /// temp (`std::env::temp_dir()`, canonicalized) with a short session-derived name.
-    pub fn short_ipc_socket_path(session_id: &str) -> PathBuf {
-        let tmp = tddy_fs::DiskFs
+    /// temp (`std::env::temp_dir()`, canonicalized through `fs`) with a short session-derived name.
+    pub fn short_ipc_socket_path(fs: &dyn tddy_fs_contract::Fs, session_id: &str) -> PathBuf {
+        let tmp = fs
             .canonicalize(&std::env::temp_dir())
             .unwrap_or_else(|_| std::env::temp_dir());
         // FNV-1a 64 of the whole id: the first characters of a UUIDv7 are its millisecond
@@ -165,7 +164,7 @@ mod tests {
 
     /// The file name of `session_id`'s tool-IPC socket.
     fn socket_name_of(session_id: &str) -> String {
-        SandboxSpec::short_ipc_socket_path(session_id)
+        SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, session_id)
             .file_name()
             .expect("a socket path names a file")
             .to_string_lossy()
@@ -177,8 +176,8 @@ mod tests {
         // Given two jails of this daemon, for sessions minted in the same millisecond
 
         // When
-        let first = SandboxSpec::short_ipc_socket_path(FIRST_SESSION);
-        let second = SandboxSpec::short_ipc_socket_path(SECOND_SESSION);
+        let first = SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, FIRST_SESSION);
+        let second = SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, SECOND_SESSION);
 
         // Then
         assert_ne!(first, second);
@@ -209,7 +208,7 @@ mod tests {
         let long_session_id = "s".repeat(400);
 
         // When
-        let socket = SandboxSpec::short_ipc_socket_path(&long_session_id);
+        let socket = SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, &long_session_id);
 
         // Then — macOS caps `sun_path` at 104 bytes, its terminating NUL included. A bound, not an
         // exact length: the temp dir the path lives under differs per host.

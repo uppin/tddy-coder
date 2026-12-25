@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_sandbox::format_egress_logs;
+use tddy_sandbox::format_egress_logs_on;
 use tddy_sandbox_darwin::{connect_sandbox_client, SandboxRunnerArgs};
 use tddy_sandbox_fixtures::write_exec_plan;
 use tddy_sandbox_runner::run_exec_plan;
@@ -46,7 +46,7 @@ async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
             panic!(
                 "timed out waiting for sandbox-runner ready marker at {}\n{}",
                 ready_marker.display(),
-                format_egress_logs(egress)
+                format_egress_logs_on(&tddy_fs::DiskFs, egress)
             );
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -187,7 +187,7 @@ async fn sandbox_runner_echo_unary_round_trips() {
             resp.into_inner().message,
             echo_message,
             "Echo must round-trip the message\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -233,7 +233,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             }
             panic!(
                 "EchoStream closed before echo arrived\n{}",
-                format_egress_logs(&egress_for_reader)
+                format_egress_logs_on(&tddy_fs::DiskFs, &egress_for_reader)
             );
         });
 
@@ -250,7 +250,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             .unwrap_or_else(|_| {
                 panic!(
                     "EchoStream response timed out\n{}",
-                    format_egress_logs(&egress)
+                    format_egress_logs_on(&tddy_fs::DiskFs, &egress)
                 )
             })
             .expect("reader task");
@@ -260,7 +260,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             echoed,
             echo_message,
             "EchoStream must echo the inbound message\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -351,7 +351,7 @@ async fn sandbox_runner_session_channel_streams_pty_output_and_accepts_input() {
         assert!(
             saw_argv,
             "SessionChannel must stream stub claude PTY output\n{}",
-            format_egress_logs(&egress_for_reader)
+            format_egress_logs_on(&tddy_fs::DiskFs, &egress_for_reader)
         );
 
         stop_runner(runner_task).await;
@@ -394,7 +394,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
         .unwrap_or_else(|_| {
             panic!(
                 "tool IPC dispatch timed out\n{}",
-                format_egress_logs(&egress)
+                format_egress_logs_on(&tddy_fs::DiskFs, &egress)
             )
         });
 
@@ -405,7 +405,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
             parsed.get("path").and_then(|v| v.as_str()),
             Some("Read"),
             "tool IPC must return host response: {parsed}\n{}",
-            format_egress_logs(&egress)
+            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;

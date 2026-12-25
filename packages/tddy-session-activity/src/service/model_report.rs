@@ -13,7 +13,7 @@ use tddy_coding_agent_specs::ModelReportSource;
 use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
 use tddy_rpc::Status;
 use tddy_service::proto::activity::ReportSessionStatusRequest;
-use tddy_usage::{account, read_usage_context, UsageContext};
+use tddy_usage::{account_on, read_usage_context_on, UsageContext};
 
 use crate::service::ports::UsageBindings;
 use crate::service::ActivityServiceImpl;
@@ -76,7 +76,7 @@ async fn transcript_model(
 ) -> Option<String> {
     let current_conversation = meta.agent_conversations.last().map(|c| c.id.clone());
     let read = tokio::task::spawn_blocking(move || {
-        let context = read_usage_context(&session_dir)?;
+        let context = read_usage_context_on(&tddy_fs::DiskFs, &session_dir)?;
         let section = bindings(&context.spec_id)?;
         let ctx = UsageContext {
             agent_home: context.agent_home,
@@ -86,7 +86,7 @@ async fn transcript_model(
             agent_label: context.spec_id,
             fallback_model: String::new(),
         };
-        account(&section, &ctx)
+        account_on(&tddy_fs::DiskFs, &section, &ctx)
             .into_iter()
             .next()
             .map(|main| main.model)

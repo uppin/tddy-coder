@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use crate::coverage::CaptureProgress;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use tddy_fs_contract::Fs;
 
 #[derive(Parser)]
 #[command(name = "analyze")]
@@ -71,15 +72,16 @@ pub struct AnalyzeDuplicateTestsArgs {
     pub include_test_sources: bool,
 }
 
-pub fn run(args: AnalyzeArgs) -> Result<()> {
+/// Run one `analyze` subcommand, reading and writing its files through the filesystem port `fs`.
+pub fn run(args: AnalyzeArgs, fs: &dyn Fs) -> Result<()> {
     match args.command {
-        AnalyzeCommand::Coverage(coverage) => run_coverage(coverage),
-        AnalyzeCommand::Report(report) => run_report(report),
-        AnalyzeCommand::DuplicateTests(dup) => run_duplicate_tests(dup),
+        AnalyzeCommand::Coverage(coverage) => run_coverage(fs, coverage),
+        AnalyzeCommand::Report(report) => run_report(fs, report),
+        AnalyzeCommand::DuplicateTests(dup) => run_duplicate_tests(fs, dup),
     }
 }
 
-fn run_coverage(args: AnalyzeCoverageArgs) -> Result<()> {
+fn run_coverage(fs: &dyn Fs, args: AnalyzeCoverageArgs) -> Result<()> {
     let coverage_dir = args
         .coverage_dir
         .unwrap_or_else(|| PathBuf::from("coverage"));
@@ -87,7 +89,8 @@ fn run_coverage(args: AnalyzeCoverageArgs) -> Result<()> {
     // Nothing can hang up on a command line: this process *is* the caller, and a `^C` kills it
     // along with the capture. The predicate is what a host serving the same capture to a client
     // passes instead.
-    crate::coverage::capture_coverage(
+    crate::coverage::capture_coverage_on(
+        fs,
         &args.path,
         &coverage_dir,
         &crate::never_cancelled,
@@ -201,12 +204,13 @@ fn human(elapsed: Duration) -> String {
     }
 }
 
-fn run_report(args: AnalyzeReportArgs) -> Result<()> {
+fn run_report(fs: &dyn Fs, args: AnalyzeReportArgs) -> Result<()> {
     // A pass-through cache, because this process scores the tree once and exits: there is no
     // second request for a kept score to answer, and keeping them would only hold memory until
     // the run ended. A warm host passes a keeping one instead, which is the only difference
     // between the two callers.
-    let joined = crate::report::generate_report(
+    let joined = crate::report::generate_report_on(
+        fs,
         &args.coverage_dir,
         &args.path,
         &crate::complexity_cache::PassThroughComplexityCache,
@@ -222,11 +226,12 @@ fn run_report(args: AnalyzeReportArgs) -> Result<()> {
     Ok(())
 }
 
-fn run_duplicate_tests(args: AnalyzeDuplicateTestsArgs) -> Result<()> {
+fn run_duplicate_tests(fs: &dyn Fs, args: AnalyzeDuplicateTestsArgs) -> Result<()> {
     let out = args
         .out
         .unwrap_or_else(|| args.coverage_dir.join("duplicate-tests"));
-    crate::report::generate_duplicate_tests_report(
+    crate::report::generate_duplicate_tests_report_on(
+        fs,
         &args.coverage_dir,
         &out,
         args.min_signature,

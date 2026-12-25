@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
 use tddy_sandbox::{
-    allow_listed_link, clear_context_stale, diff_manifests, mark_context_stale, ContextEntry,
+    allow_listed_link, clear_context_stale_on, diff_manifests, mark_context_stale_on, ContextEntry,
     ContextLink, ContextManifest,
 };
 
@@ -93,7 +93,11 @@ impl ContextSyncer {
     pub fn tick(&self, source: &dyn ContextSource) -> Result<(), Status> {
         match self.synchronize(source) {
             Ok(()) => {
-                if let Err(e) = clear_context_stale(&self.context_dir, &self.guidance_files) {
+                if let Err(e) = clear_context_stale_on(
+                    &tddy_fs::DiskFs,
+                    &self.context_dir,
+                    &self.guidance_files,
+                ) {
                     log::error!(
                         "context_sync: clearing the staleness marker in {:?} failed: {e}",
                         self.context_dir
@@ -108,7 +112,9 @@ impl ContextSyncer {
                 // Best-effort on purpose: the tick already failed, and a directory that cannot be
                 // written is reported through `failure` rather than replaced by a second error
                 // about the warning nobody could write.
-                if let Err(e) = mark_context_stale(&self.context_dir, &self.guidance_files) {
+                if let Err(e) =
+                    mark_context_stale_on(&tddy_fs::DiskFs, &self.context_dir, &self.guidance_files)
+                {
                     log::error!(
                         "context_sync: marking {:?} stale after {failure} failed too: {e}",
                         self.context_dir

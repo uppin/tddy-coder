@@ -479,7 +479,7 @@ mod tests {
     #[test]
     fn click_row_19_when_terminal_sends_1_less_must_select_approve() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         let ev = MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn scroll_in_activity_log_adjusts_scroll_offset() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         let ev = MouseEvent {
             kind: MouseEventKind::ScrollDown,
@@ -526,7 +526,7 @@ mod tests {
     #[test]
     fn click_document_review_approve_produces_intent() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         // dynamic_area.y=18: row 18=header, 19=View, 20=Approve, 21=Refine
         let ev = MouseEvent {
@@ -550,7 +550,7 @@ mod tests {
     #[test]
     fn scroll_in_dynamic_area_navigates_document_review() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.document_review_selected = 1;
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         let ev = MouseEvent {
@@ -576,7 +576,7 @@ mod tests {
     #[test]
     fn click_document_review_refine_selects_refine_not_approve() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         let ev = MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -606,7 +606,7 @@ mod tests {
     #[test]
     fn click_document_review_view_selects_view() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let areas = legacy_plan_review_menu_strip_fixture_80x24();
         let ev = MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -634,7 +634,7 @@ mod tests {
         // Given
         let areas = areas_from_real_layout_80x24_error_recovery();
         let continue_row_raw = areas.dynamic_area.y + 2;
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::ErrorRecovery {
             error_message: "backend timeout".to_string(),
         };
@@ -705,7 +705,7 @@ mod tests {
     #[test]
     fn single_click_in_select_mode_highlights_without_confirming() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         let option_row = areas.dynamic_area.y + 2;
         let ev = MouseEvent {
@@ -732,7 +732,7 @@ mod tests {
     #[test]
     fn double_click_in_select_mode_confirms_selection() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         let option_row = areas.dynamic_area.y + 2;
         let ev = MouseEvent {
@@ -764,7 +764,7 @@ mod tests {
     #[test]
     fn double_click_on_different_rows_does_not_confirm() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         let first_option_row = areas.dynamic_area.y + 2;
         let second_option_row = areas.dynamic_area.y + 3;
@@ -858,7 +858,7 @@ mod tests {
     #[test]
     fn click_enter_affordance_left_border_confirms_select() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         vs.select_selected = 0;
         let r = super::enter_button_rect(&areas);
@@ -881,7 +881,7 @@ mod tests {
     #[test]
     fn click_enter_affordance_corner_cell_confirms_select() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         vs.select_selected = 0;
         let r = super::enter_button_rect(&areas);
@@ -904,7 +904,7 @@ mod tests {
     #[test]
     fn click_enter_affordance_return_symbol_cell_confirms_select() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         vs.select_selected = 0;
         let r = super::enter_button_rect(&areas);
@@ -942,7 +942,7 @@ mod tests {
     #[test]
     fn plan_approval_footer_buttons_in_activity_hit_test() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let area = Rect::new(0, 0, 80, 24);
         let dynamic_h = 0u16;
         let prompt_h = 1u16;
@@ -1033,7 +1033,7 @@ mod tests {
     #[test]
     fn click_stop_affordance_produces_interrupt() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let (mode, areas) = select_mode_fixture_80x24();
         let sr = super::stop_button_rect(&areas);
         assert!(sr.width > 0, "expected Stop pane on 80×24");

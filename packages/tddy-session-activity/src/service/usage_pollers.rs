@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use tddy_rpc::Status;
 use tddy_service::proto::activity::{SessionUsageSnapshot, UsageConversation};
-use tddy_usage::gather_session_usage_for;
+use tddy_usage::gather_session_usage_for_on;
 use tddy_usage::token_accounting::ConversationRecord;
 use tddy_worktree_service::stream::MpscResultStream;
 use tokio::sync::{mpsc, watch};
@@ -108,8 +108,10 @@ async fn poll(
     loop {
         let dir = session_dir.clone();
         let bindings = bindings.clone();
-        let records =
-            tokio::task::spawn_blocking(move || gather_session_usage_for(&dir, &*bindings)).await;
+        let records = tokio::task::spawn_blocking(move || {
+            gather_session_usage_for_on(&tddy_fs::DiskFs, &dir, &*bindings)
+        })
+        .await;
         match records {
             Ok(records) => {
                 let snapshot = snapshot_of(records);

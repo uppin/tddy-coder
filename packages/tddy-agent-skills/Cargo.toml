@@ -9,7 +9,7 @@ log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

@@ -3,7 +3,7 @@
 //! # On-disk format
 //!
 //! One JSON file **per subject** (the user whose vault it is), mode `0600` from its first byte,
-//! replaced by swap-then-rename ([`tddy_fs::Fs::write_atomic`]) so a crash or a full disk can never
+//! replaced by swap-then-rename ([`tddy_fs_contract::Fs::write_atomic`]) so a crash or a full disk can never
 //! leave a truncated vault behind — which would parse as an empty one and read to the operator as
 //! an ordinary "please sign in again".
 //!
@@ -66,7 +66,6 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
-use tddy_fs::Fs;
 use zeroize::Zeroizing;
 
 use crate::api::{AccountId, ProviderId};
@@ -185,30 +184,11 @@ impl CredentialStore {
     /// Create `subject`'s vault at `path`, sealed under a key derived from `passphrase`.
     ///
     /// Only an **absent** file is created: one that exists is [`VaultError::AlreadyInitialized`],
-    /// and is left exactly as it was. Replacing a vault is [`Self::reset`], which never deletes.
-    pub fn create(
-        path: &Path,
-        passphrase: &SecretString,
-        subject: &str,
-    ) -> Result<SessionVault, VaultError> {
-        Self::create_on(Arc::new(tddy_fs::DiskFs), path, passphrase, subject)
-    }
-
-    /// Open `subject`'s vault at `path` with the passphrase it was created under.
+    /// and is left exactly as it was. Replacing a vault is [`Self::reset_on`], which never deletes.
     ///
-    /// A passphrase that does not open it is [`VaultError::Locked`], and nothing is changed. An
-    /// absent file is [`VaultError::Uninitialized`] — opening never creates.
-    pub fn open_with_passphrase(
-        path: &Path,
-        passphrase: &SecretString,
-        subject: &str,
-    ) -> Result<SessionVault, VaultError> {
-        Self::open_with_passphrase_on(Arc::new(tddy_fs::DiskFs), path, passphrase, subject)
-    }
-
-    /// [`Self::create`] through the filesystem port; the returned vault keeps writing through `fs`.
+    /// `fs` is the filesystem port it goes through.
     pub fn create_on(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         path: &Path,
         passphrase: &SecretString,
         subject: &str,
@@ -222,9 +202,14 @@ impl CredentialStore {
         create_file_on(fs, path, passphrase, subject)
     }
 
-    /// [`Self::open_with_passphrase`] through the filesystem port.
+    /// Open `subject`'s vault at `path` with the passphrase it was created under.
+    ///
+    /// A passphrase that does not open it is [`VaultError::Locked`], and nothing is changed. An
+    /// absent file is [`VaultError::Uninitialized`] — opening never creates.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub fn open_with_passphrase_on(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         path: &Path,
         passphrase: &SecretString,
         subject: &str,
@@ -249,7 +234,10 @@ impl CredentialStore {
     /// The old file is **renamed, never deleted**, to `credentials-<hex subject>.locked-<unix
     /// seconds>.vault` beside it, and that path is returned; `None` when there was no file to set
     /// aside. Its records are unreadable without the old passphrase, but they are not destroyed.
-    pub fn reset(
+    ///
+    /// `fs` is the filesystem port it goes through; the returned vault keeps writing through it.
+    pub fn reset_on(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         path: &Path,
         new_passphrase: &SecretString,
         subject: &str,
@@ -258,7 +246,6 @@ impl CredentialStore {
         // into the old file after it is set aside, or into the gap before the fresh one exists.
         // The old file is not parsed first — a reset is also the way out of a vault this build
         // cannot read.
-        let fs = Arc::new(tddy_fs::DiskFs);
         let _serialised = serialised();
         let aside = fs
             .exists(path)
@@ -277,7 +264,7 @@ impl CredentialStore {
 /// Every operation re-reads the file rather than caching its records, so two handles over one
 /// vault — two sessions of the same user — never act on each other's stale view.
 pub struct SessionVault {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     path: PathBuf,
     subject: String,
     data_key: SecretBytes,
@@ -578,7 +565,7 @@ impl From<OpenedEntry> for VaultEntry {
 
 /// Session keys for a data key: the key itself and the subkey that names records.
 fn session(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     path: &Path,
     subject: &str,
     data_key: SecretBytes,
@@ -596,7 +583,7 @@ fn session(
 /// Write a fresh vault at `path` under `passphrase`. The caller holds [`serialised`] and has
 /// established that nothing is there.
 fn create_file_on(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     path: &Path,
     passphrase: &SecretString,
     subject: &str,
@@ -643,10 +630,15 @@ mod tests {
         // Given four sessions of one user writing to one vault at the same moment
         let dir = tempfile::tempdir().unwrap();
         let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-        let key = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-            .unwrap()
-            .add_unlock_slot()
-            .unwrap();
+        let key = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &the_passphrase(),
+            THE_OPERATOR,
+        )
+        .unwrap()
+        .add_unlock_slot()
+        .unwrap();
         let accounts = ["alice", "bob", "carol", "dave"];
         let at_once = std::sync::Barrier::new(accounts.len());
 
@@ -655,7 +647,12 @@ mod tests {
             for account in accounts {
                 let (path, at_once, key) = (&path, &at_once, &key);
                 scope.spawn(move || {
-                    let vault = CredentialStore::open_with_unlock_key(path, key).unwrap();
+                    let vault = CredentialStore::open_with_unlock_key_on(
+                        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                        path,
+                        key,
+                    )
+                    .unwrap();
                     at_once.wait();
                     vault.put(a_record(account)).unwrap();
                 });
@@ -663,7 +660,12 @@ mod tests {
         });
 
         // Then — a lock-free read-modify-write lets the last writer's file drop the others' records
-        let vault = CredentialStore::open_with_unlock_key(&path, &key).unwrap();
+        let vault = CredentialStore::open_with_unlock_key_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &key,
+        )
+        .unwrap();
         assert_eq!(
             vault.list(None),
             Ok(accounts.iter().map(|a| a_record(a)).collect::<Vec<_>>())
@@ -679,10 +681,15 @@ mod tests {
         let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
 
         // When
-        CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-            .unwrap()
-            .put(a_record("operator"))
-            .unwrap();
+        CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &the_passphrase(),
+            THE_OPERATOR,
+        )
+        .unwrap()
+        .put(a_record("operator"))
+        .unwrap();
 
         // Then
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
@@ -692,7 +699,13 @@ mod tests {
     fn a_vault_with_unlock_slots(count: usize) -> (tempfile::TempDir, PathBuf, Vec<UnlockKey>) {
         let dir = tempfile::tempdir().unwrap();
         let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-        let vault = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR).unwrap();
+        let vault = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &the_passphrase(),
+            THE_OPERATOR,
+        )
+        .unwrap();
         vault.put(a_record(THE_OPERATOR)).unwrap();
         let keys = (0..count)
             .map(|_| vault.add_unlock_slot().unwrap())
@@ -701,8 +714,12 @@ mod tests {
     }
 
     fn opens_with(path: &Path, key: &UnlockKey) -> Result<Option<CredentialRecord>, VaultError> {
-        CredentialStore::open_with_unlock_key(path, key)
-            .and_then(|vault| vault.get(&ProviderId::new("github"), &AccountId::new(THE_OPERATOR)))
+        CredentialStore::open_with_unlock_key_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            path,
+            key,
+        )
+        .and_then(|vault| vault.get(&ProviderId::new("github"), &AccountId::new(THE_OPERATOR)))
     }
 
     #[test]
@@ -727,10 +744,14 @@ mod tests {
     fn a_removed_unlock_slot_opens_nothing_and_the_others_still_do() {
         // Given two lineages, one of which logs out
         let (_dir, path, keys) = a_vault_with_unlock_slots(2);
-        CredentialStore::open_with_unlock_key(&path, &keys[0])
-            .unwrap()
-            .remove_unlock_slot(keys[0].slot_id())
-            .unwrap();
+        CredentialStore::open_with_unlock_key_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &keys[0],
+        )
+        .unwrap()
+        .remove_unlock_slot(keys[0].slot_id())
+        .unwrap();
 
         // When each tries to open the vault
         let opened = (
@@ -761,7 +782,12 @@ mod tests {
     fn rotating_a_slot_proves_the_presented_key_rather_than_trusting_its_slot_id() {
         // Given an open vault, and a key naming a real slot but carrying key bytes of its own
         let (_dir, path, keys) = a_vault_with_unlock_slots(1);
-        let vault = CredentialStore::open_with_unlock_key(&path, &keys[0]).unwrap();
+        let vault = CredentialStore::open_with_unlock_key_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &keys[0],
+        )
+        .unwrap();
         let forged = UnlockKey::from_wire(&format!(
             "{}.{}.{}",
             to_hex(THE_OPERATOR.as_bytes()),
@@ -786,10 +812,15 @@ mod tests {
         let (_dir, path, keys) = a_vault_with_unlock_slots(MAX_UNLOCK_SLOTS);
 
         // When one more lineage signs in
-        CredentialStore::open_with_passphrase(&path, &the_passphrase(), THE_OPERATOR)
-            .unwrap()
-            .add_unlock_slot()
-            .unwrap();
+        CredentialStore::open_with_passphrase_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &the_passphrase(),
+            THE_OPERATOR,
+        )
+        .unwrap()
+        .add_unlock_slot()
+        .unwrap();
 
         // Then the oldest slot is the one that no longer opens the vault
         assert_eq!(opens_with(&path, &keys[0]), Err(VaultError::Locked));
@@ -799,8 +830,13 @@ mod tests {
     fn past_the_bound_the_slot_count_holds_at_the_bound() {
         // Given a vault already holding the most slots it keeps
         let (_dir, path, _keys) = a_vault_with_unlock_slots(MAX_UNLOCK_SLOTS);
-        let vault =
-            CredentialStore::open_with_passphrase(&path, &the_passphrase(), THE_OPERATOR).unwrap();
+        let vault = CredentialStore::open_with_passphrase_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &the_passphrase(),
+            THE_OPERATOR,
+        )
+        .unwrap();
 
         // When one more lineage signs in
         vault.add_unlock_slot().unwrap();

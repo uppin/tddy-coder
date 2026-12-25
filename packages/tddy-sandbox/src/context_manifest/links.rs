@@ -293,17 +293,10 @@ pub(crate) fn relative_link_target(link_rel: &str, target_rel: &str) -> PathBuf 
 /// `target_rel`, written relative per [`relative_link_target`].
 ///
 /// Shared by the copier and the syncer so the two write the same link for the same entry.
-pub fn create_context_link(
-    link_path: &Path,
-    link_rel: &str,
-    target_rel: &str,
-) -> std::io::Result<()> {
-    create_context_link_on(&tddy_fs::DiskFs, link_path, link_rel, target_rel)
-}
-
-/// [`create_context_link`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn create_context_link_on(
-    _fs: &dyn tddy_fs::Fs,
+    _fs: &dyn tddy_fs_contract::Fs,
     link_path: &Path,
     link_rel: &str,
     target_rel: &str,
@@ -353,13 +346,10 @@ pub fn create_context_link_on(
 /// before anything is created through it, and then its canonical path is required to be
 /// `canonical(context_dir)` joined with the logical parent — no component of it a link. Shared by
 /// the copier and both of the syncer's writers so none of them writes through a link.
-pub fn prepare_context_write(context_dir: &Path, rel_path: &str) -> std::io::Result<PathBuf> {
-    prepare_context_write_on(&tddy_fs::DiskFs, context_dir, rel_path)
-}
-
-/// [`prepare_context_write`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn prepare_context_write_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     rel_path: &str,
 ) -> std::io::Result<PathBuf> {
@@ -379,7 +369,7 @@ pub fn prepare_context_write_on(
         dir.push(segment);
         // `metadata`, so a link is seen as a link rather than as whatever it points at.
         match fs.metadata(&dir) {
-            Ok(metadata) if metadata.kind == tddy_fs::FsKind::Symlink => {
+            Ok(metadata) if metadata.kind == tddy_fs_contract::FsKind::Symlink => {
                 log::warn!(
                     "context_manifest: refusing to write {rel:?}: {dir:?} above it is a symlink"
                 );
@@ -388,7 +378,7 @@ pub fn prepare_context_write_on(
                     format!("cannot write {rel:?} into the context dir: {dir:?} is a symlink"),
                 ));
             }
-            Ok(metadata) if metadata.kind == tddy_fs::FsKind::Dir => {}
+            Ok(metadata) if metadata.kind == tddy_fs_contract::FsKind::Dir => {}
             Ok(_) => {
                 return Err(Error::new(
                     ErrorKind::AlreadyExists,

@@ -29,9 +29,13 @@ fn ada_whose_meta_account_is_the_default_for(
 ) -> (tempfile::TempDir, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("dir");
     let passphrase = SecretString::new(PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir.path(), ADA), &passphrase, ADA)
-            .expect("vault");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir.path(), ADA),
+        &passphrase,
+        ADA,
+    )
+    .expect("vault");
     let meta = preset("meta").expect("meta");
     let mut record = ProviderAccount {
         account: AccountId::new("meta-hackathon"),
@@ -45,7 +49,10 @@ fn ada_whose_meta_account_is_the_default_for(
         .metadata
         .insert(META_DEFAULT_FOR.to_string(), harness.to_string());
     store.put(record).expect("stored");
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     vaults.unlock(ADA, &passphrase).expect("unlocked");
     let access = SessionAccountAccess::new(
         Some(vaults),
@@ -127,7 +134,10 @@ fn a_harness_with_no_default_has_none() {
 fn ada_whose_vault_is_locked() -> (tempfile::TempDir, SessionAccountAccess) {
     let (dir, _unlocked) = ada_whose_meta_account_is_the_claude_cli_default();
     let access = SessionAccountAccess::new(
-        Some(Arc::new(SessionVaults::new(dir.path()))),
+        Some(Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir.path(),
+        ))),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
     );

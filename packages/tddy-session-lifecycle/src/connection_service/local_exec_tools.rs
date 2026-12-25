@@ -238,7 +238,12 @@ impl LocalExecTools {
             Ok(git) => git,
             Err(error) => return refused(error.to_string()),
         };
-        let worktrees = ConversationWorktrees::new(git, worktree_root, &req.session_id);
+        let worktrees = ConversationWorktrees::new(
+            git,
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            worktree_root,
+            &req.session_id,
+        );
         let run = run_in_conversation(
             &worktrees,
             &conversation,
