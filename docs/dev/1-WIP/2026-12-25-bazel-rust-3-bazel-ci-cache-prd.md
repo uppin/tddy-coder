@@ -7,9 +7,9 @@
 
 ## Operator request
 
-Items **3)** and **4)** of the request recorded in
-[the 11/12 PRD](./2026-12-25-bazel-rust-3-bazel-pr-checks-prd.md): "use github facilities to publish build cache and
-re-use it in PRS" and "github-based cache should have some retention policy not to run out of it".
+Items **3)** and **4)** of the operator's 2026-12-25 request (items 1 and 2 are 11/12,
+[#1362](https://github.com/uppin/tddy-coder/pull/1362)): "ideally, we should use github facilities to publish build cache
+and re-use it in PRS" and "github-based cache should have some retention policy not to run out of it".
 
 ## Problem
 

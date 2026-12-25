@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CacheEntry, cachesToDelete, type DiskEntry, entriesToPrune, pruneDiskCache, sizeVerdict } from "./bazel-cache";
+import { type CacheEntry, cachesToDelete, type DiskEntry, directoryBytes, entriesToPrune, parseCliArgs, pruneDiskCache, sizeVerdict } from "./bazel-cache";
 
 /**
  * The Bazel CI cache is written by `master` only, trimmed to the run's working set and capped before it
@@ -155,6 +155,35 @@ describe("prune", () => {
   });
 });
 
+describe("directory size", () => {
+  let dir = "";
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("sums every file under a directory, nested ones included", () => {
+    // Given
+    dir = mkdtempSync(join(tmpdir(), "bazel-cache-size-"));
+    mkdirSync(join(dir, "content_addressable", "sha256"), { recursive: true });
+    writeFileSync(join(dir, "top"), "x".repeat(7));
+    writeFileSync(join(dir, "content_addressable", "sha256", "blob"), "x".repeat(30));
+
+    // When
+    const bytes = directoryBytes(dir);
+
+    // Then
+    expect(bytes).toBe(37);
+  });
+
+  test("a directory that does not exist holds nothing", () => {
+    // When
+    const bytes = directoryBytes(join(tmpdir(), "bazel-cache-size-does-not-exist"));
+
+    // Then
+    expect(bytes).toBe(0);
+  });
+});
+
 describe("size ceiling", () => {
   test("a cache under the ceiling is saved", () => {
     // When
@@ -172,5 +201,59 @@ describe("size ceiling", () => {
     expect(verdict.save).toBe(false);
     expect(verdict.message).toContain("4.2 GiB");
     expect(verdict.message).toContain("4 GiB");
+  });
+});
+
+describe("command line", () => {
+  test("prune takes the disk cache directory, the marker file and the ceiling", () => {
+    // When
+    const args = parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "4"]);
+
+    // Then
+    expect(args).toEqual({ command: "prune", dir: "/cache/disk", marker: "/tmp/marker", maxGb: 4 });
+  });
+
+  test("prune may name a directory saved alongside, which counts toward the ceiling", () => {
+    // When
+    const args = parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "4", "--also", "/cache/repo"]);
+
+    // Then
+    expect(args).toEqual({ command: "prune", dir: "/cache/disk", marker: "/tmp/marker", maxGb: 4, also: "/cache/repo" });
+  });
+
+  test("retention takes the os/arch prefix", () => {
+    // When
+    const args = parseCliArgs(["retention", "--prefix", PREFIX]);
+
+    // Then
+    expect(args).toEqual({ command: "retention", prefix: PREFIX });
+  });
+
+  test("an unknown command is refused with the usage", () => {
+    // When
+    const parse = () => parseCliArgs(["evict", "--prefix", PREFIX]);
+
+    // Then
+    expect(parse).toThrow("usage:");
+  });
+
+  test("prune without a ceiling, or with one that is not a positive number, is refused", () => {
+    // When
+    const missing = () => parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker"]);
+    const notANumber = () => parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "lots"]);
+
+    // Then
+    expect(missing).toThrow("--max-gb");
+    expect(notANumber).toThrow("--max-gb");
+  });
+
+  test("a repeated or foreign flag is refused, never silently taken", () => {
+    // When
+    const repeated = () => parseCliArgs(["retention", "--prefix", PREFIX, "--prefix", "bazel-v1-other-"]);
+    const foreign = () => parseCliArgs(["retention", "--prefix", PREFIX, "--marker", "/tmp/marker"]);
+
+    // Then
+    expect(repeated).toThrow("unexpected argument '--prefix'");
+    expect(foreign).toThrow("unexpected argument '--marker'");
   });
 });

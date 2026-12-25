@@ -149,7 +149,10 @@ The job writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.ba
 plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
 crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
 
-Every run is cold: no Bazel cache is kept between runs yet.
+**The cache**: `master` pushes run the check over every target and save one `--disk_cache` + repository-cache entry,
+trimmed to the run's working set and capped at 4 GB; every run restores the newest one, and a separate job deletes the
+older entries after each save. Key, ceiling and retention: [ci.md § Caching and the 10 GB budget](ci.md#caching-and-the-10-gb-budget).
+`--config=ci` sets `--repo_contents_cache=` so the entry holds downloads, not extracted repositories.
 
 ## The acceptance runner
 

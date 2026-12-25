@@ -99,6 +99,7 @@ describe("the Bazel cache", () => {
     expect(steps(job)[save].if ?? "").toContain("steps.prune.outputs.save == 'true'");
     expect(steps(job)[prune].id).toBe("prune");
     expect(steps(job)[prune].run).toContain("--max-gb");
+    expect(steps(job)[prune].run).toContain("--also ~/.cache/bazel-repository-cache");
   });
 
   test("the save writes the key the restore looked for", () => {
@@ -146,7 +147,15 @@ describe("the Bazel cache", () => {
     // Then
     expect(Object.keys(job.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
   });
+  test("a master push is never cancelled by the next one, so a busy master still saves", () => {
+    // When
+    const { concurrency } = bazel() as Workflow & { concurrency?: { "cancel-in-progress": unknown } };
+
+    // Then
+    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
+  });
 });
+
 
 describe("around the cache", () => {
   test("the ci config turns the repo contents cache off, so the entry holds downloads, not extractions", () => {

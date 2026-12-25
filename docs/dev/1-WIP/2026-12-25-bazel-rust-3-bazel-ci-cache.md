@@ -10,20 +10,36 @@
 
 ## Initial Discovery
 
-Shared with 11/12: [initial-discovery.md](./2026-12-25-bazel-rust-3-bazel-pr-checks-initial-discovery.md) — § *The
-Actions cache today* and § *GitHub cache facts relied on* are the ones this node rests on.
+11/12 ([#1362](https://github.com/uppin/tddy-coder/pull/1362)) recorded the CI shape; the facts this node rests on:
+
+- **The repository's Actions cache today** (`ci.md` § Caching and the 10 GB budget): the nix store (`Rust build` only,
+  capped 5 GB), `Swatinem/rust-cache` keys `lint` (registry only), `test-shard-1..3`, `build`, `build-arm64` — written
+  only on `master` through the `Cache feed` jobs — and `webrtc-<tag>-<triple>` (~150 MB each). On 2026-12-06 the
+  budget was over by a few GB and an evicted `test-shard-2` key cost 41 minutes.
+- **GitHub's rules** (<https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching>, read
+  2026-12-25): 10 GB per repository, raisable by an admin with usage beyond 10 GB billed; entries unread for over 7 days
+  are removed; past the limit GitHub saves the new entry and evicts by last access. A run restores caches of its own
+  branch or the default branch, a `pull_request` run also its base branch; a `pull_request` save is scoped to
+  `refs/pull/<n>/merge`. An existing key cannot be overwritten. 200 uploads and 1,500 downloads per minute.
+- **Deleting an entry**: `gh cache delete <id>` (`DELETE /repos/{owner}/{repo}/actions/caches/{id}`) needs
+  `actions: write` — the *Managing caches* page; confirmed by the retention job's first run.
+- **This host**: the shared disk cache sits at its 10 GB cap and the repository cache at 8.8 GB, most of it the
+  extracted repo contents cache of every worktree.
 
 ## Prerequisites
 
-- Everything in [11/12's Prerequisites](./2026-12-25-bazel-rust-3-bazel-pr-checks.md#prerequisites) applies unchanged.
+- The Step 2b verdicts of 11/12 ([#1362](https://github.com/uppin/tddy-coder/pull/1362)) apply unchanged: #1357 and #1355
+  ⚠ During (new packages and non-hermetic tags need nothing here), #1358/#1359/#1360/#1361 unrelated, no claimed code issue.
 - **Cache budget — open question to the operator.** The repository's 10 GB is already over budget (ci.md, 2026-12-06).
   A Bazel entry of up to `BAZEL_CACHE_MAX_GB` will push GitHub's LRU eviction onto the least recently read cargo keys.
   Options: (a) a repository admin raises the cache limit (usage beyond 10 GB is billed); (b) keep the ceiling low and
   accept the misses; (c) a remote cache service (external, not approved). This node ships (b) with a 4 GB ceiling that
   works either way, and reads the real entry size from its first `master` run.
-- **Bazel disk-cache mtime on read — verify in green.** The prune step relies on Bazel touching a disk-cache entry it
-  reads. If it does not, the prune falls back to Bazel's own GC (`--experimental_disk_cache_gc_max_size`) and this
-  section records why.
+- **Bazel disk-cache mtime on read — verified 2026-12-25 on this host (Bazel 9.3.3).** Built
+  `//packages/tddy-workspace-bins` into an empty `--disk_cache`, wrote a marker, `bazel clean`, built again: 3 disk-cache
+  hits, and 7 of the 13 entries were newer than the marker — every `ac/` entry and every output blob in `cas/`. The 6
+  untouched were `cas/` copies of the action and command protos (a `cas/` name equal to an `ac/` name, and small
+  sibling blobs), which a hit never reads. So "delete what is older than the marker" keeps everything a later hit needs.
 
 ## Affected packages
 

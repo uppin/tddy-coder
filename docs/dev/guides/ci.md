@@ -335,7 +335,12 @@ everything that depends on them — still builds, and that the hermetic tests am
   list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
   (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
-- **Cost**: no Bazel cache is kept between runs yet, so every run starts cold.
+- **Cache**: every run restores the newest `bazel-v1-…` entry; only a `master` push saves one (it builds every
+  target), and `Bazel cache retention` then deletes the older ones — see the `bazel-` row of
+  [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). A PR's run before its first `master` entry, or after
+  a Bazel-input change, is cold or partial.
+- **Concurrency**: a new push to a PR cancels its running `Bazel`; `master` runs queue instead, since each is the one
+  that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts` and `scripts/bazel-ci.test.ts`,
 both in *CI script tests*.
@@ -844,6 +849,23 @@ for it, so:
 
 A PR that changes `Cargo.lock` or `flake.lock` therefore pays a cold build once,
 and master repopulates the cache on merge.
+
+**The Bazel cache** (`bazel.yml`, macOS arm64) follows the same rule and adds a retention of its own, because
+each entry is a multi-GB tarball that would otherwise pile up and evict the cargo keys:
+
+| | |
+|---|---|
+| Key | `bazel-v1-<os>-<arch>-xcode<version>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>`; restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-xcode<version>-` |
+| Holds | Bazel's `--disk_cache` and `--repository_cache` (downloads only: `--config=ci` turns the repo contents cache off) |
+| Writer | a push to `master` only (`actions/cache/save`); pull requests and dispatches restore (`actions/cache/restore`) and never save, so no PR entry competes for the budget |
+| Trim | a marker is written before the build; afterwards `scripts/bazel-cache.ts prune` deletes every disk-cache file older than it — what the run neither read nor wrote. A hit bumps the entry's action result and output blobs, so nothing a later hit needs is lost |
+| Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed disk cache plus the repository cache; above it the save is skipped with a warning naming the size |
+| Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/Xcode prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
+| GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
+
+Steady state is one entry per os/arch of at most 4 GB — inside a budget that was already over 10 GB on 2026-12-06, so it
+still pushes the least recently read cargo keys out. Raising the repository's cache limit is a repository-admin setting
+(usage beyond 10 GB is billed); until then the ceiling is the control.
 
 Runners guarantee only ~14 GB of disk, so each Rust job deletes the preinstalled
 dotnet/android/ghc toolchains first, and CI builds carry **no debuginfo**
