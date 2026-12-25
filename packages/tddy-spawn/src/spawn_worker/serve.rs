@@ -7,6 +7,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::sync::{Arc, Mutex};
 
+use tddy_git_exec_contract::GitProgram;
+
 use super::wire::{RequestId, WorkerEnvelope, WorkerLine};
 use super::{run_spawn, CloneRequest, WorkerEvent, WorkerRequest, WorkerResponse};
 use crate::child_exit::ChildExit;
@@ -14,9 +16,10 @@ use crate::git_progress::GitProgress;
 
 /// Serve requests until the request pipe closes, then return once every request still running has
 /// written its result.
-pub(super) fn serve(request_reader: super::PipeEnd, response_writer: super::PipeEnd) {
+pub(super) fn serve(git: GitProgram, request_reader: super::PipeEnd, response_writer: super::PipeEnd) {
     log::info!("spawn_worker: started, waiting for requests");
     let response_writer = Arc::new(Mutex::new(response_writer));
+    let git = &git;
     std::thread::scope(|scope| {
         for line in BufReader::new(request_reader).lines() {
             let line = match line {
@@ -28,12 +31,12 @@ pub(super) fn serve(request_reader: super::PipeEnd, response_writer: super::Pipe
             };
             log::info!("spawn_worker: received request ({} bytes)", line.len());
             let out = &response_writer;
-            scope.spawn(move || serve_line(&line, out));
+            scope.spawn(move || serve_line(git, &line, out));
         }
     });
 }
 
-fn serve_line(line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
+fn serve_line(git: &GitProgram, line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
     let envelope: WorkerEnvelope = match serde_json::from_str(line) {
         Ok(envelope) => envelope,
         Err(e) => {
@@ -59,6 +62,7 @@ fn serve_line(line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
             )
         }
         WorkerRequest::Clone(req) => run_clone(
+            git,
             &req,
             |pid| write_event(out, id, WorkerEvent::Started { pid }),
             |progress| write_event(out, id, WorkerEvent::CloneProgress(progress)),
@@ -69,6 +73,7 @@ fn serve_line(line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
 }
 
 fn run_clone(
+    git: &GitProgram,
     req: &CloneRequest,
     on_started: impl FnOnce(u32),
     on_progress: impl FnMut(GitProgress),
@@ -78,7 +83,7 @@ fn run_clone(
         req.os_user,
         req.destination
     );
-    let result = req.run(on_started, on_progress);
+    let result = req.run(git, on_started, on_progress);
     match &result {
         Ok(()) => log::info!("spawn_worker: clone_as_user ok dest={}", req.destination),
         Err(e) => log::warn!(
