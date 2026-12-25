@@ -267,6 +267,7 @@ When a feature includes a demo (e.g. `demo-plan.md`), the demo must run **via a 
 - [Technology stack](docs/dev/guides/tech-stack.md) — core technologies, integration patterns
 - [Changelog and changeset hygiene](docs/dev/guides/changelog-merge-hygiene.md) — one file per entry in `changelog/`, `changesets/`; no index
 - [Continuous integration](docs/dev/guides/ci.md) — what each PR check runs, how to query results, what the gate deliberately skips
+- [Flat dependencies](docs/dev/guides/flat-dependencies.md) — deep → deep edges need an `:api` (Bazel) or stay out of production code; `tools/flat-dependencies/guard_test.py` + `MAY_STAY` lock enforce it, rows only shrink
 
 ## Documentation Hierarchy
 
