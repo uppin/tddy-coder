@@ -130,6 +130,8 @@ members = [
     "packages/tddy-livekit-screen-capture",
     "packages/tddy-vnc",
     "packages/tddy-vnc/whole",
+    "packages/tddy-metrics-store/whole",
+    "packages/tddy-process-capture/whole",
     "packages/tddy-screenshare",
     "packages/tddy-rdp",
     "packages/tddy-rdp/whole",

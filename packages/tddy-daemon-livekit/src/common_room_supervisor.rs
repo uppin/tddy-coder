@@ -261,7 +261,7 @@ pub struct PeerDiscoveryHandles {
         Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
     /// The daemon's metrics, when the runtime built a registry — reconnects, joins and the
     /// open-room count are counted only then.
-    pub metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    pub metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
     /// The daemon's one open-rooms counter, shared with the session rooms so the
     /// `tddy_livekit_rooms_connected` gauge reads every room this daemon holds, not one surface's.
     pub open_rooms: Arc<crate::connection_counters::OpenRooms>,
@@ -278,7 +278,7 @@ pub struct DaemonCommonRoomConnector {
     peer_discovery: Option<PeerDiscoveryHandles>,
     /// The daemon's metrics, when the runtime built a registry — the RPC participant's calls,
     /// joins and the open-room count are counted only then.
-    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
     /// The daemon's one open-rooms counter, shared with the session rooms and the discovery
     /// side, so the gauge reads every room this daemon holds.
     open_rooms: Arc<crate::connection_counters::OpenRooms>,
@@ -289,7 +289,7 @@ impl DaemonCommonRoomConnector {
         config: DaemonConfig,
         entries: Vec<tddy_rpc::ServiceEntry>,
         peer_discovery: Option<PeerDiscoveryHandles>,
-        metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+        metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
         open_rooms: Arc<crate::connection_counters::OpenRooms>,
     ) -> Self {
         Self {

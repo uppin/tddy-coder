@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
+use crate::metrics_api::{MetricsRecorder, ReconnectPhase};
 use livekit::prelude::RoomEvent;
-use tddy_metrics::{DaemonMetrics, ReconnectPhase};
 
 /// The reconnect phase `event` reports, if it is one.
 #[must_use]
@@ -20,7 +20,7 @@ pub fn reconnect_phase_of(event: &RoomEvent) -> Option<ReconnectPhase> {
 
 /// The rooms this daemon has open, kept in `tddy_livekit_rooms_connected`.
 pub struct OpenRooms {
-    metrics: Option<Arc<DaemonMetrics>>,
+    metrics: Option<Arc<dyn MetricsRecorder>>,
     count: std::sync::atomic::AtomicI64,
 }
 
@@ -37,7 +37,7 @@ impl Drop for OpenRoom {
 
 impl OpenRooms {
     #[must_use]
-    pub fn new(metrics: Option<Arc<DaemonMetrics>>) -> Arc<Self> {
+    pub fn new(metrics: Option<Arc<dyn MetricsRecorder>>) -> Arc<Self> {
         Arc::new(Self {
             metrics,
             count: std::sync::atomic::AtomicI64::new(0),
@@ -65,17 +65,39 @@ impl OpenRooms {
 #[cfg(test)]
 mod tests {
     use super::{reconnect_phase_of, OpenRooms};
+    use crate::metrics_api::{
+        JoinResult, LiveKitRoomKind, MetricSample, MetricsRecorder, ReconnectPhase, StartResult,
+    };
     use livekit::prelude::RoomEvent;
     use livekit::DisconnectReason;
+    use std::sync::atomic::{AtomicI64, Ordering};
     use std::sync::Arc;
-    use tddy_metrics::{DaemonMetrics, ReconnectPhase};
+    use std::time::Duration;
 
-    fn rooms_connected(metrics: &DaemonMetrics) -> Option<String> {
-        metrics
-            .encode()
-            .lines()
-            .find(|l| l.starts_with("tddy_livekit_rooms_connected "))
-            .map(|l| l.rsplit(' ').next().unwrap_or_default().to_string())
+    /// A recorder that keeps the last open-rooms count it was told.
+    #[derive(Debug, Default)]
+    struct RoomsGauge(AtomicI64);
+
+    impl tddy_rpc::RpcCallRecorder for RoomsGauge {
+        fn rpc_completed(&self, _: &tddy_rpc::RpcCall<'_>, _: Duration) {}
+    }
+
+    impl MetricsRecorder for RoomsGauge {
+        fn session_started(&self, _: StartResult) {}
+        fn livekit_reconnect(&self, _: LiveKitRoomKind, _: ReconnectPhase) {}
+        fn livekit_join(&self, _: LiveKitRoomKind, _: JoinResult) {}
+        fn livekit_publish_failed(&self, _: &str) {}
+        fn livekit_set_metadata_timed_out(&self, _: LiveKitRoomKind) {}
+        fn set_livekit_rooms_connected(&self, count: i64) {
+            self.0.store(count, Ordering::Relaxed);
+        }
+        fn samples(&self) -> Vec<MetricSample> {
+            Vec::new()
+        }
+    }
+
+    fn rooms_connected(metrics: &RoomsGauge) -> Option<String> {
+        Some(metrics.0.load(Ordering::Relaxed).to_string())
     }
 
     #[test]
@@ -110,8 +132,8 @@ mod tests {
     #[test]
     fn rooms_connected_follows_the_open_rooms() {
         // Given
-        let metrics = Arc::new(DaemonMetrics::new("1.2.3"));
-        let rooms = OpenRooms::new(Some(Arc::clone(&metrics)));
+        let metrics = Arc::new(RoomsGauge::default());
+        let rooms = OpenRooms::new(Some(metrics.clone()));
 
         // When two rooms open and one closes
         let first = rooms.opened();

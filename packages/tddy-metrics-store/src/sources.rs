@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::metrics_api::{MetricSample, MetricsRecorder, ProcessReader};
 use crate::sampler::{SampleSource, TaskCounts};
 use crate::store::{Sample, SeriesKind};
 
@@ -54,18 +55,14 @@ fn is_component_prefix(prefix: &std::path::Path, target: &std::path::Path) -> bo
 }
 
 /// This process: resident memory, descriptors, threads, CPU time.
-pub struct ProcessSource;
+pub struct ProcessSource {
+    processes: Arc<dyn ProcessReader>,
+}
 
 impl ProcessSource {
     #[must_use]
-    pub fn new() -> Self {
-        Self
-    }
-}
-
-impl Default for ProcessSource {
-    fn default() -> Self {
-        Self::new()
+    pub fn new(processes: Arc<dyn ProcessReader>) -> Self {
+        Self { processes }
     }
 }
 
@@ -74,7 +71,9 @@ impl SampleSource for ProcessSource {
         "process"
     }
     fn sample(&self) -> Result<Vec<Sample>, String> {
-        let snapshot = tddy_metrics::process_stats::ProcessStats::sample()
+        let snapshot = self
+            .processes
+            .snapshot()
             .map_err(|error| error.to_string())?;
         Ok(vec![
             gauge(
@@ -255,12 +254,12 @@ impl SampleSource for LimitsSource {
 /// Every counter and gauge of the daemon's Prometheus registry — RPC calls per listener, LiveKit
 /// reconnects, joins, publish failures, `set_metadata` timeouts.
 pub struct DaemonMetricsSource {
-    metrics: Arc<tddy_metrics::DaemonMetrics>,
+    metrics: Arc<dyn MetricsRecorder>,
 }
 
 impl DaemonMetricsSource {
     #[must_use]
-    pub fn new(metrics: Arc<tddy_metrics::DaemonMetrics>) -> Self {
+    pub fn new(metrics: Arc<dyn MetricsRecorder>) -> Self {
         Self { metrics }
     }
 }
@@ -275,7 +274,7 @@ impl SampleSource for DaemonMetricsSource {
             .samples()
             .into_iter()
             .map(
-                |tddy_metrics::MetricSample {
+                |MetricSample {
                      name,
                      labels,
                      value,

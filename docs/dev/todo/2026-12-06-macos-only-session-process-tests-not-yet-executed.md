@@ -6,7 +6,7 @@ them today.
 
 ## What is not yet executed
 
-- `tddy-metrics-store`
+- `tddy-metrics-store` (its `whole` package)
   `tests/session_process_metrics.rs::a_session_with_a_process_the_daemon_may_not_inspect_records_nothing`
   — a session rooted at pid 1 (launchd, root's) records nothing while a live session still records.
   The equivalent `tddy-metrics` unit, `process_tree.rs::reading_a_process_of_another_user_is_permission_denied`,
@@ -21,7 +21,7 @@ them today.
 One macOS session runs, scoped:
 
 ```bash
-./dev cargo test -p tddy-metrics-store --test session_process_metrics
+./dev cargo test -p tddy-metrics-store-whole --test session_process_metrics
 ./dev cargo test -p tddy-metrics --test process_tree
 ```
 

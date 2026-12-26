@@ -1733,11 +1733,6 @@
       "to": "tddy-service"
     },
     {
-      "row": "P363",
-      "from": "tddy-tool-engine",
-      "to": "tddy-automations"
-    },
-    {
       "row": "P364",
       "from": "tddy-tool-engine",
       "to": "tddy-coding-agent-specs"
@@ -2008,11 +2003,6 @@
       "to": "tddy-git-exec"
     },
     {
-      "row": "P420",
-      "from": "tddy-agent-launch",
-      "to": "tddy-metrics"
-    },
-    {
       "row": "P421",
       "from": "tddy-agent-launch",
       "to": "tddy-pty"
@@ -2163,11 +2153,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P454",
-      "from": "tddy-daemon-kernel",
-      "to": "tddy-metrics"
-    },
-    {
       "row": "P455",
       "from": "tddy-daemon-kernel",
       "to": "tddy-sandbox"
@@ -2186,11 +2171,6 @@
       "row": "P458",
       "from": "tddy-daemon-livekit",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P459",
-      "from": "tddy-daemon-livekit",
-      "to": "tddy-metrics"
     },
     {
       "row": "P460",
@@ -2316,11 +2296,6 @@
       "row": "P485",
       "from": "tddy-metrics-store",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P486",
-      "from": "tddy-metrics-store",
-      "to": "tddy-metrics"
     },
     {
       "row": "P487",
@@ -2786,11 +2761,6 @@
       "row": "P590",
       "from": "tddy-presenter",
       "to": "tddy-log"
-    },
-    {
-      "row": "P591",
-      "from": "tddy-process-capture",
-      "to": "tddy-metrics"
     },
     {
       "row": "P592",

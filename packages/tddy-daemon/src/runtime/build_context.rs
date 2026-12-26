@@ -97,7 +97,9 @@ impl BuildContext {
         // The one open-rooms counter this runtime counts every LiveKit room it holds in — the
         // common room's surfaces and the session rooms share it, so the gauge reads the daemon's
         // rooms, not one surface's.
-        let open_rooms = tddy_daemon_livekit::connection_counters::OpenRooms::new(metrics.clone());
+        let open_rooms = tddy_daemon_livekit::connection_counters::OpenRooms::new(
+            metrics.clone().map(|metrics| metrics as _),
+        );
         let registries = Registries::open(
             &config,
             &identity.user_resolver,
@@ -135,7 +137,7 @@ impl BuildContext {
         };
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {
-            agent_tool_sockets.install_metrics(Arc::clone(metrics));
+            agent_tool_sockets.install_metrics(metrics.clone());
         }
         Self {
             config,
@@ -212,7 +214,7 @@ impl BuildContext {
             config: self.config.clone(),
             entries: cloned_entries(&self.identity.rpc_entries),
             peer_discovery: self.peer_discovery.take(),
-            metrics: self.metrics.clone(),
+            metrics: self.metrics.clone().map(|metrics| metrics as _),
             open_rooms: Arc::clone(&self.open_rooms),
         };
         self.tasks.common_room = Some(
@@ -252,9 +254,12 @@ impl BuildContext {
             tddy_metrics_store::StoreConfig {
                 retention_days: self.config.metrics_store.retention_days,
             },
-            tddy_limits::LimitRegistry::process(),
-            tasks,
-            sessions,
+            tddy_metrics_store::SampledSources {
+                limits: tddy_limits::LimitRegistry::process(),
+                tasks,
+                processes: Arc::new(tddy_metrics::OsProcesses),
+                sessions,
+            },
             std::time::SystemTime::now(),
         ) {
             Ok((store, sampler)) => {

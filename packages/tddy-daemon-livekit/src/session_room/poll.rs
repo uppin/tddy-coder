@@ -1,5 +1,6 @@
 mod uncommitted;
 
+use crate::metrics_api::MetricsRecorder;
 use crate::session_activity_feed::{activity_frame, ActivityTail};
 use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
@@ -16,7 +17,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tddy_core::agent_activity::AgentActivityRecord;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};
-use tddy_metrics::DaemonMetrics;
 use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
 use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 
@@ -34,7 +34,7 @@ pub(super) struct SessionRoomPoll {
     pub(super) room_name: String,
     /// The daemon's metrics, when the runtime built a registry — publish failures are counted
     /// only then.
-    pub(super) metrics: Option<Arc<DaemonMetrics>>,
+    pub(super) metrics: Option<Arc<dyn MetricsRecorder>>,
     /// The session the room belongs to, which is what its WIP ref is named after — a room name
     /// would not do: a client fetches `refs/tddy/session/{session_id}/wip` from the project's
     /// repository, where rooms do not exist.

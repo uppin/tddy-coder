@@ -4,8 +4,23 @@
 //! daemons in a test never share counters). [`MetricsServer`] serves it as `GET /metrics` on a
 //! listener of its own — `metrics.listen` in `daemon.yaml` — never on the public web port.
 
+#![allow(unexpected_cfgs)]
+
+#[cfg(not(tddy_bazel_api))]
+#[path = "../api/mod.rs"]
+pub mod api;
+
+pub use api::{
+    JoinResult, LiveKitRoomKind, MetricSample, MetricsRecorder, ProcessReader, ReconnectPhase,
+    StartResult,
+};
+pub use os_processes::OsProcesses;
+#[cfg(tddy_bazel_api)]
+pub use tddy_metrics_api::api;
+
 mod labels;
 mod limits;
+mod os_processes;
 pub mod process_stats;
 pub mod process_tree;
 
@@ -35,86 +50,7 @@ use prometheus_client::metrics::histogram::Histogram;
 use prometheus_client::metrics::info::Info;
 use prometheus_client::registry::{Registry, Unit};
 
-/// How a session start ended, for `tddy_session_starts_total{result}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StartResult {
-    Started,
-    Failed,
-}
-
 pub use tddy_rpc::{listeners, RpcCall, RpcCallRecorder};
-
-/// Which kind of LiveKit room an event belongs to — a kind, never a room name, so the label set
-/// stays bounded.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LiveKitRoomKind {
-    Common,
-    Session,
-    Terminal,
-}
-
-impl LiveKitRoomKind {
-    fn as_label(self) -> &'static str {
-        match self {
-            Self::Common => "common",
-            Self::Session => "session",
-            Self::Terminal => "terminal",
-        }
-    }
-}
-
-/// The phases of a LiveKit reconnect, as the SDK reports them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReconnectPhase {
-    Reconnecting,
-    Reconnected,
-    Disconnected,
-}
-
-impl ReconnectPhase {
-    fn as_label(self) -> &'static str {
-        match self {
-            Self::Reconnecting => "reconnecting",
-            Self::Reconnected => "reconnected",
-            Self::Disconnected => "disconnected",
-        }
-    }
-}
-
-/// How a join attempt ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum JoinResult {
-    Joined,
-    Failed,
-}
-
-impl JoinResult {
-    fn as_label(self) -> &'static str {
-        match self {
-            Self::Joined => "joined",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-impl StartResult {
-    fn as_label(self) -> &'static str {
-        match self {
-            Self::Started => "started",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-/// One value of the registry, for a sampler that records it elsewhere (`tddy-metrics-store`).
-#[derive(Debug, Clone, PartialEq)]
-pub struct MetricSample {
-    pub name: String,
-    pub labels: Vec<(String, String)>,
-    pub value: f64,
-    /// A running total rather than a level.
-    pub counter: bool,
-}
 
 /// The daemon's metric families.
 #[derive(Debug)]
@@ -356,6 +292,36 @@ impl DaemonMetrics {
 impl RpcCallRecorder for DaemonMetrics {
     fn rpc_completed(&self, call: &RpcCall<'_>, elapsed: Duration) {
         Self::rpc_completed(self, call, elapsed);
+    }
+}
+
+impl MetricsRecorder for DaemonMetrics {
+    fn session_started(&self, result: StartResult) {
+        Self::session_started(self, result);
+    }
+
+    fn livekit_reconnect(&self, room: LiveKitRoomKind, phase: ReconnectPhase) {
+        Self::livekit_reconnect(self, room, phase);
+    }
+
+    fn livekit_join(&self, room: LiveKitRoomKind, result: JoinResult) {
+        Self::livekit_join(self, room, result);
+    }
+
+    fn livekit_publish_failed(&self, topic: &str) {
+        Self::livekit_publish_failed(self, topic);
+    }
+
+    fn livekit_set_metadata_timed_out(&self, room: LiveKitRoomKind) {
+        Self::livekit_set_metadata_timed_out(self, room);
+    }
+
+    fn set_livekit_rooms_connected(&self, count: i64) {
+        Self::set_livekit_rooms_connected(self, count);
+    }
+
+    fn samples(&self) -> Vec<MetricSample> {
+        Self::samples(self)
     }
 }
 

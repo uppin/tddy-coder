@@ -6,6 +6,7 @@ use crate::livekit_peer_discovery::metadata_publish::connect_common_room_publish
 use crate::livekit_peer_discovery::metadata_publish::livekit_common_room_connect_strings;
 use crate::livekit_peer_discovery::metadata_publish::DaemonAdvPublishState;
 use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
+use crate::metrics_api::{JoinResult, LiveKitRoomKind, MetricsRecorder, ReconnectPhase};
 use crate::session_reach::livekit_integration_state;
 use livekit::prelude::{ConnectionState, Room, RoomEvent};
 use livekit::DisconnectReason;
@@ -17,7 +18,6 @@ use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
-use tddy_metrics::{DaemonMetrics, JoinResult, LiveKitRoomKind, ReconnectPhase};
 
 use crate::livekit_peer_discovery::SET_METADATA_AFTER_CONNECTED_SETTLE_MS;
 use crate::livekit_peer_discovery::SET_METADATA_RETRY_INTERVAL_SECS;
@@ -41,7 +41,7 @@ pub fn spawn_common_room_discovery_loop(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
-    metrics: Option<Arc<DaemonMetrics>>,
+    metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         status.report(livekit_integration_state(config.livekit.as_ref()));
@@ -99,7 +99,7 @@ async fn run_common_room_registry_loop(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
-    metrics: Option<Arc<DaemonMetrics>>,
+    metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> Option<DisconnectReason> {
     let visible = registry.sync_from_room(room.as_ref(), &local_id);
     if let Some(watcher) = &codebase_connections {
@@ -315,7 +315,7 @@ async fn common_room_discovery_cycle(
     codebase_connections: Option<
         Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
     >,
-    metrics: Option<Arc<DaemonMetrics>>,
+    metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> anyhow::Result<Option<DisconnectReason>> {
     let (room_name, url, api_key, api_secret) = livekit_common_room_connect_strings(&config)?;
     let set_metadata_budget = config.common_room_set_metadata_attempt_budget();

@@ -1,5 +1,6 @@
 mod opening;
 
+use crate::metrics_api::MetricsRecorder;
 use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::delta_store::SessionDeltaStore;
 use crate::session_room::git_diff::room_metadata_json;
@@ -17,7 +18,6 @@ use tddy_livekit::{
     BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
     TokenGenerator,
 };
-use tddy_metrics::DaemonMetrics;
 use tddy_rpc::Status;
 
 use crate::session_room::same_worktree;
@@ -144,7 +144,7 @@ pub struct SessionRoomRegistry {
     /// The daemon's metrics, when the runtime built a registry — publish failures and the room
     /// count are counted only then. Installed by the composition root; a registry built without
     /// it (tests, a daemon with no metrics) counts nothing.
-    metrics: Option<Arc<DaemonMetrics>>,
+    metrics: Option<Arc<dyn MetricsRecorder>>,
     /// The daemon's one open-rooms counter, shared with the common room's surfaces so the
     /// `tddy_livekit_rooms_connected` gauge reads every room this daemon holds.
     open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
@@ -226,7 +226,7 @@ impl SessionRoomRegistry {
     /// `open_rooms` the one counter the daemon's other LiveKit surfaces share.
     pub fn with_metrics(
         mut self,
-        metrics: Arc<DaemonMetrics>,
+        metrics: Arc<dyn MetricsRecorder>,
         open_rooms: Arc<crate::connection_counters::OpenRooms>,
     ) -> Self {
         self.metrics = Some(metrics);

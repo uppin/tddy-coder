@@ -168,7 +168,7 @@ pub struct AgentToolSockets {
     user_scoped: Arc<std::sync::Mutex<Vec<Arc<dyn UserScopedService>>>>,
     /// The daemon's metrics, when the runtime built a registry — the calls the sockets serve are
     /// counted under the `agent` listener only then. Installed by the composition root.
-    metrics: std::sync::OnceLock<Arc<tddy_metrics::DaemonMetrics>>,
+    metrics: std::sync::OnceLock<Arc<dyn crate::metrics_api::MetricsRecorder>>,
 }
 
 impl AgentToolSockets {
@@ -186,7 +186,7 @@ impl AgentToolSockets {
 
     /// Count the calls the sockets serve on the daemon's metrics, under the `agent` listener.
     /// Called by the composition root once, before any socket is served.
-    pub fn install_metrics(&self, metrics: Arc<tddy_metrics::DaemonMetrics>) {
+    pub fn install_metrics(&self, metrics: Arc<dyn crate::metrics_api::MetricsRecorder>) {
         let _ = self.metrics.set(metrics);
     }
 
@@ -356,7 +356,7 @@ async fn serve(
     owner: String,
     roster: Arc<std::sync::Mutex<Vec<ServiceEntry>>>,
     user_scoped: Arc<std::sync::Mutex<Vec<Arc<dyn UserScopedService>>>>,
-    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
 ) {
     loop {
         let stream = match listener.accept().await {
@@ -397,7 +397,7 @@ async fn serve(
                 Arc::new(tddy_rpc::InstrumentedRpcService::new(
                     multi,
                     recorder,
-                    tddy_metrics::listeners::AGENT_SOCKET,
+                    tddy_rpc::listeners::AGENT_SOCKET,
                 ))
             }
             None => Arc::new(multi),

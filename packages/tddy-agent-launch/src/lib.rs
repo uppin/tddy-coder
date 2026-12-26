@@ -1,4 +1,11 @@
 //! Agent session launch, split out of `tddy-session-lifecycle` by `#carve` 21/21.
+
+#![allow(unexpected_cfgs)]
+
+#[cfg(not(tddy_bazel_api))]
+pub(crate) use tddy_metrics::api as metrics_api;
+#[cfg(tddy_bazel_api)]
+pub(crate) use tddy_metrics_api::api as metrics_api;
 pub mod agent_session_home;
 pub mod agent_token_renewal;
 pub mod back_channel;

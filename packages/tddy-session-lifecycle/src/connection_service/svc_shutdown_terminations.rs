@@ -197,7 +197,9 @@ impl DaemonSessionHost {
                             cli,
                             session_id: session_id.clone(),
                             capture: Some(CaptureStep {
-                                capturer: Arc::new(OsCapturer),
+                                capturer: Arc::new(OsCapturer {
+                                    processes: Arc::new(tddy_metrics::OsProcesses),
+                                }),
                                 into: freeze_captures_dir(&session_dir),
                                 budget,
                                 // This host publishes no session notifications: a stop without one

@@ -376,6 +376,11 @@
       "class": "deep_module",
       "note": "The daemon's resource history: daily SQLite time-series files with retention, and the sampler that fills them."
     },
+    "tddy-metrics-store-whole": {
+      "path": "packages/tddy-metrics-store/whole",
+      "class": "wiring_tests_only",
+      "note": "Wiring-level tests of tddy-metrics-store with the real tddy-metrics"
+    },
     "tddy-model-registry": {
       "path": "packages/tddy-model-registry",
       "class": "deep_module",
@@ -390,6 +395,11 @@
       "path": "packages/tddy-process-capture",
       "class": "deep_module",
       "note": "Process-tree capture before kill: spawns external diagnostic commands, walks ProcessTree via tddy-metrics, and writes summary.json to disk (reclassified from library: spawns processes and does disk I/O)"
+    },
+    "tddy-process-capture-whole": {
+      "path": "packages/tddy-process-capture/whole",
+      "class": "wiring_tests_only",
+      "note": "Wiring-level tests of tddy-process-capture with the real tddy-metrics"
     },
     "tddy-projects": {
       "path": "packages/tddy-projects",

@@ -6,12 +6,17 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
+#![allow(unexpected_cfgs)]
+
 use std::sync::Mutex;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_automations::{Action, AutomationPatch, NewAutomation, Trigger};
+#[cfg(not(tddy_bazel_api))]
+use tddy_automations::api::model::{Action, AutomationPatch, NewAutomation, Trigger};
+#[cfg(tddy_bazel_api)]
+use tddy_automations_api::api::model::{Action, AutomationPatch, NewAutomation, Trigger};
 use tddy_tool_engine::automation_tools::{
     automation_tool_defs, execute_automation_tool, AutomationToolPort, AUTOMATION_TOOL_NAMES,
     CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,

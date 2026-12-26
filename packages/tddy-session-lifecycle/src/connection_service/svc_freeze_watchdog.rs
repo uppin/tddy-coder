@@ -8,7 +8,7 @@
 //! What it observes of a session:
 //! - its phase and last hook report: `.session.yaml`'s `activity_status` and `updated_at`;
 //! - its main terminal's output: the capture's `end_offset`;
-//! - its process tree's CPU time: `ProcessTree::walk` over the session's process roots.
+//! - its process tree's CPU time: `process_tree::walk` over the session's process roots.
 //!
 //! Remote-target sessions are not watched: no process of theirs runs here.
 //!
@@ -91,7 +91,7 @@ impl TaskBody for QuietCapture {
                 self.log(&ctx, format!("{}: capture abandoned", self.session_id));
                 return TaskStatus::Cancelled;
             }
-            report = capture_process(request) => match report {
+            report = capture_process(request, &tddy_metrics::OsProcesses) => match report {
                 Ok(report) => report,
                 Err(error) => {
                     self.log(&ctx, format!("{}: capture failed: {error}", self.session_id));
@@ -209,7 +209,7 @@ impl DaemonSessionHost {
             let tree_cpu_seconds = if pids.is_empty() {
                 0.0
             } else {
-                match tddy_metrics::process_tree::ProcessTree::walk(&pids) {
+                match tddy_metrics::process_tree::walk(&pids) {
                     Ok(tree) => tree.cpu_seconds(),
                     Err(error) => {
                         log::debug!(

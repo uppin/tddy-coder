@@ -8,10 +8,6 @@ description = "Captures a process before it is killed: its root in depth (stacks
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# `ProcessTree::walk`: the processes a capture lists.
+# `ProcessReader` and `ProcessReading` (`tddy_metrics::api`): the processes a capture lists.
 tddy-metrics = { path = "../tddy-metrics" }
 tokio = { version = "1", features = ["rt", "process", "time", "fs", "io-util"] }
-
-[dev-dependencies]
-tempfile = "3"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "time", "io-util"] }

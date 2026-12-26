@@ -7,8 +7,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_limits::{LimitKind, LimitRegistry, LimitSpec};
+use tddy_metrics::OsProcesses;
 use tddy_metrics_store::{
-    daemon_store, MetricsSampler, MetricsStore, Sample, SampleSource, SeriesKind,
+    daemon_store, MetricsSampler, MetricsStore, Sample, SampleSource, SampledSources, SeriesKind,
     SessionProcessMetrics, StoreConfig, TaskCounts, TimeRange, METRICS_DIR,
 };
 
@@ -91,9 +92,12 @@ async fn one_tick_records_process_task_disk_and_limit_series() {
         Arc::new(tddy_fs::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
-        limits,
-        two_running_tasks(),
-        SessionProcessMetrics::Off,
+        SampledSources {
+            limits,
+            tasks: two_running_tasks(),
+            processes: Arc::new(OsProcesses),
+            sessions: SessionProcessMetrics::Off,
+        },
         noon(),
     )
     .expect("the daemon store opens");
@@ -126,9 +130,12 @@ async fn the_daemon_store_writes_todays_metrics_file_on_its_first_tick() {
         Arc::new(tddy_fs::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
-        LimitRegistry::new(),
-        two_running_tasks(),
-        SessionProcessMetrics::Off,
+        SampledSources {
+            limits: LimitRegistry::new(),
+            tasks: two_running_tasks(),
+            processes: Arc::new(OsProcesses),
+            sessions: SessionProcessMetrics::Off,
+        },
         noon(),
     )
     .expect("the daemon store opens");

@@ -1,0 +1,16 @@
+[package]
+name = "tddy-metrics-store-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring-level tests of tddy-metrics-store with the real tddy-metrics"
+
+[dependencies]
+
+[dev-dependencies]
+tddy-fs = { path = "../../tddy-fs" }
+tddy-limits = { path = "../../tddy-limits" }
+tddy-metrics = { path = "../../tddy-metrics" }
+tddy-metrics-store = { path = ".." }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "macros", "time"] }

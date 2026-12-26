@@ -41,8 +41,8 @@ impl LaunchSessions {
         // host with no `metrics:` section, whose starts stay uncounted.
         if let Some(metrics) = &self.metrics {
             metrics.session_started(match &outcome {
-                Ok(_) => tddy_metrics::StartResult::Started,
-                Err(_) => tddy_metrics::StartResult::Failed,
+                Ok(_) => crate::metrics_api::StartResult::Started,
+                Err(_) => crate::metrics_api::StartResult::Failed,
             });
         }
         outcome

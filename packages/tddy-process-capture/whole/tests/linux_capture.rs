@@ -7,6 +7,7 @@
 mod support;
 
 use support::{a_request, read, StandInTree};
+use tddy_metrics::OsProcesses;
 use tddy_process_capture::{capture_process, ToolStatus};
 
 #[tokio::test]
@@ -16,7 +17,7 @@ async fn a_linux_capture_records_the_roots_status_stat_wchan_and_stack_and_each_
     let out = tempfile::tempdir().unwrap();
 
     // When it is captured
-    let report = capture_process(a_request(tree.root_pid, out.path()))
+    let report = capture_process(a_request(tree.root_pid, out.path()), &OsProcesses)
         .await
         .expect("the capture is written");
 

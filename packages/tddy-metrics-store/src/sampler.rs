@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use crate::metrics_api::ProcessReader;
 use crate::session_processes::{SessionProcessMetrics, SessionProcessSource};
 use crate::sources::{DiskSource, LimitsSource, ProcessSource, TaskSource};
 use crate::store::{MetricsStore, Sample, StoreConfig, StoreError};
@@ -69,18 +70,34 @@ impl MetricsSampler {
     }
 }
 
+/// What the standard sources read.
+pub struct SampledSources {
+    /// Every limit the daemon registered.
+    pub limits: tddy_limits::LimitRegistry,
+    /// The task registry's tasks by state.
+    pub tasks: TaskCounts,
+    /// What reads this process and the sessions' process trees.
+    pub processes: Arc<dyn ProcessReader>,
+    /// Whether each live session's process tree is recorded.
+    pub sessions: SessionProcessMetrics,
+}
+
 /// The daemon's store under `<data_dir>/metrics`, and a sampler over the standard sources: the
-/// process, the task registry (`tasks`), the data directory's disk, every limit in `limits`, and —
-/// when `sessions` is [`SessionProcessMetrics::On`] — every live session's process tree.
+/// process, the task registry, the data directory's disk, every limit, and — when
+/// [`SampledSources::sessions`] is [`SessionProcessMetrics::On`] — every live session's process tree.
 pub fn daemon_store(
     fs: Arc<dyn tddy_fs::Fs>,
     data_dir: &Path,
     config: StoreConfig,
-    limits: tddy_limits::LimitRegistry,
-    tasks: TaskCounts,
-    sessions: SessionProcessMetrics,
+    sampled: SampledSources,
     now: SystemTime,
 ) -> Result<(Arc<MetricsStore>, MetricsSampler), StoreError> {
+    let SampledSources {
+        limits,
+        tasks,
+        processes,
+        sessions,
+    } = sampled;
     let metrics_dir = data_dir.join(METRICS_DIR);
     let store = Arc::new(MetricsStore::open(
         Arc::clone(&fs),
@@ -89,7 +106,7 @@ pub fn daemon_store(
         now,
     )?);
     let mut sources: Vec<Arc<dyn SampleSource>> = vec![
-        Arc::new(ProcessSource::new()),
+        Arc::new(ProcessSource::new(Arc::clone(&processes))),
         Arc::new(TaskSource::new(tasks)),
         Arc::new(DiskSource::new(fs, data_dir.to_path_buf(), metrics_dir)),
         Arc::new(LimitsSource::new(limits)),
@@ -97,7 +114,7 @@ pub fn daemon_store(
     let sources = match sessions {
         SessionProcessMetrics::Off => sources,
         SessionProcessMetrics::On(roots) => {
-            sources.push(Arc::new(SessionProcessSource::new(roots)));
+            sources.push(Arc::new(SessionProcessSource::new(processes, roots)));
             sources
         }
     };

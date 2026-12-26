@@ -2,8 +2,14 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-event-triggers.md
 
+#![allow(unexpected_cfgs)]
+
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
+#[cfg(not(tddy_bazel_api))]
+use tddy_automations::api::limits;
+#[cfg(tddy_bazel_api)]
+use tddy_automations_api::api::limits;
 use tddy_tool_engine::automation_tools::{
     automation_tool_defs, CREATE_AUTOMATION, UPDATE_AUTOMATION,
 };
@@ -74,9 +80,9 @@ fn the_event_trigger_kinds_are_the_watch_kinds_less_the_excluded_ones() {
     let mut watchable: Vec<&str> = tddy_tool_engine::project_home_watch_tools::WATCH_KINDS.to_vec();
 
     // When the event trigger's own lists are put together
-    let mut event_kinds: Vec<&str> = tddy_automations::limits::EVENT_KINDS
+    let mut event_kinds: Vec<&str> = limits::EVENT_KINDS
         .iter()
-        .chain(&tddy_automations::limits::EXCLUDED_EVENT_KINDS)
+        .chain(&limits::EXCLUDED_EVENT_KINDS)
         .copied()
         .collect();
 

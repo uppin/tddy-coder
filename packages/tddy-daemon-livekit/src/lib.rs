@@ -45,6 +45,12 @@ pub mod api;
 #[cfg(tddy_bazel_api)]
 pub use tddy_daemon_livekit_api::api;
 
+// The metrics interface, the same two ways.
+#[cfg(not(tddy_bazel_api))]
+pub(crate) use tddy_metrics::api as metrics_api;
+#[cfg(tddy_bazel_api)]
+pub(crate) use tddy_metrics_api::api as metrics_api;
+
 pub mod agent_room_ports;
 pub mod checkout_probe;
 mod codex_oauth_participant_metadata;
