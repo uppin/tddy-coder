@@ -222,6 +222,10 @@ crate.annotation(
 # `libspa-sys` and `pipewire-sys` (pulled in on Linux by `xcap` via `pipewire`) probe `libpipewire-0.3` and `libspa-0.2`
 # via `system-deps` and run `bindgen` (`libclang`). Point both at the pinned Chromium Debian Bullseye sysroot and our
 # pinned `libclang1-11` `.deb` bundle so neither touches host `pkg-config`, host headers, or host `libclang`.
+# `CLANG_PATH=/bin/false` switches off bindgen's include-path detection, which otherwise runs the first `clang` that
+# clang-sys finds (`llvm-config`, then `PATH`: `/usr/bin/clang` on the ubuntu-24.04 runner) and appends its `-isystem`
+# directories after ours, so libclang 11 reads another clang's builtin headers and fails on `intmax_t`/`uint32_t`.
+# An executable that prints no search list yields no paths, which is what a host without clang already gets.
 crate.annotation(
     crate = "libspa-sys",
     patch_args = ["-p1"],
@@ -232,6 +236,7 @@ crate.annotation(
     ],
     build_script_env = {
         "BINDGEN_EXTRA_CLANG_ARGS": "--sysroot=$${pwd}/$(SYSROOT_DIR) -isystem $${pwd}/$(LIBCLANG_INCLUDE_DIR)",
+        "CLANG_PATH": "/bin/false",
         "LD_LIBRARY_PATH": "$${pwd}/$(LIBCLANG_DIR)",
         "LIBCLANG_PATH": "$${pwd}/$(LIBCLANG_DIR)",
         "PKG_CONFIG": "/nonexistent",
@@ -271,6 +276,7 @@ crate.annotation(
     ],
     build_script_env = {
         "BINDGEN_EXTRA_CLANG_ARGS": "--sysroot=$${pwd}/$(SYSROOT_DIR) -isystem $${pwd}/$(LIBCLANG_INCLUDE_DIR)",
+        "CLANG_PATH": "/bin/false",
         "LD_LIBRARY_PATH": "$${pwd}/$(LIBCLANG_DIR)",
         "LIBCLANG_PATH": "$${pwd}/$(LIBCLANG_DIR)",
         "PKG_CONFIG": "/nonexistent",

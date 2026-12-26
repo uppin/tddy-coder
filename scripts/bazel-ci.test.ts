@@ -288,6 +288,20 @@ describe("around the Bazel workflow", () => {
     }
   });
 
+  test("every bindgen build script runs with include-path detection off, so no host clang's headers leak in", () => {
+    // Given
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+    const annotations = module.split(/^crate\.annotation\(/m).slice(1);
+
+    // When
+    const bindgen = annotations.filter((block) => block.includes('"BINDGEN_EXTRA_CLANG_ARGS"'));
+
+    // Then: the ubuntu-24.04 runner's /usr/bin/clang put its builtin headers behind libclang 11's
+    // (`unknown type name 'intmax_t'`); a CLANG_PATH that is not an executable falls through to PATH
+    expect(bindgen.map((block) => block.match(/crate = "([^"]+)"/)?.[1])).toEqual(["libspa-sys", "pipewire-sys"]);
+    for (const block of bindgen) expect(block).toContain('"CLANG_PATH": "/bin/false"');
+  });
+
   test("the ci config skips Linux-incompatible targets the selection names explicitly (tddy-desktop, #1348)", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
