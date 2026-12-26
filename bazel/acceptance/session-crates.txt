@@ -163,6 +163,6 @@ test  //packages/tddy-integration-tests:test-workflow_artifacts_acceptance
 test  //packages/tddy-integration-tests:test-workflow_goal_conditions_acceptance
 test  //packages/tddy-integration-tests:test-workflow_graph
 test  //packages/tddy-integration-tests:test-workflow_runner_debug_log
-excluded packages/tddy-integration-tests/tests/chain_pr_base_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
-excluded packages/tddy-integration-tests/tests/session_chain_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
-excluded packages/tddy-integration-tests/tests/worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-integration-tests.md
+test  //packages/tddy-integration-tests:test-chain_pr_base_acceptance
+test  //packages/tddy-integration-tests:test-session_chain_acceptance
+test  //packages/tddy-integration-tests:test-worktree_acceptance
