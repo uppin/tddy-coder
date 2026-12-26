@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { flakyWarnings, junitOf, readTestlogs, type TargetLog } from "./bazel-junit";
+import { junitOf, readTestlogs, type TargetLog } from "./bazel-junit";
 
 /** The Bazel check's report names Rust tests, as the cargo jobs' reports do. */
 
@@ -159,13 +159,12 @@ describe("junitOf", () => {
 });
 
 /** A `bazel-testlogs` tree holding one target, `//packages/tddy-askpass:tddy-askpass-unit`. */
-function testlogsOfOneTarget({ errors, attempts = [] }: { errors: number; attempts?: string[] }): string {
+function testlogsOfOneTarget({ errors }: { errors: number }): string {
   const testlogs = mkdtempSync(join(tmpdir(), "testlogs-"));
   const target = join(testlogs, "packages", "tddy-askpass", "tddy-askpass-unit");
-  mkdirSync(join(target, "test_attempts"), { recursive: true });
+  mkdirSync(target, { recursive: true });
   writeFileSync(join(target, "test.log"), "test asks_once ... ok\n");
   writeFileSync(join(target, "test.xml"), `<testsuites>\n  <testsuite name="t" failures="0" errors="${errors}">`);
-  attempts.forEach((log, i) => writeFileSync(join(target, "test_attempts", `attempt_${i + 1}.log`), log));
   return testlogs;
 }
 
@@ -181,17 +180,6 @@ describe("readTestlogs", () => {
     expect(runs.map(({ target, passed }) => ({ target, passed }))).toEqual([{ target: TARGET, passed: false }]);
   });
 
-  test("a target that passed on a retry is warned about, with the test that failed first", () => {
-    // Given
-    const testlogs = testlogsOfOneTarget({ errors: 0, attempts: ["test asks_once ... FAILED\n"] });
-
-    // When
-    const warnings = flakyWarnings(readTestlogs(testlogs));
-
-    // Then
-    expect(warnings).toEqual([expect.stringContaining(`${TARGET} passed only after 1 failed attempt(s): asks_once`)]);
-  });
-
   test("a run that tested nothing has no targets to report", () => {
     // Given: Bazel creates bazel-testlogs only when it runs a test
     const testlogs = join(mkdtempSync(join(tmpdir(), "testlogs-")), "never-written");
@@ -201,16 +189,5 @@ describe("readTestlogs", () => {
 
     // Then
     expect(runs).toEqual([]);
-  });
-
-  test("a target that passed at once is not warned about", () => {
-    // Given
-    const testlogs = testlogsOfOneTarget({ errors: 0 });
-
-    // When
-    const warnings = flakyWarnings(readTestlogs(testlogs));
-
-    // Then
-    expect(warnings).toEqual([]);
   });
 });

@@ -5,8 +5,7 @@
  *   bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
  *
  * The CLI reads every `test.log` under `--testlogs`; whether a target passed is what its `test.xml`
- * says. Under `--flaky_test_attempts` Bazel keeps the failed attempts beside the log, and a target
- * that passed only on a later one is printed as a `::warning::` that names what failed before.
+ * says.
  */
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,9 +13,6 @@ import { basename, dirname, join } from "node:path";
 
 /** One test target's `test.log`, and whether Bazel says the target passed. */
 export type TargetLog = { target: string; passed: boolean; log: string };
-
-/** A target as Bazel left it: its log, its verdict, and the logs of the attempts that failed first. */
-export type TargetRun = TargetLog & { earlierAttempts: string[] };
 
 type Result = { outcome: "passed" | "failed" | "ignored"; reason?: string };
 type TestCase = Result & { name: string; output: string };
@@ -155,16 +151,8 @@ function passedAccordingTo(testXml: string): boolean {
   return suite.includes('errors="0"') && suite.includes('failures="0"');
 }
 
-function attemptLogs(directory: string): string[] {
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory)
-    .filter((file) => file.endsWith(".log"))
-    .sort()
-    .map((file) => readFileSync(join(directory, file), "utf8"));
-}
-
 /** Every test target Bazel left a log for; `<testlogs>/<package>/<name>/test.log` is `//<package>:<name>`. */
-export function readTestlogs(testlogs: string): TargetRun[] {
+export function readTestlogs(testlogs: string): TargetLog[] {
   // A run that tested nothing leaves no directory at all.
   if (!existsSync(testlogs)) return [];
   return (readdirSync(testlogs, { recursive: true }) as string[])
@@ -178,22 +166,7 @@ export function readTestlogs(testlogs: string): TargetRun[] {
         target: `//${pkg}:${basename(relative)}`,
         passed: passedAccordingTo(join(directory, "test.xml")),
         log: readFileSync(join(directory, "test.log"), "utf8"),
-        earlierAttempts: attemptLogs(join(directory, "test_attempts")),
       };
-    });
-}
-
-/** A workflow-command warning per target that passed only on a retry, so a retry never hides a flake. */
-export function flakyWarnings(runs: TargetRun[]): string[] {
-  return runs
-    .filter((run) => run.passed && run.earlierAttempts.length > 0)
-    .map(({ target, earlierAttempts }) => {
-      const failed = earlierAttempts
-        .flatMap((log) => casesOf({ target, passed: false, log }))
-        .filter((testCase) => testCase.outcome === "failed");
-      const names = [...new Set(failed.map((testCase) => testCase.name))].join(", ");
-      const message = `${target} passed only after ${earlierAttempts.length} failed attempt(s): ${names}`;
-      return `::warning title=Flaky Bazel test::${message.replace(/%/g, "%25")}`;
     });
 }
 
@@ -224,5 +197,4 @@ if (import.meta.main) {
   const runs = readTestlogs(args.testlogs);
   writeFileSync(args.out, junitOf(runs));
   process.stderr.write(`bazel-junit: ${runs.length} test target(s) under ${args.testlogs}\n`);
-  for (const warning of flakyWarnings(runs)) process.stdout.write(`${warning}\n`);
 }

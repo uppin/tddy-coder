@@ -238,19 +238,18 @@ describe("the Bazel workflow", () => {
     });
   });
 
-  test("retries a failing test in CI as many times as nextest does, and nowhere else", () => {
-    // Given
-    const nextest = Bun.TOML.parse(readFileSync(join(ROOT, ".config", "nextest.toml"), "utf8")) as {
-      profile: { default: { retries: number }; ci: { retries: { count: number } } };
-    };
+  test("a test that fails once fails the check: Bazel never runs it again", () => {
+    // Given: Bazel retries on this flag, or when a target is marked flaky
+    const git = Bun.spawnSync(["git", "ls-files", "*.bzl", "*.bazel"], { cwd: ROOT });
+    const buildFiles = git.stdout.toString().trim().split("\n");
 
     // When
-    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+    const retried = [".bazelrc", ".github/workflows/bazel.yml", "scripts/bazel-acceptance.sh", "scripts/bazel-run.sh", ...buildFiles]
+      .filter((file) => /flaky_test_attempts|\bflaky\s*=/.test(readFileSync(join(ROOT, file), "utf8")));
 
-    // Then: nextest counts retries and Bazel counts attempts; nextest's default profile retries nothing
-    const attempts = nextest.profile.ci.retries.count + 1;
-    expect(nextest.profile.default.retries).toBe(0);
-    expect(bazelrc.match(/^.*--flaky_test_attempts.*$/gm)).toEqual([`test:ci --flaky_test_attempts=${attempts}`]);
+    // Then
+    expect(buildFiles.length).toBeGreaterThan(1);
+    expect(retried).toEqual([]);
   });
 
   test("pull requests and dispatches only restore; nothing but a master push saves", () => {

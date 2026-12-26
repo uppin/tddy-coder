@@ -351,9 +351,8 @@ pass.
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
   target that does not build has no log and no case: the shard's build step names it.
-- **Retries**: `test:ci` sets `--flaky_test_attempts=3`, as nextest's `ci` profile retries every test twice
-  ([Flaky tests](#flaky-tests)). Bazel retries the whole target. A target that passed only on a retry is a
-  `Flaky Bazel test` warning on the run, naming the tests that failed first.
+- **No retries**: a test that fails once fails the check, unlike under nextest's `ci` profile. A flaky test is red
+  and gets a real fix ([Flaky tests](#flaky-tests)).
 - **Release build**: master ships `-c opt`, where debug assertions are off, and code under
   `#[cfg(debug_assertions)]` that is still called there breaks only then (#1323). The script first proves that
   `//tools/release-canary:debug-only-call` builds by default and fails with `-c opt`, then builds the selection's
@@ -660,10 +659,9 @@ suite still has known load-sensitive tests (the concurrency entries in `docs/dev
 runs (1140 test executions) needed no retry at all. Lower or remove them once those are fixed — a
 `flaky` line in a run's final status is the thing to read first.
 
-Bazel's `ci` config does the same (`test:ci --flaky_test_attempts=3` in `.bazelrc`, pinned against
-nextest's count by `scripts/bazel-ci.test.ts`), for a whole target at a time; a target that passed
-only on a retry is a `Flaky Bazel test` warning on the run ([Bazel check](#bazel-check)). Developer
-runs, cargo or Bazel, do not retry.
+The `Bazel` check never retries ([Bazel check](#bazel-check)): a flaky test is red there until its race
+is fixed, and `scripts/bazel-ci.test.ts` keeps `--flaky_test_attempts` and `flaky =` out of the build.
+Developer runs, cargo or Bazel, do not retry either.
 
 Parallel runs exposed two tests that had only ever passed because they ran alone, both fixed in their
 own packages: `session_agent_remote_acceptance` used one fixed session id, so concurrent fleets met in

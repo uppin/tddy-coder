@@ -156,7 +156,7 @@ environment, no nix directory on `PATH`, no `~/.bazelrc`.
 Each job that runs Bazel writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
 plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
 crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
-It also retries a failing test target (`--flaky_test_attempts=3`), as nextest does in CI.
+It does not retry tests: a test that fails once fails the check.
 
 **The cache**: on a `master` push one job fetches what every target needs (`build --nobuild //...`) and saves one
 repository-cache entry (Bazel's downloads), trimmed to what it read and capped at 4 GB; every job of every run restores
