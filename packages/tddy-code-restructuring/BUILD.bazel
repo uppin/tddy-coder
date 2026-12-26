@@ -50,6 +50,16 @@ _RUST_ANALYZER_SUITES = [
     "tests/reparent_module_through_the_old_parents_import_acceptance.rs",
     "tests/repoint_call_acceptance.rs",
     "tests/repoint_facade_imports_live_acceptance.rs",
+    "tests/retarget_impl_acceptance.rs",
+    "tests/retarget_impl_delegator_acceptance.rs",
+    "tests/same_crate_deep_check_acceptance.rs",
+    "tests/same_crate_widening_acceptance.rs",
+    "tests/sibling_module_paths_acceptance.rs",
+    "tests/signature_assists_acceptance.rs",
+    "tests/signature_rewrites_acceptance.rs",
+    "tests/test_module_reference_acceptance.rs",
+    "tests/transactional_groups_acceptance.rs",
+    "tests/unlinked_file_acceptance.rs",
 ]
 
 tddy_rust_crate(
@@ -71,19 +81,6 @@ tddy_rust_crate(
     # one server at a time, so more threads only queue for it, inside the wall-clock bounds some tests assert, while
     # other tests' `cargo check` runs compete with the server for the CPU.
     per_test_attrs = {suite: {"args": ["--test-threads=1"]} for suite in _RUST_ANALYZER_SUITES},
-    # Live rust-analyzer suites not yet moved off the list above.
-    excluded_tests = [
-        "tests/retarget_impl_acceptance.rs",
-        "tests/retarget_impl_delegator_acceptance.rs",
-        "tests/same_crate_deep_check_acceptance.rs",
-        "tests/same_crate_widening_acceptance.rs",
-        "tests/sibling_module_paths_acceptance.rs",
-        "tests/signature_assists_acceptance.rs",
-        "tests/signature_rewrites_acceptance.rs",
-        "tests/test_module_reference_acceptance.rs",
-        "tests/transactional_groups_acceptance.rs",
-        "tests/unlinked_file_acceptance.rs",
-    ],
 )
 
 # Cargo builds the lsp package's fake server as this package's own `[[bin]]`; Bazel reuses that target.

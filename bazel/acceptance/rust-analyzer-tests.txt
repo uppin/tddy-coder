@@ -21,6 +21,7 @@ test  //packages/tddy-code-restructuring:test-index_health_acceptance
 test  //packages/tddy-code-restructuring:test-inline_paths_acceptance
 test  //packages/tddy-code-restructuring:test-item_anchor_acceptance
 test  //packages/tddy-code-restructuring:test-live_plans_acceptance
+test  //packages/tddy-code-restructuring:test-loading_server_acceptance
 test  //packages/tddy-code-restructuring:test-move_facades_acceptance
 test  //packages/tddy-code-restructuring:test-move_fidelity_acceptance
 test  //packages/tddy-code-restructuring:test-move_impl_members_acceptance
@@ -48,4 +49,13 @@ test  //packages/tddy-code-restructuring:test-reparent_module_beyond_the_basics_
 test  //packages/tddy-code-restructuring:test-reparent_module_through_the_old_parents_import_acceptance
 test  //packages/tddy-code-restructuring:test-repoint_call_acceptance
 test  //packages/tddy-code-restructuring:test-repoint_facade_imports_live_acceptance
-test  //packages/tddy-code-restructuring:test-loading_server_acceptance
+test  //packages/tddy-code-restructuring:test-retarget_impl_acceptance
+test  //packages/tddy-code-restructuring:test-retarget_impl_delegator_acceptance
+test  //packages/tddy-code-restructuring:test-same_crate_deep_check_acceptance
+test  //packages/tddy-code-restructuring:test-same_crate_widening_acceptance
+test  //packages/tddy-code-restructuring:test-sibling_module_paths_acceptance
+test  //packages/tddy-code-restructuring:test-signature_assists_acceptance
+test  //packages/tddy-code-restructuring:test-signature_rewrites_acceptance
+test  //packages/tddy-code-restructuring:test-test_module_reference_acceptance
+test  //packages/tddy-code-restructuring:test-transactional_groups_acceptance
+test  //packages/tddy-code-restructuring:test-unlinked_file_acceptance
