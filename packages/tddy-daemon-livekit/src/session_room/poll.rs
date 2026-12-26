@@ -31,6 +31,8 @@ const METADATA_WRITE_FAILURES_BEFORE_QUIET: u32 = 3;
 
 /// The loop that keeps a room's metadata and its participants current with the checkout.
 pub(super) struct SessionRoomPoll {
+    /// Where the checkout and the activity log are read.
+    pub(super) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(super) room_name: String,
     /// The daemon's metrics, when the runtime built a registry — publish failures are counted
     /// only then.

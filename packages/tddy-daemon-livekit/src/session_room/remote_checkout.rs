@@ -43,6 +43,8 @@ impl LiveKitCredentials {
 /// measurement against its own filesystem. Deliberately one call rather than three: assembling the
 /// snapshot where the files are means a split placement costs latency and never a different answer.
 pub struct RemoteCheckout {
+    /// Where the session's attachments are listed.
+    pub(super) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The RPC surface used to reach the peer — this daemon's own service, which routes on
     /// `daemon_instance_id` exactly as a tool call does.
     pub(super) service: Arc<dyn RemoteSnapshotSource>,
@@ -60,6 +62,7 @@ pub struct RemoteCheckout {
 
 impl RemoteCheckout {
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         service: Arc<dyn RemoteSnapshotSource>,
         codebase_session_id: String,
         codebase_instance_id: String,
@@ -67,6 +70,7 @@ impl RemoteCheckout {
         session_dir: PathBuf,
     ) -> Self {
         Self {
+            fs,
             service,
             codebase_session_id,
             codebase_instance_id,
@@ -99,7 +103,7 @@ impl WorktreeSource for RemoteCheckout {
         {
             Ok(snapshot) => Measurement::Taken(MeasuredWorktree {
                 snapshot,
-                attachments: attachment_basenames(&self.session_dir),
+                attachments: attachment_basenames(&*self.fs, &self.session_dir),
             }),
             Err(status) => {
                 log::debug!(

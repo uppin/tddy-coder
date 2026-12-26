@@ -49,11 +49,11 @@ tddy-service = { path = "../tddy-service" }
 # no LiveKit crate.
 tddy-session-activity = { path = "../tddy-session-activity" }
 # `session_attachments_root` and `session_attachments_from` — a session room publishes the
-# attachment basenames in its metadata (listing them through `tddy_fs::regular_files_in`).
+# attachment basenames in its metadata (listing them through `tddy_fs_contract::regular_files_in`).
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `write_wip_tree_within` builds a scratch index outside the checkout, so a measurement never
 # touches the worktree's own `.git/index`.
 tempfile = "3"

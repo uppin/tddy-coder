@@ -75,7 +75,7 @@ fn reads_the_commit_a_checkout_is_on() {
     a_session_worktree(repo.path());
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, repo.path());
 
     // Then it agrees with git, which is the whole contract — this exists only to answer the same
     // question `rev-parse HEAD` answers, without paying for a process on every tool call.
@@ -93,7 +93,7 @@ fn reads_a_detached_head() {
     git(repo.path(), &["checkout", "--detach", &first]);
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, repo.path());
 
     // Then the sha is read straight out of HEAD rather than followed as a ref.
     assert_eq!(head, first);
@@ -107,7 +107,7 @@ fn reads_a_head_only_packed_refs_still_knows() {
     git(repo.path(), &["pack-refs", "--all"]);
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, repo.path());
 
     // Then it resolves anyway. A loose-ref-only reader would answer "" on any repository that has
     // been garbage-collected, which is every long-lived one.
@@ -138,7 +138,7 @@ fn reads_the_head_of_a_linked_git_worktree() {
     );
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, &linked);
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, &linked);
 
     // Then the gitdir indirection is followed. This is the shape every session worktree has, so a
     // reader that only understood a `.git` directory would answer "" for all of them.
@@ -165,7 +165,7 @@ fn reads_the_head_of_a_linked_worktree_whose_ref_is_packed_in_the_common_dir() {
     git(project.path(), &["pack-refs", "--all"]);
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, &linked);
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, &linked);
 
     // Then it is found in the COMMON dir's packed-refs, not beside the worktree's own HEAD —
     // a linked worktree has its own HEAD but shares the repository's refs.
@@ -179,7 +179,7 @@ fn reports_an_unborn_branch_as_no_commit_rather_than_inventing_one() {
     an_unborn_repository(repo.path());
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, repo.path());
 
     // Then it is empty. A fabricated sha would make every record claim a base commit that does not
     // exist, and a mirror trusting it would be confidently wrong rather than merely uninformed.
@@ -192,7 +192,7 @@ fn reports_a_directory_that_is_not_a_repository_as_no_commit() {
     let not_a_repo = tempfile::tempdir().expect("tempdir");
 
     // When
-    let head = read_head_commit_on(&tddy_fs::DiskFs, not_a_repo.path());
+    let head = read_head_commit_on(&tddy_fs_testing::DiskFs, not_a_repo.path());
 
     // Then
     assert_eq!(head, "");
@@ -206,7 +206,7 @@ fn agrees_with_the_snapshot_the_poll_loop_takes_of_the_same_checkout() {
     let snapshot = snapshot_worktree(repo.path());
 
     // When the cheap reader answers the same question
-    let read = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
+    let read = read_head_commit_on(&tddy_fs_testing::DiskFs, repo.path());
 
     // Then the two agree, and both agree with git. Comparing them to each other alone would pass
     // on two empty strings, which is what a wholly broken reader returns.
@@ -223,9 +223,9 @@ fn produces_a_delta_when_the_working_tree_moved() {
     // Given two ticks with a write between them
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(
@@ -251,7 +251,7 @@ fn produces_no_delta_when_the_working_tree_did_not_move() {
     // Given two ticks that measured the same tree
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(
@@ -271,7 +271,7 @@ fn produces_no_delta_on_the_first_tick_because_there_is_nothing_to_diff_from() {
     // Given a first tick, whose predecessor measured no tree at all
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(
@@ -291,7 +291,7 @@ fn produces_no_delta_when_the_measurement_failed() {
     // Given a tick whose tree could not be written
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(
@@ -311,12 +311,12 @@ fn bases_a_delta_on_the_commit_the_tick_ended_at_when_the_agent_committed() {
     // Given a tick across a commit, so HEAD moved between the two measurements
     let repo = tempfile::tempdir().expect("tempdir");
     let first = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
     git(repo.path(), &["add", "."]);
     git(repo.path(), &["commit", "-m", "the agent committed"]);
     let second = head_according_to_git(repo.path());
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(
@@ -337,9 +337,9 @@ fn produces_an_unscoped_delta_because_scoping_happens_at_lookup() {
     // Given a tick that moved
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_fs_testing::DiskFs, repo.path(), A_GENEROUS_BUDGET);
 
     // When
     let delta = tick_delta(

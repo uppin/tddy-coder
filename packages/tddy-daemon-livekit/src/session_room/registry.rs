@@ -20,7 +20,7 @@ use tddy_livekit::{
 use tddy_metrics::DaemonMetrics;
 use tddy_rpc::Status;
 
-use crate::session_room::same_worktree;
+use crate::session_room::same_worktree_on;
 use crate::session_room::SESSION_ROOM_TOKEN_TTL;
 
 /// This daemon, as configured, in its capacity as a host of session rooms.
@@ -125,8 +125,9 @@ impl RoomOpenFailure {
 /// TODO(session-room): re-open the rooms of surviving workspace sessions at daemon startup. The
 /// registry is built empty, so a daemon restart leaves an existing checkout's room without its
 /// host — and a split agent resumed against it would find no `daemon-{instance_id}` to call.
-#[derive(Default)]
 pub struct SessionRoomRegistry {
+    /// Where the checkouts and sessions the rooms describe are read.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     rooms: Mutex<HashMap<String, SessionRoomTask>>,
     /// One opening at a time per session, for [`SessionRoomRegistry::ensure_open`].
     ///
@@ -218,8 +219,15 @@ impl Drop for SessionRoomTask {
 }
 
 impl SessionRoomRegistry {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            rooms: Mutex::default(),
+            openings: Mutex::default(),
+            agents_outbox: std::sync::OnceLock::new(),
+            metrics: None,
+            open_rooms: None,
+        }
     }
 
     /// Count this registry's publish failures and hosted rooms on the daemon's metrics, with
@@ -361,7 +369,7 @@ impl SessionRoomRegistry {
             .filter(|(_, task)| {
                 task.worktree_root
                     .as_deref()
-                    .is_some_and(|held| same_worktree(held, worktree_root))
+                    .is_some_and(|held| same_worktree_on(&*self.fs, held, worktree_root))
             })
             .map(|(session_id, _)| session_id.clone())
             .collect();

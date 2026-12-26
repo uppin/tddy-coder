@@ -117,7 +117,9 @@ mod tests {
 
     #[test]
     fn a_session_with_no_room_hosted_here_has_no_delta_and_never_will() {
-        let stores = RoomsHostedByThisDaemon::new(Arc::new(SessionRoomRegistry::new()));
+        let stores = RoomsHostedByThisDaemon::new(Arc::new(SessionRoomRegistry::new(
+            tddy_fs_testing::disk_fs(),
+        )));
 
         let looked_up = stores
             .delta_for_call("1780828020298-abc", "call-1", DeltaScope::Call)

@@ -114,12 +114,7 @@ pub use crate::session_room::registry::SessionRoomRegistry;
 ///
 /// `RemoveWorktree` is given a path by a browser that got it from a listing, which need not be
 /// spelled the way the session recorded it (`/tmp` vs `/private/tmp` on macOS, a symlinked home).
-fn same_worktree(a: &Path, b: &Path) -> bool {
-    same_worktree_on(&tddy_fs::DiskFs, a, b)
-}
-
-/// [`same_worktree`] through the filesystem port.
-pub fn same_worktree_on(fs: &dyn tddy_fs::Fs, a: &Path, b: &Path) -> bool {
+pub fn same_worktree_on(fs: &dyn tddy_fs_contract::Fs, a: &Path, b: &Path) -> bool {
     match (fs.canonicalize(a), fs.canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
@@ -219,6 +214,7 @@ mod remote_checkout_tests {
         minter: Arc<dyn SessionTokenMinter>,
     ) -> RemoteCheckout {
         RemoteCheckout::new(
+            tddy_fs_testing::disk_fs(),
             peer,
             "0199bbbb-0000-7000-8000-00000000000b".to_string(),
             "codebase-host".to_string(),

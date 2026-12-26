@@ -45,15 +45,13 @@ pub trait WorktreeSource: Send + Sync {
 }
 
 /// Whether `root` probes as a usable git checkout.
-pub(super) fn checkout_is_repository(root: &Path) -> bool {
-    matches!(
-        probe_checkout(&tddy_fs::DiskFs, root),
-        CheckoutProbe::Repository
-    )
+pub(super) fn checkout_is_repository(fs: &dyn tddy_fs_contract::Fs, root: &Path) -> bool {
+    matches!(probe_checkout(fs, root), CheckoutProbe::Repository)
 }
 
 /// A checkout on this host's filesystem, measured by shelling out to git.
 pub struct LocalCheckout {
+    pub(super) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(super) worktree_root: PathBuf,
     pub(super) session_dir: PathBuf,
     pub(super) git_timeout: Duration,
@@ -63,8 +61,14 @@ impl LocalCheckout {
     /// Measure `worktree_root`, listing the attachments in `session_dir`, each git command bounded
     /// by `git_timeout`.
     #[must_use]
-    pub fn new(worktree_root: PathBuf, session_dir: PathBuf, git_timeout: Duration) -> Self {
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        worktree_root: PathBuf,
+        session_dir: PathBuf,
+        git_timeout: Duration,
+    ) -> Self {
         Self {
+            fs,
             worktree_root,
             session_dir,
             git_timeout,
@@ -87,7 +91,7 @@ impl WorktreeSource for LocalCheckout {
         if !self.worktree_root.is_dir() {
             return Measurement::Gone;
         }
-        match probe_checkout(&tddy_fs::DiskFs, &self.worktree_root) {
+        match probe_checkout(&*self.fs, &self.worktree_root) {
             CheckoutProbe::Repository => {}
             CheckoutProbe::NoGitDir => {
                 return Measurement::NotARepository {
@@ -107,9 +111,10 @@ impl WorktreeSource for LocalCheckout {
         let worktree_root = self.worktree_root.clone();
         let session_dir = self.session_dir.clone();
         let git_timeout = self.git_timeout;
+        let fs = self.fs.clone();
         match tokio::task::spawn_blocking(move || MeasuredWorktree {
             snapshot: snapshot_worktree_within(&worktree_root, git_timeout),
-            attachments: attachment_basenames(&session_dir),
+            attachments: attachment_basenames(&*fs, &session_dir),
         })
         .await
         {
@@ -125,9 +130,12 @@ impl WorktreeSource for LocalCheckout {
 
 /// The basenames of what the session shares, so a joining agent discovers them from the room's
 /// metadata instead of asking for a listing it would first have to know to request.
-pub(super) fn attachment_basenames(session_dir: &Path) -> Vec<String> {
-    tddy_workflow::session_attachments_from(tddy_fs::regular_files_in(
-        &tddy_fs::DiskFs,
+pub(super) fn attachment_basenames(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Vec<String> {
+    tddy_workflow::session_attachments_from(tddy_fs_contract::regular_files_in(
+        fs,
         &tddy_workflow::session_attachments_root(session_dir),
     ))
     .into_iter()

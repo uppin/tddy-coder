@@ -59,7 +59,10 @@ impl ActivityTail {
     /// wins, first-seen order). A missing log reads as nothing; a log shorter than the last read
     /// (truncated) is read again from its start; a trailing row without its newline is left for the
     /// next read.
-    pub fn read_new(&mut self, fs: &dyn tddy_fs::Fs) -> io::Result<Vec<AgentActivityRecord>> {
+    pub fn read_new(
+        &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
+    ) -> io::Result<Vec<AgentActivityRecord>> {
         if !fs.exists(&self.log) {
             return Ok(Vec::new());
         }
@@ -112,7 +115,10 @@ impl ActivityTail {
     /// Every call read so far, coalesced: a newer row supersedes its call's stored row in place,
     /// a new call is appended, and the oldest calls fall off past
     /// [`tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP`].
-    pub fn read_coalesced(&mut self, fs: &dyn tddy_fs::Fs) -> io::Result<Vec<AgentActivityRecord>> {
+    pub fn read_coalesced(
+        &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
+    ) -> io::Result<Vec<AgentActivityRecord>> {
         let batch = self.read_new(fs)?;
         for record in batch {
             match self.calls.iter_mut().find(|r| r.call_id == record.call_id) {

@@ -36,7 +36,11 @@ fn a_daemon_in_a_common_room() -> DaemonConfig {
 /// `livekit:` block supports.
 fn the_split_rooms_of(config: DaemonConfig) -> LiveKitSplitRooms {
     let tokens = room_token_minter(config.livekit.as_ref());
-    LiveKitSplitRooms::new(config, Arc::new(SessionRoomRegistry::new()), tokens)
+    LiveKitSplitRooms::new(
+        config,
+        Arc::new(SessionRoomRegistry::new(tddy_fs_testing::disk_fs())),
+        tokens,
+    )
 }
 
 #[test]

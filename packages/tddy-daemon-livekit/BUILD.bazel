@@ -9,7 +9,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-host-service",
         "//packages/tddy-limits",
         "//packages/tddy-livekit",

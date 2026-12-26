@@ -68,6 +68,7 @@ impl SplitRoomHosting for LiveKitSplitRooms {
         services: Arc<dyn ReachableSessions>,
     ) -> Result<(), Status> {
         let remote_checkout = Arc::new(RemoteCheckout::new(
+            self.rooms.fs.clone(),
             snapshots,
             codebase_session_id.to_string(),
             codebase_instance_id.to_string(),

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tddy_daemon_livekit::checkout_probe::{probe_checkout, CheckoutProbe};
 use tddy_daemon_livekit::session_room::{LocalCheckout, Measurement, WorktreeSource};
-use tddy_fs::DiskFs;
+use tddy_fs_testing::DiskFs;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -58,7 +58,12 @@ fn a_home_worktree_whose_gitdir_was_pruned(root: &Path, repo: &Path) -> (PathBuf
 }
 
 fn a_local_checkout_of(dir: &Path, session_dir: &Path) -> LocalCheckout {
-    LocalCheckout::new(dir.to_path_buf(), session_dir.to_path_buf(), GIT_TIMEOUT)
+    LocalCheckout::new(
+        tddy_fs_testing::disk_fs(),
+        dir.to_path_buf(),
+        session_dir.to_path_buf(),
+        GIT_TIMEOUT,
+    )
 }
 
 fn not_a_repository_reason(measurement: Measurement) -> Option<String> {

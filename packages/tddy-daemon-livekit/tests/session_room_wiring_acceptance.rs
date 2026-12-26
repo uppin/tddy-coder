@@ -32,7 +32,7 @@ const AN_ORDINARY_TICKS_PATCH_BYTES: usize = 64 * 1024;
 
 /// A daemon that hosts no session rooms at all — the state every daemon starts in.
 fn a_registry_hosting_nothing() -> SessionRoomRegistry {
-    SessionRoomRegistry::new()
+    SessionRoomRegistry::new(tddy_fs_testing::disk_fs())
 }
 
 /// The delta ring a hosted room is given, built with the bounds the daemon ships.

@@ -54,13 +54,16 @@ impl SessionRoomRegistry {
         hosting: &SessionRoomHosting<'_>,
         service: S,
     ) -> Result<Option<OpenedRoom>, Status> {
-        self.open_measured_by(hosting, move || Ok(service), Self::local_checkout(hosting)?)
+        self.open_measured_by(hosting, move || Ok(service), self.local_checkout(hosting)?)
             .await
     }
 
     /// The source that measures a checkout this daemon holds — what [`Self::open`] and
     /// [`Self::ensure_open`] measure a room's worktree with.
-    fn local_checkout(hosting: &SessionRoomHosting<'_>) -> Result<Arc<dyn WorktreeSource>, Status> {
+    fn local_checkout(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+    ) -> Result<Arc<dyn WorktreeSource>, Status> {
         let worktree_root = hosting.worktree_root.ok_or_else(|| {
             Status::internal(format!(
                 "session {} has no checkout on this host, so it cannot be measured locally; open its room with a remote source instead",
@@ -68,6 +71,7 @@ impl SessionRoomRegistry {
             ))
         })?;
         Ok(Arc::new(LocalCheckout {
+            fs: self.fs.clone(),
             worktree_root: worktree_root.to_path_buf(),
             session_dir: hosting.session_dir.to_path_buf(),
             git_timeout: hosting.config.session_room_git_timeout(),
@@ -141,7 +145,7 @@ impl SessionRoomRegistry {
                 );
                 MeasuredWorktree {
                     snapshot: WorktreeSnapshot::default(),
-                    attachments: attachment_basenames(hosting.session_dir),
+                    attachments: attachment_basenames(&*self.fs, hosting.session_dir),
                 }
             }
         };
@@ -218,7 +222,8 @@ impl SessionRoomRegistry {
                 self.open_staged(
                     hosting,
                     service,
-                    Self::local_checkout(hosting).map_err(RoomOpenFailure::Elsewhere)?,
+                    self.local_checkout(hosting)
+                        .map_err(RoomOpenFailure::Elsewhere)?,
                 )
                 .await?
             }
@@ -332,6 +337,7 @@ impl SessionRoomRegistry {
 
         let poll = tokio::spawn(
             SessionRoomPoll {
+                fs: self.fs.clone(),
                 room_name: room_name.to_string(),
                 metrics: self.metrics.clone(),
                 session_id: hosting.codebase_session_id.to_string(),
