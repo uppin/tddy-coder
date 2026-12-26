@@ -111,9 +111,12 @@ async fn echoes_a_message_over_sandbox_service_served_over_stdio() {
         runner.exists(),
         "build tddy-sandbox-runner first (./dev cargo build -p tddy-sandbox-runner)"
     );
-    let endpoint = spawn_child_endpoint(sandbox_runner_stdio_command(work_dir.path()), NoCallbackService)
-        .await
-        .expect("spawn tddy-sandbox-runner --stdio");
+    let endpoint = spawn_child_endpoint(
+        sandbox_runner_stdio_command(work_dir.path()),
+        NoCallbackService,
+    )
+    .await
+    .expect("spawn tddy-sandbox-runner --stdio");
 
     // When calling SandboxService's unary Echo method over that stdio channel
     let request = EchoRequest {
@@ -147,9 +150,12 @@ async fn streams_pty_output_over_session_channel_served_over_stdio() {
     // relay logic itself is already covered end-to-end by tddy-sandbox-darwin's Seatbelt-confined
     // acceptance tests, unchanged by this milestone).
     let work_dir = a_short_work_dir();
-    let endpoint = spawn_child_endpoint(sandbox_runner_stdio_command(work_dir.path()), NoCallbackService)
-        .await
-        .expect("spawn tddy-sandbox-runner --stdio");
+    let endpoint = spawn_child_endpoint(
+        sandbox_runner_stdio_command(work_dir.path()),
+        NoCallbackService,
+    )
+    .await
+    .expect("spawn tddy-sandbox-runner --stdio");
     let (mut sender, mut responses) = endpoint
         .client
         .start_bidi_stream("sandbox.SandboxService", "SessionChannel")
