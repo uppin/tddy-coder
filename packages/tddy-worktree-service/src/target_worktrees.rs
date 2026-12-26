@@ -214,7 +214,9 @@ pub async fn force_remove_worktree_via_shell(
         .await?;
     }
     run_on_target(shell, format!("git -C {} worktree prune", quoted(repo))).await?;
-    target_worktree_is_gone(shell, repo, worktree).await
+    target_worktree_is_gone(shell, repo, worktree).await?;
+    crate::bazel_cache::release_via_shell(shell, worktree).await;
+    Ok(())
 }
 
 /// Remove a session's worktree on delete / cancelled start through `shell`.
@@ -222,7 +224,21 @@ pub async fn force_remove_worktree_via_shell(
 /// Tries `git -C <repo> worktree remove <worktree>` first when `repo` is known. If that declines
 /// and `allow_rm_fallback` is true, checks presence, runs `rm -rf <worktree>` verifying exit 0
 /// and post-condition absence (never succeeding silently on failure), then prunes registrations.
+/// A worktree that is gone has its Bazel output base deleted too.
 pub async fn remove_session_worktree_via_shell(
+    shell: &dyn RemoteShell,
+    repo: Option<&str>,
+    worktree: &str,
+    allow_rm_fallback: bool,
+) -> Result<WorktreeRemovalOutcome, String> {
+    let outcome = remove_worktree_or_leave_it(shell, repo, worktree, allow_rm_fallback).await?;
+    if outcome != WorktreeRemovalOutcome::LeftIntact {
+        crate::bazel_cache::release_via_shell(shell, worktree).await;
+    }
+    Ok(outcome)
+}
+
+async fn remove_worktree_or_leave_it(
     shell: &dyn RemoteShell,
     repo: Option<&str>,
     worktree: &str,
@@ -353,9 +369,11 @@ async fn target_worktree_is_gone(
     Ok(())
 }
 
-/// Clean a target session's worktree on its target: untracked and ignored files go.
+/// Clean a target session's worktree on its target: untracked and ignored files go, and so does its
+/// Bazel output base.
 pub async fn clean_target_worktree(shell: &dyn RemoteShell, worktree: &str) -> Result<(), Status> {
     run_on_target(shell, format!("git -C {} clean -fdx", quoted(worktree))).await?;
+    crate::bazel_cache::release_via_shell(shell, worktree).await;
     Ok(())
 }
 

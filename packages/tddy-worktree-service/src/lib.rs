@@ -7,6 +7,7 @@
 
 pub mod base_freshness;
 pub mod base_sync_cache;
+pub mod bazel_cache;
 pub mod branch_intent;
 pub mod branch_owner;
 pub mod filesystem_space;

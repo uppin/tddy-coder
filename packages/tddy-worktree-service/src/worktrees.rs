@@ -315,6 +315,7 @@ pub fn remove_worktree_under_repo(
         return Err(RemoveWorktreeError::GitFailed { message: msg });
     }
     info!("remove_worktree_under_repo: removed {:?}", worktree_path);
+    crate::bazel_cache::release_on_this_host(worktree_path);
     Ok(())
 }
 
@@ -339,7 +340,9 @@ pub fn force_remove_worktree_under_repo(
         run_worktree_command(repo_root, &["worktree", "remove", "--force", wt_str])?;
     }
     run_worktree_command(repo_root, &["worktree", "prune"])?;
-    worktree_is_gone_from(&tddy_fs::DiskFs, repo_root, worktree_path)
+    worktree_is_gone_from(&tddy_fs::DiskFs, repo_root, worktree_path)?;
+    crate::bazel_cache::release_on_this_host(worktree_path);
+    Ok(())
 }
 
 /// Whether `path` is on disk. Only "no such file" is absence: a path that cannot be looked at (a
@@ -482,6 +485,7 @@ pub fn clean_worktree_under_repo(
         return Err(CleanWorktreeError::GitFailed { message: msg });
     }
     info!("clean_worktree_under_repo: cleaned {:?}", worktree_path);
+    crate::bazel_cache::release_on_this_host(worktree_path);
     Ok(())
 }
 

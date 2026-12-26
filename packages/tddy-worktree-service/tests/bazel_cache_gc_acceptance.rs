@@ -21,8 +21,7 @@ fn releasing_a_removed_worktree_deletes_its_output_base_and_no_other() {
     let kept_base = host.an_output_base_of(&kept);
 
     // When
-    host.gc(&["release", removed.to_str().unwrap()])
-        .succeeded();
+    host.gc(&["release", removed.to_str().unwrap()]).succeeded();
 
     // Then
     assert_eq!((removed_base.exists(), kept_base.exists()), (false, true));
@@ -36,8 +35,7 @@ fn releasing_a_cleared_worktree_deletes_its_output_base_while_the_worktree_stays
     let base = host.an_output_base_of(&cleared);
 
     // When
-    host.gc(&["release", cleared.to_str().unwrap()])
-        .succeeded();
+    host.gc(&["release", cleared.to_str().unwrap()]).succeeded();
 
     // Then
     assert_eq!((base.exists(), cleared.exists()), (false, true));
@@ -52,8 +50,7 @@ fn releasing_a_worktree_stops_its_idle_bazel_server_first() {
     host.a_bazel_server_on(&base, 4242);
 
     // When
-    host.gc(&["release", removed.to_str().unwrap()])
-        .succeeded();
+    host.gc(&["release", removed.to_str().unwrap()]).succeeded();
 
     // Then the server was asked to stop, without waiting for a build, and the output base is gone
     assert_eq!(
@@ -75,9 +72,7 @@ fn releasing_a_worktree_leaves_the_output_base_of_a_running_build() {
     host.a_busy_bazel_server_on(&base, 4242);
 
     // When
-    let report = host
-        .gc(&["release", removed.to_str().unwrap()])
-        .succeeded();
+    let report = host.gc(&["release", removed.to_str().unwrap()]).succeeded();
 
     // Then
     assert!(base.exists());
@@ -89,9 +84,7 @@ fn releasing_a_worktree_bazel_never_built_in_does_nothing() {
     let host = ABazelHost::new();
     let removed = host.a_removed_worktree("removed");
 
-    let report = host
-        .gc(&["release", removed.to_str().unwrap()])
-        .succeeded();
+    let report = host.gc(&["release", removed.to_str().unwrap()]).succeeded();
 
     assert_eq!(report, "");
 }
@@ -105,8 +98,7 @@ fn a_worktree_whose_name_starts_with_the_released_one_keeps_its_output_base() {
     let base = host.an_output_base_of(&neighbour);
 
     // When
-    host.gc(&["release", removed.to_str().unwrap()])
-        .succeeded();
+    host.gc(&["release", removed.to_str().unwrap()]).succeeded();
 
     // Then
     assert!(base.exists());
@@ -260,7 +252,13 @@ fn a_trim_refuses_a_directory_that_is_no_bazel_disk_cache() {
     let document = host.an_old_file("documents/cas/thesis.txt", 900 * HOUR);
     let host = host.with_env(
         "TDDY_BAZEL_DISK_CACHE",
-        document.parent().unwrap().parent().unwrap().to_str().unwrap(),
+        document
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_str()
+            .unwrap(),
     );
 
     // When
