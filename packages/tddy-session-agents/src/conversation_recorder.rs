@@ -21,7 +21,7 @@ use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFra
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
 use tddy_rpc::Status;
-use tddy_service::acp_replay::{agent_text_frame, read_acp_transcript, session_update_frame};
+use tddy_service::acp_replay::{agent_text_frame, read_acp_transcript_on, session_update_frame};
 use tddy_service::proto::acp::{
     session_update, AcpAgentMessage, SessionUpdate, ToolCall, ToolCallId, ToolCallStatus,
     ToolCallUpdate, ToolCallUpdateFields, ToolKind,
@@ -57,8 +57,10 @@ impl ConversationTranscript {
         conversation_id: &str,
         frames: Arc<ConversationFrames>,
     ) -> io::Result<Self> {
-        let existing =
-            read_acp_transcript(&conversation_transcript_dir(session_dir, conversation_id))?;
+        let existing = read_acp_transcript_on(
+            &tddy_fs::DiskFs,
+            &conversation_transcript_dir(session_dir, conversation_id),
+        )?;
         Ok(Self {
             session_id: session_id.to_string(),
             conversation_id: conversation_id.to_string(),
@@ -71,7 +73,12 @@ impl ConversationTranscript {
     /// Append `frame` to the transcript, then publish it to the conversation's live channel.
     pub fn append(&self, frame: AcpAgentMessage) -> io::Result<()> {
         let mut next_seq = self.next_seq.lock().unwrap_or_else(|e| e.into_inner());
-        append_conversation_frame(&self.session_dir, &self.conversation_id, &frame)?;
+        append_conversation_frame(
+            &tddy_fs::DiskFs,
+            &self.session_dir,
+            &self.conversation_id,
+            &frame,
+        )?;
         let seq = *next_seq;
         *next_seq += 1;
         self.frames.publish(

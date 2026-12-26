@@ -13,7 +13,7 @@ use tddy_core::agent_activity::{
 };
 use tddy_core::session_activity::SessionActivityStatus;
 use tddy_daemon_kernel::AgentActivityHub;
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame, tool_use_frame};
+use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, tool_use_frame};
 use tddy_service::proto::acp::{AcpAgentMessage, ToolCallStatus};
 use tddy_service::proto::types::SessionAgentStatus;
 use tddy_session_agents::session_agent_inference::{
@@ -323,8 +323,18 @@ fn the_store_seeds_the_newest_transcript_frame_when_nothing_has_been_observed() 
     // Given a session whose durable transcript ends on a Read that has not returned
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "seeded-1");
-    append_acp_frame(&session_dir, &agent_text_frame("looking", RECORDED_AT - 10)).unwrap();
-    append_acp_frame(&session_dir, &a_read_frame(ToolCallStatus::InProgress)).unwrap();
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &agent_text_frame("looking", RECORDED_AT - 10),
+    )
+    .unwrap();
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &a_read_frame(ToolCallStatus::InProgress),
+    )
+    .unwrap();
     let store = SessionAgentInferenceStore::new();
 
     // When
@@ -371,7 +381,12 @@ fn a_live_observation_outranks_what_the_transcript_had_on_disk() {
     // Given a record that landed while the file was being read
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "raced-1");
-    append_acp_frame(&session_dir, &a_read_frame(ToolCallStatus::InProgress)).unwrap();
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &a_read_frame(ToolCallStatus::InProgress),
+    )
+    .unwrap();
     let store = SessionAgentInferenceStore::new();
     store.observe("raced-1", an_observed(ManagedAgentState::Prompting, "done"));
 
@@ -497,7 +512,12 @@ async fn tailing_a_session_twice_does_not_replace_what_the_first_tail_observed()
     // Given a session already tailed and already observed
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "twice-1");
-    append_acp_frame(&session_dir, &a_read_frame(ToolCallStatus::InProgress)).unwrap();
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &a_read_frame(ToolCallStatus::InProgress),
+    )
+    .unwrap();
     let hub = Arc::new(AgentActivityHub::default());
     let store = Arc::new(SessionAgentInferenceStore::new());
     store.ensure_tailing(&hub, "twice-1", &session_dir);

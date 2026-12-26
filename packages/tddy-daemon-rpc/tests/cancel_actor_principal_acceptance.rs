@@ -353,10 +353,13 @@ impl PausedConversation {
 
     /// Who the request's completed record names as having answered it.
     fn answered_by(&self) -> Option<String> {
-        let frames: Vec<AcpAgentMessage> =
-            read_conversation_transcript(&self.session_dir, &self.conversation_id)
-                .expect("the transcript reads")
-                .expect("the conversation recorded its turns");
+        let frames: Vec<AcpAgentMessage> = read_conversation_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir,
+            &self.conversation_id,
+        )
+        .expect("the transcript reads")
+        .expect("the conversation recorded its turns");
         let tool_call_id = format!("permission:{}", self.request_id);
         frames.iter().rev().find_map(|frame| match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(note)) => {

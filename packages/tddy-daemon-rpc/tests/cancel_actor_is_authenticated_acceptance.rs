@@ -286,9 +286,13 @@ impl OpenConversation {
 
     /// The conversation's transcript, empty when nothing has been recorded.
     fn transcript(&self) -> Vec<AcpAgentMessage> {
-        read_conversation_transcript(&self.session_dir, &self.conversation_id)
-            .expect("the transcript reads")
-            .unwrap_or_default()
+        read_conversation_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir,
+            &self.conversation_id,
+        )
+        .expect("the transcript reads")
+        .unwrap_or_default()
     }
 }
 

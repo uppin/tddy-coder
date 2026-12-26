@@ -104,7 +104,8 @@ mod livekit_tests {
         let (_presenter_handle, factory, _shutdown) =
             tddy_e2e::spawn_presenter_with_view_connection_factory(Some("Build auth".to_string()));
 
-        let terminal_service = TerminalServiceVirtualTui::new(factory, false);
+        let terminal_service =
+            TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, false);
 
         let server = LiveKitParticipant::connect(
             &url,
@@ -245,7 +246,8 @@ mod livekit_tests {
         let (_presenter_handle, factory, shutdown) =
             tddy_e2e::spawn_presenter_with_view_connection_factory(Some("Build auth".to_string()));
 
-        let terminal_service = TerminalServiceVirtualTui::new(factory, false);
+        let terminal_service =
+            TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, false);
 
         let server = LiveKitParticipant::connect(
             &url,
@@ -421,7 +423,11 @@ mod livekit_tests {
         let (_presenter_handle, factory, shutdown) =
             tddy_e2e::spawn_presenter_with_view_connection_factory(None);
 
-        let terminal_service = tddy_service::TerminalServiceVirtualTui::new(factory, false);
+        let terminal_service = tddy_service::TerminalServiceVirtualTui::new(
+            tddy_fs_testing::disk_fs(),
+            factory,
+            false,
+        );
 
         let server = LiveKitParticipant::connect(
             &url,
@@ -573,7 +579,8 @@ mod livekit_tests {
         let (_presenter_handle, factory, shutdown) =
             tddy_e2e::spawn_presenter_with_view_connection_factory(Some("Build auth".to_string()));
 
-        let terminal_service = TerminalServiceVirtualTui::new(factory, false);
+        let terminal_service =
+            TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, false);
 
         let server = LiveKitParticipant::connect(
             &url,

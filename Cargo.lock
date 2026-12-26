@@ -14785,7 +14785,7 @@ dependencies = [
  "tddy-codegen",
  "tddy-connectrpc",
  "tddy-core",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-testing-commons",

@@ -14,7 +14,7 @@ use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame, frame_for_agent_activity};
+use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, frame_for_agent_activity};
 use tddy_service::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
     StreamAcpReplayRequest, StreamMode,
@@ -60,19 +60,22 @@ fn a_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
 fn a_session_with_a_recorded_conversation(sessions_base: &std::path::Path) {
     let session_dir = unified_session_dir_path(sessions_base, SESSION_ID);
     std::fs::create_dir_all(&session_dir).unwrap();
-    append_acp_frame(
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &agent_text_frame("The main agent's own text.", 500),
     )
     .unwrap();
     let conversation_dir = conversation_transcript_dir(&session_dir, "conv-1");
     std::fs::create_dir_all(&conversation_dir).unwrap();
-    append_acp_frame(
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &conversation_dir,
         &agent_text_frame("The subagent's answer.", 1_000),
     )
     .unwrap();
-    append_acp_frame(
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &conversation_dir,
         &frame_for_agent_activity(&AgentActivityRecord {
             call_id: "sub-read-1".to_string(),
