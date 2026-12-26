@@ -125,9 +125,7 @@ pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
 
 /// The real `tddy-tools`, built beside this test binary.
 pub fn tddy_tools_binary() -> PathBuf {
-    std::env::var_os("CARGO_BIN_EXE_tddy-tools")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
+    tddy_workspace_bins::bin_exe("tddy-tools")
 }
 
 /// A git repo in `dir` with one empty commit on `main`, pushed to an `origin` that is itself.

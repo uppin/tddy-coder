@@ -113,6 +113,7 @@ _ON_BAZEL = [
     "tddy-session-catalog",
     "tddy-session-driver",
     "tddy-session-files",
+    "tddy-session-lifecycle",
     "tddy-session-split",
     "tddy-session-store",
     "tddy-session-sync",
@@ -158,7 +159,6 @@ _OFF_BAZEL = [
     "tddy-desktop/src-tauri",
     "tddy-e2e",
     "tddy-livekit-compat-tests",
-    "tddy-session-lifecycle",
     "tddy-telegram-control",
 ]
 
@@ -184,6 +184,7 @@ filegroup(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
+        "//packages/tddy-session-lifecycle/whole/tools-cli-tests:tddy-session-lifecycle-whole-tools-cli-tests-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
@@ -200,6 +201,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-ios-emulator/whole",
     "tddy-rdp/whole",
     "tddy-screenshare/api",
+    "tddy-session-lifecycle/whole/tools-cli-tests",
     "tddy-vnc/whole",
 ]
 

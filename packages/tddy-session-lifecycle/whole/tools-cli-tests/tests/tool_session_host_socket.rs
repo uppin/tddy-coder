@@ -72,15 +72,16 @@ fn vaults_holding_ada_and_grace(dir: &Path) -> Arc<SessionVaults> {
     vaults
 }
 
-/// A stand-in for `tddy-coder` that records its argv to `args.<pid>` in `dir`, then outlives the
-/// startup watch: it runs for the seconds named in `dir/lifetime` when that file exists (read when
-/// the process starts, so a test can give a later start a different lifetime), else five.
+/// A stand-in for `tddy-coder` that records its argv to `args.<pid>` in `dir`, then stays alive:
+/// while `dir/held.<pid>` exists when `dir/hold-each` gated its start (that gate is laid before the
+/// argv is recorded, so a recorded child can always be released), while `dir/hold` exists when
+/// that gate file exists, or else for five seconds.
 fn a_tool_that_records_its_argv(dir: &Path) -> PathBuf {
     let path = dir.join("fake-tddy-coder.sh");
     std::fs::write(
         &path,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{dir}/args.$$\"\nsleep \"$(cat {dir}/lifetime 2>/dev/null || echo 5)\"\n",
+            "#!/bin/sh\nif [ -f \"{dir}/hold-each\" ]; then\n  : > \"{dir}/held.$$\"\nfi\nprintf '%s\\n' \"$@\" > \"{dir}/args.$$\"\nif [ -f \"{dir}/held.$$\" ]; then\n  while [ -f \"{dir}/held.$$\" ]; do sleep 0.05; done\nelif [ -f \"{dir}/hold\" ]; then\n  while [ -f \"{dir}/hold\" ]; do sleep 0.05; done\nelse\n  sleep 5\nfi\n",
             dir = dir.display()
         ),
     )
@@ -285,9 +286,36 @@ impl World {
         self.children(1).await.remove(0)
     }
 
-    /// How long, in seconds, the stand-in tool runs for each start from now on.
-    fn tools_run_for(&self, seconds: u32) {
-        std::fs::write(self.tools.path().join("lifetime"), seconds.to_string()).unwrap();
+    /// Hold every stand-in tool started from now on alive until [`Self::release`] lets that one go.
+    fn hold_each_tool_until_released(&self) {
+        std::fs::write(self.tools.path().join("hold-each"), "").unwrap();
+    }
+
+    /// Let the held stand-in tool that recorded `child` exit, and answer its pid.
+    fn release(&self, child: &ChildArgv) -> libc::pid_t {
+        let recorded = std::fs::read_dir(self.tools.path())
+            .unwrap()
+            .flatten()
+            .find(|e| {
+                e.file_name().to_string_lossy().starts_with("args.")
+                    && std::fs::read_to_string(e.path())
+                        .is_ok_and(|content| content.lines().eq(child.0.iter().map(String::as_str)))
+            })
+            .unwrap_or_else(|| panic!("no child recorded {:?}", child.0));
+        let name = recorded.file_name().to_string_lossy().into_owned();
+        let pid = name["args.".len()..].parse().expect("args.<pid>");
+        std::fs::remove_file(self.tools.path().join(format!("held.{pid}"))).unwrap();
+        pid
+    }
+
+    /// Hold every started stand-in tool alive until [`Self::release_held_tools`] removes the gate.
+    fn hold_tools_until_released(&self) {
+        std::fs::write(self.tools.path().join("hold"), "").unwrap();
+    }
+
+    /// Release held stand-in tools so they exit immediately.
+    fn release_held_tools(&self) {
+        let _ = std::fs::remove_file(self.tools.path().join("hold"));
     }
 
     /// Record `session_id` on disk the way a real coder does, so the daemon knows it exists.
@@ -653,11 +681,26 @@ async fn refusal_once_stopped(socket: &Path, session_id: &str) -> String {
     }
 }
 
+/// Wait until `pid` — a child the daemon spawned — has exited and been reaped: a zombie still
+/// answers `kill(pid, 0)`, a reaped process does not. The daemon reaps it in another task, so this
+/// polls that observable state up to a deadline.
+async fn reaped(pid: libc::pid_t) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    // SAFETY: signal 0 sends nothing; it only checks that `pid` exists.
+    while unsafe { libc::kill(pid, 0) } == 0 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "process {pid} was not reaped"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
 #[tokio::test]
 async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
-    // Given a started session whose coder runs for one second, and which has a record on disk
+    // Given a started session whose coder stays alive until released, and which has a record on disk
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
-    world.tools_run_for(1);
+    world.hold_tools_until_released();
     world.start(ADA_PROJECT, "tdd").await;
     let child = world.the_only_child().await;
     world.record_session(&child.session_id(), ADA_PROJECT);
@@ -666,7 +709,8 @@ async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
         Ok("ghp_ada_token".to_string())
     );
 
-    // When the coder's process exits
+    // When the coder's process is released and exits
+    world.release_held_tools();
     let refusal = refusal_once_stopped(&child.host_session_socket(), &child.session_id()).await;
 
     // Then the daemon has dropped the session, and no token is in the refusal
@@ -678,18 +722,18 @@ async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
 
 #[tokio::test]
 async fn a_resumed_session_stays_answered_when_its_earlier_process_stops() {
-    // Given a session started with a one-second coder, then resumed with a long-lived one
+    // Given a session started, then resumed, each coder held alive until released
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
-    world.tools_run_for(1);
+    world.hold_each_tool_until_released();
     world.start(ADA_PROJECT, "tdd").await;
     let first = world.the_only_child().await;
     let session_id = first.session_id();
-    world.tools_run_for(30);
     world.resume(&session_id, ADA_PROJECT).await;
     world.children(2).await;
 
-    // When the first process has exited
-    tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
+    // When the first process is released, exits and has been reaped by the daemon
+    let first_pid = world.release(&first);
+    reaped(first_pid).await;
 
     // Then the session is still answered: the resume's process is the registered one
     assert_eq!(

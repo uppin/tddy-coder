@@ -526,6 +526,11 @@
       "class": "deep_module",
       "note": "Session lifecycle RPC host and modules extracted from tddy-daemon"
     },
+    "tddy-session-lifecycle-whole-tools-cli-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/tools-cli-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync"
+    },
     "tddy-session-split": {
       "path": "packages/tddy-session-split",
       "class": "deep_module",

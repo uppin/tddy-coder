@@ -20,6 +20,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-changeset",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-session-lifecycle",
         "//packages/tddy-testing-commons",
         "//packages/tddy-work-queue",
     ],
@@ -28,7 +29,6 @@ tddy_rust_crate(
         "tests/remote_shell_exec_acceptance.rs",
         "tests/search_window_engine.rs",
         "tests/start_session_args_parity.rs",
-        "tests/tool_engine_acceptance.rs",
         "tests/work_queue_vocabulary.rs",
         "tests/worktree_tools_parity.rs",
     ],

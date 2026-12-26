@@ -156,6 +156,12 @@ config:
   Screen a crate for them with `grep -ln 'sandbox-exec\|sandbox_apply\|seatbelt' packages/<crate>/tests`, then
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
+- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh` or `ssh-keygen`
+  from the host (`tddy-session-lifecycle`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+  sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
+  `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
+  Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
+  the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74).
 
 A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
 and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did
@@ -328,6 +334,11 @@ where `workspace_bin("<bin>")` looks. Binaries of several packages, or a target 
 (`tddy-tools` is `//packages/tddy-tools-cli:tddy-tools-cli`), set `stage_test_bins = True`: `bazel/bin_dir.bzl`'s
 `workspace_bin_dir` rule stages `<name>` symlinks to all of them in one `<crate>-test-bin-dir` directory that
 `TDDY_WORKSPACE_BIN_DIR` names (the macro does it without the flag once two bin-only packages are named). Lessons 46, 72.
+A test that reads `CARGO_BIN_EXE_<bin>` at **run** time (`std::env::var_os`, to link it into a stub `PATH`
+directory) takes `tddy_workspace_bins::bin_exe("<bin>")`, which makes it absolute (else `workspace_bin`): a link to the
+runfiles-relative value dangles. Production code that finds its toolchain beside its own executable (the daemon's
+`TddyToolchain`, cargo's `target/debug`) is pointed at the staged directory with
+`test_run_env = {"TDDY_TOOLCHAIN_DIR": "<package>/<crate>-test-bin-dir"}` (`tddy-session-lifecycle`, lesson 74).
 
 A test that runs `cargo` (`tddy-testing-commons`' `dependency_graph`) gets the toolchain's own: its label
 (`@rules_rust//rust/toolchain:current_cargo_files`) goes in `test_data` and `test_run_env = {"CARGO": "../$(rlocationpath <label>)"}`

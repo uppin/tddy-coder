@@ -78,6 +78,7 @@ def tddy_rust_crate(
         unit_test_skips = [],
         unit_tests = True,
         test_data = [],
+        per_test_data = {},
         test_compile_data = [],
         lib_compile_data = [],
         test_run_env = {},
@@ -141,6 +142,9 @@ def tddy_rust_crate(
         test_data: labels of files outside this package that its tests read at run time (a test that
             reads a sibling package through `CARGO_MANIFEST_DIR/..`); they land in the runfiles at their
             package paths, where that relative path finds them.
+        per_test_data: `tests/<stem>.rs` → list of extra `data` labels added to that one integration
+            test only (avoids replicating large filegroups like `//:workspace-cargo-files` across 100+
+            test runfiles trees when only one guard test reads sibling crates).
         test_toolchain: True for tests whose code spawns `cargo` or `rustfmt` by name (the restructure engine's
             compile gate and tidy): the Rust toolchain's own `cargo`, `rustc`, std and `rustfmt` join the test data and
             `TDDY_TOOLCHAIN_CARGO`, `_RUSTC` and `_RUSTFMT` name them by runfiles path. The test calls
@@ -364,11 +368,16 @@ def tddy_rust_crate(
 
     support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
     integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
+    for test_src in per_test_data:
+        if test_src not in integration_tests:
+            fail("per_test_data names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
+
     for test_src in integration_tests:
         if test_src in excluded_tests or test_src in nonhermetic_tests:
             continue
         stem = test_src[len("tests/"):-len(".rs")]
         test_srcs = [test_src] + support_srcs
+        extra_data = per_test_data.get(test_src, [])
         rust_test(
             name = "test-" + stem,
             crate_name = stem.replace("-", "_"),
@@ -376,7 +385,7 @@ def tddy_rust_crate(
             crate_root = test_src,
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
-            data = package_files + test_data + bin_data,
+            data = package_files + test_data + extra_data + bin_data,
             env = run_env,
             edition = edition,
             # cargo builds a package's integration tests with the package's features on.
@@ -399,6 +408,7 @@ def tddy_rust_crate(
             fail("nonhermetic_tests names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
         stem = test_src[len("tests/"):-len(".rs")]
         test_srcs = [test_src] + support_srcs
+        extra_data = per_test_data.get(test_src, [])
         rust_test(
             name = "nonhermetic-test-" + stem,
             crate_name = stem.replace("-", "_"),
@@ -406,7 +416,7 @@ def tddy_rust_crate(
             crate_root = test_src,
             deps = lib_deps + normal_deps + test_deps,
             proc_macro_deps = normal_proc_macros + test_proc_macros,
-            data = package_files + test_data + bin_data,
+            data = package_files + test_data + extra_data + bin_data,
             env = run_env,
             edition = edition,
             crate_features = crate_features,

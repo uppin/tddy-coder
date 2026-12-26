@@ -1,0 +1,123 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-session-lifecycle",
+    deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-actions",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-automations",
+        "//packages/tddy-cli-sessions",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-coding-subagent",
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-demo-vm-service",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
+        "//packages/tddy-github",
+        "//packages/tddy-github-inbox",
+        "//packages/tddy-host-service",
+        "//packages/tddy-metrics",
+        "//packages/tddy-metrics-store",
+        "//packages/tddy-model-registry",
+        "//packages/tddy-process-capture",
+        "//packages/tddy-projects",
+        "//packages/tddy-remote-shell",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-runner",
+        "//packages/tddy-service",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-session-agents",
+        "//packages/tddy-session-files",
+        "//packages/tddy-session-split",
+        "//packages/tddy-spawn",
+        "//packages/tddy-ssh-key",
+        "//packages/tddy-stdio",
+        "//packages/tddy-subagent-worktree",
+        "//packages/tddy-supervisor",
+        "//packages/tddy-task",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-work-queue",
+        "//packages/tddy-workflow",
+        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-worktree-service",
+    ],
+    dev_deps = [
+        "//packages/tddy-changeset",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-host-roster",
+        "//packages/tddy-livekit",
+        "//packages/tddy-livekit-testkit",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-session-tool-client",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-usage",
+        "//packages/tddy-workspace-bins",
+    ] + select({
+        "@platforms//os:linux": ["//packages/tddy-sandbox-cgroups"],
+        "//conditions:default": [],
+    }),
+    excluded_tests = [
+        # Starts a LiveKit Docker container via `testcontainers` (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+        "tests/session_room_acceptance.rs",
+        # Starts a session on the SSH host alias `buildbox`, which it never stubs: it needs a real, reachable host by that
+        # name (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+        "tests/ssh_exec_start_acceptance.rs",
+    ],
+    # Tests that run host tools Bazel does not deliver — `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen`
+    # (a target reached over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`
+    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        # tmux
+        "tests/claude_cli_tmux_reattach_acceptance.rs",
+        "tests/claude_cli_tmux_session_acceptance.rs",
+        "tests/cli_harness_tmux_acceptance.rs",
+        "tests/close_session.rs",
+        "tests/coder_target_session_acceptance.rs",
+        "tests/delete_session.rs",
+        "tests/primary_checkout_claim_acceptance.rs",
+        "tests/refused_delete_keeps_the_session_acceptance.rs",
+        "tests/resume_tab_roster_acceptance.rs",
+        "tests/shutdown_terminations.rs",
+        "tests/tab_roster_acceptance.rs",
+        "tests/tmux_new_session_acceptance.rs",
+        "tests/tmux_tabs_acceptance.rs",
+        "tests/tmux_wrapped_tab_acceptance.rs",
+        "tests/yaml_only_agent_acceptance.rs",
+        # ssh
+        "tests/close_target_session.rs",
+        "tests/derived_host_start_acceptance.rs",
+        "tests/host_launch_one_call_start_acceptance.rs",
+        "tests/orchestrator_target_start_acceptance.rs",
+        "tests/remote_hooks_session_acceptance.rs",
+        "tests/remote_target_session_acceptance.rs",
+        # ssh-keygen
+        "tests/target_git_key_session_acceptance.rs",
+    ],
+    per_test_data = {
+        "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs:specs"],
+        "tests/no_agent_name_gates.rs": ["//:workspace-cargo-files"],
+    },
+    # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`: binaries of three packages,
+    # so a staged directory of all (`#bazel-rust-3` 3/10, lesson 72). `tddy-tools` is `//packages/tddy-tools-cli`'s `tddy-tools-cli`.
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-demo-tui": "//packages/tddy-demo-tui",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
+    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/tddy-session-lifecycle-test-bin-dir"},
+)

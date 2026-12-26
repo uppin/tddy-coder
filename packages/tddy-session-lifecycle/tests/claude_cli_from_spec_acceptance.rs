@@ -623,16 +623,21 @@ async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_to
         .into_iter()
         .map(|(name, value)| format!("{name}={value}\n"))
         .collect::<String>();
+    let actual_settings: serde_json::Value =
+        serde_json::from_str(&normalize.apply(&settings)).expect("actual settings is JSON");
+    let expected_settings: serde_json::Value =
+        serde_json::from_str(&golden("host_start_settings_local.json"))
+            .expect("golden settings is JSON");
     assert_eq!(
         (
             normalize.apply(&(launch.argv.join("\n") + "\n")),
             normalize.apply(&pinned_env),
-            normalize.apply(&settings),
+            actual_settings,
         ),
         (
             golden("host_start_argv.txt"),
             golden("host_start_env.txt"),
-            golden("host_start_settings_local.json"),
+            expected_settings,
         )
     );
 }

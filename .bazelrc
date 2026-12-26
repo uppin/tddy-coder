@@ -56,5 +56,12 @@ test:cgroups --test_tag_filters=cgroups
 # //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance …`.
 test:seatbelt --test_tag_filters=seatbelt
 
+# Non-hermetic host-tools tests (`nonhermetic-test-*`, tagged external/no-sandbox/host-tools): tests
+# (`tddy-session-lifecycle`) that run `tmux`, `ssh` or `ssh-keygen` from the host, which Bazel does not
+# deliver (`tmux` sits in /opt/homebrew/bin on macOS, off the sandbox's PATH). The host's PATH is
+# forwarded: `bazel test --config=host-tools <label>`. A missing tool fails the test loudly.
+test:host-tools --test_env=PATH
+test:host-tools --test_tag_filters=host-tools
+
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc

@@ -292,9 +292,13 @@ fn drops_privilege_when_only_the_group_differs_from_the_daemons_identity() {
 
 #[test]
 fn gives_the_git_child_the_project_owners_home_rather_than_the_daemons() {
-    // Given a project owned by an account that exists in the passwd database
+    // Given a project owned by an account that exists in the passwd database (read from passwd
+    // rather than $HOME, since a sandboxed test runner like Bazel redirects the daemon's $HOME to
+    // TEST_TMPDIR while the child must still receive the owner's passwd home)
     let own_user = std::env::var("USER").expect("USER must be set");
-    let own_home = std::env::var("HOME").expect("HOME must be set");
+    let own_home = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(&own_user)
+        .expect("own user must exist in passwd")
+        .home_dir;
 
     // When the daemon resolves the command for it
     let command = git_child_command(

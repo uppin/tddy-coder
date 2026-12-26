@@ -97,7 +97,7 @@ const REMAINING_LOGIC_SUITES: [(&str, &str); 10] = [
     ("tddy-daemon", "split_session_resume_acceptance.rs"),
     ("tddy-session-lifecycle", "session_room_acceptance.rs"),
     (
-        "tddy-session-lifecycle",
+        "tddy-session-lifecycle/whole/tools-cli-tests",
         "session_sync_livekit_acceptance.rs",
     ),
     ("tddy-worktree-service", "remote_git_livekit_acceptance.rs"),
@@ -136,43 +136,55 @@ fn dev_dependency_holders() -> BTreeSet<String> {
         .parent()
         .expect("the packages directory")
         .to_path_buf();
-    let mut holders = BTreeSet::new();
+    let mut manifests = Vec::new();
     for entry in std::fs::read_dir(&packages_dir).expect("read the packages directory") {
         let entry = entry.expect("a packages entry");
-        let manifest = entry.path().join("Cargo.toml");
+        let path = entry.path();
+        if path.join("Cargo.toml").is_file() {
+            manifests.push(path.join("Cargo.toml"));
+        }
+        let whole_dir = path.join("whole");
+        if whole_dir.is_dir() {
+            if whole_dir.join("Cargo.toml").is_file() {
+                manifests.push(whole_dir.join("Cargo.toml"));
+            }
+            if let Ok(parts) = std::fs::read_dir(&whole_dir) {
+                for part in parts.filter_map(Result::ok) {
+                    let part_manifest = part.path().join("Cargo.toml");
+                    if part_manifest.is_file() {
+                        manifests.push(part_manifest);
+                    }
+                }
+            }
+        }
+    }
+    let mut holders = BTreeSet::new();
+    for manifest in manifests {
         let Ok(text) = std::fs::read_to_string(&manifest) else {
             continue;
         };
         let mut in_dev_dependencies = false;
+        let mut holds = false;
         for line in text.lines() {
             let line = line.trim();
             if line.starts_with('[') {
                 in_dev_dependencies = line == "[dev-dependencies]";
             } else if in_dev_dependencies && line.starts_with("tddy-livekit-testkit") {
-                holders.insert(
-                    entry
-                        .file_name()
-                        .to_string_lossy()
-                        .into_owned()
-                        .trim_start_matches("packages/")
-                        .to_string(),
-                );
+                holds = true;
+                break;
             }
         }
-    }
-    // Entries are package directories; the manifest's own package name is the identifier CI uses.
-    holders
-        .into_iter()
-        .map(|dir| {
-            let manifest = packages_dir.join(&dir).join("Cargo.toml");
-            let text = std::fs::read_to_string(manifest).expect("read a manifest");
-            text.lines()
+        if holds {
+            let name = text
+                .lines()
                 .find_map(|l| l.trim().strip_prefix("name = \""))
                 .and_then(|rest| rest.strip_suffix('"'))
-                .unwrap_or(&dir)
-                .to_string()
-        })
-        .collect()
+                .expect("a Cargo manifest declares a package name")
+                .to_string();
+            holders.insert(name);
+        }
+    }
+    holders
 }
 
 #[test]
@@ -180,7 +192,7 @@ fn only_this_package_and_the_logic_owners_still_converting_hold_the_testkit() {
     let expected: BTreeSet<String> = ["tddy-livekit-compat-tests"]
         .into_iter()
         .chain(REMAINING_LOGIC_SUITES.iter().map(|(owner, _)| *owner))
-        .map(str::to_string)
+        .map(|owner| owner.replace('/', "-"))
         .collect();
     assert_eq!(
         dev_dependency_holders(),

@@ -32,7 +32,7 @@ const PROBE_OF_TMUX: &str = r#"cd '/home/dev/repo/.worktrees/s1' && exec "${SHEL
 /// What the listing of the target login's tmux sessions runs there.
 fn listing_of_tmux() -> String {
     format!(
-        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${{SHELL:-/bin/sh}}" -lc 'exec tmux list-sessions -F '"'"'{LIST_SESSIONS_FORMAT}'"'"''"#
+        r#"cd '/home/dev/repo/.worktrees/s1' && exec "${{SHELL:-/bin/sh}}" -lc 'exec tmux -u list-sessions -F '"'"'{LIST_SESSIONS_FORMAT}'"'"''"#
     )
 }
 

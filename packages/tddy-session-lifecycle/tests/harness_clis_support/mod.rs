@@ -91,9 +91,7 @@ impl AHarness {
 
 /// The real `tddy-tools`, built beside this test binary.
 pub fn tddy_tools_binary() -> PathBuf {
-    std::env::var_os("CARGO_BIN_EXE_tddy-tools")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-tools"))
+    tddy_workspace_bins::bin_exe("tddy-tools")
 }
 
 /// The OS user the test process runs as — a real, resolvable user, so a host spawn needs no

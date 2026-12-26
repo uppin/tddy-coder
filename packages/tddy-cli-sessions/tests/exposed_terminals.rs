@@ -93,8 +93,10 @@ fn the_metadata_block() -> SessionParticipantMetadata {
 }
 
 /// A stub agent that holds its PTY open by sleeping.
-fn a_sleeping_agent(dir: &Path) -> String {
-    let path = dir.join("agent.sh");
+/// A stub agent of `session` of its own: one script rewritten for the next session while the first
+/// one's `sh` still reads it is truncated under that `sh`, which then exits, and that session is gone.
+fn a_sleeping_agent(dir: &Path, session: &str) -> String {
+    let path = dir.join(format!("agent-{session}.sh"));
     std::fs::write(&path, "#!/bin/sh\nexec sleep 30\n").expect("write the stub agent");
     tddy_testing_commons::stub_scripts::make_executable(&path);
     path.display().to_string()
@@ -117,7 +119,7 @@ async fn a_manager_with_recorded_terminals(
                 session,
                 dir.to_path_buf(),
                 "claude-opus-4-8",
-                vec![a_sleeping_agent(dir)],
+                vec![a_sleeping_agent(dir, session)],
                 "agent-cli",
                 None,
                 None,

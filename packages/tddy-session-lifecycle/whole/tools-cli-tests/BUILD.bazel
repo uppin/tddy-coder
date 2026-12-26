@@ -1,0 +1,54 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-session-lifecycle` that need the `tddy-tools` binary, `tddy-coder` or `tddy-session-sync`: a deep module
+# may not depend on those, a tests-only wiring part may. No library, no binary, only `test-<stem>` targets.
+tddy_rust_crate(
+    name = "tddy-session-lifecycle-whole-tools-cli-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-stdio",
+        "//packages/tddy-spawn",
+        "//packages/tddy-host-service",
+        "//packages/tddy-github",
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-actions",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-coder",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-livekit",
+        "//packages/tddy-livekit-testkit",
+        "//packages/tddy-projects",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-sync",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-worktree-service",
+        "//packages/tddy-workspace-bins",
+    ],
+    # `docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`: it starts a Docker LiveKit server.
+    excluded_tests = ["tests/session_sync_livekit_acceptance.rs"],
+    # One case starts its agent in host `tmux`, which Bazel does not deliver: `bazel test --config=host-tools`
+    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = ["tests/cli_spec_features_acceptance.rs"],
+    # `cli_spec_features_acceptance` shares `tddy-session-lifecycle`'s daemon fixtures with `#[path]`, so its tests directory
+    # compiles into the test.
+    test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
+    # `tddy-tools submit` runs from a stub agent's shell: the real binary, staged as `tddy-tools`.
+    test_bins = {"tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli"},
+    stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo
+    # (`target/debug`); a Bazel test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/whole/tools-cli-tests/tddy-session-lifecycle-whole-tools-cli-tests-test-bin-dir"},
+)

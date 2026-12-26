@@ -464,6 +464,9 @@ async fn a_succeeded_start_leaves_the_list_once_its_session_is_listed() {
     let session_id = how_it_ends(&mut stream)
         .await
         .expect("the start creates a session");
+    // The stream's result can arrive before the start's task is marked succeeded, and a start still
+    // running is listed beside its session: list once the task has ended.
+    the_ended_task(service, &task_id).await;
     let after = the_list(service, true).await;
 
     // Then it was listed while it ran, and once its session is listed it is not

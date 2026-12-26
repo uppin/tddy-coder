@@ -1,7 +1,6 @@
 use crate::process_start::ProcessStart;
 use crate::tmux::allow_passthrough_args;
 use crate::tmux::exact_target;
-use crate::tmux::pane::remain_on_exit_args;
 use crate::tmux::pane_env::{
     pane_command, remove_pane_env_file, write_pane_env_file, write_pane_env_file_via_shell,
     PaneEnvOwner,
@@ -48,13 +47,16 @@ pub fn start_agent_tmux_session(
         gid: account.gid,
     });
     let env_file = write_pane_env_file(session_dir, owner, &pane_environment(&account, env))?;
-    let started = create_tddy_tmux_session(os_user, name, worktree, &pane_command(&env_file, argv));
+    let started = create_tddy_tmux_session(
+        os_user,
+        name,
+        worktree,
+        &pane_command(&env_file, argv),
+        remain_on_exit,
+    );
     if let Err(error) = started {
         remove_pane_env_file(&env_file);
         return Err(error);
-    }
-    if remain_on_exit {
-        keep_pane_after_exit(os_user, name)?;
     }
     // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
     // may not reach the viewer, which is logged, not fatal.
@@ -141,13 +143,16 @@ pub async fn start_agent_tmux_session_via_shell(
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let env_file =
         write_pane_env_file_via_shell(shell, name, &pane_environment(&account, env)).await?;
-    let started = create_tddy_tmux_session(os_user, name, worktree, &pane_command(&env_file, argv));
+    let started = create_tddy_tmux_session(
+        os_user,
+        name,
+        worktree,
+        &pane_command(&env_file, argv),
+        remain_on_exit,
+    );
     if let Err(error) = started {
         remove_env_file_through_shell(shell, &env_file).await;
         return Err(error);
-    }
-    if remain_on_exit {
-        keep_pane_after_exit(os_user, name)?;
     }
     // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
     // may not reach the viewer, which is logged, not fatal.
@@ -220,27 +225,6 @@ fn upgrade_set_clipboard(os_user: &str, name: &str) -> Result<(), TmuxError> {
             stderr_of(&output)
         )))
     }
-}
-
-/// Set `remain-on-exit` on session `name`, and if that fails, end the session: a start that reports
-/// an error must not leave an agent running that its caller believes never started.
-fn keep_pane_after_exit(os_user: &str, name: &str) -> Result<(), TmuxError> {
-    let args = remain_on_exit_args(name);
-    let set = run_tmux_as_user(os_user, &args).and_then(|output| {
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(TmuxError::new(format!(
-                "tmux could not keep the pane of session {name:?} after exit: {}",
-                stderr_of(&output)
-            )))
-        }
-    });
-    if let Err(error) = set {
-        let _ = kill_tmux_session(os_user, name);
-        return Err(error);
-    }
-    Ok(())
 }
 
 /// Kill the tmux session `name` of `os_user`, and with it the agent running in it. Killing a

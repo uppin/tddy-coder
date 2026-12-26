@@ -62,6 +62,10 @@ pub const TMUX_BINARY_ENV: &str = "TDDY_TMUX_BINARY";
 /// The `list-sessions` format [`parse_list_sessions`] reads: name, windows, attached clients.
 pub const LIST_SESSIONS_FORMAT: &str = "#{session_name}\t#{session_windows}\t#{session_attached}";
 
+/// The tmux client flag that keeps [`LIST_SESSIONS_FORMAT`]'s tabs: without a UTF-8 locale (a
+/// daemon under systemd, a Bazel test) the client prints each tab as `_`, and no line parses.
+pub const UTF8_CLIENT_FLAG: &str = "-u";
+
 /// The tmux binary this daemon runs: `TDDY_TMUX_BINARY` when set and non-empty, else `tmux` on
 /// the daemon's `PATH`.
 pub fn tmux_binary() -> String {
@@ -200,6 +204,7 @@ pub fn list_tmux_sessions_with_runner(
 ) -> Result<Vec<TmuxSession>, Status> {
     let binary = absolute_tmux(&tmux_binary())?;
     let args = vec![
+        UTF8_CLIENT_FLAG.to_string(),
         "list-sessions".to_string(),
         "-F".to_string(),
         LIST_SESSIONS_FORMAT.to_string(),
@@ -761,6 +766,7 @@ mod tests {
             "tddy-01900000",
             std::path::Path::new("/home/dev/feature"),
             &pane_env::pane_command(&env_file, &argv),
+            false,
         );
 
         // Then the agent's window runs the pane command, and no step carries the environment value
@@ -790,6 +796,7 @@ mod tests {
             "tddy-01900000",
             std::path::Path::new("/home/dev/feature"),
             &["/usr/bin/claude".to_string()],
+            false,
         );
 
         // Then the session is born on the placeholder window, given its history limit and mouse
@@ -824,6 +831,42 @@ mod tests {
                 ],
                 vec!["kill-window", "-t", "=tddy-01900000:tddy-boot"],
             ]
+        );
+    }
+
+    #[test]
+    fn a_kept_pane_is_kept_by_the_same_invocation_that_makes_its_window() {
+        // When
+        let steps = tddy_session_creation_steps(
+            "tddy-01900000",
+            std::path::Path::new("/home/dev/feature"),
+            &["/usr/bin/warp".to_string()],
+            true,
+        );
+
+        // Then remain-on-exit is chained onto new-window, so an agent that exits at once cannot end
+        // the window — and with the placeholder gone, the session and the server — before it is set
+        let window = steps
+            .iter()
+            .find(|step| step[0] == "new-window")
+            .expect("a step makes the session's own window");
+        let mut expected_tail = vec![
+            "--".to_string(),
+            "/usr/bin/warp".to_string(),
+            ";".to_string(),
+        ];
+        expected_tail.extend(remain_on_exit_args("tddy-01900000"));
+        assert_eq!(
+            &window[window.len() - expected_tail.len()..],
+            expected_tail.as_slice()
+        );
+        assert_eq!(
+            steps
+                .iter()
+                .filter(|step| step.contains(&"remain-on-exit".to_string()))
+                .count(),
+            1,
+            "no later invocation sets it again"
         );
     }
 

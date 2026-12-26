@@ -55,10 +55,17 @@ fn set_session_option_args(name: &str, option: &str, value: &str) -> Vec<String>
 /// `worktree` running `command` (`new-window -t =<name>: -c <worktree> -- command…`), and the
 /// placeholder killed. Each element is one tmux invocation's arguments. An empty `command` runs
 /// tmux's default command (the user's shell), as `new-window` without one does.
+///
+/// `remain_on_exit` keeps the window's pane after `command` exits
+/// ([`super::pane::remain_on_exit_args`]), set in the **same** tmux invocation as `new-window`
+/// (`new-window … ; set-option …`): the server runs both before it handles the command's exit, so
+/// a command that exits at once still leaves its pane. Set by a later invocation, it raced that
+/// exit — the window, then the session, then the server were gone before it ran.
 pub fn tddy_session_creation_steps(
     name: &str,
     worktree: &Path,
     command: &[String],
+    remain_on_exit: bool,
 ) -> Vec<Vec<String>> {
     let mut window = vec![
         "new-window".to_string(),
@@ -70,6 +77,10 @@ pub fn tddy_session_creation_steps(
     if !command.is_empty() {
         window.push("--".to_string());
         window.extend(command.iter().cloned());
+    }
+    if remain_on_exit {
+        window.push(";".to_string());
+        window.extend(super::pane::remain_on_exit_args(name));
     }
     vec![
         vec![
@@ -103,8 +114,9 @@ pub fn create_tddy_tmux_session(
     name: &str,
     worktree: &Path,
     command: &[String],
+    remain_on_exit: bool,
 ) -> Result<(), TmuxError> {
-    let steps = tddy_session_creation_steps(name, worktree, command);
+    let steps = tddy_session_creation_steps(name, worktree, command, remain_on_exit);
     for (index, args) in steps.iter().enumerate() {
         let failure = super::run_tmux_as_user(os_user, args).and_then(|output| {
             if output.status.success() {
@@ -144,6 +156,6 @@ pub fn ensure_tmux_new_tab_session(
     if crate::tmux::session::tmux_session_lives(os_user, name)? {
         return Ok(false);
     }
-    create_tddy_tmux_session(os_user, name, worktree, &[])?;
+    create_tddy_tmux_session(os_user, name, worktree, &[], false)?;
     Ok(true)
 }

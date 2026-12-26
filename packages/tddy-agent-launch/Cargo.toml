@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Agent session launch: the start, resume, relaunch and spawn paths for CLI, jailed and stacked sessions"
 
+[features]
+# `tddy-daemon`'s `local-model`, through `tddy-session-lifecycle`: the one crate of that chain that names `tddy-semantic-index`.
+local-model = ["tddy-semantic-index/local-model"]
+
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"

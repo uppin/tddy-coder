@@ -50,6 +50,10 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   on `//packages/tddy-screenshare/api`, with its thin binary in a `packages/<crate>/whole/` wiring part keeping binary
   names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (whose Linux `xcap`/PipeWire/SPA
   dependencies are delivered hermetically by `//bazel:linux_sysroot` and `//bazel:libclang`).
+- `tddy-session-lifecycle` (51 workspace dependencies) builds and tests on Bazel, with its `tddy-tools`/`tddy-coder`
+  wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part; tests that run the host's `tmux`,
+  `ssh` or `ssh-keygen` are built by the acceptance run and run with `bazel test --config=host-tools`, and the tests
+  of `tddy-tool-engine` and `tddy-worktree-service` that waited for it are back on Bazel.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out
