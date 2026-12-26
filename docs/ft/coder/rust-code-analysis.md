@@ -26,10 +26,8 @@ near-silence otherwise — 55.8 minutes for a `tddy-daemon` capture, ~22 for dup
 phase a run is in is the only thing that distinguishes it from a hang. `Complexity` is unary: it is
 the one analysis operation cheap enough to be, and cheaper still on a warm process.
 
-**A capture cannot yet be stopped.** `capture_coverage` takes no cancellation surface, so a client
-that hangs up one minute in leaves the other 54 running; the progress sink notices the dropped
-receiver and stops sending, but cannot cancel. See
-[warm code-intelligence daemon](warm-code-intelligence-daemon.md).
+**A capture stops when its client hangs up**, at the next test. The instrumented build before the first test
+runs to its end. See [warm code-intelligence daemon](warm-code-intelligence-daemon.md).
 
 ## Complexity is cached by content, not by path
 
@@ -69,6 +67,9 @@ Given a Rust crate path, `analyze coverage`:
 3. Merges profiles and exports JSON via `llvm-cov` / `llvm-profdata`.
 4. Writes normalized artifacts under the coverage directory.
 
+A test runs from the package's own directory under cargo, as `cargo test` runs it, and from its runfiles under
+Bazel.
+
 Only the crate under analysis is instrumented, and only its sources are in the report.
 
 ### Who builds the tests
@@ -95,26 +96,40 @@ build:coverage-harness --build_runfile_links
 ```
 
 `--platform_suffix` gives the instrumented build an output tree of its own, so it does not replace the normal
-outputs. It costs a second build of the crate's dependencies.
+outputs, and only a command that names the config is affected. It costs disk and a second build of the crate's
+dependencies: with every output on disk, the tree measures about 60 MB for `tddy-code-analysis` and 350 MB for
+`tddy-supervisor` (340 tests). Trees of several crates share their dependencies. A Bazel server that alternates
+between a capture and an ordinary build analyses the build graph again each time.
 
-### What a Bazel capture does not run
+### What a capture does not run
 
 Each is printed as a note, by name:
 
-- a target that Bazel says is incompatible with this platform (it is not built);
-- a test that the target's `args` filter out, as `bazel test` would;
-- an integration test, a binary or a library's tests that no `rust_test` target of the package builds.
+- an `#[ignore]`d test, unless the Bazel target's `args` hold `--ignored` or `--include-ignored`;
+- under Bazel, a target that Bazel says is incompatible with this platform (it is not built);
+- under Bazel, a test that the target's `args` filter out, as `bazel test` would;
+- under Bazel, an integration test, a binary or a library's tests that no `rust_test` target of the package
+  builds.
 
-A `nonhermetic` target runs on this host outside Bazel's sandbox, with the host's `PATH`, and the note names
-what it needs. A capability the host lacks shows as a failed test, and the capture goes on.
+A `nonhermetic` target runs on this host outside Bazel's sandbox, with the host's `PATH`, and a note names what it
+needs.
 
-A package whose targets are all incompatible with the platform is an error.
+A package whose Bazel targets are all incompatible with the platform is an error.
+
+### A failed test
+
+A test that fails, one that lacks a capability of the host among them, does not stop the capture, and
+`analyze coverage` exits 0. Its line stays on the console, the summary counts the failures, its `meta.json` says
+`failed`, and a note names it: what it did not reach counts as uncovered.
+
+A test that is killed or aborts writes no profile. It stops the capture, which names it.
 
 **Artifacts:**
 
 ```
 coverage/
   rust-coverage-final.json     # denominator: all regions + functions per file
+  capture-notes.json           # the notes and the failed tests; `analyze report` repeats them
   per-test/<id>.meta.json      # test metadata (id, name, spec, line, status, duration)
   per-test/<id>.rust.json      # regions this test executed
   report.html                  # written by `analyze report`
@@ -141,7 +156,13 @@ CRAP(f) = complexity(f)² × (1 − coverage(f))³ + complexity(f)
 
 Coverage is binary per function (entered or not). A covered function scores exactly its complexity. Join rate is reported so source-map/profile drift is visible.
 
-`analyze report` writes `coverage/report.html` (top CRAP leaderboard) and prints a console summary, e.g. `CRAP: N function(s) scored, worst name (score) · join rate X%`.
+The join does not reach 100%, whoever builds the tests. `llvm-cov` counts every closure as a function; the
+complexity walker scores a closure only when its body is a block. A closure such as `.map(|x| x.id)` is therefore
+unmatched. In `tddy-code-analysis` they are all of the unmatched, more than a quarter of the instrumented
+functions.
+
+`analyze report` writes `coverage/report.html` (the capture's notes, then the top CRAP leaderboard) and prints the
+notes and a console summary, e.g. `CRAP: N function(s) scored, worst name (score) · join rate X%`.
 
 ## Duplicate and subset tests
 

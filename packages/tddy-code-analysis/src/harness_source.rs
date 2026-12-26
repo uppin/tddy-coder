@@ -431,7 +431,10 @@ mod tests {
             spec: "harness".to_string(),
             filters: Vec::new(),
             working_dir: package,
-            environment: Environment::Inherited,
+            environment: Environment::Exactly(BTreeMap::from([(
+                "PATH".to_string(),
+                "/bin:/usr/bin".into(),
+            )])),
             list_profile: directory.path().join("list.profraw"),
         };
 

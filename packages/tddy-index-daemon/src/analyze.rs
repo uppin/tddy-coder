@@ -3,8 +3,8 @@
 //! Split from [`crate::operations`] and [`crate::queries`] because the shape of the work is
 //! different, not because the file was long. Analysis touches no language server at all —
 //! `tddy_code_analysis` is synchronous, LSP-free and takes explicit paths — so nothing here warms a
-//! root or waits for an index. What it does instead is shell out to cargo and llvm-cov for tens of
-//! minutes, which is why two of the four stream.
+//! root or waits for an index. What it does instead is shell out to cargo or Bazel, and to llvm-cov,
+//! for tens of minutes, which is why two of the four stream.
 //!
 //! Three run under this root's queue: a capture builds into the tree and writes its artefacts
 //! there, and a report writes its HTML beside them, so two of them at once on one root would fight

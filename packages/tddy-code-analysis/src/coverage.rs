@@ -458,7 +458,10 @@ mod tests {
                 spec: self.spec(),
                 filters: self.filters.clone(),
                 working_dir: self.directory.path().to_path_buf(),
-                environment: Environment::Inherited,
+                environment: Environment::Exactly(BTreeMap::from([(
+                    "PATH".to_string(),
+                    "/bin:/usr/bin".into(),
+                )])),
                 list_profile: at("list.profraw"),
             };
             let mut gathered = Gathered {

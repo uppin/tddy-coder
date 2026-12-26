@@ -42,8 +42,8 @@ From the repo root. cargo needs the nix dev shell (`llvm-cov` / `llvm-profdata` 
 tddy-tools analyze coverage --path packages/<crate> --coverage-dir coverage
 ```
 
-Read the `note:` lines: each names something of the crate that this host did not run, or ran outside
-Bazel's sandbox. Coverage missing for that reason is not a finding about the code.
+Read the `note:` lines, which `analyze report` repeats: each names a test that this host did not run, ran
+outside Bazel's sandbox, or saw fail. Coverage missing for that reason is not a finding about the code.
 
 Produces:
 
@@ -106,7 +106,8 @@ These records are what planning Step 2b reads, and they are the one thing this s
 Summarize for the developer:
 
 - Top CRAP functions from `report.html` (complex **and** untested)
-- Join rate from stderr (low join → complexity/coverage path mismatch)
+- Join rate from stderr. Closures with an expression body are never joined, so about 70% is normal; far less
+  points to a path mismatch between complexity and coverage
 - Duplicate signature groups (if run)
 - The records written or reconciled, by path
 - Whether any finding is already **claimed** by an open PR — if so it stays open, and say which PR

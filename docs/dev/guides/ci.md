@@ -372,8 +372,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
   both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
   them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
-  84 s cold and 17 s of tests on a developer host with 8 jobs (2026-12-26); not yet measured on a runner. Pinned
-  by `scripts/bazel-coverage-check.test.ts`, in *CI script tests*.
+  about 60 MB of outputs, 84 s cold and 17 s of tests on a developer host with 8 jobs; a runner's time is not
+  measured. The step has a time limit of its own. Pinned by `scripts/bazel-coverage-check.test.ts`, in
+  *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
