@@ -608,14 +608,10 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      # pkg-config, for the -sys build scripts the hermetic toolchain does not repoint (see the
-      # Bazel check's shard jobs). Docker and curl, which scripts/bazel-livekit.sh starts the
-      # server with, are on the image.
-      - name: Install pkg-config
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config
+      # pkg-config and the Bazel repository cache, as the other Bazel jobs do; the action is
+      # what .github/actions/bazel-setup owns. Docker and curl, which scripts/bazel-livekit.sh
+      # starts the server with, are on the image.
+      - uses: ./.github/actions/bazel-setup
 
       - name: Bazel is the image's bazelisk
         run: |
@@ -628,25 +624,6 @@ jobs:
           fi
           echo "Bazel launcher: $bazel_bin"
           USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
-
-      - name: Cache key
-        id: key
-        run: |
-          set -euo pipefail
-          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Bazel cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/bazel-repository-cache
-          key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: |
-            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
-            bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-
-
-      # The workspace .bazelrc try-imports the untracked user.bazelrc; this turns on its `ci` config.
-      - name: Turn on the ci Bazel config
-        run: echo 'common --config=ci' > user.bazelrc
 
       # The 37 `livekit` targets, through the script the developers run: it starts one shared
       # pinned server, runs the set against it and stops what it started — a failed run included.
