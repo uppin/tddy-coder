@@ -11,7 +11,7 @@
 //!     tddy-nix-base.qcow2   (+ -base.qcow2)  Nix + flakes, tddy + alice; stock kernel
 //!     tddy-builder.qcow2    (+ -base.qcow2)  from nix-base: + 9p kernel, + warm dev shell
 //!     tddy-test-host.qcow2  (+ -base.qcow2)  from nix-base: + tddy-clients, stage dir
-//!   vm/tddy-builder/                         long-lived: /opt/tddy/target persists
+//!   vm/tddy-builder/                         long-lived: the guest's build outputs persist
 //!   vm/tddy-test-<pid>/                      disposable: one per test run
 //!   dist/linux-<host arch>/                  binaries the builder guest writes back
 //! ```
@@ -123,8 +123,8 @@ impl TestkitLayout {
             .join(linux_platform_dir(arch))
     }
 
-    /// The builder guest's name — stable across runs, so its overlay (and with it
-    /// `/opt/tddy/target`) survives and the next `./release` is incremental rather than a
+    /// The builder guest's name — stable across runs, so its overlay (and with it Bazel's
+    /// output base and caches) survives and the next `./release` is incremental rather than a
     /// cold rebuild costing hours.
     pub fn builder_vm_name(&self) -> String {
         BUILDER_IMAGE_NAME.to_string()

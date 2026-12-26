@@ -48,6 +48,7 @@ fn tools_binary() -> PathBuf {
 /// `tool_engine::execute_tool` — runs with zero gRPC on the control channel.
 #[tokio::test]
 async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_over_stdio() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a worktree with a real file, and a Seatbelt-jailed sandbox-runner spawned with only
     // `--stdio` — no `--grpc-socket`/`--grpc-listen-port`/`--grpc-uds` anywhere in its argv
     let tmp = tempfile::tempdir().unwrap();
@@ -217,6 +218,7 @@ impl Drop for TerminateJailOnDrop {
 /// `jail_launch.rs` builds the runner argv for every agent launched from its tool definition.
 #[test]
 fn sandboxed_session_spawn_argv_carries_stdio_and_no_grpc_flags() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let sources = [
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),

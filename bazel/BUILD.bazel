@@ -7,6 +7,7 @@ load(":protoc.bzl", "protoc")
 load(":rust_analyzer.bzl", "rust_analyzer_sysroot")
 
 exports_files([
+    "binaries.tsv",
     "khronos-api-relative-paths.patch",
     "khronos-egl-no-pkg-config.patch",
     "libspa-sys-manifest-dir.patch",

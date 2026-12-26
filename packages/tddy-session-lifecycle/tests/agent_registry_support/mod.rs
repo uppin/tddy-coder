@@ -22,7 +22,6 @@
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -307,7 +306,6 @@ pub fn a_stub_agent_script_minting(
     };
     format!(
         r#"#!/bin/sh
-if [ -n "$TDDY_FIXTURE_WARMUP" ]; then exit 0; fi
 if [ "$1" = "create-chat" ]; then {create_chat}; fi
 /usr/bin/touch "{marker}" 2>/dev/null
 printf 'STUB argv=%s' "$0"; for a in "$@"; do printf '|%s' "$a"; done; printf '\n'
@@ -528,25 +526,12 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_bin = std::fs::canonicalize(stub_dir.path()).unwrap();
     let stub = stub_bin.join("acme");
-    std::fs::write(
+    // Written through a child process (no write fd here for a sibling test's fork to inherit, which
+    // Linux answers with ETXTBSY at exec) and warmed once, guarded, so no launch is timed against
+    // the first-execution scan: the warm-up records no call and writes no pid file.
+    tddy_sandbox_fixtures::executable_script::write_executable_script(
         &stub,
-        a_stub_agent_script_minting(&spawn_marker, &spec.create_chat, spec.submits),
-    )
-    .unwrap();
-    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // Pay the first-execution scan here, guarded, so no launch is timed against it: the
-    // warm-up records no call and writes no pid file.
-    let warmed = std::process::Command::new(&stub)
-        .env("TDDY_FIXTURE_WARMUP", "1")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .expect("the freshly written stub warms up");
-    assert!(
-        warmed.status.success(),
-        "the warm-up of {} exited {}: {}",
-        stub.display(),
-        warmed.status,
-        String::from_utf8_lossy(&warmed.stderr)
+        &a_stub_agent_script_minting(&spawn_marker, &spec.create_chat, spec.submits),
     );
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 

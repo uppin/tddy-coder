@@ -15,6 +15,7 @@ use tddy_session_tool_client::{session_exec_tool_answer, SessionExecToolAnswer};
 #[tokio::test]
 #[serial]
 async fn a_session_over_http_is_admitted_the_exec_tools_its_daemon_lists() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon on a real port that lists two exec tools, and a session that reaches it over HTTP
     let daemon = ADaemonOnARealPort::serving(ExecToolsDaemon::answering(
         ExecuteToolResponse::default(),
@@ -39,6 +40,7 @@ async fn a_session_over_http_is_admitted_the_exec_tools_its_daemon_lists() {
 #[tokio::test]
 #[serial]
 async fn the_question_reaches_list_exec_tools_as_one_decoded_request_naming_the_session() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon on a real port, and a session that reaches it over HTTP
     let daemon = ADaemonOnARealPort::serving(ExecToolsDaemon::answering(
         ExecuteToolResponse::default(),

@@ -14,6 +14,9 @@ sudo ./install --systemd --update-systemd-unit # also rewrite the unit files fro
 
 - Requires **root** unless **`INSTALL_NO_SYSTEMCTL=1`** (test/CI harness).
 - Release binaries must exist under **`target/release/`** (use **`--build`** or run **`./release`** first).
+- **`./release`** (and so **`--build`**) builds with Bazel: it needs **bazelisk** or **bazel** on
+  `/usr/local/bin` or `/usr/bin`, and no nix. Under `sudo`, the caller's `TDDY_BAZEL` is not passed
+  on. See [the Bazel guide](../../dev/guides/bazel.md).
 - Web dashboard: build **`packages/tddy-web`** (`bun run build`) so **`packages/tddy-web/dist`** exists before install if you want the bundle copied.
 - **Codex ACP:** run **`./dev bun install`** from the repo root so **`node_modules/@zed-industries/codex-acp-<os>-<arch>/bin/codex-acp`** exists; **`./install`** copies it to **`$INSTALL_BIN_DIR/codex-acp`**.
 

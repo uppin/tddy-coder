@@ -47,6 +47,7 @@ fn local_gh_for(hostname: &str, gh: PathBuf) -> SessionTokenSource {
 
 #[tokio::test]
 async fn a_session_told_local_gh_reads_its_token_from_gh_for_that_host() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a host whose gh is logged in to an Enterprise host
     let dir = tempfile::tempdir().unwrap();
     let gh = a_gh_logged_in_to(dir.path(), "github.example.com", "gho_grace_on_enterprise");
@@ -60,6 +61,7 @@ async fn a_session_told_local_gh_reads_its_token_from_gh_for_that_host() {
 
 #[tokio::test]
 async fn a_session_whose_project_lives_on_another_host_gets_no_token_from_gh() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a host whose gh is logged in to github.com only
     let dir = tempfile::tempdir().unwrap();
     let gh = a_gh_logged_in_to(dir.path(), "github.com", "gho_ada_on_github_com");
@@ -77,6 +79,7 @@ async fn a_session_whose_project_lives_on_another_host_gets_no_token_from_gh() {
 
 #[tokio::test]
 async fn gh_that_is_logged_out_is_reported_in_its_own_words() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a host whose gh is logged in to nothing
     let dir = tempfile::tempdir().unwrap();
     let gh = a_logged_out_gh(dir.path());
@@ -94,6 +97,7 @@ async fn gh_that_is_logged_out_is_reported_in_its_own_words() {
 
 #[tokio::test]
 async fn a_host_with_no_gh_installed_is_reported_as_such() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a Local gh session on a host with no gh on its PATH
     let source = SessionTokenSource::LocalGh {
         hostname: "github.com".to_string(),

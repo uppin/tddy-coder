@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run Bazel on this repository the one way every script runs it: the committed Bazel version, an empty
+# environment, a PATH with no nix directory, and no ~/.bazelrc.
+#
+#   scripts/bazel-run.sh build //packages/tddy-askpass
+#
+# TDDY_BAZEL names the launcher (a bazelisk or bazel) for a host that keeps it elsewhere.
+# BAZEL_RUN_PASS lists, space separated, further variables of the caller that Bazel should see.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CLEAN_PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+launcher="${TDDY_BAZEL:-}"
+if [[ -z "$launcher" ]]; then
+  launcher="$(PATH="$CLEAN_PATH" command -v bazel || PATH="$CLEAN_PATH" command -v bazelisk || true)"
+fi
+if [[ -z "$launcher" ]]; then
+  echo "bazel-run: neither bazel nor bazelisk is on $CLEAN_PATH (see docs/dev/guides/bazel.md)" >&2
+  exit 1
+fi
+
+passed=()
+for name in ${BAZEL_RUN_PASS:-}; do
+  [[ -n "${!name:-}" ]] && passed+=("$name=${!name}")
+done
+
+cd "$ROOT"
+exec env -i \
+  HOME="$HOME" \
+  USER="${USER:-$(id -un)}" \
+  LOGNAME="${LOGNAME:-$(id -un)}" \
+  TMPDIR="${TMPDIR:-/tmp}" \
+  TERM="${TERM:-dumb}" \
+  PATH="$CLEAN_PATH" \
+  USE_BAZEL_VERSION="$(tr -d '[:space:]' <"$ROOT/.bazelversion")" \
+  ${passed[@]+"${passed[@]}"} \
+  "$launcher" --nohome_rc "$@"

@@ -18,9 +18,9 @@
 
 **Nix** provides the development environment (rustc, cargo, rustfmt, clippy, rust-analyzer, bun, node).
 
-**Bazel** builds the Rust workspace beside cargo — no nix; cargo stays the build of record. On a PR the
-non-required **`Bazel`** check (`.github/workflows/bazel.yml`, Ubuntu 24.04) builds and tests the Bazel targets the
-change reaches plus their dependents; `scripts/bazel-acceptance.sh --all` checks every crate locally. See
+**Bazel** builds the Rust workspace beside cargo — no nix; cargo stays the build of record. The non-required
+**`Bazel`** check (`.github/workflows/bazel.yml`, Ubuntu 24.04) builds and tests every Bazel target on `master`, and
+on a PR only when a `#forcebazel` comment asks for it; `scripts/bazel-acceptance.sh --all` checks every crate locally. See
 [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); moving a crate follows the
 [`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill, which records each lesson in the
 PR that hit it.
@@ -51,6 +51,8 @@ scripts/ci-status.sh --failures     # failing test names, files, assertion messa
 ```
 
 **A draft PR is not built.** CI skips drafts until they are marked ready for review or carry a `#forcebuild` comment (`gh pr comment <N> --body '#forcebuild'`), and a skipped check is **not** green. A PR is readied only by wrapping its docs **first**, then marking it ready — that sequence belongs to `/pr-wrap` (and `/pr` always leaves the PR ready for review — running `/pr-wrap` first when the branch carries its own `1-WIP/` docs, halting rather than readying an unwrapped changeset; `/draft-pr` is the one that leaves a draft). To get CI on a draft, comment `#forcebuild`. See [docs/dev/guides/ci.md § Draft PRs](docs/dev/guides/ci.md#draft-prs).
+
+**Bazel does not run on a PR, draft or ready, by default** (operator decision, 2026-12-26). `gh pr comment <N> --body '#forcebazel'` starts one run on the PR's head; a later push needs a new comment. For now only the `#bazel-only-rust` streak uses it. See [docs/dev/guides/ci.md § Bazel check](docs/dev/guides/ci.md#bazel-check).
 
 `scripts/ci-status.sh` reports per-check state plus **pass/fail test counts** for the current
 branch's PR; a bare number targets that PR (`scripts/ci-status.sh <PR>`). See

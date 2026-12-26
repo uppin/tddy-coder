@@ -17,7 +17,6 @@
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -126,7 +125,6 @@ pub fn a_stub_harness_script(harness: AHarness, marker: &Path, probes: &[String]
     };
     format!(
         r#"#!/bin/sh
-if [ -n "$TDDY_FIXTURE_WARMUP" ]; then exit 0; fi
 /usr/bin/touch "{marker}" 2>/dev/null
 printf 'STUB argv=%s' "$0"; for a in "$@"; do printf '|%s' "$a"; done; printf '\n'
 printf 'STUB cwd=%s\n' "$(/bin/pwd -P)"
@@ -292,25 +290,12 @@ pub fn a_harness_daemon(spec: ADaemonSpec) -> AHarnessDaemon {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_bin = std::fs::canonicalize(stub_dir.path()).unwrap();
     let stub = stub_bin.join(spec.harness.binary());
-    std::fs::write(
+    // Written through a child process (no write fd here for a sibling test's fork to inherit, which
+    // Linux answers with ETXTBSY at exec) and warmed once, guarded, so no launch is timed against
+    // the first-execution scan: the warm-up touches no spawn marker and writes no pid file.
+    tddy_sandbox_fixtures::executable_script::write_executable_script(
         &stub,
-        a_stub_harness_script(spec.harness, &spawn_marker, &spec.probes),
-    )
-    .unwrap();
-    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // Pay the first-execution scan here, guarded, so no launch is timed against it: the
-    // warm-up touches no spawn marker and writes no pid file.
-    let warmed = std::process::Command::new(&stub)
-        .env("TDDY_FIXTURE_WARMUP", "1")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .expect("the freshly written stub warms up");
-    assert!(
-        warmed.status.success(),
-        "the warm-up of {} exited {}: {}",
-        stub.display(),
-        warmed.status,
-        String::from_utf8_lossy(&warmed.stderr)
+        &a_stub_harness_script(spec.harness, &spawn_marker, &spec.probes),
     );
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 

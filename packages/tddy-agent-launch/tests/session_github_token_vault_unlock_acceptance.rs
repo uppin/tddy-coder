@@ -427,13 +427,22 @@ async fn an_unanswered_prompt_fails_the_call_when_its_mid_session_wait_ends() {
 
     // When its agent asks for its GitHub token and nobody answers
     let asked_at = tokio::time::Instant::now();
+    let asked_at_for_real = std::time::Instant::now();
     let refusal = credential
         .github_token()
         .await
         .expect_err("an unanswered prompt fails the call");
 
-    // Then the call waited the mid-session wait (600 s), no longer, and names the vault and daemon
-    assert_eq!(asked_at.elapsed(), Duration::from_secs(600));
+    // Then the call waited the mid-session wait (600 s), no longer, and names the vault and daemon.
+    // The prompt expires on the wall clock, which runs on while the test's clock is paused: real
+    // time spent raising the prompt comes off the wait, to the millisecond the expiry is kept in.
+    let waited = asked_at.elapsed();
+    let spent_for_real = asked_at_for_real.elapsed() + Duration::from_millis(1);
+    let the_wait = Duration::from_secs(600);
+    assert!(
+        waited <= the_wait && waited + spent_for_real >= the_wait,
+        "waited {waited:?}, with {spent_for_real:?} of real time spent"
+    );
     assert!(
         refusal.contains(OWNER) && refusal.contains(DAEMON_LABEL),
         "the refusal was {refusal:?}"

@@ -298,6 +298,11 @@ modules' production edges went 21 → 15.
 58 → 49. `tddy-supervisor` keeps `P552`: it is its own program, so its row is cut by the node that moves program
 binaries into wiring parts.
 
+`#flat-deps 4/15` (`#1374`) deleted 9 rows onto `tddy-stdio` (`P423`, `P435`, `P444`, `P456`, `P467`, `P543`, `P563`,
+`P566`, `T69`): 548 → 540 `P` rows and 55 → 54 `T` rows. It added the contract part `tddy-stdio-contract`, the library
+for tests `tddy-stdio-testing` and the tests-only part `tddy-tools/whole`, and `tddy-stdio`'s fan-in from other deep
+modules' production edges went 12 → 4. `P553`, `P478` and `P508` stay: those crates are programs of their own.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
