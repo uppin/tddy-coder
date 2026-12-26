@@ -92,7 +92,7 @@ struct Daemon {
 fn a_daemon_with_the_operator_signed_in() -> Daemon {
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     let key = SigningKey::from_bytes(&[9u8; 32]);

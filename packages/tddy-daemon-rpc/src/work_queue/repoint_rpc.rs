@@ -144,8 +144,15 @@ impl WorkQueueRpcHandler {
         tokio::task::spawn_blocking(move || {
             // A plan-only repoint reaches no GitHub call, so it holds no credential.
             let gh = match token {
-                Some(token) => tddy_github::pr_api::RealGithubPrApi::with_token(owner_repo, token),
-                None => tddy_github::pr_api::RealGithubPrApi::without_credential(owner_repo),
+                Some(token) => tddy_github::pr_api::RealGithubPrApi::with_token(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    owner_repo,
+                    token,
+                ),
+                None => tddy_github::pr_api::RealGithubPrApi::without_credential(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    owner_repo,
+                ),
             };
             tddy_work_queue::item_ops::repoint_work_item(
                 &session_dir_for_op,

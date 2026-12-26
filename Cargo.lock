@@ -13747,7 +13747,7 @@ dependencies = [
  "sha2 0.10.9",
  "tddy-core",
  "tddy-credentials",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service",
