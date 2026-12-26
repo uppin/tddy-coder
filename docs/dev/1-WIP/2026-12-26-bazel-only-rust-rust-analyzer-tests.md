@@ -6,6 +6,7 @@
 **Complexity**: 4 — two crates, a pinned download for four platforms, 58 slow suites
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 4/16
+**PR:** [#1404](https://github.com/uppin/tddy-coder/pull/1404)
 
 ## Initial Discovery
 
@@ -62,10 +63,8 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `bazel/rust_analyzer.bzl`: rust-analyzer for the four host platforms, pinned by SHA-256, from the same release as the Rust toolchain
-- `tddy_rust_crate(test_rust_analyzer = True)`
-- `tddy_workspace_bins::toolchain::RUST_ANALYZER_ENV`, and `toolchain_on_path` placing that tool
-- the serial group that keeps these suites from starving each other
+- `bazel/rust_analyzer.bzl`: the pins' names and the module extension; values and body to fill in
+- `tddy_workspace_bins::toolchain::{RUST_ANALYZER_ENV, rust_analyzer}`: the signature; body to implement
 
 ## Green wave
 
@@ -135,16 +134,18 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/rust-analyzer-pin.test.ts`
+### Written and failing
 
-- rust-analyzer is pinned by SHA-256 for all four host platforms
-- the pinned rust-analyzer is the Rust toolchain's own release
-- no restructuring suite is excluded from Bazel
+Every test below was run and fails because this PR's implementation is missing.
 
-`packages/tddy-workspace-bins/src/toolchain.rs`
+- `packages/tddy-workspace-bins/src/toolchain.rs`
+  - line 162: a_named_rust_analyzer_is_found_under_the_runfiles_root
+  - line 179: a_test_that_names_no_rust_analyzer_gets_none
+- `scripts/rust-analyzer-pin.test.ts`
+  - line 16: is the Rust toolchain's own release
+  - line 32: is pinned by SHA-256 for %s
+  - line 38: leave out no restructuring suite
 
-- a_named_rust_analyzer_goes_first_on_the_path
-- no_rust_analyzer_is_placed_when_none_is_named
 
 ## Technical Debt & Production Readiness
 
@@ -168,10 +169,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)

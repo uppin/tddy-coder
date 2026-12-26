@@ -21,6 +21,8 @@ pub const CARGO_ENV: &str = "TDDY_TOOLCHAIN_CARGO";
 pub const RUSTC_ENV: &str = "TDDY_TOOLCHAIN_RUSTC";
 /// Every file of the toolchain's `rustfmt` target, space-separated runfiles paths.
 pub const RUSTFMT_ENV: &str = "TDDY_TOOLCHAIN_RUSTFMT";
+/// The pinned `rust-analyzer`, by runfiles path; set only for `tddy_rust_crate(test_rust_analyzer = True)`.
+pub const RUST_ANALYZER_ENV: &str = "TDDY_TOOLCHAIN_RUST_ANALYZER";
 
 /// `path` made absolute against `runfiles` (a runfiles path is relative to the runfiles root).
 pub fn absolute(path: &Path, runfiles: &Path) -> PathBuf {
@@ -48,6 +50,14 @@ pub fn with_dirs_first(tools: &[PathBuf], path: Option<&OsStr>) -> OsString {
             .to_path_buf()
     });
     std::env::join_paths(dirs.chain(rest)).expect("a toolchain directory has no `:` in it")
+}
+
+/// The `rust-analyzer` a test drives: `named` resolved against `runfiles`, or none when nobody named one.
+/// [`toolchain_on_path`] puts its directory on `PATH` after the toolchain's own.
+pub fn rust_analyzer(named: Option<&OsStr>, runfiles: &Path) -> Option<PathBuf> {
+    // TODO(rust-analyzer-tests): implement
+    let _ = (named, runfiles);
+    todo!("resolve the pinned rust-analyzer")
 }
 
 fn from_env(name: &str) -> String {
@@ -146,6 +156,28 @@ mod tests {
             path,
             OsString::from("/t/bin:/t/rust_toolchain/bin:/f/bin:/usr/bin:/bin")
         );
+    }
+
+    #[test]
+    fn a_named_rust_analyzer_is_found_under_the_runfiles_root() {
+        // Given Bazel's value: a runfiles path, repository first
+        let named = OsStr::new("rust_analyzer_x86_64-unknown-linux-gnu/bin/rust-analyzer");
+
+        // When it is resolved
+        let analyzer = rust_analyzer(Some(named), Path::new("/run/test.runfiles"));
+
+        // Then it is the file under the runfiles root
+        assert_eq!(
+            analyzer,
+            Some(PathBuf::from(
+                "/run/test.runfiles/rust_analyzer_x86_64-unknown-linux-gnu/bin/rust-analyzer"
+            ))
+        );
+    }
+
+    #[test]
+    fn a_test_that_names_no_rust_analyzer_gets_none() {
+        assert_eq!(rust_analyzer(None, Path::new("/run/test.runfiles")), None);
     }
 
     #[test]
