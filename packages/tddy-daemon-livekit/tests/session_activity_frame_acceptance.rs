@@ -6,7 +6,7 @@ use std::path::Path;
 use prost::Message as _;
 use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING};
 use tddy_daemon_livekit::session_activity_feed::{activity_frame, ActivityTail};
-use tddy_fs::{Fs as _, MemFs};
+use tddy_fs_testing::{Fs as _, MemFs};
 use tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES;
 use tddy_service::proto::activity::AgentActivityRecord as ActivityFrame;
 

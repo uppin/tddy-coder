@@ -119,6 +119,7 @@ mod tests {
     fn a_session_with_no_room_hosted_here_has_no_delta_and_never_will() {
         let stores = RoomsHostedByThisDaemon::new(Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
         )));
 
         let looked_up = stores

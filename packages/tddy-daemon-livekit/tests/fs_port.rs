@@ -13,11 +13,11 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 #[test]
 fn wip_scratch_index_is_seeded_through_the_fs_port() {
     // Given an agent's index on the port's filesystem
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let agents_index = std::path::Path::new("/repo/.git/index");
-    tddy_fs::Fs::create_dir_all(&fs, std::path::Path::new("/repo/.git")).unwrap();
-    tddy_fs::Fs::create_dir_all(&fs, std::path::Path::new("/tmp/tddy-wip-index")).unwrap();
-    tddy_fs::Fs::write(&fs, agents_index, b"DIRC-stat-cache").unwrap();
+    tddy_fs_testing::Fs::create_dir_all(&fs, std::path::Path::new("/repo/.git")).unwrap();
+    tddy_fs_testing::Fs::create_dir_all(&fs, std::path::Path::new("/tmp/tddy-wip-index")).unwrap();
+    tddy_fs_testing::Fs::write(&fs, agents_index, b"DIRC-stat-cache").unwrap();
     let scratch_index = std::path::Path::new("/tmp/tddy-wip-index/index");
 
     // When the WIP measurement seeds its scratch index through the port
@@ -26,7 +26,7 @@ fn wip_scratch_index_is_seeded_through_the_fs_port() {
 
     // Then the scratch index carries the agent's bytes, with no temp dir involved
     assert_eq!(
-        tddy_fs::Fs::read(&fs, scratch_index).expect("scratch index was seeded"),
+        tddy_fs_testing::Fs::read(&fs, scratch_index).expect("scratch index was seeded"),
         b"DIRC-stat-cache"
     );
 }
@@ -34,7 +34,7 @@ fn wip_scratch_index_is_seeded_through_the_fs_port() {
 #[test]
 fn a_missing_agent_index_seeds_nothing_through_the_fs_port() {
     // Given no agent index at all
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let scratch_index = std::path::Path::new("/tmp/tddy-wip-index/index");
 
     // When the WIP measurement seeds through the port
@@ -47,7 +47,7 @@ fn a_missing_agent_index_seeds_nothing_through_the_fs_port() {
 
     // Then nothing was seeded — staging starts from an empty index, as before
     assert!(
-        tddy_fs::Fs::read(&fs, scratch_index).is_err(),
+        tddy_fs_testing::Fs::read(&fs, scratch_index).is_err(),
         "no agent index means no scratch index"
     );
 }

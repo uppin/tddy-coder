@@ -40,6 +40,7 @@ fn the_split_rooms_of(config: DaemonConfig) -> LiveKitSplitRooms {
         config,
         Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
         )),
         tokens,
     )

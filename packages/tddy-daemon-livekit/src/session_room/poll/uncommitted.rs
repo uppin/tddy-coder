@@ -45,11 +45,12 @@ impl SessionRoomPoll {
             // Split placement: the files are on the codebase daemon, and so is the ref.
             return;
         };
-        if !checkout_is_repository(&worktree_root) {
+        if !checkout_is_repository(&*self.fs, &worktree_root) {
             self.seed_unavailable = true;
             return;
         }
         let session_id = self.session_id.clone();
+        let fs = self.fs.clone();
         let room_name = self.room_name.clone();
         let git_timeout = self.git_timeout;
         let head_commit = measured.head_commit.clone();
@@ -58,7 +59,7 @@ impl SessionRoomPoll {
         let git = self.git.clone();
 
         let staged = tokio::task::spawn_blocking(move || {
-            let wip_tree = write_wip_tree_within(&git, &staged_root, git_timeout);
+            let wip_tree = write_wip_tree_within(&git, &*fs, &staged_root, git_timeout);
             if wip_tree.is_empty() {
                 return String::new();
             }
@@ -82,7 +83,7 @@ impl SessionRoomPoll {
         match staged {
             Ok(wip_tree) if !wip_tree.is_empty() => self.previous_wip_tree = wip_tree,
             Ok(_) => {
-                if !checkout_is_repository(&worktree_root) {
+                if !checkout_is_repository(&*self.fs, &worktree_root) {
                     self.seed_unavailable = true;
                 }
             }
@@ -111,6 +112,7 @@ impl SessionRoomPoll {
         };
         let next = measured.clone();
         let seq = tddy_service::session_activity::next_tick(self.last_delta_seq);
+        let fs = self.fs.clone();
         let session_id = self.session_id.clone();
         let room_name = self.room_name.clone();
         let git_timeout = self.git_timeout;
@@ -119,7 +121,7 @@ impl SessionRoomPoll {
         let git = self.git.clone();
         let produced = tokio::task::spawn_blocking(move || {
             let next = WorktreeSnapshot {
-                wip_tree: write_wip_tree_within(&git, &worktree_root, git_timeout),
+                wip_tree: write_wip_tree_within(&git, &*fs, &worktree_root, git_timeout),
                 ..next
             };
             let delta = tick_delta(&git, &worktree_root, &previous, &next, seq);
@@ -183,11 +185,12 @@ impl SessionRoomPoll {
         // Blocking file I/O, on the blocking pool for the same reason the tick's git work is: this
         // runs on the runtime that serves every room's RPC.
         let activity_tail = Arc::clone(&self.activity_tail);
+        let fs = self.fs.clone();
         match tokio::task::spawn_blocking(move || {
             activity_tail
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .read_coalesced(&tddy_fs::DiskFs)
+                .read_coalesced(&*fs)
         })
         .await
         {

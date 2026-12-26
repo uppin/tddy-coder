@@ -13,8 +13,13 @@ use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_st
 ///
 /// Runs `git add -A` with `GIT_INDEX_FILE` pointed at a scratch file, then `git write-tree`. The
 /// agent's own index is never touched.
-pub fn write_wip_tree_within(git: &GitProgram, worktree_root: &Path, budget: Duration) -> String {
-    write_wip_tree_by(git, worktree_root, Instant::now() + budget)
+pub fn write_wip_tree_within(
+    git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
+    worktree_root: &Path,
+    budget: Duration,
+) -> String {
+    write_wip_tree_by(git, fs, worktree_root, Instant::now() + budget)
 }
 
 /// [`write_wip_tree_within`] under a deadline its caller already owns, so a snapshot spends one
@@ -22,7 +27,12 @@ pub fn write_wip_tree_within(git: &GitProgram, worktree_root: &Path, budget: Dur
 ///
 /// Empty when the tree could not be written, for every reason alike: this feeds a poll whose only
 /// recourse is the next tick, and a tick with no tree produces no delta rather than a wrong one.
-fn write_wip_tree_by(git: &GitProgram, worktree_root: &Path, deadline: Instant) -> String {
+fn write_wip_tree_by(
+    git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
+    worktree_root: &Path,
+    deadline: Instant,
+) -> String {
     let git_dir = git_stdout(
         git,
         worktree_root,
@@ -58,7 +68,7 @@ fn write_wip_tree_by(git: &GitProgram, worktree_root: &Path, deadline: Instant) 
     // A copy, and never the file itself: `git add -A` against the agent's index would rewrite its
     // staging area mid-session, which is the one thing this measurement must never do.
     let agents_index = Path::new(&git_dir).join("index");
-    if let Err(e) = seed_scratch_index_on(&tddy_fs::DiskFs, &agents_index, &scratch_index) {
+    if let Err(e) = seed_scratch_index_on(fs, &agents_index, &scratch_index) {
         warn!(
             "session_room: the index of {worktree_root:?} could not be copied for a WIP tree: {e}"
         );
@@ -84,7 +94,7 @@ fn write_wip_tree_by(git: &GitProgram, worktree_root: &Path, deadline: Instant) 
 /// A read-then-write rather than `std::fs::copy`: the scratch file is fresh out of a new temp
 /// dir, so there is no mode to carry over, and its lifetime ends with the directory.
 pub fn seed_scratch_index_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agents_index: &Path,
     scratch_index: &Path,
 ) -> std::io::Result<()> {
