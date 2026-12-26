@@ -15,9 +15,12 @@
 //! check's overlay, so for the server `connection_service::SplitStartFailure` was declared nowhere,
 //! and `use super::super::SplitStartFailure;` resolved to nothing.
 
-use serde_json::json;
+use std::time::Instant;
 
-use super::RustBackend;
+use serde_json::{json, Value};
+
+use super::wait::{WaitStage, Waiting};
+use super::{path_of, RustBackend};
 use crate::Result;
 
 impl RustBackend {
@@ -72,6 +75,7 @@ impl RustBackend {
     /// Close every document this backend has open, handing each file back to what is on disk.
     fn close_opened(&mut self) -> Result<()> {
         self.staged_projection.clear();
+        self.hold_the_closes_until_loaded();
         for uri in std::mem::take(&mut self.opened) {
             self.notify(
                 "textDocument/didClose",
@@ -79,5 +83,55 @@ impl RustBackend {
             )?;
         }
         Ok(())
+    }
+
+    /// Wait for a loading server before closing, when an open document is not on disk.
+    ///
+    /// rust-analyzer 1.94.1 exits on a `didClose` of such a document that reaches it while it is
+    /// still loading (rust-lang/rust-analyzer issue 19406). A plan's projected files are not on disk,
+    /// and neither is a file removed since it was opened.
+    ///
+    /// Whatever ends the wait — the load, a caller that stopped waiting, a server gone silent or
+    /// gone — the documents are closed next: one left open in a long-lived server answers for its
+    /// file with this run's text for as long as that server runs.
+    fn hold_the_closes_until_loaded(&mut self) {
+        let Some(uri) = self
+            .opened
+            .iter()
+            .find(|uri| !self.is_on_disk(uri))
+            .cloned()
+        else {
+            return;
+        };
+        if let Err(error) = self.wait_out_the_load(&uri) {
+            (self.progress)(&format!(
+                "closing without having seen the server load: {error}"
+            ));
+        }
+    }
+
+    fn is_on_disk(&self, uri: &str) -> bool {
+        path_of(uri).is_ok_and(|path| self.fs.metadata_follow(&path).is_ok())
+    }
+
+    /// Return once the server is not saying it is loading, or the caller has stopped waiting.
+    fn wait_out_the_load(&mut self, uri: &str) -> Result<()> {
+        let mut waiting = Waiting::begin(
+            WaitStage::the_load_before_closing(uri),
+            self.wait_heartbeat,
+            Instant::now(),
+        );
+        loop {
+            // Asked for what comes with the answer: what the server has said about its load.
+            self.request_settled(
+                "textDocument/documentSymbol",
+                json!({ "textDocument": { "uri": uri } }),
+            )?;
+            if !self.chatter.loading()
+                || !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)?
+            {
+                return Ok(());
+            }
+        }
     }
 }

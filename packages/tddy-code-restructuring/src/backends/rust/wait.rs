@@ -50,6 +50,10 @@ impl WaitStage {
         WaitStage(format!("locating {name} in {file}"))
     }
 
+    pub(super) fn the_load_before_closing(file: &str) -> Self {
+        WaitStage(format!("the server to load before closing {file}"))
+    }
+
     pub(super) fn a_request_in_flight(method: &str) -> Self {
         WaitStage(format!("a {method} request in flight"))
     }
