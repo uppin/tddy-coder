@@ -12,4 +12,15 @@ test  //packages/tddy-code-restructuring:test-extract_method_control_flow_accept
 test  //packages/tddy-code-restructuring:test-extract_method_guard_lift_acceptance
 test  //packages/tddy-code-restructuring:test-extract_method_signature_acceptance
 test  //packages/tddy-code-restructuring:test-extract_variable_acceptance
+test  //packages/tddy-code-restructuring:test-extraction_defects_acceptance
+test  //packages/tddy-code-restructuring:test-facade_cycle_acceptance
+test  //packages/tddy-code-restructuring:test-impl_item_anchor_acceptance
+test  //packages/tddy-code-restructuring:test-impl_seam_acceptance
+test  //packages/tddy-code-restructuring:test-import_pass_acceptance
+test  //packages/tddy-code-restructuring:test-index_health_acceptance
+test  //packages/tddy-code-restructuring:test-inline_paths_acceptance
+test  //packages/tddy-code-restructuring:test-item_anchor_acceptance
+test  //packages/tddy-code-restructuring:test-live_plans_acceptance
+test  //packages/tddy-code-restructuring:test-move_fidelity_acceptance
+test  //packages/tddy-code-restructuring:test-move_impl_members_acceptance
 test  //packages/tddy-code-restructuring:test-rename_cross_file_acceptance

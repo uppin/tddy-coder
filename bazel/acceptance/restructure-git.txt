@@ -35,18 +35,7 @@ test //packages/tddy-git:test-remote_checkout_acceptance
 build //packages/tddy-session-store:tddy-session-store
 test //packages/tddy-session-store:tddy-session-store-unit
 test //packages/tddy-session-store:test-fs_port
-excluded packages/tddy-code-restructuring/tests/extraction_defects_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/facade_cycle_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/impl_item_anchor_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/impl_seam_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/import_pass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/index_health_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/inline_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/item_anchor_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/live_plans_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/move_facades_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_fidelity_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_impl_members_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/move_item_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/move_item_beyond_the_basics_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/move_item_creates_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
