@@ -463,9 +463,7 @@ pub(super) fn run_to_end(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = checking
-        .spawns
-        .spawn(purpose::COMPILE_GATE, &mut command)?;
+    let mut child = checking.spawns.spawn(purpose::COMPILE_GATE, &mut command)?;
     // Both pipes are drained on threads of their own while the check runs: a check that fails
     // writes more than a pipe holds, and a compiler blocked writing would never exit for
     // `try_wait` to see.
@@ -659,9 +657,7 @@ error: could not compile `demo` (lib) due to 2 previous errors";
         let packages = BTreeSet::from([a_package("origin"), a_package("destination")]);
 
         // When the check's arguments are written
-        let arguments = RustBuild::Cargo
-            .check_command(&packages, "short")
-            .arguments;
+        let arguments = RustBuild::Cargo.check_command(&packages, "short").arguments;
 
         // Then colour is off whatever the caller's environment asks for, and each package is named
         assert_eq!(

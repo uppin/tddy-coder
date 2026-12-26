@@ -1735,8 +1735,13 @@ pub async fn moving_the_test_binary_checked_by(
         ..tddy_code_restructuring::runner::Options::default()
     };
     let outcome = tokio::task::spawn_blocking(move || {
-        tddy_code_restructuring::runner::apply(&root, options, Some(client), CancellationToken::new())
-            .map_err(|error| error.to_string())
+        tddy_code_restructuring::runner::apply(
+            &root,
+            options,
+            Some(client),
+            CancellationToken::new(),
+        )
+        .map_err(|error| error.to_string())
     })
     .await
     .expect("the blocking half of the apply joins");

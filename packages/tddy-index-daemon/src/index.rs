@@ -367,11 +367,7 @@ impl WorkspaceIndex {
                 .map_err(|failure| status_of_lsp(&failure))?;
         }
         // A replaced server reads the tree for itself; the plans were loaded against the old one.
-        let changes = if rebuilt.is_empty() {
-            changes
-        } else {
-            rebuilt
-        };
+        let changes = if rebuilt.is_empty() { changes } else { rebuilt };
         if !changes.is_empty() {
             // After the server knows, so what the store asks it reads the tree as it now is.
             let loaded = self.plans_of(root).await;

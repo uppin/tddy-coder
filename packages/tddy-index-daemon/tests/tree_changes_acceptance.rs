@@ -167,8 +167,11 @@ async fn replaces_a_bazel_root_s_server_when_a_build_file_has_changed() {
     std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
     std::fs::write(root.join("BUILD.bazel"), "").expect("the build file");
     let first = index.client_for(&root).await.expect("a warm server");
-    std::fs::write(root.join("BUILD.bazel"), "rust_library(name = \"subject\")\n")
-        .expect("the new target");
+    std::fs::write(
+        root.join("BUILD.bazel"),
+        "rust_library(name = \"subject\")\n",
+    )
+    .expect("the new target");
 
     // When the next request reaches the root
     let second = index.client_for(&root).await.expect("a server");

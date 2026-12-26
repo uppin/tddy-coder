@@ -189,12 +189,9 @@ async fn removes_the_import_bazel_s_diagnostics_file_reports_unused() {
     );
 
     // When
-    let (summary, said) = moving_the_test_binary_checked_by(
-        &workspace,
-        bazel,
-        CollectedSpawns::default().recorder(),
-    )
-    .await;
+    let (summary, said) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
 
     // Then
     summary.expect("the apply succeeds");
@@ -222,12 +219,9 @@ async fn declares_in_the_destination_s_build_file_what_the_moved_test_depends_on
     let bazel = a_stand_in_bazel(stand_in.path(), &[]);
 
     // When
-    let (summary, _) = moving_the_test_binary_checked_by(
-        &workspace,
-        bazel,
-        CollectedSpawns::default().recorder(),
-    )
-    .await;
+    let (summary, _) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
 
     // Then
     summary.expect("the apply succeeds");
@@ -246,12 +240,9 @@ async fn refuses_a_tree_bazel_cannot_build_before_writing_anything() {
     let bazel = a_stand_in_bazel(stand_in.path(), &[("broken", A_FAILED_BUILD)]);
 
     // When
-    let (refused, _) = moving_the_test_binary_checked_by(
-        &workspace,
-        bazel,
-        CollectedSpawns::default().recorder(),
-    )
-    .await;
+    let (refused, _) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
 
     // Then
     let refusal = refused.expect_err("a tree that does not compile is refused");
@@ -277,12 +268,9 @@ async fn fails_an_apply_that_leaves_a_tree_bazel_cannot_build() {
     let bazel = a_stand_in_bazel(stand_in.path(), &[("broken-once-moved", A_FAILED_BUILD)]);
 
     // When
-    let (refused, _) = moving_the_test_binary_checked_by(
-        &workspace,
-        bazel,
-        CollectedSpawns::default().recorder(),
-    )
-    .await;
+    let (refused, _) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
 
     // Then
     let refusal = refused.expect_err("an apply whose result does not build is a failed run");

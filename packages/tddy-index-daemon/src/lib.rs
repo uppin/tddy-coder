@@ -341,8 +341,11 @@ mod tests {
         )
         .expect("the module file");
         let other = tempfile::tempdir().expect("a tree");
-        std::fs::write(other.path().join(BAZEL_MODULE_FILE), "module(name = \"docs\")\n")
-            .expect("the module file");
+        std::fs::write(
+            other.path().join(BAZEL_MODULE_FILE),
+            "module(name = \"docs\")\n",
+        )
+        .expect("the module file");
 
         // When each is asked about
         let served = (

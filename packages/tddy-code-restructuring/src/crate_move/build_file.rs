@@ -47,10 +47,7 @@ fn tokens(text: &str) -> Vec<Token> {
                     }
                     escaped = !escaped && next == '\\';
                 }
-                found.push(Token {
-                    at: end,
-                    what: '"',
-                });
+                found.push(Token { at: end, what: '"' });
             }
             what if !what.is_whitespace() => found.push(Token { at, what }),
             _ => {}

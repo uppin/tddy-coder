@@ -65,7 +65,10 @@ impl RootSettingsSource for BazelProject {
     }
 
     fn describe(&self) -> String {
-        format!("the rules_rust project of a Bazel workspace ({:?})", self.bazel)
+        format!(
+            "the rules_rust project of a Bazel workspace ({:?})",
+            self.bazel
+        )
     }
 }
 

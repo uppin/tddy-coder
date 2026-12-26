@@ -157,7 +157,8 @@ fn compiles_in(answer: &str) -> Result<Vec<Compile>> {
     let unreadable = |why: &str| {
         RestructureError::BuildUnavailable(format!("Bazel's action query cannot be read: {why}"))
     };
-    let graph: Value = serde_json::from_str(answer).map_err(|error| unreadable(&error.to_string()))?;
+    let graph: Value =
+        serde_json::from_str(answer).map_err(|error| unreadable(&error.to_string()))?;
     let outputs = output_paths(&graph);
     let mut compiles = Vec::new();
     for action in array_of(&graph["actions"]) {

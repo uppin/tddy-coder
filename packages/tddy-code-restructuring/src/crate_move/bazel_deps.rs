@@ -68,7 +68,9 @@ pub(crate) fn declared(workspace: &Workspace<'_>, edit: WorkspaceEdit) -> Result
 fn read(workspace: &Workspace<'_>, path: &str) -> Result<Option<String>> {
     match workspace.read(path) {
         Ok(text) => Ok(Some(text)),
-        Err(RestructureError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(RestructureError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            Ok(None)
+        }
         Err(error) => Err(error),
     }
 }
@@ -260,7 +262,8 @@ impl BuildFile {
                 )));
             }
             for (index, attribute) in targets {
-                text = build_file::with_labels(&text, index, attribute, &[label.clone()]);
+                text =
+                    build_file::with_labels(&text, index, attribute, std::slice::from_ref(&label));
             }
         }
         Ok(text)
@@ -375,9 +378,8 @@ fn label_of(workspace: &Workspace<'_>, manifests: &Manifests, directory: &str) -
                 .iter()
                 .filter(|call| declares_a_crate(call))
                 .find_map(|call| build_file::name_of(&text, call));
-            found.ok_or_else(|| {
-                malformed(format!("{path} declares no crate target to depend on"))
-            })?
+            found
+                .ok_or_else(|| malformed(format!("{path} declares no crate target to depend on")))?
         }
         // A crate this move creates: its target is named like its package.
         None => manifests
@@ -472,7 +474,8 @@ fn with_build_files(
             continue;
         }
         if before.is_none() {
-            edit.changes.insert(0, FileEdit::Create { path: path.clone() });
+            edit.changes
+                .insert(0, FileEdit::Create { path: path.clone() });
         }
         let before = before.unwrap_or_default();
         edit.changes.push(FileEdit::Change {
@@ -519,7 +522,10 @@ tddy_rust_crate(
         for (path, text) in [
             ("MODULE.bazel", ""),
             ("Cargo.toml", "[workspace]\nmembers = []\n"),
-            ("crates/origin/Cargo.toml", "[package]\nname = \"origin\"\n\n[dependencies]\n"),
+            (
+                "crates/origin/Cargo.toml",
+                "[package]\nname = \"origin\"\n\n[dependencies]\n",
+            ),
             ("crates/origin/BUILD.bazel", ORIGIN_BUILD),
             ("crates/origin/src/worker.rs", ""),
             (
@@ -542,11 +548,7 @@ tddy_rust_crate(
     }
 
     /// The edit adding `lines` at the end of the manifest of the crate at `directory`.
-    fn adding_to_the_manifest(
-        fs: &dyn tddy_fs::Fs,
-        directory: &str,
-        lines: &str,
-    ) -> FileEdit {
+    fn adding_to_the_manifest(fs: &dyn tddy_fs::Fs, directory: &str, lines: &str) -> FileEdit {
         let path = format!("{directory}/Cargo.toml");
         let text = fs
             .read_to_string(&Path::new(ROOT).join(&path))
@@ -581,7 +583,10 @@ tddy_rust_crate(
             .changes
             .iter()
             .filter_map(|change| match change {
-                FileEdit::Change { path: changed, edits } if *changed == path => Some(edits),
+                FileEdit::Change {
+                    path: changed,
+                    edits,
+                } if *changed == path => Some(edits),
                 _ => None,
             })
             .flatten()
