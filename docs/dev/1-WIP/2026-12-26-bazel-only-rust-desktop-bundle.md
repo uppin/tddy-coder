@@ -1,0 +1,194 @@
+# Changeset: Bundle Tddy Desktop from a Bazel-built production binary
+
+**Date**: 2026-12-26
+**Status**: 🚧 In Progress
+**Type**: Architecture Change
+**Complexity**: 5 — Tauri's production mode, bundling outside `tauri build`, two platforms, CI and three root scripts
+**Snapshot mode:** full
+**Streak:** `#bazel-only-rust` 14/16
+
+## Initial Discovery
+
+[2026-12-26-bazel-only-rust-desktop-bundle-initial-discovery.md](./2026-12-26-bazel-only-rust-desktop-bundle-initial-discovery.md)
+
+## Affected Packages
+
+- **tddy-desktop** (`packages/tddy-desktop/src-tauri`): a production binary target; `e2e:build`
+- **tddy-e2e** (`packages/tddy-e2e`): desktop script contracts
+
+## Related Feature Documentation
+
+- [PRD-2026-12-26-bazel-only-rust-desktop-bundle.md](../../ft/desktop/1-WIP/PRD-2026-12-26-bazel-only-rust-desktop-bundle.md)
+- [desktop/tddy-desktop-tauri.md](../../ft/desktop/tddy-desktop-tauri.md)
+- [build/snapshot-release.md](../../ft/build/snapshot-release.md)
+
+## Summary
+
+Bazel builds the production binary from a staged web bundle; `bundle-desktop.sh` wraps it and compiles nothing. Output paths stay. `./desktop-dev` runs Vite and the Bazel-built development binary instead of `tauri dev`.
+
+## Background
+
+Operator decision, 2026-12-26: Bazel becomes the only thing that builds Rust. `tauri build` compiles with cargo and then bundles. Bazel's desktop binary is always in Tauri's development mode: it embeds no dashboard and loads `localhost:5173`.
+
+## Responsibility
+
+This PR owns:
+
+- `//packages/tddy-desktop/src-tauri:tddy-desktop-production`: `custom-protocol` on, the web bundle embedded
+- `scripts/bundle-desktop.sh --binary <file> --bundles <list> --out <dir>`
+- the desktop half of `./release --desktop`, the `tauri dev` step of `./desktop-dev`, `e2e:build`
+- the two `Snapshot desktop` jobs
+
+## Boundaries
+
+This PR does not touch:
+
+- the Linux sysroot (desktop-linux)
+- building the web bundle with Bazel: it stays an input made by bun
+- signing and notarising
+- the CLI binaries beside the app: `./release` (release-build) and `./desktop-dev --build` (dev-scripts)
+
+## Placement
+
+**Streak:** `#bazel-only-rust` — 14 of 16
+**Unit:** stack `desktop-linux` — position 2 of 2 (3/16 · **14/16**)
+**Base:** `feature/bazel-only-rust/desktop-linux`
+**Snapshot mode:** full — the worktree builds Rust
+**Why stacked:** desktop-linux: the Linux bundles wrap that binary.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to create**.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| 3/16 desktop-linux (#1400) | a Linux build of `tddy-desktop` | the Linux bundles wrap that binary (behaviour) | change the sysroot |
+
+## Draft PR contract
+
+The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
+
+- `//packages/tddy-desktop/src-tauri:tddy-desktop-production`: `custom-protocol` on, the web bundle embedded
+- `scripts/bundle-desktop.sh --binary <file> --bundles <list> --out <dir>`
+- the desktop half of `./release --desktop`, the `tauri dev` step of `./desktop-dev`, `e2e:build`
+- the two `Snapshot desktop` jobs
+
+## Green wave
+
+**Wave:** 2 of 4
+**Greenable independently:** no — it needs 3/16 desktop-linux (#1400) to deliver a Linux build of `tddy-desktop`
+**Concurrent with:** 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409), 13/16 livekit-tests (#1410)
+**Blocks:** no open PR; 15/16 drop-cargo waits for it to land
+
+The streak's dependency edges (all of them behaviour needs):
+
+    1/16 release-build ⇒ 11/16 dev-scripts, 12/16 snapshot-packages
+    2/16 capability-tests ⇒ 13/16 livekit-tests
+    3/16 desktop-linux ⇒ 14/16 desktop-bundle
+    1/16 … 14/16 ⇒ 15/16 drop-cargo ⇒ 16/16 single-api-build   (15 and 16 are cut from master after 1–14 land)
+    4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16: no edge to another open PR
+
+## Prerequisites
+
+### ⚠ DURING — [2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md](../todo/2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md)
+
+`tauri dev`'s watcher goes away with it; check whether the entry can be closed at wrap.
+
+### ⚠ DURING — [2026-09-18-desktop-install-configures-no-identity.md](../todo/2026-09-18-desktop-install-configures-no-identity.md)
+
+Unchanged; the installed config stays as it is.
+
+## Scope
+
+- [ ] Find out whether `tauri bundle` accepts a prebuilt binary without running cargo; if it does not, write the .app, .deb and AppImage directly. Record the answer.
+- [ ] Give `tauri` a second crate_universe resolution, or a `select`, with `custom-protocol`; development targets must stay as they are.
+- [ ] Declare the web bundle as an input at the path Tauri's code generator resolves.
+- [ ] Add a marker the script can read to tell production from development.
+- [ ] Switch `./release --desktop`, `./desktop-dev` and `e2e:build` (its `wdio` feature needs a target).
+- [ ] Switch the two CI jobs and drop rustup and the `-dev` packages bundling does not need.
+- [ ] Update `snapshot-desktop.test.ts` and the desktop contracts in `tddy-e2e`.
+- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [ ] Guides and feature docs describe the new state
+
+## Technical Changes
+
+### State A (Current)
+
+`tauri build --bundles app|deb,appimage` in three places; `tauri dev` runs cargo; `install` reads `target/release/bundle/macos/Tddy Desktop.app` and `target/release/tddy-desktop`.
+
+### State B (Target)
+
+Bazel builds the production binary from a staged web bundle; `bundle-desktop.sh` wraps it and compiles nothing. Output paths stay. `./desktop-dev` runs Vite and the Bazel-built development binary instead of `tauri dev`.
+
+### Delta (What's Changing)
+
+- **tddy-desktop** (`packages/tddy-desktop/src-tauri`): a production binary target; `e2e:build`
+- **tddy-e2e** (`packages/tddy-e2e`): desktop script contracts
+- **CI and scripts**: see *Responsibility*.
+
+## Implementation Milestones
+
+1. [ ] Find out whether `tauri bundle` accepts a prebuilt binary without running cargo; if it does not, write the .app, .deb and AppImage directly. Record the answer.
+2. [ ] Give `tauri` a second crate_universe resolution, or a `select`, with `custom-protocol`; development targets must stay as they are.
+3. [ ] Declare the web bundle as an input at the path Tauri's code generator resolves.
+4. [ ] Add a marker the script can read to tell production from development.
+5. [ ] Switch `./release --desktop`, `./desktop-dev` and `e2e:build` (its `wdio` feature needs a target).
+6. [ ] Switch the two CI jobs and drop rustup and the `-dev` packages bundling does not need.
+7. [ ] Update `snapshot-desktop.test.ts` and the desktop contracts in `tddy-e2e`.
+
+## Testing Plan
+
+**Test level:** integration for the scripts, run against a stand-in `bazel` that records its arguments, and data tests that read the workflows and lists.
+The real builds are exercised by the PR's own checks. No cargo runs on the planning host: Rust is built and tested with Bazel, scripts with Bun.
+
+## Acceptance Tests
+
+`scripts/bundle-desktop.test.ts`
+
+- the bundle holds the binary it was given
+- bundling never starts a Rust build
+- a missing web bundle fails before Bazel starts
+- a development-mode binary is refused
+- the bundles land where install and the snapshot jobs read them
+
+`scripts/desktop-bazel.test.ts`
+
+- the production binary turns on custom-protocol and embeds the web bundle
+- the desktop builds in ./release and ./desktop-dev run no tauri build and no tauri dev
+- the snapshot desktop jobs bundle a Bazel-built binary
+- the snapshot desktop jobs install no Rust toolchain
+
+## Technical Debt & Production Readiness
+
+None recorded yet.
+
+## Decisions & Trade-offs
+
+- The script refuses a development-mode binary: such a bundle builds, installs and shows a blank window.
+
+## Refactoring Needed
+
+None recorded yet.
+
+## Validation Results
+
+None yet.
+
+## TODO
+
+- [x] Record initial discovery
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
+- [x] Create PRD
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Run the touched packages' tests — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Validate tests (/validate-tests)
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Linting and formatting on the touched crates
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
