@@ -151,3 +151,20 @@ pub fn build_allow_read_paths(
     }
     paths
 }
+
+/// `path` resolved through the filesystem port when it still exists, else as spelled.
+pub(crate) fn canonical_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> PathBuf {
+    fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Canonicalize a binary path the jail will exec, since its read allow-list is built from the
+/// symlink-resolved parent directory. A bare PATH-resolved name has no directory to resolve.
+pub(crate) fn canonical_exec(fs: &dyn tddy_fs_contract::Fs, binary: &str) -> String {
+    if binary.contains('/') {
+        canonical_on(fs, Path::new(binary))
+            .to_string_lossy()
+            .into_owned()
+    } else {
+        binary.to_string()
+    }
+}

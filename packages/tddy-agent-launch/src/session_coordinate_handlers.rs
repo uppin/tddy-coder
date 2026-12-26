@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;
+use crate::session_entry_wire::{liveness_on_the_wire, orchestration_mark_proto};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -454,17 +455,6 @@ fn session_entry_of_listing(
     }
 }
 
-fn orchestration_mark_proto(
-    mark: tddy_core::OrchestrationMark,
-) -> tddy_service::proto::session::OrchestrationMark {
-    tddy_service::proto::session::OrchestrationMark {
-        mark: mark.mark.as_str().to_string(),
-        note: mark.note.unwrap_or_default(),
-        set_by_session_id: mark.set_by_session_id,
-        at_unix_ms: mark.at_unix_ms,
-    }
-}
-
 fn session_entry_from_listing(
     sessions_base_blocking: &Path,
     local_daemon_id: &str,
@@ -523,17 +513,3 @@ fn session_entry_from_listing(
 }
 
 pub use crate::{svc_resume_session, svc_signal_delete_session};
-
-/// `liveness` as `SessionEntry` carries it (`#live-truth` 3/5).
-fn liveness_on_the_wire(
-    liveness: tddy_session_activity::session_reader::SessionLiveness,
-) -> tddy_service::proto::session::SessionLiveness {
-    use tddy_service::proto::session::SessionLiveness as Wire;
-    use tddy_session_activity::session_reader::SessionLiveness;
-    match liveness {
-        SessionLiveness::Live => Wire::Live,
-        SessionLiveness::Unreachable => Wire::Unreachable,
-        SessionLiveness::WasLive => Wire::WasLive,
-        SessionLiveness::Stopped => Wire::Stopped,
-    }
-}

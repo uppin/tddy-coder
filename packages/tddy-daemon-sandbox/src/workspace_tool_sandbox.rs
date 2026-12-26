@@ -34,6 +34,7 @@ use tddy_service::proto::sandbox::SessionFrame;
 use tokio::sync::{mpsc, Mutex};
 use tokio_stream::wrappers::ReceiverStream;
 
+use crate::runner_paths::{canonical_exec, canonical_on};
 use crate::sandbox_session::pick_free_loopback_port;
 
 /// Where the jail runner records its pid so a later daemon can tear down an orphaned process.
@@ -526,24 +527,6 @@ fn write_runner_pid_on(
     pid: &str,
 ) -> std::io::Result<()> {
     fs.write(&sandbox_root.join(RUNNER_PID_FILE), pid.as_bytes())
-}
-
-/// Resolved through the filesystem port when the path still exists, else the path
-/// as spelled.
-fn canonical_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> PathBuf {
-    fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-/// Canonicalize a binary path the jail will exec, since its read allow-list is built from the
-/// symlink-resolved parent directory. A bare PATH-resolved name has no directory to resolve.
-fn canonical_exec(fs: &dyn tddy_fs_contract::Fs, binary: &str) -> String {
-    if binary.contains('/') {
-        canonical_on(fs, Path::new(binary))
-            .to_string_lossy()
-            .into_owned()
-    } else {
-        binary.to_string()
-    }
 }
 
 /// A declared tool the host cannot load or satisfy refuses the jail's start. The message already names

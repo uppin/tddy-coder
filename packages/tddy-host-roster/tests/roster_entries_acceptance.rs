@@ -215,3 +215,27 @@ async fn a_caller_whose_sessions_do_not_hold_the_session_is_refused() {
         Err(RosterError::NoSuchSession(SESSION.to_string()))
     );
 }
+
+#[tokio::test]
+async fn a_session_held_only_by_the_filesystem_port_has_a_roster() {
+    // Given — a session dir that exists in the port's filesystem, not on the real disk
+    let world = a_roster_world(
+        TheSessions::default(),
+        TheDirectory::default(),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+    let fs = tddy_fs_testing::mem_fs();
+    fs.create_dir_all(&world.base.path().join("ada/sessions/held-in-memory"))
+        .expect("the session dir");
+
+    // When
+    let entries = world
+        .roster_on(fs)
+        .entries(&ada(), "held-in-memory")
+        .await
+        .expect("the roster is listed");
+
+    // Then
+    assert_eq!(ids(&entries), Vec::<&str>::new());
+}

@@ -396,8 +396,14 @@ impl ARoster {
 
     /// A roster over this world (a new one over the same dirs reads what an earlier one wrote).
     pub fn roster(&self) -> HostRoster {
+        self.roster_on(tddy_fs_testing::disk_fs())
+    }
+
+    /// [`ARoster::roster`] looking for session dirs through `fs`.
+    pub fn roster_on(&self, fs: Arc<dyn tddy_fs_testing::Fs>) -> HostRoster {
         let base: PathBuf = self.base.path().to_path_buf();
         HostRoster::new(HostRosterDeps {
+            fs,
             sessions_base_of: Arc::new(move |os_user: &str| Some(base.join(os_user))),
             store: HostRosterStore::new(Arc::new(tddy_fs_testing::DiskFs)),
             launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(

@@ -68,6 +68,7 @@ mod remote_hook_message;
 mod remote_hook_report;
 pub mod session_acting_identity;
 pub mod session_coordinate_handlers;
+mod session_entry_wire;
 pub mod session_git;
 pub mod session_list_feed;
 pub mod session_list_feed_ports;
