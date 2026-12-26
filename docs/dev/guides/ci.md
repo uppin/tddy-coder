@@ -21,7 +21,7 @@ tests that failed.
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
-| `Bazel` | the Bazel targets the PR reaches plus their dependents, built and tested on Ubuntu 24.04 in 4 shards, and built with `-c opt` (`bazel.yml`); **not required** — see [Bazel check](#bazel-check) | |
+| `Bazel` | **only when a `#forcebazel` comment asks for it**: every Bazel target, built and tested on Ubuntu 24.04 in 4 shards, and built with `-c opt` (`bazel.yml`); not required — see [Bazel check](#bazel-check) | |
 
 `Rust lint` runs on its own. **`Rust build` runs first, and the Rust test checks
 wait on it**, because a number of suites exec a workspace binary by path rather
@@ -319,9 +319,22 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 
 `.github/workflows/bazel.yml` runs beside the cargo checks. cargo is still the build of record: `Bazel` is
 **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red `Bazel` run blocks no
-merge. What it proves is that the Bazel build of every target the PR reaches — and of everything that depends on
-them — still builds, in the default configuration and as master ships it, and that the hermetic tests among them
-pass.
+merge. What it proves is that every Bazel target still builds, in the default configuration and as master ships it,
+and that the hermetic tests among them pass.
+
+**It does not run on pull requests by default** (operator decision, 2026-12-26): beside the cargo checks it took more
+runners than CI has. To run it once on a pull request's head, draft or ready:
+
+```bash
+gh pr comment <N> --body '#forcebazel'
+```
+
+`.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). `Bazel` then shows in the PR's checks and in
+`scripts/ci-status.sh`. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
+forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
+`BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
 
 | Job | What it does |
 |---|---|
@@ -331,16 +344,15 @@ pass.
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
 | **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
 
-- **When**: a pull request whose build gate answers `build` (a draft only with `#forcebuild`) and whose
-  [CI mode](#web-only-and-docs-only-prs) is `full`; and a manual dispatch or a `master` push, which build
-  everything. `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`. On a draft the gate does not build,
-  `Bazel` is skipped, which is not green; on a web-only or docs-only PR it passes with nothing to do.
+- **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
+  `#forcebuild` does not start it.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
   build install only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
   `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
-- **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
-  cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
+- **What**: `bazel query //...` gives the graph, and `scripts/bazel-affected.ts --all` lists every target. The script
+  can also pick the targets from a PR's cumulative diff; no run uses that while the check runs on request only
+  (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
   `Cargo.toml`, `.bazelrc` and the check's own files). The selection rules: [bazel.md § CI](bazel.md#ci). The
   `Bazel selection` log prints the list; each shard's log prints its share.
 - **Shards**: a package's targets stay on one shard; packages are weighed by their test targets and dealt heaviest
@@ -367,8 +379,8 @@ pass.
   cached between runs: CI keeps no disk cache (`common:ci --disk_cache=`), because a second copy of every output
   filled the runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles
   every action it selects. The logs print `df -h /` before and after each build.
-- **Concurrency**: a new push to a PR cancels its running `Bazel`; `master` runs queue instead, since each is the one
-  that saves.
+- **Concurrency**: a second `#forcebazel` on a PR replaces its running `Bazel`; a push does not. `master` runs queue
+  instead, since each is the one that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts` and `scripts/bazel-release-check.test.ts`; the
