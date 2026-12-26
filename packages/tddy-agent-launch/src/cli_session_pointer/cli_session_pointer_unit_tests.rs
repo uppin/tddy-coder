@@ -47,7 +47,7 @@ fn the_notify_env() -> Vec<(String, String)> {
 
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let status = &tddy_workspace_bins::git_stub::git_program()
+    let status = tddy_workspace_bins::git_stub::git_program()
         .command()
         .args(["init", "-q"])
         .arg(dir.path())
@@ -147,7 +147,7 @@ async fn a_placed_pointer_is_owner_only_with_its_wrapper_and_leaves_the_repo_unt
     let found = read_session_pointer(&pointer_path).unwrap();
     let exclude =
         std::fs::read_to_string(checkout.path().join(".git/info/exclude")).unwrap_or_default();
-    let status = &tddy_workspace_bins::git_stub::git_program()
+    let status = tddy_workspace_bins::git_stub::git_program()
         .command()
         .arg("-C")
         .arg(checkout.path())
@@ -341,7 +341,7 @@ impl AStubSsh {
 
 /// `git status --porcelain` of `checkout`, untracked files included.
 fn untracked_in(checkout: &Path) -> String {
-    let status = &tddy_workspace_bins::git_stub::git_program()
+    let status = tddy_workspace_bins::git_stub::git_program()
         .command()
         .arg("-C")
         .arg(checkout)

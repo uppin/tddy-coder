@@ -317,6 +317,7 @@ pub struct ResolvedHostDocument {
 /// [`contained_in_scope_root`] — rather than a second copy inlined here, so a caller reaching for
 /// the crate's path gate gets the check this path runs. The one rule that cannot live in either is
 /// `SESSION_WORKTREE`'s git listing, which needs the root the resolver just resolved.
+#[allow(clippy::too_many_arguments)]
 pub fn resolve_host_document(
     git: &GitProgram,
     os_user: &str,
@@ -424,6 +425,7 @@ pub fn resolve_host_document_on(
 /// Resolves a `HostDocumentRef` and reads its bytes, capped at [`MAX_HOST_DOCUMENT_BYTES`] — the
 /// unary transport's message-size budget. A file over the cap is refused rather than truncated;
 /// `stream_read_host_document` is the path for anything larger.
+#[allow(clippy::too_many_arguments)]
 pub fn read_host_document_bytes(
     git: &GitProgram,
     os_user: &str,

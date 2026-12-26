@@ -521,7 +521,7 @@ mod tests {
     const LIB_RS: &str = "pub fn lib() {}\n";
 
     fn run_git(cwd: &Path, args: &[&str]) {
-        let status = &tddy_workspace_bins::git_stub::git_program()
+        let status = tddy_workspace_bins::git_stub::git_program()
             .command()
             .current_dir(cwd)
             .args(args)

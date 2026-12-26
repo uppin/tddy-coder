@@ -294,6 +294,7 @@ async fn cut_session_home_worktree(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn cut_worktree(
     git: &GitProgram,
     fs: &dyn tddy_fs::Fs,

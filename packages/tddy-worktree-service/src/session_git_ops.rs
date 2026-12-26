@@ -228,7 +228,7 @@ mod tests {
     // ── push remote (`#orchestrators` 10/11) ──────────────────────────────────────────────────
 
     fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
-        let out = &tddy_workspace_bins::git_stub::git_program()
+        let out = tddy_workspace_bins::git_stub::git_program()
             .command()
             .args(args)
             .current_dir(dir)
