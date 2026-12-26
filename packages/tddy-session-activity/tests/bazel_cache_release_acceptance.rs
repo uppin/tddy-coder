@@ -26,10 +26,10 @@ fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_
         .with_repo_path(&worktree_name)
         .without_pid()
         .build();
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("the session's metadata");
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             worktree: Some(worktree_name.clone()),
@@ -52,8 +52,9 @@ fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_
     std::fs::write(output_base.join("DO_NOT_BUILD_HERE"), &worktree_name).expect("its marker");
 
     // When
-    tddy_session_activity::session_deletion::delete_session_directory(
+    tddy_session_activity::session_deletion::delete_session_directory_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         &sessions_base,
         SESSION,
         None,
