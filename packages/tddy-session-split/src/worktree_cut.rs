@@ -28,6 +28,7 @@ pub trait WorktreeCut: Send + Sync {
 
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
+#[allow(clippy::too_many_arguments)]
 pub async fn run_worktree_cut(
     git: &GitProgram,
     port: Option<&Arc<dyn WorktreeCut>>,

@@ -394,7 +394,7 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
         let git = |args: &[&str]| {
-            assert!(&tddy_workspace_bins::git_stub::git_program()
+            assert!(tddy_workspace_bins::git_stub::git_program()
                 .command()
                 .args(args)
                 .current_dir(&root)

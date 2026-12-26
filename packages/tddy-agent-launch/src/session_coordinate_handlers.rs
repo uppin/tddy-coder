@@ -464,6 +464,7 @@ fn orchestration_mark_proto(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn session_entry_from_listing(
     git: &GitProgram,
     sessions_base_blocking: &Path,

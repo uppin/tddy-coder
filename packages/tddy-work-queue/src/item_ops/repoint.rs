@@ -141,6 +141,7 @@ pub fn repoint_work_item(
 /// failure of something they did not ask for.
 ///
 /// [`set_work_item_parents`]: super::set_work_item_parents
+#[allow(clippy::too_many_arguments)]
 pub(super) fn realign_node_to_effective_base(
     git: &GitProgram,
     op: &str,

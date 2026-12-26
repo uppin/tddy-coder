@@ -23,7 +23,7 @@ fn the_claude_spec() -> CodingAgentSpec {
 /// A git checkout, standing for the project-home worktree.
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temporary worktree");
-    let status = &tddy_workspace_bins::git_stub::git_program()
+    let status = tddy_workspace_bins::git_stub::git_program()
         .command()
         .arg("-C")
         .arg(dir.path())

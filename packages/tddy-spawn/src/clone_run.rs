@@ -109,6 +109,7 @@ fn group_exists(group: libc::pid_t) -> bool {
 /// once git is running and `on_progress` for each throttled progress line; returns when git does.
 /// Skips (Ok) when `destination` already exists.
 #[cfg(unix)]
+#[allow(clippy::too_many_arguments)]
 pub fn clone_with_progress(
     git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
