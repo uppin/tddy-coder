@@ -307,7 +307,7 @@ impl RustBackend {
     ///
     /// Judged in every slice the poll sleeps in rather than once per poll: a server's busy report
     /// can be folded away by the next poll's request before a once-per-poll look sees it.
-    fn keep_waiting_unless_stalled(
+    pub(super) fn keep_waiting_unless_stalled(
         &self,
         waiting: &mut Waiting,
         uri: &str,

@@ -13,11 +13,20 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use harness::{
-    a_workspace_whose_test_binary_stands_alone, moving_the_test_binary_checked_by,
-    AFixtureWorkspace, CollectedSpawns, THE_TEST_BINARY,
+    a_workspace_whose_test_binary_stands_alone, applying_checked_by,
+    moving_the_test_binary_checked_by, AFixtureWorkspace, CollectedSpawns, THE_TEST_BINARY,
 };
+use std::sync::Arc;
+use std::time::Duration;
+
+use tddy_code_restructuring::backends::rust::bazel_project::BazelProject;
 use tddy_code_restructuring::bazel::Bazel;
 use tddy_code_restructuring::runner::RunSummary;
+use tddy_code_restructuring::{
+    client_capabilities, server_settings, Anchor, Position, RefactorKind, RefactorOp,
+};
+use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, RootSettings};
+use tddy_task::TaskRegistry;
 
 const THE_MOVED_TEST_BINARY: &str = "crates/destination/tests/golden.rs";
 
@@ -54,6 +63,11 @@ case "$1" in
     fi
     ;;
   aquery) cat "$here/action-graph.json" ;;
+  run)
+    # The project generator: what each package's build file says, as one string.
+    built=$(cat crates/*/BUILD.bazel | tr -d '\n' | sed 's/"/\\"/g')
+    echo "{\"kind\":\"finished\",\"project\":{\"crates\":[],\"built\":\"$built\"}}"
+    ;;
   info) echo "$here" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
@@ -312,5 +326,127 @@ async fn refuses_a_bazel_workspace_whose_package_no_build_file_declares() {
     assert!(
         commands.is_empty() && !programs.iter().any(|program| program == "cargo"),
         "{programs:?}"
+    );
+}
+
+/// The fake language server started at `workspace` as a Bazel root's is: told what `bazel`
+/// describes there, and answering a rename only from a description naming `needed`.
+async fn a_server_told_what_bazel_builds(
+    workspace: &AFixtureWorkspace,
+    bazel: Bazel,
+    needed: &str,
+) -> Arc<tddy_lsp::client::LspClient> {
+    let mut launch = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(client_capabilities())
+    .with_initialization_options(server_settings())
+    .with_root_settings(RootSettings::new(BazelProject::with(bazel)));
+    launch.args = vec![
+        "--renames-only-with-project".to_string(),
+        needed.to_string(),
+    ];
+    let mut allow = LspAllowList::new();
+    allow.allow(LanguageId::RUST, launch);
+    let registry = LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60));
+    let service = registry
+        .get_or_spawn(LspKey {
+            root: workspace.path().to_path_buf(),
+            language: LanguageId::RUST,
+        })
+        .await
+        .expect("the fake language server starts");
+    Arc::clone(&service.client)
+}
+
+/// Rename the function `reads`, where [`THE_TEST_BINARY`] declares it once it has moved.
+fn renaming_the_moved_test() -> RefactorOp {
+    let at = |col| Position { line: 4, col };
+    RefactorOp {
+        id: None,
+        op: RefactorKind::RenameSymbol,
+        anchor: Anchor::Range {
+            file: THE_MOVED_TEST_BINARY.to_string(),
+            start: at(4),
+            end: at(9),
+        },
+        name: Some("reads_the_level".to_string()),
+        to: None,
+        variant: None,
+        with_private_deps: false,
+        reexport: None,
+        to_file: false,
+        also: Vec::new(),
+        group: None,
+        type_: None,
+        expr: None,
+        order: Vec::new(),
+        canonical_paths: false,
+        to_type: None,
+        callee: None,
+        action: None,
+    }
+}
+
+/// The move of [`THE_TEST_BINARY`] to the destination crate.
+fn moving_the_test() -> RefactorOp {
+    RefactorOp {
+        op: RefactorKind::MoveTestBinaryToCrate,
+        anchor: Anchor::Symbol {
+            file: THE_TEST_BINARY.to_string(),
+            path: "golden".to_string(),
+        },
+        name: None,
+        to: Some("crates/destination".to_string()),
+        ..renaming_the_moved_test()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_the_next_one() {
+    // Given a test binary that reads the crate it is leaving, and a server that can rename in it
+    // only once its description says the destination depends on that crate
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    workspace.rewriting(
+        THE_TEST_BINARY,
+        "use origin::level;\n\n#[test]\nfn reads() {\n    assert_eq!(level(), 2);\n}\n",
+    );
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+    let client =
+        a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
+    // The move's own anchor is the only file the plan's snapshot can hash before it runs.
+    let plan = workspace.a_plan_of(&[moving_the_test()]);
+    let mut lines = std::fs::read_to_string(&plan).expect("the plan");
+    lines.push_str(&serde_json::to_string(&renaming_the_moved_test()).expect("serialises"));
+    lines.push('\n');
+    std::fs::write(&plan, lines).expect("the plan is written");
+
+    // When
+    let (summary, said) = applying_checked_by(
+        &workspace,
+        plan,
+        client,
+        bazel,
+        CollectedSpawns::default().recorder(),
+    )
+    .await;
+
+    // Then
+    assert_eq!(
+        summary,
+        Ok(RunSummary {
+            applied: 2,
+            total: 2,
+            stopped_early: false,
+        }),
+        "{said:?}"
+    );
+    assert!(
+        workspace
+            .read(THE_MOVED_TEST_BINARY)
+            .contains("fn reads_the_level()"),
+        "{}",
+        workspace.read(THE_MOVED_TEST_BINARY)
     );
 }

@@ -82,6 +82,14 @@
 //!   positions count by default. Published on every `didOpen` and `didChange`, and
 //!   the answer to a pull `textDocument/diagnostic`, instead of the one fixed diagnostic.
 //!
+//! - `--renames-only-with-project <needle>` — a server whose description of the workspace is the
+//!   settings it holds. `textDocument/rename` is answered as under `--answers-rename` only when
+//!   `linkedProjects` in them contains `<needle>`, and refused `No references found at position`
+//!   otherwise. The settings are the `initializationOptions`, until `workspace/didChangeConfiguration`
+//!   makes it ask for the `rust-analyzer` section and hold that instead — after which it reports
+//!   `quiescent: false`, answers `textDocument/hover` with `null`, and reports `quiescent: true` on
+//!   the second `rust-analyzer/analyzerStatus`, the way a reload is in the way of an answer.
+//!
 //! Every mode above is off unless asked for, so adding one leaves a server started without it
 //! byte-identical to what it was.
 //!
@@ -178,6 +186,11 @@ fn main() {
         args.iter().any(|a| a == "--answers-rename"),
         std::sync::atomic::Ordering::SeqCst,
     );
+    *project::NEEDED.lock().unwrap() = args
+        .iter()
+        .position(|a| a == "--renames-only-with-project")
+        .and_then(|at| args.get(at + 1))
+        .cloned();
     if let Some(path) = args
         .iter()
         .position(|a| a == "--code-actions")
@@ -755,6 +768,9 @@ fn record_client_response(message: &Value) {
         send_the_next_edit_or_answer_the_command();
         return;
     }
+    if project::is_the_answer_to_its_request(message) {
+        return;
+    }
     if message.get("id").and_then(Value::as_str) != Some(CONFIGURATION_REQUEST_ID) {
         return;
     }
@@ -958,6 +974,10 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
     }
     if let Some(id) = &id {
         record_request_method(id, method);
+    }
+
+    if project::handles(message, method, id.clone()) {
+        return;
     }
 
     match method {
@@ -1231,4 +1251,91 @@ fn send(message: &Value) {
     let mut stdout = stdout.lock();
     let _ = stdout.write_all(&bytes);
     let _ = stdout.flush();
+}
+
+/// `--renames-only-with-project`: a server that answers a rename from the description of the
+/// workspace it holds.
+mod project {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Mutex;
+
+    use serde_json::{json, Value};
+
+    use super::{remembered_initialize_params, rename_result, reply, reply_error, send};
+
+    /// What `linkedProjects` has to contain for a rename to be answered; `None` with the mode off.
+    pub(super) static NEEDED: Mutex<Option<String>> = Mutex::new(None);
+
+    /// The settings the client gave when asked again, once it has.
+    static GIVEN_AGAIN: Mutex<Option<Value>> = Mutex::new(None);
+
+    /// How many `rust-analyzer/analyzerStatus` requests end the reload now in progress.
+    static STILL_LOADING: AtomicU32 = AtomicU32::new(0);
+
+    /// The id of the `workspace/configuration` request a change of configuration makes it send.
+    const REQUEST_ID: &str = "fake-lsp-project";
+
+    /// Answer `message` if this mode has its own answer to it.
+    pub(super) fn handles(message: &Value, method: &str, id: Option<Value>) -> bool {
+        let Some(needed) = NEEDED.lock().unwrap().clone() else {
+            return false;
+        };
+        match method {
+            "workspace/didChangeConfiguration" => send(&json!({
+                "jsonrpc": "2.0",
+                "id": REQUEST_ID,
+                "method": "workspace/configuration",
+                "params": { "items": [{ "section": "rust-analyzer" }] }
+            })),
+            "rust-analyzer/analyzerStatus" => {
+                if STILL_LOADING.load(Ordering::SeqCst) > 0
+                    && STILL_LOADING.fetch_sub(1, Ordering::SeqCst) == 1
+                {
+                    report_quiescent(true);
+                }
+                reply(id, json!("status"));
+            }
+            "textDocument/hover" if STILL_LOADING.load(Ordering::SeqCst) > 0 => {
+                reply(id, Value::Null)
+            }
+            "textDocument/rename" => {
+                if STILL_LOADING.load(Ordering::SeqCst) == 0 && projects_held().contains(&needed) {
+                    reply(id, rename_result(message));
+                } else {
+                    reply_error(id, -32602, "No references found at position");
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Hold the settings the client answered with, and start loading them.
+    pub(super) fn is_the_answer_to_its_request(message: &Value) -> bool {
+        if message.get("id").and_then(Value::as_str) != Some(REQUEST_ID) {
+            return false;
+        }
+        *GIVEN_AGAIN.lock().unwrap() = message.pointer("/result/0").cloned();
+        STILL_LOADING.store(2, Ordering::SeqCst);
+        report_quiescent(false);
+        true
+    }
+
+    /// `linkedProjects` of the settings held, as text.
+    fn projects_held() -> String {
+        let settings = GIVEN_AGAIN
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| remembered_initialize_params()["initializationOptions"].clone());
+        settings["linkedProjects"].to_string()
+    }
+
+    fn report_quiescent(quiescent: bool) {
+        send(&json!({
+            "jsonrpc": "2.0",
+            "method": "experimental/serverStatus",
+            "params": { "health": "ok", "quiescent": quiescent }
+        }));
+    }
 }

@@ -19,24 +19,33 @@ use crate::Result;
 
 use super::{failure, uri_of, RustBackend};
 
+mod redescription;
+
 /// The files this backend's resolutions created, changed or renamed into, in the order the run first
 /// wrote each one.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct PlanProjection {
     written: Vec<String>,
+    /// A resolution changed what the workspace builds, and the server has not been told yet.
+    redescription_due: bool,
 }
 
 impl PlanProjection {
     /// Fold one resolved edit in: a created or changed file is added, a rename follows the file to
     /// its new path and forgets the old one. A path already listed keeps its place.
     pub(super) fn record(&mut self, edit: &WorkspaceEdit) {
+        self.redescription_due |= redescription::changes_what_is_built(edit);
         for change in &edit.changes {
-            match change {
-                FileEdit::Create { path } | FileEdit::Change { path, .. } => self.add(path),
-                FileEdit::Rename { from, to } => {
-                    self.written.retain(|written| written != from);
-                    self.add(to);
-                }
+            if let FileEdit::Create { path } | FileEdit::Change { path, .. } = change {
+                self.add(path);
+            }
+        }
+        // Renames last, as an apply makes them: an edit may list one before the changes to the
+        // file it moves, which are addressed at the path it is moving from.
+        for change in &edit.changes {
+            if let FileEdit::Rename { from, to } = change {
+                self.written.retain(|written| written != from);
+                self.add(to);
             }
         }
     }
@@ -61,9 +70,12 @@ impl PlanProjection {
 }
 
 impl RustBackend {
-    /// Read every projected file through `workspace` and hold it for the operation's first
-    /// `did_open`. A recorded file the workspace cannot read is an error naming it.
+    /// Show the server the tree the earlier operations left: its description of the workspace made
+    /// again where they changed what is built, and every projected file read through `workspace` and
+    /// held for the operation's first `did_open`. A recorded file the workspace cannot read is an
+    /// error naming it.
     pub(super) fn stage_projection(&mut self, workspace: &Workspace<'_>) -> Result<()> {
+        self.redescribe_the_workspace(workspace)?;
         let mut staged = Vec::with_capacity(self.projection.paths().len());
         for path in self.projection.paths() {
             let text = workspace.read(path).map_err(|error| {
@@ -169,6 +181,21 @@ mod tests {
 
         // Then only the new path is projected
         assert_eq!(projection.paths(), ["src/kernel/host.rs"]);
+    }
+
+    #[test]
+    fn a_move_that_lists_its_rename_before_the_change_it_makes_projects_only_the_new_path() {
+        // Given a move whose edit renames a file and then rewrites it at the path it had
+        let moved = an_edit_of(vec![
+            renaming("tests/golden.rs", "other/tests/golden.rs"),
+            changing("tests/golden.rs"),
+        ]);
+
+        // When it is recorded
+        let projection = a_projection_of(&[moved]);
+
+        // Then only the new path is projected
+        assert_eq!(projection.paths(), ["other/tests/golden.rs"]);
     }
 
     #[test]

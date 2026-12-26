@@ -1719,9 +1719,24 @@ pub async fn moving_the_test_binary_checked_by(
     Result<tddy_code_restructuring::runner::RunSummary, String>,
     Vec<String>,
 ) {
+    let plan = the_test_binary_move_plan(fixture.path(), None);
+    let client = a_server_no_operation_asks(fixture.path()).await;
+    applying_checked_by(fixture, plan, client, bazel, spawns).await
+}
+
+/// Apply `plan` in `fixture` over `client`, a Bazel workspace being checked with `bazel`: the
+/// outcome, and every line the run said.
+pub async fn applying_checked_by(
+    fixture: &AFixtureWorkspace,
+    plan: PathBuf,
+    client: Arc<tddy_lsp::client::LspClient>,
+    bazel: tddy_code_restructuring::bazel::Bazel,
+    spawns: SpawnRecorder,
+) -> (
+    Result<tddy_code_restructuring::runner::RunSummary, String>,
+    Vec<String>,
+) {
     let root = fixture.path().to_path_buf();
-    let plan = the_test_binary_move_plan(&root, None);
-    let client = a_server_no_operation_asks(&root).await;
     let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
     let keeper = Arc::clone(&heard);
     let options = tddy_code_restructuring::runner::Options {

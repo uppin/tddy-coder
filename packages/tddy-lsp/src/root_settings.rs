@@ -5,9 +5,9 @@
 //! made when the server is started there, by running a command in it.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use tokio::process::Command;
@@ -34,6 +34,10 @@ pub trait RootSettingsSource: Send + Sync {
 
     /// `options`, the launch's own, made into the root's from what the command wrote to stdout.
     fn settings(&self, options: Value, output: &str) -> Result<Value, String>;
+
+    /// The `workspace/configuration` section the server reads these settings under, which is how a
+    /// server already running is given them again.
+    fn section(&self) -> &str;
 
     /// The source in words: two launches whose sources say the same are equal.
     fn describe(&self) -> String;
@@ -97,6 +101,71 @@ impl LaunchSpec {
             self.env.push((name, value));
         }
         Ok(self)
+    }
+}
+
+/// A running server's root settings, kept so that they can be made again.
+pub(crate) struct RootDescription {
+    source: RootSettings,
+    root: PathBuf,
+    /// The `initializationOptions` the server holds: the ones it was started with, or the last given.
+    held: Mutex<Value>,
+    /// The launch's own `workspace/configuration` settings, which the root's are added to.
+    configured: Value,
+    observer: Option<Arc<dyn SpawnObserver>>,
+}
+
+/// Settings made again that are not the ones the server holds.
+pub(crate) struct Redescribed {
+    /// What the server's `workspace/configuration` requests are now answered from.
+    pub(crate) configuration: Value,
+    options: Value,
+}
+
+impl RootDescription {
+    /// The description `spec`, settled at `root`, was made from; `None` for a launch whose settings
+    /// no root changes.
+    pub(crate) fn of(
+        spec: &LaunchSpec,
+        root: &Path,
+        observer: Option<Arc<dyn SpawnObserver>>,
+    ) -> Option<Self> {
+        Some(Self {
+            source: spec.root_settings.clone()?,
+            root: root.to_path_buf(),
+            held: Mutex::new(spec.initialization_options.clone()),
+            configured: spec.workspace_configuration.clone(),
+            observer,
+        })
+    }
+
+    /// Make the root's settings again. `None` when its source describes nothing there, or describes
+    /// what the server already holds.
+    pub(crate) async fn again(&self) -> Result<Option<Redescribed>, String> {
+        let RootSettings(source) = &self.source;
+        let Some(command) = source.command(&self.root)? else {
+            return Ok(None);
+        };
+        let output = run(command, self.observer.as_deref()).await?;
+        let held = self.held.lock().unwrap().clone();
+        let options = source.settings(held.clone(), &output)?;
+        if options == held {
+            return Ok(None);
+        }
+        let mut configuration = match &self.configured {
+            Value::Object(settings) => Value::Object(settings.clone()),
+            _ => Value::Object(Default::default()),
+        };
+        configuration[source.section()] = options.clone();
+        Ok(Some(Redescribed {
+            configuration,
+            options,
+        }))
+    }
+
+    /// The server now holds what `told` carries.
+    pub(crate) fn now_holds(&self, told: Redescribed) {
+        *self.held.lock().unwrap() = told.options;
     }
 }
 
@@ -195,6 +264,10 @@ mod tests {
             vec![("DESCRIBED".to_string(), "yes".to_string())]
         }
 
+        fn section(&self) -> &str {
+            "some-server"
+        }
+
         fn describe(&self) -> String {
             self.0.to_string()
         }
@@ -223,6 +296,37 @@ mod tests {
             json!({"kept": true, "made": root})
         );
         assert_eq!(settled.env, [("DESCRIBED".to_string(), "yes".to_string())]);
+    }
+
+    #[tokio::test]
+    async fn settings_made_again_are_told_only_when_they_differ_from_what_the_server_holds() {
+        // Given a server holding what was made of a file in its root
+        let root =
+            std::env::temp_dir().join(format!("tddy-lsp-redescribed-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("a root");
+        std::fs::write(root.join("built"), "one").expect("the file");
+        let settled = a_launch_with("cat built")
+            .settled_at(&root, None)
+            .await
+            .expect("the settings are made");
+        let held = RootDescription::of(&settled, &root, None).expect("made for a root");
+
+        // When they are made again, before and after the file changes
+        let unchanged = held.again().await.expect("made again");
+        std::fs::write(root.join("built"), "two").expect("the file");
+        let changed = held
+            .again()
+            .await
+            .expect("made again")
+            .expect("they differ");
+        std::fs::remove_dir_all(&root).expect("the root is removed");
+
+        // Then only the change is something to tell, under the source's section
+        assert!(unchanged.is_none());
+        assert_eq!(
+            changed.configuration,
+            json!({"some-server": {"kept": true, "made": "two"}})
+        );
     }
 
     #[tokio::test]

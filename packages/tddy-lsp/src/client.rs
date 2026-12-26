@@ -10,12 +10,13 @@ mod documents;
 pub mod notifications;
 mod parse;
 mod queries;
+mod reconfigure;
 mod types;
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -26,9 +27,11 @@ use tokio::task::JoinHandle;
 use crate::allowlist::LaunchSpec;
 use crate::error::LspError;
 use crate::protocol::encode_message;
+use crate::root_settings::RootDescription;
 use dispatch::{read_loop, Routes};
 use documents::DocumentVersions;
 use notifications::NotificationSink;
+use reconfigure::Configuration;
 
 pub use commands::ExecutedCommand;
 use commands::{ApplyEditCapture, CommandGate};
@@ -102,6 +105,10 @@ pub struct LspClient {
     apply_edits: ApplyEditCapture,
     /// Held by the one `workspace/executeCommand` in flight, so [`Self::apply_edits`] belongs to it.
     command_gate: CommandGate,
+    /// What the server's `workspace/configuration` requests are answered from.
+    configuration: Arc<Configuration>,
+    /// What made the settings the server was started with, where they were made for its root.
+    root_description: OnceLock<RootDescription>,
 }
 
 impl Drop for LspClient {
@@ -131,6 +138,7 @@ impl LspClient {
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let apply_edits: ApplyEditCapture = Arc::new(Mutex::new(None));
+        let configuration = Configuration::new(spec.workspace_configuration.clone());
 
         let reader = tokio::spawn(read_loop(
             stdout,
@@ -139,7 +147,7 @@ impl LspClient {
                 diagnostics: Arc::clone(&diagnostics),
                 notifications: Arc::clone(&notifications),
                 stdin: stdin.clone(),
-                workspace_configuration: spec.workspace_configuration.clone(),
+                configuration: Arc::clone(&configuration),
                 apply_edits: Arc::clone(&apply_edits),
             },
         ));
@@ -158,6 +166,8 @@ impl LspClient {
             activity: Mutex::new(None),
             apply_edits,
             command_gate: CommandGate::default(),
+            configuration,
+            root_description: OnceLock::new(),
         };
 
         let params = json!({
