@@ -32,6 +32,7 @@ impl GithubCredentialHandler for HostAnswering {
 /// A session host on its own socket and runtime, as in production a different process, with
 /// `TDDY_SOCKET` pointing at it.
 fn a_session_host_answering(outcome: Result<String, String>) -> tempfile::TempDir {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let dir = tempfile::tempdir().expect("a temporary directory");
     let socket: PathBuf = dir.path().join("host.sock");
     let handler: Arc<dyn GithubCredentialHandler> = Arc::new(HostAnswering(outcome));

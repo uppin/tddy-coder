@@ -522,6 +522,7 @@ async fn sandboxed_claude_cli_terminal_io_round_trips() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing());
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

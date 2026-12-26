@@ -79,7 +79,7 @@ impl HostSessionClient {
             Arc::new(NoopRpcService),
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        let client = host.client;
+        let client: Arc<dyn RpcClientTransport> = host.client;
         let task = tokio::spawn(host.run);
         *connection = Some(HostConnection {
             client: Arc::clone(&client),

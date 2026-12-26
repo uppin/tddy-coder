@@ -364,6 +364,7 @@ async fn sandbox_runner_session_channel_streams_pty_output_and_accepts_input() {
 /// polls on SessionChannel, executes on the fake daemon side, and IPC returns the response.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sandbox_runner_session_channel_tool_exec_round_trips() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     tokio::time::timeout(TEST_TIMEOUT, async {
         // Given
         let tmp = tempfile::tempdir().unwrap();

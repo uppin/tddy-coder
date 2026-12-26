@@ -21,6 +21,9 @@ name = "tddy-daemon"
 path = "src/main.rs"
 
 [dependencies]
+# The composition root hands these the framing they speak.
+tddy-stdio = { path = "../tddy-stdio" }
+tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 anyhow = "1"
 tempfile = "3"
