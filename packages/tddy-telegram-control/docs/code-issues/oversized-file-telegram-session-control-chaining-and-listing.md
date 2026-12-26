@@ -19,6 +19,7 @@
 | 2026-12-26 | 527 → 529 | **worse** by 2: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 533 | **worse** by 4 (529 → 533): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 536 | **worse** by 3 (533 → 536): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 538 | **worse** by 2 (536 → 538): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

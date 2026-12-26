@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 676 | first record; 675 before #1380, +1 (the filesystem port) |
+| 2026-12-26 | 676 | unchanged (676 → 676): `#flat-deps` 14/15 (#1384) passed the `Fs` port through a call here and did not grow the file |
 
 ## What the tool found
 

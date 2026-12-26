@@ -130,6 +130,17 @@ first argument. The first two also use `tddy-fs-mem`, for the `test_util` module
 their libraries. Their callers pass the port: `tddy-model-registry` hands its store's to the tool
 engine, and the crates that still depend on `tddy-fs` pass `DiskFs`.
 
+`tddy-sandbox-darwin`, `tddy-session-agents`, `tddy-daemon-sandbox`, `tddy-session-activity`,
+`tddy-cli-sessions`, `tddy-daemon-livekit` and `tddy-host-roster` depend on the contract only as
+well, their tests on `tddy-fs-testing`, and build no filesystem. Long-lived values hold
+`Arc<dyn Fs>` from their constructor (`CliSessionManager`, `TabRosterStore`,
+`JailedWorkspaceSandboxProvisioner`, `SessionAgentRosterStore`,
+`SessionRoomRegistry`, `HostRosterStore`, `LaunchScriptStore`, `SessionDirRosterSource`,
+`ConfiguredSessionOwners`), `HostRosterDeps` and `AgentTmuxStart` carry it as a field, and free
+functions take it as a parameter. `tddy-sandbox-qemu`'s library takes the port at its entry points
+too; its own binary builds `DiskFs`, so the crate keeps its `tddy-fs` dependency. Their callers
+pass the port.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and

@@ -68,7 +68,8 @@ would be lost.
 ## Who the owner is — `SessionOwners`
 
 `SessionOwners::owner_of(session_id) -> Option<(os_user, label)>` is a port the wiring answers.
-`ConfiguredSessionOwners` (`session_owners.rs`) reads the configured OS users fresh at every
+`ConfiguredSessionOwners` (`session_owners.rs`) is built with the filesystem port it looks session
+dirs up through. It reads the configured OS users fresh at every
 lookup, resolves each user's sessions base through the roster's `SessionsBaseOf`, and the first
 user whose `unified_session_dir_path(base, session_id)` is a directory owns the session — the same
 first-match rule the daemon's other session-dir lookups apply. The label comes from
