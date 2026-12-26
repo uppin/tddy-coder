@@ -149,8 +149,9 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
             .map_err(|refusal| refusal.message().to_string())
     } else {
         let (repo, root) = (session_worktree.to_path_buf(), root.to_path_buf());
+        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&repo, &root)
+            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&git, &repo, &root)
         })
         .await
         .map_err(|e| format!("the removal did not finish: {e}"))?
@@ -198,8 +199,12 @@ pub(super) async fn conversation_directory_names_via_shell(
 pub(super) async fn read_local_worktree(path: &Path, base: Option<&str>) -> CloseSessionWorktree {
     let view = CloseSessionWorktree::default();
     let (worktree, base) = (path.to_path_buf(), base.map(str::to_string));
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(error) => return unavailable(view, error.to_string()),
+    };
     let read = tokio::task::spawn_blocking(move || {
-        read_local_worktree_loss(&worktree, base.as_deref())
+        read_local_worktree_loss(&git, &worktree, base.as_deref())
             .map(|loss| (loss, local_branch(&worktree)))
     })
     .await;

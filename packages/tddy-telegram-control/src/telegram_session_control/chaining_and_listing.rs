@@ -415,7 +415,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         // The daemon's own processes for the session — its agent and its tabs — are stopped; the
         // recorded pid is not signalled, since nothing guarantees it still names this session.
         self.held_sessions.stop_session(session_id.trim()).await;
+        let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
         tddy_session_lifecycle::session_deletion::delete_session_directory(
+            &git,
             &self.sessions_base,
             session_id,
             None,

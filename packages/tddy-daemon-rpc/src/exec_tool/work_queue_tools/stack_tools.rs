@@ -152,7 +152,8 @@ impl WorkQueueToolPort for DaemonStackTools {
                 staging_base_dir: self.staging_base_dir.clone(),
                 max_attachment_bytes: self.max_attachment_bytes,
             };
-            return item_file_ops::run(&env, &files, op).await;
+            let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+            return item_file_ops::run(&git, &env, &files, op).await;
         }
         // A locked vault is asked for and waited on before the blocking work, so a
         // GitHub-reaching op reads an open one (`#vault-prompt` 5/5). Store-local ops, inbox

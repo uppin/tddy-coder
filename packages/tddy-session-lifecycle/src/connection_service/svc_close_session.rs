@@ -179,8 +179,9 @@ impl DaemonSessionHost {
             return Err(close_task::reappeared());
         }
         let already_gone = !there;
+        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&repo, &worktree)
+            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&git, &repo, &worktree)
         })
         .await
         .map_err(|e| format!("the removal did not finish: {e}"))?

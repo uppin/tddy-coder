@@ -394,9 +394,9 @@ impl GitEnv {
             .ok_or_else(|| format!("node '{}' owns no branch yet", node.node_id))?;
         let worktree = self.worktree_for(node, &repo_root)?;
         self.refuse_dirty_or_running(node, &worktree)?;
-        let old_base = tddy_work_queue::git_ops::merge_base(&worktree, branch, base_ref)
+        let old_base = tddy_work_queue::git_ops::merge_base(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &worktree, branch, base_ref)
             .unwrap_or_else(|_| base_ref.to_string());
-        tddy_work_queue::git_ops::rebase_onto(&repo_root, base_ref, &old_base, branch)
+        tddy_work_queue::git_ops::rebase_onto(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &repo_root, base_ref, &old_base, branch)
             .map_err(|e| format!("rebase of {branch} onto {base_branch} failed: {e}"))?;
         let token =
             project_push_token(&project, &self.identity, &self.github_cli, &self.os_user).ok();
@@ -414,7 +414,7 @@ impl GitEnv {
             is_active: false,
             codebase: None,
         };
-        tddy_worktree_service::session_git_ops::run_git_op(
+        tddy_worktree_service::session_git_ops::run_git_op(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, 
             &target,
             GitOp::Push {
                 force_with_lease: true,
@@ -481,11 +481,16 @@ pub(super) fn vault_gate_of(
 }
 
 pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData) -> String {
-    let reference = tddy_projects::project_storage::effective_integration_base_ref_for_project(
-        projects_dir,
-        &project.project_id,
-    )
-    .ok()
+    let reference = tddy_git_exec::resolved_git_program()
+        .ok()
+        .and_then(|git| {
+            tddy_projects::project_storage::effective_integration_base_ref_for_project(
+                &git,
+                projects_dir,
+                &project.project_id,
+            )
+            .ok()
+        })
     .or_else(|| project.main_branch_ref.clone());
     match reference
         .as_deref()

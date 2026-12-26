@@ -237,6 +237,10 @@ impl ProjectHomePort for DaemonProjectHome {
         })
     }
 
+    fn git_program(&self) -> anyhow::Result<tddy_git_exec_contract::GitProgram> {
+        Ok(tddy_git_exec::resolved_git_program()?)
+    }
+
     async fn run_git_op(
         &self,
         target: SessionTarget,
@@ -249,7 +253,12 @@ impl ProjectHomePort for DaemonProjectHome {
         let custom = self.launch.session_git_op_runner.clone();
         tokio::task::spawn_blocking(move || match custom {
             Some(runner) => runner.run_git_op(&target, op, &identity),
-            None => tddy_worktree_service::session_git_ops::run_git_op(&target, op, &identity),
+            None => {
+                let git = tddy_git_exec::resolved_git_program().map_err(|e| {
+                    tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string())
+                })?;
+                tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
+            }
         })
         .await
         .map_err(|e| {
@@ -269,8 +278,9 @@ impl ProjectHomePort for DaemonProjectHome {
         .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
         let calculator = Arc::clone(&self.worktree_sizes);
         let project_id = project_id.to_string();
+        let git = tddy_git_exec::resolved_git_program()?;
         let rows = tokio::task::spawn_blocking(move || {
-            project_worktree_snapshot(&main_repo, &calculator, &project_id)
+            project_worktree_snapshot(&git, &main_repo, &calculator, &project_id)
         })
         .await
         .map_err(|e| anyhow::anyhow!("reading the worktrees failed: {e}"))?;
@@ -347,11 +357,11 @@ impl ProjectHomePort for DaemonProjectHome {
         let wanted = path.map(PathBuf::from);
         let targets = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<PathBuf>> {
             match wanted {
-                None => Ok(list_worktree_diff_rows(&main_repo)
+                None => Ok(list_worktree_diff_rows(&tddy_git_exec::resolved_git_program()?, &main_repo)
                     .into_iter()
                     .map(|row| row.path)
                     .collect()),
-                Some(path) if worktree_path_is_listed(&main_repo, &path) => Ok(vec![path]),
+                Some(path) if worktree_path_is_listed(&tddy_git_exec::resolved_git_program()?, &main_repo, &path) => Ok(vec![path]),
                 Some(path) => anyhow::bail!(
                     "worktree path {} is not in git worktree list",
                     path.display()

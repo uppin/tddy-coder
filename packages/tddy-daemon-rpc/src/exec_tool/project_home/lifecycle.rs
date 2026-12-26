@@ -75,7 +75,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let main_repo = self.main_repo(project_id)?;
         let path = path.to_path_buf();
         tokio::task::spawn_blocking(move || {
-            clean_worktree_under_repo(&main_repo, &path).map_err(|e| match e {
+            clean_worktree_under_repo(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
                 CleanWorktreeError::GitFailed { message } => message,
                 CleanWorktreeError::NotListed => {
                     format!("{} is not a worktree of this project", path.display())
@@ -100,7 +100,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                     path.display()
                 ));
             }
-            remove_worktree_under_repo(&main_repo, &path).map_err(|e| match e {
+            remove_worktree_under_repo(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
                 RemoveWorktreeError::GitFailed { message } => {
                     if message.contains("modified or untracked")
                         || message.contains("contains modified")

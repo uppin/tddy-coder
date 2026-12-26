@@ -135,7 +135,7 @@ impl WorkQueueRpcHandler {
             .read(&call.address.project_id, &call.address.queue_id)
             .map_err(store_status)?;
         let integration_base =
-            tddy_projects::project_storage::effective_integration_base_ref_for_project(
+            tddy_projects::project_storage::effective_integration_base_ref_for_project(&crate::resolved_git()?, 
                 &store.projects_dir(),
                 &call.address.project_id,
             )
