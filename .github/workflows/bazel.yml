@@ -108,8 +108,9 @@ jobs:
           echo "Bazel launcher: $bazel_bin"
           USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" "$bazel_bin" --version
 
-      # The runner image (ImageOS, e.g. ubuntu24) is part of the cache key: it provides the host
-      # libraries the build still links (WebKitGTK, GTK, fontconfig). The C/C++ toolchain needs no
+      # The runner image (ImageOS, e.g. ubuntu24) is part of the cache key: it provides what the
+      # build still takes from the host (pkg-config, the shell and coreutils actions run). WebKitGTK
+      # is not among them: tddy-desktop is macOS-only under Bazel (#1348). The C/C++ toolchain needs no
       # segment of its own: MODULE.bazel pins it by checksum (#1369) and is hashed into the key, and
       # Bazel's action keys cover the toolchain's files.
       - name: Cache key
