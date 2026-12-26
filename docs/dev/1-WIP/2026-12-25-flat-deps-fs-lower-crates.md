@@ -118,10 +118,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification (all but `tddy-supervisor`, § Decisions): BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing`
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY` (9 of 10; `P552` kept); guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (577 → 568 `P` rows)
 
 ## Technical Changes
 
@@ -152,6 +152,33 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-lower-crates.txt` (the 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+- **`tddy-supervisor` keeps `P552`** (orchestrator rule): it is its own program (`src/main.rs`), and cutting the row would
+  move its binary into a `whole/` wiring part. The row and its `MAY_STAY` line are restored exactly; the
+  program-whole-parts node cuts it. Nine rows are cut, not ten.
+- **The convenience forms are deleted, the `_on` names stay** (n1's move). Functions with no `_on` form gained a port
+  parameter instead: `build_list_json`, `build_json`, `BuildTools::load`, `production_embedder`,
+  `run_semantic_index_blocking`, `invoke_action_core`, `write_channel_logs`, `schedule_async_log_mirror`,
+  `create_worktree_with_retry`, `BspServiceImpl::new`, `build_bsp_service_entry`, `register_catalog_provider`,
+  `run_build`, `run_build_list`. `create_session_dir_in` / `_under` are renamed `..._on`.
+- **`ProcessToolHost::new(fs)`** replaces the unit struct; `a_tool_host(fs)` takes the port, and the factory
+  `test_util` is handed is `a_tool_host_with_envs_on(fs)`, which keeps the factory's shape.
+- **`ExecuteOptions::on(fs)`** replaces `Default`, which had to build a `DiskFs`.
+- **`spawn_on` / `spawn_plan_on` (cgroups) take `Arc<dyn Fs>`**: the pre-exec hook writes the uid/gid maps through the
+  port and needs an owned handle. The plan's copies, symlinks and secrets now go through the port handed in too.
+- **`tddy_session_store::atomic_file` and `tddy_core::atomic_file` are removed**: they only re-exported `tddy-fs`, which
+  neither crate may name. Their callers call `tddy_fs::write_atomic*`, the same function.
+- **`tddy-bsp` takes the port from its caller** and depends on `tddy-fs-contract`: it has no `tddy-fs` edge and may not
+  gain one.
+- **Callers still holding a `tddy-fs` row pass `tddy_fs::DiskFs`** until their own node.
+- **Baseline on the contract commit** (Bazel, acceptance list): only `guard_test` red. Across the wider set of touched
+  packages, `tddy-agent-launch:test-target_back_channel_shell_acceptance` (no zsh) and the `tddy-vm` /
+  `tddy-build-qemu` nonhermetic suites (no `qemu-img`) fail on this host; `tddy-room-testkit`'s test does not build on
+  Bazel (no `dev_deps` declared).
+- **First compile on CI**: `tddy-daemon`, `tddy-daemon-rpc`, `tddy-session-lifecycle` (off Bazel) and the tests Bazel
+  excludes (`tddy-agent-launch/tests/target_agent_tab_acceptance.rs`, `tddy-integration-tests/tests/worktree_acceptance.rs`,
+  `tddy-session-worktree/tests/branch_worktree_intent_acceptance.rs`, `tddy-room-testkit`'s test). Their call sites
+  were updated by grep; no cargo runs on this host.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -159,6 +186,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-lower-crates.txt` (the 
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge (`P552` kept, § Decisions)
 - [ ] Validate changes
 - [ ] Wrap docs
