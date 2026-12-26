@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tddy_core::changeset::Changeset;
-use tddy_core::write_changeset;
+use tddy_core::write_changeset_on;
 
 fn tddy_tools_bin() -> Command {
     let mut cmd = assert_cmd::Command::new(tddy_workspace_bins::absolute_program(env!(
@@ -341,7 +341,7 @@ fn invoke_action_rejects_disallowed_path_patterns() {
         repo_path: Some(repo.path().to_string_lossy().to_string()),
         ..Default::default()
     };
-    write_changeset(session, &cs).expect("seed changeset");
+    write_changeset_on(&tddy_fs::DiskFs, session, &cs).expect("seed changeset");
 
     // Absolute path outside the session tree; resolver must reject before running the command.
     let breakout = PathBuf::from("/tmp/tddy-actions-breakout-marker");

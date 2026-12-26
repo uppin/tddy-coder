@@ -92,7 +92,7 @@ async fn reattach_when_recorded(
     if let Some(skip) = skip_of_records(&session_dir) {
         return Err(skip);
     }
-    let meta = tddy_core::read_session_metadata(&session_dir)
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
         .map_err(|_| ReattachSkip::UnreadableRecord)?;
     match crate::tmux_main_roster::main_ran_in_tmux(&session_dir, &meta) {
         Ok(true) => {}
@@ -120,8 +120,8 @@ async fn reattach_when_recorded(
         .await;
     }
     require_live_tmux_session(os_user, session_id).await?;
-    let worktree_path =
-        tddy_core::repo_root_for_session(&session_dir).unwrap_or_else(|| session_dir.clone());
+    let worktree_path = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+        .unwrap_or_else(|| session_dir.clone());
     let kind = recorded_cli_agent(agents, meta.session_type.as_deref(), session_id)?;
     let recorded = crate::cli_harness_tmux::RecordedHarness {
         os_user,

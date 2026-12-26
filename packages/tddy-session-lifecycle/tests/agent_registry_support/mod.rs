@@ -32,8 +32,10 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -828,7 +830,7 @@ impl ARegistryDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// What `ReportSessionStatus` answers when `session_id`'s hook reports `Running`.
@@ -881,17 +883,19 @@ impl ARegistryDaemon {
             .expect("the orchestrating acme-cli session starts on the host");
         self.stub_report(&orchestrator).await;
         let child_dir = self.session_dir(child);
-        let mut changeset = tddy_core::read_changeset(&child_dir).unwrap_or_default();
+        let mut changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &child_dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.clone());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset(&child_dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset).unwrap();
         orchestrator
     }
 
     /// `session_id`'s agent asks for permission to run `cargo publish` as [`PERMISSION_REQUEST_ID`],
     /// as `#home-inbox` 3/8 records it.
     pub fn asks_for_a_permission(&self, session_id: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(session_id),
             &PendingQuestion {
                 kind: "permission".to_string(),
@@ -954,7 +958,8 @@ impl ARegistryDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     /// The stub's path as the host resolves it.

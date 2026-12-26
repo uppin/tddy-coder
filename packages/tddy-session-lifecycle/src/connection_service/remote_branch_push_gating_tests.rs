@@ -9,7 +9,7 @@ fn a_session_with_unpushed_branch() -> tempfile::TempDir {
         remote_pushed: false,
         ..Default::default()
     };
-    tddy_core::write_changeset(session.path(), &cs).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session.path(), &cs).unwrap();
     session
 }
 
@@ -38,7 +38,7 @@ async fn push_is_skipped_for_work_on_selected_branch_intent() {
         result.is_ok(),
         "gated call must succeed without pushing: {result:?}"
     );
-    let after = tddy_core::read_changeset(session.path()).unwrap();
+    let after = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session.path()).unwrap();
     assert!(
         !after.remote_pushed,
         "remote_pushed must stay false when intent is not new-branch"
@@ -68,7 +68,7 @@ async fn push_is_skipped_when_create_remote_branch_is_false() {
         result.is_ok(),
         "opt-out call must succeed without pushing: {result:?}"
     );
-    let after = tddy_core::read_changeset(session.path()).unwrap();
+    let after = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session.path()).unwrap();
     assert!(
         !after.remote_pushed,
         "remote_pushed must stay false when the flag is off"

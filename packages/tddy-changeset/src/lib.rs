@@ -44,9 +44,9 @@ pub use agent_conversation::{
 };
 pub use changeset::{
     append_session_and_update_state, get_session_for_tag, merge_persisted_workflow_into_context,
-    read_changeset, resolve_agent_from_changeset, resolve_model, update_state, write_changeset,
-    write_changeset_atomic, BranchWorktreeIntent, Changeset, ChangesetState, ChangesetWorkflow,
-    ClarificationQa, ClarificationQuestionForQa, DiscoveryData, GithubPrStatus,
+    read_changeset_on, resolve_agent_from_changeset, resolve_model, update_state,
+    write_changeset_atomic_on, write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetState,
+    ChangesetWorkflow, ClarificationQa, ClarificationQuestionForQa, DiscoveryData, GithubPrStatus,
     QuestionOptionForQa, SessionEntry, StateTransition,
 };
 pub use changeset::{
@@ -64,7 +64,7 @@ pub use session_agent::{
     AgentId, AgentIdError, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
 };
 pub use session_github_source::{
-    read_session_github_source, write_session_github_source, SessionGithubSource,
+    read_session_github_source_on, write_session_github_source_on, SessionGithubSource,
     SESSION_GITHUB_SOURCE_FILENAME,
 };
 pub use session_lifecycle::{
@@ -73,13 +73,13 @@ pub use session_lifecycle::{
     UnifiedSessionTreeBootstrap,
 };
 pub use session_metadata::{
-    paired_agent, read_session_metadata, reads_host_paths, repo_root_for_session,
-    set_pending_elicitation, update_activity_status, write_initial_tool_session_metadata,
-    write_session_metadata, InitialToolSessionMetadataOpts, SessionMetadata,
+    paired_agent, read_session_metadata_on, reads_host_paths, repo_root_for_session,
+    set_pending_elicitation_on, update_activity_status_on, write_initial_tool_session_metadata_on,
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
     SESSION_METADATA_FILENAME,
 };
 pub use session_provider_account::{
-    read_session_provider_account, write_session_provider_account, SessionProviderAccount,
+    read_session_provider_account_on, write_session_provider_account_on, SessionProviderAccount,
     SESSION_PROVIDER_ACCOUNT_FILENAME,
 };
 pub use session_target::SessionTarget;

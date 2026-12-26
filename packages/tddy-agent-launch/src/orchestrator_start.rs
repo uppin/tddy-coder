@@ -55,9 +55,12 @@ impl LaunchSessions {
             Some(&self.tddy_data_dir),
         )?;
         tddy_core::session_lifecycle::validate_session_id_segment(session_id).ok()?;
-        tddy_core::read_session_metadata(&unified_session_dir_path(&sessions_base, session_id))
-            .ok()?
-            .session_role
+        tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(&sessions_base, session_id),
+        )
+        .ok()?
+        .session_role
     }
 
     /// `req` placed as an orchestrator of its project when it asks for the role, otherwise `req`
@@ -139,25 +142,31 @@ impl LaunchSessions {
             // The records are rewritten before the resume reads them: the agent spawns where the
             // records now name, and a close of this session later removes what they name.
             let session_dir = unified_session_dir_path(&sessions_base, &metadata.session_id);
-            let mut changeset = tddy_core::read_changeset(&session_dir).map_err(|e| {
-                Status::internal(format!("the session's changeset cannot be read: {e}"))
-            })?;
+            let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+                .map_err(|e| {
+                    Status::internal(format!("the session's changeset cannot be read: {e}"))
+                })?;
             let recorded = worktree.to_string_lossy().into_owned();
             changeset.worktree = Some(recorded.clone());
             changeset.repo_path = Some(recorded.clone());
-            tddy_core::write_changeset(&session_dir, &changeset).map_err(|e| {
-                Status::internal(format!(
-                    "recording the session's own home worktree in its changeset failed: {e}"
-                ))
-            })?;
-            metadata.repo_path = Some(recorded);
-            tddy_core::session_metadata::write_session_metadata(&session_dir, metadata).map_err(
+            tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &changeset).map_err(
                 |e| {
                     Status::internal(format!(
-                        "recording the session's own home worktree in its record failed: {e}"
+                        "recording the session's own home worktree in its changeset failed: {e}"
                     ))
                 },
             )?;
+            metadata.repo_path = Some(recorded);
+            tddy_core::session_metadata::write_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+                metadata,
+            )
+            .map_err(|e| {
+                Status::internal(format!(
+                    "recording the session's own home worktree in its record failed: {e}"
+                ))
+            })?;
             log::info!(
                 "Resume: orchestrator {} migrated from the project's shared home worktree to its \
                  own at {}",

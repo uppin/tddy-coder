@@ -19,7 +19,9 @@ use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
-use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
+use tddy_changeset::changeset::{
+    read_changeset_on, write_changeset_on, Changeset, ChangesetWorkflow,
+};
 use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
 
 fn scratch(label: &str) -> PathBuf {
@@ -83,7 +85,8 @@ fn a_repo_whose_origin_owns(base: &Path, branch: &str) -> PathBuf {
 fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
     let session_dir = base.join("session");
     fs::create_dir_all(&session_dir).unwrap();
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &Changeset {
             name: Some("Session attachment storage".into()),
@@ -125,6 +128,7 @@ fn resuming_a_remote_tracking_branch_checks_out_its_local_branch_rather_than_det
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -148,6 +152,7 @@ fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset()
     // When
     setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -155,7 +160,9 @@ fn resuming_a_remote_tracking_branch_records_the_local_branch_on_the_changeset()
     .expect("resuming a pushed branch must create a worktree");
 
     // Then — the branch the node owns, so the resumed session resolves back to that node
-    let recorded = read_changeset(&session_dir).expect("changeset").branch;
+    let recorded = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset")
+        .branch;
     let _ = fs::remove_dir_all(&base);
     assert_eq!(recorded.as_deref(), Some(OWNED_BRANCH));
 }
@@ -170,6 +177,7 @@ fn resuming_an_unprefixed_branch_name_records_that_same_branch() {
     // When
     setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -177,7 +185,9 @@ fn resuming_an_unprefixed_branch_name_records_that_same_branch() {
     .expect("resuming a pushed branch must create a worktree");
 
     // Then — normalizing the remote-tracking form must not disturb the already-local form
-    let recorded = read_changeset(&session_dir).expect("changeset").branch;
+    let recorded = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset")
+        .branch;
     let _ = fs::remove_dir_all(&base);
     assert_eq!(recorded.as_deref(), Some(OWNED_BRANCH));
 }

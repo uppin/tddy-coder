@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 use tddy_core::session_action_pipeline::{
     run_input_mapper_for_envelope, run_output_transform_and_validate,
-    run_primary_action_with_capture_paths, SessionActionPipelineError,
+    run_primary_action_with_capture_paths_on, SessionActionPipelineError,
 };
 
 fn session_root(label: &str) -> PathBuf {
@@ -146,7 +146,8 @@ fn session_action_stdout_stderr_paths_default_and_override_round_trip() {
     fs::create_dir_all(custom_out.parent().expect("parent")).expect("mkdir nested");
 
     // When
-    run_primary_action_with_capture_paths(
+    run_primary_action_with_capture_paths_on(
+        &tddy_fs::DiskFs,
         &session,
         Path::new("/bin/sh"),
         &["-c".into(), "printf 'hello'".into()],
@@ -165,7 +166,8 @@ fn session_action_stdout_stderr_paths_default_and_override_round_trip() {
 
     let def_stderr = session.join("capture").join("stderr.default.txt");
     fs::create_dir_all(def_stderr.parent().expect("parent")).expect("mkdir capture");
-    run_primary_action_with_capture_paths(
+    run_primary_action_with_capture_paths_on(
+        &tddy_fs::DiskFs,
         &session,
         Path::new("/bin/sh"),
         &["-c".into(), "printf 'err1err2' >&2".into()],

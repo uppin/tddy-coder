@@ -24,5 +24,5 @@ pub use entry::{
 pub use error::CatalogError;
 pub use populate::PopulateCatalogTask;
 pub use provider::{build_catalog_provider, register_build_catalog_provider, BuildCatalogProvider};
-pub use read::{session_catalog, SessionCatalog};
+pub use read::{session_catalog_on, SessionCatalog};
 pub use store::{list_build_targets, list_build_targets_for_package, BuildTargetSummary};

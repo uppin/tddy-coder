@@ -4,7 +4,7 @@
 use std::fs;
 use std::process::Command;
 
-use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset, Changeset};
+use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset_on, Changeset};
 use tddy_core::workflow::context::Context;
 use tddy_testing_commons::fs::temp_session_dir;
 use tddy_workflow_recipes::schema::validate_output;
@@ -27,7 +27,7 @@ const POST_PR_WORKFLOW_JSON: &str = r#"{
 fn persist_and_merge_post_pr_workflow_fields() {
     // Given
     let dir = temp_session_dir("persist-merge");
-    write_changeset(&dir, &Changeset::default()).expect("seed changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed changeset");
     assert!(
         validate_output("changeset-workflow", POST_PR_WORKFLOW_JSON).is_ok(),
         "extended post-PR workflow JSON must validate against changeset-workflow schema; payload:\n{POST_PR_WORKFLOW_JSON}"
@@ -69,7 +69,8 @@ fn persist_and_merge_post_pr_workflow_fields() {
     }
 
     let ctx = Context::new();
-    merge_persisted_workflow_into_context(&dir, &ctx).expect("merge workflow into context");
+    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx)
+        .expect("merge workflow into context");
     assert_eq!(
         ctx.get_sync::<bool>("post_workflow_open_github_pr"),
         Some(true),

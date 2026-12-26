@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// Reads `pending_elicitation` from `.session.yaml` for the Connection session list.
 pub fn pending_elicitation_for_session_dir(session_dir: &Path) -> bool {
-    match tddy_core::read_session_metadata(session_dir) {
+    match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir) {
         Ok(meta) => {
             log::debug!(
                 target: "tddy_daemon::elicitation",

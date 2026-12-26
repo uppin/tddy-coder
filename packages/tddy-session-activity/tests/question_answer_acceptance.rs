@@ -20,10 +20,10 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_core::pending_question::{
-    read_pending_question, write_pending_question, PendingQuestion, PendingQuestionItem,
+    read_pending_question_on, write_pending_question_on, PendingQuestion, PendingQuestionItem,
     PendingQuestionOption,
 };
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{
@@ -165,8 +165,10 @@ fn a_host_whose_child_asks(question: PendingQuestion) -> AnActivityHost {
         orchestrator_session_id: Some(HOME.to_string()),
         ..Default::default()
     };
-    tddy_core::write_changeset(&child_dir, &changeset).expect("the child's changeset");
-    write_pending_question(&child_dir, &question).expect("the child's pending question");
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset)
+        .expect("the child's changeset");
+    write_pending_question_on(&tddy_fs::DiskFs, &child_dir, &question)
+        .expect("the child's pending question");
     let presence = OrchestratorsServedHere {
         active: Mutex::new(HashSet::from([HOME.to_string()])),
     };
@@ -282,7 +284,7 @@ impl AnActivityHost {
 
     /// The child's activity record of the answer to [`REQUEST_ID`]: its raw output.
     fn recorded_answer(&self) -> Option<serde_json::Value> {
-        tddy_core::agent_activity::read_agent_activity(&self.child_dir())
+        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.child_dir())
             .expect("the child's activity log is readable")
             .into_iter()
             .find(|record| record.call_id == format!("question:{REQUEST_ID}"))
@@ -290,7 +292,8 @@ impl AnActivityHost {
     }
 
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question(&self.child_dir()).expect("the pending question file is readable")
+        read_pending_question_on(&tddy_fs::DiskFs, &self.child_dir())
+            .expect("the pending question file is readable")
     }
 }
 
@@ -335,7 +338,8 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 /// `labels` chosen for the question at `question_index`.

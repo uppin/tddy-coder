@@ -100,9 +100,10 @@ pub fn pull_base_into_node_branch(
         ));
     }
 
-    let stack = tddy_core::changeset::read_session_stack(session_dir)
-        .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
-        .unwrap_or_default();
+    let stack =
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
+            .unwrap_or_default();
     let node = stack
         .node(node_id)
         .ok_or_else(|| format!("{OP}: node '{node_id}' not found"))?;

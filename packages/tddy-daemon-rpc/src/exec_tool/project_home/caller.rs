@@ -16,7 +16,7 @@ pub(in crate::exec_tool) fn orchestrator_caller(
     tool_name: &str,
 ) -> Result<HomeCaller, Status> {
     let dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata(&dir).map_err(|e| {
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).map_err(|e| {
         Status::permission_denied(format!(
             "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
         ))
@@ -44,11 +44,12 @@ pub(super) fn project_home_caller(
     tool_name: &str,
 ) -> Result<(HomeCaller, SessionToolRole), Status> {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
-        ))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+            Status::permission_denied(format!(
+                "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+            ))
+        })?;
     let role = session_tool_role(&metadata);
     match role {
         SessionToolRole::ProjectHome => {}
@@ -105,16 +106,18 @@ pub(super) fn refuse_a_spawner_outside_its_own_sessions(
     }
     // Same host only: a child recorded on another host has no changeset here (see
     // docs/dev/todo/2026-10-29-spawner-read-scope-is-same-host-only.md).
-    let started_by =
-        match tddy_core::read_changeset(&unified_session_dir_path(sessions_base, &target)) {
-            Ok(changeset) => changeset.orchestrator_session_id,
-            Err(tddy_core::WorkflowError::ChangesetMissing(_)) => None,
-            Err(e) => {
-                return Err(refused(&format!(
-                    "the changeset of {target} could not be read ({e})"
-                )))
-            }
-        };
+    let started_by = match tddy_core::read_changeset_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_base, &target),
+    ) {
+        Ok(changeset) => changeset.orchestrator_session_id,
+        Err(tddy_core::WorkflowError::ChangesetMissing(_)) => None,
+        Err(e) => {
+            return Err(refused(&format!(
+                "the changeset of {target} could not be read ({e})"
+            )))
+        }
+    };
     if started_by.as_deref() == Some(home.session_id.as_str()) {
         Ok(())
     } else {

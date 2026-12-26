@@ -27,12 +27,7 @@ use std::path::{Path, PathBuf};
 /// `worktree_root` is the root of a checkout and nothing else: unlike `git`, this does not walk up
 /// looking for a repository, because every caller already holds the root it means and a search would
 /// answer for some enclosing repository instead of saying it does not know.
-pub fn read_head_commit(worktree_root: &Path) -> String {
-    read_head_commit_on(&tddy_fs::DiskFs, worktree_root)
-}
-
-/// [`read_head_commit`] through the filesystem port.
-pub fn read_head_commit_on(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> String {
+pub fn read_head_commit_on(fs: &dyn tddy_fs_contract::Fs, worktree_root: &Path) -> String {
     let Some(git_dir) = git_dir_of(fs, worktree_root) else {
         return String::new();
     };
@@ -83,12 +78,12 @@ const SYMBOLIC_REF_PREFIX: &str = "ref:";
 /// `.git` is a directory for an ordinary checkout and a *file* for a linked `git worktree`, which is
 /// what every session worktree is — so the file case is the common path here, not the exotic one.
 /// That file holds `gitdir: <path>`, absolute or relative to the checkout.
-fn git_dir_of(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Option<PathBuf> {
+fn git_dir_of(fs: &dyn tddy_fs_contract::Fs, worktree_root: &Path) -> Option<PathBuf> {
     let dot_git = worktree_root.join(".git");
     // `metadata_follow`, as before: `is_dir` follows a link.
     if matches!(
         fs.metadata_follow(&dot_git),
-        Ok(m) if m.kind == tddy_fs::FsKind::Dir
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
     ) {
         return Some(dot_git);
     }
@@ -102,7 +97,7 @@ fn git_dir_of(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Option<PathBuf> {
 
 /// The directory a linked worktree shares its refs with, named by `<git_dir>/commondir` — usually
 /// relative to the git dir. An ordinary checkout has no such file and is its own common dir.
-fn common_dir_of(fs: &dyn tddy_fs::Fs, git_dir: &Path) -> PathBuf {
+fn common_dir_of(fs: &dyn tddy_fs_contract::Fs, git_dir: &Path) -> PathBuf {
     match fs.read_to_string(&git_dir.join("commondir")) {
         Ok(named) if !named.trim().is_empty() => git_dir.join(named.trim()),
         _ => git_dir.to_path_buf(),
@@ -115,7 +110,12 @@ fn common_dir_of(fs: &dyn tddy_fs::Fs, git_dir: &Path) -> PathBuf {
 /// resolve through one lookup. Per-worktree refs — HEAD itself, `refs/bisect/*`, `refs/worktree/*` —
 /// exist only in the git dir, and a linked worktree's shared refs exist only in the common dir; for
 /// an ordinary checkout the two are the same directory and the second read never happens.
-fn read_ref(fs: &dyn tddy_fs::Fs, git_dir: &Path, common_dir: &Path, name: &str) -> Option<String> {
+fn read_ref(
+    fs: &dyn tddy_fs_contract::Fs,
+    git_dir: &Path,
+    common_dir: &Path,
+    name: &str,
+) -> Option<String> {
     if !is_plausible_ref_name(name) {
         return None;
     }
@@ -136,7 +136,7 @@ fn read_ref(fs: &dyn tddy_fs::Fs, git_dir: &Path, common_dir: &Path, name: &str)
 /// Each line is `<oid> <refname>`, with a `#` header and `^<oid>` lines carrying the commit a tag
 /// peels to. The peel line belongs to the ref above it and names no ref of its own, so taking it for
 /// one would answer some other ref's lookup with a tag's target.
-fn packed_ref(fs: &dyn tddy_fs::Fs, common_dir: &Path, name: &str) -> Option<String> {
+fn packed_ref(fs: &dyn tddy_fs_contract::Fs, common_dir: &Path, name: &str) -> Option<String> {
     let packed = fs.read_to_string(&common_dir.join("packed-refs")).ok()?;
     packed.lines().find_map(|line| {
         let line = line.trim_end();

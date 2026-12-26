@@ -34,7 +34,7 @@ use std::time::Duration;
 
 use serial_test::serial;
 use tddy_core::session_agent::SessionAgentRecord;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon::common_room_key_directory::{advertised_signing_key, CommonRoomKeyDirectory};
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{spawn_common_room_discovery_task, split_room_hosting};
@@ -621,7 +621,8 @@ async fn resume_a_split_session_on(
         "# Project rules\n\nAlways run ./test.\n",
     )
     .unwrap();
-    write_session_metadata(
+    write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &codebase_session_dir,
         &a_workspace_session_holding(agents, &codebase_worktree),
     )
@@ -640,7 +641,12 @@ async fn resume_a_split_session_on(
     let agent_base = agent_sessions.path().join(current_os_user());
     let agent_session_dir = agent_base.join("sessions").join(AGENT_SESSION_ID);
     std::fs::create_dir_all(&agent_session_dir).unwrap();
-    write_session_metadata(&agent_session_dir, &a_stopped_split_session()).unwrap();
+    write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &agent_session_dir,
+        &a_stopped_split_session(),
+    )
+    .unwrap();
     let (agent_config_dir, agent_config) = a_daemon_config(&ws_url, FACILITATING_INSTANCE_ID);
     let agent_service = Arc::new(a_service(
         agent_config,
@@ -1031,8 +1037,11 @@ impl RefusedResume {
     /// refusal — the daemon marks a session active on the path that spawns it — so it holds however
     /// far a regressed resume got before failing.
     fn assert_the_session_was_left_stopped(&self) {
-        let meta = tddy_core::session_metadata::read_session_metadata(&self.session_dir)
-            .expect("the refused session must still be readable");
+        let meta = tddy_core::session_metadata::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir,
+        )
+        .expect("the refused session must still be readable");
         assert_eq!(meta.status, "inactive");
         assert_eq!(meta.pid, None);
     }
@@ -1054,7 +1063,7 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
     let sessions_base = sessions.path().join(current_os_user());
     let session_dir = sessions_base.join("sessions").join(AGENT_SESSION_ID);
     std::fs::create_dir_all(&session_dir).unwrap();
-    write_session_metadata(&session_dir, &a_stopped_split_session()).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &a_stopped_split_session()).unwrap();
 
     let (_config_dir, config) =
         a_daemon_config("ws://livekit.invalid:7880", FACILITATING_INSTANCE_ID);

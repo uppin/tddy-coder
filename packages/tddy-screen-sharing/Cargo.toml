@@ -9,6 +9,7 @@ name = "tddy_screen_sharing"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
 log = "0.4"

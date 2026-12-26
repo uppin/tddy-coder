@@ -15,14 +15,19 @@ use tddy_zed_extensions::testkit::{self, APP, APP_TOML};
 /// A tddy data dir with `demo-toml` installed: the fixture extension plus the vendored grammar.
 fn a_data_dir_with_demo_toml_installed() -> tempfile::TempDir {
     let data = tempfile::tempdir().expect("a temporary data dir");
-    testkit::install_demo_toml(data.path());
+    testkit::install_demo_toml_on(&tddy_fs::DiskFs, data.path());
     data
 }
 
 /// A committed git worktree holding [`APP`] as [`APP_TOML`].
 fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
-    testkit::commit_baseline(&git_program(), workspace.path(), &[(APP, APP_TOML)]);
+    testkit::commit_baseline_on(
+        &git_program(),
+        &tddy_fs::DiskFs,
+        workspace.path(),
+        &[(APP, APP_TOML)],
+    );
     workspace
 }
 

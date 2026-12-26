@@ -156,7 +156,8 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         let mode = StreamMode::try_from(req.mode).unwrap_or(StreamMode::SnapshotThenLive);
         if mode == StreamMode::SnapshotThenLive {
             let snapshot =
-                tddy_core::agent_activity::read_agent_activity(&session_dir).unwrap_or_default();
+                tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &session_dir)
+                    .unwrap_or_default();
             for record in snapshot {
                 if tx
                     .send(tddy_service::agent_activity_to_proto(record))

@@ -387,13 +387,14 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         if trimmed.is_empty() {
             return Ok(());
         }
-        let mut cs = match read_changeset(session_dir) {
+        let mut cs = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
             Ok(c) => c,
             Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
             Err(e) => anyhow::bail!("read changeset: {e}"),
         };
         cs.initial_prompt = Some(trimmed.to_string());
-        write_changeset(session_dir, &cs).map_err(|e| anyhow::anyhow!("write changeset: {e}"))
+        write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+            .map_err(|e| anyhow::anyhow!("write changeset: {e}"))
     }
 
     pub(super) async fn persist_recipe_to_changeset(

@@ -160,7 +160,7 @@ pub async fn create_session_worktree_via_shell(
 ) -> Result<std::path::PathBuf, Status> {
     use tddy_git::as_user_worktree as shell_git;
     let map_err = |e: String| Status::internal(e);
-    let mut cs = tddy_core::read_changeset(session_dir)
+    let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|e| Status::internal(format!("read changeset: {e}")))?;
     let requested_base = base_ref
         .map(str::trim)
@@ -207,7 +207,7 @@ pub async fn create_session_worktree_via_shell(
                     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.clone();
-                    tddy_core::write_changeset(session_dir, &cs)
+                    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
                         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                     return Ok(worktree_path);
                 }
@@ -235,7 +235,7 @@ pub async fn create_session_worktree_via_shell(
                         cs.effective_worktree_integration_base_ref =
                             Some(integration_base_ref.clone());
                         cs.worktree_integration_base_ref = user_chain_ref.clone();
-                        tddy_core::write_changeset(session_dir, &cs)
+                        tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
                             .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                         return Ok(existing);
                     }
@@ -255,7 +255,7 @@ pub async fn create_session_worktree_via_shell(
                     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.clone();
-                    tddy_core::write_changeset(session_dir, &cs)
+                    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
                         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                     return Ok(worktree_path);
                 }
@@ -288,7 +288,7 @@ pub async fn create_session_worktree_via_shell(
         cs.repo_path = Some(existing.to_string_lossy().into_owned());
         cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
         cs.worktree_integration_base_ref = user_chain_ref.clone();
-        tddy_core::write_changeset(session_dir, &cs)
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
             .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
         return Ok(existing);
     }
@@ -306,7 +306,7 @@ pub async fn create_session_worktree_via_shell(
     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
     cs.worktree_integration_base_ref = user_chain_ref;
-    tddy_core::write_changeset(session_dir, &cs)
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
     Ok(worktree_path)
 }
@@ -426,7 +426,7 @@ pub fn write_initial_changeset(
             tddy_core::workflow::ids::WorkflowState::new(recipe.start_goal().as_str()),
         );
     }
-    tddy_core::write_changeset(session_dir, &cs)
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
     Ok(intent)
 }
@@ -486,6 +486,7 @@ pub async fn create_session_worktree(
         let git = tddy_git_exec::resolved_git_program()?;
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
+            &tddy_fs::DiskFs,
             &repo_root,
             &session_dir,
             base_ref.as_deref(),
@@ -578,7 +579,7 @@ pub async fn push_new_branch_to_origin_if_requested(
             timeout,
             "StartSession: push new branch to remote",
             async move {
-                let mut cs = tddy_core::read_changeset(session_dir)
+                let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
                     .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
                 let branch = cs
                     .branch
@@ -598,7 +599,7 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .await
                 .map_err(|e| anyhow::anyhow!(e))?;
                 cs.remote_pushed = true;
-                tddy_core::write_changeset(session_dir, &cs)
+                tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
                     .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
                 Ok(())
             },
@@ -613,7 +614,7 @@ pub async fn push_new_branch_to_origin_if_requested(
         "StartSession: push new branch to remote",
         move || {
             let ssh_env = git_remote_ssh_env_for(&os_user);
-            let mut cs = tddy_core::read_changeset(&session_dir)
+            let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
                 .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
             let branch = cs
                 .branch
@@ -637,7 +638,7 @@ pub async fn push_new_branch_to_origin_if_requested(
             )
             .map_err(|e| anyhow::anyhow!(e))?;
             cs.remote_pushed = true;
-            tddy_core::write_changeset(&session_dir, &cs)
+            tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
                 .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
             Ok(())
         },

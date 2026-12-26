@@ -7,7 +7,7 @@ mod common;
 mod fixtures;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
 
 use common::{
@@ -545,7 +545,7 @@ async fn session_object_has_system_prompt_file() {
         .await
         .expect("planning should succeed");
 
-    let changeset = read_changeset(&output_path).expect("read changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &output_path).expect("read changeset");
     let plan_session = changeset
         .sessions
         .iter()
@@ -599,7 +599,7 @@ async fn changeset_contains_initial_prompt() {
         .await
         .expect("planning should succeed");
 
-    let changeset = read_changeset(&output_path).expect("read changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &output_path).expect("read changeset");
 
     // Then
     assert!(
@@ -727,7 +727,7 @@ async fn changeset_contains_clarification_qa() {
     let output_path = get_session_dir_from_session(&engine, &result.session_id)
         .await
         .expect("session_dir in session");
-    let changeset = read_changeset(&output_path).expect("read changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &output_path).expect("read changeset");
     assert_eq!(
         changeset.initial_prompt.as_deref(),
         Some(input),
@@ -858,7 +858,7 @@ async fn changeset_yaml_sessions_array_tracks_all_sessions() {
 async fn changeset_written_before_plan_agent() {
     // Given
     use std::sync::{Arc, Mutex};
-    use tddy_core::changeset::read_changeset;
+    use tddy_core::changeset::read_changeset_on;
     use tddy_core::{BackendError, CodingBackend, InvokeRequest, InvokeResponse};
 
     /// A backend that checks disk state when invoke() is called (before returning).
@@ -880,7 +880,7 @@ async fn changeset_written_before_plan_agent() {
                             *self.session_dir_captured.lock().unwrap() = Some(path.clone());
 
                             // When
-                            if let Ok(cs) = read_changeset(&path) {
+                            if let Ok(cs) = read_changeset_on(&tddy_fs::DiskFs, &path) {
                                 *self.changeset_state_at_invoke.lock().unwrap() =
                                     Some(cs.state.current.to_string());
                                 *self.initial_prompt_at_invoke.lock().unwrap() =

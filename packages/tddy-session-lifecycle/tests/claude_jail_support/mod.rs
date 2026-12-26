@@ -22,7 +22,7 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{builtin_specs, load_agent_registry};
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -331,7 +331,7 @@ impl AJailedClaudeDaemon {
 
     /// The record `session_id`'s start wrote.
     pub fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -353,7 +353,7 @@ impl AJailedClaudeDaemon {
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }

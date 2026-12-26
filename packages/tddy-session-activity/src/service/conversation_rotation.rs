@@ -16,7 +16,7 @@ use tddy_coding_agent_specs::slots::conversation::{ConversationSlot, RotationSta
 use tddy_core::agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
 use tddy_service::proto::activity::ReportSessionStatusRequest;
 
@@ -59,7 +59,7 @@ impl ActivityServiceImpl {
         req: &ReportSessionStatusRequest,
     ) -> Result<(), Status> {
         // Read after the status was written: the record this rewrites must carry it.
-        let meta = tddy_core::read_session_metadata(session_dir)
+        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
         let Some(spec) = self.agents.for_session_type(session_type) else {
@@ -144,7 +144,7 @@ fn record_hook_reported_conversation(
     ) {
         return Ok(());
     }
-    write_session_metadata(session_dir, &updated)
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to record the reported conversation: {e}")))
 }
 
@@ -171,6 +171,6 @@ fn record_rotation(session_dir: &Path, meta: &SessionMetadata, next: String) -> 
             reason: AgentConversationReason::Rotate,
         },
     );
-    write_session_metadata(session_dir, &updated)
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to record the conversation rotation: {e}")))
 }

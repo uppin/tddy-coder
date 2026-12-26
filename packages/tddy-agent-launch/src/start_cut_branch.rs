@@ -48,11 +48,12 @@ impl LaunchSessions {
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let changeset = tddy_core::read_changeset(&session_dir).map_err(|e| {
-            Status::internal(format!(
-                "the changeset of session {session_id} could not be read: {e}"
-            ))
-        })?;
+        let changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+                Status::internal(format!(
+                    "the changeset of session {session_id} could not be read: {e}"
+                ))
+            })?;
         let intent = changeset
             .workflow
             .as_ref()

@@ -5,7 +5,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
@@ -106,7 +106,8 @@ async fn acceptance_tests_workflow_transitions_through_acceptance_testing_to_rea
     );
 
     // When
-    let changeset = read_changeset(&session_dir).expect("changeset should exist");
+    let changeset =
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset should exist");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("AcceptanceTestsReady"),

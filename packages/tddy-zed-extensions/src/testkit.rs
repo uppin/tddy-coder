@@ -25,12 +25,7 @@ fn the_fixtures() -> PathBuf {
 
 /// Install `demo-toml` — the fixture extension and its vendored TOML grammar — under the tddy data
 /// dir `data`, in Zed's installed layout.
-pub fn install_demo_toml(data: &Path) {
-    install_demo_toml_on(&tddy_fs::DiskFs, data)
-}
-
-/// [`install_demo_toml`] through the filesystem port.
-pub fn install_demo_toml_on(fs: &dyn tddy_fs::Fs, data: &Path) {
+pub fn install_demo_toml_on(fs: &dyn tddy_fs_contract::Fs, data: &Path) {
     let installed = data.join(DEMO_TOML);
     copy_tree(fs, &the_fixtures().join("demo-toml"), &installed);
     fs.create_dir_all(&installed.join("grammars"))
@@ -44,12 +39,7 @@ pub fn install_demo_toml_on(fs: &dyn tddy_fs::Fs, data: &Path) {
 
 /// Append `table` — `[language_servers.<id>]` entries — to the manifest of the `demo-toml`
 /// [`install_demo_toml`] installed under `data`.
-pub fn declare_in_demo_toml(data: &Path, table: &str) {
-    declare_in_demo_toml_on(&tddy_fs::DiskFs, data, table)
-}
-
-/// [`declare_in_demo_toml`] through the filesystem port.
-pub fn declare_in_demo_toml_on(fs: &dyn tddy_fs::Fs, data: &Path, table: &str) {
+pub fn declare_in_demo_toml_on(fs: &dyn tddy_fs_contract::Fs, data: &Path, table: &str) {
     let manifest = data.join(DEMO_TOML).join("extension.toml");
     let mut text = fs
         .read_to_string(&manifest)
@@ -63,14 +53,9 @@ pub fn declare_in_demo_toml_on(fs: &dyn tddy_fs::Fs, data: &Path, table: &str) {
 /// Write `files` — paths relative to `workspace` and their text — and commit them as the baseline
 /// of a new git repository at `workspace`. Signing is off, so a developer's signing setup cannot
 /// fail or stall the commit.
-pub fn commit_baseline(git: &GitProgram, workspace: &Path, files: &[(&str, &str)]) {
-    commit_baseline_on(git, &tddy_fs::DiskFs, workspace, files)
-}
-
-/// [`commit_baseline`] through the filesystem port.
 pub fn commit_baseline_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     workspace: &Path,
     files: &[(&str, &str)],
 ) {
@@ -109,7 +94,7 @@ pub fn commit_baseline_on(
     }
 }
 
-fn copy_tree(fs: &dyn tddy_fs::Fs, from: &Path, to: &Path) {
+fn copy_tree(fs: &dyn tddy_fs_contract::Fs, from: &Path, to: &Path) {
     fs.create_dir_all(to).expect("create the target");
     // The port's `read_dir` hands back full paths, sorted.
     for source in fs.read_dir(from).expect("read a fixture dir") {
@@ -119,8 +104,7 @@ fn copy_tree(fs: &dyn tddy_fs::Fs, from: &Path, to: &Path) {
                 .map(|name| name.to_os_string())
                 .unwrap_or_default(),
         );
-        let is_dir =
-            matches!(fs.metadata_follow(&source), Ok(meta) if meta.kind == tddy_fs::FsKind::Dir);
+        let is_dir = matches!(fs.metadata_follow(&source), Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Dir);
         if is_dir {
             copy_tree(fs, &source, &target);
         } else {

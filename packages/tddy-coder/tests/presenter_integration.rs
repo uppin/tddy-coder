@@ -13,10 +13,11 @@ use tddy_coder::{ActivityEntry, AppMode, Presenter, UserIntent};
 use tddy_core::{
     backend::{CodingBackend, InvokeRequest, InvokeResponse},
     output::SESSIONS_SUBDIR,
-    post_workflow_github_pr_operator_elicitation_pending, read_changeset,
-    should_reprompt_github_pr_on_resume, write_changeset, write_initial_tool_session_metadata,
-    BackendError, ChangesetWorkflow, InitialToolSessionMetadataOpts, PresenterEvent, SharedBackend,
-    StubBackend, WorkflowCompletePayload,
+    post_workflow_github_pr_operator_elicitation_pending, read_changeset_on,
+    should_reprompt_github_pr_on_resume, write_changeset_on,
+    write_initial_tool_session_metadata_on, BackendError, ChangesetWorkflow,
+    InitialToolSessionMetadataOpts, PresenterEvent, SharedBackend, StubBackend,
+    WorkflowCompletePayload,
 };
 use tddy_workflow_recipes::{BugfixRecipe, TddRecipe};
 use tokio::sync::broadcast;
@@ -1559,13 +1560,14 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
     let (output_dir, _) = common::temp_dir_with_git_repo("presenter-post-wf-pr-repo");
     common::write_changeset_for_session(&session_dir, &session_id, &output_dir);
 
-    let mut cs = read_changeset(&session_dir).expect("read seeded changeset");
+    let mut cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("read seeded changeset");
     cs.workflow = Some(ChangesetWorkflow {
         post_workflow_open_github_pr: Some(true),
         post_workflow_remove_session_worktree: Some(false),
         ..Default::default()
     });
-    write_changeset(&session_dir, &cs).expect("write changeset with post-workflow workflow");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+        .expect("write changeset with post-workflow workflow");
 
     std::fs::write(
         session_dir.join("PRD.md"),
@@ -1573,7 +1575,8 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
     )
     .expect("write PRD.md for resume-from-Planned session");
 
-    write_initial_tool_session_metadata(
+    write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         InitialToolSessionMetadataOpts {
             project_id: "test-proj".to_string(),
@@ -1662,7 +1665,7 @@ fn github_pr_post_workflow_elicitation_precedes_workflow_complete_when_opted_in(
         "workflow must complete in the pre-seeded session directory"
     );
 
-    let persisted_pr_phase = read_changeset(&session_dir)
+    let persisted_pr_phase = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
         .expect("read_changeset after workflow")
         .workflow
         .as_ref()

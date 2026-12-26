@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -169,7 +169,8 @@ async fn start_with_ssh_config_host_materializes_a_remote_worktree_path_on_metad
 
     // Then
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let metadata = read_session_metadata(&session_dir).expect(".session.yaml must exist");
+    let metadata =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
     assert_eq!(
         metadata.ssh_config_host.as_deref(),
         Some(SSH_ALIAS),

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_extensions::ReachedSession;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
@@ -119,7 +119,7 @@ impl LaunchSessions {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = read_session_metadata(&session_dir)
+        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         Ok((session_dir, metadata))
     }

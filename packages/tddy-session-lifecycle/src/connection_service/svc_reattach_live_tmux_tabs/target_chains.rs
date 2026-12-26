@@ -10,7 +10,7 @@ use tddy_agent_launch::remote_agent_launch::{tmux_location_of, TargetTmux};
 use tddy_cli_sessions::cli_session_manager::ReattachSkip;
 use tddy_cli_sessions::tmux::agent_tmux_session_name;
 use tddy_cli_sessions::tmux_location::SharedTmuxLocation;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::tab_roster::{
     TabEntry, AGENT_KIND, HARNESS_PROPERTY, OS_USER_PROPERTY, SESSION_PROPERTY,
 };
@@ -21,7 +21,9 @@ use crate::cli_session_manager::{ReattachOutcome, MAIN_TERMINAL_ID};
 impl Reattach<'_> {
     /// The OS user the session's recorded owner subject maps to, when configured.
     fn owner_os_user(&self, session_dir: &Path) -> Option<String> {
-        let owner = read_session_metadata(session_dir).ok()?.owner_subject?;
+        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+            .ok()?
+            .owner_subject?;
         self.host.config.users.os_user_for_github(&owner)
     }
 
@@ -45,7 +47,9 @@ impl Reattach<'_> {
     /// The watcher location of a target session whose resolver refused: the adapter itself,
     /// which resolves its target per call, so a later unlock/reach is picked up by its probes.
     fn unreachable_location(&self, session_dir: &Path) -> Option<SharedTmuxLocation> {
-        let owner = read_session_metadata(session_dir).ok()?.owner_subject?;
+        let owner = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+            .ok()?
+            .owner_subject?;
         let owner = owner.trim();
         if owner.is_empty() {
             return None;
@@ -61,7 +65,7 @@ impl Reattach<'_> {
     /// died with it, unlike a dropped client's, which keep reading. The follower reads on from
     /// the offset persisted in the session's directory, so no hook is replayed or lost.
     fn restart_hook_follower(&self, session_id: &str, session_dir: &Path) {
-        let Ok(metadata) = read_session_metadata(session_dir) else {
+        let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
             return;
         };
         let (Some(token), Some(owner)) = (
@@ -162,7 +166,7 @@ impl Reattach<'_> {
         let name = recorded_name
             .map(str::to_string)
             .or_else(|| {
-                read_session_metadata(session_dir)
+                read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
                     .ok()
                     .and_then(|metadata| metadata.tmux_session)
             })

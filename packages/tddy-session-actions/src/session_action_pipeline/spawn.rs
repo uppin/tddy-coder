@@ -210,30 +210,11 @@ pub fn run_output_transform_and_validate(
 
 /// Spawn the primary action with explicit argv (no shell), merged env, and capture stdout/stderr
 /// to the requested paths (session defaults when unset).
-pub fn run_primary_action_with_capture_paths(
-    session_dir: &Path,
-    program: &Path,
-    args: &[String],
-    env: &HashMap<String, String>,
-    stdout_path: Option<&Path>,
-    stderr_path: Option<&Path>,
-) -> Result<(), SessionActionPipelineError> {
-    run_primary_action_with_capture_paths_on(
-        &tddy_fs::DiskFs,
-        session_dir,
-        program,
-        args,
-        env,
-        stdout_path,
-        stderr_path,
-    )
-}
-
-/// [`run_primary_action_with_capture_paths`] through the filesystem port: the capture directories
+///
 /// are created through `fs` (the capture files themselves stay real files — the child process
 /// writes them, so they cannot live on a memory filesystem).
 pub fn run_primary_action_with_capture_paths_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     program: &Path,
     args: &[String],

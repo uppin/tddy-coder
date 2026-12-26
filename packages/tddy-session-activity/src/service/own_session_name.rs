@@ -40,17 +40,18 @@ impl ActivityServiceImpl {
         }
 
         let display_name = req.display_name;
-        let recorded =
-            tokio::task::spawn_blocking(move || rename_session(&session_dir, &display_name))
-                .await
-                .map_err(|e| Status::internal(format!("renaming the session failed: {e}")))?
-                .map_err(|e| match e {
-                    RenameSessionError::Invalid(e) => Status::invalid_argument(e.to_string()),
-                    RenameSessionError::Unreadable(_) => Status::not_found("session not found"),
-                    RenameSessionError::Unwritable(e) => {
-                        Status::internal(format!("cannot record the session's name: {e}"))
-                    }
-                })?;
+        let recorded = tokio::task::spawn_blocking(move || {
+            rename_session(&tddy_fs::DiskFs, &session_dir, &display_name)
+        })
+        .await
+        .map_err(|e| Status::internal(format!("renaming the session failed: {e}")))?
+        .map_err(|e| match e {
+            RenameSessionError::Invalid(e) => Status::invalid_argument(e.to_string()),
+            RenameSessionError::Unreadable(_) => Status::not_found("session not found"),
+            RenameSessionError::Unwritable(e) => {
+                Status::internal(format!("cannot record the session's name: {e}"))
+            }
+        })?;
         Ok(Response::new(RenameOwnSessionResponse {
             display_name: recorded.unwrap_or_default(),
         }))

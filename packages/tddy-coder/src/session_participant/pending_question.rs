@@ -9,7 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use tddy_core::pending_question::{
-    clear_pending_question, write_pending_question, PendingQuestion,
+    clear_pending_question_on, write_pending_question_on, PendingQuestion,
 };
 use tddy_core::{AppMode, ClarificationQuestion, PresenterEvent};
 
@@ -43,8 +43,8 @@ fn clarification_question(kind: &str, question: &ClarificationQuestion) -> Pendi
 /// Record (or clear) `session_dir`'s pending question for `mode`.
 pub fn record_pending_question(session_dir: &Path, mode: &AppMode) -> io::Result<()> {
     match pending_question_for_mode(mode) {
-        Some(question) => write_pending_question(session_dir, &question),
-        None => clear_pending_question(session_dir),
+        Some(question) => write_pending_question_on(&tddy_fs::DiskFs, session_dir, &question),
+        None => clear_pending_question_on(&tddy_fs::DiskFs, session_dir),
     }
 }
 

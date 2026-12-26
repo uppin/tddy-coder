@@ -26,7 +26,7 @@ use tddy_accounts::{
     PROVIDER_GITHUB,
 };
 use tddy_core::toolcall::{local_gh_source_value, GITHUB_SOURCE_ENV};
-use tddy_core::{read_session_github_source, SessionGithubSource};
+use tddy_core::{read_session_github_source_on, SessionGithubSource};
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SessionVaults};
 use tddy_github::github_rest_common::GITHUB_API_BASE;
 use tddy_github::user_api::fetch_authenticated_user;
@@ -622,7 +622,7 @@ impl SessionAccountAccess {
         let Some(project) = project else {
             return self.project_session_identity(session_id, None);
         };
-        let source = match read_session_github_source(session_dir) {
+        let source = match read_session_github_source_on(&tddy_fs::DiskFs, session_dir) {
             Ok(recorded) => recorded.unwrap_or(if project.local_gh {
                 SessionGithubSource::LocalGh
             } else {

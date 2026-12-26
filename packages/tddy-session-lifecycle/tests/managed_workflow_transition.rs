@@ -6,7 +6,7 @@
 //! persists the new state into the session's `changeset.yaml`; an illegal transition is rejected and
 //! leaves the persisted state unchanged.
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::workflow::controller::TransitionOutcome;
 use tddy_core::workflow::ids::GoalId;
 use tddy_session_lifecycle::session_toolcall::set_up_managed_workflow;
@@ -36,7 +36,7 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
     let socket_dir = tempfile::tempdir().unwrap();
 
     // An initial changeset must exist for the controller's persist step to read/update it.
-    write_changeset(session_dir.path(), &Changeset::default()).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, session_dir.path(), &Changeset::default()).unwrap();
 
     let recipe = resolve_workflow_recipe_from_cli_name(recipe_name).expect("recipe must resolve");
     let workflow = set_up_managed_workflow(
@@ -94,7 +94,7 @@ async fn a_committed_transition_persists_the_new_state_to_changeset() {
         matches!(outcome, TransitionOutcome::Committed { .. }),
         "a valid transition must be committed, got: {outcome:?}"
     );
-    let changeset = read_changeset(&harness.session_dir_path).unwrap();
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &harness.session_dir_path).unwrap();
     assert_eq!(
         changeset.state.current.as_str(),
         NEXT_GOAL,
@@ -107,7 +107,7 @@ async fn a_committed_transition_persists_the_new_state_to_changeset() {
 async fn an_illegal_transition_is_rejected_and_leaves_the_state_unchanged() {
     // Given
     let harness = a_managed_workflow("tdd");
-    let state_before = read_changeset(&harness.session_dir_path)
+    let state_before = read_changeset_on(&tddy_fs::DiskFs, &harness.session_dir_path)
         .unwrap()
         .state
         .current;
@@ -123,7 +123,7 @@ async fn an_illegal_transition_is_rejected_and_leaves_the_state_unchanged() {
         matches!(outcome, TransitionOutcome::Rejected { .. }),
         "an illegal transition must be rejected, got: {outcome:?}"
     );
-    let state_after = read_changeset(&harness.session_dir_path)
+    let state_after = read_changeset_on(&tddy_fs::DiskFs, &harness.session_dir_path)
         .unwrap()
         .state
         .current;

@@ -184,7 +184,10 @@ impl DaemonSessionHost {
                 &self.tddy_data_dir,
                 &session_id,
             );
-            let metadata = match tddy_core::session_metadata::read_session_metadata(&session_dir) {
+            let metadata = match tddy_core::session_metadata::read_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+            ) {
                 Ok(metadata) => metadata,
                 Err(error) => {
                     log::debug!(

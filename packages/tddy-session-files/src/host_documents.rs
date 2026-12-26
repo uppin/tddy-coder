@@ -14,7 +14,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::Status;
@@ -262,7 +262,7 @@ fn resolve_scope_root(
             validate_session_id_segment(session_id)
                 .map_err(|e| Status::invalid_argument(e.message()))?;
             let session_dir = unified_session_dir_path(&sessions_base, session_id);
-            let meta = read_session_metadata(&session_dir).map_err(|e| {
+            let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
                 log::warn!("read_host_document_bytes: session metadata missing: {e}");
                 Status::not_found("session metadata not found")
             })?;

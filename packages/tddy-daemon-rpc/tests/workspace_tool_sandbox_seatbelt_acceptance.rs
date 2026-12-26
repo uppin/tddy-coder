@@ -142,7 +142,8 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
         .into_inner();
 
     let session_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).expect("session metadata");
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata");
 
     // The fixture's own premise, asserted before any test builds on it: a session that came up
     // unsandboxed would still serve every tool below, from the bare host, and each assertion after

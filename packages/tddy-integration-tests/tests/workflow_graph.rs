@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use tddy_core::backend::{
     ClarificationQuestion, CodingBackend, MockBackend, QuestionOption, StubBackend,
 };
-use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset, Changeset};
+use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::action_cache::action_cache_file_path;
 use tddy_core::workflow::context::Context;
@@ -237,7 +237,7 @@ async fn full_graph_green_routes_per_changeset_demo_intent() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("mkdir");
 
-    write_changeset(&dir, &Changeset::default()).expect("seed");
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed");
     let path = dir.join("changeset.yaml");
     let mut doc: serde_yaml::Value =
         serde_yaml::from_str(&std::fs::read_to_string(&path).expect("read")).expect("yaml");
@@ -246,7 +246,7 @@ async fn full_graph_green_routes_per_changeset_demo_intent() {
     std::fs::write(&path, serde_yaml::to_string(&doc).expect("to")).expect("write");
 
     let ctx = Context::new();
-    merge_persisted_workflow_into_context(&dir, &ctx).expect("merge");
+    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).expect("merge");
 
     assert_eq!(
         graph.next_task_id("green", &ctx),
@@ -602,7 +602,7 @@ async fn flow_runner_tdd_full_sequence_completes() {
         initial_prompt: Some("Add a feature SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
     let session = Session::new_from_task(
         "full1".to_string(),
         "tdd_workflow".to_string(),
@@ -1095,7 +1095,7 @@ async fn engine_returns_elicitation_needed_to_caller() {
         initial_prompt: Some("Build auth SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-engine-elicit-storage-{}", std::process::id()));
@@ -1153,7 +1153,7 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
         initial_prompt: Some("Build auth SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let storage_dir = std::env::temp_dir().join(format!(
         "tddy-engine-wf-elicit-storage-{}",

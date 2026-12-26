@@ -26,7 +26,7 @@ use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::changeset::Changeset;
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
@@ -525,7 +525,7 @@ impl World {
             std::fs::read_dir(self.sessions_base.join(SESSIONS_SUBDIR))
                 .unwrap()
                 .map(|entry| entry.unwrap().path())
-                .filter_map(|dir| read_session_metadata(&dir).ok())
+                .filter_map(|dir| read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok())
                 .collect();
         started.sort_by(|a, b| a.session_id.cmp(&b.session_id));
         started
@@ -556,7 +556,8 @@ impl World {
     fn a_session_owning(&self, session_id: &str, branch: &str) {
         let dir = self.sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &Changeset {
                 branch: Some(branch.to_string()),
@@ -570,7 +571,7 @@ impl World {
             // The test process is the only pid guaranteed alive, so it is what makes it active.
             .with_pid(std::process::id())
             .build();
-        write_session_yaml(&dir, &meta);
+        write_session_yaml(&tddy_fs::DiskFs, &dir, &meta);
     }
 }
 

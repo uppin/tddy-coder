@@ -66,7 +66,7 @@ pub struct TargetSession {
 pub fn target_session_in(session_dir: &Path) -> Option<TargetSession> {
     target_session_from(
         session_dir,
-        tddy_core::read_session_metadata(session_dir).ok()?,
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?,
     )
 }
 
@@ -102,7 +102,7 @@ pub fn target_session_of_worktree(
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata(&dir).ok()?;
+            let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()
@@ -375,7 +375,7 @@ pub async fn restore_target_worktree(
 ) -> Result<String, Status> {
     let worktree = session.worktree.as_str();
     let root = checkout_root_of(worktree)?;
-    let changeset = tddy_core::read_changeset(&session.session_dir)
+    let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session.session_dir)
         .map_err(|e| Status::internal(format!("the session's changeset does not read: {e}")))?;
     let branch = recorded(changeset.branch.as_deref())
         .ok_or_else(|| Status::failed_precondition("the session records no branch to restore"))?;

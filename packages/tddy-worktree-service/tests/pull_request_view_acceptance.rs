@@ -296,7 +296,8 @@ fn a_session_on_branch(data_dir: &std::path::Path, session_id: &str, branch: &st
         ),
     )
     .unwrap();
-    tddy_core::write_changeset(
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             branch: Some(branch.to_string()),

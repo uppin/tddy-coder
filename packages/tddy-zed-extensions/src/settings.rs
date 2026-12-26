@@ -94,12 +94,10 @@ impl ExtensionSettings {
     /// The settings at [`ExtensionSettings::file`]. No file is no settings — every server
     /// unconfigured; a file that cannot be read or does not parse is [`ExtensionError::Io`] naming
     /// it, never silently empty.
-    pub fn load(dir: &ExtensionsDir) -> Result<Self, ExtensionError> {
-        Self::load_on(&tddy_fs::DiskFs, dir)
-    }
-
-    /// [`ExtensionSettings::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, dir: &ExtensionsDir) -> Result<Self, ExtensionError> {
+    pub fn load_on(
+        fs: &dyn tddy_fs_contract::Fs,
+        dir: &ExtensionsDir,
+    ) -> Result<Self, ExtensionError> {
         let file = Self::file(dir);
         let text = match fs.read_to_string(&file) {
             Ok(text) => text,
@@ -264,7 +262,7 @@ mod tests {
         let (_data, dir) = an_extensions_dir();
 
         // When its settings are loaded
-        let settings = ExtensionSettings::load(&dir);
+        let settings = ExtensionSettings::load_on(&tddy_fs_testing::DiskFs, &dir);
 
         // Then there are none, and that is not an error
         assert_eq!(settings, Ok(ExtensionSettings::default()));
@@ -277,7 +275,7 @@ mod tests {
         std::fs::write(ExtensionSettings::file(&dir), "{ lsp: ").expect("write the settings");
 
         // When its settings are loaded
-        let refused = ExtensionSettings::load(&dir);
+        let refused = ExtensionSettings::load_on(&tddy_fs_testing::DiskFs, &dir);
 
         // Then the refusal names the file rather than reading it as empty
         match refused {

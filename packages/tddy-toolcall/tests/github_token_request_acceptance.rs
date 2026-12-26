@@ -33,6 +33,7 @@ async fn a_session_host_answering(outcome: Result<String, String>) -> (tempfile:
         let (tx, _rx) = std::sync::mpsc::sync_channel(1);
         while let Ok((stream, _)) = listener.accept().await {
             let service = ToolcallRpcService::new(
+                tddy_fs_testing::disk_fs(),
                 tx.clone(),
                 Arc::new(None),
                 Arc::new(None),
@@ -112,7 +113,7 @@ async fn a_process_inside_a_session_asks_the_host_its_socket_names() {
     std::env::set_var("TDDY_SOCKET", &socket);
 
     // When a process of the session asks for the token without being handed a socket
-    let token = request_github_token_from_session().await;
+    let token = request_github_token_from_session(&tddy_fs_testing::DiskFs).await;
 
     // Then it is the host's token
     assert_eq!(token, Ok("ghp_project_account".to_string()));

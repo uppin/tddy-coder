@@ -132,22 +132,8 @@ pub fn resolve_output_globs_sorted(
 
 /// Build the channel manifest passed to the input mapper and output transform after defaults and
 /// invocation overrides (stdout, stderr, and extension channels such as `logs`).
-pub fn build_extended_channel_manifest(
-    session_dir: &Path,
-    stdout_override: Option<&Path>,
-    stderr_override: Option<&Path>,
-) -> Result<HashMap<String, PathBuf>, SessionActionPipelineError> {
-    build_extended_channel_manifest_on(
-        &tddy_fs::DiskFs,
-        session_dir,
-        stdout_override,
-        stderr_override,
-    )
-}
-
-/// [`build_extended_channel_manifest`] through the filesystem port.
 pub fn build_extended_channel_manifest_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     stdout_override: Option<&Path>,
     stderr_override: Option<&Path>,
@@ -230,4 +216,4 @@ fn open_truncate_for_child(path: &Path) -> std::io::Result<Stdio> {
     ))
 }
 
-pub use crate::session_action_pipeline::spawn::run_primary_action_with_capture_paths;
+pub use crate::session_action_pipeline::spawn::run_primary_action_with_capture_paths_on;

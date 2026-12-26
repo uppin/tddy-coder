@@ -62,7 +62,7 @@ impl StopTarget {
         session_dir: &Path,
         session_id: &str,
     ) -> Result<Option<StopTarget>, Status> {
-        let metadata = tddy_core::read_session_metadata(session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         // A tool session's `tddy-coder` is held by its spawn backend as a process tab: it is
         // signalled through that tab, never through a pid.

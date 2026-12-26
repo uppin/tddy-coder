@@ -62,9 +62,8 @@ pub(super) async fn run(env: &OpEnv, files: &FileEnv, op: WorkQueueOp) -> Result
             }
             // `sessions_base` is the data root; the files store takes the sessions directory
             // under it, exactly as `SessionWorkQueues` does.
-            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
-                env.sessions_base.join("sessions"),
-            );
+            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
             store
                 .store(&queue_id, &item_id, &basename, &bytes)
                 .map_err(|e| format!("attach: {e}"))?;
@@ -93,9 +92,8 @@ pub(super) async fn run(env: &OpEnv, files: &FileEnv, op: WorkQueueOp) -> Result
             files_answer(&env.stack()?, &item_id)
         }
         WorkQueueOp::DetachFile { item_id, basename } => {
-            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::new(
-                env.sessions_base.join("sessions"),
-            );
+            let store = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                env.sessions_base.join("sessions"), std::sync::Arc::new(tddy_fs::DiskFs));
             // The bytes go first: a refusal here leaves the queue exactly as it was.
             store
                 .remove(&queue_id, &item_id, &basename)

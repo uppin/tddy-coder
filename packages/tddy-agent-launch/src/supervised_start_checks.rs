@@ -38,10 +38,15 @@ pub async fn resolve_chain_base_ref_via_shell(
     let Some(sp) = work_queue_parent else {
         return Ok(None);
     };
-    if tddy_core::parent_owns_a_work_queue(sessions_base, sp) {
-        let Some((_, stack, node_id)) =
-            tddy_core::work_item_for_spawn(sessions_base, sp, work_item_id, new_branch_name)
-        else {
+    if tddy_core::parent_owns_a_work_queue(std::sync::Arc::new(tddy_fs::DiskFs), sessions_base, sp)
+    {
+        let Some((_, stack, node_id)) = tddy_core::work_item_for_spawn(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            sessions_base,
+            sp,
+            work_item_id,
+            new_branch_name,
+        ) else {
             return Ok(None);
         };
         let default_base = resolve_default_base_ref_via_shell(shell, repo_root)
@@ -71,7 +76,8 @@ async fn resolve_parent_session_chain_base_via_shell(
             parent_dir.display()
         ));
     }
-    let cs = tddy_core::read_changeset(&parent_dir).map_err(|e| e.to_string())?;
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &parent_dir).map_err(|e| e.to_string())?;
     let branch_name = cs.branch.clone().or(cs.branch_suggestion.clone());
     let Some(branch_path) = branch_name else {
         return Err(NO_BRANCH_CHAIN_MSG.to_string());
@@ -308,6 +314,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
     tddy_core::resolve_chain_base_ref_off_worker(
         tddy_git_exec::resolved_git_program()
             .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?,
+        std::sync::Arc::new(tddy_fs::DiskFs),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
         lookup.repo_root.to_path_buf(),

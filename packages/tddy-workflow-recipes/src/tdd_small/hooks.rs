@@ -6,9 +6,7 @@ use std::sync::mpsc;
 use std::sync::Arc;
 
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
-use tddy_core::changeset::{
-    read_changeset, read_changeset_on, update_state, write_changeset, SessionEntry,
-};
+use tddy_core::changeset::{read_changeset_on, update_state, write_changeset_on, SessionEntry};
 use tddy_core::presenter::WorkflowEvent;
 use tddy_core::stream::ProgressEvent as StreamProgressEvent;
 use tddy_core::workflow::context::Context;
@@ -214,7 +212,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
                     .or_else(|| context.get_sync("output_dir"));
                 let from = session_dir_for_state
                     .as_ref()
-                    .and_then(|sd| read_changeset(sd).ok())
+                    .and_then(|sd| read_changeset_on(&tddy_fs::DiskFs, sd).ok())
                     .map(|c| c.state.current)
                     .unwrap_or_else(|| WorkflowState::new("Init"));
                 let to_transitional = match task_id {
@@ -247,7 +245,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
             .get_sync("session_dir")
             .or_else(|| context.get_sync("output_dir"));
         if let (Some(ref tx), Some(ref dir)) = (&self.event_tx, session_dir) {
-            let current = read_changeset(dir)
+            let current = read_changeset_on(&tddy_fs::DiskFs, dir)
                 .ok()
                 .map(|c| c.state.current)
                 .unwrap_or_else(|| WorkflowState::new("Init"));
@@ -352,12 +350,12 @@ impl RunnerHooks for TddSmallWorkflowHooks {
         let Some(ref dir) = session_dir else {
             return;
         };
-        let Ok(mut cs) = read_changeset(dir) else {
+        let Ok(mut cs) = read_changeset_on(&tddy_fs::DiskFs, dir) else {
             return;
         };
         let from = cs.state.current.to_string();
         update_state(&mut cs, WorkflowState::new("Failed"));
-        if let Err(e) = write_changeset(dir, &cs) {
+        if let Err(e) = write_changeset_on(&tddy_fs::DiskFs, dir, &cs) {
             log::warn!(
                 "[tdd-small hooks] on_error: could not persist Failed state: {} (session_dir={})",
                 e,

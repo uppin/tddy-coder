@@ -10,7 +10,7 @@ use tddy_agent_launch::supervised_start_checks::{
     the_primary_checkout_via_shell,
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::{write_changeset, Changeset};
+use tddy_core::{write_changeset_on, Changeset};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_projects::project_storage::{write_projects, ProjectData};
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
@@ -57,7 +57,7 @@ async fn resolves_code_session_parent_chain_base_using_remote_and_canonical_path
         repo_path: Some("/nonexistent-on-host/home/alice/link/app".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&parent_dir, &cs).expect("write parent changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).expect("write parent changeset");
 
     let shell = InMemoryShell::new("alice");
     shell.answers(
@@ -100,7 +100,7 @@ async fn rejects_code_session_parent_chain_base_when_canonical_repos_differ_via_
         repo_path: Some("/nonexistent-on-host/home/alice/repos/other".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&parent_dir, &cs).expect("write parent changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).expect("write parent changeset");
 
     let shell = InMemoryShell::new("alice");
     shell.answers(

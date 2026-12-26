@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT};
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{
@@ -76,28 +76,32 @@ impl Host {
 
     fn with_recipe(&self, session_id: &str, recipe: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.recipe = Some(recipe.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 
     /// Make `child` a claude-cli session whose hooks authenticate with [`HOOK_TOKEN`], started by
     /// `orchestrator` on this host.
     fn make_claude_cli_child_of(&self, child: &str, orchestrator: &str) {
         let dir = self.session_dir(child);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_type = Some("claude-cli".to_string());
         meta.hook_token = Some(HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
-        let mut changeset = tddy_core::read_changeset(&dir).unwrap_or_default();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
+        let mut changeset =
+            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset(&dir, &changeset).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
     }
 
     /// `child`'s agent asks for a permission to run `cargo publish`, as `#home-inbox` 3/8 records it.
     fn asks_for_a_permission(&self, child: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(child),
             &PendingQuestion {
                 kind: "permission".to_string(),

@@ -316,7 +316,9 @@ impl ExecToolRpcHandler {
             Some(project_id) => project_id.clone(),
             None => {
                 let cue_dir = unified_session_dir_path(&sessions_base, &cue.session_id);
-                let Ok(cue_metadata) = tddy_core::read_session_metadata(&cue_dir) else {
+                let Ok(cue_metadata) =
+                    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &cue_dir)
+                else {
                     return Vec::new();
                 };
                 cue_metadata.project_id
@@ -358,7 +360,7 @@ impl ExecToolRpcHandler {
         metadata: &tddy_core::SessionMetadata,
     ) -> bool {
         let waits_on_its_own_question =
-            tddy_core::pending_question::read_pending_question(session_dir)
+            tddy_core::pending_question::read_pending_question_on(&tddy_fs::DiskFs, session_dir)
                 .is_ok_and(|pending| pending.is_some());
         let main_terminal_live = self
             .project_home_host
@@ -404,7 +406,8 @@ impl ExecToolRpcHandler {
             return false;
         };
         let session_dir = unified_session_dir_path(&sessions_base, &owner.session_id);
-        let Ok(metadata) = tddy_core::read_session_metadata(&session_dir) else {
+        let Ok(metadata) = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        else {
             return false;
         };
         if !self.is_idle_now(owner, &session_dir, &metadata).await {

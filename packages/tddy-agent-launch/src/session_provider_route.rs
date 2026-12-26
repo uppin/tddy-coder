@@ -19,7 +19,7 @@ use tddy_core::provider_route::{
     RouteRefusal, RouteSecret, RouteSources, RouteTarget, RoutedAgent,
 };
 use tddy_core::{
-    read_session_provider_account, write_session_provider_account, SessionProviderAccount,
+    read_session_provider_account_on, write_session_provider_account_on, SessionProviderAccount,
 };
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
@@ -172,7 +172,7 @@ pub fn pty_route_env(route: &HarnessRoute) -> Vec<(String, String)> {
 pub fn route_sources_on_resume(
     session_dir: &Path,
 ) -> Result<(RouteSources, Option<String>), Status> {
-    let recorded = read_session_provider_account(session_dir)
+    let recorded = read_session_provider_account_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|e| Status::internal(format!("provider-account record unreadable: {e}")))?;
     Ok(match recorded {
         Some(SessionProviderAccount { account_id, model }) => (
@@ -198,7 +198,7 @@ pub struct StartRoute {
 impl StartRoute {
     /// Record the account beside the session's `.session.yaml`, so a resume re-applies it.
     pub fn record_in(&self, session_dir: &Path) -> Result<(), Status> {
-        write_session_provider_account(session_dir, &self.account)
+        write_session_provider_account_on(&tddy_fs::DiskFs, session_dir, &self.account)
             .map_err(|e| Status::internal(format!("failed to record the provider account: {e}")))
     }
 }
@@ -280,7 +280,8 @@ pub fn sandboxed_start_route_on(
     let route = route_on_account(access, &agent.resolve()?, &account_id, model)?;
     fs.create_dir_all(session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {e}")))?;
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir,
         &SessionProviderAccount {
             account_id,

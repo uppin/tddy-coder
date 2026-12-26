@@ -277,9 +277,9 @@ impl DaemonSessionMessages {
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_metadata = tddy_core::read_session_metadata(&caller_dir)
+        let caller_metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir)
             .map_err(|e| format!("cannot read session {}'s record: {e}", caller.session_id))?;
-        let changeset = tddy_core::read_changeset(&caller_dir).ok();
+        let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &caller_dir).ok();
         let orchestrator = changeset
             .as_ref()
             .and_then(|changeset| changeset.orchestrator_session_id.clone());
@@ -369,11 +369,12 @@ fn message_caller(
 ) -> Result<HomeCaller, Status> {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
-        ))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
+            Status::permission_denied(format!(
+                "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
+            ))
+        })?;
     Ok(HomeCaller {
         session_id: session_id.to_string(),
         project_id: metadata.project_id,

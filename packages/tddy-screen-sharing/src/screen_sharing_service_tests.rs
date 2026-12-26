@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use tddy_core::session_metadata::{
-    write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
+    write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
 use tddy_sandbox_fixtures::process_is_alive;
 use tddy_service::proto::screen_sharing::AddHostTargetRequest;
@@ -514,6 +514,7 @@ fn a_daemon_configured(
     ));
 
     let service = ScreenSharingServiceImpl::new(
+        tddy_fs_testing::disk_fs(),
         Arc::new(|token: &str| (token == A_SESSION_TOKEN).then(|| THE_OS_USER.to_string())),
         Arc::new(move |_user: &str| Some(sessions_base.clone())),
     )
@@ -742,7 +743,8 @@ impl DaemonUnderTest {
     async fn a_session_holding_a_desktop(&self) -> String {
         let session_dir = self.storage.path().join("sessions").join(A_SESSION);
         std::fs::create_dir_all(&session_dir).expect("a session directory");
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             InitialToolSessionMetadataOpts {
                 project_id: "a-project".to_string(),

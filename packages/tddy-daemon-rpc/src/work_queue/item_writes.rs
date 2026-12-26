@@ -150,8 +150,11 @@ impl WorkQueueRpcHandler {
         // Checked before the write, because `link_work_item_to_session` leaves an unknown
         // node alone and reports success — which reads to the caller exactly like a link that
         // landed, and is the failure mode this whole path exists to make visible.
-        let stack = tddy_core::changeset::read_session_stack(&session_dir)
-            .map_err(|e| Status::internal(e.to_string()))?;
+        let stack = tddy_core::changeset::read_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?;
         if stack
             .as_ref()
             .is_none_or(|stack| stack.node(node_id).is_none())
@@ -163,6 +166,7 @@ impl WorkQueueRpcHandler {
         }
 
         tddy_core::changeset::link_work_item_to_session(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &session_dir,
             node_id,
             child_session_id,

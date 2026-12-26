@@ -7,6 +7,7 @@ use crate::output::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
 
 /// Create or ensure the unified session directory: `{session_base}/sessions/{session_id}/`.
 pub fn materialize_unified_session_directory(
+    fs: &dyn tddy_fs_contract::Fs,
     session_base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, WorkflowError> {
@@ -15,7 +16,7 @@ pub fn materialize_unified_session_directory(
         session_base,
         session_id
     );
-    create_session_dir_with_id_on(&tddy_fs::DiskFs, session_base, session_id)
+    create_session_dir_with_id_on(fs, session_base, session_id)
 }
 
 /// Effective engine / filesystem session id when the backend returns a distinct agent thread id.
@@ -104,7 +105,10 @@ pub trait SessionLifecycleBootstrap: Send + Sync {
 }
 
 /// Production default: unified `sessions/<id>/` tree via [`materialize_unified_session_directory`].
-pub struct UnifiedSessionTreeBootstrap;
+pub struct UnifiedSessionTreeBootstrap {
+    /// The filesystem the session directory is created on.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
 
 impl SessionLifecycleBootstrap for UnifiedSessionTreeBootstrap {
     fn ensure_session_directory(
@@ -117,7 +121,7 @@ impl SessionLifecycleBootstrap for UnifiedSessionTreeBootstrap {
             session_base,
             session_id
         );
-        materialize_unified_session_directory(session_base, session_id)
+        materialize_unified_session_directory(&*self.fs, session_base, session_id)
     }
 }
 
@@ -139,9 +143,10 @@ mod tests {
         fs::create_dir_all(&base).unwrap();
 
         // When
-        let got = materialize_unified_session_directory(&base, PROC_ID).expect("materialize");
-        let expected =
-            create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, PROC_ID).expect("with_id");
+        let got = materialize_unified_session_directory(&tddy_fs_testing::DiskFs, &base, PROC_ID)
+            .expect("materialize");
+        let expected = create_session_dir_with_id_on(&tddy_fs_testing::DiskFs, &base, PROC_ID)
+            .expect("with_id");
 
         // Then
         assert_eq!(
@@ -172,7 +177,9 @@ mod tests {
             std::env::temp_dir().join(format!("tddy-slc-unified-tree-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
-        let bootstrap = UnifiedSessionTreeBootstrap;
+        let bootstrap = UnifiedSessionTreeBootstrap {
+            fs: tddy_fs_testing::disk_fs(),
+        };
 
         // When
         let got = bootstrap

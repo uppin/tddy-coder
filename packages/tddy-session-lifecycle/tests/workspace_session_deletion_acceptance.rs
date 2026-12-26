@@ -179,8 +179,8 @@ async fn deleting_a_workspace_session_deregisters_the_worktree_from_git() {
 fn worktree_path_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata(&session_dir).expect("session metadata must be readable");
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata must be readable");
     PathBuf::from(
         metadata
             .repo_path

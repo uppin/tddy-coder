@@ -5,7 +5,7 @@
 use std::fs;
 use std::process::Command;
 
-use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset, Changeset};
+use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset_on, Changeset};
 use tddy_core::workflow::context::Context;
 use tddy_testing_commons::fs::temp_session_dir;
 use tddy_workflow_recipes::schema::validate_output;
@@ -28,7 +28,7 @@ const BRANCH_INTENT_WORKFLOW_JSON: &str = r#"{
 fn persist_changeset_workflow_accepts_branch_intent_and_round_trips() {
     // Given
     let dir = temp_session_dir("persist");
-    write_changeset(&dir, &Changeset::default()).expect("seed changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed changeset");
 
     // When
     let status = Command::new(tddy_workspace_bins::absolute_program(env!(
@@ -70,7 +70,8 @@ fn persist_changeset_workflow_accepts_branch_intent_and_round_trips() {
     );
 
     let ctx = Context::new();
-    merge_persisted_workflow_into_context(&dir, &ctx).expect("merge workflow into context");
+    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx)
+        .expect("merge workflow into context");
     assert!(
         ctx.get_sync::<String>("branch_worktree_intent").is_some(),
         "resume/hooks must read branch_worktree_intent from Context after merge"

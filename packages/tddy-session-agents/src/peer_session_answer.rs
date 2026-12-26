@@ -102,7 +102,7 @@ pub fn resolve_exec_tool_worktree_for_user(
 
 /// The worktree root the `.session.yaml` in `session_dir` records.
 pub fn resolve_worktree_root_in_session_dir(session_dir: &Path) -> Result<PathBuf, Status> {
-    let meta = tddy_core::read_session_metadata(session_dir)
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|_| Status::failed_precondition("session not found or .session.yaml missing"))?;
     meta.repo_path
         .as_ref()

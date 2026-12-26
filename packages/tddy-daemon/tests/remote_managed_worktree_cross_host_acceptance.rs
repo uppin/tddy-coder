@@ -539,7 +539,7 @@ fn a_repo_linking_claude_skills_to_agents_skills(dir: &Path) {
 
 fn session_metadata_on(sessions_base: &Path, session_id: &str) -> tddy_core::SessionMetadata {
     let dir = unified_session_dir_path(sessions_base, session_id);
-    tddy_core::read_session_metadata(&dir)
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
         .unwrap_or_else(|e| panic!("session metadata for {session_id} must be readable: {e}"))
 }
 

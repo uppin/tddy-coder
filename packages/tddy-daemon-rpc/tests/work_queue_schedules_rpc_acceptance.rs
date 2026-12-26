@@ -39,7 +39,7 @@ struct AQueue {
 fn a_queue_of_two_items() -> AQueue {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let sessions_base = host.sessions.path().join("sessions");
-    let queues = SessionWorkQueues::new(sessions_base);
+    let queues = SessionWorkQueues::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");

@@ -17,7 +17,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::{ProcessToolHost, ToolHost};
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_core::{write_session_provider_account, SessionProviderAccount};
+use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
 use tddy_daemon_sandbox::tool_jail::route_hosts;
 use tddy_rpc::Code;
 use tddy_sandbox::HostPattern;
@@ -83,7 +83,8 @@ fn adas_vault_by_subject(
 /// A session directory whose start recorded Ada's Meta account.
 fn a_session_dir_on_the_meta_account() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session directory");
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),

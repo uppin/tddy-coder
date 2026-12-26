@@ -48,7 +48,7 @@ fn list_action_summaries_must_be_sorted_ascending_by_id() {
 
     // When
     let result = list_action_summaries_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(session),
         None,
         &std::env::temp_dir(),
@@ -123,7 +123,7 @@ fn resolve_allowlisted_path_must_accept_destination_inside_session_tree() {
 
     // When
     let got = resolve_allowlisted_path_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session,
         None,
         "out/artifact.txt",

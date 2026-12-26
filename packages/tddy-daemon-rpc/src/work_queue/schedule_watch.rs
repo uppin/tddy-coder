@@ -365,7 +365,7 @@ mod tests {
     async fn after_a_restart_queues_armed_by_a_mapped_user_are_watched_again_as_that_user() {
         // Given a host whose users[] maps the test user to `dev`, with one queue armed by `dev`
         // and one armed by an OS user nobody maps
-        let stacks = a_stack_host();
+        let stacks = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
         a_registered_project(&stacks.projects_dir());
         stacks.orchestrator("owner", a_queue_armed_by("dev"));
         stacks.orchestrator("stranger", a_queue_armed_by("nobody-maps-me"));

@@ -21,7 +21,7 @@ impl Presenter {
     /// change onto a base it was never cut from and report success.
     fn agent_activity_head_commit(&self) -> String {
         match self.activity.worktree.as_deref() {
-            Some(worktree) => crate::git_head::read_head_commit(worktree),
+            Some(worktree) => crate::git_head::read_head_commit_on(&tddy_fs::DiskFs, worktree),
             None => String::new(),
         }
     }
@@ -48,7 +48,7 @@ impl Presenter {
     /// `println!`/`eprintln!`).
     fn capture_agent_activity(&mut self, pev: &crate::ProgressEvent) {
         use crate::agent_activity::{
-            append_agent_activity, AgentActivityRecord, STATUS_COMPLETED, STATUS_ERROR,
+            append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_ERROR,
             STATUS_RUNNING,
         };
         let dir = match self.activity.dir.clone() {
@@ -137,7 +137,7 @@ impl Presenter {
             }
             _ => return,
         };
-        if let Err(e) = append_agent_activity(&dir, &record) {
+        if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, &dir, &record) {
             log::warn!(
                 target: "tddy_core::presenter",
                 "agent_activity: failed to persist tool call to {}: {}",

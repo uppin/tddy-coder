@@ -14,7 +14,7 @@ use tddy_cli_sessions::tmux::{
     ensure_reachable_here, kill_tmux_session_logged, tmux_session_alive, AgentTmuxStart,
 };
 use tddy_core::tab_roster::{
-    read_tab_roster, TabEntry, AGENT_KIND, CONVERSATION_ID_PROPERTY, HARNESS_PROPERTY,
+    read_tab_roster_on, TabEntry, AGENT_KIND, CONVERSATION_ID_PROPERTY, HARNESS_PROPERTY,
     TMUX_ATTACH_KIND, TMUX_KIND,
 };
 use tddy_daemon_sandbox::tab_jails::{TabJailSpawn, TabJails};
@@ -63,7 +63,7 @@ pub struct RosterRestore<'a> {
 /// cannot be restored is forgotten from the roster and reported `DROPPED` — the resume itself goes
 /// on.
 pub async fn restore_tab_roster(restore: RosterRestore<'_>) -> Vec<RestoredTab> {
-    let roster = match read_tab_roster(restore.session_dir) {
+    let roster = match read_tab_roster_on(&tddy_fs::DiskFs, restore.session_dir) {
         Ok(roster) => roster,
         Err(error) => {
             log::warn!(

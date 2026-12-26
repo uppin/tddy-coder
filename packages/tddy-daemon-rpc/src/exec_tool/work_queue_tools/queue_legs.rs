@@ -83,6 +83,7 @@ impl DaemonStackTools {
         )
         .await;
         let repo_root = tddy_core::repo_root_for_session(
+            &tddy_fs::DiskFs,
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
         );
         let found = tddy_work_queue::chain_health_reads::queue_chain_health(

@@ -21,7 +21,7 @@ use ensure_project_home_world::{
     World,
 };
 use project_home_support::{a_caller_token, git, PROJECT_ID};
-use tddy_core::{read_changeset, write_changeset, Changeset};
+use tddy_core::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     DeleteSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
@@ -117,8 +117,10 @@ impl World {
         let mut metadata = self.metadata_of(session_id);
         metadata.repo_path = Some(shared.to_string_lossy().into_owned());
         self.rewrite_metadata_of(session_id, &metadata);
-        let changeset = read_changeset(&dir).expect("the session's changeset reads");
-        write_changeset(
+        let changeset =
+            read_changeset_on(&tddy_fs::DiskFs, &dir).expect("the session's changeset reads");
+        write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &Changeset {
                 worktree: None,
@@ -481,7 +483,7 @@ async fn a_resumed_orchestrator_placed_before_per_session_homes_migrates_to_its_
     assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), world.origin_main());
     assert!(is_detached(&worktree), "on no branch");
     let dir = world.home.data.path().join("sessions").join(&orchestrator);
-    let changeset = read_changeset(&dir).expect("the changeset reads");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("the changeset reads");
     assert_eq!(
         changeset.worktree.as_deref(),
         worktree.to_str(),

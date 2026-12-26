@@ -152,6 +152,7 @@ fn a_pr_stack_orchestrator_recording_its_repo_only_in_session_metadata(
 ) {
     let dir = an_orchestrator_dir(sessions_base);
     write_session_yaml(
+        &tddy_fs::DiskFs,
         &dir,
         &a_session_metadata()
             .with_session_id(ORCHESTRATOR)
@@ -166,6 +167,7 @@ fn a_pr_stack_orchestrator_recording_its_repo_only_in_session_metadata(
 fn a_pr_stack_orchestrator_recording_no_repo_at_all(sessions_base: &Path) {
     let dir = an_orchestrator_dir(sessions_base);
     write_session_yaml(
+        &tddy_fs::DiskFs,
         &dir,
         &a_session_metadata()
             .with_session_id(ORCHESTRATOR)
@@ -178,7 +180,12 @@ fn a_pr_stack_orchestrator_recording_no_repo_at_all(sessions_base: &Path) {
 fn an_orchestrator_dir(sessions_base: &Path) -> PathBuf {
     let dir = sessions_base.join(SESSIONS_SUBDIR).join(ORCHESTRATOR);
     std::fs::create_dir_all(&dir).unwrap();
-    tddy_core::write_changeset(&dir, &a_changeset().with_recipe("pr-stack").build()).unwrap();
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
+        &dir,
+        &a_changeset().with_recipe("pr-stack").build(),
+    )
+    .unwrap();
     dir
 }
 

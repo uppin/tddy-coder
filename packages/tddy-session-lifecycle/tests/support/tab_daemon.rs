@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::tab_roster::{read_tab_roster, TabEntry, TabRoster};
+use tddy_core::tab_roster::{read_tab_roster_on, TabEntry, TabRoster};
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -119,7 +119,7 @@ fn a_recorded_session(sessions_base: &Path, worktree: &Path, tmux_session: Optio
         .without_pid()
         .build();
     metadata.tmux_session = tmux_session.map(str::to_string);
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -164,7 +164,8 @@ impl TabDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster(&self.session_dir()).expect("the session's tabs.yaml reads")
+        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+            .expect("the session's tabs.yaml reads")
     }
 
     /// The roster's entry for `terminal_id`.

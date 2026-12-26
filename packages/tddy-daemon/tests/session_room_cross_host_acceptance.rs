@@ -483,19 +483,19 @@ impl SplitSession {
             .expect("a split session must start")
             .into_inner();
 
-        let agent_meta = tddy_core::read_session_metadata(&unified_session_dir_path(
-            &agent.sessions_base,
-            &started.session_id,
-        ))
+        let agent_meta = tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(&agent.sessions_base, &started.session_id),
+        )
         .expect("the agent session's metadata must be readable");
         let codebase_session_id = agent_meta
             .codebase_session_id
             .expect("a split session records the workspace session holding its codebase");
         let worktree = PathBuf::from(
-            tddy_core::read_session_metadata(&unified_session_dir_path(
-                &codebase.sessions_base,
-                &codebase_session_id,
-            ))
+            tddy_core::read_session_metadata_on(
+                &tddy_fs::DiskFs,
+                &unified_session_dir_path(&codebase.sessions_base, &codebase_session_id),
+            )
             .expect("the workspace session's metadata must be readable")
             .repo_path
             .expect("the workspace session records its worktree"),

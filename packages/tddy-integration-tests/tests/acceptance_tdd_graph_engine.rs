@@ -8,7 +8,7 @@ mod common;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tddy_core::backend::MockBackend;
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::graph::{ExecutionStatus, GraphBuilder};
 use tddy_core::workflow::runner::FlowRunner;
@@ -264,7 +264,7 @@ async fn workflow_engine_run_goal_plan_completes() {
     };
 
     // When
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let backend: SharedBackend = SharedBackend::stub();
     let engine = common::tdd_engine(backend.clone(), storage_dir.clone());
@@ -325,7 +325,7 @@ async fn workflow_engine_run_full_workflow_completes_with_stub() {
     };
 
     // When
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let backend: SharedBackend = SharedBackend::stub();
     let engine = common::tdd_engine(backend.clone(), storage_dir.clone());

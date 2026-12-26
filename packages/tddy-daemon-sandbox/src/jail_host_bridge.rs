@@ -127,7 +127,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
             // AC1 of the same document. Read from the filesystem, not by spawning `git rev-parse`:
             // this runs on every in-jail tool call. An unresolvable HEAD stamps an empty string
             // rather than a fabricated sha.
-            head_commit: tddy_core::git_head::read_head_commit(&self.worktree),
+            head_commit: tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, &self.worktree),
             // The covering tick is the session room's poll loop to attribute; `0` is the wire's
             // "no tick has covered it yet".
             activity_seq: 0,
@@ -166,7 +166,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
             // Read again rather than copied from the `running` row: the call that just finished may
             // have been a `Bash` that committed, and this row is a record of where the checkout
             // stood when *it* was written.
-            head_commit: tddy_core::git_head::read_head_commit(&self.worktree),
+            head_commit: tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, &self.worktree),
             activity_seq: 0,
             changed_paths: declared_paths,
         };
@@ -195,8 +195,11 @@ impl DaemonToolHandler {
         session_id: &str,
         record: &tddy_core::agent_activity::AgentActivityRecord,
     ) {
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity(&self.session_dir, record)
-        {
+        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir,
+            record,
+        ) {
             log::warn!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "agent_activity: failed to persist {} row for session {}: {}",

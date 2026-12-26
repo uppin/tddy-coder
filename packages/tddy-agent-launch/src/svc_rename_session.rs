@@ -26,11 +26,12 @@ impl LaunchSessions {
         validate_session_id_segment(&req.session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let recorded =
-            tokio::task::spawn_blocking(move || rename_session(&session_dir, &req.display_name))
-                .await
-                .map_err(|e| Status::internal(format!("renaming the session failed: {e}")))?
-                .map_err(status_of_refused_rename)?;
+        let recorded = tokio::task::spawn_blocking(move || {
+            rename_session(&tddy_fs::DiskFs, &session_dir, &req.display_name)
+        })
+        .await
+        .map_err(|e| Status::internal(format!("renaming the session failed: {e}")))?
+        .map_err(status_of_refused_rename)?;
         Ok(Response::new(RenameSessionResponse {
             display_name: recorded.unwrap_or_default(),
         }))

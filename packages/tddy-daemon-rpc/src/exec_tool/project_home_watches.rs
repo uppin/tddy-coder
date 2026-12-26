@@ -82,7 +82,7 @@ impl DaemonProjectHome {
             ));
         }
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|_| {
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|_| {
             format!(
                 "session {session_id} cannot be seen on this host: it has no session record here — name a session of this project on this host (ListProjectSessions)"
             )
@@ -102,8 +102,11 @@ const HOST_LOOKUP_DEADLINE: Duration = Duration::from_secs(5);
 impl DaemonProjectHome {
     /// Whether this host holds a record of `session_id` (of any project).
     fn holds_a_record_of(&self, session_id: &str) -> bool {
-        tddy_core::read_session_metadata(&unified_session_dir_path(&self.sessions_base, session_id))
-            .is_ok()
+        tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &unified_session_dir_path(&self.sessions_base, session_id),
+        )
+        .is_ok()
     }
 
     /// The other host holding `session_id` in the caller's project, as that host lists it — with

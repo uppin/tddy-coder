@@ -20,7 +20,8 @@ async fn ask_and_approve_round_trip_over_the_stdio_rpc_transport() {
         std::env::temp_dir().join(format!("tddy-toolcall-stdio-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
     let (socket_path, tool_rx) =
-        start_toolcall_listener(None, None, tddy_data_dir).expect("start toolcall listener");
+        start_toolcall_listener(tddy_fs_testing::disk_fs(), None, None, tddy_data_dir)
+            .expect("start toolcall listener");
     std::thread::spawn(move || {
         for request in tool_rx.iter().take(2) {
             match request {

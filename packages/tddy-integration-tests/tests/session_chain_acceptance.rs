@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
-use tddy_core::resolve_chain_integration_base_ref_from_parent_session;
+use tddy_core::changeset::{write_changeset_on, Changeset, ChangesetState};
+use tddy_core::resolve_chain_integration_base_ref_from_parent_session_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::workflow::ids::WorkflowState;
 
@@ -71,10 +71,11 @@ fn chain_base_resolved_from_parent_session_changeset_branch() {
     };
 
     // When
-    write_changeset(&parent_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).unwrap();
 
-    let origin_ref = resolve_chain_integration_base_ref_from_parent_session(
+    let origin_ref = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,
         &repo_canon,
@@ -113,10 +114,11 @@ fn chain_rejected_when_parent_has_no_branch() {
     };
 
     // When
-    write_changeset(&parent_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).unwrap();
 
-    let err = resolve_chain_integration_base_ref_from_parent_session(
+    let err = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,
         &repo_canon,
@@ -162,10 +164,11 @@ fn chain_rejects_when_parent_changeset_omits_repo_path() {
     };
 
     // When
-    write_changeset(&parent_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).unwrap();
 
-    let got = resolve_chain_integration_base_ref_from_parent_session(
+    let got = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,
         &repo_canon,

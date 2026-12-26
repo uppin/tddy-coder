@@ -66,7 +66,7 @@ impl ExecToolRpcHandler {
         let os_user = self.os_user_of(&req.session_token).ok()?;
         let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).ok()?;
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).ok()?;
         if metadata.project_id.is_empty() {
             return None;
         }

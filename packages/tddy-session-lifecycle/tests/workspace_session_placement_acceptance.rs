@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     DeleteSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
@@ -136,9 +136,12 @@ impl ADaemon {
 
     /// The directory the session recorded it runs in (`.session.yaml` `repo_path`).
     fn directory_of(&self, session_id: &str) -> Option<String> {
-        read_session_metadata(&self.sessions_base.join("sessions").join(session_id))
-            .expect(".session.yaml is written")
-            .repo_path
+        read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.sessions_base.join("sessions").join(session_id),
+        )
+        .expect(".session.yaml is written")
+        .repo_path
     }
 }
 

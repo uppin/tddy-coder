@@ -106,7 +106,7 @@ async fn a_workspace_session() -> Workspace {
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),

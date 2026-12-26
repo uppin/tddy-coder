@@ -11,7 +11,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_core::tab_roster::{
-    read_tab_roster, write_tab_roster, LaunchNode, TabEntry, TabRoster, AGENT_KIND,
+    read_tab_roster_on, write_tab_roster_on, LaunchNode, TabEntry, TabRoster, AGENT_KIND,
     CONVERSATION_ID_PROPERTY, SESSION_PROPERTY, TMUX_KIND,
 };
 use tddy_rpc::{Code, Request, Status};
@@ -159,7 +159,8 @@ impl ADaemonWithATarget {
     }
 
     fn roster_of(&self, session_id: &str) -> TabRoster {
-        read_tab_roster(&self.session_dir(session_id)).expect("the session's tabs.yaml reads")
+        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session's tabs.yaml reads")
     }
 
     /// The roster's entry for `terminal_id`.
@@ -502,7 +503,8 @@ async fn the_startup_re_attach_leaves_a_target_tmux_tab_whose_tmux_session_is_go
     let session_id = a_running_session_on_the_target(&daemon).await;
     daemon.stop(&session_id).await;
     let os_user = std::env::var("USER").expect("the test runs as a named user");
-    write_tab_roster(
+    write_tab_roster_on(
+        &tddy_fs::DiskFs,
         &daemon.session_dir(&session_id),
         &TabRoster {
             tabs: vec![TabEntry::new(

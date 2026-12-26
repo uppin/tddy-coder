@@ -5,7 +5,7 @@
 //! produces a valid value. Tests override only the fields relevant to the scenario.
 
 use crate::changeset::{Changeset, ChangesetWorkflow};
-use crate::{write_session_metadata, SessionAgentRecord, SessionMetadata};
+use crate::{write_session_metadata_on, SessionAgentRecord, SessionMetadata};
 
 // ─── Changeset ──────────────────────────────────────────────────────────────
 
@@ -226,8 +226,12 @@ impl SessionMetadataBuilder {
 
 /// Write a [`SessionMetadata`] YAML to `{session_dir}/.session.yaml`.
 ///
-/// Convenience wrapper over [`write_session_metadata`] for test setup.
-pub fn write_session_yaml(session_dir: &std::path::Path, metadata: &SessionMetadata) {
-    write_session_metadata(session_dir, metadata)
+/// Convenience wrapper over [`write_session_metadata_on`] for test setup.
+pub fn write_session_yaml(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &std::path::Path,
+    metadata: &SessionMetadata,
+) {
+    write_session_metadata_on(fs, session_dir, metadata)
         .expect("write_session_metadata must succeed in test setup");
 }

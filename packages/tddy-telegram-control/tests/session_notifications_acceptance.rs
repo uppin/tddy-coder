@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -106,7 +106,7 @@ fn write_claude_cli_session(session_dir: &std::path::Path, initial_activity_stat
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
 }
 
 fn tracked_with_bound_chat() -> SharedTelegramTrackedSessionCoordinator {

@@ -178,12 +178,10 @@ impl LaunchNode {
 }
 
 /// The roster of the session in `session_dir`; an empty roster when the session has none yet.
-pub fn read_tab_roster(session_dir: &Path) -> anyhow::Result<TabRoster> {
-    read_tab_roster_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_tab_roster`] through the filesystem port.
-pub fn read_tab_roster_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> anyhow::Result<TabRoster> {
+pub fn read_tab_roster_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> anyhow::Result<TabRoster> {
     let path = session_dir.join(TAB_ROSTER_FILENAME);
     let text = match fs.read_to_string(&path) {
         Ok(text) => text,
@@ -198,13 +196,8 @@ pub fn read_tab_roster_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> anyhow::R
 
 /// Replace the roster of the session in `session_dir` with `roster`, atomically: a failed rewrite
 /// leaves the previous file standing.
-pub fn write_tab_roster(session_dir: &Path, roster: &TabRoster) -> anyhow::Result<()> {
-    write_tab_roster_on(&tddy_fs::DiskFs, session_dir, roster)
-}
-
-/// [`write_tab_roster`] through the filesystem port.
 pub fn write_tab_roster_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     roster: &TabRoster,
 ) -> anyhow::Result<()> {

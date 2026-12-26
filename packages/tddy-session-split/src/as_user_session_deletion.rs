@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects::project_storage;
 use tddy_remote_shell::RemoteShell;
@@ -37,7 +37,7 @@ pub async fn delete_session_directory_via_shell(
         ));
     }
 
-    let metadata = read_session_metadata(&session_dir).ok();
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).ok();
     let session_worktree = metadata
         .as_ref()
         .filter(|m| {

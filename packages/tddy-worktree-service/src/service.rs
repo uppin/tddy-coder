@@ -340,12 +340,14 @@ impl WorktreeService for WorktreeServiceImpl {
                     .and_then(|git| {
                         tddy_core::resolve_persisted_worktree_integration_base_for_session(
                             &git,
+                            &tddy_fs::DiskFs,
                             &session_dir_blocking,
                             &repo_blocking,
                         )
                         .and_then(|base_ref| {
                             tddy_core::setup_worktree_for_session_with_integration_base(
                                 &git,
+                                &tddy_fs::DiskFs,
                                 &repo_blocking,
                                 &session_dir_blocking,
                                 &base_ref,

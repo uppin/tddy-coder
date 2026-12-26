@@ -20,9 +20,13 @@ async fn list_actions_and_invoke_action_round_trip_over_the_stdio_rpc_transport(
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-toolcall-stdio-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
-    let (socket_path, _tool_rx) =
-        start_toolcall_listener(None, Some(repo.path().to_path_buf()), tddy_data_dir)
-            .expect("start toolcall listener");
+    let (socket_path, _tool_rx) = start_toolcall_listener(
+        tddy_fs_testing::disk_fs(),
+        None,
+        Some(repo.path().to_path_buf()),
+        tddy_data_dir,
+    )
+    .expect("start toolcall listener");
 
     // When listing actions over the new stdio-RPC transport
     let list_response = tokio::time::timeout(

@@ -48,7 +48,8 @@ fn a_daemon_with_a_git_session() -> ADaemonWithASession {
         .with_project_id("proj-1")
         .with_repo_path(worktree.to_str().expect("utf-8"))
         .build();
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("session metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("session metadata");
 
     let service = test_service(sessions.path().to_path_buf());
     ADaemonWithASession {

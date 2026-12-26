@@ -3,8 +3,8 @@
 
 use pretty_assertions::assert_eq;
 use tddy_changeset::pending_question::{
-    clear_pending_question, read_pending_question, write_pending_question, PendingQuestion,
-    PENDING_QUESTION_FILE,
+    clear_pending_question_on, read_pending_question_on, write_pending_question_on,
+    PendingQuestion, PENDING_QUESTION_FILE,
 };
 
 fn a_question() -> PendingQuestion {
@@ -24,11 +24,11 @@ fn a_written_question_is_read_back_whole() {
     let dir = tempfile::tempdir().unwrap();
 
     // When
-    write_pending_question(dir.path(), &a_question()).unwrap();
+    write_pending_question_on(&tddy_fs_testing::DiskFs, dir.path(), &a_question()).unwrap();
 
     // Then
     assert_eq!(
-        read_pending_question(dir.path()).unwrap(),
+        read_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap(),
         Some(a_question())
     );
     assert!(dir.path().join(PENDING_QUESTION_FILE).is_file());
@@ -38,7 +38,7 @@ fn a_written_question_is_read_back_whole() {
 fn a_new_question_replaces_the_last() {
     // Given
     let dir = tempfile::tempdir().unwrap();
-    write_pending_question(dir.path(), &a_question()).unwrap();
+    write_pending_question_on(&tddy_fs_testing::DiskFs, dir.path(), &a_question()).unwrap();
     let next = PendingQuestion {
         kind: "text".to_string(),
         question: "Name the branch".to_string(),
@@ -46,24 +46,30 @@ fn a_new_question_replaces_the_last() {
     };
 
     // When
-    write_pending_question(dir.path(), &next).unwrap();
+    write_pending_question_on(&tddy_fs_testing::DiskFs, dir.path(), &next).unwrap();
 
     // Then
-    assert_eq!(read_pending_question(dir.path()).unwrap(), Some(next));
+    assert_eq!(
+        read_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap(),
+        Some(next)
+    );
 }
 
 #[test]
 fn a_cleared_session_waits_on_nothing_and_clearing_twice_is_fine() {
     // Given
     let dir = tempfile::tempdir().unwrap();
-    write_pending_question(dir.path(), &a_question()).unwrap();
+    write_pending_question_on(&tddy_fs_testing::DiskFs, dir.path(), &a_question()).unwrap();
 
     // When
-    clear_pending_question(dir.path()).unwrap();
-    clear_pending_question(dir.path()).unwrap();
+    clear_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
+    clear_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
     // Then
-    assert_eq!(read_pending_question(dir.path()).unwrap(), None);
+    assert_eq!(
+        read_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap(),
+        None
+    );
 }
 
 #[test]
@@ -72,5 +78,8 @@ fn a_session_that_never_waited_has_no_question() {
     let dir = tempfile::tempdir().unwrap();
 
     // Then
-    assert_eq!(read_pending_question(dir.path()).unwrap(), None);
+    assert_eq!(
+        read_pending_question_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap(),
+        None
+    );
 }

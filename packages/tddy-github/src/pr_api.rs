@@ -311,7 +311,9 @@ fn ask_the_session_host() -> Result<String, String> {
                     .enable_all()
                     .build()
                     .map_err(|e| format!("could not ask the session host for a GitHub token: {e}"))?
-                    .block_on(tddy_core::toolcall::request_github_token_from_session())
+                    .block_on(tddy_core::toolcall::request_github_token_from_session(
+                        &tddy_fs::DiskFs,
+                    ))
             })
             .join()
             .map_err(|_| "asking the session host for a GitHub token panicked".to_string())?

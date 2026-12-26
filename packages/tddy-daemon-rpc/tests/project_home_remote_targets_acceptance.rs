@@ -253,7 +253,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -265,9 +265,10 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 }
 
@@ -600,7 +601,8 @@ impl TwoHosts {
             self.a.sessions.path(),
             &self.on_a,
         );
-        let mut meta = tddy_core::read_session_metadata(&model).expect("session metadata");
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &model)
+            .expect("session metadata");
         meta.session_id = SPLIT_AGENT_HALF.to_string();
         meta.session_type = Some("claude-cli".to_string());
         meta.repo_path = None;
@@ -613,7 +615,8 @@ impl TwoHosts {
             SPLIT_AGENT_HALF,
         );
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
         SPLIT_AGENT_HALF.to_string()
     }
 }
@@ -704,9 +707,9 @@ async fn a_session_with_no_worktree_and_no_codebase_is_still_refused_by_worktree
         world.a.sessions.path(),
         &world.on_a,
     );
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.repo_path = None;
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 
     // When the home session diffs it
     let diff = world

@@ -23,20 +23,21 @@ pub fn resolve_session_label(
 ) -> String {
     let session_dir = tddy_core::unified_session_dir_path(sessions_base, session_id);
 
-    let (display_name, repo_path) = tddy_core::read_session_metadata(&session_dir)
-        .map(|meta| {
-            (
-                meta.display_name.unwrap_or_default(),
-                meta.repo_path.unwrap_or_default(),
-            )
-        })
-        .unwrap_or_else(|e| {
-            log::debug!(
-                target: "tddy_daemon::session_notifications",
-                "resolve_session_label: no readable .session.yaml for session {session_id}: {e}"
-            );
-            (String::new(), String::new())
-        });
+    let (display_name, repo_path) =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map(|meta| {
+                (
+                    meta.display_name.unwrap_or_default(),
+                    meta.repo_path.unwrap_or_default(),
+                )
+            })
+            .unwrap_or_else(|e| {
+                log::debug!(
+                    target: "tddy_daemon::session_notifications",
+                    "resolve_session_label: no readable .session.yaml for session {session_id}: {e}"
+                );
+                (String::new(), String::new())
+            });
 
     // A name the session was given wins over anything derived, and costs nothing more to read.
     if !display_name.trim().is_empty() {

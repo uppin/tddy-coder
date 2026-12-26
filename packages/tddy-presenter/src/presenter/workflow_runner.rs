@@ -12,7 +12,7 @@ use std::sync::mpsc;
 use crate::workflow::graph::{ElicitationEvent, ExecutionResult, ExecutionStatus};
 use crate::workflow::recipe::WorkflowRecipe;
 use crate::{
-    get_session_for_tag, read_changeset, write_changeset_atomic, ClarificationQuestion,
+    get_session_for_tag, read_changeset_on, write_changeset_atomic_on, ClarificationQuestion,
     GithubPrStatus, SharedBackend, WorkflowEngine,
 };
 
@@ -156,7 +156,7 @@ fn run_post_workflow_elicitation_rounds(
         GITHUB_PR_OPERATOR_LABEL_YES, SESSION_WORKTREE_LABEL_YES,
     };
 
-    let mut cs = match read_changeset(session_dir) {
+    let mut cs = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
         Ok(c) => c,
         Err(e) => {
             log::debug!(
@@ -187,7 +187,7 @@ fn run_post_workflow_elicitation_rounds(
             url: None,
             error: None,
         });
-        if let Err(e) = write_changeset_atomic(session_dir, &cs) {
+        if let Err(e) = write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs) {
             log::warn!(
                 target: "tddy_core::presenter::workflow_runner",
                 "post-workflow: persist github_pr_status failed: {e}"
@@ -212,7 +212,7 @@ fn run_post_workflow_elicitation_rounds(
         let remove = first == SESSION_WORKTREE_LABEL_YES;
         let wf = cs.workflow.get_or_insert_with(Default::default);
         wf.operator_remove_session_worktree = Some(remove);
-        if let Err(e) = write_changeset_atomic(session_dir, &cs) {
+        if let Err(e) = write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs) {
             log::warn!(
                 target: "tddy_core::presenter::workflow_runner",
                 "post-workflow: persist operator_remove_session_worktree failed: {e}"
@@ -257,14 +257,14 @@ fn handle_elicitation(
                     )));
                     return false;
                 }
-                let feature_input = read_changeset(session_dir)
+                let feature_input = read_changeset_on(&tddy_fs::DiskFs, session_dir)
                     .ok()
                     .and_then(|c| c.initial_prompt.clone())
                     .unwrap_or_else(|| "feature".to_string());
-                let session_id_for_refine = read_changeset(session_dir)
+                let session_id_for_refine = read_changeset_on(&tddy_fs::DiskFs, session_dir)
                     .ok()
                     .and_then(|c| get_session_for_tag(&c, ctx.recipe.start_goal().as_str()));
-                let output_dir_refine = read_changeset(session_dir)
+                let output_dir_refine = read_changeset_on(&tddy_fs::DiskFs, session_dir)
                     .ok()
                     .and_then(|c| c.repo_path.clone())
                     .map(PathBuf::from)
@@ -472,10 +472,11 @@ fn run_start_goal_without_output_dir(
             "[workflow_runner] run_start_goal_without_output_dir: wrote changeset.yaml recipe={}",
             recipe_name
         );
-        if let Err(e) = crate::changeset::write_changeset(dir, &init_cs) {
+        if let Err(e) = crate::changeset::write_changeset_on(&tddy_fs::DiskFs, dir, &init_cs) {
             log::warn!("write_changeset (run_start_goal_without_output_dir): {}", e);
         }
-        if let Err(e) = crate::session_metadata::write_initial_tool_session_metadata(
+        if let Err(e) = crate::session_metadata::write_initial_tool_session_metadata_on(
+            &tddy_fs::DiskFs,
             dir,
             crate::session_metadata::InitialToolSessionMetadataOpts {
                 project_id: String::new(),
@@ -739,7 +740,7 @@ pub fn run_workflow(
     // respawn. Reuses the session bootstrap above (session_dir resolved). Otherwise falls through to
     // the engine path below (unchanged).
     if super::agent_driven_enabled() && super::backend_is_agent_driven(backend.as_arc().name()) {
-        let cs = read_changeset(&session_dir).ok();
+        let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
         let feature_prompt = initial_prompt_for_ctx
             .clone()
             .or_else(|| cs.as_ref().and_then(|c| c.initial_prompt.clone()))
@@ -771,7 +772,7 @@ pub fn run_workflow(
         return;
     }
 
-    let cs_pre = read_changeset(&session_dir).ok();
+    let cs_pre = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
     // Use repo_path from changeset for resume from any directory; fall back to resolved output_dir.
     let effective_output_dir = cs_pre
         .as_ref()
@@ -867,7 +868,7 @@ pub fn run_workflow(
         }
     }
 
-    let cs = read_changeset(&session_dir).ok();
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).ok();
     // Feature text for PlanTask: UI prompt wins; otherwise resume from changeset when session_dir was set without initial_prompt.
     let mut feature_input_for_workflow = initial_prompt_for_ctx.clone().or_else(|| {
         cs.as_ref()
@@ -883,7 +884,9 @@ pub fn run_workflow(
     // Record the recipe now that the resume-vs-fresh-start decisions above have already read
     // `cs` — done here (not earlier) so an eagerly-created changeset.yaml never masquerades as
     // pre-existing session state to the `start_goal`/`feature_input_for_workflow` resolution above.
-    if let Err(e) = crate::changeset::ensure_changeset_recipe(&session_dir, recipe.name()) {
+    if let Err(e) =
+        crate::changeset::ensure_changeset_recipe_on(&tddy_fs::DiskFs, &session_dir, recipe.name())
+    {
         log::warn!("ensure_changeset_recipe (run_workflow): {}", e);
     }
 

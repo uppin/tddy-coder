@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_core::agent_activity::{
-    append_agent_activity, read_agent_activity, AgentActivityRecord, STATUS_COMPLETED,
+    append_agent_activity_on, read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
     STATUS_RUNNING,
 };
 use tddy_daemon_livekit::session_room::{
@@ -134,12 +134,14 @@ fn the_log_after_recording(
     session_dir: &Path,
     row: AgentActivityRecord,
 ) -> Vec<AgentActivityRecord> {
-    append_agent_activity(session_dir, &row).expect("the session's log must be writable");
+    append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &row)
+        .expect("the session's log must be writable");
     the_log(session_dir)
 }
 
 fn the_log(session_dir: &Path) -> Vec<AgentActivityRecord> {
-    read_agent_activity(session_dir).expect("the session's log must be readable")
+    read_agent_activity_on(&tddy_fs::DiskFs, session_dir)
+        .expect("the session's log must be readable")
 }
 
 /// One poll tick's activity step, as the loop performs it: decide, record the delta the decision
@@ -246,7 +248,8 @@ fn two_calls_in_one_tick_share_its_seq_and_each_resolve_to_their_own_patch() {
     std::fs::write(repo.path().join("beta.txt"), "from call b\n").expect("write");
     let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
     let session = tempfile::tempdir().expect("tempdir");
-    append_agent_activity(
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
         session.path(),
         &a_tool_call("call-a").that_wrote(&["alpha.txt"]).build(),
     )

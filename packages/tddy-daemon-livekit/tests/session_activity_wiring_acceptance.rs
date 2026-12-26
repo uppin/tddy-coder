@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_livekit::session_room::{
-    read_head_commit, snapshot_worktree, tick_delta, write_wip_tree_within, WorktreeSnapshot,
+    read_head_commit_on, snapshot_worktree, tick_delta, write_wip_tree_within, WorktreeSnapshot,
 };
 
 const A_GENEROUS_BUDGET: Duration = Duration::from_secs(30);
@@ -75,7 +75,7 @@ fn reads_the_commit_a_checkout_is_on() {
     a_session_worktree(repo.path());
 
     // When
-    let head = read_head_commit(repo.path());
+    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
 
     // Then it agrees with git, which is the whole contract — this exists only to answer the same
     // question `rev-parse HEAD` answers, without paying for a process on every tool call.
@@ -93,7 +93,7 @@ fn reads_a_detached_head() {
     git(repo.path(), &["checkout", "--detach", &first]);
 
     // When
-    let head = read_head_commit(repo.path());
+    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
 
     // Then the sha is read straight out of HEAD rather than followed as a ref.
     assert_eq!(head, first);
@@ -107,7 +107,7 @@ fn reads_a_head_only_packed_refs_still_knows() {
     git(repo.path(), &["pack-refs", "--all"]);
 
     // When
-    let head = read_head_commit(repo.path());
+    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
 
     // Then it resolves anyway. A loose-ref-only reader would answer "" on any repository that has
     // been garbage-collected, which is every long-lived one.
@@ -138,7 +138,7 @@ fn reads_the_head_of_a_linked_git_worktree() {
     );
 
     // When
-    let head = read_head_commit(&linked);
+    let head = read_head_commit_on(&tddy_fs::DiskFs, &linked);
 
     // Then the gitdir indirection is followed. This is the shape every session worktree has, so a
     // reader that only understood a `.git` directory would answer "" for all of them.
@@ -165,7 +165,7 @@ fn reads_the_head_of_a_linked_worktree_whose_ref_is_packed_in_the_common_dir() {
     git(project.path(), &["pack-refs", "--all"]);
 
     // When
-    let head = read_head_commit(&linked);
+    let head = read_head_commit_on(&tddy_fs::DiskFs, &linked);
 
     // Then it is found in the COMMON dir's packed-refs, not beside the worktree's own HEAD —
     // a linked worktree has its own HEAD but shares the repository's refs.
@@ -179,7 +179,7 @@ fn reports_an_unborn_branch_as_no_commit_rather_than_inventing_one() {
     an_unborn_repository(repo.path());
 
     // When
-    let head = read_head_commit(repo.path());
+    let head = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
 
     // Then it is empty. A fabricated sha would make every record claim a base commit that does not
     // exist, and a mirror trusting it would be confidently wrong rather than merely uninformed.
@@ -192,7 +192,7 @@ fn reports_a_directory_that_is_not_a_repository_as_no_commit() {
     let not_a_repo = tempfile::tempdir().expect("tempdir");
 
     // When
-    let head = read_head_commit(not_a_repo.path());
+    let head = read_head_commit_on(&tddy_fs::DiskFs, not_a_repo.path());
 
     // Then
     assert_eq!(head, "");
@@ -206,7 +206,7 @@ fn agrees_with_the_snapshot_the_poll_loop_takes_of_the_same_checkout() {
     let snapshot = snapshot_worktree(repo.path());
 
     // When the cheap reader answers the same question
-    let read = read_head_commit(repo.path());
+    let read = read_head_commit_on(&tddy_fs::DiskFs, repo.path());
 
     // Then the two agree, and both agree with git. Comparing them to each other alone would pass
     // on two empty strings, which is what a wholly broken reader returns.

@@ -192,7 +192,7 @@ struct VaultBackedHost {
 }
 
 fn a_vault_backed_host() -> VaultBackedHost {
-    let host = a_stack_host();
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
     let (_vault_dir, vaults, access) = access_to_ada_s_vault_without_identifiers();
     write_projects(
@@ -318,7 +318,7 @@ fn a_queue_linking(child: Option<&str>) -> WorkQueue {
 #[test]
 fn a_session_owning_a_queue_is_its_owner_whatever_its_role() {
     // Given a session with no orchestrator role that owns a queue
-    let host = a_stack_host();
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
 
     // When it is read
@@ -340,11 +340,11 @@ fn a_session_owning_a_queue_is_its_owner_whatever_its_role() {
 #[test]
 fn an_orchestrator_role_session_owning_no_queue_has_no_access() {
     // Given a project-home session that owns no queue (access never reads the role)
-    let host = a_stack_host();
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = host.session("main", Changeset::default());
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 
     // When it is read
     let caller = work_queue_caller_of(host.base(), "main").unwrap();
@@ -477,7 +477,7 @@ fn a_401_from_a_vault_backed_read_is_recorded_against_the_vault_owner() {
 #[test]
 fn a_session_with_no_record_is_refused_rather_than_read_as_ordinary() {
     // Given a session id with nothing on disk
-    let host = a_stack_host();
+    let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
 
     // When it is read
     let refusal =

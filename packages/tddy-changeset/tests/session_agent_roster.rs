@@ -11,7 +11,7 @@
 
 use tddy_changeset::session_agent::{AgentId, SessionAgentRecord};
 use tddy_changeset::session_metadata::{
-    read_session_metadata, write_session_metadata, SessionMetadata, SESSION_METADATA_FILENAME,
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata, SESSION_METADATA_FILENAME,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -299,10 +299,12 @@ fn round_trips_a_roster_through_the_session_file() {
         agents_rev: 7,
         ..a_session_metadata("sess-roster")
     };
-    write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
 
     // When
-    let read = read_session_metadata(&session_dir).expect("read metadata");
+    let read =
+        read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).expect("read metadata");
 
     // Then
     read.agents
@@ -326,7 +328,8 @@ fn omits_the_roster_from_the_session_file_when_it_is_empty() {
     let metadata = a_session_metadata("sess-roster");
 
     // When
-    write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
 
     // Then
     let yaml = std::fs::read_to_string(session_dir.join(SESSION_METADATA_FILENAME))
@@ -387,7 +390,8 @@ specialized_agents:
     let metadata: SessionMetadata = serde_yaml::from_str(yaml).expect("legacy YAML must parse");
 
     // When
-    write_session_metadata(&session_dir, &metadata).expect("rewrite metadata");
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .expect("rewrite metadata");
 
     // Then
     let rewritten = std::fs::read_to_string(session_dir.join(SESSION_METADATA_FILENAME))

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::{write_changeset, write_session_metadata, Changeset, SessionMetadata};
+use tddy_core::{write_changeset_on, write_session_metadata_on, Changeset, SessionMetadata};
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_session_split::as_user_session_deletion::delete_session_directory_via_shell;
@@ -39,7 +39,8 @@ fn write_project_and_session(
 
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    write_session_metadata(
+    write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,
@@ -83,7 +84,8 @@ fn write_project_and_session(
     )
     .expect("write metadata");
 
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &Changeset {
             worktree: changeset_worktree.map(str::to_string),

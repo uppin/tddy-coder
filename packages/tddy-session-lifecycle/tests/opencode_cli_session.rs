@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     ConnectSessionRequest, ListSessionsRequest, ResumeSessionRequest,
@@ -263,7 +263,8 @@ async fn an_opencode_session_records_its_type_model_and_worktree() {
     let session_id = daemon.start(an_opencode_start_request()).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect(".session.yaml");
     assert_eq!(meta.session_type.as_deref(), Some("opencode-cli"));
     assert_eq!(meta.model.as_deref(), Some(TEST_MODEL));
     assert!(meta.pid.is_some());
@@ -282,7 +283,8 @@ async fn an_opencode_session_runs_in_its_own_worktree() {
     let session_id = daemon.start(an_opencode_start_request()).await.unwrap();
 
     // Then the worktree is a daemon-managed one, cut for this session
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).unwrap();
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id)).unwrap();
     let worktree = PathBuf::from(meta.repo_path.expect("a worktree"));
     assert!(
         worktree.join(".git").exists(),
@@ -388,7 +390,7 @@ async fn resuming_an_opencode_session_marks_it_active_again() {
     daemon.resume(STOPPED_SESSION_ID).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.status, "active");
     assert!(meta.pid.is_some());
     assert_eq!(meta.session_type.as_deref(), Some("opencode-cli"));
@@ -550,7 +552,8 @@ async fn a_muse_session_records_its_type_model_and_worktree() {
     let session_id = daemon.start(a_muse_start_request()).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect(".session.yaml");
     assert_eq!(meta.session_type.as_deref(), Some("muse-cli"));
     assert_eq!(meta.model.as_deref(), Some(MUSE_MODEL));
     assert!(meta.pid.is_some());
@@ -641,7 +644,7 @@ async fn resuming_a_muse_session_marks_it_active_again() {
     daemon.resume(STOPPED_SESSION_ID).await.unwrap();
 
     // Then
-    let meta = read_session_metadata(&session_dir).unwrap();
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.status, "active");
     assert!(meta.pid.is_some());
     assert_eq!(meta.session_type.as_deref(), Some("muse-cli"));

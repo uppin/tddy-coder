@@ -5,7 +5,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{
     ClarificationQuestion, MockBackend, QuestionOption, SharedBackend, StubBackend, WorkflowEngine,
@@ -133,7 +133,8 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
         .await
         .expect("plan should succeed");
 
-    let changeset = read_changeset(&session_dir).expect("changeset should exist");
+    let changeset =
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset should exist");
 
     // Then
     assert_eq!(
@@ -199,7 +200,8 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
         "PRD.md should contain TODO content (merged as last section)"
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset should exist");
+    let changeset =
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset should exist");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("Planned"),
@@ -241,7 +243,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     // Then
     assert!(result.is_err(), "planning should fail");
     if let Ok((session_dir, _)) = result {
-        if let Ok(cs) = read_changeset(&session_dir) {
+        if let Ok(cs) = read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
             assert_eq!(
                 cs.state.current,
                 WorkflowState::new("Init"),

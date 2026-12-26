@@ -90,7 +90,7 @@ async fn a_workspace_session() -> Workspace {
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),
@@ -111,9 +111,11 @@ fn with_the_project_home_role(workspace: &Workspace) {
         workspace._sessions.path(),
         &workspace.session_id,
     );
-    let mut meta = tddy_core::read_session_metadata(&dir).expect("session metadata");
+    let mut meta =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).expect("write metadata");
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+        .expect("write metadata");
 }
 
 fn calling(workspace: &Workspace, tool: &str, args: serde_json::Value) -> ExecuteToolRequest {

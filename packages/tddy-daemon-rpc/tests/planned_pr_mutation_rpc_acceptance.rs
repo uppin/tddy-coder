@@ -177,6 +177,7 @@ impl Orchestrator {
         let dir = self.session_dir(ORCHESTRATOR);
         fs::create_dir_all(&dir).unwrap();
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &dir,
             Changeset {
                 recipe: Some("pr-stack".to_string()),
@@ -206,7 +207,8 @@ impl Orchestrator {
     fn with_a_child_session_that_is_not_an_orchestrator(&self) -> &Self {
         let dir = self.session_dir(CHILD);
         fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &Changeset {
                 recipe: Some("tdd".to_string()),

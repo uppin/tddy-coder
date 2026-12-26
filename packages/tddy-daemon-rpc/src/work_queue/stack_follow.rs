@@ -864,10 +864,13 @@ mod tests {
 
         fn started(github: Arc<AScriptedGithub>) -> Self {
             let data = tempfile::tempdir().expect("temp data dir");
-            SessionWorkQueues::new(data.path().join("sessions"))
-                .create_for_session(OWNER, PROJECT, 0)
-                .expect("the owner gets its queue");
-            let store = WorkQueueStore::new(data.path());
+            SessionWorkQueues::with_fs(
+                data.path().join("sessions"),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .create_for_session(OWNER, PROJECT, 0)
+            .expect("the owner gets its queue");
+            let store = WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs::DiskFs));
             store
                 .update(PROJECT, OWNER, |queue| *queue = the_grouped_stack())
                 .expect("the queue is filled");

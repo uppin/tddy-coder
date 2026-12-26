@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use tddy_changeset::changeset::{
-    read_changeset, GithubPrStatus, PrInternalStatus, WorkItem, WorkQueue,
+    read_changeset_on, GithubPrStatus, PrInternalStatus, WorkItem, WorkQueue,
 };
 
 fn scratch(label: &str) -> PathBuf {
@@ -301,7 +301,8 @@ stack_id: 0190b000-0000-7000-8000-0000000000aa
     fs::write(dir.join("changeset.yaml"), legacy_yaml.trim()).unwrap();
 
     // When
-    let cs = read_changeset(&dir).expect("the removed keys are ignored, not refused");
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &dir)
+        .expect("the removed keys are ignored, not refused");
     let _ = fs::remove_dir_all(&dir);
 
     // Then

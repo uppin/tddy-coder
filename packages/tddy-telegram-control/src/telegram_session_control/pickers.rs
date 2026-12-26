@@ -39,7 +39,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     ) -> anyhow::Result<()> {
         self.ensure_authorized(chat_id)?;
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs = match read_changeset(&session_dir) {
+        let mut cs = match read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(c) => c,
             Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
             Err(e) => anyhow::bail!("read changeset: {e}"),
@@ -47,7 +47,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         cs.workflow
             .get_or_insert_with(Default::default)
             .branch_worktree_intent = Some(intent);
-        write_changeset(&session_dir, &cs).map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
+        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+            .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         self.send_project_pick_keyboard(chat_id, session_id).await
     }
 
@@ -284,7 +285,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("project main repo path does not exist");
         }
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs = match read_changeset(&session_dir) {
+        let mut cs = match read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(c) => c,
             Err(WorkflowError::ChangesetMissing(_)) => Changeset::default(),
             Err(e) => anyhow::bail!("read changeset: {e}"),
@@ -353,7 +354,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 }
             }
         }
-        write_changeset(&session_dir, &cs).map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
+        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+            .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         // Re-apply the raw routing field that write_changeset doesn't know about.
         if let Some(ref st) = pre_snap.session_type {
             self.persist_changeset_session_type_marker(&session_dir, st)?;
@@ -554,8 +556,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::bail!("project main repo path does not exist");
         }
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
-        let mut cs =
-            read_changeset(&session_dir).map_err(|e| anyhow::anyhow!("read changeset: {e}"))?;
+        let mut cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| anyhow::anyhow!("read changeset: {e}"))?;
         let owned_branch = cs
             .workflow
             .as_ref()
@@ -595,7 +597,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         // `write_changeset` does not know the raw routing marker, so it is re-read first and
         // re-applied after — same as the branch callback.
         let pre_snap = read_changeset_routing_snapshot(&session_dir).unwrap_or_default();
-        write_changeset(&session_dir, &cs).map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
+        write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+            .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         if let Some(ref st) = pre_snap.session_type {
             self.persist_changeset_session_type_marker(&session_dir, st)?;
         }

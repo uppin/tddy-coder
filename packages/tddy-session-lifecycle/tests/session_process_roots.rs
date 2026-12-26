@@ -9,7 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 use tddy_changeset::tab_roster::{
-    write_tab_roster, LaunchNode, TabEntry, TabRoster, START_PROPERTY,
+    write_tab_roster_on, LaunchNode, TabEntry, TabRoster, START_PROPERTY,
 };
 use tddy_cli_sessions::process_start::process_start;
 use tddy_daemon_sandbox::sandbox_session::SandboxSessionManager;
@@ -48,7 +48,7 @@ fn write_tmux_main_roster(session_dir: &Path, start_epoch_secs: u64) {
         tabs: vec![TabEntry::new(MAIN_TERMINAL_ID, vec![tmux])],
         ..TabRoster::default()
     };
-    write_tab_roster(session_dir, &roster).expect("write tabs.yaml");
+    write_tab_roster_on(&tddy_fs::DiskFs, session_dir, &roster).expect("write tabs.yaml");
 }
 
 fn started_at(pid: u32) -> u64 {

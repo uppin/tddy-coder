@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use crate::changeset::{read_changeset, update_state, write_changeset_atomic};
+use crate::changeset::{read_changeset_on, update_state, write_changeset_atomic_on};
 use crate::error::WorkflowError;
 use crate::workflow::ids::GoalId;
 use crate::workflow::ids::WorkflowState;
@@ -172,9 +172,9 @@ impl WorkflowController {
         session_dir: &std::path::Path,
         to: &GoalId,
     ) -> Result<(), WorkflowError> {
-        let mut cs = read_changeset(session_dir)?;
+        let mut cs = read_changeset_on(&tddy_fs::DiskFs, session_dir)?;
         update_state(&mut cs, WorkflowState::new(to.as_str()));
-        write_changeset_atomic(session_dir, &cs)
+        write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs)
     }
 
     fn emit(&self, event: WorkflowEvent) {

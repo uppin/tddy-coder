@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use tddy_core::backend::MockBackend;
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::runner::FlowRunner;
@@ -118,7 +118,7 @@ async fn tdd_interview_handoff_populates_plan_context() {
         initial_prompt: Some("feature blurb SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let session = Session::new_from_task(
         "handoff1".to_string(),

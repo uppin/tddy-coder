@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use crate::changeset::read_changeset;
+use crate::changeset::read_changeset_on;
 use crate::session_lifecycle::unified_session_dir_path;
 use crate::worktree::{detect_default_remote_name, validate_chain_pr_integration_base_ref};
 use crate::WorkflowError;
@@ -21,25 +21,9 @@ const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_
 /// Requires **`repo_path`** on the parent changeset whenever a branch is present so the child
 /// repository can be verified. Validates the ref, canonicalizes **`repo_path`** against
 /// **`child_project_repo`**, and returns the canonical remote-tracking ref string.
-pub fn resolve_chain_integration_base_ref_from_parent_session(
-    git: &GitProgram,
-    sessions_root: &Path,
-    parent_session_id: &str,
-    child_project_repo: &Path,
-) -> Result<String, WorkflowError> {
-    resolve_chain_integration_base_ref_from_parent_session_on(
-        git,
-        &tddy_fs::DiskFs,
-        sessions_root,
-        parent_session_id,
-        child_project_repo,
-    )
-}
-
-/// [`resolve_chain_integration_base_ref_from_parent_session`] through the filesystem port.
 pub fn resolve_chain_integration_base_ref_from_parent_session_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
     child_project_repo: &Path,
@@ -54,7 +38,7 @@ pub fn resolve_chain_integration_base_ref_from_parent_session_on(
     // `metadata_follow`, as before: `is_dir` follows a link.
     if !matches!(
         fs.metadata_follow(&parent_dir),
-        Ok(m) if m.kind == tddy_fs::FsKind::Dir
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
     ) {
         log::debug!(
             "resolve_chain_integration_base_ref_from_parent_session: parent_dir missing {}",
@@ -66,7 +50,7 @@ pub fn resolve_chain_integration_base_ref_from_parent_session_on(
         )));
     }
 
-    let cs = read_changeset(&parent_dir)?;
+    let cs = read_changeset_on(fs, &parent_dir)?;
     log::debug!(
         "resolve_chain_integration_base_ref_from_parent_session: read parent changeset branch={:?} branch_suggestion={:?} repo_path={:?}",
         cs.branch,
@@ -137,9 +121,16 @@ pub fn resolve_chain_integration_base_ref_from_parent_session_on(
 
 /// True when the parent session owns a work queue — a planning session and therefore no git branch
 /// of its own.
-pub fn parent_owns_a_work_queue(sessions_base: &Path, parent_session_id: &str) -> bool {
+pub fn parent_owns_a_work_queue(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: &Path,
+    parent_session_id: &str,
+) -> bool {
     let parent_dir = unified_session_dir_path(sessions_base, parent_session_id);
-    matches!(tddy_changeset::read_session_stack(&parent_dir), Ok(Some(_)))
+    matches!(
+        tddy_changeset::read_session_stack(fs, &parent_dir),
+        Ok(Some(_))
+    )
 }
 
 /// Locate the planned stack node a child spawn belongs to: the node `work_item_id` names, or —
@@ -160,12 +151,13 @@ pub fn parent_owns_a_work_queue(sessions_base: &Path, parent_session_id: &str) -
 /// A spawn that names no node keeps the branch-derived lookup unchanged — that is the orchestrator
 /// agent's own `spawn-child`, which always runs on the orchestrator's host.
 pub fn work_item_for_spawn(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: &str,
     work_item_id: &str,
     new_branch_name: &str,
 ) -> Option<(PathBuf, crate::changeset::WorkQueue, String)> {
-    if !parent_owns_a_work_queue(sessions_base, work_queue_parent) {
+    if !parent_owns_a_work_queue(std::sync::Arc::clone(&fs), sessions_base, work_queue_parent) {
         return None;
     }
     let node_id = work_item_id.trim();
@@ -175,7 +167,7 @@ pub fn work_item_for_spawn(
     }
     let parent_dir = unified_session_dir_path(sessions_base, work_queue_parent);
     let stack =
-        crate::changeset::read_stack_with_resolved_branches(sessions_base, work_queue_parent)
+        crate::changeset::read_stack_with_resolved_branches(fs, sessions_base, work_queue_parent)
             .ok()??;
     if !node_id.is_empty() {
         let named = stack.node(node_id).map(|n| n.node_id.clone())?;
@@ -210,6 +202,7 @@ pub fn work_item_for_spawn(
 /// branch, and nothing would say so.
 pub fn resolve_chain_base_ref(
     git: &GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
     repo_root: &Path,
@@ -219,10 +212,14 @@ pub fn resolve_chain_base_ref(
     let Some(sp) = work_queue_parent else {
         return Ok(None);
     };
-    if parent_owns_a_work_queue(sessions_base, sp) {
-        let Some((_, stack, node_id)) =
-            work_item_for_spawn(sessions_base, sp, work_item_id, new_branch_name)
-        else {
+    if parent_owns_a_work_queue(std::sync::Arc::clone(&fs), sessions_base, sp) {
+        let Some((_, stack, node_id)) = work_item_for_spawn(
+            std::sync::Arc::clone(&fs),
+            sessions_base,
+            sp,
+            work_item_id,
+            new_branch_name,
+        ) else {
             return Ok(None);
         };
         let default_base = crate::resolve_default_integration_base_ref(git, repo_root)
@@ -232,9 +229,15 @@ pub fn resolve_chain_base_ref(
             .map_err(|e| e.to_string())?;
         return Ok(Some(base));
     }
-    resolve_chain_integration_base_ref_from_parent_session(git, sessions_base, sp, repo_root)
-        .map(Some)
-        .map_err(|e| format!("could not resolve stack parent branch: {e}"))
+    resolve_chain_integration_base_ref_from_parent_session_on(
+        git,
+        &*fs,
+        sessions_base,
+        sp,
+        repo_root,
+    )
+    .map(Some)
+    .map_err(|e| format!("could not resolve stack parent branch: {e}"))
 }
 
 /// Which host resolves a spawn's PR-stack parent.
@@ -309,6 +312,7 @@ pub fn select_worktree_base_ref(
 /// persisted `worktree_integration_base_ref` when both are present.
 pub fn resolve_chain_base_for_session_spawn(
     git: &GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
     repo_root: &Path,
@@ -319,6 +323,7 @@ pub fn resolve_chain_base_for_session_spawn(
     if let Some(sp) = work_queue_parent {
         return resolve_chain_base_ref(
             git,
+            std::sync::Arc::clone(&fs),
             sessions_base,
             Some(sp),
             repo_root,
@@ -357,6 +362,7 @@ pub fn spawn_chain_child_worktree(
 /// `sessions_root` and `parent_session_id` are retained for logging and future validation hooks.
 pub fn integrate_chain_base_into_session_worktree_bootstrap(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
     child_session_dir: &Path,
@@ -376,6 +382,7 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
 
     crate::setup_worktree_for_session_with_optional_chain_base(
         git,
+        fs,
         child_project_repo,
         child_session_dir,
         Some(resolved_origin_ref),
@@ -392,7 +399,7 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::changeset::{write_changeset, Changeset, ChangesetState};
+    use crate::changeset::{write_changeset_on, Changeset, ChangesetState};
     use crate::session_lifecycle::unified_session_dir_path;
     use std::fs;
     use tddy_workflow::ids::WorkflowState;
@@ -431,7 +438,7 @@ mod tests {
         if let Some(b) = branch {
             cs.branch_suggestion = Some(b.to_string());
         }
-        write_changeset(&parent_dir, &cs).unwrap();
+        write_changeset_on(&tddy_fs_testing::DiskFs, &parent_dir, &cs).unwrap();
         (sessions_home, parent_id.to_string(), repo_canon)
     }
 
@@ -476,8 +483,9 @@ mod tests {
             tmp_sessions_parent_with_branch("ok", Some("feature/u1"));
 
         // When
-        let got = resolve_chain_integration_base_ref_from_parent_session(
+        let got = resolve_chain_integration_base_ref_from_parent_session_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             &sessions_home,
             &parent_id,
             &repo,
@@ -498,8 +506,9 @@ mod tests {
         let (sessions_home, parent_id, repo) = tmp_sessions_parent_with_branch("no-branch", None);
 
         // When
-        let err = resolve_chain_integration_base_ref_from_parent_session(
+        let err = resolve_chain_integration_base_ref_from_parent_session_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             &sessions_home,
             &parent_id,
             &repo,
@@ -537,10 +546,12 @@ mod tests {
             branch_suggestion: Some("feature/child-from-chain".into()),
             ..Changeset::default()
         };
-        write_changeset(&child_session_dir, &cs).unwrap();
+        write_changeset_on(&tddy_fs_testing::DiskFs, &child_session_dir, &cs).unwrap();
 
         // When / Then
-        integrate_chain_base_into_session_worktree_bootstrap(&git_program(),
+        integrate_chain_base_into_session_worktree_bootstrap(
+            &git_program(),
+            &tddy_fs_testing::DiskFs,
             base.join("sessions-home").as_path(),
             "parent-sid",
             &child_session_dir,

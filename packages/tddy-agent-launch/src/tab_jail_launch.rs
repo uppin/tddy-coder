@@ -186,7 +186,8 @@ impl LaunchSessions {
         &self,
         launch: &TabJailLaunch,
     ) -> Result<CliSessionAgent, Status> {
-        let metadata = tddy_core::read_session_metadata(&launch.session_dir).map_err(|error| {
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &launch.session_dir)
+            .map_err(|error| {
             Status::internal(format!(
                 "read the record of session {}: {error}",
                 launch.session_id

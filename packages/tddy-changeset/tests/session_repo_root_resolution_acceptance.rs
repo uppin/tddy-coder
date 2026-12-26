@@ -37,20 +37,21 @@ fn a_session_dir(temp: &tempfile::TempDir) -> PathBuf {
 /// `changeset.yaml` naming the checkout — the shape a session with its own worktree has.
 fn a_changeset_recording_the_repo(session_dir: &Path, repo_path: &str) {
     let changeset = a_changeset().with_repo_path(repo_path).build();
-    tddy_changeset::write_changeset(session_dir, &changeset)
+    tddy_changeset::write_changeset_on(&tddy_fs_testing::DiskFs, session_dir, &changeset)
         .expect("write changeset in test setup");
 }
 
 /// `changeset.yaml` for a pr-stack orchestrator: it carries a recipe and no repo path at all.
 fn a_changeset_recording_no_repo(session_dir: &Path) {
     let changeset = a_changeset().with_recipe("pr-stack").build();
-    tddy_changeset::write_changeset(session_dir, &changeset)
+    tddy_changeset::write_changeset_on(&tddy_fs_testing::DiskFs, session_dir, &changeset)
         .expect("write changeset in test setup");
 }
 
 /// `.session.yaml` naming the checkout the session was started over.
 fn session_metadata_recording_the_repo(session_dir: &Path, repo_path: &str) {
     write_session_yaml(
+        &tddy_fs_testing::DiskFs,
         session_dir,
         &a_session_metadata()
             .with_session_id(SESSION_ID)
@@ -62,6 +63,7 @@ fn session_metadata_recording_the_repo(session_dir: &Path, repo_path: &str) {
 /// `.session.yaml` with no repo path — a legacy file, written before the field existed.
 fn session_metadata_recording_no_repo(session_dir: &Path) {
     write_session_yaml(
+        &tddy_fs_testing::DiskFs,
         session_dir,
         &a_session_metadata().with_session_id(SESSION_ID).build(),
     );
@@ -76,7 +78,7 @@ fn prefers_the_repo_path_recorded_in_the_changeset() {
     session_metadata_recording_the_repo(&session_dir, MAIN_CHECKOUT);
 
     // When
-    let repo_root = repo_root_for_session(&session_dir);
+    let repo_root = repo_root_for_session(&tddy_fs_testing::DiskFs, &session_dir);
 
     // Then — the worktree the session actually works in, not the checkout it was started from
     assert_eq!(repo_root, Some(PathBuf::from(CHILD_WORKTREE)));
@@ -91,7 +93,7 @@ fn falls_back_to_the_session_metadata_repo_path_when_the_changeset_records_none(
     session_metadata_recording_the_repo(&session_dir, MAIN_CHECKOUT);
 
     // When
-    let repo_root = repo_root_for_session(&session_dir);
+    let repo_root = repo_root_for_session(&tddy_fs_testing::DiskFs, &session_dir);
 
     // Then — the checkout it plans over is known, and must not degrade to the session directory
     assert_eq!(repo_root, Some(PathBuf::from(MAIN_CHECKOUT)));
@@ -105,7 +107,7 @@ fn resolves_the_repo_path_from_the_session_metadata_when_the_session_has_no_chan
     session_metadata_recording_the_repo(&session_dir, MAIN_CHECKOUT);
 
     // When
-    let repo_root = repo_root_for_session(&session_dir);
+    let repo_root = repo_root_for_session(&tddy_fs_testing::DiskFs, &session_dir);
 
     // Then — an unreadable changeset is not an answer about the repo, so metadata still decides
     assert_eq!(repo_root, Some(PathBuf::from(MAIN_CHECKOUT)));
@@ -120,7 +122,7 @@ fn resolves_no_repo_root_when_neither_the_changeset_nor_the_session_metadata_rec
     session_metadata_recording_no_repo(&session_dir);
 
     // When
-    let repo_root = repo_root_for_session(&session_dir);
+    let repo_root = repo_root_for_session(&tddy_fs_testing::DiskFs, &session_dir);
 
     // Then — callers must learn the repo is unknown, never be handed the session directory
     assert_eq!(

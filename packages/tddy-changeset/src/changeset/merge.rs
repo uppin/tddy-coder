@@ -3,7 +3,7 @@
 //! Merging persisted workflow state into a session [`Context`], and resolving the goal, model
 //! and agent a continuation should use.
 
-use super::io::read_changeset;
+use super::io::read_changeset_on;
 use super::model::{
     Changeset, ChangesetWorkflow, ClarificationQa, ClarificationQuestionForQa, QuestionOptionForQa,
     SessionEntry, StateTransition,
@@ -22,6 +22,7 @@ use tddy_workflow::questions::ClarificationQuestion;
 /// Legacy changesets without a `workflow` block leave context unchanged for these keys; the graph
 /// then uses the same defaults as an empty context (e.g. post-green routing per existing graph rules).
 pub fn merge_persisted_workflow_into_context(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
 ) -> Result<(), WorkflowError> {
@@ -30,7 +31,7 @@ pub fn merge_persisted_workflow_into_context(
         "merge_persisted_workflow_into_context: session_dir={}",
         session_dir.display()
     );
-    let cs = read_changeset(session_dir)?;
+    let cs = read_changeset_on(fs, session_dir)?;
     let Some(ref wf) = cs.workflow else {
         debug!(
             target: "tddy_core::changeset",

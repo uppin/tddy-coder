@@ -520,8 +520,12 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
     let session_id = "1780828020298-in-jail-conversation".to_string();
     let session_dir = unified_session_dir_path(data_dir.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(&session_dir, &a_sandboxed_session(&session_id))
-        .expect("write session metadata");
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_sandboxed_session(&session_id),
+    )
+    .expect("write session metadata");
 
     let daemon = test_service(data_dir.path().to_path_buf());
     let service = daemon.as_arc();

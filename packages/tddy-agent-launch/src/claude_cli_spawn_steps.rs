@@ -181,7 +181,7 @@ pub(super) fn record_role_of_session_type_before_spawn(
         session_role: Some(session_role.to_string()),
         ..service_util::starting_session_metadata(session_id, project_id, session_type)
     };
-    tddy_core::write_session_metadata(session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to record the session's role: {e}")))
 }
 

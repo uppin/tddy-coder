@@ -11,6 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 
 [dev-dependencies]
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 anyhow = "1"
 livekit = { version = "0.12", features = ["rustls-tls-native-roots"] }

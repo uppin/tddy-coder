@@ -489,7 +489,7 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
         effective_worktree_integration_base_ref: Some("origin/master".to_string()),
         ..Default::default()
     };
-    tddy_core::write_changeset(&session_dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &changeset).unwrap();
 
     // When the session's worktree is restored
     let resp = service

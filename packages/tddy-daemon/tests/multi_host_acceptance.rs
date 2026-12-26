@@ -108,7 +108,7 @@ fn write_exited_session(session_dir: &std::path::Path, session_id: &str, pid: u3
         .with_tool("tddy-coder")
         .with_livekit_room("room")
         .build();
-    tddy_core::write_session_metadata(session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
 }
 
 /// Registry read/write preserves distinct paths for the same project id on host A vs host B.

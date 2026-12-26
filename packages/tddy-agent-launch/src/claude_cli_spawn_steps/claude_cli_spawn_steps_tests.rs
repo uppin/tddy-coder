@@ -457,7 +457,8 @@ fn a_role_is_on_disk_before_the_agent_is_spawned() {
     .expect("recorded");
 
     // Then the record names the role, the project and the worktree, with no pid yet
-    let record = tddy_core::read_session_metadata(dir.path()).expect("the record is readable");
+    let record = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, dir.path())
+        .expect("the record is readable");
     assert_eq!(record.session_role.as_deref(), Some("project-home"));
     assert_eq!(record.project_id, "p-1");
     assert_eq!(record.repo_path.as_deref(), Some("/work/home"));
@@ -483,7 +484,7 @@ fn an_ordinary_session_writes_nothing_before_the_spawn() {
     .expect("nothing to record is not a failure");
 
     // Then no record exists yet: the spawn writes the first one, as it always did
-    assert!(tddy_core::read_session_metadata(dir.path()).is_err());
+    assert!(tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, dir.path()).is_err());
 }
 
 // ---------------------------------------------------------------------------

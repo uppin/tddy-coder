@@ -204,7 +204,7 @@ impl ExecToolRpcHandler {
         let local_id =
             tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
         let home = self.project_home_port(req, os_user.clone(), sessions_base, None, local_id)?;
-        let store = WorkQueueStore::new(sessions_base);
+        let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
         Ok(DaemonStackGitTools {
             stacks,
             group_session_start: self

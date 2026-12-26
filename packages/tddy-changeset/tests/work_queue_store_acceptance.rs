@@ -33,16 +33,19 @@ struct AHost {
 
 fn a_host() -> AHost {
     let root = tempfile::tempdir().expect("temp data dir");
-    let store = WorkQueueStore::new(root.path());
+    let store = WorkQueueStore::with_fs(root.path(), tddy_fs_testing::disk_fs());
     AHost { root, store }
 }
 
 impl AHost {
     /// `owner` is started with a queue of `project`.
     fn starts_with_a_queue(&self, owner: &str, project: &str) {
-        SessionWorkQueues::new(self.root.path().join("sessions"))
-            .create_for_session(owner, project, 7)
-            .expect("created");
+        SessionWorkQueues::with_fs(
+            self.root.path().join("sessions"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .create_for_session(owner, project, 7)
+        .expect("created");
     }
 }
 
@@ -114,7 +117,7 @@ fn concurrent_updates_to_one_queue_both_land() {
     // When — every writer appends its own nodes at once
     let handles: Vec<_> = (0..writers)
         .map(|w| {
-            let store = WorkQueueStore::new(host.root.path());
+            let store = WorkQueueStore::with_fs(host.root.path(), tddy_fs_testing::disk_fs());
             let start = Arc::clone(&start);
             thread::spawn(move || {
                 start.wait();

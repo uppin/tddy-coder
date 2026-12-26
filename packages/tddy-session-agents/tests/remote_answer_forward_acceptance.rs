@@ -67,7 +67,8 @@ fn a_session_directory_with(agent: SessionAgentRecord) -> tempfile::TempDir {
         .with_session_id(A_SESSION)
         .with_agents(1, [agent])
         .build();
-    tddy_core::write_session_metadata(dir.path(), &metadata).expect("write .session.yaml");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir.path(), &metadata)
+        .expect("write .session.yaml");
     dir
 }
 

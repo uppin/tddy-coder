@@ -77,7 +77,8 @@ fn write_agent_defs(tddy_data_dir: &Path, agents: &[(&str, &str)]) {
 fn write_managed_session(sessions_base: &Path, session_id: &str) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,

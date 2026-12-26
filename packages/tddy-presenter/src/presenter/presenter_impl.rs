@@ -295,7 +295,7 @@ mod tests {
 
     #[tokio::test]
     async fn tool_use_then_tool_result_persists_and_broadcasts_agent_activity() {
-        use crate::agent_activity::{read_agent_activity, STATUS_COMPLETED, STATUS_RUNNING};
+        use crate::agent_activity::{read_agent_activity_on, STATUS_COMPLETED, STATUS_RUNNING};
 
         // Given — a presenter with a broadcast channel and an agent-activity session dir
         let tmp = tempfile::tempdir().unwrap();
@@ -331,7 +331,7 @@ mod tests {
         p.poll_workflow();
 
         // Then — the running and completed rows coalesce into one completed call on disk
-        let records = read_agent_activity(&session_dir).unwrap();
+        let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
         assert_eq!(
             records.len(),
             1,
@@ -491,7 +491,7 @@ mod tests {
         let tmp = tmp.path();
         let mut cs = crate::changeset::Changeset::default();
         cs.state.session_id = Some("agent-session-42".to_string());
-        crate::changeset::write_changeset(tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {
             error_message: "test error".to_string(),
@@ -523,7 +523,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let tmp = tmp.path();
         let cs = crate::changeset::Changeset::default(); // session_id is None
-        crate::changeset::write_changeset(tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {
             error_message: "test error".to_string(),
@@ -571,7 +571,7 @@ mod tests {
             created_at: "2026-03-21T12:00:00Z".to_string(),
             system_prompt_file: None,
         });
-        crate::changeset::write_changeset(tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.current_goal = Some("evaluate".to_string());
         p.state.mode = AppMode::ErrorRecovery {
@@ -616,7 +616,7 @@ mod tests {
             created_at: "2026-03-21T12:00:00Z".to_string(),
             system_prompt_file: None,
         });
-        crate::changeset::write_changeset(tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.current_goal = Some("validate".to_string());
         p.state.mode = AppMode::ErrorRecovery {
@@ -655,7 +655,7 @@ mod tests {
         let resume_id = "resume-from-plan-dir";
         let mut cs = crate::changeset::Changeset::default();
         cs.state.session_id = Some(resume_id.to_string());
-        crate::changeset::write_changeset(tmp_plan, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp_plan, &cs).unwrap();
         p.workflow.output_dir = Some(tmp_wrong.to_path_buf());
         p.workflow.session_dir = Some(tmp_plan.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {

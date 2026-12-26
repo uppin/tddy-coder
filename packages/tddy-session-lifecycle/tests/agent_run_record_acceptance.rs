@@ -14,7 +14,7 @@ use std::time::Duration;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::agent_run_record::{agent_run_on, AgentRun};
 use tddy_core::session_metadata::{
-    read_session_metadata, write_initial_tool_session_metadata, write_session_metadata,
+    read_session_metadata_on, write_initial_tool_session_metadata_on, write_session_metadata_on,
     InitialToolSessionMetadataOpts,
 };
 use tddy_session_lifecycle::agent_run_records::record_agent_runs;
@@ -42,7 +42,8 @@ fn a_recording_daemon() -> ARecordingDaemon {
     let base = tempfile::tempdir().unwrap();
     let session_dir = base.path().join("sessions").join(SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
-    write_initial_tool_session_metadata(
+    write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         InitialToolSessionMetadataOpts {
             project_id: "a-project".to_string(),
@@ -50,9 +51,9 @@ fn a_recording_daemon() -> ARecordingDaemon {
         },
     )
     .unwrap();
-    let mut metadata = read_session_metadata(&session_dir).unwrap();
+    let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     metadata.updated_at = AN_OLD_TIME.to_string();
-    write_session_metadata(&session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
     let manager = CliSessionManager::new();
     let base_path = base.path().to_path_buf();
     record_agent_runs(
@@ -95,7 +96,9 @@ impl ARecordingDaemon {
     }
 
     fn updated_at(&self) -> String {
-        read_session_metadata(&self.session_dir).unwrap().updated_at
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir)
+            .unwrap()
+            .updated_at
     }
 
     async fn the_record_reads(&self, what: &str, wanted: impl Fn(&Option<AgentRun>) -> bool) {

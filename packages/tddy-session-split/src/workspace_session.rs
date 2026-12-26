@@ -204,7 +204,7 @@ pub async fn start_workspace_session_on(
         | WorkspacePlacement::CutLocal { .. }
         | WorkspacePlacement::CutOnTarget { .. } => {}
     }
-    tddy_core::write_changeset(&session_dir, &cs)
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
 
     // The checkout the session runs in: cut for it, or adopted as it is.
@@ -235,6 +235,7 @@ pub async fn start_workspace_session_on(
                     let git = tddy_git_exec::resolved_git_program()?;
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
+                        &tddy_fs::DiskFs,
                         &repo_root,
                         &session_dir_clone,
                         base_ref.as_deref(),
@@ -309,7 +310,7 @@ pub async fn start_workspace_session_on(
             tddy_coding_agent_specs::NO_AGENT_SESSION_TYPE,
         )
     };
-    tddy_core::write_session_metadata(&session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {}", e)))?;
 
     log::info!(
@@ -435,7 +436,7 @@ pub async fn start_agent_clone_session_on(
             tddy_coding_agent_specs::NO_AGENT_SESSION_TYPE,
         )
     };
-    tddy_core::write_session_metadata(&session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
 
     log::info!(

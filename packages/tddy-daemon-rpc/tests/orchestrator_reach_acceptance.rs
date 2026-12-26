@@ -157,7 +157,7 @@ async fn start_workspace(service: &TestDaemon) -> String {
 fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
     PathBuf::from(
-        tddy_core::read_session_metadata(&dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
             .expect("session metadata")
             .repo_path
             .expect("workspace worktree"),
@@ -168,9 +168,11 @@ fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
 
 fn set_role(sessions_base: &Path, session_id: &str, role: &str) {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).expect("session metadata");
+    let mut meta =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
     meta.session_role = Some(role.to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).expect("write metadata");
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+        .expect("write metadata");
 }
 
 fn read_args(path: &Path) -> serde_json::Value {

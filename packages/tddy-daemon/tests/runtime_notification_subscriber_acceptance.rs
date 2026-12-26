@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{self, DaemonRuntime, RuntimeOptions};
 use tddy_rpc::Request;
@@ -132,7 +132,8 @@ fn a_claude_cli_session_in(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).expect("the session metadata is written");
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+        .expect("the session metadata is written");
 }
 
 /// What the runtime's own `ReportSessionStatus` publishes for a hook that reports the session is

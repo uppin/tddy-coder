@@ -2,7 +2,7 @@ use crate::cli_agent_steps::ResumedWiring;
 use crate::usage_context::{record_usage_context, UsageSubject};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tddy_core::write_session_metadata;
+use tddy_core::write_session_metadata_on;
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::Response;
@@ -135,7 +135,7 @@ pub(super) fn record_the_resumed_session(
     updated.tmux_session = launched.tmux_session;
     updated.status = "active".to_string();
     updated.updated_at = chrono::Utc::now().to_rfc3339();
-    write_session_metadata(session_dir, &updated)
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to update session metadata: {e}")))?;
     Ok(())
 }

@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_changeset::work_queue_fixtures::seed_session_stack;
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::changeset::{read_session_stack, write_changeset, Changeset, WorkItem, WorkQueue};
+use tddy_core::changeset::{
+    read_session_stack, write_changeset_on, Changeset, WorkItem, WorkQueue,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::{
-    write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
+    write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
 use tddy_session_activity::session_list_enrichment::session_list_status_from_session_dir;
 
@@ -52,7 +54,8 @@ impl AHost {
     ) -> PathBuf {
         let dir = unified_session_dir_path(self.sessions_base(), session_id);
         std::fs::create_dir_all(&dir).expect("session dir");
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs::DiskFs,
             &dir,
             InitialToolSessionMetadataOpts {
                 project_id: project_id.to_string(),
@@ -65,9 +68,9 @@ impl AHost {
             recipe: Some("pr-stack".to_string()),
             ..Changeset::default()
         };
-        write_changeset(&dir, &changeset).expect("write changeset.yaml");
+        write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).expect("write changeset.yaml");
         if owns_queue {
-            seed_session_stack(&dir, stack);
+            seed_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), &dir, stack);
         }
         dir
     }
@@ -110,7 +113,7 @@ fn a_session_owning_a_queue_lists_it() {
     let host = a_host();
     let session = host.with_a_session("sess-owner", "proj-auth", a_legacy_stack(), true);
     // The queue as the session's record holds it — numbered by the store (`WorkQueue.revision`).
-    let stored = read_session_stack(&session)
+    let stored = read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), &session)
         .expect("read the queue")
         .expect("the session owns a queue");
 

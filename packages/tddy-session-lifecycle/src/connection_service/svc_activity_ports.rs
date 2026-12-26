@@ -176,8 +176,11 @@ impl WantsSessionActivity for SessionsAWatchOrFollowAsksFor {
         }
         let orchestrator = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .and_then(|sessions_base| {
-                tddy_core::read_changeset(&unified_session_dir_path(&sessions_base, session_id))
-                    .ok()
+                tddy_core::read_changeset_on(
+                    &tddy_fs::DiskFs,
+                    &unified_session_dir_path(&sessions_base, session_id),
+                )
+                .ok()
             })
             .and_then(|changeset| changeset.orchestrator_session_id);
         watches

@@ -109,7 +109,7 @@ pub fn tmux_location_of(
     os_user: &str,
     shells: &Arc<dyn TabTargetShell>,
 ) -> Result<SharedTmuxLocation, ReattachSkip> {
-    let metadata = tddy_core::read_session_metadata(session_dir)
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|_| ReattachSkip::UnreadableRecord)?;
     if metadata.target.is_none() {
         return Ok(Arc::new(HostTmux::new(os_user)));
