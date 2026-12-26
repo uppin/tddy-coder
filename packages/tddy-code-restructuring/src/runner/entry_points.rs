@@ -183,6 +183,7 @@ fn registry_with_installed(
 /// The built-ins come first, over `client`; then each of `installed`'s supports, over the server
 /// started for its language when there is one and with none otherwise (`#reshape`
 /// extension-language-server, R6).
+#[allow(clippy::too_many_arguments)]
 pub fn registry_for_waiting(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
@@ -209,6 +210,7 @@ pub fn registry_for_waiting(
 /// built-ins answer only what text alone can tell, while each of `installed`'s supports is still
 /// built over the server started for its language. What a run whose plan names no Rust file routes
 /// by, so that it never starts rust-analyzer for nothing.
+#[allow(clippy::too_many_arguments)]
 pub fn registry_for_waiting_on(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
