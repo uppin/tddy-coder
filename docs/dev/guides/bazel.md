@@ -204,11 +204,9 @@ scripts/bazel-acceptance.sh --all                            # every list: nothi
 ```
 
 A list holds `build <label>`, `test <label>`, `qemu-test <label>`,
-`nonhermetic-test <tag> <label>`, `macos-build <label>` / `macos-test <label>` (built or run on macOS, only named
-elsewhere: the target is incompatible with the host's platform) and `excluded <test file> <todo file>` lines. The runner checks
-every `excluded` test is named by its TODO, then runs `bazel build` and `bazel test` under `env -i`
-with a `PATH` holding no nix directory, refusing a `bazel` that resolves under `/nix`. Exit 0 only
-when every list passes.
+`nonhermetic-test <tag> <label>` and `excluded <test file> <todo file>` lines. The runner checks every `excluded` test is
+named by its TODO, then runs `bazel build` and `bazel test` under `env -i` with a `PATH` holding no nix directory,
+refusing a `bazel` that resolves under `/nix`. Exit 0 only when every list passes.
 
 ## Non-hermetic tests
 

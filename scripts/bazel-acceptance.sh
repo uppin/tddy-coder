@@ -18,9 +18,6 @@
 #                                    seatbelt profile, which macOS refuses inside Bazel's sandbox, and
 #                                    needs nothing from nix) runs in a separate `bazel test --config=seatbelt`
 #                                    after the hermetic run; elsewhere it is built, not run
-#   macos-build <label>              `build` on macOS; elsewhere named and NOT built: the target is
-#   macos-test <label>               `test` on macOS; incompatible with the host's platform
-#                                    (`tddy-desktop` on Linux: no WebKitGTK for the sysroot)
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs under `env -i` with a PATH that holds no nix directory, so a pass proves the build needs
@@ -60,9 +57,6 @@ build_labels=()
 test_labels=()
 qemu_labels=()
 nonhermetic_entries=()
-macos_only_labels=()
-on_macos=false
-[[ "$(uname -s)" == Darwin ]] && on_macos=true
 problems=0
 
 for list in "${lists[@]}"; do
@@ -93,16 +87,6 @@ for list in "${lists[@]}"; do
         nonhermetic_entries+=("${words[1]} ${words[2]}")
         build_labels+=("${words[2]}")
         ;;
-      macos-build | macos-test)
-        [[ ${#words[@]} -eq 2 ]] || die "$where: expected '${words[0]} <label>'"
-        if ! $on_macos; then
-          macos_only_labels+=("${words[1]}")
-        elif [[ "${words[0]}" == macos-build ]]; then
-          build_labels+=("${words[1]}")
-        else
-          test_labels+=("${words[1]}")
-        fi
-        ;;
       excluded)
         [[ ${#words[@]} -eq 3 ]] || die "$where: expected 'excluded <test file> <todo file>'"
         test_file="${words[1]}"
@@ -119,17 +103,14 @@ for list in "${lists[@]}"; do
         fi
         ;;
       *)
-        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test, nonhermetic-test, macos-build, macos-test or excluded)"
+        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test, nonhermetic-test or excluded)"
         ;;
     esac
   done <"$list"
 done
 
 [[ $problems -eq 0 ]] || die "$problems excluded test(s) without a matching TODO"
-if [[ ${#macos_only_labels[@]} -gt 0 ]]; then
-  echo "bazel-acceptance: ${#macos_only_labels[@]} macOS-only label(s) are NOT built on $(uname -s) (incompatible with this platform): ${macos_only_labels[*]}"
-fi
-[[ $((${#build_labels[@]} + ${#test_labels[@]})) -gt 0 ]] || die "the list(s) name no label this host builds"
+[[ $((${#build_labels[@]} + ${#test_labels[@]})) -gt 0 ]] || die "the list(s) name no label"
 
 bazel_bin="$(PATH="$CLEAN_PATH" command -v bazel || PATH="$CLEAN_PATH" command -v bazelisk || true)"
 [[ -n "$bazel_bin" ]] || die "neither bazel nor bazelisk is on $CLEAN_PATH (see docs/dev/guides/bazel.md)"
