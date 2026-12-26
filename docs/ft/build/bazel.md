@@ -89,6 +89,9 @@ in `tddy-code-restructuring`'s 58 remaining integration suites), containers, Lin
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 
+A fixture owned by a web package is not a reason to stay out: the package exports the file from a file-only
+`BUILD.bazel`, and Bazel still builds none of the JavaScript.
+
 ## Acceptance criteria
 
 - Every `bazel/acceptance/<node>.txt` list passes with `scripts/bazel-acceptance.sh` on a host with
