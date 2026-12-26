@@ -43,9 +43,7 @@ function aRepositoryWithOneQemuTarget(source: string): string {
   for (const dir of ["scripts", "bazel/acceptance", "packages/tddy-probe/tests"]) {
     mkdirSync(join(root, dir), { recursive: true });
   }
-  for (const file of ["scripts/bazel-vm-tests.sh", "scripts/bazel-run.sh", ".bazelversion"]) {
-    copyFileSync(join(ROOT, file), join(root, file));
-  }
+  copyFileSync(SCRIPT, join(root, "scripts/bazel-vm-tests.sh"));
   writeFileSync(join(root, "bazel/acceptance/probe.txt"), "qemu-test //packages/tddy-probe:nonhermetic-test-probe\n");
   writeFileSync(join(root, "packages/tddy-probe/tests/probe.rs"), source);
   return root;
