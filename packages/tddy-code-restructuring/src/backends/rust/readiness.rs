@@ -36,21 +36,6 @@ pub const READY_HOVER_BOUND: Duration = Duration::from_secs(30);
 /// silence only, with the developer's consent (`#reshape` 9/19).
 pub const LOADING_SILENCE_BOUND: Duration = Duration::from_secs(600);
 
-/// The requests rust-analyzer computes types to answer, none of which is sent while it says it is
-/// loading.
-///
-/// A loading server answers from what it has read so far, so a reference search or a rename asked
-/// then can miss callers. Outlines are read from the syntax tree and are asked at any time.
-const REQUESTS_THAT_NEED_TYPES: [&str; 7] = [
-    "textDocument/hover",
-    "textDocument/rename",
-    "textDocument/codeAction",
-    "codeAction/resolve",
-    "textDocument/references",
-    "textDocument/semanticTokens/full",
-    "textDocument/diagnostic",
-];
-
 /// The two silences a wait on rust-analyzer tolerates before it refuses.
 ///
 /// `ready` bounds the wait for type inference at a position; `loading` bounds both that wait and
@@ -263,64 +248,6 @@ impl RustBackend {
                 return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
             }
         }
-    }
-
-    /// The hover at `position`, or `null` without asking while the server says it is loading: the
-    /// waits take no answer given then, and asking for one is what [`REQUESTS_THAT_NEED_TYPES`]
-    /// forbids.
-    fn hover_once_loaded(&mut self, uri: &str, position: &Value) -> Result<Value> {
-        if self.still_loading(uri)? {
-            return Ok(Value::Null);
-        }
-        self.request_settled(
-            "textDocument/hover",
-            json!({ "textDocument": { "uri": uri }, "position": position }),
-        )
-    }
-
-    /// Whether the server says it is loading, by the latest word it has sent.
-    fn still_loading(&mut self, uri: &str) -> Result<bool> {
-        self.fold_what_the_server_sent();
-        if self.bridge.is_none() && self.chatter.loading() {
-            // A server this backend spawned is only heard while an answer is read, and the outline
-            // is an answer that needs no type.
-            self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
-        }
-        Ok(self.chatter.loading())
-    }
-
-    /// Hold `method` until the server has loaded, when it is one of [`REQUESTS_THAT_NEED_TYPES`].
-    ///
-    /// The waits for readiness cover the first load. This covers the ones after it: an operation
-    /// that edits a manifest sets a ready server loading again, at whatever point it notices.
-    pub(super) fn wait_out_a_load_before(&mut self, method: &str) -> Result<()> {
-        if !REQUESTS_THAT_NEED_TYPES.contains(&method) {
-            return Ok(());
-        }
-        // Every such request is about an open document.
-        let Some(uri) = self.opened.last().cloned() else {
-            return Ok(());
-        };
-        self.wait_out_the_load(&uri, WaitStage::the_load_before_asking(method))
-    }
-
-    /// Return once the server is not saying it is loading.
-    ///
-    /// Refused as every wait on a loading server is: [`RestructureError::ServerStalled`] once it
-    /// says nothing new for [`SilenceBounds::loading`], and as an incomplete index when the caller
-    /// stops waiting.
-    pub(super) fn wait_out_the_load(&mut self, uri: &str, stage: WaitStage) -> Result<()> {
-        let started = Instant::now();
-        let mut waiting = Waiting::begin(stage, self.wait_heartbeat, started);
-        while self.still_loading(uri)? {
-            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
-                return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
-            }
-        }
-        Ok(())
     }
 
     /// What a ready index's `null` hover at `position` means, when its diagnostics say: refused for

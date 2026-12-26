@@ -43,6 +43,7 @@ mod inline_paths;
 mod introduced;
 mod item_move;
 mod item_path;
+mod loading;
 mod module_reparent;
 mod nested_modules;
 mod prelude_shadow;
@@ -992,19 +993,6 @@ impl RustBackend {
         Err(unsettled(method, started.elapsed(), self.chatter.how_far()))
     }
 
-    /// Take in what a shared client's server has said since last heard. Nothing to do for a server
-    /// this backend spawned, which is only heard while an answer is read.
-    fn fold_what_the_server_sent(&mut self) {
-        let Some(bridge) = &self.bridge else {
-            return;
-        };
-        for notification in bridge.notifications_to_fold() {
-            if let Some(line) = self.chatter.absorb(&notification) {
-                (self.progress)(&line);
-            }
-        }
-    }
-
     fn notify(&mut self, method: &str, params: Value) -> Result<()> {
         if let Some(bridge) = &self.bridge {
             return bridge.notify(method, params);
@@ -1770,53 +1758,6 @@ impl RustBackend {
             seam_survey::refuse_unsurveyed_range(&declared, &file, range, &items)?;
         }
         Ok(items)
-    }
-
-    /// The document's outline, once the server is able to give one.
-    ///
-    /// Until the server has loaded a file it answers `documentSymbol` with `null`, which reads
-    /// exactly like a file that defines nothing. Believed, that answer makes `restructure anchors`
-    /// refuse every item of every file, and makes a move survey no callers: it then writes the tree
-    /// with every one of them still naming the old path.
-    ///
-    /// The opposite mistake is as real: a loop that waits for items never returns for a file that
-    /// has none. So an outline with items is the server's answer whenever it arrives, and an empty
-    /// one is believed once the server is not loading ([`Self::outline_is_the_servers_answer`]). A
-    /// degraded index refuses rather than vouching for the emptiness. A loading server that says
-    /// nothing new for [`SilenceBounds::loading`] is refused as
-    /// [`RestructureError::ServerStalled`], and otherwise the wait is ended only by the caller's
-    /// cancellation, naming where the index got to.
-    fn settled_outline(&mut self, uri: &str) -> Result<Value> {
-        let started = Instant::now();
-        let file = relative_to(uri, &self.workspace_root()?)?;
-        let mut waiting = Waiting::begin(
-            WaitStage::the_outline_of(&file),
-            self.wait_heartbeat,
-            started,
-        );
-        loop {
-            let symbols = self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
-            if self.outline_is_the_servers_answer(&symbols) {
-                self.refuse_degraded_index()?;
-                return Ok(symbols);
-            }
-            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
-                return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
-            }
-        }
-    }
-
-    /// Whether `symbols` is an answer about the file rather than the silence of a server still
-    /// loading: it has items, or the server is not saying it is loading. A server that never reports
-    /// its loading is therefore taken at its word, since there is nothing to wait for.
-    ///
-    /// Having been indexed is no exception: an operation that edits a manifest sets a ready server
-    /// loading again.
-    fn outline_is_the_servers_answer(&self, symbols: &Value) -> bool {
-        !outline_is_empty(symbols) || !self.chatter.loading()
     }
 
     /// The members of an `impl` the seam cuts through rather than around, with the lines their
