@@ -41,8 +41,16 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         env,
     } = call;
     if conversation_id.is_empty() {
-        return execute_tool_with_env(worktree, tool_name, args_json, registry, session_id, env)
-            .await;
+        return execute_tool_with_env(
+            &tddy_fs::DiskFs,
+            worktree,
+            tool_name,
+            args_json,
+            registry,
+            session_id,
+            env,
+        )
+        .await;
     }
     let conversation = match ConversationId::parse(conversation_id) {
         Ok(conversation) => conversation,
@@ -55,7 +63,16 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         session_id,
     );
     let run = run_in_conversation(&worktrees, &conversation, tool_name, |root| async move {
-        execute_tool_with_env(&root, tool_name, args_json, registry, session_id, env).await
+        execute_tool_with_env(
+            &tddy_fs::DiskFs,
+            &root,
+            tool_name,
+            args_json,
+            registry,
+            session_id,
+            env,
+        )
+        .await
     })
     .await;
     match run {

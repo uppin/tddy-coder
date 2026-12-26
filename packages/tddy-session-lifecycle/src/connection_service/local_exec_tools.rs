@@ -152,7 +152,11 @@ impl LocalExecTools {
                 .unwrap_or_default()
                 .as_millis() as u64,
         };
-        if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call(&session_dir, &record) {
+        if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call_on(
+            &tddy_fs::DiskFs,
+            &session_dir,
+            &record,
+        ) {
             log::warn!(
                 "tool_call_log: failed to persist tool call for session {}: {}",
                 req.session_id,
@@ -180,18 +184,27 @@ impl LocalExecTools {
                     .and_then(|m| m.ssh_config_host.as_deref())
                     .unwrap_or("");
                 let shell: Box<dyn tool_engine::Shell> = if !ssh_host.is_empty() {
-                    tool_engine::session_shell(worktree_root.to_path_buf(), ssh_host)
+                    tool_engine::session_shell(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        worktree_root.to_path_buf(),
+                        ssh_host,
+                    )
                 } else {
                     match self.user_shells.shell_for(os_user) {
                         Ok(Some(port)) => Box::new(tool_engine::RemoteShell::over(
                             port,
                             worktree_root.to_string_lossy().into_owned(),
                         )),
-                        Ok(None) => tool_engine::session_shell(worktree_root.to_path_buf(), ""),
+                        Ok(None) => tool_engine::session_shell(
+                            std::sync::Arc::new(tddy_fs::DiskFs),
+                            worktree_root.to_path_buf(),
+                            "",
+                        ),
                         Err(reason) => return refused(reason),
                     }
                 };
                 let outcome = tool_engine::execute_tool_on_shell(
+                    &tddy_fs::DiskFs,
                     shell.as_ref(),
                     &req.tool_name,
                     &req.args_json,
@@ -380,6 +393,7 @@ impl LocalExecTools {
             };
         }
         let outcome = tool_engine::execute_tool(
+            &tddy_fs::DiskFs,
             &clone.worktree_path,
             &req.tool_name,
             &req.args_json,

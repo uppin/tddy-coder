@@ -172,6 +172,11 @@ impl ModelRegistryStore {
         self
     }
 
+    /// The filesystem port this store was opened on — what a chat's tools read and write through.
+    pub(crate) fn fs(&self) -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
+        std::sync::Arc::clone(&self.fs)
+    }
+
     // --- Providers ---------------------------------------------------------
 
     /// Add a provider owned by `owner`. Its base URL identifies it: a second provider on the same

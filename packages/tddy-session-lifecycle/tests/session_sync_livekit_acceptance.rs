@@ -698,6 +698,7 @@ async fn a_git_remote_in_the_lobby(
         user_resolver,
         projects_dir_resolver,
         Arc::new(config.clone()),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let token = testkit
         .generate_token(common_room(), &format!("daemon-{INSTANCE_ID}"))

@@ -102,6 +102,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         queue_id: &str,
     ) -> Result<WorkQueueAccess, String> {
         tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             &self.sessions_base,
             caller,
             queue_id,

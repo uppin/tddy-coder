@@ -536,7 +536,8 @@ impl CloseRun {
     /// Record in the session directory that its worktrees were removed.
     fn record_the_removal(&mut self) {
         let session_id = self.ctx.session_id.clone();
-        match tddy_worktree_service::worktree_removed_marker::record_worktree_removed(
+        match tddy_worktree_service::worktree_removed_marker::record_worktree_removed_on(
+            &tddy_fs::DiskFs,
             &self.ctx.session_dir,
         ) {
             Ok(()) => self.done(

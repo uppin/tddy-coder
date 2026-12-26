@@ -63,10 +63,13 @@ pub struct TargetSession {
 /// The target session `.session.yaml` in `session_dir` records, or `None` for a session whose
 /// agent runs on this host (or that records no worktree).
 #[must_use]
-pub fn target_session_in(session_dir: &Path) -> Option<TargetSession> {
+pub fn target_session_in(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<TargetSession> {
     target_session_from(
         session_dir,
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?,
+        tddy_core::read_session_metadata_on(fs, session_dir).ok()?,
     )
 }
 
@@ -86,7 +89,7 @@ pub(crate) fn target_session_from(
 /// a worktree of this host's clone.
 #[must_use]
 pub fn target_session_of_worktree(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_dir: &Path,
     project_id: &str,
     worktree: &str,
@@ -98,11 +101,11 @@ pub fn target_session_of_worktree(
         .filter(|dir| {
             matches!(
                 fs.metadata_follow(dir),
-                Ok(m) if m.kind == tddy_fs::FsKind::Dir
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok()?;
+            let metadata = tddy_core::read_session_metadata_on(fs, &dir).ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()
@@ -370,12 +373,13 @@ fn recorded(field: Option<&str>) -> Option<&str> {
 /// otherwise it is cut from the integration base the session recorded, after a fetch. Nothing is
 /// rewritten on this host: the session keeps naming its worktree on the target.
 pub async fn restore_target_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     session: &TargetSession,
 ) -> Result<String, Status> {
     let worktree = session.worktree.as_str();
     let root = checkout_root_of(worktree)?;
-    let changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session.session_dir)
+    let changeset = tddy_core::read_changeset_on(fs, &session.session_dir)
         .map_err(|e| Status::internal(format!("the session's changeset does not read: {e}")))?;
     let branch = recorded(changeset.branch.as_deref())
         .ok_or_else(|| Status::failed_precondition("the session records no branch to restore"))?;

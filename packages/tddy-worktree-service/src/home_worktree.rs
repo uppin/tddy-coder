@@ -61,24 +61,8 @@ pub fn session_home_worktrees_root(worktrees_root: &Path, project_id: &str) -> P
 
 /// Create the home worktree (detached at the fetched `main_branch_ref`) unless it already exists,
 /// and return its path. An existing home worktree is returned untouched.
-pub fn ensure_home_worktree(
-    main_repo: &Path,
-    worktrees_root: &Path,
-    project_id: &str,
-    main_branch_ref: &str,
-) -> Result<PathBuf, HomeWorktreeError> {
-    ensure_home_worktree_on(
-        &tddy_fs::DiskFs,
-        main_repo,
-        worktrees_root,
-        project_id,
-        main_branch_ref,
-    )
-}
-
-/// [`ensure_home_worktree`] through the filesystem port.
 pub fn ensure_home_worktree_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     main_repo: &Path,
     worktrees_root: &Path,
     project_id: &str,
@@ -97,6 +81,7 @@ pub fn ensure_home_worktree_on(
 /// returned untouched: it is this session's alone, and whatever state it is in is the session's
 /// own to have a refresh bring current.
 pub fn ensure_session_home_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
     main_repo: &Path,
     worktrees_root: &Path,
     project_id: &str,
@@ -104,7 +89,7 @@ pub fn ensure_session_home_worktree(
     main_branch_ref: &str,
 ) -> Result<PathBuf, HomeWorktreeError> {
     ensure_detached_worktree_at(
-        &tddy_fs::DiskFs,
+        fs,
         main_repo,
         session_home_worktree_path(worktrees_root, project_id, session_id),
         main_branch_ref,
@@ -115,7 +100,7 @@ pub fn ensure_session_home_worktree(
 /// exists, and return its path. An existing one is returned only when it is `main_repo`'s linked
 /// worktree; anything else at that path is `PathTaken`.
 fn ensure_detached_worktree_at(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     main_repo: &Path,
     home: PathBuf,
     main_branch_ref: &str,
@@ -154,7 +139,7 @@ pub fn fast_forward_home_worktree(
 
 /// Whether `path` is one of `main_repo`'s linked worktrees.
 fn is_linked_worktree_of(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     main_repo: &Path,
     path: &Path,
 ) -> Result<bool, HomeWorktreeError> {

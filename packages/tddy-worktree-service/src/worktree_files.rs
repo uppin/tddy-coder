@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 
 use tddy_rpc::Status;
 
-/// Maximum bytes returned by a single [`read_worktree_file_utf8`] before the content is truncated.
+/// Maximum bytes returned by a single [`read_worktree_file_utf8_on`] before the content is truncated.
 pub const MAX_WORKTREE_FILE_BYTES: usize = 1024 * 1024; // 1 MiB
 
 /// One entry in a single directory level of a worktree listing.
@@ -38,7 +38,7 @@ pub struct WorktreeFileContent {
 }
 
 /// Read a listed worktree file as **raw bytes**, applying exactly the guards
-/// [`read_worktree_file_utf8`] applies and none of its encoding.
+/// [`read_worktree_file_utf8_on`] applies and none of its encoding.
 ///
 /// The two share [`validate_rel_path`] and the git-listing gate deliberately: they may differ in
 /// what they *return*, never in what they *allow*. What they do not share is the 1 MiB truncation —
@@ -46,17 +46,8 @@ pub struct WorktreeFileContent {
 /// indistinguishable from a correctly synced one.
 ///
 /// Product contract: `docs/ft/daemon/session-worktree-sync.md` AC15-AC20.
-pub fn read_worktree_file_bytes(
-    worktree_root: &Path,
-    rel_path: &str,
-    max_bytes: u64,
-) -> Result<Vec<u8>, Status> {
-    read_worktree_file_bytes_on(&tddy_fs::DiskFs, worktree_root, rel_path, max_bytes)
-}
-
-/// [`read_worktree_file_bytes`] through the filesystem port.
 pub fn read_worktree_file_bytes_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     max_bytes: u64,
@@ -119,16 +110,8 @@ pub fn read_worktree_file_bytes_on(
 /// (each group alphabetical). Excludes `.git` and any `.gitignore`'d path (via git's index +
 /// untracked-but-not-ignored view). `rel_path` is relative to the worktree root (empty = root);
 /// traversal (`..`), absolute paths, and any resolution outside the worktree root are rejected.
-pub fn list_worktree_directory_entries(
-    worktree_root: &Path,
-    rel_path: &str,
-) -> Result<Vec<WorktreeEntry>, Status> {
-    list_worktree_directory_entries_on(&tddy_fs::DiskFs, worktree_root, rel_path)
-}
-
-/// [`list_worktree_directory_entries`] through the filesystem port.
 pub fn list_worktree_directory_entries_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<Vec<WorktreeEntry>, Status> {
@@ -185,18 +168,10 @@ pub fn list_worktree_directory_entries_on(
 }
 
 /// Reads a worktree file as UTF-8, capped at [`MAX_WORKTREE_FILE_BYTES`]. Applies the same unsafe
-/// path rejection as [`list_worktree_directory_entries`], and refuses any path not surfaced by the
+/// path rejection as [`list_worktree_directory_entries_on`], and refuses any path not surfaced by the
 /// listing (so `.git` and `.gitignore`'d files cannot be read).
-pub fn read_worktree_file_utf8(
-    worktree_root: &Path,
-    rel_path: &str,
-) -> Result<WorktreeFileContent, Status> {
-    read_worktree_file_utf8_on(&tddy_fs::DiskFs, worktree_root, rel_path)
-}
-
-/// [`read_worktree_file_utf8`] through the filesystem port.
 pub fn read_worktree_file_utf8_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<WorktreeFileContent, Status> {
@@ -250,7 +225,7 @@ pub fn read_worktree_file_utf8_on(
 ///   a tracked symlink is a listed path whose *target* is somebody else's file;
 /// - a path the filesystem does not hold is `NOT_FOUND`.
 fn resolve_listed_worktree_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<PathBuf, Status> {
@@ -319,7 +294,7 @@ fn resolve_listed_worktree_file(
 /// Size of a listed file as the filesystem reports it, following symlinks — a link's target is what
 /// a reader would actually pull, so that is the size a cap must be applied to. A path git lists but
 /// the filesystem no longer holds has no size to report and yields 0.
-fn on_disk_size_bytes(fs: &dyn tddy_fs::Fs, path: &Path) -> u64 {
+fn on_disk_size_bytes(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> u64 {
     // `metadata_follow`, as before: a link's target is what a reader would actually pull.
     match fs.metadata_follow(path) {
         Ok(metadata) => metadata.len,
@@ -335,12 +310,10 @@ fn on_disk_size_bytes(fs: &dyn tddy_fs::Fs, path: &Path) -> u64 {
 /// `pub(crate)` because [`crate::context_files`] contains its reads against the very same root with
 /// the very same rule; two spellings of "is this inside the worktree" is how one of them ends up
 /// being the lenient one.
-pub fn canonicalize_root(worktree_root: &Path) -> Result<PathBuf, Status> {
-    canonicalize_root_on(&tddy_fs::DiskFs, worktree_root)
-}
-
-/// [`canonicalize_root`] through the filesystem port.
-pub fn canonicalize_root_on(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Result<PathBuf, Status> {
+pub fn canonicalize_root_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    worktree_root: &Path,
+) -> Result<PathBuf, Status> {
     fs.canonicalize(worktree_root).map_err(|e| {
         log::debug!(
             "canonicalize_root: canonicalize {:?} failed: {}",
@@ -355,7 +328,7 @@ pub fn canonicalize_root_on(fs: &dyn tddy_fs::Fs, worktree_root: &Path) -> Resul
 /// returns the directory prefix (empty for the root) with forward-slash separators. Also confirms
 /// the resolved path stays under the canonicalized worktree root.
 fn validate_rel_path(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<String, Status> {
@@ -573,7 +546,8 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(wt.path(), "").unwrap();
+        let entries =
+            list_worktree_directory_entries_on(&tddy_fs_testing::DiskFs, wt.path(), "").unwrap();
 
         // Then — the source dir precedes the root file; .git, .env, ignored.txt and node_modules
         // are all absent.
@@ -586,7 +560,8 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(wt.path(), "src").unwrap();
+        let entries =
+            list_worktree_directory_entries_on(&tddy_fs_testing::DiskFs, wt.path(), "src").unwrap();
 
         // Then
         assert_eq!(
@@ -601,7 +576,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(wt.path(), "../secrets").is_err());
+        assert!(list_worktree_directory_entries_on(
+            &tddy_fs_testing::DiskFs,
+            wt.path(),
+            "../secrets"
+        )
+        .is_err());
     }
 
     #[test]
@@ -610,7 +590,10 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(wt.path(), "/etc").is_err());
+        assert!(
+            list_worktree_directory_entries_on(&tddy_fs_testing::DiskFs, wt.path(), "/etc")
+                .is_err()
+        );
     }
 
     #[test]
@@ -619,7 +602,8 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let content = read_worktree_file_utf8(wt.path(), "README.md").unwrap();
+        let content =
+            read_worktree_file_utf8_on(&tddy_fs_testing::DiskFs, wt.path(), "README.md").unwrap();
 
         // Then
         assert_eq!(
@@ -638,7 +622,7 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(wt.path(), ".env").is_err());
+        assert!(read_worktree_file_utf8_on(&tddy_fs_testing::DiskFs, wt.path(), ".env").is_err());
     }
 
     #[test]
@@ -647,7 +631,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(wt.path(), "../../etc/passwd").is_err());
+        assert!(read_worktree_file_utf8_on(
+            &tddy_fs_testing::DiskFs,
+            wt.path(),
+            "../../etc/passwd"
+        )
+        .is_err());
     }
 
     #[test]
@@ -658,7 +647,8 @@ mod tests {
         std::fs::write(wt.path().join("big.txt"), &big).unwrap();
 
         // When
-        let content = read_worktree_file_utf8(wt.path(), "big.txt").unwrap();
+        let content =
+            read_worktree_file_utf8_on(&tddy_fs_testing::DiskFs, wt.path(), "big.txt").unwrap();
 
         // Then
         assert_eq!(

@@ -177,6 +177,7 @@ pub struct RemoteGitServiceImpl {
     user_resolver: UserResolver,
     projects_dir_resolver: ProjectsDirResolver,
     config: Arc<DaemonConfig>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     pack_execution_resolver: PackExecutionResolver,
     pack_spawner: Arc<dyn PackSpawner>,
     held_sessions: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
@@ -196,12 +197,14 @@ impl RemoteGitServiceImpl {
         user_resolver: UserResolver,
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self::new_with_pack_execution_resolver(
             user_resolver,
             projects_dir_resolver,
             config,
             local_only_pack_execution_resolver(),
+            fs,
         )
     }
 
@@ -210,11 +213,13 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             user_resolver,
             projects_dir_resolver,
             config,
+            fs,
             pack_execution_resolver,
             pack_spawner: Arc::new(RealPackSpawner),
             held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
@@ -256,7 +261,7 @@ impl RemoteGitServiceImpl {
                 "cannot resolve the project registry of os_user '{os_user}'"
             ))
         })?;
-        let repo_path = resolve_project_repo(&projects_dir, &open.project_ref)?;
+        let repo_path = resolve_project_repo(self.fs.as_ref(), &projects_dir, &open.project_ref)?;
         let verb = resolve_git_verb(&open.verb)?;
         Ok(AuthorizedGitRequest {
             github_user,
@@ -270,7 +275,12 @@ impl RemoteGitServiceImpl {
     /// resolved command and a concurrency slot, or a `Status` naming why the stream is refused.
     fn admit(&self, open: &GitOpen) -> Result<AdmittedGitStream, Status> {
         let request = self.authorize_open(open)?;
-        let command = git_child_command(request.verb, &request.repo_path, &request.os_user)?;
+        let command = git_child_command(
+            self.fs.as_ref(),
+            request.verb,
+            &request.repo_path,
+            &request.os_user,
+        )?;
         let slot = self.stream_slots.acquire()?;
         Ok(AdmittedGitStream {
             request,

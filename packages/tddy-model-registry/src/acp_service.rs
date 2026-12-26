@@ -320,8 +320,13 @@ async fn open_session(
             resolve_chat_workspace(&request.cwd, &roots)?
         }
     };
-    let dispatcher =
-        EngineToolDispatcher::new(&resolved.tools, workspace, context.tasks.clone(), chat_id)?;
+    let dispatcher = EngineToolDispatcher::new(
+        &resolved.tools,
+        workspace,
+        context.tasks.clone(),
+        chat_id,
+        context.store.fs(),
+    )?;
 
     let sink_session_id = Rc::clone(&session_id);
     let sink_out = out.clone();

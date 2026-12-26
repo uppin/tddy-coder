@@ -298,6 +298,7 @@ fn gives_the_git_child_the_project_owners_home_rather_than_the_daemons() {
 
     // When the daemon resolves the command for it
     let command = git_child_command(
+        &tddy_fs_testing::DiskFs,
         GitVerb::UploadPack,
         Path::new("/home/dev/repos/my-app"),
         &own_user,

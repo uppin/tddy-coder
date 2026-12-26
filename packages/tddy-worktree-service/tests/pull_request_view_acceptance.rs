@@ -297,7 +297,7 @@ fn a_session_on_branch(data_dir: &std::path::Path, session_id: &str, branch: &st
     )
     .unwrap();
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             branch: Some(branch.to_string()),
@@ -313,7 +313,11 @@ async fn the_stream_sends_the_view_of_the_pr_on_the_sessions_branch() {
     let data_dir = tempfile::tempdir().unwrap();
     a_session_on_branch(data_dir.path(), "sess-1", "feat/one");
     let github = Arc::new(a_github_with_one_pr());
-    let service = test_service(data_dir.path().to_path_buf(), &current_os_user());
+    let service = test_service(
+        data_dir.path().to_path_buf(),
+        &current_os_user(),
+        tddy_fs_testing::disk_fs(),
+    );
     service.attach_pull_requests(Arc::new(ProjectsOfAcmeApp(an_inbox_over(&github))));
 
     // When

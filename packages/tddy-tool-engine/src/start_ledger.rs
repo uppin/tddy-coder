@@ -152,7 +152,7 @@ static RECOVERED_LEDGERS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 #[derive(Clone)]
 pub struct StartLedger {
     dir: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl std::fmt::Debug for StartLedger {
@@ -171,13 +171,11 @@ impl PartialEq for StartLedger {
 impl Eq for StartLedger {}
 
 impl StartLedger {
-    /// The ledger kept in `session_dir` (`artifacts/session-starts/`).
-    pub fn in_session_dir(session_dir: &Path) -> Self {
-        Self::in_session_dir_on(session_dir, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`StartLedger::in_session_dir`] with the filesystem port the records run through.
-    pub fn in_session_dir_on(session_dir: &Path, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    /// [`StartLedger`] kept in `session_dir`, its records running through `fs`.
+    pub fn in_session_dir_on(
+        session_dir: &Path,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             dir: session_dir.join("artifacts").join("session-starts"),
             fs,
@@ -188,8 +186,11 @@ impl StartLedger {
     /// failed the first time this process opens it. A start is only ever begun in a ledger after
     /// that, so every caller that begins or reads starts opens it here: a record still `running`
     /// is then one an earlier daemon was draining when it stopped, never one this process runs.
-    pub fn recovered_in_session_dir(session_dir: &Path) -> anyhow::Result<Self> {
-        let ledger = Self::in_session_dir(session_dir);
+    pub fn recovered_in_session_dir(
+        session_dir: &Path,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> anyhow::Result<Self> {
+        let ledger = Self::in_session_dir_on(session_dir, fs);
         let recovered = RECOVERED_LEDGERS.get_or_init(Default::default);
         let mut recovered = recovered
             .lock()

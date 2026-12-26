@@ -145,17 +145,8 @@ pub fn orchestrator_lsp_tool_defs() -> Vec<ToolDef> {
 /// The root an orchestrator's LSP tool call runs on: its home worktree when the call names none,
 /// the named one when it is inside `reach` or among `added_roots`, or a refusal naming
 /// [`ADD_LSP_ROOT`].
-pub fn lsp_root_for(
-    args: &serde_json::Value,
-    reach: &ReadReach,
-    added_roots: &[PathBuf],
-) -> Result<PathBuf, String> {
-    lsp_root_for_on(&tddy_fs::DiskFs, args, reach, added_roots)
-}
-
-/// [`lsp_root_for`] through the filesystem port.
 pub fn lsp_root_for_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     args: &serde_json::Value,
     reach: &ReadReach,
     added_roots: &[PathBuf],
@@ -331,7 +322,8 @@ mod tests {
     fn a_call_naming_no_root_runs_on_the_home_worktree() {
         let world = a_world();
 
-        let root = lsp_root_for(
+        let root = lsp_root_for_on(
+            &tddy_fs_testing::DiskFs,
             &serde_json::json!({ "target": "lib.rs" }),
             &world.reach(),
             &[],
@@ -345,7 +337,12 @@ mod tests {
         let world = a_world();
         let sibling = world.sibling.path().canonicalize().unwrap();
 
-        let root = lsp_root_for(&serde_json::json!({ "root": sibling }), &world.reach(), &[]);
+        let root = lsp_root_for_on(
+            &tddy_fs_testing::DiskFs,
+            &serde_json::json!({ "root": sibling }),
+            &world.reach(),
+            &[],
+        );
 
         assert_eq!(root, Ok(sibling));
     }
@@ -355,7 +352,8 @@ mod tests {
         let world = a_world();
         let outside = world.outside.path().canonicalize().unwrap();
 
-        let root = lsp_root_for(
+        let root = lsp_root_for_on(
+            &tddy_fs_testing::DiskFs,
             &serde_json::json!({ "root": outside }),
             &world.reach(),
             std::slice::from_ref(&outside),
@@ -368,7 +366,8 @@ mod tests {
     fn a_root_outside_reach_that_was_never_added_is_refused_naming_add_lsp_root() {
         let world = a_world();
 
-        let refusal = lsp_root_for(
+        let refusal = lsp_root_for_on(
+            &tddy_fs_testing::DiskFs,
             &serde_json::json!({ "root": world.outside.path() }),
             &world.reach(),
             &[],

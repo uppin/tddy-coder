@@ -89,6 +89,7 @@ fn run_as_spawn_host(command: &str, block_until_ms: u64) -> ! {
 
     let reported = runtime.block_on(async {
         let outcome = execute_tool(
+            &tddy_fs_testing::DiskFs,
             worktree.path(),
             "Shell",
             &serde_json::json!({ "command": command, "block_until_ms": block_until_ms })
@@ -108,6 +109,7 @@ fn run_as_spawn_host(command: &str, block_until_ms: u64) -> ! {
 
         let receipt = outcome.result_json.clone();
         let awaited = execute_tool(
+            &tddy_fs_testing::DiskFs,
             worktree.path(),
             "Await",
             &serde_json::json!({ "job_id": outcome.job_id, "timeout_ms": BACKGROUND_AWAIT_MS })
@@ -173,6 +175,7 @@ fn run_as_grep_spawn_host(pattern: &str) -> ! {
 
     let reported = runtime.block_on(async {
         let outcome = execute_tool(
+            &tddy_fs_testing::DiskFs,
             worktree.path(),
             "Grep",
             &serde_json::json!({ "pattern": pattern }).to_string(),
@@ -421,6 +424,7 @@ async fn a_shell_command_that_outlives_its_budget_leaves_no_descendant_running()
 
     // When the call exceeds its budget
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "Shell",
         &serde_json::json!({

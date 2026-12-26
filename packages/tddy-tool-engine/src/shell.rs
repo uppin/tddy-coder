@@ -58,16 +58,12 @@ pub trait Shell: Send + Sync {
 /// Today's exec path: the code-managing host's own filesystem.
 pub struct LocalShell {
     root: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl LocalShell {
-    pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self::with_fs(root, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`LocalShell::new`] with the filesystem port its reads and writes run through.
-    pub fn with_fs(root: impl Into<PathBuf>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    /// A local shell rooted at `root`, its reads and writes running through `fs`.
+    pub fn with_fs(root: impl Into<PathBuf>, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             root: root.into(),
             fs,
@@ -259,9 +255,13 @@ fn base64_encode(bytes: &str) -> String {
 
 /// Pick the backend a session's exec catalog uses. Empty alias is LocalShell; a set alias is
 /// RemoteShell and never falls back.
-pub fn session_shell(local_root: PathBuf, ssh_config_host: &str) -> Box<dyn Shell> {
+pub fn session_shell(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    local_root: PathBuf,
+    ssh_config_host: &str,
+) -> Box<dyn Shell> {
     if ssh_config_host.is_empty() {
-        Box::new(LocalShell::new(local_root))
+        Box::new(LocalShell::with_fs(local_root, fs))
     } else {
         Box::new(RemoteShell::new(
             ssh_config_host,
@@ -272,6 +272,7 @@ pub fn session_shell(local_root: PathBuf, ssh_config_host: &str) -> Box<dyn Shel
 
 /// Dispatch one exec-catalog tool through `shell`. LocalShell is today's [`execute_tool`].
 pub async fn execute_tool_on_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn Shell,
     tool_name: &str,
     args_json: &str,
@@ -281,6 +282,7 @@ pub async fn execute_tool_on_shell(
     match shell.kind() {
         ShellKind::Local => {
             execute_tool_with_env(
+                fs,
                 Path::new(shell.root()),
                 tool_name,
                 args_json,

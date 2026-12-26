@@ -330,7 +330,10 @@ impl DaemonSessionHost {
     fn closed_session(&self, session_id: &str) -> bool {
         self.session_dir_of(session_id)
             .map(|dir| {
-                tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(&dir)
+                tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
+                    &tddy_fs::DiskFs,
+                    &dir,
+                )
             })
             .unwrap_or(false)
     }

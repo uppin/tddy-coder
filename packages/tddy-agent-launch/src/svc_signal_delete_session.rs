@@ -638,7 +638,10 @@ fn is_target_tmux_run(session_dir: &Path) -> bool {
 /// `worktree-removed` marker says the close ended and checked that tmux session.
 fn closed_on_its_target(session_dir: &Path) -> bool {
     target_tmux_run_of(session_dir).is_some()
-        && tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir)
+        && tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
+            &tddy_fs::DiskFs,
+            session_dir,
+        )
 }
 
 fn target_tmux_run_of(session_dir: &Path) -> Option<tddy_core::SessionTarget> {
@@ -652,7 +655,10 @@ fn target_tmux_run_of(session_dir: &Path) -> Option<tddy_core::SessionTarget> {
 /// worktrees a close already removed (its `worktree-removed` marker): nothing is left there, and a
 /// target that can no longer be reached must not keep the record from going.
 pub(crate) fn target_worktree_of(session_dir: &Path) -> Option<(tddy_core::SessionTarget, String)> {
-    if tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir) {
+    if tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
+        &tddy_fs::DiskFs,
+        session_dir,
+    ) {
         return None;
     }
     let metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?;

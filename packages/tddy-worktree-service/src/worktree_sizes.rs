@@ -120,12 +120,12 @@ pub struct WorktreeSizeCalculator {
     inner: Arc<Mutex<WorktreeSizeInner>>,
     /// Serializes read-modify-write of each project's persisted sizes file.
     persist_lock: Arc<Mutex<()>>,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl WorktreeSizeCalculator {
     /// Production constructor: uses the real best-effort directory walk as the sizer.
-    pub fn new(root: PathBuf, permits: usize, fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn new(root: PathBuf, permits: usize, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         let walk_fs = Arc::clone(&fs);
         let sizer: Arc<dyn Fn(&Path) -> u64 + Send + Sync> =
             Arc::new(move |path| directory_size_bytes_best_effort(&*walk_fs, path));
@@ -137,7 +137,7 @@ impl WorktreeSizeCalculator {
         root: PathBuf,
         permits: usize,
         sizer: Arc<dyn Fn(&Path) -> u64 + Send + Sync>,
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         info!(
             "WorktreeSizeCalculator::with_sizer root={:?} permits={}",
@@ -372,7 +372,7 @@ pub(crate) fn worktree_size_key(path: &Path) -> String {
 }
 
 pub(crate) fn read_worktree_sizes_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     file: &Path,
 ) -> WorktreeSizesCacheFile {
     match fs.read_to_string(file) {
@@ -389,7 +389,7 @@ pub(crate) fn read_worktree_sizes_file(
 }
 
 pub(crate) fn persist_worktree_size(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     persist_lock: &Mutex<()>,
     project_id: &str,
@@ -424,12 +424,12 @@ pub(crate) fn persist_worktree_size(
     }
 }
 
-pub(crate) fn directory_size_bytes_best_effort(fs: &dyn tddy_fs::Fs, path: &Path) -> u64 {
+pub(crate) fn directory_size_bytes_best_effort(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> u64 {
     let walk_root = path.to_path_buf();
     let mut total = 0u64;
     // `metadata_follow`, as before: the question stays about the file itself.
     if let Ok(m) = fs.metadata_follow(path) {
-        if m.kind == tddy_fs::FsKind::File {
+        if m.kind == tddy_fs_contract::FsKind::File {
             return m.len;
         }
     }
@@ -445,7 +445,7 @@ pub(crate) fn directory_size_bytes_best_effort(fs: &dyn tddy_fs::Fs, path: &Path
                 Ok(m) => m,
                 Err(_) => continue,
             };
-            if meta.kind == tddy_fs::FsKind::Dir {
+            if meta.kind == tddy_fs_contract::FsKind::Dir {
                 if paths_equal(&p, &walk_root) && ent.file_name().is_some_and(|n| n == ".worktrees")
                 {
                     continue;

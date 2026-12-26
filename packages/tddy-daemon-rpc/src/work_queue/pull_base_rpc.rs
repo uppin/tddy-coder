@@ -99,6 +99,7 @@ impl WorkQueueRpcHandler {
             "PullBaseIntoBranch: re-read the branch",
             move || {
                 let session = match find_session_owning_branch(
+                    &tddy_fs::DiskFs,
                     &DaemonSessionListing::new(live),
                     &resolution_sessions_base,
                     &resolution_branch,

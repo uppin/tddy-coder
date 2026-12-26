@@ -127,6 +127,7 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: scan sessions by branch",
                 move || {
                     find_session_owning_branch(
+                        &tddy_fs::DiskFs,
                         &DaemonSessionListing::new(live),
                         &sessions_base_for_scan,
                         &branch_for_scan,

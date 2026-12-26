@@ -151,7 +151,7 @@ async fn finished(ledger: &StartLedger, start_id: &str) -> StartLedgerRecord {
 async fn a_finished_start_names_its_session_as_the_host_lists_it() {
     // Given a start whose session the host lists with a name
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
 
     // When it succeeds
     let handle = begin_recorded_start_with(
@@ -178,7 +178,7 @@ async fn a_finished_start_names_its_session_as_the_host_lists_it() {
 async fn a_finished_start_of_an_unnamed_session_names_none() {
     // Given a start whose session the host lists without a name
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
 
     // When it succeeds
     let handle = begin_recorded_start_with(

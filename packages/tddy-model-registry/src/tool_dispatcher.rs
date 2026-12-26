@@ -22,6 +22,8 @@ pub struct EngineToolDispatcher {
     tasks: TaskRegistry,
     /// The chat session the calls are attributed to.
     session_id: String,
+    /// The filesystem port the tools read and write through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl EngineToolDispatcher {
@@ -32,6 +34,7 @@ impl EngineToolDispatcher {
         workspace: PathBuf,
         tasks: TaskRegistry,
         session_id: impl Into<String>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Self, ModelRegistryError> {
         let catalog = tddy_tool_engine::tool_catalog();
         let tools = tool_names
@@ -53,6 +56,7 @@ impl EngineToolDispatcher {
             workspace,
             tasks,
             session_id: session_id.into(),
+            fs,
         })
     }
 }
@@ -71,6 +75,7 @@ impl ToolDispatcher for EngineToolDispatcher {
             return ToolOutcome::failed(format!("tool '{name}' is not assigned to this assistant"));
         }
         let outcome = tddy_tool_engine::execute_tool(
+            self.fs.as_ref(),
             &self.workspace,
             name,
             input_json,

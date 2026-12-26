@@ -33,7 +33,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
@@ -46,7 +46,12 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
             None
         }
     });
-    WorktreeServiceImpl::new(config, tddy_data_dir, user_resolver)
+    WorktreeServiceImpl::new(
+        config,
+        tddy_data_dir,
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
 }
 
 fn require_git() {

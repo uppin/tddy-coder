@@ -46,6 +46,7 @@ impl std::error::Error for WorkQueueCallerUnreadable {}
 /// project links it, else `None` (offered no work tool). `Err` for a session whose records cannot be
 /// read.
 pub fn work_queue_caller_from_records(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<Option<(WorkQueueCaller, WorkQueueAccess)>, WorkQueueCallerUnreadable> {
@@ -55,13 +56,13 @@ pub fn work_queue_caller_from_records(
         why,
     };
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
         .map_err(|e| unreadable("record", e.to_string()))?;
     let caller = WorkQueueCaller {
         session_id: session_id.to_string(),
         project_id: metadata.project_id,
     };
-    let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
+    let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(fs));
     let records = store
         .list(&caller.project_id)
         .map_err(|e| unreadable("work queue", e.to_string()))?;
@@ -78,18 +79,19 @@ pub fn work_queue_caller_from_records(
 /// access its owner or its items give it, or the refusal naming why there is none — the session owns no
 /// queue (with the hint naming how one comes to exist), or the queue is not the caller's.
 pub fn access_to_queue_here(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     caller: &WorkQueueCaller,
     queue_id: &str,
 ) -> Result<WorkQueueAccess, String> {
-    let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs));
+    let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(fs));
     let record = match store.read(&caller.project_id, queue_id) {
         Ok(record) => record,
         Err(WorkQueueStoreError::NotFound { .. }) => {
             return Err(
                 match SessionWorkQueues::with_fs(
                     sessions_base.join("sessions"),
-                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    std::sync::Arc::clone(fs),
                 )
                 .read(queue_id)
                 {
@@ -140,10 +142,11 @@ pub fn with_work_tools_offered_to(
 /// The group-session tools (`#pr-groups` 5/5) the queues of `caller`'s project offer it: all of
 /// them when one of the queues' groups records it as its session, none otherwise.
 pub fn group_session_tools_offered_to(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     caller: &WorkQueueCaller,
 ) -> Result<Vec<ToolDef>, WorkQueueCallerUnreadable> {
-    let records = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs))
+    let records = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(fs))
         .list(&caller.project_id)
         .map_err(|why| WorkQueueCallerUnreadable {
             session_id: caller.session_id.clone(),
@@ -166,14 +169,15 @@ pub fn group_session_tools_offered_to(
 /// alike. `Err` for a session whose records cannot be read — its access cannot be known, so
 /// neither can its tools.
 pub fn with_work_and_group_session_tools_offered_to(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     catalogue: Vec<ToolDef>,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<Vec<ToolDef>, WorkQueueCallerUnreadable> {
     let (access, group_session_tools) =
-        match work_queue_caller_from_records(sessions_base, session_id)? {
+        match work_queue_caller_from_records(fs, sessions_base, session_id)? {
             Some((caller, access)) => {
-                let tools = group_session_tools_offered_to(sessions_base, &caller)?;
+                let tools = group_session_tools_offered_to(fs, sessions_base, &caller)?;
                 (Some(access), tools)
             }
             None => (None, Vec::new()),
@@ -218,11 +222,13 @@ mod tests {
     #[test]
     fn a_session_owning_a_queue_is_its_owner() {
         // Given a session that owns a queue
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         an_owner_linking(&host, None);
 
         // When it is read from the host's records
-        let caller = work_queue_caller_from_records(host.base(), "owner").unwrap();
+        let caller =
+            work_queue_caller_from_records(&tddy_fs_testing::disk_fs(), host.base(), "owner")
+                .unwrap();
 
         // Then it is the owner, in its project
         assert_eq!(
@@ -240,12 +246,14 @@ mod tests {
     #[test]
     fn a_session_an_item_links_to_is_addressed() {
         // Given a queue linking a child
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         an_owner_linking(&host, Some("child"));
         host.session("child", Changeset::default());
 
         // When the child is read
-        let caller = work_queue_caller_from_records(host.base(), "child").unwrap();
+        let caller =
+            work_queue_caller_from_records(&tddy_fs_testing::disk_fs(), host.base(), "child")
+                .unwrap();
 
         // Then it is addressed
         assert_eq!(
@@ -257,12 +265,14 @@ mod tests {
     #[test]
     fn a_session_no_queue_links_and_owning_none_has_no_access() {
         // Given a queue linking someone else
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         an_owner_linking(&host, Some("someone-else"));
         host.session("child", Changeset::default());
 
         // When the child is read
-        let caller = work_queue_caller_from_records(host.base(), "child").unwrap();
+        let caller =
+            work_queue_caller_from_records(&tddy_fs_testing::disk_fs(), host.base(), "child")
+                .unwrap();
 
         // Then it has none
         assert_eq!(caller, None);
@@ -271,11 +281,12 @@ mod tests {
     #[test]
     fn a_session_with_no_record_cannot_be_read() {
         // Given a session id with nothing on disk
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
 
         // When it is read
-        let unreadable = work_queue_caller_from_records(host.base(), "ghost")
-            .expect_err("its access cannot be known");
+        let unreadable =
+            work_queue_caller_from_records(&tddy_fs_testing::disk_fs(), host.base(), "ghost")
+                .expect_err("its access cannot be known");
 
         // Then the refusal names the session and its missing record
         assert_eq!(
@@ -287,7 +298,7 @@ mod tests {
     #[test]
     fn addressing_a_session_that_owns_no_queue_is_refused_with_the_hint() {
         // Given a caller and another session owning no queue
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         host.session("caller", Changeset::default());
         host.session("plain", Changeset::default());
         let caller = WorkQueueCaller {
@@ -296,7 +307,9 @@ mod tests {
         };
 
         // When the caller addresses it
-        let refusal = access_to_queue_here(host.base(), &caller, "plain").unwrap_err();
+        let refusal =
+            access_to_queue_here(&tddy_fs_testing::disk_fs(), host.base(), &caller, "plain")
+                .unwrap_err();
 
         // Then the refusal names the session and how a queue comes to exist
         assert_eq!(
@@ -311,7 +324,7 @@ mod tests {
     #[test]
     fn addressing_a_queue_that_is_not_the_callers_is_refused() {
         // Given another session's queue that links nobody
-        let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
+        let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         an_owner_linking(&host, None);
         let caller = WorkQueueCaller {
             session_id: "main".to_string(),
@@ -319,7 +332,9 @@ mod tests {
         };
 
         // When a session unrelated to it addresses it
-        let refusal = access_to_queue_here(host.base(), &caller, "owner").unwrap_err();
+        let refusal =
+            access_to_queue_here(&tddy_fs_testing::disk_fs(), host.base(), &caller, "owner")
+                .unwrap_err();
 
         // Then it is refused as not its own
         assert!(refusal.contains("is not this session's"), "{refusal}");

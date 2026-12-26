@@ -192,12 +192,12 @@ impl ASessionLog {
 
     /// The hooks record `row`.
     fn records(&self, row: &AgentActivityRecord) -> &Self {
-        append_agent_activity_on(&tddy_fs::DiskFs, self.0.path(), row).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, self.0.path(), row).unwrap();
         self
     }
 
     fn calls(&self) -> Vec<SequencedActivity> {
-        read_all_sequenced_agent_activity_on(&tddy_fs::DiskFs, self.0.path()).unwrap()
+        read_all_sequenced_agent_activity_on(&tddy_fs_testing::DiskFs, self.0.path()).unwrap()
     }
 }
 

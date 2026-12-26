@@ -26,6 +26,7 @@ async fn an_exec_tool_command_starts_with_no_tddy_variable_inherited_or_passed()
     // When a session's shell command prints its environment, called with a TDDY_* variable of the
     // engine's own and an ordinary one
     let outcome = execute_tool_with_env(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "Shell",
         &serde_json::json!({ "command": "env" }).to_string(),

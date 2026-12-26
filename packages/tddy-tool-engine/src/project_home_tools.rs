@@ -225,6 +225,7 @@ use tddy_worktree_service::session_target::resolve_session_target;
 /// message names what was refused. The role refusal is not here: it is the daemon's, and happens
 /// before this is called.
 pub async fn execute_project_home_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     tool_name: &str,
@@ -243,8 +244,8 @@ pub async fn execute_project_home_tool(
         GET_SESSION_START => get_session_start(port, home, args).await,
         CANCEL_SESSION_START => cancel_session_start(port, home, args).await,
         DESCRIBE_SESSION_START_OPTIONS => describe_session_start_options(port, home, args).await,
-        READ_SESSION_WORKTREE => read_session_worktree(port, home, args).await,
-        DIFF_SESSION_WORKTREE => diff_session_worktree(port, home, args).await,
+        READ_SESSION_WORKTREE => read_session_worktree(fs, port, home, args).await,
+        DIFF_SESSION_WORKTREE => diff_session_worktree(fs, port, home, args).await,
         LIST_WORKTREES => run_list_worktrees(port, home, args).await,
         GET_WORKTREE => run_get_worktree(port, home, args).await,
         READ_SESSION_ACTIVITY | READ_SESSION_TRANSCRIPT => {

@@ -65,6 +65,7 @@ impl AReadCall {
             args["limit"] = serde_json::json!(limit);
         }
         let outcome = execute_tool(
+            &tddy_fs_testing::DiskFs,
             self.worktree.path(),
             "Read",
             &args.to_string(),
@@ -170,6 +171,7 @@ async fn reading_without_a_window_returns_the_whole_file_unchanged() {
 
     // When it is read with no offset and no limit
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "Read",
         &serde_json::json!({ "path": A_FILE }).to_string(),

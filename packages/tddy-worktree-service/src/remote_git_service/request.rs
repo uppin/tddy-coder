@@ -46,11 +46,14 @@ pub fn resolve_git_verb(verb: &str) -> Result<GitVerb, Status> {
 
 /// Resolve `project_ref` to the project's `main_repo_path`, matching `project_id` first and `name`
 /// second. The returned path always comes from the registry — never from `project_ref`.
-pub fn resolve_project_repo(projects_dir: &Path, project_ref: &str) -> Result<PathBuf, Status> {
-    let project =
-        crate::project_storage::find_project_by_ref_on(&tddy_fs::DiskFs, projects_dir, project_ref)
-            .map_err(|e| Status::internal(format!("read project registry: {e}")))?
-            .ok_or_else(|| Status::not_found(format!("no project '{project_ref}'")))?;
+pub fn resolve_project_repo(
+    fs: &dyn tddy_fs_contract::Fs,
+    projects_dir: &Path,
+    project_ref: &str,
+) -> Result<PathBuf, Status> {
+    let project = crate::project_storage::find_project_by_ref_on(fs, projects_dir, project_ref)
+        .map_err(|e| Status::internal(format!("read project registry: {e}")))?
+        .ok_or_else(|| Status::not_found(format!("no project '{project_ref}'")))?;
     let repo_path = PathBuf::from(&project.main_repo_path);
     if !repo_path.exists() {
         return Err(Status::failed_precondition(format!(
@@ -105,24 +108,39 @@ pub fn git_argv(
 ) -> Result<Vec<String>, Status> {
     match os_user {
         None => Ok(git_child_argv(verb, repo_path)),
-        Some(os_user) => Ok(git_child_command(verb, repo_path, os_user)?.argv),
+        Some(os_user) => {
+            let target = git_target_user(os_user)?;
+            let (current_uid, current_gid) = daemon_identity();
+            Ok(git_argv_as_user(
+                verb,
+                repo_path,
+                &target,
+                current_uid,
+                current_gid,
+            ))
+        }
     }
 }
 
 /// The argv and environment a git child for `os_user` is spawned with, resolved together so the
 /// passwd lookup happens once.
 pub fn git_child_command(
+    fs: &dyn tddy_fs_contract::Fs,
     verb: GitVerb,
     repo_path: &Path,
     os_user: &str,
 ) -> Result<GitChildCommand, Status> {
-    let target = tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
-        .map_err(|e| Status::internal(format!("cannot resolve os_user '{os_user}': {e}")))?;
+    let target = git_target_user(os_user)?;
     let (current_uid, current_gid) = daemon_identity();
     Ok(GitChildCommand {
         argv: git_argv_as_user(verb, repo_path, &target, current_uid, current_gid),
-        env: git_child_env(&target),
+        env: git_child_env(fs, &target),
     })
+}
+
+fn git_target_user(os_user: &str) -> Result<ResolvedPtyUser, Status> {
+    tddy_daemon_kernel::privilege_drop::resolve_pty_os_user(os_user)
+        .map_err(|e| Status::internal(format!("cannot resolve os_user '{os_user}': {e}")))
 }
 
 /// The command line and environment of one git child.
@@ -169,10 +187,9 @@ pub fn git_argv_as_user(
 /// `uploadpack.packObjectsHook`, so that environment is reachable by repository-controlled code.
 /// Inheriting `HOME` is wrong for a second reason: git would read the daemon's `.gitconfig` instead
 /// of the project owner's.
-fn git_child_env(target: &ResolvedPtyUser) -> Vec<(String, String)> {
+fn git_child_env(fs: &dyn tddy_fs_contract::Fs, target: &ResolvedPtyUser) -> Vec<(String, String)> {
     let home = PathBuf::from(&target.home_dir);
-    let path_extra =
-        tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(&tddy_fs::DiskFs, &home);
+    let path_extra = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(fs, &home);
     let mut env =
         tddy_daemon_kernel::privilege_drop::pty_user_env_overrides(&home, path_extra.as_deref());
     // The `TDDY_GIT_BIN` seam (`tddy-git-exec`) the rest of the crate resolves for every other

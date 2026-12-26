@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::path::{Component, Path};
 use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::worktree_files::{
-    list_worktree_directory_entries, read_worktree_file_utf8,
+    list_worktree_directory_entries_on, read_worktree_file_utf8_on,
 };
 
 /// The arguments of the two tools that name a target session.
@@ -33,6 +33,7 @@ fn parse_target_args(tool_name: &str, args: Value) -> Result<TargetArgs, ToolOut
 }
 
 pub(crate) async fn read_session_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,
@@ -53,7 +54,8 @@ pub(crate) async fn read_session_worktree(
         Ok(rel) => rel,
         Err(message) => return ToolOutcome::err(message),
     };
-    let read = tokio::task::spawn_blocking(move || read_or_list(&root, &rel)).await;
+    let fs = std::sync::Arc::clone(fs);
+    let read = tokio::task::spawn_blocking(move || read_or_list(fs.as_ref(), &root, &rel)).await;
     match read {
         Ok(Ok(value)) => ToolOutcome::ok(value.to_string()),
         Ok(Err(message)) => ToolOutcome::err(format!("{READ_SESSION_WORKTREE}: {message}")),
@@ -63,17 +65,17 @@ pub(crate) async fn read_session_worktree(
 
 /// A directory listing when `rel` is a directory, otherwise the file's text. Both go through the
 /// worktree reader that the Code pane uses, so a git-ignored or `.git` path is not readable here.
-fn read_or_list(root: &Path, rel: &str) -> Result<Value, String> {
+fn read_or_list(fs: &dyn tddy_fs_contract::Fs, root: &Path, rel: &str) -> Result<Value, String> {
     if rel.is_empty() || root.join(rel).is_dir() {
-        let entries =
-            list_worktree_directory_entries(root, rel).map_err(|s| s.message().to_string())?;
+        let entries = list_worktree_directory_entries_on(fs, root, rel)
+            .map_err(|s| s.message().to_string())?;
         return Ok(
             json!({ "path": rel, "entries": entries.iter().map(|e| json!({
             "name": e.name, "is_dir": e.is_dir, "size_bytes": e.size_bytes
         })).collect::<Vec<_>>() }),
         );
     }
-    let file = read_worktree_file_utf8(root, rel).map_err(|s| s.message().to_string())?;
+    let file = read_worktree_file_utf8_on(fs, root, rel).map_err(|s| s.message().to_string())?;
     Ok(json!({
         "path": rel,
         "content": file.content_utf8,
@@ -113,6 +115,7 @@ fn contained_rel_path(worktree: &Path, path: &str) -> Result<String, String> {
 }
 
 pub(crate) async fn diff_session_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,
@@ -134,7 +137,7 @@ pub(crate) async fn diff_session_worktree(
         Ok(worktree) => worktree,
         Err(refused) => return ToolOutcome::err(refused.to_string()),
     };
-    match worktree_diff(worktree, &base_ref).await {
+    match worktree_diff(fs.as_ref(), worktree, &base_ref).await {
         Ok(diff) => ToolOutcome::ok(
             json!({ "session_id": target.session_id, "base_ref": base_ref, "diff": diff })
                 .to_string(),

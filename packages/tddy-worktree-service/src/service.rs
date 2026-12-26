@@ -69,7 +69,7 @@ pub struct WorktreeServiceImpl {
     user_resolver: SessionUserResolver,
     /// The filesystem the readers, listings and measurements go through — `DiskFs` in
     /// production, injected at the composition root below so tests can substitute `MemFs`.
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The eager per-project stats walk behind `ListWorktreesForProject`.
     worktree_stats_cache: Arc<WorktreeStatsCache>,
     /// The lazy, semaphore-bounded per-worktree disk-size calculator behind `StreamWorktreeStats`
@@ -101,6 +101,7 @@ mod host;
 /// on the daemon: an unknown project is `NotFound` before any directory is read, and a registered
 /// project whose checkout is missing on disk is `InvalidArgument`.
 pub fn project_main_repo_on_host(
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &std::path::Path,
     os_user: &str,
     local_id: &str,
@@ -111,18 +112,14 @@ pub fn project_main_repo_on_host(
     }
     let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+    project_storage::find_project_on(fs, &projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
 
-    let main_repo_str = project_storage::main_repo_path_for_host(
-        &tddy_fs::DiskFs,
-        &projects_dir,
-        project_id,
-        local_id,
-    )
-    .map_err(|e| Status::internal(e.to_string()))?
-    .ok_or_else(|| Status::not_found("project not found"))?;
+    let main_repo_str =
+        project_storage::main_repo_path_for_host(fs, &projects_dir, project_id, local_id)
+            .map_err(|e| Status::internal(e.to_string()))?
+            .ok_or_else(|| Status::not_found("project not found"))?;
 
     let main_repo = PathBuf::from(&main_repo_str);
     if !main_repo.exists() {
@@ -319,11 +316,17 @@ impl WorktreeService for WorktreeServiceImpl {
             .map_err(|e| Status::invalid_argument(e.message()))?;
 
         let session_dir = self.session_dir_for(&os_user, session_id)?;
-        if let Some(session) = crate::target_worktrees::target_session_in(&session_dir) {
+        if let Some(session) =
+            crate::target_worktrees::target_session_in(self.fs.as_ref(), &session_dir)
+        {
             let shell = self.shell_of_target(&req.session_token, &session).await?;
-            let worktree_path =
-                crate::target_worktrees::restore_target_worktree(shell.as_ref(), &session).await?;
-            forget_a_recorded_removal(&session_dir)?;
+            let worktree_path = crate::target_worktrees::restore_target_worktree(
+                self.fs.as_ref(),
+                shell.as_ref(),
+                &session,
+            )
+            .await?;
+            forget_a_recorded_removal(self.fs.as_ref(), &session_dir)?;
             self.worktree_stats_cache.invalidate_project(project_id);
             return Ok(Response::new(RestoreSessionWorktreeResponse {
                 ok: true,
@@ -335,6 +338,7 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let repo_blocking = main_repo.clone();
         let session_dir_blocking = session_dir.clone();
+        let fs_blocking = Arc::clone(&self.fs);
         let restored = blocking_within(
             self.request_timeout(),
             "RestoreSessionWorktree",
@@ -344,14 +348,14 @@ impl WorktreeService for WorktreeServiceImpl {
                     .and_then(|git| {
                         tddy_core::resolve_persisted_worktree_integration_base_for_session(
                             &git,
-                            &tddy_fs::DiskFs,
+                            fs_blocking.as_ref(),
                             &session_dir_blocking,
                             &repo_blocking,
                         )
                         .and_then(|base_ref| {
                             tddy_core::setup_worktree_for_session_with_integration_base(
                                 &git,
-                                &tddy_fs::DiskFs,
+                                fs_blocking.as_ref(),
                                 &repo_blocking,
                                 &session_dir_blocking,
                                 &base_ref,
@@ -364,7 +368,7 @@ impl WorktreeService for WorktreeServiceImpl {
 
         match restored {
             Ok(path) => {
-                forget_a_recorded_removal(&session_dir)?;
+                forget_a_recorded_removal(self.fs.as_ref(), &session_dir)?;
                 self.worktree_stats_cache.invalidate_project(project_id);
                 Ok(Response::new(RestoreSessionWorktreeResponse {
                     ok: true,

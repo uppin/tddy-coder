@@ -228,7 +228,8 @@ impl World {
     /// project shared, whatever worktree the calling session records as its own.
     fn the_projects_home_worktree(&self) -> std::path::PathBuf {
         let main_checkout = main_checkout_of(&self.a.worktree_of(&self.on_a));
-        tddy_worktree_service::home_worktree::ensure_home_worktree(
+        tddy_worktree_service::home_worktree::ensure_home_worktree_on(
+            &tddy_fs::DiskFs,
             &main_checkout,
             &tddy_core::worktree_dir(&main_checkout),
             THIS_PROJECT,

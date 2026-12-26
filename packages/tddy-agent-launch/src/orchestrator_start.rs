@@ -125,6 +125,7 @@ impl LaunchSessions {
         if placed_on_the_shared_home {
             let trunk = main_branch_ref_of(&projects_dir, &project)?;
             let worktree = ensure_session_home_worktree(
+                &tddy_fs::DiskFs,
                 &repo_root,
                 &worktrees_root,
                 &project.project_id,

@@ -42,7 +42,7 @@ fn a_daemon_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 
@@ -91,7 +91,12 @@ fn a_serving_daemon() -> AServingDaemon {
         Arc::new(move |os_user| (os_user == OS_USER).then(|| resolver_dir.clone()));
 
     AServingDaemon {
-        service: RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config)),
+        service: RemoteGitServiceImpl::new(
+            user_resolver,
+            projects_dir_resolver,
+            Arc::new(config),
+            tddy_fs_testing::disk_fs(),
+        ),
         repo_path,
         _config_dir: config_dir,
         _home: home,
@@ -184,7 +189,12 @@ fn refuses_a_valid_login_that_maps_to_no_os_user() {
     let user_resolver: UserResolver = Arc::new(|_| Some("unmapped-user".to_string()));
     let projects_dir_resolver: ProjectsDirResolver = Arc::new(|_| None);
     let daemon = AServingDaemon {
-        service: RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config)),
+        service: RemoteGitServiceImpl::new(
+            user_resolver,
+            projects_dir_resolver,
+            Arc::new(config),
+            tddy_fs_testing::disk_fs(),
+        ),
         repo_path: home.path().to_path_buf(),
         _config_dir: config_dir,
         _home: home,
@@ -271,7 +281,7 @@ fn resolves_a_project_only_against_the_calling_users_own_registry() {
     // When another OS user's registry is asked for the same name
     let other_projects_dir = home.path().join("other").join("projects");
     std::fs::create_dir_all(&other_projects_dir).expect("create other projects dir");
-    let status = resolve_project_repo(&other_projects_dir, PROJECT_NAME)
+    let status = resolve_project_repo(&tddy_fs_testing::DiskFs, &other_projects_dir, PROJECT_NAME)
         .expect_err("another user's registry must not resolve it");
 
     // Then
@@ -294,7 +304,7 @@ fn refuses_a_registered_project_whose_checkout_is_missing_from_disk() {
     .expect("write projects.yaml");
 
     // When
-    let status = resolve_project_repo(&projects_dir, "vanished")
+    let status = resolve_project_repo(&tddy_fs_testing::DiskFs, &projects_dir, "vanished")
         .expect_err("a missing checkout must be refused");
 
     // Then it is a precondition failure, not a lookup failure — the project does exist

@@ -42,7 +42,7 @@ fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// Build a service wired to `sessions_base`, with an injected instant calculator persisting under
@@ -62,10 +62,15 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         calc_root,
         2,
         sizer,
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     ));
-    WorktreeServiceImpl::new(config, tddy_data_dir, user_resolver)
-        .with_worktree_size_calculator(calculator)
+    WorktreeServiceImpl::new(
+        config,
+        tddy_data_dir,
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_worktree_size_calculator(calculator)
 }
 
 fn require_git() {

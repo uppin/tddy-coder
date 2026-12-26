@@ -111,6 +111,7 @@ pub(crate) fn list_exec_tools_from_jail(
     // group-session tools a group of one of its queues records this session as (`#pr-groups` 5/5).
     let tools: Vec<ToolDef> = match bound.sessions_base() {
         Some(sessions_base) => with_work_and_group_session_tools_offered_to(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             catalogue,
             sessions_base,
             &bound.session_id,

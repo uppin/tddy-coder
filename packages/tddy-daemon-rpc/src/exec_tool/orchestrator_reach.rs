@@ -24,7 +24,7 @@ use tddy_daemon_kernel::user_paths::{home_dir_for_user, projects_path_for_user};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::path_grants::{PathGrantMode, PathGrantStore};
-use tddy_tool_engine::reach::{execute_in_reach, is_reach_tool, ReadReach};
+use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
@@ -127,7 +127,8 @@ impl ExecToolRpcHandler {
         let reach = self
             .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
             .await?;
-        let outcome = execute_in_reach(&reach, &req.tool_name, &req.args_json).await;
+        let outcome =
+            execute_in_reach_on(&tddy_fs::DiskFs, &reach, &req.tool_name, &req.args_json).await;
         let response = ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,

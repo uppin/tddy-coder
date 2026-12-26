@@ -298,6 +298,7 @@ impl LaunchSessions {
             "StartSession: scan sessions by branch",
             move || {
                 tddy_worktree_service::branch_owner::find_session_owning_branch(
+                    &tddy_fs::DiskFs,
                     &tddy_session_activity::session_reader::DaemonSessionListing::new(live),
                     &sessions_base,
                     &branch_for_scan,

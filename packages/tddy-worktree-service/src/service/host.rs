@@ -38,9 +38,9 @@ impl WorktreeServiceImpl {
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
         Self {
             fs: Arc::clone(&fs),
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(
@@ -225,6 +225,7 @@ impl WorktreeServiceImpl {
         project_id: &str,
     ) -> Result<PathBuf, Status> {
         project_main_repo_on_host(
+            self.fs.as_ref(),
             &self.tddy_data_dir,
             os_user,
             &local_instance_id_for_config(&self.config),

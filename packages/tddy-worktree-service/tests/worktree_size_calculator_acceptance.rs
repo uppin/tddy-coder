@@ -157,7 +157,7 @@ async fn a_never_calculated_worktree_reports_none_status() {
         tmp.path().to_path_buf(),
         2,
         InstrumentedSizer::new().into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // When the status of an untouched worktree is read
@@ -180,7 +180,7 @@ async fn calculating_a_worktree_transitions_none_to_calculating_to_cached() {
         tmp.path().to_path_buf(),
         2,
         sizer.into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     let mut updates = calc.subscribe(PROJECT);
     assert_eq!(calc.state(PROJECT, &path).status, WorktreeSizeStatus::None);
@@ -227,7 +227,7 @@ async fn the_semaphore_limits_concurrent_size_calculations_to_two() {
         tmp.path().to_path_buf(),
         2,
         sizer,
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
 
     let paths = [wt("feat-a"), wt("feat-b"), wt("feat-c"), wt("feat-d")];
@@ -273,7 +273,7 @@ async fn a_cached_size_is_served_after_reload_without_recomputing() {
         tmp.path().to_path_buf(),
         2,
         sizer.clone().into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     calc.enqueue(PROJECT, &path).await;
     await_cached_size(&calc, &path, 4096).await;
@@ -284,7 +284,7 @@ async fn a_cached_size_is_served_after_reload_without_recomputing() {
         tmp.path().to_path_buf(),
         2,
         sizer.clone().into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
 
     // Then the worktree reads back as Cached with its size, and the sizer is not invoked again
@@ -311,7 +311,7 @@ async fn recalculating_one_worktree_leaves_the_others_untouched() {
         tmp.path().to_path_buf(),
         2,
         sizer.clone().into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     calc.enqueue(PROJECT, &a).await;
     calc.enqueue(PROJECT, &b).await;
@@ -355,7 +355,7 @@ async fn enqueuing_an_already_calculating_worktree_does_not_start_a_second_walk(
         tmp.path().to_path_buf(),
         2,
         sizer,
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     let path = wt("feat-a");
 
@@ -390,7 +390,7 @@ async fn the_project_snapshot_reports_every_known_worktree_state() {
         tmp.path().to_path_buf(),
         2,
         sizer.into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     calc.enqueue(PROJECT, &a).await;
     calc.enqueue(PROJECT, &b).await;
@@ -422,7 +422,7 @@ async fn a_published_cached_size_is_already_persisted_for_a_reload() {
         tmp.path().to_path_buf(),
         2,
         sizer.clone().into_sizer(),
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
     );
     let mut updates = calc.subscribe(PROJECT);
 
@@ -444,7 +444,7 @@ async fn a_published_cached_size_is_already_persisted_for_a_reload() {
             tmp.path().to_path_buf(),
             2,
             sizer.clone().into_sizer(),
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
         );
         let state = reloaded.state(PROJECT, &path);
         assert_eq!(

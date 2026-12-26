@@ -303,6 +303,7 @@ fn admit_the_queues_owner(
         .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?
         .ok_or_else(|| Status::permission_denied(format!("tool {tool} names no work queue")))?;
     let access = tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         sessions_base,
         caller,
         &queue_id,

@@ -32,6 +32,7 @@ fn a_task_registry() -> TaskRegistry {
 async fn str_replace_returns_its_occurrence_count() {
     let worktree = a_worktree_holding("let a = 1;\nlet b = 2;\n");
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "StrReplace",
         &serde_json::json!({
@@ -58,6 +59,7 @@ async fn str_replace_returns_its_occurrence_count() {
 async fn a_str_replace_that_matches_nothing_reports_zero_occurrences() {
     let worktree = a_worktree_holding("let a = 1;\nlet b = 2;\n");
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "StrReplace",
         &serde_json::json!({

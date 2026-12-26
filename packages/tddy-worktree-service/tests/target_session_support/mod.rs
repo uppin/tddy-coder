@@ -107,7 +107,7 @@ pub fn config_for(os_user: &str) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// A daemon whose project has a clone here and one on the target, and whose session's agent works
@@ -175,7 +175,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
     )
     .unwrap();
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_core::Changeset {
             name: Some("probe".to_string()),
@@ -197,6 +197,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         config_for(&os_user),
         data_dir.path().to_path_buf(),
         user_resolver,
+        tddy_fs_testing::disk_fs(),
     )
     .with_target_shells(Arc::new(shells));
     ADaemon {

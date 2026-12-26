@@ -19,6 +19,7 @@ async fn execute_tool_writes_then_reads_a_file_under_the_worktree_root() {
 
     // When — Write a file
     let write_outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         &root,
         "Write",
         r#"{"path":"hello.txt","contents":"hi there"}"#,
@@ -36,6 +37,7 @@ async fn execute_tool_writes_then_reads_a_file_under_the_worktree_root() {
 
     // And — Read returns the written contents
     let read_outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         &root,
         "Read",
         r#"{"path":"hello.txt"}"#,
@@ -66,6 +68,7 @@ async fn execute_tool_rejects_a_path_that_escapes_the_worktree_root() {
 
     // When — Read with a traversal path
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         &root,
         "Read",
         r#"{"path":"../../../etc/passwd"}"#,
@@ -91,7 +94,15 @@ async fn execute_tool_returns_an_error_for_an_unknown_tool() {
     let registry = registry();
 
     // When
-    let outcome = execute_tool(&root, "NotARealTool", "{}", &registry, "test-session").await;
+    let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        "NotARealTool",
+        "{}",
+        &registry,
+        "test-session",
+    )
+    .await;
 
     // Then — honest error, no silent fallback
     assert!(outcome.is_error, "unknown tool must error");
@@ -116,6 +127,7 @@ async fn semantic_search_errors_when_no_index_is_available() {
 
     // When — SemanticSearch runs with the index DB env pointing at a non-existent index
     let outcome = execute_tool_with_env(
+        &tddy_fs_testing::DiskFs,
         &root,
         "SemanticSearch",
         r#"{"query":"find_me"}"#,

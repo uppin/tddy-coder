@@ -186,6 +186,7 @@ pub(crate) fn contain_path(worktree_root: &Path, arg_path: &str) -> Result<PathB
 ///
 /// Returns a `ToolOutcome` — never panics or returns a gRPC-level error.
 pub async fn execute_tool(
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     tool_name: &str,
     args_json: &str,
@@ -193,6 +194,7 @@ pub async fn execute_tool(
     session_id: &str,
 ) -> ToolOutcome {
     execute_tool_with_env(
+        fs,
         worktree_root,
         tool_name,
         args_json,
@@ -207,6 +209,7 @@ pub async fn execute_tool(
 /// (e.g. a managed session's per-session `TDDY_SOCKET` + `PATH` so host-side `tddy-tools transition`
 /// reaches the session's `WorkflowController`).
 pub async fn execute_tool_with_env(
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     tool_name: &str,
     args_json: &str,
@@ -234,10 +237,10 @@ pub async fn execute_tool_with_env(
         _ => {
             // Sync tool — run inline, then register as a terminal task for observability.
             let mut outcome = match tool_name {
-                "Read" => tool_read(&tddy_fs::DiskFs, worktree_root, &args),
-                "Write" => tool_write(&tddy_fs::DiskFs, worktree_root, &args),
-                "StrReplace" => tool_str_replace(&tddy_fs::DiskFs, worktree_root, &args),
-                "Delete" => tool_delete(&tddy_fs::DiskFs, worktree_root, &args),
+                "Read" => tool_read(fs, worktree_root, &args),
+                "Write" => tool_write(fs, worktree_root, &args),
+                "StrReplace" => tool_str_replace(fs, worktree_root, &args),
+                "Delete" => tool_delete(fs, worktree_root, &args),
                 "Grep" => tool_grep(worktree_root, &args).await,
                 "Glob" => tool_glob(worktree_root, &args),
                 "SemanticSearch" => tool_semantic_search(worktree_root, &args, extra_env).await,
@@ -250,7 +253,7 @@ pub async fn execute_tool_with_env(
     }
 }
 
-fn tool_read(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
+fn tool_read(fs: &dyn tddy_fs_contract::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
     let path_str = match args.get("path").and_then(|v| v.as_str()) {
         Some(p) => p,
         None => return ToolOutcome::err("Read: missing 'path' argument"),
@@ -266,7 +269,7 @@ fn tool_read(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> Too
 
 /// `Read` of an already-contained `resolved` path, windowed by the call's `offset` and `limit`.
 pub(crate) fn read_resolved(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     resolved: &Path,
     args: &serde_json::Value,
 ) -> ToolOutcome {
@@ -288,7 +291,7 @@ pub(crate) fn read_resolved(
     }
 }
 
-fn tool_write(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
+fn tool_write(fs: &dyn tddy_fs_contract::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
     let path_str = match args.get("path").and_then(|v| v.as_str()) {
         Some(p) => p,
         None => return ToolOutcome::err("Write: missing 'path' argument"),
@@ -318,7 +321,11 @@ fn tool_write(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> To
     }
 }
 
-fn tool_str_replace(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
+fn tool_str_replace(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    args: &serde_json::Value,
+) -> ToolOutcome {
     let path_str = match args.get("path").and_then(|v| v.as_str()) {
         Some(p) => p,
         None => return ToolOutcome::err("StrReplace: missing 'path' argument"),
@@ -377,7 +384,11 @@ fn tool_str_replace(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value)
     }
 }
 
-fn tool_delete(fs: &dyn tddy_fs::Fs, root: &Path, args: &serde_json::Value) -> ToolOutcome {
+fn tool_delete(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    args: &serde_json::Value,
+) -> ToolOutcome {
     let path_str = match args.get("path").and_then(|v| v.as_str()) {
         Some(p) => p,
         None => return ToolOutcome::err("Delete: missing 'path' argument"),

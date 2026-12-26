@@ -28,7 +28,7 @@ use tddy_service::proto::session::{
     StartSessionRequest,
 };
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
-use tddy_worktree_service::home_worktree::ensure_home_worktree;
+use tddy_worktree_service::home_worktree::ensure_home_worktree_on;
 
 const ORCHESTRATOR_ROLE: &str = "orchestrator";
 
@@ -99,7 +99,8 @@ impl World {
     /// The project's shared home worktree, made as an ensure made it before sessions had their
     /// own: detached at the main branch ref.
     fn the_shared_home_worktree_made(&self) -> PathBuf {
-        ensure_home_worktree(
+        ensure_home_worktree_on(
+            &tddy_fs::DiskFs,
             self.repo.path(),
             &tddy_core::worktree_dir(self.repo.path()),
             PROJECT_ID,

@@ -127,6 +127,7 @@ impl HostToolHandler for AppToolHandler {
             _ => {}
         }
         let outcome = tool_engine::execute_tool(
+            &tddy_fs::DiskFs,
             &self.worktree,
             tool_name,
             args_json,

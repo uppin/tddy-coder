@@ -399,7 +399,10 @@ pub fn holds_worktree(
         return false;
     };
     if !crate::session_deletion::worktree_removal_applies_to(agents, session_type)
-        || tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir)
+        || tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
+            &tddy_fs::DiskFs,
+            session_dir,
+        )
     {
         return false;
     }

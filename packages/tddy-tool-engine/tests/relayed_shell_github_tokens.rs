@@ -23,6 +23,7 @@ async fn a_relayed_shell_command_inherits_none_of_the_daemons_github_tokens() {
 
     // When a session's shell command prints its environment
     let outcome = execute_tool_with_env(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         "Shell",
         &serde_json::json!({ "command": "env" }).to_string(),

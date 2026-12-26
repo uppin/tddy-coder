@@ -177,14 +177,19 @@ impl DaemonSessionHost {
             )
             .await;
         }
-        let there = tddy_worktree_service::worktrees::path_is_present(&worktree)
-            .map_err(|error| error.to_string())?;
+        let there =
+            tddy_worktree_service::worktrees::path_is_present_on(&tddy_fs::DiskFs, &worktree)
+                .map_err(|error| error.to_string())?;
         if there && !planned_present {
             return Err(close_task::reappeared());
         }
         let already_gone = !there;
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(&repo, &worktree)
+            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
+                &tddy_fs::DiskFs,
+                &repo,
+                &worktree,
+            )
         })
         .await
         .map_err(|e| format!("the removal did not finish: {e}"))?

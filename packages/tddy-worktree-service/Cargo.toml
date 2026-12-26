@@ -29,7 +29,8 @@ tddy-github-inbox = { path = "../tddy-github-inbox" }
 tddy-github = { path = "../tddy-github" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
+tddy-fs-mem = { path = "../tddy-fs/mem" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-task = { path = "../tddy-task" }
 tokio-stream = "0.1"

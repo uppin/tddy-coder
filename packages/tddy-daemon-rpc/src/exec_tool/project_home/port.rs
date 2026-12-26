@@ -261,6 +261,7 @@ impl ProjectHomePort for DaemonProjectHome {
     /// opens with, so the tool and the screen cannot disagree (`#start-parity` 3/9).
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>> {
         let main_repo = project_main_repo_on_host(
+            &tddy_fs::DiskFs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,
@@ -338,6 +339,7 @@ impl ProjectHomePort for DaemonProjectHome {
         path: Option<&str>,
     ) -> anyhow::Result<tddy_tool_engine::project_home_disk_refresh::RefreshQueued> {
         let main_repo = project_main_repo_on_host(
+            &tddy_fs::DiskFs,
             &self.tddy_data_dir,
             &self.os_user,
             &self.daemon_instance_id,

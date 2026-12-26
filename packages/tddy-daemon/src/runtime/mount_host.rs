@@ -201,6 +201,7 @@ impl BuildContext {
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
             .with_session_rooms(
                 Arc::clone(shared_session_rooms) as Arc<dyn tddy_daemon_extensions::SessionRooms>

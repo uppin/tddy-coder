@@ -313,8 +313,13 @@ impl ExecToolRpcHandler {
                     .unwrap_or_else(|| empty_coding_agents()),
             ),
         );
-        with_work_and_group_session_tools_offered_to(catalogue, &sessions_base, session_id)
-            .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
+        with_work_and_group_session_tools_offered_to(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            catalogue,
+            &sessions_base,
+            session_id,
+        )
+        .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
     }
 
     /// The OS user `session_token` maps to, as the start path resolves it.

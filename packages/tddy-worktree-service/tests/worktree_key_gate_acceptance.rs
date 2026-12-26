@@ -119,6 +119,7 @@ fn a_session_with(gate: Arc<dyn GitKeyGate>, remote_url: Option<&str>) -> ASessi
         a_config_for(&os_user, root.path()),
         data_dir,
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| "testuser".to_string())),
+        tddy_fs_testing::disk_fs(),
     )
     .with_git_key_gate(gate);
     ASession {
@@ -138,7 +139,7 @@ fn a_config_for(os_user: &str, dir: &Path) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn a_session_record(data_dir: &Path, worktree: &Path) {
@@ -183,8 +184,12 @@ fn a_session_record(data_dir: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
-        .expect("the session's .session.yaml");
+    tddy_core::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &meta,
+    )
+    .expect("the session's .session.yaml");
 }
 
 fn a_request() -> Request<SessionWorktreeRequest> {

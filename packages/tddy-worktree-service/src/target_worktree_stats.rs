@@ -58,7 +58,7 @@ impl TargetRowBus {
 /// The target sessions of `project_id` under `sessions_dir`.
 #[must_use]
 pub fn target_sessions_of_project(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_dir: &Path,
     project_id: &str,
 ) -> Vec<TargetSession> {
@@ -71,11 +71,11 @@ pub fn target_sessions_of_project(
         .filter(|dir| {
             matches!(
                 fs.metadata_follow(dir),
-                Ok(m) if m.kind == tddy_fs::FsKind::Dir
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).ok()?;
+            let metadata = tddy_core::read_session_metadata_on(fs, &dir).ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()

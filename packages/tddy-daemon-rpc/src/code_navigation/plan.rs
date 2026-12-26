@@ -17,7 +17,7 @@ use tddy_service::proto::code_navigation::{
     plan_run_event, PlanOperation, PlanOperationApplied, PlanOperationStatus, PlanRunEvent,
     PlanRunFailure, PlanRunOutcome, PlanSnapshot,
 };
-use tddy_worktree_service::worktree_files::read_worktree_file_utf8;
+use tddy_worktree_service::worktree_files::read_worktree_file_utf8_on;
 use tokio::sync::mpsc::Sender;
 use tonic::transport::Channel;
 
@@ -40,9 +40,11 @@ pub(super) struct PlanRow {
 /// store's events and stale list name an operation alike.
 pub(super) async fn read_plan_rows(root: &Path, rel_path: &str) -> Result<Vec<PlanRow>, Status> {
     let (root, rel_path) = (root.to_path_buf(), rel_path.to_string());
-    let content = tokio::task::spawn_blocking(move || read_worktree_file_utf8(&root, &rel_path))
-        .await
-        .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
+    let content = tokio::task::spawn_blocking(move || {
+        read_worktree_file_utf8_on(&tddy_fs::DiskFs, &root, &rel_path)
+    })
+    .await
+    .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
     if content.truncated {
         return Err(Status::failed_precondition(
             "the plan file is too large to open as a plan",

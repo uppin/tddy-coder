@@ -89,7 +89,7 @@ async fn finished(ledger: &StartLedger, start_id: &str) -> StartLedgerRecord {
 async fn a_succeeded_target_start_keeps_the_branch_it_cut_when_the_host_lists_none() {
     // Given a start on a target that reported its branch, whose session the host lists without one
     let dir = tempfile::tempdir().unwrap();
-    let ledger = StartLedger::in_session_dir(dir.path());
+    let ledger = StartLedger::in_session_dir_on(dir.path(), tddy_fs_testing::disk_fs());
 
     // When it succeeds
     let handle = begin_recorded_start_with(

@@ -325,6 +325,7 @@ pub fn remove_worktree_under_repo(
 /// registration, which the prune clears. `git worktree remove` runs only while the directory is
 /// there, since git refuses a path it does not list.
 pub fn force_remove_worktree_under_repo(
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -335,21 +336,19 @@ pub fn force_remove_worktree_under_repo(
     let wt_str = worktree_path
         .to_str()
         .ok_or_else(|| RemoveWorktreeError::Io("worktree path is not valid UTF-8".to_string()))?;
-    if path_is_present_on(&tddy_fs::DiskFs, worktree_path)? {
+    if path_is_present_on(fs, worktree_path)? {
         run_worktree_command(repo_root, &["worktree", "remove", "--force", wt_str])?;
     }
     run_worktree_command(repo_root, &["worktree", "prune"])?;
-    worktree_is_gone_from(&tddy_fs::DiskFs, repo_root, worktree_path)
+    worktree_is_gone_from(fs, repo_root, worktree_path)
 }
 
 /// Whether `path` is on disk. Only "no such file" is absence: a path that cannot be looked at (a
 /// parent that cannot be searched) is the error, never read as gone.
-pub fn path_is_present(path: &Path) -> Result<bool, RemoveWorktreeError> {
-    path_is_present_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`path_is_present`] through the filesystem port.
-pub fn path_is_present_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<bool, RemoveWorktreeError> {
+pub fn path_is_present_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> Result<bool, RemoveWorktreeError> {
     // `metadata`, as before: the question stays about the name itself, so a dangling link
     // counts as present and is removed as a link rather than reported missing.
     match fs.metadata(path) {
@@ -365,7 +364,7 @@ pub fn path_is_present_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<bool, Rem
 /// The post-condition of a removal: `worktree_path` is neither on disk nor among `repo_root`'s
 /// worktrees.
 fn worktree_is_gone_from(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -530,7 +529,7 @@ mod tests {
         let main_own_bytes: u64 = 100 + 200; // README.md + src/lib.rs
         let wt_bytes: u64 = 100 + 500; // wt1/README.md + wt1/feature.rs
 
-        let reported = directory_size_bytes_best_effort(&tddy_fs::DiskFs, &main_repo);
+        let reported = directory_size_bytes_best_effort(&tddy_fs_testing::DiskFs, &main_repo);
 
         // BUG: currently reports main_own_bytes + wt_bytes (900) instead of main_own_bytes (300).
         assert_eq!(
@@ -610,7 +609,7 @@ mod tests {
         set_mode(&repo.join(".worktrees"), 0o000);
 
         // When
-        let removed = force_remove_worktree_under_repo(&repo, &worktree);
+        let removed = force_remove_worktree_under_repo(&tddy_fs_testing::DiskFs, &repo, &worktree);
         set_mode(&repo.join(".worktrees"), 0o755);
 
         // Then
@@ -646,7 +645,7 @@ mod tests {
         fs::write(worktree.join("notes.md"), "dirty\n").unwrap();
 
         // When
-        let removed = force_remove_worktree_under_repo(&repo, &worktree);
+        let removed = force_remove_worktree_under_repo(&tddy_fs_testing::DiskFs, &repo, &worktree);
 
         // Then
         assert_eq!(

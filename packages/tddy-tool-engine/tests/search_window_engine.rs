@@ -51,6 +51,7 @@ fn a_worktree_with_matching_lines(count: usize) -> TempDir {
 
 async fn run(worktree: &TempDir, tool: &str, args: serde_json::Value) -> SearchResult {
     let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
         worktree.path(),
         tool,
         &args.to_string(),

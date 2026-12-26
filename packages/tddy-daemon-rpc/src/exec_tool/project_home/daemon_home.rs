@@ -157,7 +157,14 @@ impl DaemonProjectHome {
         } else if is_project_home_terminal_tool(&req.tool_name) {
             execute_project_home_terminal_tool(self, home, &req.tool_name, &req.args_json).await
         } else {
-            execute_project_home_tool(self, home, &req.tool_name, &req.args_json).await
+            execute_project_home_tool(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                self,
+                home,
+                &req.tool_name,
+                &req.args_json,
+            )
+            .await
         };
         ExecuteToolResponse {
             result_json: outcome.result_json,
@@ -184,10 +191,10 @@ impl DaemonProjectHome {
     pub(super) fn start_ledger_of(&self, home_session_id: &str) -> anyhow::Result<StartLedger> {
         validate_session_id_segment(home_session_id)
             .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-        StartLedger::recovered_in_session_dir(&unified_session_dir_path(
-            &self.sessions_base,
-            home_session_id,
-        ))
+        StartLedger::recovered_in_session_dir(
+            &unified_session_dir_path(&self.sessions_base, home_session_id),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
     }
 
     pub(super) async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {

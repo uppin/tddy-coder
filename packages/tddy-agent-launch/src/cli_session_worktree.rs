@@ -249,6 +249,7 @@ async fn cut_session_home_worktree(
         let trunk = trunk.clone();
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::home_worktree::ensure_session_home_worktree(
+                &tddy_fs::DiskFs,
                 &repo_root,
                 &tddy_core::worktree_dir(&repo_root),
                 &project_id,

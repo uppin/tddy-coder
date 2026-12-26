@@ -17,7 +17,7 @@ use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ListSessionToolCallsRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_tool_engine::tool_call_log::{read_tool_calls, TOOL_CALLS_FILENAME};
+use tddy_tool_engine::tool_call_log::{read_tool_calls_on, TOOL_CALLS_FILENAME};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -70,7 +70,8 @@ async fn execute_tool_writes_durable_record_with_args_json() {
 
     // Then — the JSONL file must exist and contain exactly one record.
     let session_dir = unified_session_dir_path(sessions_tmp.path(), session_id);
-    let records = read_tool_calls(&session_dir).expect("read_tool_calls must not fail");
+    let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read_tool_calls must not fail");
     assert_eq!(
         records.len(),
         1,
@@ -129,7 +130,8 @@ async fn durable_record_readable_independently_of_task_registry() {
 
     // Then — two records in the file; order is chronological.
     let session_dir = unified_session_dir_path(sessions_tmp.path(), session_id);
-    let records = read_tool_calls(&session_dir).expect("read_tool_calls must not fail");
+    let records = read_tool_calls_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("read_tool_calls must not fail");
     assert_eq!(records.len(), 2, "two tool calls must produce two records");
     assert_eq!(records[0].tool_name, "Read");
     assert_eq!(records[1].tool_name, "Glob");

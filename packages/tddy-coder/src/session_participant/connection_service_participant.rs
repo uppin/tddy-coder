@@ -244,6 +244,7 @@ impl ToolExecutor for CoderSessionToolExecutor {
             return self.execute_via_call_tool(tool_name, args_json).await;
         }
         let outcome = tddy_tool_engine::execute_tool(
+            &tddy_fs::DiskFs,
             &self.worktree_root,
             tool_name,
             args_json,

@@ -264,7 +264,8 @@ async fn a_served_project_inner(
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
 
     // The daemon's own surfaces, composed the way `runtime::build` composes them: the session
     // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub
@@ -273,14 +274,14 @@ async fn a_served_project_inner(
         &config,
         Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
     )
     .expect("the session identity builds");
     let auth = tddy_daemon_auth::auth::build_auth_entries(
         &config,
         "127.0.0.1",
         0,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .expect("auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();
@@ -304,8 +305,12 @@ async fn a_served_project_inner(
     let projects_dir_resolver: ProjectsDirResolver =
         Arc::new(move |os_user| (os_user == serving_os_user()).then(|| resolver_dir.clone()));
 
-    let mut remote_git =
-        RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config));
+    let mut remote_git = RemoteGitServiceImpl::new(
+        user_resolver,
+        projects_dir_resolver,
+        Arc::new(config),
+        tddy_fs_testing::disk_fs(),
+    );
     if let Some(spawner) = pack_spawner {
         remote_git = remote_git.with_pack_spawner(spawner);
     }

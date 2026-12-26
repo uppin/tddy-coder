@@ -166,13 +166,8 @@ impl ReadReach {
 }
 
 /// Run `Read`, `Grep` or `Glob` within `reach`. Any other tool is an error outcome.
-pub async fn execute_in_reach(reach: &ReadReach, tool_name: &str, args_json: &str) -> ToolOutcome {
-    execute_in_reach_on(&tddy_fs::DiskFs, reach, tool_name, args_json).await
-}
-
-/// [`execute_in_reach`] through the filesystem port.
 pub async fn execute_in_reach_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     reach: &ReadReach,
     tool_name: &str,
     args_json: &str,
@@ -189,7 +184,11 @@ pub async fn execute_in_reach_on(
     }
 }
 
-fn read_in_reach(fs: &dyn tddy_fs::Fs, reach: &ReadReach, args: &serde_json::Value) -> ToolOutcome {
+fn read_in_reach(
+    fs: &dyn tddy_fs_contract::Fs,
+    reach: &ReadReach,
+    args: &serde_json::Value,
+) -> ToolOutcome {
     let Some(path) = args.get("path").and_then(|v| v.as_str()) else {
         return ToolOutcome::err("Read: missing 'path' argument");
     };
@@ -392,7 +391,8 @@ mod tests {
         let read = |path: PathBuf| {
             let reach = reach.clone();
             async move {
-                execute_in_reach(
+                execute_in_reach_on(
+                    &tddy_fs_testing::DiskFs,
                     &reach,
                     "Read",
                     &serde_json::json!({ "path": path }).to_string(),
@@ -420,7 +420,8 @@ mod tests {
             .unwrap()
             .join("theirs.txt");
 
-        let outcome = execute_in_reach(
+        let outcome = execute_in_reach_on(
+            &tddy_fs_testing::DiskFs,
             &world.reach(),
             "Read",
             &serde_json::json!({ "path": theirs }).to_string(),

@@ -23,6 +23,7 @@ async fn read_over_remote_shell_returns_the_file_written_on_the_target() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Read",
         r#"{"path":"hello.txt"}"#,
@@ -52,11 +53,12 @@ async fn empty_ssh_config_host_keeps_local_execute_tool() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = tmp.path().to_path_buf();
     std::fs::write(root.join("hello.txt"), "local-only").expect("write");
-    let shell = session_shell(root, "");
+    let shell = session_shell(tddy_fs_testing::disk_fs(), root, "");
     let registry = registry();
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         shell.as_ref(),
         "Read",
         r#"{"path":"hello.txt"}"#,
@@ -92,6 +94,7 @@ async fn ssh_failure_is_an_error_not_a_local_read() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Read",
         r#"{"path":"secret.txt"}"#,
@@ -129,7 +132,7 @@ async fn local_shell_read_is_contained_against_the_worktree_root() {
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     std::fs::write(tmp.path().join("ok.txt"), "inside").expect("write");
-    let shell = LocalShell::new(tmp.path().to_path_buf());
+    let shell = LocalShell::with_fs(tmp.path().to_path_buf(), tddy_fs_testing::disk_fs());
 
     // When
     let contents = shell.read_to_string("ok.txt").await.expect("in-tree read");
@@ -142,7 +145,11 @@ async fn local_shell_read_is_contained_against_the_worktree_root() {
 fn session_shell_picks_remote_when_an_alias_is_set() {
     // Given / When
     let tmp = tempfile::tempdir().expect("tempdir");
-    let shell = session_shell(tmp.path().to_path_buf(), "buildbox");
+    let shell = session_shell(
+        tddy_fs_testing::disk_fs(),
+        tmp.path().to_path_buf(),
+        "buildbox",
+    );
 
     // Then
     assert_eq!(shell.kind(), ShellKind::Remote);
@@ -165,6 +172,7 @@ async fn a_shell_tool_on_an_ssh_checkout_runs_through_the_remote_shell_port() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Shell",
         r#"{"command":"echo hi"}"#,
@@ -205,6 +213,7 @@ async fn an_unreachable_checkout_fails_the_tool_with_the_ports_reason() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Read",
         r#"{"path":"hello.txt"}"#,
@@ -237,6 +246,7 @@ async fn read_over_remote_shell_fails_when_cat_exits_nonzero() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Read",
         r#"{"path":"secret.txt"}"#,
@@ -267,6 +277,7 @@ async fn read_over_remote_shell_applies_offset_and_limit_line_window() {
 
     // When — reading 2 lines starting at offset 1
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Read",
         r#"{"path":"lines.txt","offset":1,"limit":2}"#,
@@ -307,6 +318,7 @@ async fn write_over_remote_shell_fails_when_command_exits_nonzero() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Write",
         r#"{"path":"out.txt","contents":"hello"}"#,
@@ -337,6 +349,7 @@ async fn str_replace_over_remote_shell_rejects_non_unique_match() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "StrReplace",
         r#"{"path":"dup.txt","old_string":"foo","new_string":"baz"}"#,
@@ -372,6 +385,7 @@ async fn delete_over_remote_shell_fails_when_rm_exits_nonzero() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Delete",
         r#"{"path":"locked.txt"}"#,
@@ -402,6 +416,7 @@ async fn shell_over_remote_shell_reports_negative_exit_status_as_failure() {
 
     // When
     let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         "Shell",
         r#"{"command":"sleep 60"}"#,

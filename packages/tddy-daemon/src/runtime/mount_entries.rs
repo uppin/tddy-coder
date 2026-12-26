@@ -214,8 +214,7 @@ impl BuildContext {
             remote_git_user_resolver.clone(),
             projects_dir_resolver,
             config_arc.clone(),
-            pack_execution_resolver,
-        )
+            pack_execution_resolver, std::sync::Arc::new(tddy_fs::DiskFs))
         .with_held_sessions(self.registries.held_sessions.clone()),
     );
         self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {

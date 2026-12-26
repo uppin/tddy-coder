@@ -17,7 +17,7 @@ use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::lsp_roots::{AddedLspRoot, SessionLspRoots};
 use tddy_tool_engine::lsp_root_tools::{
-    execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for, AddLspRootArgs, AddedRoot,
+    execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
     LspRootPort, ADD_LSP_ROOT,
 };
 use tddy_tool_engine::path_access_tools::{
@@ -225,7 +225,7 @@ impl ExecToolRpcHandler {
             .map(|added| added.root)
             .collect();
         let os_user = self.os_user_of(&req.session_token)?;
-        let response = match lsp_root_for(&args, &reach, &added) {
+        let response = match lsp_root_for_on(&tddy_fs::DiskFs, &args, &reach, &added) {
             Ok(root) => {
                 self.local_exec_tools
                     .run_exec_tool_locally(req, sessions_base, &root, &os_user)
