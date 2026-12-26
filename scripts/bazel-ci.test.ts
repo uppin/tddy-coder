@@ -327,6 +327,17 @@ describe("around the Bazel workflow", () => {
     }
   });
 
+  test(".bazelrc gives every host the hours a cold crate fetch takes on a slow link, with no user.bazelrc", () => {
+    // Given
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // When
+    const seconds = Number(bazelrc.match(/^common --repo_env=CARGO_BAZEL_TIMEOUT=(\d+)$/m)?.[1]);
+
+    // Then
+    expect(seconds).toBeGreaterThanOrEqual(4 * 60 * 60);
+  });
+
   test(".bazelrc carries a ci config with download retries", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
