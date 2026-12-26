@@ -12583,6 +12583,7 @@ dependencies = [
  "tddy-remote-shell",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
  "tddy-semantic-index",
@@ -14411,6 +14412,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-credentials",
  "tddy-remote-shell",
+ "tddy-sandbox-fixtures",
  "tempfile",
  "tokio",
 ]

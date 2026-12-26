@@ -95,6 +95,8 @@ pretty_assertions = { workspace = true }
 # `start_keepalive`'s tests pause the clock to cross the keep-alive interval instantly.
 tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
+# A stand-in script a test execs is written without a write fd a sibling fork could hold.
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # `InMemoryShell`: the remote-shell port slot files and the pointer are written through in tests.
 tddy-remote-shell = { path = "../tddy-remote-shell", features = ["test-support"] }
 async-trait = "0.1"
