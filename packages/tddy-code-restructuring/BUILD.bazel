@@ -23,6 +23,7 @@ _RUST_ANALYZER_SUITES = [
     "tests/inline_paths_acceptance.rs",
     "tests/item_anchor_acceptance.rs",
     "tests/live_plans_acceptance.rs",
+    "tests/move_facades_acceptance.rs",
     "tests/move_fidelity_acceptance.rs",
     "tests/move_impl_members_acceptance.rs",
     "tests/move_item_acceptance.rs",
@@ -72,7 +73,6 @@ tddy_rust_crate(
     per_test_attrs = {suite: {"args": ["--test-threads=1"]} for suite in _RUST_ANALYZER_SUITES},
     # Live rust-analyzer suites not yet moved off the list above.
     excluded_tests = [
-        "tests/move_facades_acceptance.rs",
         "tests/retarget_impl_acceptance.rs",
         "tests/retarget_impl_delegator_acceptance.rs",
         "tests/same_crate_deep_check_acceptance.rs",

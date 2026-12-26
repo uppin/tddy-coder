@@ -10,13 +10,10 @@
 The 58 files below stay excluded because every one of them was run under Bazel in PR #1324 and failed exclusively with `ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`: `tests/harness/mod.rs` spawns a live `rust-analyzer` on `PATH`, which Bazel's nix-free sandbox does not provide (`#1324`'s Boundaries exclude bringing a real language server into Bazel). cargo still runs every one of them (`./test -p tddy-code-restructuring`, CI).
 
 **2026-12-26, `#bazel-only-rust` 4/16 (PR #1404):** these now have a pinned `rust-analyzer` under Bazel and are moved off this
-list in batches. `move_facades_acceptance` ran and failed in two of three runs, on one test each: after 179 s the server had
-said nothing past `Building CrateGraph; furthest Roots Scanned 94%`, while the test's process tree used about a quarter of one
-CPU. The cause is not yet known, so it stays here.
+list in batches.
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-code-restructuring/tests/move_facades_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/retarget_impl_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/retarget_impl_delegator_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/same_crate_deep_check_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |

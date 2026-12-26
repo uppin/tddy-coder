@@ -21,6 +21,7 @@ test  //packages/tddy-code-restructuring:test-index_health_acceptance
 test  //packages/tddy-code-restructuring:test-inline_paths_acceptance
 test  //packages/tddy-code-restructuring:test-item_anchor_acceptance
 test  //packages/tddy-code-restructuring:test-live_plans_acceptance
+test  //packages/tddy-code-restructuring:test-move_facades_acceptance
 test  //packages/tddy-code-restructuring:test-move_fidelity_acceptance
 test  //packages/tddy-code-restructuring:test-move_impl_members_acceptance
 test  //packages/tddy-code-restructuring:test-move_item_acceptance
