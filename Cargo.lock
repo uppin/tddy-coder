@@ -15105,6 +15105,7 @@ dependencies = [
  "tddy-livekit-testkit",
  "tddy-projects",
  "tddy-rpc",
+ "tddy-sandbox-fixtures",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-sync",
