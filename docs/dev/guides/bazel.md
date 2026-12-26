@@ -388,6 +388,9 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
 
 - **Pins**: `bazel/linux-desktop-packages.json` names every package of both architectures by `snapshot.ubuntu.com`
   URL and SHA-256. A snapshot URL serves that file for good; a mirror path disappears at the next security update.
+  There is no second source: with the files in neither Bazel's repository cache nor reachable on
+  `snapshot.ubuntu.com`, a build of a desktop target fails, and no other target is touched. The files of one
+  architecture are some 125 MB, which the CI cache holds once `master` has fetched them.
 - **Regenerating**: `bun scripts/linux-desktop-packages.ts --snapshot <YYYYMMDDTHHMMSSZ>` takes the newer packages of
   that moment; without `--snapshot` it reproduces the committed list. It follows `Depends` from the `ROOTS` named in the
   script, and leaves out what puts nothing into a sysroot (`LEFT_OUT`). A crate that needs a further library adds its
@@ -409,6 +412,12 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
   with no such package. A test that opened a window would need WebKitGTK and a display on the host.
 - **Running the built binary** takes the host's own WebKitGTK, as a cargo build does.
+- **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
+  the shard that holds the package and, with `-c opt`, in the release build. From empty caches,
+  `//packages/tddy-desktop/src-tauri:all` with its tests takes 17 min at `--jobs=8` on 16 vCPUs shared with other
+  work, and leaves a 7 GB output base.
+- **Limit**: the `pkg-config` wrapper runs the sysroot's own `pkgconf`, a binary of the target architecture, so the
+  desktop builds on a Linux host of that architecture and does not cross-compile.
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
 (`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { closure, compareVersions, newest, parseIndex } from "./linux-desktop-packages";
+import { closure, compareVersions, newest, parseIndex, snapshotToResolve } from "./linux-desktop-packages";
 
 /**
  * The desktop sysroot's package list is resolved from Ubuntu's `Packages` indices: newest version of each
@@ -97,4 +97,23 @@ describe("the resolved package list", () => {
     // Then
     expect(() => closure(packages, ["gtk-dev"], new Set())).toThrow("gtk-dev depends on libmissing");
   });
+});
+
+describe("the snapshot to resolve", () => {
+  const committed = "20261220T000000Z";
+
+  test("is the committed one with no argument, so a run reproduces the committed list", () => {
+    expect(snapshotToResolve([], committed)).toBe(committed);
+  });
+
+  test("is the one --snapshot names", () => {
+    expect(snapshotToResolve(["--snapshot", "20270101T000000Z"], committed)).toBe("20270101T000000Z");
+  });
+
+  test.each([[["--snapshto", "20270101T000000Z"]], [["--snapshot"]], [["--snapshot", "yesterday"]]])(
+    "is refused for %j, rather than taken as the committed one",
+    (args) => {
+      expect(() => snapshotToResolve(args, committed)).toThrow("usage:");
+    },
+  );
 });

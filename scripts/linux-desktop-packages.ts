@@ -257,9 +257,17 @@ async function indicesOf(snapshot: string, arch: Arch): Promise<IndexedPackage[]
   );
 }
 
+/** The snapshot the CLI was asked for: `--snapshot <moment>`, or `committed` with no argument. */
+export function snapshotToResolve(args: string[], committed: string): string {
+  const snapshot = args.length === 0 ? committed : args.length === 2 && args[0] === "--snapshot" ? args[1] : "";
+  if (!/^\d{8}T\d{6}Z$/.test(snapshot)) {
+    throw new Error("usage: bun scripts/linux-desktop-packages.ts [--snapshot YYYYMMDDTHHMMSSZ]");
+  }
+  return snapshot;
+}
+
 async function main(args: string[]): Promise<void> {
-  const snapshot = args[0] === "--snapshot" ? args[1] : JSON.parse(readFileSync(PINS, "utf8")).snapshot;
-  if (!/^\d{8}T\d{6}Z$/.test(snapshot ?? "")) throw new Error("usage: linux-desktop-packages.ts --snapshot YYYYMMDDTHHMMSSZ");
+  const snapshot = snapshotToResolve(args, JSON.parse(readFileSync(PINS, "utf8")).snapshot);
   const packages = {} as Record<Arch, Entry[]>;
   for (const arch of ARCHITECTURES) {
     packages[arch] = closure(newest(await indicesOf(snapshot, arch)), ROOTS, LEFT_OUT);
