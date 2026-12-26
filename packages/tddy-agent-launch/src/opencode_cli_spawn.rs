@@ -249,28 +249,25 @@ pub(crate) async fn start_cli_harness_session(
         crate::agent_session_home::agent_session_home_for(fs, os_user, session_id, &session_dir)?;
     let renewal =
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
-    let mut wiring = wire_session_agent(
-        &**fs,
-        SessionWiringInputs {
-            fs: &*fs,
-            spec,
-            tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
-            config,
-            tddy_data_dir,
-            agent_tool_socket,
-            os_user,
-            session_id,
-            session_dir: &session_dir,
-            worktree: &worktree_path,
-            managed,
-            role,
-            github_credential_handler: identity.github_credential,
-            ssh_key_handler: identity.ssh_key,
-            session_tool_token,
-            reports_to: reports_to.as_ref(),
-            on_target: target.is_some(),
-        },
-    )?;
+    let mut wiring = wire_session_agent(SessionWiringInputs {
+        fs: &*fs,
+        spec,
+        tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
+        config,
+        tddy_data_dir,
+        agent_tool_socket,
+        os_user,
+        session_id,
+        session_dir: &session_dir,
+        worktree: &worktree_path,
+        managed,
+        role,
+        github_credential_handler: identity.github_credential,
+        ssh_key_handler: identity.ssh_key,
+        session_tool_token,
+        reports_to: reports_to.as_ref(),
+        on_target: target.is_some(),
+    })?;
 
     SessionTokenRenewal::export(&renewal, &mut wiring.env);
     // On a target the agent's hooks append to its hook log there, not to a daemon it cannot

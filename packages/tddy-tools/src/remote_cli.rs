@@ -110,12 +110,12 @@ pub struct SyncContextArgs {
     pub session_token: Option<String>,
 }
 
-pub async fn run_remote(args: RemoteArgs) -> Result<()> {
+pub async fn run_remote(fs: &dyn tddy_fs_contract::Fs, args: RemoteArgs) -> Result<()> {
     match args.subcommand {
-        RemoteSubcommand::ListTools(a) => run_list_tools(a).await,
-        RemoteSubcommand::StartSession(a) => run_start_session(a).await,
-        RemoteSubcommand::ConnectSession(a) => run_connect_session(a).await,
-        RemoteSubcommand::SyncContext(a) => run_sync_context(a).await,
+        RemoteSubcommand::ListTools(a) => run_list_tools(fs, a).await,
+        RemoteSubcommand::StartSession(a) => run_start_session(fs, a).await,
+        RemoteSubcommand::ConnectSession(a) => run_connect_session(fs, a).await,
+        RemoteSubcommand::SyncContext(a) => run_sync_context(fs, a).await,
     }
 }
 
@@ -163,7 +163,10 @@ where
 }
 
 /// Read the relay discovery file and return the base URL for Connect RPC calls.
-fn resolve_base_url(base_dir: Option<PathBuf>) -> anyhow::Result<String> {
+fn resolve_base_url(
+    fs: &dyn tddy_fs_contract::Fs,
+    base_dir: Option<PathBuf>,
+) -> anyhow::Result<String> {
     let base_dir = resolve_base_dir(base_dir);
     let discovery_path = base_dir.join("daemon.json");
 
@@ -175,7 +178,7 @@ fn resolve_base_url(base_dir: Option<PathBuf>) -> anyhow::Result<String> {
         );
     }
 
-    let content = tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, &discovery_path).map_err(|e| {
+    let content = tddy_fs_contract::Fs::read_to_string(fs, &discovery_path).map_err(|e| {
         anyhow::anyhow!(
             "could not read relay discovery file {}: {}",
             discovery_path.display(),
@@ -204,8 +207,8 @@ fn resolve_base_url(base_dir: Option<PathBuf>) -> anyhow::Result<String> {
     Ok(format!("http://127.0.0.1:{}/rpc", port))
 }
 
-async fn run_list_tools(args: ListToolsArgs) -> Result<()> {
-    let base_url = match resolve_base_url(args.base_dir) {
+async fn run_list_tools(fs: &dyn tddy_fs_contract::Fs, args: ListToolsArgs) -> Result<()> {
+    let base_url = match resolve_base_url(fs, args.base_dir) {
         Ok(u) => u,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -252,8 +255,8 @@ async fn run_list_tools(args: ListToolsArgs) -> Result<()> {
     Ok(())
 }
 
-async fn run_start_session(args: StartSessionArgs) -> Result<()> {
-    let base_url = match resolve_base_url(args.base_dir) {
+async fn run_start_session(fs: &dyn tddy_fs_contract::Fs, args: StartSessionArgs) -> Result<()> {
+    let base_url = match resolve_base_url(fs, args.base_dir) {
         Ok(u) => u,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -288,8 +291,11 @@ async fn run_start_session(args: StartSessionArgs) -> Result<()> {
     Ok(())
 }
 
-async fn run_connect_session(args: ConnectSessionArgs) -> Result<()> {
-    let base_url = match resolve_base_url(args.base_dir) {
+async fn run_connect_session(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: ConnectSessionArgs,
+) -> Result<()> {
+    let base_url = match resolve_base_url(fs, args.base_dir) {
         Ok(u) => u,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -323,8 +329,8 @@ async fn run_connect_session(args: ConnectSessionArgs) -> Result<()> {
     Ok(())
 }
 
-async fn run_sync_context(args: SyncContextArgs) -> Result<()> {
-    let base_url = match resolve_base_url(args.base_dir) {
+async fn run_sync_context(fs: &dyn tddy_fs_contract::Fs, args: SyncContextArgs) -> Result<()> {
+    let base_url = match resolve_base_url(fs, args.base_dir) {
         Ok(u) => u,
         Err(e) => {
             eprintln!("error: {}", e);
@@ -361,7 +367,7 @@ async fn run_sync_context(args: SyncContextArgs) -> Result<()> {
     let dest = args
         .dest
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    if let Err(e) = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &dest) {
+    if let Err(e) = tddy_fs_contract::Fs::create_dir_all(fs, &dest) {
         eprintln!(
             "error: could not create dest directory {}: {}",
             dest.display(),
@@ -377,7 +383,7 @@ async fn run_sync_context(args: SyncContextArgs) -> Result<()> {
         .and_then(|v| v.as_str())
         .unwrap_or(fallback.as_str());
     let out_path = dest.join("CLAUDE.md");
-    if let Err(e) = tddy_fs::Fs::write(&tddy_fs::DiskFs, &out_path, content.as_bytes()) {
+    if let Err(e) = tddy_fs_contract::Fs::write(fs, &out_path, content.as_bytes()) {
         eprintln!("error: could not write {}: {}", out_path.display(), e);
         std::process::exit(1);
     }

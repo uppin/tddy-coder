@@ -53,7 +53,7 @@ fn presenter_with_recipe() -> Presenter {
     Presenter::new(
         "stub",
         "default",
-        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))),
+        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))),
         tmp,
         tddy_fs_testing::disk_fs(),
     )
@@ -74,7 +74,7 @@ fn skill_discovery_loads_agents_skills_directories() {
     );
 
     // When
-    let report = scan_skills_at_project_root_on(&tddy_fs::DiskFs, &root);
+    let report = scan_skills_at_project_root_on(&tddy_fs_testing::DiskFs, &root);
 
     // Then
     assert_eq!(
@@ -110,7 +110,7 @@ fn skill_frontmatter_rejects_name_folder_mismatch() {
     );
 
     // When
-    let report = scan_skills_at_project_root_on(&tddy_fs::DiskFs, &root);
+    let report = scan_skills_at_project_root_on(&tddy_fs_testing::DiskFs, &root);
 
     // Then
     assert!(
@@ -135,7 +135,7 @@ fn slash_menu_lists_builtin_recipe_and_skills() {
     write_skill_md(&root, "foo", "foo", "Skill desc", "## SkillContent\n");
 
     // When
-    let items = slash_menu_items_on(&tddy_fs::DiskFs, &root);
+    let items = slash_menu_items_on(&tddy_fs_testing::DiskFs, &root);
 
     // Then
     assert!(

@@ -32,7 +32,7 @@ fn main() {
     let mut args: Args = demo_args.into();
 
     if let Some(ref path) = config_path {
-        match load_config(path) {
+        match load_config(&tddy_fs::DiskFs, path) {
             Ok(config) => merge_config_into_args(&mut args, config),
             Err(e) => {
                 eprintln!("Error: {}", e);
@@ -50,5 +50,10 @@ fn main() {
     };
 
     // The demo wires no room transport: a LiveKit flag is refused when it asks to join.
-    run_main(git, args, Arc::new(NoParticipantHost));
+    run_main(
+        git,
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        args,
+        Arc::new(NoParticipantHost),
+    );
 }

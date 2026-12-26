@@ -56,10 +56,13 @@ pub(crate) fn exec_conversation_from_env() -> Option<String> {
 ///
 /// `conversation` names the conversation the calls belong to: a `Managed` call then carries it, and
 /// the daemon runs it in that conversation's own worktree. `None` is a call no conversation owns.
-fn subagent_codebase_access_from_env(conversation: Option<&str>) -> CodebaseAccess {
+fn subagent_codebase_access_from_env(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    conversation: Option<&str>,
+) -> CodebaseAccess {
     match subagent_access_is_managed() {
         true => managed_codebase_access(conversation.map(str::to_string)),
-        false => CodebaseAccess::local(std::sync::Arc::new(tddy_fs::DiskFs)),
+        false => CodebaseAccess::local(fs.clone()),
     }
 }
 
@@ -106,8 +109,10 @@ fn provider_queue() -> ProviderQueue {
 /// The only things a caller supplies that a def cannot: how this process reaches the codebase, and
 /// which queue its model calls wait in. Endpoint, model, credential and turn budget come from the
 /// def itself.
-pub(crate) fn subagent_config_from_env() -> SubagentConfig {
-    SubagentConfig::new(subagent_codebase_access_from_env(None))
+pub(crate) fn subagent_config_from_env(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> SubagentConfig {
+    SubagentConfig::new(subagent_codebase_access_from_env(fs, None))
         .with_provider_queue(provider_queue())
 }
 
@@ -116,8 +121,11 @@ pub(crate) fn subagent_config_from_env() -> SubagentConfig {
 /// A managed conversation also resets its worktree through the daemon when it is rewound, and takes
 /// the caller's current files in through the daemon before every turn; one that runs locally has no
 /// conversation worktree to reset or sync.
-pub(crate) fn subagent_config_for_conversation(conversation_id: &str) -> SubagentConfig {
-    let config = SubagentConfig::new(subagent_codebase_access_from_env(Some(conversation_id)))
+pub(crate) fn subagent_config_for_conversation(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    conversation_id: &str,
+) -> SubagentConfig {
+    let config = SubagentConfig::new(subagent_codebase_access_from_env(fs, Some(conversation_id)))
         .with_provider_queue(provider_queue());
     match subagent_access_is_managed() {
         true => config
@@ -239,7 +247,10 @@ pub(crate) async fn open_remote_agent_session(
 ///
 /// No conversation is registered with the roster: the exchange opens and ends inside the call, so
 /// there is nothing a later `subagent_cancel` or a detach could address.
-pub(crate) async fn open_roster_agent_session(agent_id: &str) -> Result<OpenedAgent, String> {
+pub(crate) async fn open_roster_agent_session(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    agent_id: &str,
+) -> Result<OpenedAgent, String> {
     let roster = crate::session_agents::session_agent_roster();
     let entry = roster.resolve(Some(agent_id)).map_err(|e| e.to_string())?;
     let Some(def) = roster.local_def_for(&entry) else {
@@ -251,7 +262,7 @@ pub(crate) async fn open_roster_agent_session(agent_id: &str) -> Result<OpenedAg
     };
     let name = def.name.clone();
     let session = SubagentRegistry::from_defs(vec![def])
-        .create(&name, subagent_config_from_env())
+        .create(&name, subagent_config_from_env(fs))
         .map_err(|e| format!("agent '{}': {e}", entry.agent_id))?;
     Ok(OpenedAgent {
         agent_id: entry.agent_id,

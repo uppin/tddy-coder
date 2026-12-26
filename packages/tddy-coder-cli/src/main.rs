@@ -46,7 +46,7 @@ fn main() {
     let mut args: Args = coder_args.into();
 
     if let Some(ref path) = config_path {
-        match load_config(path) {
+        match load_config(&tddy_fs::DiskFs, path) {
             Ok(config) => merge_config_into_args(&mut args, config),
             Err(e) => {
                 eprintln!("Error: {}", e);
@@ -63,5 +63,10 @@ fn main() {
         }
     };
 
-    run_main(git, args, Arc::new(LiveKitParticipantHost));
+    run_main(
+        git,
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        args,
+        Arc::new(LiveKitParticipantHost),
+    );
 }

@@ -12,6 +12,7 @@ path = "src/main.rs"
 tddy-git-exec = { path = "../tddy-git-exec" }
 clap = { version = "4", features = ["derive"] }
 tddy-coder = { path = "../tddy-coder" }
+tddy-fs = { path = "../tddy-fs" }
 ctrlc = { version = "3", features = ["termination"] }
 crossterm = "0.29"
 

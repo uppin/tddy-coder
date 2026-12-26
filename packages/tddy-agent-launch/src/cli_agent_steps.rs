@@ -123,10 +123,7 @@ pub(crate) struct SessionWiring {
 /// the session tool transport a `session_tool_token` asks for (`TDDY_REMOTE_*`): it is exported to
 /// the agent process precisely so the shell — and any `tddy-tools --mcp` child, which inherits it —
 /// routes `tddy-tools monitor` and `tddy-tools send` to this daemon.
-pub(crate) fn wire_session_agent(
-    fs: &dyn tddy_fs_contract::Fs,
-    inputs: SessionWiringInputs<'_>,
-) -> Result<SessionWiring, Status> {
+pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<SessionWiring, Status> {
     let SessionWiringInputs {
         spec,
         tddy_tools_path,

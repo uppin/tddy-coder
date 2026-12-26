@@ -173,11 +173,17 @@ impl AWorkspace {
     }
 
     async fn invoke(&self, request: InvokeRequest) -> InvokeResponse {
-        headless_backend_from_spec(git_program(), "claude", &self.tools_dir(), self.host())
-            .expect("the claude backend renders from its spec")
-            .invoke(request)
-            .await
-            .expect("the invocation succeeds")
+        headless_backend_from_spec(
+            git_program(),
+            &tddy_fs_testing::disk_fs(),
+            "claude",
+            &self.tools_dir(),
+            self.host(),
+        )
+        .expect("the claude backend renders from its spec")
+        .invoke(request)
+        .await
+        .expect("the invocation succeeds")
     }
 }
 

@@ -158,7 +158,7 @@ fn apply(rev: u64, agents: Vec<SessionAgentEntry>) {
 /// A refusal is a **successful** call carrying `{error, is_error}` — the envelope every subagent
 /// tool uses — so this never has to branch on how the call went.
 async fn subagent_status(args: Value) -> Value {
-    let result = PermissionServer::new()
+    let result = PermissionServer::new(tddy_fs_testing::disk_fs())
         .call_tool_by_name("subagent_status", args)
         .await
         .expect("subagent_status must be dispatchable by name");

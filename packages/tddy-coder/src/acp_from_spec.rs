@@ -36,12 +36,12 @@ pub(crate) struct AcpLaunch {
 /// looked up by the name the spec gives. A provider route is not applied here: a backend applies it
 /// when it is set.
 pub(crate) fn acp_launch(
+    fs: &dyn tddy_fs_contract::Fs,
     tools_dir: &Path,
     host: &dyn ToolHost,
     id: &str,
 ) -> anyhow::Result<AcpLaunch> {
-    let registry =
-        load_agent_registry(&tddy_fs::DiskFs, tools_dir).context("the coding agent registry")?;
+    let registry = load_agent_registry(fs, tools_dir).context("the coding agent registry")?;
     let def = registry
         .get(id)
         .ok_or_else(|| anyhow!("no `{id}` tool is declared"))?;
@@ -52,11 +52,8 @@ pub(crate) fn acp_launch(
         .pop()
         .ok_or_else(|| anyhow!("`{id}` resolved to no tool"))?;
     let mut command = spec.acp_command(&tool, package_runner(def, host), Vec::new())?;
-    command.env = AgentEnvBase::load_on(&tddy_fs::DiskFs, tools_dir)?.agent_env(
-        &spec,
-        std::env::vars_os(),
-        &command.env,
-    );
+    command.env =
+        AgentEnvBase::load_on(fs, tools_dir)?.agent_env(&spec, std::env::vars_os(), &command.env);
     let hooks = match spec.acp().and_then(|acp| acp.hooks_adapter.as_deref()) {
         Some(name) => Some(AcpHooksAdapters::builtin().get(name).ok_or_else(|| {
             anyhow!("`{id}` names the hooks adapter `{name}`, which this build does not have")

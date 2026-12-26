@@ -26,8 +26,8 @@ use tddy_discovery::subagent_runtime::subagent_error_json;
 
 use super::subagent_tool_router;
 
-pub(crate) fn subagent_tool_names() -> Vec<String> {
-    subagent_tool_router()
+pub(crate) fn subagent_tool_names(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Vec<String> {
+    subagent_tool_router(fs)
         .list_all()
         .into_iter()
         .map(|tool| tool.name.to_string())
@@ -75,7 +75,10 @@ pub(crate) fn blocking_budget(
 /// A call naming no agent is an error listing the agents there are. There is no default: with any
 /// number of agents attachable, picking one for the caller would make the choice depend on attach
 /// order rather than on what the main agent asked for.
-pub(crate) async fn subagent_new_session_tool(args: serde_json::Value) -> String {
+pub(crate) async fn subagent_new_session_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: serde_json::Value,
+) -> String {
     let roster = crate::session_agents::session_agent_roster();
     let agent_id = args
         .get("agent")
@@ -144,7 +147,7 @@ pub(crate) async fn subagent_new_session_tool(args: serde_json::Value) -> String
     // the registry: it is what the turns queue on, and what their receipts name.
     let provider = def.base_url.clone();
     let registry = SubagentRegistry::from_defs(vec![def]);
-    let mut config = subagent_config_for_conversation(&session_id);
+    let mut config = subagent_config_for_conversation(fs, &session_id);
     if let Some(prompt) = system_prompt {
         config = config.with_system_prompt(prompt);
     }
@@ -181,7 +184,10 @@ pub(crate) async fn subagent_new_session_tool(args: serde_json::Value) -> String
 /// still running when `graceMs` elapses keeps going in a background task, and `subagent_await`
 /// collects its outcome under the returned id
 /// (docs/ft/coder/managed-codebase-subagents.md § Long turns).
-pub(crate) async fn subagent_prompt_tool(args: serde_json::Value) -> String {
+pub(crate) async fn subagent_prompt_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: serde_json::Value,
+) -> String {
     let Some(session_id) = args.get("sessionId").and_then(|v| v.as_str()) else {
         return subagent_error_json("missing required field: sessionId");
     };
@@ -214,7 +220,7 @@ pub(crate) async fn subagent_prompt_tool(args: serde_json::Value) -> String {
         Ok(request) => request,
         Err(e) => return subagent_error_json(e),
     };
-    take_a_turn(session_id, request, grace).await
+    take_a_turn(fs, session_id, request, grace).await
 }
 
 /// `subagent_resume`: take another turn on an open conversation **without** asking it anything
@@ -227,7 +233,10 @@ pub(crate) async fn subagent_prompt_tool(args: serde_json::Value) -> String {
 ///
 /// Queues exactly as a prompt does: a conversation runs one turn at a time, so a resume accepted
 /// while a turn is in flight waits behind it and reports `queuePosition` / `queueSize`.
-pub async fn subagent_resume_tool(args: serde_json::Value) -> String {
+pub async fn subagent_resume_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: serde_json::Value,
+) -> String {
     let Some(session_id) = args.get("sessionId").and_then(|v| v.as_str()) else {
         return subagent_error_json("missing required field: sessionId");
     };
@@ -292,5 +301,5 @@ pub async fn subagent_resume_tool(args: serde_json::Value) -> String {
         Ok(None) => request,
         Err(e) => return subagent_error_json(e),
     };
-    take_a_turn(session_id, request, grace).await
+    take_a_turn(fs, session_id, request, grace).await
 }

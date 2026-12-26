@@ -7,7 +7,7 @@ use tddy_tool_engine::start_session_args::{offered_start_fields, HostChoice, Sta
 use tddy_tools::server::PermissionServer;
 
 fn advertised_schema(name: &str) -> serde_json::Value {
-    let def = PermissionServer::advertised_tool_defs()
+    let def = PermissionServer::advertised_tool_defs(&tddy_fs_testing::disk_fs())
         .into_iter()
         .find(|def| def.name == name)
         .unwrap_or_else(|| panic!("{name} is advertised over MCP"));

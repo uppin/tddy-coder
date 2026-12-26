@@ -28,15 +28,21 @@ pub fn default_unspecified_workflow_recipe_cli_name() -> &'static str {
 pub struct WorkflowRecipeResolver;
 
 impl WorkflowRecipeResolver {
-    pub fn from_cli_name(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
+    pub fn from_cli_name(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        name: &str,
+    ) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        disk_recipe(name)
+        disk_recipe(fs, name)
     }
 }
 
 /// The recipe `name` (trimmed) names, over the real disk.
-pub(crate) fn disk_recipe(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    resolve_workflow_recipe_from_cli_name(name.trim(), Arc::new(tddy_fs::DiskFs))
+pub(crate) fn disk_recipe(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    name: &str,
+) -> Result<Arc<dyn WorkflowRecipe>, String> {
+    resolve_workflow_recipe_from_cli_name(name.trim(), fs.clone())
 }
 
 #[cfg(test)]
@@ -45,9 +51,13 @@ mod tests {
 
     #[test]
     fn resolver_matches_exported_function() {
-        let a = resolve_workflow_recipe_from_cli_name("tdd", std::sync::Arc::new(tddy_fs::DiskFs))
-            .expect("tdd");
-        let b = WorkflowRecipeResolver::from_cli_name("tdd").expect("tdd via resolver");
+        let a = resolve_workflow_recipe_from_cli_name(
+            "tdd",
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
+        .expect("tdd");
+        let b = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "tdd")
+            .expect("tdd via resolver");
         assert_eq!(a.name(), b.name());
     }
 }

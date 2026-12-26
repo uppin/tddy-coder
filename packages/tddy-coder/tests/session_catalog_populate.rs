@@ -19,7 +19,7 @@ use tokio::time::timeout;
 #[tokio::test]
 async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yaml_targets() {
     // Given — the real provider registered, a repo with a BUILD.yaml, and a session-overlay manifest.
-    tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
+    tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs_testing::DiskFs));
 
     let base = tempfile::tempdir().expect("tempdir");
     let session_dir = base.path().join("session");
@@ -53,7 +53,7 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
         .await
         .expect("open pool");
     let task = PopulateCatalogTask {
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
         pool,
         session_dir: session_dir.clone(),
         repo_root: Some(repo_root.clone()),

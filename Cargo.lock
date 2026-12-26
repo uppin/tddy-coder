@@ -12950,7 +12950,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",
@@ -13494,6 +13494,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-coder",
+ "tddy-fs",
  "tddy-git-exec",
 ]
 
@@ -13921,6 +13922,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-auth",
  "tddy-fs",
+ "tddy-fs-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
@@ -15511,7 +15513,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-github",
  "tddy-index-daemon",

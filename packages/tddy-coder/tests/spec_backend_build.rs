@@ -124,9 +124,16 @@ impl ATddyHome {
     }
 
     fn transport_of(&self, agent: &str, asked: Option<SpecTransport>) -> SpecTransport {
-        spec_backend_for(git_program(), &self.tools_dir(), agent, self.host(), asked)
-            .unwrap_or_else(|e| panic!("`{agent}` builds a spec backend: {e:#}"))
-            .transport()
+        spec_backend_for(
+            git_program(),
+            &tddy_fs_testing::disk_fs(),
+            &self.tools_dir(),
+            agent,
+            self.host(),
+            asked,
+        )
+        .unwrap_or_else(|e| panic!("`{agent}` builds a spec backend: {e:#}"))
+        .transport()
     }
 
     fn refusal_of(&self, agent: &str, request: SpecBackendRequest) -> String {
@@ -134,6 +141,7 @@ impl ATddyHome {
             "{:#}",
             build_spec_backend(
                 git_program(),
+                &tddy_fs_testing::disk_fs(),
                 &self.tools_dir(),
                 agent,
                 self.host(),
@@ -203,6 +211,7 @@ fn the_stub_agent_builds_the_simulated_response_backend() {
     // When
     let backend = build_spec_backend(
         git_program(),
+        &tddy_fs_testing::disk_fs(),
         &home.tools_dir(),
         "stub",
         home.host(),

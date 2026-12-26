@@ -149,9 +149,14 @@ async fn subagent_end_closes_the_conversation_on_the_daemon_rather_than_cancelli
     a_daemon_run_conversation(&daemon, "sub-end-1", "conv-end-1", 9_201);
 
     // When the main agent ends it
-    let reply: serde_json::Value =
-        serde_json::from_str(&super::subagent_end_tool(json!({ "sessionId": "sub-end-1" })).await)
-            .expect("subagent_end returns JSON");
+    let reply: serde_json::Value = serde_json::from_str(
+        &super::subagent_end_tool(
+            &tddy_fs_testing::DiskFs,
+            json!({ "sessionId": "sub-end-1" }),
+        )
+        .await,
+    )
+    .expect("subagent_end returns JSON");
 
     // Then the daemon was asked to close it, and it is closed here
     assert_eq!(reply["ended"], json!(true), "{reply}");

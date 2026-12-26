@@ -93,6 +93,7 @@ async fn coder_serves_connection_service_from_participant() -> Result<()> {
     let (_metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
 
     let opts = SessionParticipantOptions {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: SESSION_ID.to_string(),
         daemon_instance_id: "local".to_string(),
         session_token: "fake-token".to_string(),
@@ -233,12 +234,14 @@ async fn coder_session_participant_executes_a_real_read_against_its_worktree() -
     let (_metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
 
     let opts = SessionParticipantOptions {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: SESSION_ID.to_string(),
         daemon_instance_id: "local".to_string(),
         session_token: "fake-token".to_string(),
         tool_calls_path: tool_calls_dir.path().join("tool-calls.jsonl"),
         tools: coder_session_tool_catalog(),
         executor: Arc::new(CoderSessionToolExecutor {
+            fs: tddy_fs_testing::disk_fs(),
             worktree_root: worktree_root.clone(),
             task_registry: tddy_task::TaskRegistry::new(),
             session_id: SESSION_ID.to_string(),

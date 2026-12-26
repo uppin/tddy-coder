@@ -115,11 +115,12 @@ impl std::error::Error for SessionNotFound {}
 /// The session for a process given `explicit_socket` (`--socket`), running in `cwd`, whose
 /// environment is `env`.
 pub fn resolve_session(
+    fs: &dyn tddy_fs_contract::Fs,
     explicit_socket: Option<&Path>,
     cwd: &Path,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<ResolvedSession, SessionNotFound> {
-    resolve_session_with_file(explicit_socket, None, cwd, env)
+    resolve_session_with_file(fs, explicit_socket, None, cwd, env)
 }
 
 /// Validates that `pointer` is usable on this host and converts it into a [`ResolvedSession`].
@@ -188,6 +189,7 @@ fn non_empty_env(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<Str
 /// `TDDY_REMOTE_DAEMON_SOCKET`, `TDDY_SANDBOX_TOOL_IPC`, `TDDY_SESSION_ID`, `TDDY_SOCKET`).
 /// A `.tddy/session.json` in `cwd` or above it is never consulted (`#session-isolation` 4/5).
 pub fn resolve_session_with_file(
+    fs: &dyn tddy_fs_contract::Fs,
     explicit_socket: Option<&Path>,
     explicit_session_file: Option<&Path>,
     cwd: &Path,
@@ -204,11 +206,13 @@ pub fn resolve_session_with_file(
         });
     }
     if let Some(path) = explicit_session_file {
-        let pointer = tddy_core::session_pointer::read_session_pointer_on(&tddy_fs::DiskFs, path)
-            .map_err(|e| SessionNotFound::UnreadablePointer {
-            path: e.path,
-            cause: UnreadablePointerCause::Invalid(e.reason),
-        })?;
+        let pointer =
+            tddy_core::session_pointer::read_session_pointer_on(fs, path).map_err(|e| {
+                SessionNotFound::UnreadablePointer {
+                    path: e.path,
+                    cause: UnreadablePointerCause::Invalid(e.reason),
+                }
+            })?;
         return match pointer {
             Some(pointer) => resolve_pointer(path.to_path_buf(), pointer),
             None => Err(SessionNotFound::UnreadablePointer {
@@ -238,6 +242,7 @@ pub fn resolve_session_with_file(
 /// The session this process reports to: [`resolve_session_with_file`] from its cwd and its
 /// environment.
 pub fn resolve_current_session_with_file(
+    fs: &dyn tddy_fs_contract::Fs,
     explicit_socket: Option<&Path>,
     explicit_session_file: Option<&Path>,
 ) -> Result<ResolvedSession, SessionNotFound> {
@@ -247,16 +252,17 @@ pub fn resolve_current_session_with_file(
             "the working directory cannot be read: {e}"
         )),
     })?;
-    resolve_session_with_file(explicit_socket, explicit_session_file, &cwd, &|name| {
+    resolve_session_with_file(fs, explicit_socket, explicit_session_file, &cwd, &|name| {
         std::env::var(name).ok()
     })
 }
 
 /// The session this process reports to: [`resolve_session`] from its cwd and its environment.
 pub fn resolve_current_session(
+    fs: &dyn tddy_fs_contract::Fs,
     explicit_socket: Option<&Path>,
 ) -> Result<ResolvedSession, SessionNotFound> {
-    resolve_current_session_with_file(explicit_socket, None)
+    resolve_current_session_with_file(fs, explicit_socket, None)
 }
 
 /// Makes `session` this process's own environment — `TDDY_SOCKET`, `TDDY_SESSION_DIR`,

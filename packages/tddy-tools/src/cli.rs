@@ -171,7 +171,7 @@ pub struct GetSchemaArgs {
 }
 
 /// Exit codes: 0=success, 1=general failure, 2=usage error, 3=validation error
-pub async fn run_submit(args: SubmitArgs) -> Result<()> {
+pub async fn run_submit(fs: &dyn tddy_fs_contract::Fs, args: SubmitArgs) -> Result<()> {
     let json_str = read_input(&args.data, args.data_stdin)?;
 
     let data: serde_json::Value = serde_json::from_str(&json_str).map_err(|e| {
@@ -201,7 +201,7 @@ pub async fn run_submit(args: SubmitArgs) -> Result<()> {
         // `review.md` into `TDDY_SESSION_DIR` and report success with no socket — deleted with the
         // local no-session success path; see
         // `docs/dev/changesets/2026-11-05-agent-tools-headless-driver.md`.
-        output_error(&no_session_message(), 1);
+        output_error(&no_session_message(fs), 1);
     }
 
     Ok(())
@@ -268,8 +268,8 @@ fn output_success(goal: &str) {
 }
 
 /// What a command that needs a session says when none is named: all three places one can be.
-pub(crate) fn no_session_message() -> String {
-    crate::session_source::resolve_current_session(None)
+pub(crate) fn no_session_message(fs: &dyn tddy_fs_contract::Fs) -> String {
+    crate::session_source::resolve_current_session(fs, None)
         .err()
         .map_or_else(
             || "no session to report to".to_string(),
@@ -317,7 +317,7 @@ fn output_validation_error_with_tip(errors: &[schema::SchemaError], tip: &str) {
     std::process::exit(3);
 }
 
-pub async fn run_ask(args: AskArgs) -> Result<()> {
+pub async fn run_ask(fs: &dyn tddy_fs_contract::Fs, args: AskArgs) -> Result<()> {
     let json_str = read_input(&args.data, false)?;
 
     let parsed: serde_json::Value = serde_json::from_str(&json_str).map_err(|e| {
@@ -342,7 +342,7 @@ pub async fn run_ask(args: AskArgs) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         relay_ask(std::path::Path::new(&socket_path), &questions).await?;
     } else {
-        output_error(&no_session_message(), 1);
+        output_error(&no_session_message(fs), 1);
     }
 
     Ok(())
@@ -354,7 +354,7 @@ pub use crate::cli::spawn_conversation::{
 
 pub use crate::cli::session_tools::{run_call_tool, run_list_tools, CallToolArgs};
 
-pub async fn run_transition(args: TransitionArgs) -> Result<()> {
+pub async fn run_transition(fs: &dyn tddy_fs_contract::Fs, args: TransitionArgs) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         relay_transition(
             std::path::Path::new(&socket_path),
@@ -363,7 +363,7 @@ pub async fn run_transition(args: TransitionArgs) -> Result<()> {
         )
         .await?;
     } else {
-        output_error(&no_session_message(), 1);
+        output_error(&no_session_message(fs), 1);
     }
     Ok(())
 }
@@ -372,14 +372,15 @@ pub use crate::cli::changeset_commands::{
     run_list_schemas, run_persist_changeset_workflow, run_set_session_context,
 };
 
-pub async fn run_list_actions(args: ListActionsArgs) -> Result<()> {
+pub async fn run_list_actions(fs: &dyn tddy_fs_contract::Fs, args: ListActionsArgs) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
-        relay_list_actions(std::path::Path::new(&socket_path), &args).await?;
+        relay_list_actions(fs, std::path::Path::new(&socket_path), &args).await?;
     } else {
         let session_dir = args.session_dir.as_deref().ok_or_else(|| {
             anyhow::anyhow!("--session-dir is required when TDDY_SOCKET is not set")
         })?;
         session_actions_cli::run_list_actions(
+            fs,
             session_dir,
             args.path.as_deref(),
             args.query.as_deref(),
@@ -390,19 +391,22 @@ pub async fn run_list_actions(args: ListActionsArgs) -> Result<()> {
     Ok(())
 }
 
-pub async fn run_invoke_action(args: InvokeActionArgs) -> Result<()> {
+pub async fn run_invoke_action(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: InvokeActionArgs,
+) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
-        relay_invoke_action(std::path::Path::new(&socket_path), &args).await?;
+        relay_invoke_action(fs, std::path::Path::new(&socket_path), &args).await?;
     } else {
         let session_dir = args.session_dir.as_deref().ok_or_else(|| {
             anyhow::anyhow!("--session-dir is required when TDDY_SOCKET is not set")
         })?;
-        session_actions_cli::run_invoke_action(session_dir, &args.action, &args.data)?;
+        session_actions_cli::run_invoke_action(fs, session_dir, &args.action, &args.data)?;
     }
     Ok(())
 }
 
-pub fn run_get_schema(args: GetSchemaArgs) -> Result<()> {
+pub fn run_get_schema(fs: &dyn tddy_fs_contract::Fs, args: GetSchemaArgs) -> Result<()> {
     let content = match schema::get_schema(&args.goal) {
         Some(c) => c,
         None => {
@@ -411,7 +415,7 @@ pub fn run_get_schema(args: GetSchemaArgs) -> Result<()> {
         }
     };
     if let Some(ref out_path) = args.output {
-        if let Err(e) = schema::write_schema_to_path_on(&tddy_fs::DiskFs, &args.goal, out_path) {
+        if let Err(e) = schema::write_schema_to_path_on(fs, &args.goal, out_path) {
             output_error(&format!("failed to write schema: {}", e), 1);
         }
     } else {
@@ -426,7 +430,10 @@ mod list_tools_tests {
 
     #[test]
     fn list_tools_includes_mcp_exec_and_cli_tools() {
-        let names: Vec<String> = all_session_tools().into_iter().map(|t| t.name).collect();
+        let names: Vec<String> = all_session_tools(&tddy_fs_testing::disk_fs())
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
         for expected in ["spawn_conversation", "Read", "Shell", "submit"] {
             assert!(
                 names.iter().any(|n| n == expected),

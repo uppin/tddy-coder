@@ -20,8 +20,8 @@ fn remote_context_dir_appends_remote_appendix_to_claude_md() {
         .expect("failed to write CLAUDE.md");
 
     // When
-    let ctx =
-        RemoteContextDir::create(source_dir.path()).expect("RemoteContextDir::create must succeed");
+    let ctx = RemoteContextDir::create_on(&tddy_fs_testing::DiskFs, source_dir.path())
+        .expect("RemoteContextDir::create must succeed");
     let claude_md = fs::read_to_string(ctx.path().join("CLAUDE.md"))
         .expect("CLAUDE.md must exist in remote context dir");
 
@@ -54,8 +54,8 @@ fn remote_context_dir_files_are_read_only() {
     fs::write(source_dir.path().join("CLAUDE.md"), "# Test\n").expect("write source");
 
     // When
-    let ctx =
-        RemoteContextDir::create(source_dir.path()).expect("RemoteContextDir::create must succeed");
+    let ctx = RemoteContextDir::create_on(&tddy_fs_testing::DiskFs, source_dir.path())
+        .expect("RemoteContextDir::create must succeed");
     let claude_md_path = ctx.path().join("CLAUDE.md");
     let metadata = fs::metadata(&claude_md_path).expect("CLAUDE.md must exist");
 
@@ -78,7 +78,7 @@ fn remote_context_dir_cleaned_up_on_drop() {
 
     // When
     let path = {
-        let ctx = RemoteContextDir::create(source_dir.path())
+        let ctx = RemoteContextDir::create_on(&tddy_fs_testing::DiskFs, source_dir.path())
             .expect("RemoteContextDir::create must succeed");
         ctx.path().to_path_buf()
     }; // ctx dropped here

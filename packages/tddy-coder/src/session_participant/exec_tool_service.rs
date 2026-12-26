@@ -84,7 +84,8 @@ impl RpcService for CoderExecToolRpc {
                         ))))
                     }
                 };
-                let rows = read_tool_calls(&self.svc.tool_calls_path, &req.session_id);
+                let rows =
+                    read_tool_calls(&*self.svc.fs, &self.svc.tool_calls_path, &req.session_id);
                 let tool_calls: Vec<ToolCallInfo> = rows
                     .into_iter()
                     .map(|r| ToolCallInfo {
@@ -109,11 +110,12 @@ impl RpcService for CoderExecToolRpc {
 }
 
 fn read_tool_calls(
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     _session_id: &str,
 ) -> Vec<super::connection_service_participant::ToolCallRecord> {
     use super::connection_service_participant::ToolCallRecord;
-    let bytes = match tddy_fs::Fs::read(&tddy_fs::DiskFs, path) {
+    let bytes = match tddy_fs_contract::Fs::read(fs, path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
         Err(e) => {

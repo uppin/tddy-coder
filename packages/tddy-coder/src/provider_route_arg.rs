@@ -11,9 +11,12 @@ use tddy_core::provider_route::HarnessRoute;
 /// The route the file at `path` holds; `None` when no path was given. A file another account can
 /// read, or one that is not a route, is an error. The message names the path and never the
 /// contents, which hold a key.
-pub(crate) fn load_provider_route(path: Option<&Path>) -> anyhow::Result<Option<HarnessRoute>> {
+pub(crate) fn load_provider_route(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: Option<&Path>,
+) -> anyhow::Result<Option<HarnessRoute>> {
     path.map(|path| {
-        tddy_core::provider_route_file::load_route_file_on(&tddy_fs::DiskFs, path)
+        tddy_core::provider_route_file::load_route_file_on(fs, path)
             .map_err(|reason| anyhow::anyhow!("--provider-route-path could not be used: {reason}"))
     })
     .transpose()

@@ -73,12 +73,12 @@ impl ToolHost for HostNamingBinary {
 /// `tools_dir` applied, `agent` and its deps resolved against `host` — with the spec it was built
 /// from.
 fn renderer_and_spec_for(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agent: &str,
     tools_dir: &Path,
     host: &dyn ToolHost,
 ) -> anyhow::Result<(CodingAgentSpec, SpecHeadlessRenderer)> {
-    let registry =
-        load_agent_registry(&tddy_fs::DiskFs, tools_dir).context("the coding agent registry")?;
+    let registry = load_agent_registry(&**fs, tools_dir).context("the coding agent registry")?;
     let def = registry
         .get(agent)
         .ok_or_else(|| anyhow!("no `{agent}` tool is declared"))?;
@@ -89,13 +89,13 @@ fn renderer_and_spec_for(
         .pop()
         .ok_or_else(|| anyhow!("`{agent}` resolved to no tool"))?;
     let renderer = SpecHeadlessRenderer::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         spec.clone(),
         tool,
         &closure,
         AdapterRegistry::builtin(),
     )?
-    .with_env_base(AgentEnvBase::load_on(&tddy_fs::DiskFs, tools_dir)?);
+    .with_env_base(AgentEnvBase::load_on(&**fs, tools_dir)?);
     Ok((spec, renderer))
 }
 
@@ -109,11 +109,12 @@ fn renderer_and_spec_for(
 ///
 pub fn headless_backend_from_spec(
     git: GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agent: &str,
     tools_dir: &Path,
     host: Arc<dyn ToolHost>,
 ) -> anyhow::Result<SpecHeadlessBackend> {
-    let (spec, renderer) = renderer_and_spec_for(agent, tools_dir, host.as_ref())?;
+    let (spec, renderer) = renderer_and_spec_for(fs, agent, tools_dir, host.as_ref())?;
     let protocol = renderer.protocol();
     let listing = renderer.model_listing()?;
     let curated = tddy_core::backend::BackendModels {
@@ -128,7 +129,7 @@ pub fn headless_backend_from_spec(
     };
     let backend = SpecHeadlessBackend::new(
         git,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         Arc::new(renderer),
         protocol,
         routed_agent(&spec),

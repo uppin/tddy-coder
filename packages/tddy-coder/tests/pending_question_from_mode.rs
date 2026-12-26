@@ -94,22 +94,27 @@ fn the_question_is_recorded_while_asked_and_cleared_after() {
     };
 
     // When asked
-    record_pending_question(session_dir.path(), &asking).unwrap();
+    record_pending_question(&tddy_fs_testing::DiskFs, session_dir.path(), &asking).unwrap();
 
     // Then it is recorded
     assert_eq!(
-        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path())
+        read_pending_question_on(&tddy_fs_testing::DiskFs, session_dir.path())
             .unwrap()
             .map(|q| q.question),
         Some("Which packages does this touch?".to_string())
     );
 
     // And when the workflow runs on
-    record_pending_question(session_dir.path(), &AppMode::Running).unwrap();
+    record_pending_question(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &AppMode::Running,
+    )
+    .unwrap();
 
     // Then it is cleared
     assert_eq!(
-        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path()).unwrap(),
+        read_pending_question_on(&tddy_fs_testing::DiskFs, session_dir.path()).unwrap(),
         None
     );
 }
@@ -128,7 +133,11 @@ async fn the_recorder_follows_the_presenters_mode_until_its_events_end() {
     // Given a recorder on a session's presenter events
     let session_dir = tempfile::tempdir().unwrap();
     let (events, rx) = tokio::sync::broadcast::channel(8);
-    let recorder = spawn_pending_question_recorder(rx, session_dir.path().to_path_buf());
+    let recorder = spawn_pending_question_recorder(
+        tddy_fs_testing::disk_fs(),
+        rx,
+        session_dir.path().to_path_buf(),
+    );
 
     // When the workflow asks, then runs on, and the presenter goes away
     events
@@ -142,7 +151,7 @@ async fn the_recorder_follows_the_presenters_mode_until_its_events_end() {
 
     // Then the question was cleared once the workflow ran on, and the recorder stopped
     assert_eq!(
-        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path()).unwrap(),
+        read_pending_question_on(&tddy_fs_testing::DiskFs, session_dir.path()).unwrap(),
         None
     );
 }
@@ -152,7 +161,11 @@ async fn the_recorder_keeps_the_question_while_it_is_asked() {
     // Given
     let session_dir = tempfile::tempdir().unwrap();
     let (events, rx) = tokio::sync::broadcast::channel(8);
-    let recorder = spawn_pending_question_recorder(rx, session_dir.path().to_path_buf());
+    let recorder = spawn_pending_question_recorder(
+        tddy_fs_testing::disk_fs(),
+        rx,
+        session_dir.path().to_path_buf(),
+    );
 
     // When
     events
@@ -165,7 +178,7 @@ async fn the_recorder_keeps_the_question_while_it_is_asked() {
 
     // Then
     assert_eq!(
-        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path())
+        read_pending_question_on(&tddy_fs_testing::DiskFs, session_dir.path())
             .unwrap()
             .map(|q| q.question),
         Some("Name the branch".to_string())

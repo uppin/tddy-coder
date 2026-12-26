@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 /// Virtual terminal + in-memory Codex OAuth state and LiveKit metadata channel for `codex_oauth` JSON.
 pub(crate) fn terminal_and_codex_oauth_for_livekit(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     view_factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>,
     mouse: bool,
 ) -> (
@@ -60,7 +61,7 @@ pub(crate) fn terminal_and_codex_oauth_for_livekit(
         let _ = meta_cl.send(json);
     });
     let terminal_service = tddy_service::TerminalServiceVirtualTui::with_output_hook(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         view_factory,
         mouse,
         hook,

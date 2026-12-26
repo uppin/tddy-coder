@@ -22,7 +22,10 @@ pub fn run_list_schemas(_args: ListSchemasArgs) -> Result<()> {
     Ok(())
 }
 
-pub fn run_persist_changeset_workflow(args: PersistChangesetWorkflowArgs) -> Result<()> {
+pub fn run_persist_changeset_workflow(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: PersistChangesetWorkflowArgs,
+) -> Result<()> {
     info!(
         target: "tddy_tools::cli",
         "persist-changeset-workflow: session_dir={}",
@@ -41,15 +44,18 @@ pub fn run_persist_changeset_workflow(args: PersistChangesetWorkflowArgs) -> Res
             unreachable!()
         }
     };
-    let mut cs = read_changeset_on(&tddy_fs::DiskFs, &args.session_dir)
+    let mut cs = read_changeset_on(fs, &args.session_dir)
         .map_err(|e| anyhow::anyhow!("read changeset {}: {}", args.session_dir.display(), e))?;
     cs.workflow = Some(workflow);
-    write_changeset_on(&tddy_fs::DiskFs, &args.session_dir, &cs)
+    write_changeset_on(fs, &args.session_dir, &cs)
         .map_err(|e| anyhow::anyhow!("write changeset {}: {}", args.session_dir.display(), e))?;
     Ok(())
 }
 
-pub fn run_set_session_context(args: SetSessionContextArgs) -> Result<()> {
+pub fn run_set_session_context(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: SetSessionContextArgs,
+) -> Result<()> {
     info!(
         target: "tddy_tools::cli",
         "set-session-context: merging payload into workflow session"
@@ -75,7 +81,7 @@ pub fn run_set_session_context(args: SetSessionContextArgs) -> Result<()> {
     })?;
     let workflow_dir = PathBuf::from(session_dir).join(".workflow");
     tddy_core::session_context::apply_session_context_merge_on(
-        &tddy_fs::DiskFs,
+        fs,
         &workflow_dir,
         &session_id,
         &patch,

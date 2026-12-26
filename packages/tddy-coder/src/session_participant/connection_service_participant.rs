@@ -78,6 +78,8 @@ pub struct ToolCallRecord {
 /// `ClaimTerminalControl`, `WatchTerminalControl`. Delete/signal are intentionally absent
 /// (daemon-direct).
 pub struct SessionConnectionService {
+    /// The filesystem the session's records and files are read through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub session_id: String,
     pub session_token: String,
     pub tool_calls_path: PathBuf,
@@ -118,7 +120,7 @@ impl SessionConnectionService {
                 .unwrap_or_default()
                 .as_millis() as u64,
         };
-        if let Err(e) = append_tool_call(&self.tool_calls_path, &record) {
+        if let Err(e) = append_tool_call_on(&*self.fs, &self.tool_calls_path, &record) {
             log::warn!(
                 target: "tddy_coder::session_participant",
                 "tool_call_log: failed to persist tool call for session {}: {}",
@@ -145,13 +147,8 @@ impl SessionConnectionService {
     }
 }
 
-/// Append one tool-call record to the session's `tool-calls.jsonl` (a full file path).
-fn append_tool_call(path: &std::path::Path, record: &ToolCallRecord) -> anyhow::Result<()> {
-    append_tool_call_on(&tddy_fs::DiskFs, path, record)
-}
-
 fn append_tool_call_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     record: &ToolCallRecord,
 ) -> anyhow::Result<()> {
@@ -171,6 +168,8 @@ fn append_tool_call_on(
 /// the engine's `Await` tool, and completed calls are also persisted to `tool-calls.jsonl` by
 /// [`SessionConnectionService::execute_tool`].
 pub struct CoderSessionToolExecutor {
+    /// The filesystem it reads and writes through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub worktree_root: PathBuf,
     pub task_registry: TaskRegistry,
     pub session_id: String,
@@ -244,7 +243,7 @@ impl ToolExecutor for CoderSessionToolExecutor {
             return self.execute_via_call_tool(tool_name, args_json).await;
         }
         let outcome = tddy_tool_engine::execute_tool(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.worktree_root,
             tool_name,
             args_json,

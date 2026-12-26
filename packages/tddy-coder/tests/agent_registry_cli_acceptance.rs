@@ -194,6 +194,7 @@ impl ATddyHome {
     fn agent(&self, agent: &str) -> anyhow::Result<SharedBackend> {
         build_spec_backend(
             git_program(),
+            &tddy_fs_testing::disk_fs(),
             &self.tools_dir(),
             agent,
             self.host(),

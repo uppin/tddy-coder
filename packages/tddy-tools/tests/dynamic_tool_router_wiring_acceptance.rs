@@ -28,7 +28,7 @@ fn permission_server_exposes_exec_tool_names_when_sandbox_ipc_configured() {
     std::env::set_var("TDDY_SANDBOX_TOOL_IPC", "/tmp/tddy-wiring-test-ipc.sock");
 
     // When
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
     let names: HashSet<String> = server.tool_names().into_iter().collect();
 
     clear_session_tool_transport_env();
@@ -55,7 +55,7 @@ fn permission_server_exposes_exec_tool_names_when_remote_daemon_configured() {
     std::env::set_var("TDDY_REMOTE_DAEMON_URL", "http://127.0.0.1:19999");
 
     // When
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
     let names: HashSet<String> = server.tool_names().into_iter().collect();
 
     clear_session_tool_transport_env();
@@ -80,7 +80,7 @@ fn permission_server_omits_exec_tool_names_without_any_transport_configured() {
     clear_session_tool_transport_env();
 
     // When
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
     let names: HashSet<String> = server.tool_names().into_iter().collect();
 
     // Then
@@ -104,7 +104,7 @@ fn permission_server_still_exposes_static_tools_when_sandbox_ipc_configured() {
     std::env::set_var("TDDY_SANDBOX_TOOL_IPC", "/tmp/tddy-wiring-test-static.sock");
 
     // When
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
     let names: HashSet<String> = server.tool_names().into_iter().collect();
 
     clear_session_tool_transport_env();

@@ -104,5 +104,6 @@ fn remote_config_to_remote_tool_env_fails_on_incomplete_config() {
 fn run_remote_public_function_accepts_args_ref() {
     use tddy_coder::run::run_remote;
     // Type-check only: ensure the symbol resolves.
-    let _fn_ptr: fn(&tddy_coder::run::Args) -> anyhow::Result<()> = run_remote;
+    let _fn_ptr: fn(&dyn tddy_fs_testing::Fs, &tddy_coder::run::Args) -> anyhow::Result<()> =
+        run_remote;
 }

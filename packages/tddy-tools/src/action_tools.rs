@@ -33,7 +33,10 @@ use crate::mcp_primitives::{
 
 /// `request_action`: describe a needed command; the agent the call names writes the manifest; on
 /// successful validation it is established host-side and immediately invocable.
-async fn request_action_tool(args: serde_json::Value) -> String {
+async fn request_action_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: serde_json::Value,
+) -> String {
     let Some(description) = args
         .get("description")
         .and_then(|v| v.as_str())
@@ -49,7 +52,7 @@ async fn request_action_tool(args: serde_json::Value) -> String {
         .get("agent")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
-    let opened = match open_roster_agent_session(agent_id).await {
+    let opened = match open_roster_agent_session(fs, agent_id).await {
         Ok(opened) => opened,
         Err(e) => return subagent_error_json(e),
     };
@@ -126,9 +129,11 @@ async fn invoke_action_tool(args: serde_json::Value) -> String {
 }
 
 /// Build the `ToolRouter` for the three session-action tools. Merged into
-/// `PermissionServer::new()`'s router whenever a session-tool transport is configured — the host
+/// `PermissionServer::new(tddy_fs_testing::disk_fs())`'s router whenever a session-tool transport is configured — the host
 /// surface all three round-trip to.
-pub(crate) fn action_tool_router<S>() -> rmcp::handler::server::router::tool::ToolRouter<S>
+pub(crate) fn action_tool_router<S>(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> rmcp::handler::server::router::tool::ToolRouter<S>
 where
     S: rmcp::service::MaybeSend + 'static,
 {
@@ -161,8 +166,12 @@ where
             }
         })),
     );
-    router.add_route(subagent_route(request_tool, |args| {
-        Box::pin(request_action_tool(args))
+    router.add_route(subagent_route(request_tool, {
+        let fs = fs.clone();
+        move |args| {
+            let fs = fs.clone();
+            Box::pin(async move { request_action_tool(&fs, args).await })
+        }
     }));
 
     let list_tool = rmcp::model::Tool::new(

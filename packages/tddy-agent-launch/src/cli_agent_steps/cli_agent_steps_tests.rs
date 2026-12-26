@@ -677,28 +677,25 @@ fn wired_as_a_child_of(
         orchestrator_session_id: orchestrator.to_string(),
         orchestrator_agent: None,
     };
-    crate::cli_agent_steps::wire_session_agent(
-        &tddy_fs_testing::DiskFs,
-        crate::cli_agent_steps::SessionWiringInputs {
-            fs: &tddy_fs_testing::disk_fs(),
-            spec,
-            tddy_tools_path: "/usr/bin/tddy-tools",
-            config: &tddy_daemon_kernel::config::DaemonConfig::default(),
-            tddy_data_dir: dir.path(),
-            agent_tool_socket: &dir.path().join("agent-tools.sock"),
-            os_user: "dev",
-            session_id: "child-session",
-            session_dir: dir.path(),
-            worktree: dir.path(),
-            managed: None,
-            role: crate::project_home_launch::StartRole::ordinary(),
-            session_tool_token: None,
-            github_credential_handler: None,
-            ssh_key_handler: None,
-            reports_to: Some(&reports_to),
-            on_target,
-        },
-    )
+    crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
+        fs: &tddy_fs_testing::disk_fs(),
+        spec,
+        tddy_tools_path: "/usr/bin/tddy-tools",
+        config: &tddy_daemon_kernel::config::DaemonConfig::default(),
+        tddy_data_dir: dir.path(),
+        agent_tool_socket: &dir.path().join("agent-tools.sock"),
+        os_user: "dev",
+        session_id: "child-session",
+        session_dir: dir.path(),
+        worktree: dir.path(),
+        managed: None,
+        role: crate::project_home_launch::StartRole::ordinary(),
+        session_tool_token: None,
+        github_credential_handler: None,
+        ssh_key_handler: None,
+        reports_to: Some(&reports_to),
+        on_target,
+    })
     .expect("the child is wired")
 }
 
@@ -739,9 +736,8 @@ fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prom
     let agent_tool_socket = dir.path().join("agent-tools.sock");
 
     // When it is wired as an ordinary local CLI session
-    let wiring = crate::cli_agent_steps::wire_session_agent(
-        &tddy_fs_testing::DiskFs,
-        crate::cli_agent_steps::SessionWiringInputs {
+    let wiring =
+        crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
             fs: &tddy_fs_testing::disk_fs(),
             spec: &codex,
             tddy_tools_path: "/usr/bin/tddy-tools",
@@ -759,9 +755,8 @@ fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prom
             ssh_key_handler: None,
             reports_to: None,
             on_target: false,
-        },
-    )
-    .expect("a local codex session wires cleanly");
+        })
+        .expect("a local codex session wires cleanly");
 
     // Then it receives a hook token and a session pointer carrying its own-session daemon
     // credentials (so tddy-tools git-ssh can call SettleOwnSshKey), without writing an

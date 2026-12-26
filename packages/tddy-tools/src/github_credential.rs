@@ -29,8 +29,8 @@ pub(crate) fn github_token_from(socket: Option<&Path>) -> Result<String, String>
 
 /// The token of the source the calling process's own session names: the host's `gh` for a Local gh
 /// session, the `TDDY_SOCKET` host otherwise. A malformed source is an error.
-pub(crate) fn github_token_for_session() -> Result<String, String> {
-    github_token_of(&SessionTokenSource::from_environment(&tddy_fs::DiskFs)?)
+pub(crate) fn github_token_for_session(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String> {
+    github_token_of(&SessionTokenSource::from_environment(fs)?)
 }
 
 fn github_token_of(source: &SessionTokenSource) -> Result<String, String> {
@@ -53,11 +53,12 @@ fn github_token_of(source: &SessionTokenSource) -> Result<String, String> {
 /// A GitHub client for `repo` against the host listening on `socket`.
 #[cfg(test)]
 pub(crate) fn github_api_for(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     repo: String,
     socket: Option<&Path>,
 ) -> Result<RealGithubPrApi, String> {
     Ok(RealGithubPrApi::with_token(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         repo,
         github_token_from(socket)?,
     ))
@@ -102,7 +103,7 @@ mod tests {
                         break;
                     };
                     let service = ToolcallRpcService::new(
-                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        std::sync::Arc::new(tddy_fs_testing::DiskFs),
                         tx.clone(),
                         Arc::new(None),
                         Arc::new(None),
@@ -155,7 +156,11 @@ mod tests {
         let (_dir, socket) = a_session_host_answering(Err("no account assigned".to_string()));
 
         // When a client for the repository is requested
-        let api = github_api_for("acme/repo".to_string(), Some(&socket));
+        let api = github_api_for(
+            &tddy_fs_testing::disk_fs(),
+            "acme/repo".to_string(),
+            Some(&socket),
+        );
 
         // Then there is none, and the reason is the host's
         assert_eq!(api.err(), Some("no account assigned".to_string()));
@@ -167,7 +172,11 @@ mod tests {
         let (_dir, socket) = a_session_host_answering(Ok("ghp_project_account".to_string()));
 
         // When a client for the repository is requested
-        let api = github_api_for("acme/repo".to_string(), Some(&socket));
+        let api = github_api_for(
+            &tddy_fs_testing::disk_fs(),
+            "acme/repo".to_string(),
+            Some(&socket),
+        );
 
         // Then a client exists
         assert!(api.is_ok());

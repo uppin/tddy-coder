@@ -11,7 +11,9 @@ use std::sync::Arc;
 use tddy_bsp::plugin_registry;
 use tddy_core::toolcall::{register_build_executor, BuildExecutor, BuildListQuery, BuildOptions};
 
-struct TddyBuildExecutor;
+struct TddyBuildExecutor {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
 
 impl BuildExecutor for TddyBuildExecutor {
     fn build_list(
@@ -24,8 +26,7 @@ impl BuildExecutor for TddyBuildExecutor {
             limit: query.limit,
             offset: query.offset,
         };
-        tddy_build::service::build_list_json(&tddy_fs::DiskFs, repo_dir, &q)
-            .map_err(|e| e.to_string())
+        tddy_build::service::build_list_json(&*self.fs, repo_dir, &q).map_err(|e| e.to_string())
     }
 
     fn build(
@@ -39,7 +40,7 @@ impl BuildExecutor for TddyBuildExecutor {
         let registry = plugin_registry();
         tokio::runtime::Handle::current()
             .block_on(tddy_build::service::build_json(
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                self.fs.clone(),
                 repo_dir,
                 target,
                 opts.no_cache,
@@ -52,6 +53,6 @@ impl BuildExecutor for TddyBuildExecutor {
 }
 
 /// Register the build executor (idempotent — first registration wins).
-pub fn register() {
-    register_build_executor(Arc::new(TddyBuildExecutor));
+pub fn register(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) {
+    register_build_executor(Arc::new(TddyBuildExecutor { fs: fs.clone() }));
 }

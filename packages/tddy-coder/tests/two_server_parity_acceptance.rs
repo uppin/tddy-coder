@@ -605,6 +605,7 @@ fn a_session_service(
     worktree: &std::path::Path,
 ) -> SessionConnectionService {
     SessionConnectionService {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: SESSION_ID.to_string(),
         session_token: SESSION_TOKEN.to_string(),
         tool_calls_path: worktree.join("tool-calls.jsonl"),

@@ -150,6 +150,8 @@ pub const UNKNOWN_TOOL_REJECTION: &str = "unknown MCP tool";
 /// MCP server that handles permission prompts for Claude Code.
 #[derive(Debug, Clone)]
 pub struct PermissionServer {
+    /// The filesystem the server's tools read and write through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tool_router: ToolRouter<Self>,
     socket_path: Option<PathBuf>,
     /// The conversation this server answers for, when a managed conversation launched it.
@@ -157,7 +159,7 @@ pub struct PermissionServer {
 }
 
 impl PermissionServer {
-    pub fn new() -> Self {
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         let socket_path = permission_relay_socket_path();
         let conversation_id = permission_conversation_id();
         let mut tool_router = Self::tool_router();
@@ -191,7 +193,7 @@ impl PermissionServer {
             // by an agent happening to name a particular tool
             // (docs/ft/daemon/session-agent-roster.md § Tool replacement, without behaviour).
             if tddy_core::session_actions::session_action_tools_enabled() {
-                tool_router.merge(crate::action_tools::action_tool_router());
+                tool_router.merge(crate::action_tools::action_tool_router(&fs));
             }
         }
         // Discovery-subagent tools (ACP-shaped: subagent_new_session/prompt/cancel) — registered
@@ -199,7 +201,7 @@ impl PermissionServer {
         // `advertised_tools`). Registration cannot be the gate any more: an agent attached at
         // minute forty has to become callable without the process restarting, and the router is
         // built once at construction.
-        tool_router.merge(subagent_tool_router());
+        tool_router.merge(subagent_tool_router(&fs));
         // LSP tools: the single language-agnostic `Lsp*` set is exposed only when the owner
         // signalled (via `TDDY_LSP_TOOLS`) that a language server is available for the repo.
         // They forward over the same session-tool transport as the exec tools.
@@ -212,6 +214,7 @@ impl PermissionServer {
             tool_router.merge(crate::restructure_tools::restructure_tool_router());
         }
         Self {
+            fs,
             tool_router,
             socket_path,
             conversation_id,
@@ -257,7 +260,7 @@ impl PermissionServer {
         let visible = crate::session_agents::session_agent_roster().catalog_visibility();
         let mut tools = self.tool_router.list_all();
         if !visible.has_an_agent_to_address() {
-            let conversation_tools = subagent_tools::subagent_tool_names();
+            let conversation_tools = subagent_tools::subagent_tool_names(&self.fs);
             tools.retain(|tool| !conversation_tools.contains(&tool.name.to_string()));
         }
         tools.retain(|tool| {
@@ -290,7 +293,9 @@ impl PermissionServer {
     /// The single-revision guarantee documented there is that method's, not this file's — an
     /// operator reading the Inspector wants the build's inventory, and an agent must never be
     /// offered a tool an operator withdrew.
-    pub fn advertised_tool_defs() -> Vec<RemoteToolDef> {
+    pub fn advertised_tool_defs(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Vec<RemoteToolDef> {
         fn map_tool(t: rmcp::model::Tool) -> RemoteToolDef {
             RemoteToolDef {
                 name: t.name.to_string(),
@@ -307,7 +312,12 @@ impl PermissionServer {
         defs.extend(exec_tool_catalog());
         defs.extend(stack_remote_tool_defs());
         if !crate::session_agents::session_agent_roster().is_empty() {
-            defs.extend(subagent_tool_router().list_all().into_iter().map(map_tool));
+            defs.extend(
+                subagent_tool_router(fs)
+                    .list_all()
+                    .into_iter()
+                    .map(map_tool),
+            );
         }
         defs
     }
@@ -377,20 +387,20 @@ impl PermissionServer {
     }
 
     /// Allowed dirs from TDDY_SESSION_DIR and TDDY_REPO_DIR (canonicalized).
-    fn allowed_dirs() -> Vec<PathBuf> {
+    fn allowed_dirs(fs: &dyn tddy_fs_contract::Fs) -> Vec<PathBuf> {
         let session_dir = std::env::var_os("TDDY_SESSION_DIR").map(PathBuf::from);
         let repo_dir = std::env::var_os("TDDY_REPO_DIR").map(PathBuf::from);
         [session_dir, repo_dir]
             .into_iter()
             .flatten()
-            .filter_map(|p| tddy_fs::Fs::canonicalize(&tddy_fs::DiskFs, &p).ok())
+            .filter_map(|p| tddy_fs_contract::Fs::canonicalize(fs, &p).ok())
             .collect()
     }
 
     /// True if path (absolute or relative to repo) is under allowed dirs.
     /// For non-existent paths (e.g. mkdir target), walks up to find an existing ancestor.
-    fn path_allowed(path: &str) -> bool {
-        let allowed = Self::allowed_dirs();
+    fn path_allowed(fs: &dyn tddy_fs_contract::Fs, path: &str) -> bool {
+        let allowed = Self::allowed_dirs(fs);
         if allowed.is_empty() {
             return false;
         }
@@ -419,14 +429,14 @@ impl PermissionServer {
     }
 
     /// True if all absolute paths in the command are under TDDY_SESSION_DIR or TDDY_REPO_DIR.
-    fn paths_in_command_all_allowed(command: &str) -> bool {
-        let allowed = Self::allowed_dirs();
+    fn paths_in_command_all_allowed(fs: &dyn tddy_fs_contract::Fs, command: &str) -> bool {
+        let allowed = Self::allowed_dirs(fs);
         if allowed.is_empty() {
             return false;
         }
         for token in command.split_whitespace() {
             let path_str = token.trim_end_matches(|c: char| "|;&<>".contains(c));
-            if path_str.starts_with('/') && !Self::path_allowed(path_str) {
+            if path_str.starts_with('/') && !Self::path_allowed(fs, path_str) {
                 return false;
             }
         }
@@ -434,8 +444,12 @@ impl PermissionServer {
     }
 
     /// True if the tool targets in-repo/plan paths or is a plan/MD submission. Pre-approve when so.
-    fn tool_in_repo_pre_allowed(tool_name: &str, input: &Value) -> bool {
-        if Self::allowed_dirs().is_empty() {
+    fn tool_in_repo_pre_allowed(
+        fs: &dyn tddy_fs_contract::Fs,
+        tool_name: &str,
+        input: &Value,
+    ) -> bool {
+        if Self::allowed_dirs(fs).is_empty() {
             return false;
         }
         match tool_name {
@@ -445,7 +459,7 @@ impl PermissionServer {
                     .or_else(|| input.get("path"))
                     .and_then(|v| v.as_str());
                 match path {
-                    Some(p) => Self::path_allowed(p),
+                    Some(p) => Self::path_allowed(fs, p),
                     None => false,
                 }
             }
@@ -463,7 +477,7 @@ impl PermissionServer {
                     .or_else(|| input.get("directory"))
                     .or_else(|| input.get("glob_pattern"))
                     .and_then(|v| v.as_str());
-                path.is_some_and(Self::path_allowed)
+                path.is_some_and(|p| Self::path_allowed(fs, p))
             }
             _ => false,
         }
@@ -494,7 +508,7 @@ impl PermissionServer {
                 return allow_response().to_string();
             }
             // Pre-allow if all paths in command are under session/plan dir or repo
-            if Self::paths_in_command_all_allowed(command) {
+            if Self::paths_in_command_all_allowed(&*self.fs, command) {
                 return allow_response().to_string();
             }
         }
@@ -503,7 +517,7 @@ impl PermissionServer {
             return allow_response().to_string();
         }
         // In-repo changes, executions, plan/MD submissions — pre-allow when paths are under repo/plan
-        if Self::tool_in_repo_pre_allowed(tool_name, input) {
+        if Self::tool_in_repo_pre_allowed(&*self.fs, tool_name, input) {
             return allow_response().to_string();
         }
         // Unknown tool: route through TUI if socket available
@@ -666,12 +680,6 @@ impl PermissionServer {
     }
 }
 
-impl Default for PermissionServer {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[tool_router]
 impl PermissionServer {
     #[tool(
@@ -705,11 +713,11 @@ impl PermissionServer {
             base: p.base,
             body: p.body,
         };
-        let token = match github_token_for_agent() {
+        let token = match github_token_for_agent(&*self.fs) {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match create_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
+        match create_pull_request_via_rest_api(&*self.fs, &params, &token) {
             Ok(n) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -752,11 +760,11 @@ impl PermissionServer {
             body: p.body,
             draft: p.draft,
         };
-        let token = match github_token_for_agent() {
+        let token = match github_token_for_agent(&*self.fs) {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match update_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
+        match update_pull_request_via_rest_api(&*self.fs, &params, &token) {
             Ok(()) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -843,13 +851,13 @@ async fn relay_to_daemon(tool: &str, request: serde_json::Value) -> String {
 ///
 /// Not an environment variable and not a file — see [`crate::github_credential`]. `Err` is the
 /// host's own refusal (or the absence of a host), returned to the agent as the tool's error.
-fn github_token_for_agent() -> Result<String, String> {
-    crate::github_credential::github_token_for_session()
+fn github_token_for_agent(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String> {
+    crate::github_credential::github_token_for_session(fs)
 }
 
 // Explicit `router = self.tool_router` — the default `#[tool_handler]` expansion calls the
 // static `Self::tool_router()` (the macro-generated router only), which would silently ignore
-// any dynamic tools merged into the instance's `self.tool_router` field by `PermissionServer::new()`.
+// any dynamic tools merged into the instance's `self.tool_router` field by `PermissionServer::new(tddy_fs_testing::disk_fs())`.
 #[tool_handler(router = self.tool_router)]
 impl rmcp::ServerHandler for PermissionServer {
     fn get_info(&self) -> ServerInfo {
@@ -1121,7 +1129,12 @@ fn turn_budget(args: &serde_json::Value, request: TurnRequest) -> Result<TurnReq
 /// A conversation whose agent was detached underneath it is refused naming the detach rather than
 /// prompted: the main agent waits on this call, so a conversation that can no longer be answered
 /// has to fail rather than hang.
-async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::Duration) -> String {
+async fn take_a_turn(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_id: &str,
+    request: TurnRequest,
+    grace: std::time::Duration,
+) -> String {
     let mut sessions = subagent_sessions().lock().await;
     if sessions.open.contains_key(session_id) {
         let roster = crate::session_agents::session_agent_roster();
@@ -1144,7 +1157,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
             // about it again, and a cancelled entry nobody forgets is rescanned by every later
             // frame for the process lifetime.
             roster.close_conversation(session_id);
-            write_accounting_file(&tddy_fs::DiskFs, &sessions);
+            write_accounting_file(&**fs, &sessions);
             drop(sessions);
             cancel_remote_conversation(remote).await;
             return subagent_error_json(reason);
@@ -1155,7 +1168,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
     };
     let awaiting_user = request.permission_deferred_to_user().is_some();
     let turn = DeferredTurn {
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs: fs.clone(),
         response_id: uuid::Uuid::new_v4().to_string(),
         conversation_id: session_id.to_string(),
         request,
@@ -1259,7 +1272,10 @@ pub async fn subagent_await_tool(args: serde_json::Value) -> String {
 /// `{cancelled: true, kept: true}`. Every other conversation — one the daemon closed, one whose loop runs here — is
 /// closed, as [`subagent_close_tool`] closes it. A daemon that cannot be asked leaves the conversation open, and the
 /// error is the answer.
-pub async fn subagent_cancel_tool(args: serde_json::Value) -> String {
+pub async fn subagent_cancel_tool(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: serde_json::Value,
+) -> String {
     let Some(session_id) = args.get("sessionId").and_then(|v| v.as_str()) else {
         return subagent_error_json("missing required field: sessionId");
     };
@@ -1272,12 +1288,12 @@ pub async fn subagent_cancel_tool(args: serde_json::Value) -> String {
         .get(session_id)
         .and_then(|conv| conv.remote.clone());
     let Some(remote) = remote else {
-        return close_conversation(session_id, None).await;
+        return close_conversation(fs, session_id, None).await;
     };
     match remote.cancel_turn().await {
         Ok(true) => serde_json::json!({ "cancelled": true, "kept": true }).to_string(),
         // The daemon closed it: closed here too, with nothing left to tell the daemon.
-        Ok(false) => close_conversation(session_id, None).await,
+        Ok(false) => close_conversation(fs, session_id, None).await,
         // Nothing was cancelled, so nothing is closed in its place: the conversation stays open on both sides, and the
         // main agent is told why.
         Err(e) => subagent_error_json(format!(
@@ -1288,7 +1304,10 @@ pub async fn subagent_cancel_tool(args: serde_json::Value) -> String {
 
 /// Close `sessionId`'s conversation, on the daemon running its loop as well when it runs on one — what
 /// `subagent_end` does once its work is taken, and what `subagent_cancel` does for a conversation that is not kept.
-pub(crate) async fn subagent_close_tool(args: serde_json::Value) -> String {
+pub(crate) async fn subagent_close_tool(
+    fs: &dyn tddy_fs_contract::Fs,
+    args: serde_json::Value,
+) -> String {
     let Some(session_id) = args.get("sessionId").and_then(|v| v.as_str()) else {
         return subagent_error_json("missing required field: sessionId");
     };
@@ -1298,11 +1317,12 @@ pub(crate) async fn subagent_close_tool(args: serde_json::Value) -> String {
         .open
         .get(session_id)
         .and_then(|conv| conv.remote.clone());
-    close_conversation(session_id, remote).await
+    close_conversation(fs, session_id, remote).await
 }
 
 /// Close `session_id` here, and on the daemon through `remote` when it is given.
 async fn close_conversation(
+    fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     remote: Option<crate::session_agents::RemoteConversationHandle>,
 ) -> String {
@@ -1325,7 +1345,7 @@ async fn close_conversation(
     // The roster tracks the same conversation, so that a later detach of its agent does not report
     // a cancellation for something the main agent already closed.
     crate::session_agents::session_agent_roster().close_conversation(session_id);
-    write_accounting_file(&tddy_fs::DiskFs, &sessions);
+    write_accounting_file(fs, &sessions);
     drop(sessions);
     cancel_remote_conversation(remote).await;
     // After the retire, so nothing can prompt a conversation whose worktree is going away. Only a
@@ -1862,8 +1882,10 @@ pub(crate) fn subagent_cancel_tool_definition() -> rmcp::model::Tool {
 }
 
 /// Build the `ToolRouter` for the ACP-shaped subagent conversation tools. Merged into
-/// `PermissionServer::new()`'s router only when [`subagent_enabled`].
-fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<PermissionServer> {
+/// `PermissionServer::new(tddy_fs_testing::disk_fs())`'s router only when [`subagent_enabled`].
+fn subagent_tool_router(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> rmcp::handler::server::router::tool::ToolRouter<PermissionServer> {
     use rmcp::handler::server::router::tool::ToolRouter;
 
     let mut router = ToolRouter::new();
@@ -1876,8 +1898,12 @@ fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<Per
         // where the roster is empty — where `advertised_tools` withholds the tool entirely.
         subagent_new_session_schema(&[]),
     );
-    router.add_route(subagent_route(new_session_tool, |args| {
-        Box::pin(subagent_tools::subagent_new_session_tool(args))
+    router.add_route(subagent_route(new_session_tool, {
+        let fs = fs.clone();
+        move |args| {
+            let fs = fs.clone();
+            Box::pin(async move { subagent_tools::subagent_new_session_tool(&fs, args).await })
+        }
     }));
 
     let prompt_tool = rmcp::model::Tool::new(
@@ -1901,8 +1927,12 @@ fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<Per
          in.",
         subagent_prompt_schema(),
     );
-    router.add_route(subagent_route(prompt_tool, |args| {
-        Box::pin(subagent_tools::subagent_prompt_tool(args))
+    router.add_route(subagent_route(prompt_tool, {
+        let fs = fs.clone();
+        move |args| {
+            let fs = fs.clone();
+            Box::pin(async move { subagent_tools::subagent_prompt_tool(&fs, args).await })
+        }
     }));
 
     let resume_tool = rmcp::model::Tool::new(
@@ -1921,8 +1951,12 @@ fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<Per
          fromMessageId is an error naming it, never a silent continue.",
         subagent_resume_schema(),
     );
-    router.add_route(subagent_route(resume_tool, |args| {
-        Box::pin(subagent_tools::subagent_resume_tool(args))
+    router.add_route(subagent_route(resume_tool, {
+        let fs = fs.clone();
+        move |args| {
+            let fs = fs.clone();
+            Box::pin(async move { subagent_tools::subagent_resume_tool(&fs, args).await })
+        }
     }));
 
     let await_tool = rmcp::model::Tool::new(
@@ -1945,13 +1979,23 @@ fn subagent_tool_router() -> rmcp::handler::server::router::tool::ToolRouter<Per
     }));
 
     let cancel_tool = subagent_cancel_tool_definition();
-    router.add_route(subagent_route(cancel_tool, |args| {
-        Box::pin(subagent_cancel_tool(args))
+    router.add_route(subagent_route(cancel_tool, {
+        let fs = fs.clone();
+        move |args| {
+            let fs = fs.clone();
+            Box::pin(async move { subagent_cancel_tool(&*fs, args).await })
+        }
     }));
 
     router.add_route(subagent_route(
         crate::subagent_end::subagent_end_tool_definition(),
-        |args| Box::pin(crate::subagent_end::subagent_end_tool(args)),
+        {
+            let fs = fs.clone();
+            move |args| {
+                let fs = fs.clone();
+                Box::pin(async move { crate::subagent_end::subagent_end_tool(&*fs, args).await })
+            }
+        },
     ));
 
     router.add_route(subagent_route(
@@ -2039,7 +2083,7 @@ mod tests {
     #[test]
     fn mcp_server_declares_that_its_tool_list_can_change() {
         // Given a server whose advertised set follows the live roster rather than the router
-        let server = PermissionServer::new();
+        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
         // When the client reads the tools capability the handshake declares
         let tools = server
@@ -2057,7 +2101,7 @@ mod tests {
     #[test]
     fn mcp_server_get_info_mentions_github_pr_tools() {
         // When
-        let info = PermissionServer::new().get_info();
+        let info = PermissionServer::new(tddy_fs_testing::disk_fs()).get_info();
         let text = info
             .instructions
             .as_deref()
@@ -2082,7 +2126,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2101,7 +2145,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2120,7 +2164,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2140,7 +2184,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("mcp__tddy-tools__submit", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+            .decide("mcp__tddy-tools__submit", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2159,7 +2204,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("mcp__tddy-tools__get_schema", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+            .decide("mcp__tddy-tools__get_schema", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2176,7 +2222,8 @@ mod tests {
         let input = serde_json::json!({ "query": "drop tables" });
 
         // When
-        let result = PermissionServer::new().decide("mcp__evil-server__destroy", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+            .decide("mcp__evil-server__destroy", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2205,7 +2252,7 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("ls -la {} | grep -E '\\.rs$'", subdir.display())
             });
-            PermissionServer::new().decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2237,7 +2284,7 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("mkdir -p {}", mkdir_target.display())
             });
-            PermissionServer::new().decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2269,7 +2316,7 @@ mod tests {
                 "file_path": file_path.display().to_string(),
                 "content": "// test"
             });
-            PermissionServer::new().decide("Write", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Write", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2299,7 +2346,7 @@ mod tests {
                 "plan": "# PRD\n\n## Summary\nTest",
                 "allowedPrompts": []
             });
-            PermissionServer::new().decide("ExitPlanMode", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("ExitPlanMode", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2333,7 +2380,7 @@ mod tests {
             let input = serde_json::json!({
                 "questions": [{"header": "Scope", "question": "Which?", "options": [], "multiSelect": false}]
             });
-            PermissionServer::new().decide("AskUserQuestion", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("AskUserQuestion", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2355,7 +2402,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new().decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2404,7 +2451,7 @@ mod tests {
     fn mcp_server_omits_replaced_exec_tools_from_its_advertised_catalog() {
         // Given / When
         let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new().tool_names()
+            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
         });
 
         // Then
@@ -2423,7 +2470,7 @@ mod tests {
     fn mcp_server_keeps_advertising_exec_tools_a_subagent_did_not_replace() {
         // Given / When
         let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new().tool_names()
+            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
         });
 
         // Then
@@ -2441,7 +2488,9 @@ mod tests {
     #[serial]
     fn mcp_server_advertises_the_full_exec_catalog_when_nothing_is_replaced() {
         // Given / When
-        let tools = with_subagent_replacing(&[], || PermissionServer::new().tool_names());
+        let tools = with_subagent_replacing(&[], || {
+            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
+        });
 
         // Then
         assert!(
@@ -2456,7 +2505,7 @@ mod tests {
     #[tokio::test]
     async fn spawn_conversation_errors_when_tddy_socket_is_unset() {
         // Given a permission server with no relay socket
-        let server = PermissionServer::new();
+        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
         // When the agent calls spawn_conversation
         let result = server
@@ -2494,16 +2543,16 @@ mod tests {
         std::env::set_var("GITHUB_TOKEN", "ghp_from_the_environment");
 
         // When the agent calls the create-pull-request tool
-        let result = PermissionServer::new().github_create_pull_request(Parameters(
-            GithubCreatePullRequestToolInput {
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).github_create_pull_request(
+            Parameters(GithubCreatePullRequestToolInput {
                 owner: "acme".to_string(),
                 repo: "repo".to_string(),
                 title: "t".to_string(),
                 head: "h".to_string(),
                 base: "b".to_string(),
                 body: "b".to_string(),
-            },
-        ));
+            }),
+        );
         std::env::remove_var("TDDY_TOOLS_TEST_ALLOW_SOCKET");
         std::env::remove_var("TDDY_SOCKET");
 
@@ -2532,7 +2581,7 @@ mod tests {
                     let (tx, _rx) = std::sync::mpsc::sync_channel(1);
                     while let Ok((stream, _)) = listener.accept().await {
                         let service = tddy_core::toolcall::ToolcallRpcService::new(
-                            std::sync::Arc::new(tddy_fs::DiskFs),
+                            std::sync::Arc::new(tddy_fs_testing::DiskFs),
                             tx.clone(),
                             std::sync::Arc::new(None),
                             std::sync::Arc::new(None),
@@ -2559,7 +2608,7 @@ mod tests {
     /// in-process and returns its result; an unknown name is a clean error, not a panic.
     #[tokio::test]
     async fn call_tool_by_name_dispatches_mcp_tool_and_rejects_unknown() {
-        let server = PermissionServer::new();
+        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
         // work_queue_status is forwarded to the daemon; with no daemon configured the session-tool
         // client answers with its own error JSON (a real result string), proving the dispatch
@@ -2689,7 +2738,7 @@ mod tests {
     #[test]
     fn the_subagent_router_offers_a_tool_for_collecting_a_deferred_turn() {
         // When the conversation tools are built
-        let names = subagent_tools::subagent_tool_names();
+        let names = subagent_tools::subagent_tool_names(&tddy_fs_testing::disk_fs());
 
         // Then the one that collects a deferred turn is among them
         assert!(
@@ -2703,7 +2752,7 @@ mod tests {
     #[test]
     fn the_prompt_tool_schema_names_the_callers_blocking_budget() {
         // Given the advertised prompt tool
-        let router = subagent_tool_router();
+        let router = subagent_tool_router(&tddy_fs_testing::disk_fs());
         let prompt_tool = router
             .list_all()
             .into_iter()
@@ -2736,7 +2785,7 @@ mod tests {
     #[test]
     fn the_await_tool_schema_requires_the_response_id_and_bounds_the_wait() {
         // Given the advertised await tool
-        let router = subagent_tool_router();
+        let router = subagent_tool_router(&tddy_fs_testing::disk_fs());
         let await_tool = router
             .list_all()
             .into_iter()
@@ -2870,11 +2919,14 @@ mod tests {
         a_session_with_one_remotely_routed_agent("Gemma@ws-01");
 
         // When a conversation with it is opened under a prompt of the caller's own
-        let result = subagent_tools::subagent_new_session_tool(serde_json::json!({
-            "agent": "Gemma@ws-01",
-            "sessionId": "conv-override-remote",
-            "systemPrompt": "Answer only with file paths, one per line.",
-        }))
+        let result = subagent_tools::subagent_new_session_tool(
+            &tddy_fs_testing::disk_fs(),
+            serde_json::json!({
+                "agent": "Gemma@ws-01",
+                "sessionId": "conv-override-remote",
+                "systemPrompt": "Answer only with file paths, one per line.",
+            }),
+        )
         .await;
 
         // Then the open was attempted and failed for want of a daemon, not refused for the prompt
@@ -2895,11 +2947,14 @@ mod tests {
         a_session_with_one_remotely_routed_agent("Gemma@ws-02");
 
         // When a conversation with it is opened under a prompt of nothing but spaces
-        let result = subagent_tools::subagent_new_session_tool(serde_json::json!({
-            "agent": "Gemma@ws-02",
-            "sessionId": "conv-blank-remote",
-            "systemPrompt": "   ",
-        }))
+        let result = subagent_tools::subagent_new_session_tool(
+            &tddy_fs_testing::disk_fs(),
+            serde_json::json!({
+                "agent": "Gemma@ws-02",
+                "sessionId": "conv-blank-remote",
+                "systemPrompt": "   ",
+            }),
+        )
         .await;
 
         // Then the caller is told the override is blank

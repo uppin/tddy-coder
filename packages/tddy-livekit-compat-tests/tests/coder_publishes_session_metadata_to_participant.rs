@@ -85,6 +85,7 @@ async fn coder_publishes_session_metadata_to_participant() -> Result<()> {
     let tool_calls_dir = tempfile::tempdir()?;
     let (metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
     let opts = SessionParticipantOptions {
+        fs: tddy_fs_testing::disk_fs(),
         session_id: SESSION_ID.to_string(),
         daemon_instance_id: "local".to_string(),
         session_token: "fake-token".to_string(),

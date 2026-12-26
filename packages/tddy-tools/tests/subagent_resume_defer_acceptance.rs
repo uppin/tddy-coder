@@ -184,11 +184,14 @@ async fn subagent_resume_hands_the_request_to_the_user_instead_of_refusing_it() 
     // When the main agent resumes it, deferring the pending request to the user
     let reply = parsed(
         "subagent_resume",
-        subagent_resume_tool(json!({
-            "sessionId": "sub-defer-hand-off",
-            "deferPermissionToUser": "perm-1",
-            "graceMs": 100,
-        }))
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-defer-hand-off",
+                "deferPermissionToUser": "perm-1",
+                "graceMs": 100,
+            }),
+        )
         .await,
     );
 
@@ -212,11 +215,14 @@ async fn subagent_await_reports_a_turn_still_awaiting_the_user() {
     register_conversation("sub-defer-await", &daemon);
     let pending = parsed(
         "subagent_resume",
-        subagent_resume_tool(json!({
-            "sessionId": "sub-defer-await",
-            "deferPermissionToUser": "perm-1",
-            "graceMs": 100,
-        }))
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-defer-await",
+                "deferPermissionToUser": "perm-1",
+                "graceMs": 100,
+            }),
+        )
         .await,
     );
     let response_id = pending["responseId"]

@@ -39,8 +39,10 @@ pub(super) struct ListToolsEntry {
 
 /// The full session toolset: MCP workflow tools + exec catalog + subagent tools (when enabled) +
 /// the Bash CLI subcommands. Pure — safe to call without a live session/socket.
-pub(super) fn all_session_tools() -> Vec<ListToolsEntry> {
-    let mut out: Vec<ListToolsEntry> = crate::server::PermissionServer::advertised_tool_defs()
+pub(super) fn all_session_tools(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> Vec<ListToolsEntry> {
+    let mut out: Vec<ListToolsEntry> = crate::server::PermissionServer::advertised_tool_defs(fs)
         .into_iter()
         .map(|t| ListToolsEntry {
             name: t.name,
@@ -59,8 +61,11 @@ pub(super) fn all_session_tools() -> Vec<ListToolsEntry> {
 }
 
 /// `list-tools`: print the full session toolset as a JSON array (see [`ListToolsArgs`]).
-pub fn run_list_tools(_args: ListToolsArgs) -> Result<()> {
-    println!("{}", serde_json::to_string(&all_session_tools())?);
+pub fn run_list_tools(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    _args: ListToolsArgs,
+) -> Result<()> {
+    println!("{}", serde_json::to_string(&all_session_tools(fs))?);
     Ok(())
 }
 
@@ -79,7 +84,10 @@ pub struct CallToolArgs {
     pub data: Option<String>,
 }
 
-pub async fn run_call_tool(args: CallToolArgs) -> Result<()> {
+pub async fn run_call_tool(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: CallToolArgs,
+) -> Result<()> {
     let raw = args.data.clone().unwrap_or_default();
     let value: serde_json::Value = if raw.trim().is_empty() {
         serde_json::Value::Object(Default::default())
@@ -160,7 +168,7 @@ pub async fn run_call_tool(args: CallToolArgs) -> Result<()> {
     }
     // MCP workflow tool: invoke it in-process against the PermissionServer, exactly as the agent
     // would over MCP (relay tools still relay over TDDY_SOCKET from inside their methods).
-    let server = crate::server::PermissionServer::new();
+    let server = crate::server::PermissionServer::new(fs.clone());
     match server.call_tool_by_name(&args.name, value).await {
         Ok(out) => {
             println!("{out}");

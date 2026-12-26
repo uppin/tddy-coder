@@ -149,8 +149,8 @@ impl RemoteConfig {
 }
 
 /// Load a config file from the given path.
-pub fn load_config(path: &Path) -> anyhow::Result<Config> {
-    let contents = tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, path)
+pub fn load_config(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<Config> {
+    let contents = tddy_fs_contract::Fs::read_to_string(fs, path)
         .map_err(|e| anyhow::anyhow!("failed to read config file {}: {}", path.display(), e))?;
     let config: Config = serde_yaml::from_str(&contents)
         .map_err(|e| anyhow::anyhow!("failed to parse config file {}: {}", path.display(), e))?;

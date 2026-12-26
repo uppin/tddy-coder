@@ -260,6 +260,7 @@ fn main() {
     // stops everything, never skipped. Adopted here, before the runtime starts any thread, because
     // adopting writes this process's environment.
     match tddy_tools::session_source::resolve_current_session_with_file(
+        &tddy_fs::DiskFs,
         args.socket.as_deref(),
         args.session_file.as_deref(),
     ) {
@@ -299,24 +300,39 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     }
 
     match args.subcommand {
-        Some(Subcommand::Submit(s)) => cli::run_submit(s).await?,
-        Some(Subcommand::Ask(s)) => cli::run_ask(s).await?,
-        Some(Subcommand::SpawnConversation(s)) => cli::run_spawn_conversation(s).await?,
+        Some(Subcommand::Submit(s)) => cli::run_submit(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::Ask(s)) => cli::run_ask(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::SpawnConversation(s)) => {
+            cli::run_spawn_conversation(&tddy_fs::DiskFs, s).await?
+        }
         Some(Subcommand::SpawnConversationStatus(s)) => {
-            cli::run_spawn_conversation_status(s).await?
+            cli::run_spawn_conversation_status(&tddy_fs::DiskFs, s).await?
         }
         Some(Subcommand::SpawnConversationCancel(s)) => {
-            cli::run_spawn_conversation_cancel(s).await?
+            cli::run_spawn_conversation_cancel(&tddy_fs::DiskFs, s).await?
         }
-        Some(Subcommand::ListTools(s)) => cli::run_list_tools(s)?,
-        Some(Subcommand::CallTool(s)) => cli::run_call_tool(s).await?,
-        Some(Subcommand::Transition(s)) => cli::run_transition(s).await?,
-        Some(Subcommand::GetSchema(s)) => cli::run_get_schema(s)?,
+        Some(Subcommand::ListTools(s)) => cli::run_list_tools(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            s,
+        )?,
+        Some(Subcommand::CallTool(s)) => {
+            cli::run_call_tool(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                s,
+            )
+            .await?
+        }
+        Some(Subcommand::Transition(s)) => cli::run_transition(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::GetSchema(s)) => cli::run_get_schema(&tddy_fs::DiskFs, s)?,
         Some(Subcommand::ListSchemas(s)) => cli::run_list_schemas(s)?,
-        Some(Subcommand::SetSessionContext(s)) => cli::run_set_session_context(s)?,
-        Some(Subcommand::PersistChangesetWorkflow(s)) => cli::run_persist_changeset_workflow(s)?,
-        Some(Subcommand::ListActions(s)) => cli::run_list_actions(s).await?,
-        Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(s).await?,
+        Some(Subcommand::SetSessionContext(s)) => {
+            cli::run_set_session_context(&tddy_fs::DiskFs, s)?
+        }
+        Some(Subcommand::PersistChangesetWorkflow(s)) => {
+            cli::run_persist_changeset_workflow(&tddy_fs::DiskFs, s)?
+        }
+        Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::BuildList(s)) => {
             tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
         }
@@ -324,7 +340,7 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
         }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
-        Some(Subcommand::Remote(s)) => remote_cli::run_remote(s).await?,
+        Some(Subcommand::Remote(s)) => remote_cli::run_remote(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::SessionHook(s)) => session_hook::run_session_hook(s).await,
         Some(Subcommand::Notify(s)) => notify_cli::run_notify(s).await?,
         Some(Subcommand::RenameSession(s)) => rename_session_cli::run_rename_session(s).await?,
@@ -338,7 +354,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         }
         Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {
-            index_client::run_restructure(s, installed_languages).await?
+            index_client::run_restructure(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                s,
+                installed_languages,
+            )
+            .await?
         }
         Some(Subcommand::Extensions(s)) => {
             tddy_zed_extensions::cli::run(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
@@ -394,7 +415,7 @@ async fn run_mcp_server() -> Result<()> {
     // no other way to get a new one (orchestrator 01a20f10 lost every tool when it expired).
     let _token_renewal =
         tddy_tools::session_tool_client::session_token::spawn_session_token_renewal();
-    let service = PermissionServer::new();
+    let service = PermissionServer::new(std::sync::Arc::new(tddy_fs::DiskFs));
     let server = service.serve(rmcp::transport::stdio()).await?;
     announcer.attach(server.peer().clone());
     server.waiting().await?;

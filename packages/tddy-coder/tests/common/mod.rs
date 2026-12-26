@@ -24,7 +24,7 @@ pub fn isolated_presenter_session_dir(label: &str) -> PathBuf {
         n
     ));
     std::fs::create_dir_all(&base).expect("create isolated sessions base");
-    tddy_core::output::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
+    tddy_core::output::create_session_dir_in_on(&tddy_fs_testing::DiskFs, &base)
         .expect("create_session_dir_in")
 }
 

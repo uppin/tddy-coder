@@ -188,11 +188,14 @@ async fn a_permission_answer_is_refused_at_once_while_a_deferred_turn_holds_the_
     register_conversation("sub-withdraw-answer", &daemon);
     let deferred = parsed(
         "subagent_resume",
-        subagent_resume_tool(json!({
-            "sessionId": "sub-withdraw-answer",
-            "deferPermissionToUser": "perm-1",
-            "graceMs": 100,
-        }))
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-withdraw-answer",
+                "deferPermissionToUser": "perm-1",
+                "graceMs": 100,
+            }),
+        )
         .await,
     );
     assert_eq!(deferred["awaitingUser"], json!(true), "{deferred}");
@@ -200,11 +203,14 @@ async fn a_permission_answer_is_refused_at_once_while_a_deferred_turn_holds_the_
     // When the main agent answers the same request itself
     let answered = tokio::time::timeout(
         Duration::from_secs(5),
-        subagent_resume_tool(json!({
-            "sessionId": "sub-withdraw-answer",
-            "permission": { "requestId": "perm-1", "optionId": "allow-once" },
-            "graceMs": 3000,
-        })),
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-withdraw-answer",
+                "permission": { "requestId": "perm-1", "optionId": "allow-once" },
+                "graceMs": 3000,
+            }),
+        ),
     )
     .await
     .expect("the answer returns promptly rather than waiting behind the deferred turn");
@@ -234,11 +240,14 @@ async fn the_deferred_turn_is_still_pending_after_its_answer_was_refused() {
     register_conversation("sub-withdraw-pending", &daemon);
     let deferred = parsed(
         "subagent_resume",
-        subagent_resume_tool(json!({
-            "sessionId": "sub-withdraw-pending",
-            "deferPermissionToUser": "perm-1",
-            "graceMs": 100,
-        }))
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-withdraw-pending",
+                "deferPermissionToUser": "perm-1",
+                "graceMs": 100,
+            }),
+        )
         .await,
     );
     let response_id = deferred["responseId"]
@@ -247,11 +256,14 @@ async fn the_deferred_turn_is_still_pending_after_its_answer_was_refused() {
         .to_string();
     let refused = parsed(
         "subagent_resume",
-        subagent_resume_tool(json!({
-            "sessionId": "sub-withdraw-pending",
-            "permission": { "requestId": "perm-1", "optionId": "allow-once" },
-            "graceMs": 3000,
-        }))
+        subagent_resume_tool(
+            &tddy_fs_testing::disk_fs(),
+            json!({
+                "sessionId": "sub-withdraw-pending",
+                "permission": { "requestId": "perm-1", "optionId": "allow-once" },
+                "graceMs": 3000,
+            }),
+        )
         .await,
     );
     assert_eq!(refused["is_error"], json!(true), "{refused}");

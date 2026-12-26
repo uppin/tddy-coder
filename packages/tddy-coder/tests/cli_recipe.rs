@@ -7,7 +7,8 @@ use tddy_core::workflow::ids::WorkflowState;
 #[test]
 fn cli_recipe_bugfix_selects_bugfix_recipe() {
     // When
-    let r = WorkflowRecipeResolver::from_cli_name("bugfix").expect("resolve bugfix recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "bugfix")
+        .expect("resolve bugfix recipe");
 
     // Then
     assert_eq!(r.name(), "bugfix");
@@ -17,7 +18,8 @@ fn cli_recipe_bugfix_selects_bugfix_recipe() {
 #[test]
 fn cli_recipe_bugfix_start_goal_is_interview() {
     // When
-    let r = WorkflowRecipeResolver::from_cli_name("bugfix").expect("resolve bugfix recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "bugfix")
+        .expect("resolve bugfix recipe");
 
     // Then
     assert_eq!(r.start_goal().as_str(), "interview");
@@ -38,7 +40,8 @@ fn cli_recipe_bugfix_start_goal_is_interview() {
 #[test]
 fn cli_recipe_tdd_defaults_match_legacy() {
     // When
-    let r = WorkflowRecipeResolver::from_cli_name("tdd").expect("resolve tdd recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "tdd")
+        .expect("resolve tdd recipe");
 
     // Then
     assert_eq!(r.name(), "tdd");
@@ -49,7 +52,8 @@ fn cli_recipe_tdd_defaults_match_legacy() {
 #[test]
 fn cli_recipe_grill_me_selects_grill_me_recipe() {
     // When
-    let r = WorkflowRecipeResolver::from_cli_name("grill-me").expect("resolve grill-me recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "grill-me")
+        .expect("resolve grill-me recipe");
 
     // Then
     assert_eq!(r.name(), "grill-me");
@@ -60,7 +64,8 @@ fn cli_recipe_grill_me_selects_grill_me_recipe() {
 #[test]
 fn cli_recipe_review_selects_review_recipe() {
     // When
-    let r = WorkflowRecipeResolver::from_cli_name("review").expect("resolve review recipe");
+    let r = WorkflowRecipeResolver::from_cli_name(&tddy_fs_testing::disk_fs(), "review")
+        .expect("resolve review recipe");
 
     // Then
     assert_eq!(r.name(), "review");
