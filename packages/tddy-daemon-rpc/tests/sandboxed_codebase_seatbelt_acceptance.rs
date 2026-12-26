@@ -73,11 +73,7 @@ fn tools_binary() -> PathBuf {
 /// `testdev`, which does not resolve during the claude-cli spawn — and unlike the workspace-only
 /// suites next door, this one actually completes one.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// This daemon's signing identity: the key the browser's credential below is signed with, and the

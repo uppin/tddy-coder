@@ -297,11 +297,7 @@ pub fn git(cwd: &Path, args: &[&str]) -> String {
 
 /// The OS user the test process runs as, which the sessions run as.
 pub fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A repo on `main` with one commit, pushed to an `origin` that is itself.
