@@ -5,9 +5,13 @@ name: Forcebazel
 #
 # Bazel does not run on pull requests by default (operator decision, 2026-12-26): beside the cargo
 # checks it took more runners than CI has. This workflow dispatches bazel.yml on the PR's head
-# branch, where it builds every target. Its check runs attach to the head commit, so `Bazel` shows in
-# the PR's checks and in scripts/ci-status.sh. A later push is not built: comment again. A second
-# comment while a run is in flight replaces that run (bazel.yml's concurrency group).
+# branch, where it builds every target. A later push is not built: comment again. A second comment
+# while a run is in flight replaces that run (bazel.yml's concurrency group).
+#
+# GitHub keeps the checks of a dispatched run out of the pull request's checks, although they attach
+# to its head commit. So this workflow posts the result there itself, as the commit status `Bazel`:
+# pending when it dispatches, and the outcome when the run ends. The second half listens to the run
+# from here instead of being a job of bazel.yml, because a dispatch runs the branch's own bazel.yml.
 #
 # Like forcebuild.yml, whose permission check and reaction these are, this runs from the default
 # branch: editing it on a PR changes nothing until it is on master.
@@ -15,10 +19,11 @@ name: Forcebazel
 on:
   issue_comment:
     types: [created, edited]
+  workflow_run:
+    workflows: [Bazel]
+    types: [completed]
 
 permissions:
-  actions: write # gh workflow run
-  pull-requests: write # the reaction on the comment
   contents: read
 
 jobs:
@@ -29,6 +34,11 @@ jobs:
       contains(github.event.comment.body, '#forcebazel')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: write # gh workflow run
+      pull-requests: write # the reaction on the comment
+      statuses: write # the pending `Bazel` status
+      contents: read
     steps:
       - name: Require write access
         env:
@@ -53,9 +63,9 @@ jobs:
           PR: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
-          read -r head cross < <(gh pr view "$PR" --repo "$REPO" \
-                                   --json headRefName,isCrossRepository \
-                                   --jq '"\(.headRefName) \(.isCrossRepository)"')
+          read -r head sha cross < <(gh pr view "$PR" --repo "$REPO" \
+                                       --json headRefName,headRefOid,isCrossRepository \
+                                       --jq '"\(.headRefName) \(.headRefOid) \(.isCrossRepository)"')
           # A dispatch runs on a branch of *this* repo; a fork's head is not one.
           if [ "$cross" = true ]; then
             echo "::error::#$PR comes from a fork; #forcebazel cannot dispatch on its branch"
@@ -63,6 +73,9 @@ jobs:
           fi
           # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
           gh workflow run bazel.yml --repo "$REPO" --ref "$head"
+          gh api --silent -X POST "repos/$REPO/statuses/$sha" \
+            -f context=Bazel -f state=pending -f description="Asked for with #forcebazel" \
+            -f target_url="$GITHUB_SERVER_URL/$REPO/actions/workflows/bazel.yml?query=event%3Aworkflow_dispatch"
           echo "Dispatched Bazel on $head for #$PR"
 
       - name: React to the comment
@@ -76,3 +89,38 @@ jobs:
           gh api --silent -X POST \
             "repos/$REPO/issues/comments/$COMMENT_ID/reactions" \
             -f content="$REACTION"
+
+  report:
+    name: Bazel result
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the runs of the same commit
+      statuses: write # the `Bazel` status
+    steps:
+      - name: Post the result on the commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          # A second request cancels the first run, whose end must not overwrite the second one's status.
+          newest=$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?event=workflow_dispatch&head_sha=$SHA&per_page=1" \
+                     --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest replaced run $RUN_ID on $SHA: it reports."
+            exit 0
+          fi
+          state=failure
+          if [ "$CONCLUSION" = success ]; then state=success; fi
+          gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
+            -f context=Bazel -f state="$state" -f description="Bazel run: $CONCLUSION" -f target_url="$RUN_URL"
+          echo "Bazel on $SHA: $CONCLUSION"

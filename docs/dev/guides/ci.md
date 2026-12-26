@@ -330,8 +330,9 @@ gh pr comment <N> --body '#forcebazel'
 ```
 
 `.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
-`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). `Bazel` then shows in the PR's checks and in
-`scripts/ci-status.sh`. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head,
+pending until the run ends and then its result, because GitHub does not list a dispatched run among a PR's checks.
+The shards' own checks stay on the run's page. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
 comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
 forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
 `BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
@@ -383,7 +384,7 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   instead, since each is the one that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
-`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts` and `scripts/bazel-release-check.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 
@@ -1034,8 +1035,10 @@ gh pr comment <N> --body '#forcebuild'
 
 `.github/workflows/forcebuild.yml` picks the comment up, checks the commenter's permission (same
 `write` bar as [Automerge](#automerge)), dispatches `ci.yml` and `vm-tests.yml` on the PR's head
-branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, so
-they appear in the PR's checks and in `scripts/ci-status.sh` like any other run.
+branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
+`scripts/ci-status.sh` counts their tests. GitHub does **not** list them among the PR's own checks: a commit
+whose dispatched CI run passed had none of its checks in the PR's rollup. Read the runs themselves
+(`gh run list --branch <branch> --event workflow_dispatch`).
 
 **The comment is sticky.** While it is on the PR, the gate lets every later push to the draft build
 too — so a stack's milestone pushes keep getting CI once one `#forcebuild` is in. Delete the comment
