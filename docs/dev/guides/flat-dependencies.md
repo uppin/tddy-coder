@@ -314,7 +314,7 @@ from other deep modules' production edges went 49 → 48.
 `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 48 → 42.
 
 `#flat-deps 10/15` (`#1380`) deleted 11 rows (`P414`, `P447`, `P472`, `P480`, `P483`, `P489`, `P491`, `P503`, `P512`,
-`P540`, `P571`): 541 → 530 `P` rows; the `T` rows stay at 55. `tddy-fs`'s fan-in from other deep modules' production
+`P540`, `P571`): 533 → 522 `P` rows; the `T` rows stay at 54. `tddy-fs`'s fan-in from other deep modules' production
 edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
 node that moves program binaries into wiring parts.
 
