@@ -16,7 +16,7 @@ use common::{
 };
 use std::sync::Arc;
 use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
@@ -51,7 +51,8 @@ fn changeset_state_has_session_id_field() {
 async fn changeset_exists_before_workflow_starts() {
     let base = common::unique_tddy_data_dir_for_test();
     std::fs::create_dir_all(&base).expect("create base");
-    let session_dir = create_session_dir_in(&base).expect("create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("create session dir");
 
     let init_cs = Changeset {
         initial_prompt: Some("Feature X".to_string()),

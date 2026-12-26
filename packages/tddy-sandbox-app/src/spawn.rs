@@ -400,7 +400,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         tddy_home: &params.tddy_home,
         host_home: &host_home,
         scratch_dir: &scratch_dir,
-        host: &ProcessToolHost,
+        host: &ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)),
         route: None,
     })
     .map_err(|status| anyhow::anyhow!("lower the jail of {}: {}", agent.id, status.message))?;
@@ -455,7 +455,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
     )?;
     let exec_plan_path = sandbox_root.join(EXEC_PLAN_FILE);
     let plan_json = serde_json::to_vec_pretty(&exec_plan).context("serialize the exec plan")?;
-    tddy_core::atomic_file::write_atomic(&exec_plan_path, plan_json)
+    tddy_fs::write_atomic(&exec_plan_path, plan_json)
         .with_context(|| format!("write the exec plan {}", exec_plan_path.display()))?;
 
     let runner_argv = vec![

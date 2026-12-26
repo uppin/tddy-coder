@@ -8,8 +8,8 @@ use super::{
     ToolCallResponse, TransitionRelayOutcome, TransitionRequestWire,
 };
 use crate::session_actions::{
-    classify_session_actions_exit_code, derive_repo_key, invoke_action_core, list_action_summaries,
-    repo_actions_root, DiscoveryQuery,
+    classify_session_actions_exit_code, derive_repo_key, invoke_action_core,
+    list_action_summaries_on, repo_actions_root, DiscoveryQuery,
 };
 use crate::toolcall::conversation_wire::ConversationStartRequestWire;
 use crate::toolcall::conversation_wire::SpawnConversationRequestWire;
@@ -661,8 +661,14 @@ impl ToolcallRpcService {
                 repo_actions_root(&dd, &key)
             });
 
-            list_action_summaries(sd.as_deref(), rr.as_deref(), &dd, &discovery_query)
-                .map(|result| (result, store_root))
+            list_action_summaries_on(
+                &tddy_fs::DiskFs,
+                sd.as_deref(),
+                rr.as_deref(),
+                &dd,
+                &discovery_query,
+            )
+            .map(|result| (result, store_root))
         })
         .await;
 
@@ -717,6 +723,7 @@ impl ToolcallRpcService {
             });
 
             invoke_action_core(
+                &tddy_fs::DiskFs,
                 sd.as_deref(),
                 store_root.as_deref(),
                 rr.as_deref(),
@@ -875,7 +882,7 @@ mod tests {
     /// A toolcall RPC service with nobody draining its request channel — enough for `submit`
     /// (acknowledged on the wire immediately, per this module's own doc comment) and the
     /// listener-local verbs (`list-actions`), which never touch the channel at all. Scoped to a
-    /// real (empty) repo root — `list_action_summaries` errors when given neither a session dir
+    /// real (empty) repo root — `list_action_summaries_on` errors when given neither a session dir
     /// nor a repo root to look in at all.
     fn a_toolcall_service() -> (
         ToolcallRpcService,

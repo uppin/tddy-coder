@@ -269,6 +269,7 @@ impl BuildContext {
         self.identity
             .rpc_entries
             .push(tddy_bsp::build_bsp_service_entry(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 bsp_session_resolver,
                 tddy_data_dir.clone(),
             ));

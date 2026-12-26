@@ -11,11 +11,11 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use nix::mount::MsFlags;
 use nix::sched::{unshare, CloneFlags};
-use tddy_fs::Fs as _;
+use tddy_fs_contract::Fs as _;
 use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
 
 /// Map a plan's read grants to read-only bind-mount operations applied inside the rootless jail.
@@ -30,7 +30,7 @@ use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
 /// distinction, and binding the directory anyway would grant the whole subtree read-only — strictly
 /// more than was asked for, and the very leak the kind exists to avoid. This jail needs no such
 /// mount today: it still shares the host's filesystem root (see the `FIXME(fs-confinement)` on
-/// [`spawn_plan`]), so a confined process already resolves host paths through their real ancestors.
+/// [`spawn_plan_on`]), so a confined process already resolves host paths through their real ancestors.
 ///
 /// TODO(fs-confinement): once the jail gets a minimal root via `pivot_root`, metadata grants need
 /// their own answer there — an empty placeholder directory at each granted path, so the path
@@ -87,13 +87,10 @@ pub(crate) fn stdio_mode_of(plan: &SandboxPlan) -> bool {
 ///
 /// FIXME(fs-confinement): the declared reads become read-only bind mounts, but the jail still shares
 /// the host filesystem root — full minimal-root `pivot_root` write-confinement is a follow-up.
-pub fn spawn_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
-    spawn_plan_on(&tddy_fs::DiskFs, plan)
-}
-
-/// [`spawn_plan`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn spawn_plan_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
 ) -> Result<SandboxHandle, SandboxError> {
     plan.spec.validate()?;
@@ -110,16 +107,10 @@ pub fn spawn_plan_on(
         return Err(userns_unsupported_error());
     }
 
-    tddy_sandbox::materialize_copies_on(&tddy_fs::DiskFs, &plan.copies)
+    tddy_sandbox::materialize_copies_on(fs.as_ref(), &plan.copies).map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_symlinks_on(fs.as_ref(), &plan.symlinks).map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_secrets_on(fs.as_ref(), &plan.env.secrets, &plan.spec.scratch_dir)
         .map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_symlinks_on(&tddy_fs::DiskFs, &plan.symlinks)
-        .map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_secrets_on(
-        &tddy_fs::DiskFs,
-        &plan.env.secrets,
-        &plan.spec.scratch_dir,
-    )
-    .map_err(SandboxError::Io)?;
 
     let grpc_socket = arg_value(&plan.spec.command, "--grpc-uds")
         .map(PathBuf::from)
@@ -131,7 +122,7 @@ pub fn spawn_plan_on(
     // Derive (and, once per daemon, prepare) the delegated cgroup base before spawning, so the
     // daemon is relocated into its supervisor leaf before it forks the child. Fails fast when no
     // writable cgroup v2 subtree is available — never a silent degrade to an unconfined process.
-    let base = detect_and_prepare_base(fs, &plan.cgroup)?;
+    let base = detect_and_prepare_base(fs.as_ref(), &plan.cgroup)?;
     let scope = scope_dir_in(&base, &session_name_from(&plan.spec), next_seq());
     fs.create_dir_all(&scope)
         .map_err(|e| cgroup_unsupported_error(&scope, &e))?;
@@ -162,9 +153,10 @@ pub fn spawn_plan_on(
     }
 
     // SAFETY: runs in the forked child before `execve`; only namespace setup + RO bind mounts.
+    let jail_fs = Arc::clone(&fs);
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(&uid_map, &gid_map)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map)?;
             apply_bind_mounts(&bind_mounts)?;
             Ok(())
         });
@@ -186,7 +178,7 @@ pub fn spawn_plan_on(
         }
     }
 
-    if let Err(e) = move_pid_into_scope(fs, &scope, child.id()) {
+    if let Err(e) = move_pid_into_scope(fs.as_ref(), &scope, child.id()) {
         let _ = child.kill();
         return Err(cgroup_unsupported_error(&scope, &e));
     }
@@ -197,7 +189,7 @@ pub fn spawn_plan_on(
         } else {
             limits
         };
-    if let Err(e) = write_cgroup_limits(fs, &scope, &limits) {
+    if let Err(e) = write_cgroup_limits(fs.as_ref(), &scope, &limits) {
         log::warn!(
             target: "tddy_sandbox_cgroups",
             "some cgroup limits could not be applied in {}: {e}",
@@ -274,12 +266,12 @@ pub struct CgroupLimits {
 /// FIXME(fs-confinement): this first cut isolates network + resources + uids but does not yet
 /// `pivot_root` into a minimal read-only root; full filesystem write-confinement via bind mounts is
 /// a follow-up. The network namespace (the egress guarantee) and cgroup limits are in place.
-pub fn spawn(spec: SandboxSpec) -> Result<SandboxHandle, SandboxError> {
-    spawn_on(&tddy_fs::DiskFs, spec)
-}
-
-/// [`spawn`] through the filesystem port.
-pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle, SandboxError> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn spawn_on(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    spec: SandboxSpec,
+) -> Result<SandboxHandle, SandboxError> {
     spec.validate()?;
     for dir in [&spec.project_root, &spec.scratch_dir, &spec.egress_dir] {
         fs.create_dir_all(dir)
@@ -300,7 +292,7 @@ pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle
     // cgroup scope created before spawn so limits apply from the start. A host without a writable
     // cgroup v2 subtree fails fast (no silent degrade to an unlimited process). The delegated base
     // is prepared (and the daemon relocated) before the child is forked.
-    let base = detect_and_prepare_base(fs, &tddy_sandbox::CgroupConfig::default())?;
+    let base = detect_and_prepare_base(fs.as_ref(), &tddy_sandbox::CgroupConfig::default())?;
     let scope = scope_dir_in(&base, &session_name_from(&spec), next_seq());
     fs.create_dir_all(&scope)
         .map_err(|e| cgroup_unsupported_error(&scope, &e))?;
@@ -317,9 +309,10 @@ pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle
 
     // SAFETY: the closure runs in the forked child before `execve`. It performs only namespace
     // setup syscalls and small `/proc` writes; no shared state is mutated.
+    let jail_fs = Arc::clone(&fs);
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(&uid_map, &gid_map)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map)?;
             Ok(())
         });
     }
@@ -334,13 +327,13 @@ pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle
 
     // Move the jailed process into its scope so the limits bind it. A failure here means it would
     // run uncgrouped — kill it and fail rather than continue unconfined.
-    if let Err(e) = move_pid_into_scope(fs, &scope, child.id()) {
+    if let Err(e) = move_pid_into_scope(fs.as_ref(), &scope, child.id()) {
         let _ = child.kill();
         return Err(cgroup_unsupported_error(&scope, &e));
     }
     // Per-controller limit writes are best-effort: the process is already confined to the scope,
     // and a missing controller (e.g. cpu not delegated) shouldn't tear down an otherwise valid jail.
-    if let Err(e) = write_cgroup_limits(fs, &scope, &default_limits()) {
+    if let Err(e) = write_cgroup_limits(fs.as_ref(), &scope, &default_limits()) {
         log::warn!(
             target: "tddy_sandbox_cgroups",
             "some cgroup limits could not be applied in {}: {e}",
@@ -562,7 +555,7 @@ pub fn scope_dir_in(base: &Path, session_name: &str, seq: u64) -> PathBuf {
 /// Seam: create `base/<leaf>` and move the daemon's own thread group into it by writing `self_pid`
 /// (the TGID) to `base/<leaf>/cgroup.procs`, satisfying cgroup v2's no-internal-processes rule.
 pub fn relocate_self_into_leaf(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     self_pid: u32,
     leaf: &str,
@@ -577,7 +570,7 @@ pub fn relocate_self_into_leaf(
 
 /// Seam: enable the given controllers in `base/cgroup.subtree_control`.
 pub fn enable_controllers(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     controllers: &[String],
 ) -> std::io::Result<()> {
@@ -588,7 +581,11 @@ pub fn enable_controllers(
 }
 
 /// Seam: move `pid` into `scope` by writing it to `scope/cgroup.procs`.
-pub fn move_pid_into_scope(fs: &dyn tddy_fs::Fs, scope: &Path, pid: u32) -> std::io::Result<()> {
+pub fn move_pid_into_scope(
+    fs: &dyn tddy_fs_contract::Fs,
+    scope: &Path,
+    pid: u32,
+) -> std::io::Result<()> {
     fs.write(&scope.join("cgroup.procs"), pid.to_string().as_bytes())
 }
 
@@ -596,7 +593,7 @@ pub fn move_pid_into_scope(fs: &dyn tddy_fs::Fs, scope: &Path, pid: u32) -> std:
 /// delegated base, relocate self into the supervisor leaf, and enable controllers. Caches the base
 /// or the error so every later spawn is fail-fast and never re-degrades.
 fn detect_and_prepare_base(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     cfg: &tddy_sandbox::CgroupConfig,
 ) -> Result<PathBuf, SandboxError> {
     static PREPARED_BASE: OnceLock<Result<PathBuf, String>> = OnceLock::new();
@@ -669,16 +666,20 @@ fn next_seq() -> u64 {
 /// Child-side jail setup (runs in the forked child before `execve`): user namespace with the
 /// caller mapped to root-in-ns, then a private mount namespace and a network namespace with only
 /// loopback up. Returns an `io::Error` so a failure aborts the spawn.
-fn enter_rootless_jail(uid_map: &str, gid_map: &str) -> std::io::Result<()> {
+fn enter_rootless_jail(
+    fs: &dyn tddy_fs_contract::Fs,
+    uid_map: &str,
+    gid_map: &str,
+) -> std::io::Result<()> {
     let errno = |e: nix::Error| std::io::Error::from_raw_os_error(e as i32);
 
     unshare(CloneFlags::CLONE_NEWUSER).map_err(errno)?;
-    // Writing one's own uid/gid maps is a process act on `/proc/self`: through the port on
-    // the real disk, as the direct calls this replaces did.
-    tddy_fs::DiskFs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes())?;
+    // Writing one's own uid/gid maps is a process act on `/proc/self`, made through the port
+    // the spawn was given.
+    fs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes())?;
     // setgroups must be denied before writing gid_map for an unprivileged single-id mapping.
-    let _ = tddy_fs::DiskFs.write(Path::new("/proc/self/setgroups"), b"deny");
-    tddy_fs::DiskFs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes())?;
+    let _ = fs.write(Path::new("/proc/self/setgroups"), b"deny");
+    fs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes())?;
 
     unshare(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWNET).map_err(errno)?;
 
@@ -758,7 +759,7 @@ pub fn detect_allow_read_paths() -> Vec<PathBuf> {
 /// Write cgroup v2 limit files (`memory.max`, `cpu.max`, `pids.max`) into the delegated scope dir.
 /// Only fields that are `Some` are written.
 pub fn write_cgroup_limits(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     scope_dir: &Path,
     limits: &CgroupLimits,
 ) -> std::io::Result<()> {

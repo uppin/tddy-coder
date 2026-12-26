@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::hooks::RunnerHooks;
@@ -49,7 +49,8 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let pre_session = create_session_dir_in(&base).expect("pre-create session dir");
+    let pre_session =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let sid = pre_session
         .file_name()
         .and_then(|n| n.to_str())
@@ -108,7 +109,8 @@ async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let pre_session = create_session_dir_in(&base).expect("pre-create session dir");
+    let pre_session =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let sid = pre_session
         .file_name()
         .and_then(|n| n.to_str())

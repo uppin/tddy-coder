@@ -32,8 +32,12 @@ fn an_override_file_replaces_a_builtin_whole_by_id() {
     let tools = a_tools_dir().with_file("rg.yaml", &a_tool_yaml("rg", "ripgrep-nightly", &[]));
 
     // When
-    let registry = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path())
-        .expect("the override loads");
+    let registry = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .expect("the override loads");
 
     // Then — nothing of the built-in survives, not even its `env`
     assert_eq!(
@@ -54,8 +58,12 @@ fn an_override_with_a_new_id_adds_a_tool() {
     let tools = a_tools_dir().with_file("jq.yaml", &a_tool_yaml("jq", "jq", &[]));
 
     // When
-    let registry = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path())
-        .expect("the new tool loads");
+    let registry = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .expect("the new tool loads");
 
     // Then
     assert_eq!(registry.ids().collect::<Vec<_>>(), vec!["jq", "rg"]);
@@ -67,8 +75,12 @@ fn a_missing_overrides_directory_adds_nothing() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = ToolRegistry::load(ToolRegistry::builtin().unwrap(), &home.path().join("tools"))
-        .expect("an absent overrides directory is not an error");
+    let registry = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        &home.path().join("tools"),
+    )
+    .expect("an absent overrides directory is not an error");
 
     // Then
     assert_eq!(registry, ToolRegistry::builtin().unwrap());
@@ -83,7 +95,12 @@ fn an_unknown_field_is_refused_naming_the_file_and_the_field() {
     );
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then
     let ToolError::Parse { file, message } = refused else {
@@ -104,7 +121,12 @@ fn a_dep_on_an_unknown_tool_is_refused_naming_both_ids() {
     let tools = a_tools_dir().with_file("lint.yaml", &a_tool_yaml("lint", "lint", &["node"]));
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then
     assert_eq!(
@@ -125,7 +147,12 @@ fn a_dep_cycle_is_refused_naming_the_cycle() {
         .with_file("c.yaml", &a_tool_yaml("c", "c", &["a"]));
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then — listed from the smallest id, closed on it
     assert_eq!(
@@ -144,7 +171,12 @@ fn two_override_files_with_one_id_are_refused_naming_both_files() {
         .with_file("ripgrep.yml", &a_tool_yaml("rg", "rg", &[]));
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then
     assert_eq!(
@@ -171,7 +203,12 @@ fn a_path_home_that_is_not_absolute_is_refused_naming_the_file_and_the_path() {
     );
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then
     assert_eq!(
@@ -192,7 +229,12 @@ fn a_file_naming_another_schema_version_is_refused() {
     );
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then
     assert_eq!(
@@ -216,7 +258,12 @@ fn a_malformed_host_pattern_is_refused_at_load_naming_the_tool() {
     );
 
     // When
-    let refused = ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).unwrap_err();
+    let refused = ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .unwrap_err();
 
     // Then — the tool's file, and the pattern with why it is not one
     let ToolError::Parse { file, message } = refused else {

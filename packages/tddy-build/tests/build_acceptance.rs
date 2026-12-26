@@ -288,7 +288,7 @@ targets:
         root,
         &graph,
         "uses:tool",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )
@@ -310,7 +310,12 @@ fn service_list_reports_raw_type_string_for_plugin_target() {
     std::fs::write(repo.path().join("BUILD.yaml"), MIXED_YAML).expect("write BUILD.yaml");
 
     // When — listing reads the `type` tag directly — it neither lowers nor needs a registry.
-    let value = build_list_json(repo.path(), &BuildListQuery::default()).expect("list targets");
+    let value = build_list_json(
+        &tddy_fs_testing::DiskFs,
+        repo.path(),
+        &BuildListQuery::default(),
+    )
+    .expect("list targets");
     let targets = value
         .get("targets")
         .and_then(|t| t.as_array())
@@ -406,7 +411,7 @@ async fn cache_hit_skips_execution() {
     std::fs::write(root.join("input.txt"), "seed").expect("seed input");
     let manifest = load_build_manifest(CACHE_DEMO_YAML).expect("parse manifest");
     let graph = BuildGraph::from_manifests(vec![manifest]).expect("build graph");
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let registry = PluginRegistry::new();
 
     // When
@@ -450,7 +455,7 @@ async fn cache_miss_on_input_mtime_change() {
     std::fs::write(root.join("input.txt"), "seed").expect("seed input");
     let manifest = load_build_manifest(CACHE_DEMO_YAML).expect("parse manifest");
     let graph = BuildGraph::from_manifests(vec![manifest]).expect("build graph");
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let registry = PluginRegistry::new();
 
     // When
@@ -517,7 +522,7 @@ targets:
         repo.path(),
         &graph,
         "hello:script",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )

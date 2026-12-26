@@ -121,7 +121,11 @@ impl std::error::Error for AgentChoiceError {}
 /// applied): refused for an id no coding agent has and for an ACP-only one, naming every agent with a
 /// PTY run; for a spec that is not placed in a jail; and for one whose route is required in a jail.
 pub fn choose_agent(id: &str, tddy_home: &Path) -> Result<ChosenAgent, AgentChoiceError> {
-    choose_agent_on(id, tddy_home, &ProcessToolHost)
+    choose_agent_on(
+        id,
+        tddy_home,
+        &ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)),
+    )
 }
 
 /// The default model of agent `id`'s spec, loaded the same way [`choose_agent`] loads the

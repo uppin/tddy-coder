@@ -312,7 +312,9 @@ fn create_backend_for_args(
         agent,
         binary_path_flags(args),
         &tools_dir,
-        Arc::new(tddy_actions::tool::ProcessToolHost),
+        Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )),
         &resolve_specialized_agent_defs(args)?,
         load_provider_route(args.provider_route_path.as_deref())?,
     )
@@ -1492,9 +1494,9 @@ pub fn run_with_args(
 
     let base = resolve_sessions_base(args);
     let session_dir = if let Some(ref sid) = args.session_id {
-        tddy_core::output::create_session_dir_with_id(&base, sid)
+        tddy_core::output::create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, sid)
     } else {
-        tddy_core::output::create_session_dir_in(&base)
+        tddy_core::output::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
     }
     .context("create session dir")?;
     let output_dir_for_ctx = resolve_agent_repo_root(args).context("resolve agent repo root")?;
@@ -1743,7 +1745,7 @@ fn run_daemon(
         let _ = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &logs);
         tddy_core::toolcall::set_toolcall_log_dir(&logs);
         crate::build_executor::register();
-        tddy_bsp::register_catalog_provider();
+        tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
             session_artifact_dir.clone(),
@@ -2135,6 +2137,7 @@ fn run_daemon(
                 name: tddy_service::BspServiceServer::<tddy_bsp::BspServiceImpl>::NAME,
                 service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
                     tddy_bsp::BspServiceImpl::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
                         session_artifact_dir.clone(),
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
@@ -2462,7 +2465,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2511,7 +2516,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2559,7 +2566,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "my-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2745,7 +2754,9 @@ mod agent_def_handover_tests {
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             &defs,
             None,
         )
@@ -3085,7 +3096,7 @@ fn run_full_workflow_tui(
     }
 
     crate::build_executor::register();
-    tddy_bsp::register_catalog_provider();
+    tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {
         spawn_session_catalog_populate(
@@ -3181,7 +3192,9 @@ fn run_full_workflow_tui(
                         opencode_cli: opencode_path_for_factory.as_deref(),
                     },
                     &tools_dir_for_factory,
-                    Arc::new(tddy_actions::tool::ProcessToolHost),
+                    Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                    )),
                     &specialized_agent_defs_for_factory,
                     provider_route_for_factory.clone(),
                 )

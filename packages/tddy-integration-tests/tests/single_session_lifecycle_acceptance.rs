@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_core::backend::InvokeResponse;
-use tddy_core::output::{create_session_dir_under, create_session_dir_with_id};
+use tddy_core::output::{create_session_dir_under_on, create_session_dir_with_id_on};
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::ids::GoalId;
 use tddy_core::{MockBackend, SharedBackend, WorkflowEngine};
@@ -65,7 +65,8 @@ async fn plan_task_reuses_session_dir_when_present() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let session_dir = create_session_dir_with_id(&base, STARTUP_SESSION_ID).expect("session dir");
+    let session_dir = create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, STARTUP_SESSION_ID)
+        .expect("session dir");
     let init_cs = tddy_core::changeset::Changeset {
         initial_prompt: Some("feature".to_string()),
         ..Default::default()
@@ -176,7 +177,8 @@ async fn before_plan_does_not_allocate_second_dir_when_session_id_bound() {
 
     let base = isolated_home.join("workflow-base");
     std::fs::create_dir_all(&base).unwrap();
-    let _ = create_session_dir_with_id(&base, STARTUP_SESSION_ID).expect("pre-create session dir");
+    let _ = create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, STARTUP_SESSION_ID)
+        .expect("pre-create session dir");
 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-hooks-engine-{}", std::process::id()));
@@ -277,7 +279,8 @@ async fn workflow_runner_avoids_new_session_dir_fallback_after_successful_plan()
     let base = std::env::temp_dir().join(format!("tddy-wf-runner-fallback-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
-    let session_path = create_session_dir_with_id(&base, STARTUP_SESSION_ID).expect("pre-create");
+    let session_path = create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, STARTUP_SESSION_ID)
+        .expect("pre-create");
     let init_cs = tddy_core::changeset::Changeset {
         initial_prompt: Some("SKIP_QUESTIONS full workflow session contract".to_string()),
         ..Default::default()
@@ -377,8 +380,8 @@ fn cli_invocation_creates_single_sessions_subtree() {
     std::fs::create_dir_all(&base).unwrap();
     let sid = uuid::Uuid::now_v7().to_string();
 
-    let wrong_layout = create_session_dir_under(&base, &sid).unwrap();
-    let cli_layout = create_session_dir_with_id(&base, &sid).unwrap();
+    let wrong_layout = create_session_dir_under_on(&tddy_fs::DiskFs, &base, &sid).unwrap();
+    let cli_layout = create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, &sid).unwrap();
 
     // Then
     assert_eq!(

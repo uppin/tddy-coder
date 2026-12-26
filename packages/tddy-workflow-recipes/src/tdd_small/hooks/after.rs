@@ -165,7 +165,7 @@ pub(crate) fn after_post_green_review(
     write_evaluation_report_on(fs, session_dir, &eval)?;
     let refactoring_plan_path = session_dir.join("refactoring-plan.md");
     if !refactoring_plan_path.exists() {
-        tddy_core::atomic_file::write_atomic(
+        tddy_fs::write_atomic(
             &refactoring_plan_path,
             format!(
                 "# Refactoring plan (tdd-small post-green)\n\n\

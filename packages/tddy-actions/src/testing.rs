@@ -9,7 +9,7 @@
 //! `docs/dev/todo/2026-11-21-tool-host-fixtures-repeat-across-the-tab-jail-tests.md`).
 //!
 //! ```ignore
-//! let host = tddy_actions::testing::a_tool_host()
+//! let host = tddy_actions::testing::a_tool_host(tddy_fs_testing::disk_fs())
 //!     .with_env("TDDY_CLAUDE_BINARY", stub.display().to_string())
 //!     .with_path([bin_dir])
 //!     .build();
@@ -19,27 +19,37 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_fs_contract::Fs;
+
 use crate::tool::{ProcessToolHost, ToolHost};
 
 /// A [`ToolHost`] builder, empty until told otherwise: no environment variable is set and `PATH`
 /// is empty, so a test names every input resolution reads.
 #[must_use]
-pub fn a_tool_host() -> AToolHostBuilder {
-    AToolHostBuilder::default()
+pub fn a_tool_host(fs: Arc<dyn Fs>) -> AToolHostBuilder {
+    AToolHostBuilder {
+        env: BTreeMap::new(),
+        path: Vec::new(),
+        fs,
+    }
 }
 
-/// The host a test hands a launcher: [`a_tool_host`] over `env` alone (no `PATH`), behind the
-/// `Arc<dyn ToolHost>` a launcher takes. The factory `tddy-session-lifecycle`'s `test_util` is given.
+/// The factory of the host a test hands a launcher: [`a_tool_host`] over `fs` and the given
+/// environment alone (no `PATH`), behind the `Arc<dyn ToolHost>` a launcher takes. What
+/// `tddy-session-lifecycle`'s `test_util` is given.
 #[must_use]
-pub fn a_tool_host_with_envs(env: Vec<(String, String)>) -> Arc<dyn ToolHost> {
-    Arc::new(a_tool_host().with_envs(env).build())
+pub fn a_tool_host_with_envs_on(
+    fs: Arc<dyn Fs>,
+) -> impl Fn(Vec<(String, String)>) -> Arc<dyn ToolHost> + Clone {
+    move |env| Arc::new(a_tool_host(Arc::clone(&fs)).with_envs(env).build())
 }
 
 /// Builds an [`AToolHost`]; see [`a_tool_host`].
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct AToolHostBuilder {
     env: BTreeMap<String, String>,
     path: Vec<PathBuf>,
+    fs: Arc<dyn Fs>,
 }
 
 impl AToolHostBuilder {
@@ -81,17 +91,19 @@ impl AToolHostBuilder {
         AToolHost {
             env: self.env,
             path: self.path,
+            files: ProcessToolHost::new(self.fs),
         }
     }
 }
 
 /// A [`ToolHost`] whose environment and `PATH` are what its builder declared, and whose filesystem
-/// is the real one: a path is executable when it is a regular file with an execute bit, and is
+/// is the port the builder was given: a path is executable when it is a regular file with an execute bit, and is
 /// canonicalized by the OS.
 #[derive(Debug, Clone)]
 pub struct AToolHost {
     env: BTreeMap<String, String>,
     path: Vec<PathBuf>,
+    files: ProcessToolHost,
 }
 
 impl ToolHost for AToolHost {
@@ -106,13 +118,13 @@ impl ToolHost for AToolHost {
         self.path.clone()
     }
 
-    // The real filesystem, through the same port the daemon's own host answers with.
+    // The given port, read the way the daemon's own host reads it.
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost.is_executable_file(path)
+        self.files.is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost.canonicalize(path)
+        self.files.canonicalize(path)
     }
 }
 
@@ -137,7 +149,7 @@ mod tests {
     #[test]
     fn a_tool_host_answers_only_the_environment_it_was_given() {
         // Given
-        let host = a_tool_host()
+        let host = a_tool_host(tddy_fs_testing::disk_fs())
             .with_env("TDDY_CLAUDE_BINARY", "/opt/stub/claude")
             .with_envs([("TDDY_CURSOR_BINARY", "/opt/stub/cursor")])
             .with_home("/home/fixture")
@@ -166,7 +178,9 @@ mod tests {
     #[test]
     fn an_empty_value_reads_as_unset() {
         // Given
-        let host = a_tool_host().with_env("TDDY_CLAUDE_BINARY", "").build();
+        let host = a_tool_host(tddy_fs_testing::disk_fs())
+            .with_env("TDDY_CLAUDE_BINARY", "")
+            .build();
 
         // When
         let answer = host.env_var("TDDY_CLAUDE_BINARY");
@@ -178,7 +192,7 @@ mod tests {
     #[test]
     fn a_tool_host_searches_the_path_it_was_given_in_order() {
         // Given
-        let host = a_tool_host()
+        let host = a_tool_host(tddy_fs_testing::disk_fs())
             .with_path(["/first"])
             .with_path(["/second", "/third"])
             .build();
@@ -201,7 +215,9 @@ mod tests {
     fn a_tool_host_reads_the_real_filesystem() {
         // Given
         let bin = a_bin_dir();
-        let host = a_tool_host().with_path([bin.path()]).build();
+        let host = a_tool_host(tddy_fs_testing::disk_fs())
+            .with_path([bin.path()])
+            .build();
 
         // When
         let answers = (

@@ -44,13 +44,13 @@ The engine instruments each seam with `log::` calls (discovery, lowering, cycle 
 
 ## Tools and hermetic actions
 
-- **`BuildTools { registry, host, sandbox }`** — what a run resolves tools against. `BuildTools::load(tools_dir, host)` is the built-in `ToolRegistry` plus `tools_dir` overrides; `with_sandbox(Arc<dyn ActionSandbox>)` attaches the jail. Passed via `execute_target_with_tools` / `service::build_json_with_tools`; `ExecuteOptions.hermetic` jails every action.
+- **`BuildTools { registry, host, sandbox }`** — what a run resolves tools against. `BuildTools::load(fs, tools_dir, host)` is the built-in `ToolRegistry` plus `tools_dir` overrides; `with_sandbox(Arc<dyn ActionSandbox>)` attaches the jail. Passed via `execute_target_with_tools` / `service::build_json_with_tools`; `ExecuteOptions.hermetic` jails every action.
 - **`executor::tool_run`** — `ToolRun::new` reads the tool targets the run's actions name: an inline definition joins a clone of the registry (keyed to its target id), a `ref` must name a registry tool. Per action it resolves the closure with `ToolRegistry::resolve_closure` against a `TargetHost`, which answers `ToolHost::target_output` with the producing target's output under the repo root (already built by the graph order) and defers everything else to the tools' host. The resolved binaries' link directories go on `PATH`, and their fingerprints into the cache key.
 - **`action_sandbox::ActionSandbox`** — the port: `run(&ActionSpec, &[ResolvedTool]) -> BoxFuture<Result<ActionOutcome, BuildError>>`. The spec's inputs are concrete read-only paths (globs expanded by `tool_run`), its `outputs` the writable paths. A jail refusal is an `Ok` outcome with a non-zero exit and the refusal in `stderr`; `Err` means the jail could not start. A hermetic action with no sandbox is refused, never run unconfined. The implementation is `tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox`, wired by `tddy-bsp`'s `build` (`--hermetic`), so this crate has no sandbox dependency.
 
 ## Entry points (`service`)
 
-`build_list_json` and `build_json` return the JSON shapes shared by the local CLI and the relay executor, so both paths produce identical output.
+`build_list_json` and `build_json` return the JSON shapes shared by the local CLI and the relay executor, so both paths produce identical output. They, discovery, the cache and `ExecuteOptions::on(fs)` take the filesystem port (`tddy_fs_contract::Fs`) from the caller.
 
 ## Recipe plugin crates
 

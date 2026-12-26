@@ -1,6 +1,6 @@
 # tddy-session-store
 
-Session storage on disk: atomic file writes, session directories, the workflow error type, and
+Session storage on disk: session directories, the workflow error type, and
 declarative session actions (YAML manifests, validation, invocation on the action runtime).
 
 This code used to live in `tddy-core`. It **does not know about the workflow engine, backends or
@@ -19,7 +19,6 @@ None of the three depends on `tddy-core`, so none can close a cycle.
 
 | Module | Owns |
 |---|---|
-| `atomic_file` | `write_atomic` / `write_atomic_labelled`: swap file, `fsync`, then `rename`, so a full disk never truncates session state |
 | `error` | `BackendError`, `ParseError`, `WorkflowError` |
 | `output` | session directory creation and naming, session file reads and writes, `default_tddy_data_dir` |
 | `session_actions` | action manifests: parsing, validation (`jsonschema`), discovery and listing, invocation on the action runtime, test-summary extraction |
@@ -29,7 +28,7 @@ Details per module, including why `session_actions::runtime` is `#[doc(hidden)] 
 
 ## Who re-exports it
 
-`tddy_core::{atomic_file, error, output}` are glob facades over this crate, and
+`tddy_core::{error, output}` are glob facades over this crate, and
 `tddy_session_actions::session_actions` re-exports this crate's `session_actions` and adds
 `list_actions_in_session_dir` and `invoke_action_in_session_dir`, which find the repo root through
 the session's `changeset.yaml` (`read_changeset`). `tddy_core::session_actions` resolves to that

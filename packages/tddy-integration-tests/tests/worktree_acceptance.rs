@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::{build_context_header, prepend_context_header};
-use tddy_core::{create_worktree, setup_worktree_for_session};
+use tddy_core::{create_worktree_on, setup_worktree_for_session};
 
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tddy-worktree-acc-{}", label));
@@ -337,8 +337,9 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
         .output()
         .unwrap();
 
-    let result = create_worktree(
+    let result = create_worktree_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         "feature-x",
         "feature/x",

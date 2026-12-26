@@ -42,15 +42,15 @@ impl ToolHost for FixtureToolHost<'_> {
     }
 
     fn path_dirs(&self) -> Vec<PathBuf> {
-        ProcessToolHost.path_dirs()
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).path_dirs()
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost.is_executable_file(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost.canonicalize(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).canonicalize(path)
     }
 }
 

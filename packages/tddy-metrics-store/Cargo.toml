@@ -10,7 +10,7 @@ description = "The daemon's resource history: daily SQLite time-series files wit
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde_json = "1"
 sysinfo = "0.33"
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-metrics = { path = "../tddy-metrics" }
 tokio = { version = "1", features = ["rt", "time"] }

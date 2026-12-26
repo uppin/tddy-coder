@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # The filesystem port every disk read and write goes through (#fs-port).
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dashmap = "6"
 jsonschema = { version = "0.44", default-features = false }
