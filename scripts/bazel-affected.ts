@@ -158,7 +158,7 @@ const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
 const capabilityTag = (rule: Rule) => rule.tags.find((t) => !NOT_A_CAPABILITY.has(t)) ?? "nonhermetic";
 const sorted = (values: Iterable<string>) => [...values].sort();
 
-/** The labels a change list seeds: changed inputs, and whole packages for deletions and BUILD files. */
+/** The labels a change list seeds: changed inputs; for deletions and BUILD files, the package's rules and the files others read. */
 function seedsOf(changes: Change[], graph: Graph): Set<string> {
   const inputs = new Set(graph.rules.flatMap((r) => r.inputs));
   const seeds = new Set<string>();
@@ -167,6 +167,16 @@ function seedsOf(changes: Change[], graph: Graph): Set<string> {
     if (change.status === "D" || isBuildFile(change.path, pkg)) {
       // Something in the package may have globbed the file, or the package's targets changed.
       for (const r of graph.rules) if (packageOfLabel(r.label) === pkg) seeds.add(r.label);
+      // Another package may read a file of this one by the file's own label, which none of these rules leads to (a
+      // package may only export files), so seed those files too. At the root, whose BUILD.bazel is a full rebuild
+      // and whose deletions are routine, only the changed one.
+      const changed = fileLabel(change.path, pkg);
+      for (const r of graph.rules) {
+        if (packageOfLabel(r.label) === pkg) continue;
+        for (const input of r.inputs) {
+          if (isMainRepoLabel(input) && packageOfLabel(input) === pkg && (pkg !== "" || input === changed)) seeds.add(input);
+        }
+      }
       continue;
     }
     const label = fileLabel(change.path, pkg);
