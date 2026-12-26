@@ -4,9 +4,9 @@ import { join } from "node:path";
 
 /**
  * The Bazel CI cache in the workflow: Bazel's repository cache (downloads); CI keeps no disk cache.
- * `master` pushes build everything and are the only runs that save; every run restores the newest entry
- * of its os/arch; the save is trimmed and capped first; and a separate job — the only one holding
- * `actions: write` — deletes the previous entries after a save.
+ * On a `master` push one job fetches what every target needs and is the only one that saves; every job
+ * that runs Bazel restores the newest entry of its os/arch; the save is trimmed and capped first; and a
+ * separate job — the only one holding `actions: write` — deletes the previous entries after a save.
  *
  * These assertions read the workflow as data (Bun.YAML), so they pin properties, not step text.
  *
@@ -29,6 +29,14 @@ const bazel = () => Bun.YAML.parse(readFileSync(join(ROOT, ".github", "workflows
 
 const MASTER_PUSH = ["github.event_name == 'push'", "github.ref == 'refs/heads/master'"];
 
+/** The jobs that run Bazel on the tree, by key; `bazel-cache` is the one that saves. */
+const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache"];
+const job = (key: string): Job => {
+  const found = bazel().jobs[key];
+  expect(found).toBeDefined();
+  return found;
+};
+const cacheJob = () => job("bazel-cache");
 const jobNamed = (name: string): [string, Job] => {
   const found = Object.entries(bazel().jobs).filter(([, job]) => job.name === name);
   expect(found).toHaveLength(1);
@@ -48,12 +56,12 @@ describe("the Bazel cache", () => {
     expect(wf.on.push).toEqual({ branches: ["master"] });
   });
 
-  test("every run restores the newest entry of its os/arch, which holds the repository cache alone", () => {
+  test.each(BAZEL_JOBS)("%s restores the newest entry of its os/arch, which holds the repository cache alone", (key) => {
     // Given
-    const [, job] = jobNamed("Bazel");
+    const of = job(key);
 
     // When
-    const restore = steps(job).find(usesAction("actions/cache/restore"));
+    const restore = steps(of).find(usesAction("actions/cache/restore"));
 
     // Then
     expect(restore).toBeDefined();
@@ -64,15 +72,15 @@ describe("the Bazel cache", () => {
     expect(prefixes).toHaveLength(2);
     for (const prefix of prefixes) expect(prefix).toStartWith("bazel-v1-");
     expect(restore?.if).toBeUndefined();
+    expect(restore?.with).toEqual(steps(cacheJob()).find(usesAction("actions/cache/restore"))?.with);
   });
 
   test("the key names the os, the arch, the runner image and the Bazel inputs, which pin the toolchain", () => {
     // Given
-    const [, job] = jobNamed("Bazel");
-    const keyStep = steps(job).find((step) => step.id === "key");
+    const keyStep = steps(cacheJob()).find((step) => step.id === "key");
 
     // When
-    const key = String(steps(job).find(usesAction("actions/cache/restore"))?.with?.key);
+    const key = String(steps(cacheJob()).find(usesAction("actions/cache/restore"))?.with?.key);
 
     // Then
     expect(key).toContain("runner.os");
@@ -87,82 +95,102 @@ describe("the Bazel cache", () => {
 
   test("only a master push saves, after trimming to the working set and checking the ceiling", () => {
     // Given
-    const [, job] = jobNamed("Bazel");
+    const of = cacheJob();
 
     // When
-    const marker = indexOf(job, runs(/bazel-cache-marker/));
-    const acceptance = indexOf(job, runs(/scripts\/bazel-acceptance\.sh/));
-    const prune = indexOf(job, runs(/bun scripts\/bazel-cache\.ts prune/));
-    const save = indexOf(job, usesAction("actions/cache/save"));
+    const marker = indexOf(of, runs(/bazel-cache-marker/));
+    const fetch = indexOf(of, runs(/scripts\/bazel-run\.sh build --nobuild /));
+    const prune = indexOf(of, runs(/bun scripts\/bazel-cache\.ts prune/));
+    const save = indexOf(of, usesAction("actions/cache/save"));
 
     // Then
     expect(marker).toBeGreaterThanOrEqual(0);
-    expect(marker).toBeLessThan(acceptance);
-    expect(prune).toBeGreaterThan(acceptance);
+    expect(marker).toBeLessThan(fetch);
+    expect(prune).toBeGreaterThan(fetch);
     expect(save).toBeGreaterThan(prune);
-    for (const index of [prune, save]) for (const clause of MASTER_PUSH) expect(steps(job)[index].if ?? "").toContain(clause);
-    expect(steps(job)[save].if ?? "").toContain("steps.prune.outputs.save == 'true'");
-    expect(steps(job)[prune].id).toBe("prune");
-    expect(steps(job)[prune].run).toContain("--max-gb");
-    expect(steps(job)[prune].run).toContain("prune ~/.cache/bazel-repository-cache");
-    expect(steps(job)[prune].run).not.toContain("--also");
+    for (const index of [prune, save]) for (const clause of MASTER_PUSH) expect(steps(of)[index].if ?? "").toContain(clause);
+    for (const clause of MASTER_PUSH) expect(of.if ?? "").toContain(clause);
+    expect(steps(of)[save].if ?? "").toContain("steps.prune.outputs.save == 'true'");
+    expect(steps(of)[prune].id).toBe("prune");
+    expect(steps(of)[prune].run).toContain("--max-gb");
+    expect(steps(of)[prune].run).toContain("prune ~/.cache/bazel-repository-cache");
+    expect(steps(of)[prune].run).not.toContain("--also");
+  });
+
+  test("the saving job fetches what every target needs, so the trim keeps what each shard reads", () => {
+    // When
+    const fetch = steps(cacheJob()).find(runs(/--nobuild/));
+
+    // Then: a shard builds only its share, and a cache trimmed to one share would drop the rest
+    expect(fetch?.run).toContain("//...");
+    expect(fetch?.run).toContain("--keep_going");
+  });
+
+  test("a failed fetch saves nothing, so the previous entry stays", () => {
+    // When
+    const after = steps(cacheJob()).filter(
+      (step) => runs(/bazel-cache\.ts prune/)(step) || usesAction("actions/cache/save")(step),
+    );
+
+    // Then: with no status function in its condition, a step runs only if the ones before it succeeded
+    expect(after).toHaveLength(2);
+    for (const step of after) expect(step.if).not.toMatch(/always\(\)|cancelled\(\)|failure\(\)/);
   });
 
   test("the save writes the key the restore looked for", () => {
     // Given
-    const [, job] = jobNamed("Bazel");
+    const of = cacheJob();
 
     // When
-    const restore = steps(job).find(usesAction("actions/cache/restore"));
-    const save = steps(job).find(usesAction("actions/cache/save"));
+    const restore = steps(of).find(usesAction("actions/cache/restore"));
+    const save = steps(of).find(usesAction("actions/cache/save"));
 
     // Then
     expect(save?.with?.key).toBe(restore?.with?.key);
     expect(save?.with?.path).toBe(restore?.with?.path);
   });
 
-  test("the Bazel job holds no write permission: the workflow stays read-only", () => {
+  test("no job that runs the tree's build may write the cache", () => {
     // When
     const wf = bazel();
-    const [, job] = jobNamed("Bazel");
 
     // Then
     expect(wf.permissions).toEqual({ contents: "read", "pull-requests": "read" });
-    expect(job.permissions).toBeUndefined();
+    for (const key of BAZEL_JOBS) expect(job(key).permissions?.actions).toBeUndefined();
   });
 
   test("a separate retention job alone holds actions: write, after a master save, and keeps one entry", () => {
     // Given
-    const [bazelId] = jobNamed("Bazel");
+    const [cacheId] = jobNamed("Bazel cache");
 
     // When
     const [, retention] = jobNamed("Bazel cache retention");
 
     // Then
     expect(retention.permissions).toEqual({ actions: "write", contents: "read" });
-    expect(([] as string[]).concat(retention.needs ?? [])).toContain(bazelId);
+    expect(([] as string[]).concat(retention.needs ?? [])).toContain(cacheId);
     for (const clause of MASTER_PUSH) expect(retention.if ?? "").toContain(clause);
-    expect(retention.if ?? "").toContain(`needs.${bazelId}.outputs.saved == 'true'`);
+    expect(retention.if ?? "").toContain(`needs.${cacheId}.outputs.saved == 'true'`);
     expect(steps(retention).some(runs(/bun scripts\/bazel-cache\.ts retention --prefix /))).toBe(true);
   });
 
-  test("the Bazel job tells the retention job whether it saved, and under which prefix", () => {
+  test("the saving job tells the retention job whether it saved, and under which prefix", () => {
     // When
-    const [, job] = jobNamed("Bazel");
+    const of = cacheJob();
 
     // Then
-    expect(Object.keys(job.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
+    expect(Object.keys(of.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
   });
   test("the log shows the disk headroom before and after the build, even when the build fails", () => {
     // Given
-    const [, job] = jobNamed("Bazel");
-    const acceptance = indexOf(job, runs(/scripts\/bazel-acceptance\.sh/));
+    const of = job("bazel-shard");
+    const acceptance = indexOf(of, runs(/scripts\/bazel-acceptance\.sh/));
 
     // When
-    const after = indexOf(job, (step) => (step.run ?? "").trim() === "df -h /" && (step.if ?? "").includes("!cancelled()"));
+    const after = indexOf(of, (step) => (step.run ?? "").trim() === "df -h /" && (step.if ?? "").includes("!cancelled()"));
 
     // Then: two runs with a disk cache died with No space left on device
-    expect(steps(job)[acceptance].run ?? "").toMatch(/^df -h \/\n/);
+    expect(steps(of)[acceptance].run ?? "").toMatch(/^df -h \/\n/);
     expect(after).toBe(acceptance + 1);
   });
 

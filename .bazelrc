@@ -72,6 +72,10 @@ common:ci --color=yes
 common:ci --show_progress_rate_limit=30
 common:ci --repo_env=CARGO_BAZEL_TIMEOUT=1800
 test:ci --test_output=errors
+# A failing test target runs up to three times in CI, as nextest's `ci` profile retries every test twice
+# (.config/nextest.toml). Bazel retries the whole target; scripts/bazel-junit.ts warns about one that
+# passed only on a retry. Developer runs do not retry.
+test:ci --flaky_test_attempts=3
 # The PR check lists the labels `bazel query` reports, which does not evaluate target_compatible_with,
 # so it names tddy-desktop's Linux-incompatible targets (macOS-only under Bazel, #1348) explicitly.
 # A wildcard skips them; an explicit label fails analysis unless this flag skips it too.

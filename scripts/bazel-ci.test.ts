@@ -4,8 +4,9 @@ import { join } from "node:path";
 
 /**
  * The `Bazel` PR check: a workflow of its own that builds and tests the Bazel targets a PR reaches,
- * plus their dependents, on a macOS runner, through the same acceptance runner developers use. It is
- * not a required check and never holds the snapshot release; cargo stays the build of record.
+ * plus their dependents, on an Ubuntu runner, through the same acceptance runner developers use. One
+ * job selects the targets, shards build and test them, and `Bazel` is their sum. It is not a required
+ * check and never holds the snapshot release; cargo stays the build of record.
  *
  * These assertions read the workflows as data (Bun.YAML), so they pin properties, not step text.
  *
@@ -20,6 +21,7 @@ type Job = {
   needs?: string | string[];
   "runs-on"?: string;
   "timeout-minutes"?: number;
+  permissions?: Record<string, string>;
   steps?: Step[];
 };
 type Workflow = {
@@ -35,13 +37,24 @@ const WORKFLOWS = join(ROOT, ".github", "workflows");
 const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
 
 const bazel = () => workflow("bazel.yml");
-const bazelJob = (): Job => {
-  const jobs = Object.values(bazel().jobs).filter((job) => job.name === "Bazel");
-  expect(jobs).toHaveLength(1);
-  return jobs[0];
+const job = (key: string): Job => {
+  const found = bazel().jobs[key];
+  expect(found).toBeDefined();
+  return found;
 };
-const steps = (job: Job) => job.steps ?? [];
-const stepRunning = (job: Job, pattern: RegExp) => steps(job).find((step) => pattern.test(step.run ?? ""));
+const selectJob = () => job("bazel-select");
+const shardJob = () => job("bazel-shard");
+/** The jobs that run Bazel on the tree, by key. */
+const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache"];
+/** Of those, the ones that build, with the step that does. */
+const BUILDS: [string, RegExp][] = [
+  ["bazel-shard", /scripts\/bazel-acceptance\.sh/],
+  ["bazel-release-check", /scripts\/bazel-release-check\.sh/],
+];
+const steps = (of: Job) => of.steps ?? [];
+const allSteps = () => Object.values(bazel().jobs).flatMap(steps);
+const indexRunning = (of: Job, pattern: RegExp) => steps(of).findIndex((step) => pattern.test(step.run ?? ""));
+const stepRunning = (of: Job, pattern: RegExp) => steps(of).find((step) => pattern.test(step.run ?? ""));
 
 describe("the Bazel workflow", () => {
   test("is its own workflow, named Bazel, on pull requests (with ready_for_review) and dispatches", () => {
@@ -60,46 +73,62 @@ describe("the Bazel workflow", () => {
 
     // Then
     expect(wf.jobs.gate?.uses).toBe("./.github/workflows/build-gate.yml");
-    expect(bazelJob().needs).toBe("gate");
+    expect(selectJob().needs).toBe("gate");
   });
 
   test("runs only when the gate builds and the change can reach Rust (mode full)", () => {
     // When
-    const condition = bazelJob().if ?? "";
+    const condition = selectJob().if ?? "";
 
-    // Then
+    // Then: the shards and the release build follow from the selection
     expect(condition).toContain("needs.gate.outputs.build == 'true'");
     expect(condition).toContain("needs.gate.outputs.mode == 'full'");
+    for (const [key] of BUILDS) {
+      expect(job(key).needs).toBe("bazel-select");
+      expect(job(key).if).toBe("needs.bazel-select.outputs.mode != 'none'");
+    }
+  });
+
+  test("a draft the gate does not build leaves the check skipped, not green", () => {
+    // When
+    const [sum] = Object.values(bazel().jobs).filter((of) => of.name === "Bazel");
+
+    // Then
+    expect(sum.needs).toContain("gate");
+    expect(sum.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
   });
 
   test("runs on GitHub's Ubuntu 24.04 x86_64 runner, pinned rather than ubuntu-latest, with a bounded timeout", () => {
     // When
-    const job = bazelJob();
+    const jobs = BAZEL_JOBS.map(job);
 
     // Then
-    expect(job["runs-on"]).toBe("ubuntu-24.04");
-    expect(job["timeout-minutes"]).toBeGreaterThan(0);
+    for (const of of jobs) {
+      expect(of["runs-on"]).toBe("ubuntu-24.04");
+      expect(of["timeout-minutes"]).toBeGreaterThan(0);
+    }
   });
 
   test("installs no C toolchain: Bazel brings its own clang and libclang (#1369)", () => {
     // When
-    const run = steps(bazelJob()).map((step) => step.run ?? "").join("\n");
+    const run = allSteps().map((step) => step.run ?? "").join("\n");
 
     // Then
     expect(run).not.toContain("apt.llvm.org");
     expect(run).not.toMatch(/\bclang\b|libclang/);
   });
 
-  test("installs only what Bazel does not deliver, before Bazel runs", () => {
+  test.each(BUILDS)("%s installs only what Bazel does not deliver, before it builds", (key, build) => {
     // Given
-    const all = steps(bazelJob());
-    const install = all.findIndex((step) => /apt-get install/.test(step.run ?? ""));
-    const query = all.findIndex((step) => /bazel.*query/.test(step.run ?? ""));
+    const of = job(key);
+
+    // When
+    const install = indexRunning(of, /apt-get install/);
 
     // Then
     expect(install).toBeGreaterThanOrEqual(0);
-    expect(install).toBeLessThan(query);
-    const words = (all[install].run ?? "").split(/\s+/);
+    expect(install).toBeLessThan(indexRunning(of, build));
+    const words = (steps(of)[install].run ?? "").split(/\s+/);
     expect(words).toContain("pkg-config");
     // #1369's sysroot delivers these; webrtc-sys runs with no host pkg-config, so it never finds libva
     for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libspa-0.2-dev", "libwayland-dev", "libdrm-dev", "libegl-dev", "libgbm-dev", "libxcb1-dev", "libva-dev", "libfontconfig-dev"]) {
@@ -109,7 +138,8 @@ describe("the Bazel workflow", () => {
 
   test("installs no WebKitGTK or GTK stack: under Bazel tddy-desktop is macOS-only (#1348)", () => {
     // When
-    const words = (stepRunning(bazelJob(), /apt-get install/)?.run ?? "").split(/\s+/);
+    const installs = allSteps().map((step) => step.run ?? "").filter((run) => /apt-get install/.test(run));
+    const words = installs.join(" ").split(/\s+/);
 
     // Then
     for (const pkg of ["libwebkit2gtk-4.1-dev", "libjavascriptcoregtk-4.1-dev", "libsoup-3.0-dev", "libgtk-3-dev", "glib-networking", "librsvg2-dev", "libayatana-appindicator3-dev", "libcairo2-dev", "libpango1.0-dev", "libgdk-pixbuf-2.0-dev", "libatk1.0-dev"]) {
@@ -119,59 +149,67 @@ describe("the Bazel workflow", () => {
 
   test("installs zsh, the login shell tddy-agent-launch's Coder back-channel test starts", () => {
     // When
-    const run = stepRunning(bazelJob(), /apt-get install/)?.run ?? "";
+    const run = stepRunning(shardJob(), /apt-get install/)?.run ?? "";
 
     // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell; the runner image has none
     expect(run.split(/\s+/)).toContain("zsh");
   });
 
-  test("reclaims runner disk before the build, as the cargo jobs do", () => {
+  test.each(BUILDS)("%s reclaims runner disk before the build, as the cargo jobs do", (key, build) => {
     // Given
-    const all = steps(bazelJob());
-    const reclaim = all.findIndex((step) => /rm -rf \/usr\/share\/dotnet/.test(step.run ?? ""));
-    const build = all.findIndex((step) => /bazel-acceptance\.sh/.test(step.run ?? ""));
+    const of = job(key);
+
+    // When
+    const reclaim = indexRunning(of, /rm -rf \/usr\/share\/dotnet/);
 
     // Then
     expect(reclaim).toBeGreaterThanOrEqual(0);
-    expect(reclaim).toBeLessThan(build);
+    expect(reclaim).toBeLessThan(indexRunning(of, build));
   });
 
   test("checks out the full history, which the cumulative diff from origin/master needs", () => {
     // When
-    const checkout = steps(bazelJob()).find((step) => (step.uses ?? "").startsWith("actions/checkout"));
+    const checkout = steps(selectJob()).find((step) => (step.uses ?? "").startsWith("actions/checkout"));
 
     // Then
     expect(checkout?.with?.["fetch-depth"]).toBe(0);
   });
 
-  test("turns on the ci Bazel config through the untracked user.bazelrc", () => {
+  test.each(BAZEL_JOBS)("%s turns on the ci Bazel config through the untracked user.bazelrc", (key) => {
     // When
-    const step = stepRunning(bazelJob(), /user\.bazelrc/);
+    const step = stepRunning(job(key), /user\.bazelrc/);
 
     // Then
     expect(step?.run).toContain("--config=ci");
   });
 
-  test("selects with bazel-affected from the workspace query, then runs the acceptance runner on that list", () => {
+  test("selects with bazel-affected from the workspace query, then runs the acceptance runner on each shard's part", () => {
     // Given
-    const job = bazelJob();
+    const selection = steps(selectJob());
+    const shard = steps(shardJob());
 
     // When
-    const all = steps(job);
-    const query = all.findIndex((step) => /bazel\b.*query\b.*--output=streamed_jsonproto/.test(step.run ?? ""));
-    const select = all.findIndex((step) => /bun scripts\/bazel-affected\.ts/.test(step.run ?? ""));
-    const run = all.findIndex((step) => /scripts\/bazel-acceptance\.sh/.test(step.run ?? ""));
+    const query = indexRunning(selectJob(), /bazel\b.*query\b.*--output=streamed_jsonproto/);
+    const select = indexRunning(selectJob(), /bun scripts\/bazel-affected\.ts/);
+    const upload = selection.find((step) => (step.uses ?? "").startsWith("actions/upload-artifact"));
+    const download = shard.findIndex((step) => (step.uses ?? "").startsWith("actions/download-artifact"));
+    const split = indexRunning(shardJob(), /bun scripts\/bazel-shards\.ts/);
+    const run = indexRunning(shardJob(), /scripts\/bazel-acceptance\.sh/);
 
     // Then
     expect(query).toBeGreaterThanOrEqual(0);
     expect(select).toBeGreaterThan(query);
-    expect(run).toBeGreaterThan(select);
-    expect(all[run].if ?? "").toContain("!= 'none'");
+    expect(download).toBeGreaterThanOrEqual(0);
+    expect(shard[download].with?.name).toBe(upload?.with?.name);
+    expect(split).toBeGreaterThan(download);
+    expect(run).toBeGreaterThan(split);
+    // the acceptance runner refuses a list that names nothing, so an empty shard must not reach it
+    expect(shard[run].if).toBe("steps.shard.outputs.targets != '0'");
   });
 
   test("a dispatch selects every target", () => {
     // When
-    const select = stepRunning(bazelJob(), /bun scripts\/bazel-affected\.ts/);
+    const select = stepRunning(selectJob(), /bun scripts\/bazel-affected\.ts/);
 
     // Then
     expect(select?.run).toContain("--all");
@@ -187,17 +225,37 @@ describe("the Bazel workflow", () => {
     expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
-  test("asks for no more than read access", () => {
+  test("asks for no more than read access, plus the check runs the shards publish", () => {
     // When
-    const { permissions } = bazel();
+    const { permissions, jobs } = bazel();
+    const widened = Object.entries(jobs).flatMap(([key, of]) => (of.permissions ? [[key, of.permissions]] : []));
 
     // Then
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
+    expect(Object.fromEntries(widened)).toEqual({
+      "bazel-shard": { contents: "read", checks: "write" },
+      "bazel-cache-retention": { actions: "write", contents: "read" },
+    });
+  });
+
+  test("retries a failing test in CI as many times as nextest does, and nowhere else", () => {
+    // Given
+    const nextest = Bun.TOML.parse(readFileSync(join(ROOT, ".config", "nextest.toml"), "utf8")) as {
+      profile: { default: { retries: number }; ci: { retries: { count: number } } };
+    };
+
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then: nextest counts retries and Bazel counts attempts; nextest's default profile retries nothing
+    const attempts = nextest.profile.ci.retries.count + 1;
+    expect(nextest.profile.default.retries).toBe(0);
+    expect(bazelrc.match(/^.*--flaky_test_attempts.*$/gm)).toEqual([`test:ci --flaky_test_attempts=${attempts}`]);
   });
 
   test("pull requests and dispatches only restore; nothing but a master push saves", () => {
     // When
-    const saves = steps(bazelJob()).filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
+    const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
 
     // Then
     expect(saves.length).toBeGreaterThan(0);
@@ -225,13 +283,14 @@ describe("around the Bazel workflow", () => {
     expect(runs.some((run) => run.includes("gh workflow run bazel.yml"))).toBe(true);
   });
 
-  test("CI's script tests run both Bazel check tests", () => {
+  test("CI's script tests run the Bazel check's tests", () => {
     // When
     const scriptTests = steps(workflow("ci.yml").jobs["generated-code"]).find((step) => step.name === "CI script tests");
 
     // Then
-    expect(scriptTests?.run).toContain("./scripts/bazel-affected.test.ts");
-    expect(scriptTests?.run).toContain("./scripts/bazel-ci.test.ts");
+    for (const name of ["affected", "ci", "shards", "junit", "shards-ci", "release-check"]) {
+      expect(scriptTests?.run).toContain(`./scripts/bazel-${name}.test.ts`);
+    }
   });
 
   test(".bazelrc carries a ci config with download retries", () => {
