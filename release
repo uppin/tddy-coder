@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build optimized production binaries. Uses nix dev shell for consistent toolchain.
+# Build optimized production binaries with Bazel (docs/dev/guides/bazel.md). Needs bazel or bazelisk
+# (TDDY_BAZEL names one kept elsewhere); neither nix nor bun, unless --desktop is given.
 # Output: target/release/tddy-coder, target/release/tddy-tools, target/release/tddy-daemon,
 #         target/release/tddy-supervisor, target/release/tddy-remote-git-repo,
 #         target/release/tddy-askpass, target/release/tddy-session-sync, target/release/tddy-sandbox-runner,
@@ -20,12 +21,15 @@
 #               --build` reported a failure for an artifact nobody had asked for, having already
 #               produced everything it was going to install.
 #
+# Which binaries those are is the `release` set of bazel/binaries.tsv; scripts/bazel-bins.sh builds
+# them and copies each into target/release.
+#
 # tddy-sandbox-runner is the process every jail runs inside itself (sandboxed claude-cli and
 # cursor-cli sessions, and the workspace tool jail). tddy-index-daemon is the process that holds a
 # warm rust-analyzer index per workspace root. ./install and publish.sh both ship what this script
-# builds, so a package missing from this line is a binary missing from every installed host — and
-# ./install pre-flights every name in its INSTALLED_BINARIES array, so a name there and not here
-# fails the install rather than the build.
+# builds, so a binary missing from the set is a binary missing from every installed host — and
+# ./install pre-flights every name in its INSTALLED_BINARIES array, so a name there and not in the
+# set fails the install rather than the build.
 #
 # tddy-ios-emulator is the screen-sharing bridge for a booted iOS Simulator. The daemon resolves it
 # as a sibling of its own executable, both to stream a simulator and to list the booted ones. It
@@ -66,25 +70,6 @@ for arg in "$@"; do
   esac
 done
 
-in_shell() {
-  nix develop --profile ./.nix-profile -c "$@"
-}
-
-in_shell cargo build --release \
-  -p tddy-coder-cli \
-  -p tddy-tools-cli \
-  -p tddy-sandbox-darwin \
-  -p tddy-sandbox-app \
-  -p tddy-sandbox-runner \
-  -p tddy-daemon \
-  -p tddy-supervisor \
-  -p tddy-remote-git-repo-cli \
-  -p tddy-askpass \
-  -p tddy-session-sync-cli \
-  -p tddy-index-daemon \
-  -p tddy-ios-emulator-whole \
-  -p tddy-git-clone
-
 if [[ "$want_installers" == true && "$want_desktop" != true ]]; then
   # Refused rather than implied: --installers alone reads as "build the installers", and quietly
   # turning it into a full desktop build is a different, much longer job than the caller asked for.
@@ -93,9 +78,16 @@ if [[ "$want_installers" == true && "$want_desktop" != true ]]; then
   exit 1
 fi
 
+"$ROOT_DIR/scripts/bazel-bins.sh" --profile release --set release --out target/release
+
 if [[ "$want_desktop" != true ]]; then
   exit 0
 fi
+
+# The desktop build still runs in the nix dev shell.
+in_shell() {
+  nix develop --profile ./.nix-profile -c "$@"
+}
 
 # Order matters and is not interchangeable: `frontendDist` in tauri.conf.json points at
 # packages/tddy-web/dist, and `tauri build` READS that directory rather than building it. Building

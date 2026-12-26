@@ -64,7 +64,8 @@ describe("tests locate workspace binaries by their own profile", () => {
     // Then
     expect(files.length).toBeGreaterThan(0);
     expect(asReport(offences)).toEqual([]);
-  });
+    // Reading every tracked Rust file has outlasted bun's 5 s default on a loaded host.
+  }, 30_000);
 
   test("no TS or JS fixture joins a literal target/debug path to reach a workspace binary", () => {
     // Given

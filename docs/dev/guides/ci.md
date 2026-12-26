@@ -12,7 +12,7 @@ tests that failed.
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
 | `Rust lint` | `cargo fmt --all --check`, then `cargo clippy --workspace --all-targets -- -D warnings` | ~8 min |
-| `Rust build` | `cargo build --workspace --bins --examples` | ~10 min |
+| `Rust build` | `scripts/bazel-bins.sh`: the shipped and test-fixture binaries of `bazel/binaries.tsv`, built with Bazel | not yet measured |
 | `Rust tests` | `cargo nextest run --profile ci`, minus the e2e set, over the workspace as 3 shards (`Rust tests shard i/3`), each a sliding window of package batches (`scripts/nextest-windowed.ts --shard i/3`); one `Rust tests` check stands for them | |
 | `Rust e2e tests` | `cargo nextest run --archive-file … --profile ci`, restricted to the e2e set, run as 6 shards from an archive of just the e2e test targets — tests that need real infrastructure | |
 | `Rust LiveKit e2e tests` | `cargo nextest run --profile ci -p tddy-livekit-compat-tests -p tddy-livekit-testkit`, restricted to `.config/rust-livekit-e2e.filterset` against one shared LiveKit server — the LiveKit adapter contract suites only, no product logic | |
@@ -542,6 +542,9 @@ release](#master-builds-release)): the five binaries `recipes::deployed_binaries
 names plus the four files `./install` reads out of a checkout, uploaded flat as
 `tddy-dist`. The chain leg downloads it, points `TDDY_PREBUILT_DIST_DIR` at it,
 and `BuiltBinaries::from_dist_dir` checks it is complete before a guest boots.
+The set carries no loader closure: Bazel links the binaries against its Debian
+Bullseye sysroot and the system loader, so the guest has everything they name.
+(`from_dist_dir` still carries a `nix-closure.tar.gz` that a dist directory holds.)
 
 The profile is deliberate. On a PR the leg asserts wiring — the unit, the
 privilege drop, the daemon serving — none of which changes with opt-level, and
@@ -562,9 +565,11 @@ needs it.
 
 ### arm64
 
-`Rust build (arm64)` builds the workspace on `ubuntu-24.04-arm`. Native, not
-emulated: `rustc` there is `aarch64-unknown-linux-gnu`, and GitHub's arm64 Linux
-runners are free for public repositories.
+`Rust build (arm64)` builds the same binaries with Bazel on `ubuntu-24.04-arm`.
+Native, not emulated: Bazel builds for the host it runs on, and GitHub's arm64
+Linux runners are free for public repositories. `bazel.yml` runs on x86_64 only,
+so no Bazel cache is saved for arm64 and this job downloads its toolchain and
+crates on every run.
 
 It builds and nothing more, because **an arm64 hosted runner has no `/dev/kvm`
 node at all** — measured, not assumed:
@@ -693,13 +698,14 @@ tests the **release** profile: the build gate decides the profile once —
 `scripts/ci-profile.sh`, unit-tested by `scripts/ci-profile.test.ts` — and
 exposes it as its `profile` output (`debug` | `release`, also the `target/`
 subdirectory the profile builds into). Every job that compiles Rust reads
-`needs.gate.outputs.profile` and derives its cargo flags from it; a release run
-keeps **no cargo cache** — no restore, no save — and only its final binaries
-leave the jobs:
+`needs.gate.outputs.profile` and derives its cargo or Bazel flags from it; a
+release run keeps **no cargo cache** — no restore, no save — and only its final
+binaries leave the jobs:
 
-- `Rust build` and `Rust build (arm64)` compile
-  `cargo build --release --workspace --bins --examples`, stage the fixture and
-  deployment sets from `target/release`, and upload the set the release pipeline
+- `Rust build` and `Rust build (arm64)` run
+  `scripts/bazel-bins.sh --profile release` (`bazel build -c opt`) over the
+  `release`, `dist` and `fixtures` sets, stage the fixture and deployment sets
+  from `target/release`, and upload the set the release pipeline
   hands on as `tddy-release-x86_64-unknown-linux-gnu` /
   `tddy-release-aarch64-unknown-linux-gnu` (1-day artifacts). The staged set is
   exactly what `./install` ships plus `tddy-supervisor`, read from install's
@@ -715,15 +721,18 @@ leave the jobs:
   binaries. Its fixtures are the same `Rust build` binaries, installed into
   `target/debug`.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
-  `--release` and point the suites at them through `TDDY_WORKSPACE_BIN_DIR`.
+  `scripts/bazel-bins.sh --profile release` and point the suites at them through
+  `TDDY_WORKSPACE_BIN_DIR`.
 
 Master still keeps the debug caches pull requests restore warm: two
 **check-less `Cache feed` jobs** (`Cache feed (build)`, `Cache feed (build
 arm64)`) compile the debug workspace — the same commands the release jobs
 replaced — and save the same `build` and `build-arm64` keys a PR restores.
+`Rust build` builds with Bazel now, so nothing restores those two keys; the
+feeds go when cargo does.
 The `test-shard-<i>` keys need no feed: the unit shards build debug on master
-themselves and write them. The feeds run only on release runs, save
-unconditionally, and are not required checks: a failure there is visible in the
+themselves and write them. The feeds run only on release runs, save only on
+`master`, and are not required checks: a failure there is visible in the
 run but blocks nothing.
 
 A PR run is unchanged: `profile=debug`, cargo caches restored and — for the
@@ -732,6 +741,32 @@ properties above are pinned by `scripts/master-release-ci.test.ts`, which reads
 the workflows as data (`Bun.YAML`). The real proof of a release run is master's
 own run after merge; this gate's PR runs only prove the debug path did not
 change.
+
+### Running the release jobs from a branch
+
+Some code runs only with the release profile, which only `master` gets: the
+release build of `Rust build`, `Rust build (arm64)` and the web shards, and the
+snapshot package jobs, the snapshot desktop jobs and the two cache feeds. A pull
+request cannot see that it broke one. A manual run of `ci.yml` or `web.yml`
+takes a `profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
+anything but `debug` or `release` fails the gate):
+
+```
+gh workflow run web.yml --ref <branch> -f profile=release
+gh workflow run ci.yml  --ref <branch> -f profile=release
+```
+
+**Web first.** The desktop jobs embed the web bundle of the latest `Web` run of
+the same commit, and only a release run of `Web` uploads one. Marking a draft
+ready starts a `Web` run of its own, so do that before these two, not after.
+
+The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. The
+cache feeds run too, and save nothing off `master`. A `ci.yml` run that asks for
+a profile has a concurrency group of its own, so it and the pull request's run
+do not cancel each other.
+
+A dispatch builds the branch head, not the merge with `master`: whatever the
+release build needs from `master` has to be in the branch.
 
 ## Snapshot release
 
@@ -879,6 +914,8 @@ for it, so:
 - `purge` is deliberately unset. GitHub already evicts caches LRU past the
   budget and drops entries untouched for 7 days, so purging is a racier version
   of what the platform does for free.
+- `Rust build`, `Rust build (arm64)` and the web shards build with Bazel. They restore the Bazel cache below
+  through `.github/actions/bazel-setup` and save nothing.
 - Cargo artifacts are cached by `Swatinem/rust-cache` under separate keys —
   `lint`, `test-shard-<i>`, `build`, `build-arm64`. They cannot share one:
   clippy, `cargo test` and `cargo build` produce different artifacts for the
@@ -929,7 +966,8 @@ frames of a backtrace lose their line numbers; reproduce locally, where
 
 `webrtc-sys` links LiveKit's prebuilt libwebrtc (~150 MB per architecture), which its build script
 downloads from LiveKit's GitHub release on every cold build — and that host answers 504 for minutes
-at a time. Every job that compiles the workspace first runs `.github/actions/webrtc-prebuilt`: it
+at a time. Every job that compiles the workspace with cargo first runs `.github/actions/webrtc-prebuilt`
+(Bazel pins the same archive itself, in `bazel/libwebrtc.bzl`): it
 restores `~/.cache/livekit-webrtc/<tag>/<triple>` from the Actions cache (key
 `webrtc-<tag>-<triple>`, `linux-x64-release` or `linux-arm64-release`), and only on a miss downloads
 it through the **release-asset API** (`gh api …/releases/assets/<id>`, with the job's token) — not the

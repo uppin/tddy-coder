@@ -13,6 +13,11 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service",
     ],
+    # `echo_server` ships in the snapshot tarball and is a web fixture (bazel/binaries.tsv).
+    examples = {
+        "echo_server": "examples/echo_server.rs",
+        "echo_terminal": "examples/echo_terminal.rs",
+    },
     # `tddy-fs`, `tddy-rpc` and `tddy-service` are dependencies too; the dev-dependency entries only add features cargo has
     # already unified (`tddy-fs` is built with `tokio` for the whole workspace).
     dev_deps = [

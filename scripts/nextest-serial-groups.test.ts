@@ -123,7 +123,8 @@ describe("the repository's serial test-groups", () => {
     const namedButMissing = referencesMatchingNothing(references, workspace);
 
     expect(namedButMissing).toEqual([]);
-  });
+    // The same scan of every package's tests/ tree as above, with the same allowance.
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------------------------

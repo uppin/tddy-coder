@@ -21,6 +21,7 @@ use crate::cloud_init::{
     CloudInitBuildOptions, CloudInitUser, CloudInitUserData, CloudInitWriteFile, IsoTool,
     NinePShare,
 };
+use crate::guest_toolchain::{release_prerequisites_command, GUEST_BAZEL_CONFIG_COMMAND};
 use crate::library::VmLibrary;
 use crate::qemu::uefi_firmware_for;
 use crate::vm::{VmAccel, VmArch, VmError};
@@ -42,8 +43,8 @@ pub const GUEST_CHECKOUT_DIR: &str = "/opt/tddy";
 /// survives the install that follows.
 const GUEST_DAEMON_CONFIG_PATH: &str = "/etc/tddy/daemon.yaml";
 
-/// Extra `nix.conf` settings handed to the Nix installer. `./release`, `./dev` and
-/// `./install` all go through `nix develop`, which needs the flakes experimental features
+/// Extra `nix.conf` settings handed to the Nix installer. `./dev` and `./install` go through
+/// `nix develop`, which needs the flakes experimental features
 /// the multi-user installer does not enable on its own. Passed via the installer's
 /// `--nix-extra-conf-file` rather than written directly to `/etc/nix/nix.conf`, which the
 /// installer refuses to run over.
@@ -118,11 +119,11 @@ pub struct TddyHostSpec {
 ///
 /// 1. Mount the operator's working copy read-only from the reserved 9p tag.
 /// 2. Copy it into a writable checkout and enter it.
-/// 3. Install Nix, because `./release` and `./install` are defined in terms of the repo's
-///    nix dev shell.
-/// 4. `./release` — the Rust binaries.
-/// 5. `bun run build` — the web bundle, which step 6 copies.
-/// 6. `./install --systemd` — binaries, units, and service start.
+/// 3. Install what `./release` needs: `pkg-config` and the pinned bazelisk.
+/// 4. Install Nix, because the web build and `./install` run in the repo's nix dev shell.
+/// 5. `./release` — the Rust binaries, built with Bazel outside that shell.
+/// 6. `bun run build` — the web bundle, which step 7 copies.
+/// 7. `./install --systemd` — binaries, units, and service start.
 pub fn tddy_host_user_data(spec: &TddyHostSpec) -> CloudInitUserData {
     CloudInitUserData {
         hostname: Some(spec.hostname.clone()),
@@ -134,13 +135,14 @@ pub fn tddy_host_user_data(spec: &TddyHostSpec) -> CloudInitUserData {
             plain_text_passwd: None,
             lock_passwd: None,
         }],
-        // Everything the build needs *before* Nix exists: curl + ca-certificates fetch the
-        // installer, xz-utils unpacks its tarball, rsync copies the share, and git backs
-        // both the flake and cargo's dependency fetches.
+        // Needed *before* Nix exists: curl + ca-certificates fetch the installer and bazelisk,
+        // xz-utils unpacks the installer's tarball, rsync copies the share, git backs the flake and
+        // Bazel's git dependencies, and some `-sys` build scripts probe the host with pkg-config.
         packages: vec![
             "ca-certificates".to_string(),
             "curl".to_string(),
             "git".to_string(),
+            "pkg-config".to_string(),
             "rsync".to_string(),
             "xz-utils".to_string(),
         ],
@@ -247,9 +249,10 @@ fn provisioning_runcmd() -> Vec<String> {
         // handed, not a revision it could check out.
         format!(
             "rsync -a --exclude=/.git --exclude=/.nix-profile --exclude=/target \
-             --exclude=/node_modules {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/ && cd \
-             {GUEST_CHECKOUT_DIR}"
+             --exclude=/node_modules --exclude=/user.bazelrc {GUEST_SOURCE_MOUNT}/ \
+             {GUEST_CHECKOUT_DIR}/ && cd {GUEST_CHECKOUT_DIR}"
         ),
+        release_prerequisites_command(),
         // `HOME` is exported explicitly for every Nix-touching step: cloud-init runs
         // `runcmd` with a minimal environment that has none, and the installer refuses
         // outright with `install: $HOME is not set` — *after* downloading its tarball, so
@@ -260,7 +263,7 @@ fn provisioning_runcmd() -> Vec<String> {
              {NIX_INSTALLER_PATH} --daemon --yes --nix-extra-conf-file \
              {GUEST_NIX_EXTRA_CONF_PATH}"
         ),
-        format!("export HOME=/root && {SOURCE_NIX_PROFILE} && ./release"),
+        format!("export HOME=/root && {GUEST_BAZEL_CONFIG_COMMAND} && ./release"),
         format!(
             "export HOME=/root && {SOURCE_NIX_PROFILE} && ./dev bun install && ./dev bun run build"
         ),

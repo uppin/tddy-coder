@@ -1,6 +1,7 @@
 use crate::vm::VmError;
 use bytes::Bytes;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::Arc;
 use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
@@ -10,6 +11,7 @@ use tddy_build_qemu::QemuPlugin;
 use tddy_rpc::Status;
 use tddy_service::proto::vm::BuildVmImageProgress;
 use tddy_task::{TaskBody, TaskChannel, TaskContext, TaskStatus};
+use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
@@ -294,32 +296,16 @@ enum HostToolchain {
     Docker { image_tag: String },
 }
 
-/// Directory containing the bundled Dockerfile for the toolchain image, resolved relative
-/// to this crate's manifest so it doesn't depend on the process's cwd.
-fn docker_toolchain_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docker/buildroot-host")
-}
+/// The toolchain image's Dockerfile, compiled in (no source tree at run time) for `docker build -`.
+const TOOLCHAIN_DOCKERFILE: &str = include_str!("../docker/buildroot-host/Dockerfile");
 
-/// Tag for the Buildroot host-toolchain image, content-addressed by the Dockerfile's own
-/// bytes so an edit to `docker/buildroot-host/Dockerfile` automatically busts the cache —
-/// [`ensure_docker_image`] only checks whether a tag already exists, so without this an
-/// edited Dockerfile would silently keep reusing a stale image built from the old one.
-///
-/// Errors rather than falling back to a static tag if the bundled Dockerfile can't be
-/// read: silently reverting to the non-content-addressed tag would mean the very staleness
-/// bug this exists to prevent could recur without any signal.
-fn docker_toolchain_image_tag() -> Result<String, PipelineError> {
-    let dockerfile = docker_toolchain_dir().join("Dockerfile");
-    let contents = tddy_fs::Fs::read(&tddy_fs::DiskFs, &dockerfile).map_err(|e| {
-        PipelineError::Failed(format!(
-            "failed to read bundled Dockerfile {}: {e}",
-            dockerfile.display()
-        ))
-    })?;
+/// Tag of the toolchain image, a hash of [`TOOLCHAIN_DOCKERFILE`]: [`ensure_docker_image`] only
+/// checks that a tag exists, so without it an edited Dockerfile would keep reusing a stale image.
+fn docker_toolchain_image_tag() -> String {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    contents.hash(&mut hasher);
-    Ok(format!("tddy-buildroot-host:{:016x}", hasher.finish()))
+    TOOLCHAIN_DOCKERFILE.as_bytes().hash(&mut hasher);
+    format!("tddy-buildroot-host:{:016x}", hasher.finish())
 }
 
 /// Decide where `make` should run. `TDDY_VM_BUILD_TOOLCHAIN=native|docker` overrides the
@@ -329,11 +315,11 @@ fn host_toolchain() -> Result<HostToolchain, PipelineError> {
     Ok(
         match std::env::var("TDDY_VM_BUILD_TOOLCHAIN").ok().as_deref() {
             Some("docker") => HostToolchain::Docker {
-                image_tag: docker_toolchain_image_tag()?,
+                image_tag: docker_toolchain_image_tag(),
             },
             Some("native") => HostToolchain::Native,
             _ if cfg!(target_os = "macos") => HostToolchain::Docker {
-                image_tag: docker_toolchain_image_tag()?,
+                image_tag: docker_toolchain_image_tag(),
             },
             _ => HostToolchain::Native,
         },
@@ -352,19 +338,31 @@ async fn ensure_docker_image(image_tag: &str) -> Result<(), PipelineError> {
         return Ok(());
     }
 
-    let build = tokio::process::Command::new("docker")
-        .args(["build", "-t", image_tag])
-        .arg(docker_toolchain_dir())
-        .output()
-        .await
+    let mut docker = tokio::process::Command::new("docker")
+        .args(["build", "-t", image_tag, "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| PipelineError::Failed(format!("docker build launch failed: {e}")))?;
+    let mut stdin = docker
+        .stdin
+        .take()
+        .ok_or_else(|| PipelineError::Failed("docker build has no stdin".to_string()))?;
+    let written = stdin.write_all(TOOLCHAIN_DOCKERFILE.as_bytes()).await;
+    drop(stdin); // end of the Dockerfile
+    let build = docker
+        .wait_with_output()
+        .await
+        .map_err(|e| PipelineError::Failed(format!("waiting for docker build failed: {e}")))?;
+    // A docker that fails before reading breaks the pipe: report what it said, not the pipe.
     if !build.status.success() {
         let stderr = String::from_utf8_lossy(&build.stderr);
         return Err(PipelineError::Failed(format!(
             "docker build for {image_tag} failed: {stderr}"
         )));
     }
-    Ok(())
+    written.map_err(|e| PipelineError::Failed(format!("writing the Dockerfile to docker: {e}")))
 }
 
 /// Query the CPU count actually available inside the Docker VM by running `nproc` in a
@@ -1321,4 +1319,23 @@ pub async fn build_vm_image(repo_root: &Path, build_target: &str) -> Result<Path
     .map_err(|e| VmError::BuildFailed(e.to_string()))?;
 
     Ok(output_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_toolchain_dockerfile_takes_nothing_from_a_build_context() {
+        // Given: `docker build -` is sent the Dockerfile alone
+        let instructions = TOOLCHAIN_DOCKERFILE.lines().map(str::trim_start);
+
+        // When
+        let reading_the_context: Vec<&str> = instructions
+            .filter(|line| line.starts_with("COPY ") || line.starts_with("ADD "))
+            .collect();
+
+        // Then
+        assert_eq!(reading_the_context, Vec::<&str>::new());
+    }
 }

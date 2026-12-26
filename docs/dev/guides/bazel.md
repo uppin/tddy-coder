@@ -1,9 +1,10 @@
 # Bazel build of the Rust crates
 
-Bazel builds the Rust workspace **beside** nix + cargo. cargo stays the build of record: nothing in
-`Cargo.toml`, `Cargo.lock`, `flake.nix`, `./test` or `.cargo/config.toml` depends on Bazel, and the one CI job
-that runs Bazel — the non-required `Bazel` PR check, [§ CI](#ci) — gates nothing a cargo job gates. Bazel needs
-no nix shell.
+Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
+`./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
+while cargo still builds the desktop application (`tauri build`) and runs the tests, the lint and the dev
+launchers. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+(crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -22,6 +23,37 @@ version the nix shell resolves), Linux uses a hermetic Clang + Debian Bullseye s
 `libpipewire-0.3-dev`, `libspa-0.2-dev`, `libglib2.0-dev`, or `pkg-config` needed), and macOS uses the
 host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 
+## Building binaries
+
+`bazel/binaries.tsv` is the one table of the binaries this repository builds: the Cargo name, the Bazel label and
+the sets each belongs to (`release`: what `./release` leaves; `dist`: what `./install` ships plus the supervisor;
+`dev`: what a development stack starts; `fixtures`: what tests start). `scripts/bazel-bins.sh` builds from it and
+stages the result:
+
+```
+scripts/bazel-bins.sh --profile release --set release --out target/release
+scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_server --out target/debug
+```
+
+`release` is `bazel build -c opt`. Each output is **copied**, mode 755, to its Cargo name, so `./install`,
+`publish.sh`, the dev configs and the test fixtures read `target/<profile>` as before. A symlink would not do:
+on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. The script runs
+Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed version); `TDDY_BAZEL` names a
+`bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
+
+The binaries link against the Bullseye sysroot and the system loader: no nix store path, no RPATH, nothing to
+`patchelf` and no loader closure to ship. `-c opt` matches cargo's release profile (this workspace sets no
+`[profile.release]`): optimisation level 3, no debuginfo, unwinding panics, no LTO.
+
+What differs from a binary cargo builds, and matters to product code:
+
+- **There is no source tree at run time.** `CARGO_MANIFEST_DIR` names a directory of the build sandbox. Embed a
+  file with `include_str!` / `include_dir!`; never read it through that path.
+- **`CARGO_PKG_NAME` is the target's name** (`bin-tddy-coder`), so a clap command that prints a version needs an
+  explicit `name`.
+- **Features are the union `crate_features` lists**, test-support features included, as in a
+  `cargo build --workspace`.
+
 ## Files
 
 | File | What it holds |
@@ -32,6 +64,8 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
+| `bazel/binaries.tsv`, `scripts/bazel-bins.sh` | The shipped binaries and the script that builds and stages them |
+| `.github/actions/bazel-setup` | What a CI job that builds binaries needs: `pkg-config`, the Bazel cache, the `ci` config |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
 | `bazel/linux_desktop_sysroot.bzl`, `bazel/linux-desktop-packages.json` | `tddy-desktop`'s own Linux sysroot ([The desktop sysroot](#the-desktop-sysroot)) |
 | `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
@@ -263,10 +297,14 @@ For a package `name` (its Cargo name, dashes kept):
 |---|---|
 | `name` | the library (`rust_library`, crate name with `_`); for a bin-only package, its binary |
 | `bin-<bin>` | a `[[bin]]` of a package that also has a library |
+| `example-<name>` | `cargo build --example <name>` (the `examples` argument); `testonly`, since it takes the dev-dependencies |
 | `<name>-unit` | `cargo test --lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
 | `nonhermetic-<name>-unit` | `nonhermetic_unit_tests` run with `--exact` outside the sandbox (`--config=<nonhermetic_tag>`) |
 | `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
 | `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<nonhermetic_tag>` |
+
+Every target compiles with the version the workspace manifests declare as `CARGO_PKG_VERSION`
+(`_VERSION` in `bazel/rust.bzl`; rules_rust's default is `0.0.0`).
 
 `crate_features` lists the features cargo resolves for the package across the workspace (a
 dev-dependency on itself with features turns those on). Tests run from the runfiles root with the
