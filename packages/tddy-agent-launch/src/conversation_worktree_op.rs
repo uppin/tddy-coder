@@ -7,6 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use serde_json::{json, Value};
 use tddy_rpc::Status;
@@ -35,6 +36,7 @@ use tddy_subagent_worktree::{
 /// An id that could escape its directory or branch namespace is refused before anything is looked
 /// up.
 pub async fn run_conversation_worktree_op(
+    git: &GitProgram,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,
@@ -43,7 +45,7 @@ pub async fn run_conversation_worktree_op(
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
     let worktrees = ConversationWorktrees::new(
-        tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git.clone(),
         std::sync::Arc::new(tddy_fs::DiskFs),
         session_worktree,
         session_id,

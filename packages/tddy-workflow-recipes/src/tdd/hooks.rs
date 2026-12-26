@@ -7,6 +7,7 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
 use tddy_core::changeset::{
@@ -32,6 +33,7 @@ mod after;
 
 /// Hooks for the TDD workflow. Handles file I/O. Event emission for TUI when event_tx is set.
 pub struct TddWorkflowHooks {
+    git: GitProgram,
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -41,10 +43,12 @@ pub struct TddWorkflowHooks {
 impl TddWorkflowHooks {
     /// Create hooks for CLI path (file I/O only, no events).
     pub fn new(
+        git: GitProgram,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
     ) -> Self {
         Self {
+            git,
             recipe,
             manifest,
             event_tx: None,
@@ -54,11 +58,13 @@ impl TddWorkflowHooks {
 
     /// Create hooks with event emission for TUI (GoalStarted, StateChange).
     pub fn with_event_tx(
+        git: GitProgram,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: mpsc::Sender<WorkflowEvent>,
     ) -> Self {
         Self {
+            git,
             recipe,
             manifest,
             event_tx: Some(event_tx),
@@ -67,11 +73,13 @@ impl TddWorkflowHooks {
     }
 
     pub fn with_event_tx_optional(
+        git: GitProgram,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     ) -> Self {
         Self {
+            git,
             recipe,
             manifest,
             event_tx,
@@ -181,6 +189,7 @@ impl RunnerHooks for TddWorkflowHooks {
             match task_id {
                 "acceptance-tests" => {
                     hooks_common::ensure_worktree_for_session(
+                        &self.git,
                         &*self.fs,
                         &session_dir,
                         context,

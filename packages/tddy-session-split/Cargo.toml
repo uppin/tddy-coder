@@ -41,10 +41,11 @@ tddy-task = { path = "../tddy-task" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
 uuid = { version = "1", features = ["v4", "v7"] }
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }

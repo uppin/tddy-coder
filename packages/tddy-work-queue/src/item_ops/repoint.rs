@@ -1,6 +1,7 @@
 //! Repointing a node onto a new base, and realigning its branch and PR with its recorded parents.
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkItem;
 
@@ -39,6 +40,7 @@ use super::order::assign_missing_display_order;
 /// rebase and no PR of its own to re-target — and an unstarted node is precisely the one this
 /// recovery exists for.
 pub fn repoint_work_item(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -99,12 +101,15 @@ pub fn repoint_work_item(
     // whole effect, since there is nothing to rebase and no pull request of its own to re-target.
     if let Some(branch) = node.branch.as_deref() {
         realign_node_to_effective_base(
+            git,
             "repoint_work_item",
             session_dir,
             repo_root,
-            node_id,
-            branch,
-            default_branch,
+            NodeBranch {
+                node_id,
+                branch,
+                default_branch,
+            },
             gh,
         )?;
     }
@@ -116,6 +121,13 @@ pub fn repoint_work_item(
         .node(node_id)
         .cloned()
         .ok_or_else(|| format!("repoint_work_item: node '{node_id}' vanished after repoint"))
+}
+
+/// The node being realigned: its branch, and the default branch its base chain ends at.
+pub(super) struct NodeBranch<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) branch: &'a str,
+    pub(super) default_branch: &'a str,
 }
 
 /// Bring a branch-owning node's git branch and GitHub PR in line with the parents now recorded for
@@ -139,14 +151,18 @@ pub fn repoint_work_item(
 ///
 /// [`set_work_item_parents`]: super::set_work_item_parents
 pub(super) fn realign_node_to_effective_base(
+    git: &GitProgram,
     op: &str,
     session_dir: &Path,
     repo_root: &Path,
-    node_id: &str,
-    branch: &str,
-    default_branch: &str,
+    node: NodeBranch<'_>,
     gh: &dyn tddy_github::pr_api::GithubPrApi,
 ) -> Result<(), String> {
+    let NodeBranch {
+        node_id,
+        branch,
+        default_branch,
+    } = node;
     use crate::git_ops::{force_push_with_lease, local_branch_exists, merge_base, rebase_onto};
 
     // Effective base after the parent change: strip the `origin/` prefix so it names a branch usable
@@ -165,18 +181,18 @@ pub(super) fn realign_node_to_effective_base(
         .to_string();
 
     // Rebase + force-push only when the branch is local; remote-only branches skip git ops.
-    if local_branch_exists(repo_root, branch) {
-        let old_base = merge_base(repo_root, branch, &effective_base)
+    if local_branch_exists(git, repo_root, branch) {
+        let old_base = merge_base(git, repo_root, branch, &effective_base)
             .unwrap_or_else(|_| effective_base.clone());
-        if let Err(e) = rebase_onto(repo_root, &effective_base, &old_base, branch) {
+        if let Err(e) = rebase_onto(git, repo_root, &effective_base, &old_base, branch) {
             let err_msg = e.to_string();
             record_rebase_error(op, session_dir, node_id, &err_msg)?;
             return Err(format!(
                 "{op}: rebase of {branch} onto {effective_base} failed: {err_msg}"
             ));
         }
-        let expected_sha = tddy_git_exec::git_command()
-            .map_err(|e| e.to_string())?
+        let expected_sha = git
+            .command()
             .current_dir(repo_root)
             .args(["rev-parse", branch])
             .output()
@@ -184,11 +200,9 @@ pub(super) fn realign_node_to_effective_base(
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let remote = tddy_git_exec::resolved_git_program()
-            .ok()
-            .and_then(|git| tddy_git::detect_default_remote_name(&git, repo_root))
+        let remote = tddy_git::detect_default_remote_name(git, repo_root)
             .unwrap_or_else(|| "origin".to_string());
-        if let Err(e) = force_push_with_lease(repo_root, &remote, branch, &expected_sha) {
+        if let Err(e) = force_push_with_lease(git, repo_root, &remote, branch, &expected_sha) {
             log::warn!("{op}: force-push failed for {branch}: {e}");
         }
     }

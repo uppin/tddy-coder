@@ -121,7 +121,10 @@ fn a_commit_pushed_to_an_ancestor_after_the_cut_is_in_the_items_inbox_attributed
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // Then — reaching n2 and n3 alike, attributed to n1
@@ -139,7 +142,10 @@ fn an_items_outbox_equals_its_successors_inbox_entries_from_it() {
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // When
@@ -159,7 +165,10 @@ fn one_commit_can_be_clean_for_one_item_and_conflicting_for_the_next() {
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // When
@@ -182,7 +191,10 @@ fn trunk_commits_are_an_external_source_listed_first() {
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "one.txt", "one\nmore\n", "more one");
     repo.push_to("master", "g.txt", "g\ntrunk\n", "trunk moved");
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // Then
@@ -210,7 +222,7 @@ fn the_analysis_changes_no_local_branch_index_or_worktree() {
         git(&clone, &["rev-parse", "HEAD"]),
         git(&clone, &["status", "--porcelain"]),
     );
-    let flow = CommitFlow::new(&clone);
+    let flow = CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), &clone);
 
     // When
     flow.fetch().expect("fetch");
@@ -235,7 +247,10 @@ fn unchanged_tips_answer_from_the_cache() {
     // Given
     let repo = AStackedRepo::new();
     repo.push_to("feat/one", "f.txt", "fix\nsecond\n", "fix one");
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // When
@@ -250,7 +265,10 @@ fn unchanged_tips_answer_from_the_cache() {
 fn an_items_own_commits_are_those_beyond_its_line_parent() {
     // Given
     let repo = AStackedRepo::new();
-    let flow = CommitFlow::new(repo.an_analysis_clone());
+    let flow = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.an_analysis_clone(),
+    );
     flow.fetch().expect("fetch");
 
     // When

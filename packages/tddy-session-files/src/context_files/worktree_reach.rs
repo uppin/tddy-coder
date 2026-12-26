@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_sandbox::{
     context_reach_on, is_withheld_through_a_link, matches_context_globs, root_relative,
@@ -21,15 +22,18 @@ pub(super) struct WorktreeReach<'a> {
     globs: &'a [&'a str],
     guidance_files: &'a [std::path::PathBuf],
     walked: Option<Cow<'a, ContextReach>>,
+    git: &'a GitProgram,
 }
 
 impl<'a> WorktreeReach<'a> {
     pub(super) fn of(
+        git: &'a GitProgram,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
     ) -> Self {
         Self {
+            git,
             worktree_root,
             globs,
             guidance_files,
@@ -38,12 +42,14 @@ impl<'a> WorktreeReach<'a> {
     }
 
     pub(super) fn already_walked(
+        git: &'a GitProgram,
         worktree_root: &'a Path,
         globs: &'a [&'a str],
         guidance_files: &'a [std::path::PathBuf],
         reach: &'a ContextReach,
     ) -> Self {
         Self {
+            git,
             worktree_root,
             globs,
             guidance_files,
@@ -56,8 +62,7 @@ impl<'a> WorktreeReach<'a> {
             Some(reach) => reach,
             None => Cow::Owned(
                 context_reach_on(
-                    &tddy_git_exec::resolved_git_program()
-                        .map_err(|e| Status::internal(e.to_string()))?,
+                    self.git,
                     &tddy_fs::DiskFs,
                     self.worktree_root,
                     self.globs,

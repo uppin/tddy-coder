@@ -38,7 +38,11 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
     // An initial changeset must exist for the controller's persist step to read/update it.
     write_changeset(session_dir.path(), &Changeset::default()).unwrap();
 
-    let recipe = resolve_workflow_recipe_from_cli_name(recipe_name).expect("recipe must resolve");
+    let recipe = resolve_workflow_recipe_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        recipe_name,
+    )
+    .expect("recipe must resolve");
     let workflow = set_up_managed_workflow(
         "test-session",
         recipe,

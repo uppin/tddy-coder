@@ -25,7 +25,7 @@ uuid = { version = "1", features = ["v4"] }
 # `rpc::WorkQueueStatusStream`: the channel-backed stream the status RPC answers with.
 tokio = { version = "1", features = ["sync"] }
 futures-util = "0.3"
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

@@ -73,12 +73,13 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 # An activity filter's `text` is a regular expression matched per line over a call's input and
 # output (`^REPORT:`) — the same crate the work-queue and discovery filters already use.
 regex = "1"
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `#[tokio::test]` in `tests/operator_channel_subscriber_acceptance.rs` — the bus publishes async;

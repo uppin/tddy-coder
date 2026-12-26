@@ -142,6 +142,7 @@ impl WorkQueueRpcHandler {
                 None => tddy_github::pr_api::RealGithubPrApi::without_credential(owner_repo),
             };
             tddy_work_queue::item_ops::repoint_work_item(
+                &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
                 &session_dir_for_op,
                 &repo_root,
                 &node_id,

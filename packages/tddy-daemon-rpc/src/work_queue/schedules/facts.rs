@@ -3,6 +3,7 @@
 use super::*;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_github::pr_api::{CheckStatus, PrDetail, PrState};
@@ -110,6 +111,7 @@ pub(super) fn checks_of(runs: &[tddy_github::pr_api::CheckRun]) -> ChecksVerdict
 }
 
 pub(super) fn worktree_of(
+    git: &GitProgram,
     item: &WorkItem,
     sessions_base: &Path,
 ) -> Result<WorktreeVerdict, String> {
@@ -123,7 +125,7 @@ pub(super) fn worktree_of(
         .map_err(|e| format!("session metadata: {e}"))?
         .repo_path
         .ok_or_else(|| "the item's session has no worktree".to_string())?;
-    let state = read_sync_state(Path::new(&worktree)).map_err(|e| e.to_string())?;
+    let state = read_sync_state(git, Path::new(&worktree)).map_err(|e| e.to_string())?;
     Ok(if !state.dirty_files.is_empty() {
         WorktreeVerdict::Dirty
     } else if state.status == SyncStatus::InSync {

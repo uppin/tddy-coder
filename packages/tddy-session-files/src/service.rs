@@ -18,6 +18,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitResolver;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -112,6 +113,8 @@ pub struct SessionFilesPorts {
     /// The filesystem this host reads and writes through — `DiskFs` in production, `MemFs` in a
     /// test that drives the service without touching disk.
     pub fs: Arc<dyn tddy_fs::Fs>,
+    /// The git that lists the files of a session's worktree.
+    pub git: GitResolver,
 }
 
 /// The `session_files.SessionFilesService` implementation.
@@ -196,10 +199,13 @@ impl SessionFilesServiceImpl {
         let scope =
             HostDocumentScope::try_from(req.scope).unwrap_or(HostDocumentScope::Unspecified);
         crate::host_documents::resolve_host_document_on(
+            &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
-            &os_user,
-            &self.ports.tddy_data_dir,
-            &self.ports.staging_base_dir,
+            crate::host_documents::HostDocumentRoots {
+                os_user: &os_user,
+                tddy_data_dir: &self.ports.tddy_data_dir,
+                staging_base_dir: &self.ports.staging_base_dir,
+            },
             scope,
             &req.session_id,
             &req.project_id,
@@ -308,11 +314,13 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
                 .context_scopes
                 .scope_for(&req.session_token, &req.session_id, &req.agent)?;
         let max_bytes = self.ports.max_attachment_bytes;
+        let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let entries = read_within_deadline(
             "StreamContextManifest",
             self.ports.context_read_deadline,
             move || {
                 crate::context_files::context_manifest(
+                    &git,
                     &scope.worktree_root,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
                     &scope.guidance_files,
@@ -338,11 +346,13 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
         let max_bytes = self.ports.max_attachment_bytes;
         let rel_path = req.rel_path;
         let fs = Arc::clone(&self.ports.fs);
+        let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let bytes = read_within_deadline(
             "StreamReadContextFile",
             self.ports.context_read_deadline,
             move || {
                 crate::context_files::read_context_file_bytes_on(
+                    &git,
                     &*fs,
                     &scope.worktree_root,
                     &rel_path,
@@ -375,11 +385,13 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
         let max_bytes = self.ports.max_attachment_bytes;
         let rel_paths = req.rel_paths;
         let fs = Arc::clone(&self.ports.fs);
+        let git = (self.ports.git)().map_err(|e| Status::internal(e.to_string()))?;
         let files = read_within_deadline(
             "StreamReadContextFileBatch",
             self.ports.context_read_deadline,
             move || {
                 crate::context_files::read_context_files_bytes_on(
+                    &git,
                     &*fs,
                     &scope.worktree_root,
                     &rel_paths,
@@ -532,10 +544,13 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
         let scope =
             HostDocumentScope::try_from(req.scope).unwrap_or(HostDocumentScope::Unspecified);
         let doc = crate::host_documents::read_host_document_bytes_on(
+            &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
-            &os_user,
-            &self.ports.tddy_data_dir,
-            &self.ports.staging_base_dir,
+            crate::host_documents::HostDocumentRoots {
+                os_user: &os_user,
+                tddy_data_dir: &self.ports.tddy_data_dir,
+                staging_base_dir: &self.ports.staging_base_dir,
+            },
             scope,
             &req.session_id,
             &req.project_id,

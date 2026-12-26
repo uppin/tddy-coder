@@ -50,7 +50,12 @@ fn git(cwd: &Path, args: &[&str]) -> String {
 
 /// The status code of a refused read, for a test that is about the refusal.
 fn refused(root: &Path, rel_path: &str, cap: u64) -> tddy_rpc::Code {
-    match read_worktree_file_bytes(root, rel_path, cap) {
+    match read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        root,
+        rel_path,
+        cap,
+    ) {
         Err(status) => status.code(),
         Ok(bytes) => panic!(
             "expected {rel_path} to be refused, got {} bytes",
@@ -73,7 +78,13 @@ fn reads_a_png_byte_for_byte() {
     a_worktree_containing(repo.path(), &[("logo.png", &png)]);
 
     // When
-    let read = read_worktree_file_bytes(repo.path(), "logo.png", A_ROOMY_CAP).expect("must read");
+    let read = read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "logo.png",
+        A_ROOMY_CAP,
+    )
+    .expect("must read");
 
     // Then — the unary reader answers FAILED_PRECONDITION for exactly this file.
     assert_eq!(read, png);
@@ -86,7 +97,13 @@ fn reads_a_lone_continuation_byte_that_is_not_valid_utf8() {
     a_worktree_containing(repo.path(), &[("odd.bin", &[0x80][..])]);
 
     // When
-    let read = read_worktree_file_bytes(repo.path(), "odd.bin", A_ROOMY_CAP).expect("must read");
+    let read = read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "odd.bin",
+        A_ROOMY_CAP,
+    )
+    .expect("must read");
 
     // Then
     assert_eq!(read, vec![0x80]);
@@ -100,7 +117,13 @@ fn reads_a_utf16_file_without_transcoding_it() {
     a_worktree_containing(repo.path(), &[("notes.txt", &utf16)]);
 
     // When
-    let read = read_worktree_file_bytes(repo.path(), "notes.txt", A_ROOMY_CAP).expect("must read");
+    let read = read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "notes.txt",
+        A_ROOMY_CAP,
+    )
+    .expect("must read");
 
     // Then the bytes are the file's own, not a re-encoding of them.
     assert_eq!(read, utf16);
@@ -114,7 +137,13 @@ fn reads_a_file_larger_than_the_unary_readers_one_megabyte_cap_without_truncatin
     a_worktree_containing(repo.path(), &[("big.txt", &big)]);
 
     // When
-    let read = read_worktree_file_bytes(repo.path(), "big.txt", A_ROOMY_CAP).expect("must read");
+    let read = read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "big.txt",
+        A_ROOMY_CAP,
+    )
+    .expect("must read");
 
     // Then every byte comes back: a truncated mirror is a wrong mirror, and nothing downstream
     // could tell it from a correct one.
@@ -129,7 +158,13 @@ fn reads_an_empty_file_as_zero_bytes() {
     a_worktree_containing(repo.path(), &[("empty.txt", &[][..])]);
 
     // When
-    let read = read_worktree_file_bytes(repo.path(), "empty.txt", A_ROOMY_CAP).expect("must read");
+    let read = read_worktree_file_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "empty.txt",
+        A_ROOMY_CAP,
+    )
+    .expect("must read");
 
     // Then it is a successful read of nothing, not a failure.
     assert_eq!(read, Vec::<u8>::new());

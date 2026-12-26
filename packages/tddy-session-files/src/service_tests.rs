@@ -86,6 +86,7 @@ impl AHost {
             context_scopes: Arc::new(NoContextScope),
             context_read_deadline: std::time::Duration::from_secs(300),
             fs: Arc::new(tddy_fs::DiskFs),
+            git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         }
     }
 
@@ -371,9 +372,12 @@ fn refuses_a_staged_file_whose_upload_never_completed() {
 
     // When
     let outcome = host_documents::resolve_host_document(
-        OS_USER,
-        &host.tddy_data_dir,
-        &host.staging_base_dir,
+        &tddy_workspace_bins::git_stub::git_program(),
+        host_documents::HostDocumentRoots {
+            os_user: OS_USER,
+            tddy_data_dir: &host.tddy_data_dir,
+            staging_base_dir: &host.staging_base_dir,
+        },
         HostDocumentScope::StagedAttachment,
         "",
         "",
@@ -402,9 +406,12 @@ fn serves_a_staged_file_once_its_upload_completed() {
 
     // When
     let resolved = host_documents::resolve_host_document(
-        OS_USER,
-        &host.tddy_data_dir,
-        &host.staging_base_dir,
+        &tddy_workspace_bins::git_stub::git_program(),
+        host_documents::HostDocumentRoots {
+            os_user: OS_USER,
+            tddy_data_dir: &host.tddy_data_dir,
+            staging_base_dir: &host.staging_base_dir,
+        },
         HostDocumentScope::StagedAttachment,
         "",
         "",

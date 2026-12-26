@@ -111,9 +111,12 @@ fn resolves_under_the_owning_sessions_work_queue_files_directory() {
 
     // When
     let resolved = resolve_host_document(
-        std::env::var("USER").expect("USER").as_str(),
-        data.path(),
-        Path::new("/nonexistent-staging-base"),
+        &tddy_workspace_bins::git_stub::git_program(),
+        tddy_session_files::host_documents::HostDocumentRoots {
+            os_user: std::env::var("USER").expect("USER").as_str(),
+            tddy_data_dir: data.path(),
+            staging_base_dir: Path::new("/nonexistent-staging-base"),
+        },
         HostDocumentScope::WorkQueueFile,
         OWNER_SESSION,
         "",
@@ -142,13 +145,15 @@ fn a_file_outside_the_scope_root_is_refused_even_when_it_exists() {
 
     // When
     let err = resolve_host_document(
-        std::env::var("USER").expect("USER").as_str(),
-        data.path(),
-        Path::new("/nonexistent-staging-base"),
+        &tddy_workspace_bins::git_stub::git_program(),
+        tddy_session_files::host_documents::HostDocumentRoots {
+            os_user: std::env::var("USER").expect("USER").as_str(),
+            tddy_data_dir: data.path(),
+            staging_base_dir: Path::new("/nonexistent-staging-base"),
+        },
         HostDocumentScope::WorkQueueFile,
         OWNER_SESSION,
-        "",
-        // A path that would resolve inside the root's *parent* if the containment gate were lenient.
+        "", // A path that would resolve inside the root's *parent* if the containment gate were lenient.
         &format!("{ITEM}/../secrets/spec.md"),
     )
     .expect_err("must be refused");

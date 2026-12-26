@@ -77,9 +77,14 @@ async fn serve_without_ssh_config_host_still_packs_the_local_repo() {
     ];
 
     // When
-    let (relay, frames) = GitChildRelay::spawn_pack_verb(&execution, argv, host_path_env())
-        .await
-        .expect("local spawn");
+    let (relay, frames) = GitChildRelay::spawn_pack_verb(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &execution,
+        argv,
+        host_path_env(),
+    )
+    .await
+    .expect("local spawn");
     let stdout = stdout_of(frames).await;
     drop(relay);
 

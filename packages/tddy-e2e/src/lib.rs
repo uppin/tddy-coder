@@ -44,9 +44,16 @@ pub fn spawn_presenter_with_grpc(
 
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-e2e-grpc-home-{}", uuid::Uuid::new_v4()));
-    let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-        .with_broadcast(event_tx)
-        .with_intent_sender(intent_tx);
+    let mut presenter = Presenter::new(
+        "stub",
+        "opus",
+        Arc::new(TddRecipe::new(
+            tddy_git_exec::resolved_git_program().expect("resolve git"),
+        )),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx)
+    .with_intent_sender(intent_tx);
     let backend = SharedBackend::stub();
     let output_dir = temp_dir_with_git_repo("grpc");
     let session_dir =
@@ -154,9 +161,16 @@ pub fn spawn_presenter_with_grpc_and_tui(
 
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-e2e-grpc-tui-home-{}", uuid::Uuid::new_v4()));
-    let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-        .with_broadcast(event_tx.clone())
-        .with_intent_sender(intent_tx.clone());
+    let mut presenter = Presenter::new(
+        "stub",
+        "opus",
+        Arc::new(TddRecipe::new(
+            tddy_git_exec::resolved_git_program().expect("resolve git"),
+        )),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx.clone())
+    .with_intent_sender(intent_tx.clone());
     let backend = SharedBackend::stub();
     let output_dir = temp_dir_with_git_repo("grpc-tui");
     let session_dir = std::env::temp_dir().join(format!(
@@ -283,10 +297,17 @@ pub fn spawn_presenter_with_view_connection_factory(
     std::fs::create_dir_all(&session_dir).unwrap();
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-e2e-livekit-home-{}", uuid::Uuid::new_v4()));
-    let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-        .with_broadcast(event_tx.clone())
-        .with_intent_sender(intent_tx.clone())
-        .with_worktree_dir(output_dir.clone());
+    let mut presenter = Presenter::new(
+        "stub",
+        "opus",
+        Arc::new(TddRecipe::new(
+            tddy_git_exec::resolved_git_program().expect("resolve git"),
+        )),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx.clone())
+    .with_intent_sender(intent_tx.clone())
+    .with_worktree_dir(output_dir.clone());
     let backend = SharedBackend::stub();
     presenter.start_workflow(
         backend,
@@ -365,12 +386,20 @@ fn spawn_presenter_stub_workflow(
 
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-e2e-vt-home-{}", uuid::Uuid::new_v4()));
-    let presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-        .with_broadcast(event_tx)
-        .with_intent_sender(intent_tx)
-        .with_recipe_resolver(Arc::new(|name: &str| {
-            resolve_workflow_recipe_from_cli_name(name.trim())
-        }));
+    let presenter = Presenter::new(
+        "stub",
+        "opus",
+        Arc::new(TddRecipe::new(
+            tddy_git_exec::resolved_git_program().expect("resolve git"),
+        )),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx)
+    .with_intent_sender(intent_tx)
+    .with_recipe_resolver(Arc::new(|name: &str| {
+        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+        resolve_workflow_recipe_from_cli_name(&git, name.trim())
+    }));
     let output_dir = std::env::temp_dir().join(format!("tddy-e2e-vt-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();
     let session_dir =

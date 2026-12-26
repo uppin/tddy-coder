@@ -2,6 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
+/// The environment variable that overrides the git executable. Named here so that whoever spawns a
+/// process that resolves git again can pass the selection on; reading it is `tddy-git-exec`'s.
+pub const GIT_BIN_ENV: &str = "TDDY_GIT_BIN";
+
 /// A resolved git executable.
 ///
 /// Resolution (`TDDY_GIT_BIN`, else `git` on `PATH`) is `tddy-git-exec`'s; this type only carries its
@@ -30,3 +34,7 @@ impl GitProgram {
         tokio::process::Command::new(&self.0)
     }
 }
+
+/// Answers which git to run, each time one is needed: what a host hands a subsystem that outlives
+/// a single operation, so a selection that names no git is still refused where git was wanted.
+pub type GitResolver = std::sync::Arc<dyn Fn() -> std::io::Result<GitProgram> + Send + Sync>;

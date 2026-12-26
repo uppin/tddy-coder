@@ -177,8 +177,14 @@ fn a_store_holding_the_tick_between(
         seq,
         prev_seq: seq.saturating_sub(1),
         base_commit: head.to_string(),
-        patch: diff_between(repo, before, after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo,
+            before,
+            after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store
@@ -200,9 +206,17 @@ fn a_new_call_is_attributed_to_the_tick_that_covers_it_and_resolves_to_its_patch
     // Given a poll window in which the agent wrote a file, and a log holding that call
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("alpha.txt"), "from call a\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     let session = tempfile::tempdir().expect("tempdir");
     let log = the_log_after_recording(
         session.path(),
@@ -241,10 +255,18 @@ fn two_calls_in_one_tick_share_its_seq_and_each_resolve_to_their_own_patch() {
     // Given one poll window in which two calls each wrote their own file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("alpha.txt"), "from call a\n").expect("write");
     std::fs::write(repo.path().join("beta.txt"), "from call b\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     let session = tempfile::tempdir().expect("tempdir");
     append_agent_activity(
         session.path(),

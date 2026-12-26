@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Instant;
+use tddy_git_exec_contract::GitProgram;
 
 use super::wire::{RequestId, WorkerEnvelope, WorkerLine};
 use super::{CloneRequest, SpawnRequest, SpawnResult, WorkerEvent, WorkerRequest, WorkerResponse};
@@ -260,10 +261,11 @@ fn deliver(pending: &Mutex<Pending>, line: WorkerLine) {
 /// thread of this process — the worker loop without the fork, so a test can drive it over pipes.
 #[cfg(unix)]
 pub fn spawn_worker_over(
+    git: GitProgram,
     request_reader: super::PipeEnd,
     response_writer: super::PipeEnd,
 ) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || super::serve::serve(request_reader, response_writer))
+    std::thread::spawn(move || super::serve::serve(git, request_reader, response_writer))
 }
 
 /// A [`SpawnClient`] over an existing pair of pipe ends, talking to the worker whose pid is

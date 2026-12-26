@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::workflow::graph::Graph;
@@ -16,8 +17,17 @@ use crate::tdd_small::hooks::TddSmallWorkflowHooks;
 use crate::SessionArtifactManifest;
 
 /// Shipped **tdd-small** workflow (shortened TDD graph).
-#[derive(Clone, Copy, Default, Debug)]
-pub struct TddSmallRecipe;
+#[derive(Clone, Debug)]
+pub struct TddSmallRecipe {
+    /// The git the worktree and diff hooks of this recipe run.
+    git: GitProgram,
+}
+
+impl TddSmallRecipe {
+    pub fn new(git: GitProgram) -> Self {
+        Self { git }
+    }
+}
 
 impl TddSmallRecipe {
     fn display_name_for_goal(goal_id: &str) -> &'static str {
@@ -40,15 +50,18 @@ impl WorkflowRecipe for TddSmallRecipe {
 
     fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
         log::info!("TddSmallRecipe::build_graph: constructing tdd-small workflow graph");
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         build_tdd_small_workflow_graph(backend, recipe, fs)
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
-        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
+        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(TddSmallWorkflowHooks::with_event_tx_optional(
-            recipe, manifest, event_tx,
+            self.git.clone(),
+            recipe,
+            manifest,
+            event_tx,
         ))
     }
 
@@ -246,7 +259,7 @@ mod tests {
     #[test]
     fn tdd_small_goal_ids_includes_post_green_review() {
         // Given
-        let r = TddSmallRecipe;
+        let r = TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
         // When
         let ids: Vec<String> = r
@@ -272,7 +285,7 @@ mod exploration_artifact_tests {
     #[test]
     fn tdd_small_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = TddSmallRecipe;
+        let recipe = TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
         // When / Then
         assert!(

@@ -12,6 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::ToolOutcome;
 
@@ -29,7 +30,14 @@ pub struct ReadReach {
     home: PathBuf,
     roots: Vec<PathBuf>,
     /// Other tddy worktrees: readable only where git lists the path.
-    worktrees: Vec<PathBuf>,
+    worktrees: Option<ListedWorktrees>,
+}
+
+/// Worktrees readable only through git's listing, and the git that lists them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ListedWorktrees {
+    git: GitProgram,
+    roots: Vec<PathBuf>,
 }
 
 impl ReadReach {
@@ -40,14 +48,17 @@ impl ReadReach {
         Self {
             home,
             roots: canonical_roots(roots),
-            worktrees: Vec::new(),
+            worktrees: None,
         }
     }
 
     /// Add tddy worktrees to the reach. A path in one (and not under the home or a plain root) is
     /// readable only when git lists it there, so `.git` and git-ignored files stay hidden.
-    pub fn with_worktrees(mut self, worktrees: Vec<PathBuf>) -> Self {
-        self.worktrees = canonical_roots(worktrees);
+    pub fn with_worktrees(mut self, git: GitProgram, worktrees: Vec<PathBuf>) -> Self {
+        self.worktrees = Some(ListedWorktrees {
+            git,
+            roots: canonical_roots(worktrees),
+        });
         self
     }
 
@@ -61,6 +72,11 @@ impl ReadReach {
         &self.roots
     }
 
+    /// The tddy worktrees in reach, if any were added.
+    fn listed_worktrees(&self) -> impl Iterator<Item = &PathBuf> {
+        self.worktrees.iter().flat_map(|listed| &listed.roots)
+    }
+
     /// Whether `path` (absolute, symlinks resolved) lies under the home, a root or a worktree.
     /// Containment is by path component, so `/srv/repo-sibling` is not inside `/srv/repo`.
     pub fn contains(&self, path: &Path) -> bool {
@@ -68,7 +84,7 @@ impl ReadReach {
             || self
                 .roots
                 .iter()
-                .chain(&self.worktrees)
+                .chain(self.listed_worktrees())
                 .any(|root| path.starts_with(root))
     }
 
@@ -83,8 +99,11 @@ impl ReadReach {
         if self.roots.iter().any(|root| path.starts_with(root)) {
             return Ok(());
         }
-        let worktree = self
-            .worktrees
+        let Some(listed) = self.worktrees.as_ref() else {
+            return Ok(());
+        };
+        let worktree = listed
+            .roots
             .iter()
             .filter(|worktree| path.starts_with(worktree))
             .max_by_key(|worktree| worktree.components().count());
@@ -99,7 +118,7 @@ impl ReadReach {
             .map_err(|e| format!("cannot resolve path: {e}"))?
             .to_string_lossy()
             .replace('\\', "/");
-        if cache.listing(worktree)?.contains(&rel) {
+        if cache.listing(&listed.git, worktree)?.contains(&rel) {
             Ok(())
         } else {
             Err(format!(
@@ -153,7 +172,7 @@ impl ReadReach {
     fn refusal(&self, path: &Path) -> String {
         let roots: Vec<String> = std::iter::once(&self.home)
             .chain(&self.roots)
-            .chain(&self.worktrees)
+            .chain(self.listed_worktrees())
             .map(|root| root.display().to_string())
             .collect();
         format!(
@@ -241,9 +260,9 @@ fn glob_in_reach(reach: &ReadReach, args: &serde_json::Value) -> ToolOutcome {
 struct ListingCache(HashMap<PathBuf, HashSet<String>>);
 
 impl ListingCache {
-    fn listing(&mut self, worktree: &Path) -> Result<&HashSet<String>, String> {
+    fn listing(&mut self, git: &GitProgram, worktree: &Path) -> Result<&HashSet<String>, String> {
         if !self.0.contains_key(worktree) {
-            let listed = tddy_worktree_service::worktree_files::git_listed_files(worktree)
+            let listed = tddy_worktree_service::worktree_files::git_listed_files(git, worktree)
                 .map_err(|status| status.message().to_string())?;
             self.0
                 .insert(worktree.to_path_buf(), listed.into_iter().collect());
@@ -375,8 +394,8 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
         let git = |args: &[&str]| {
-            assert!(tddy_git_exec::git_command()
-                .expect("TDDY_GIT_BIN names a usable git")
+            assert!(tddy_workspace_bins::git_stub::git_program()
+                .command()
                 .args(args)
                 .current_dir(&root)
                 .output()
@@ -388,7 +407,10 @@ mod tests {
         std::fs::write(root.join(".git/info/exclude"), ".env\n").unwrap();
         std::fs::write(root.join(".env"), "TOKEN=1\n").unwrap();
         std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
-        let reach = world.reach().with_worktrees(vec![root.clone()]);
+        let reach = world.reach().with_worktrees(
+            tddy_workspace_bins::git_stub::git_program(),
+            vec![root.clone()],
+        );
         let read = |path: PathBuf| {
             let reach = reach.clone();
             async move {

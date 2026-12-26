@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_remote_shell::RemoteShell;
 
@@ -18,6 +19,8 @@ use crate::launch_ports::LaunchSessions;
 
 /// A branch a start cut in its project's repository, and the repository it was cut in.
 pub(crate) struct CutBranch {
+    /// The git that deletes the branch when this daemon runs git itself.
+    git: GitResolver,
     repo_root: PathBuf,
     pub(crate) branch: String,
     /// The session's user's shell on a supervised host, where the repository is that user's and
@@ -74,6 +77,7 @@ impl LaunchSessions {
         let (_, project) =
             service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)?;
         Ok(Some(CutBranch {
+            git: Arc::clone(&self.git),
             repo_root: service_util::project_repo_root_for_user(&project, os_user).await?,
             branch: branch.to_string(),
             as_user: crate::cli_agent_steps::conversation::session_user_shell(os_user)
@@ -143,8 +147,9 @@ impl CutBranch {
     /// [`Self::delete`] by this daemon's own git.
     fn delete_here(&self) -> Result<(), String> {
         let refname = format!("refs/heads/{}", self.branch);
-        let present = tddy_git_exec::git_command()
-            .map_err(|e| e.to_string())?
+        let git = (self.git)().map_err(|e| e.to_string())?;
+        let present = git
+            .command()
             .current_dir(&self.repo_root)
             .args(["show-ref", "--verify", "--quiet", &refname])
             .status()
@@ -166,8 +171,8 @@ impl CutBranch {
                 ))
             }
         }
-        let out = tddy_git_exec::git_command()
-            .map_err(|e| e.to_string())?
+        let out = git
+            .command()
             .current_dir(&self.repo_root)
             .args(["branch", "-D", &self.branch])
             .output()
@@ -207,6 +212,7 @@ mod tests {
         // Given the branch a cancelled start cut in a supervised user's repository
         let users_shell = the_users_shell_holding_the_branch();
         let cut = CutBranch {
+            git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
             repo_root: PathBuf::from(THE_USERS_REPO),
             branch: "feature/cancelled-start".to_string(),
             as_user: Some(Arc::new(users_shell.clone())),
@@ -242,6 +248,7 @@ mod tests {
                 .then(|| ExecOutput::exited(1, ""))
         });
         let cut = CutBranch {
+            git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
             repo_root: PathBuf::from(THE_USERS_REPO),
             branch: "feature/cancelled-start".to_string(),
             as_user: Some(Arc::new(users_shell.clone())),

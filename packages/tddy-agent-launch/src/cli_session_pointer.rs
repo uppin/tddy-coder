@@ -20,6 +20,7 @@
 //! jail cannot reach.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_cli_sessions::cli_session_manager::ExitHook;
 use tddy_core::session_pointer::{
@@ -430,9 +431,8 @@ pub(crate) async fn record_remote_owner_from(
 /// worktree is no checkout at all (a peer given a plain directory, a resume in its session
 /// directory) gets its hooks with nothing to exclude them from — the session's hooks directory
 /// likewise (`session_hooks_worktree`). Refused when git cannot be run.
-pub(crate) fn inside_a_git_checkout(worktree: &Path) -> Result<bool, Status> {
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+pub(crate) fn inside_a_git_checkout(git: &GitProgram, worktree: &Path) -> Result<bool, Status> {
+    git.command()
         .arg("-C")
         .arg(worktree)
         .args(["rev-parse", "--git-common-dir"])

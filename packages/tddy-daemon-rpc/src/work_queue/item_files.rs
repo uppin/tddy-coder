@@ -281,9 +281,12 @@ impl WorkQueueRpcHandler {
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
             let resolved = tddy_session_files::host_documents::resolve_host_document(
-                &call.os_user,
-                &self.tddy_data_dir,
-                &self.staging_base_dir,
+                &crate::resolved_git()?,
+                tddy_session_files::host_documents::HostDocumentRoots {
+                    os_user: &call.os_user,
+                    tddy_data_dir: &self.tddy_data_dir,
+                    staging_base_dir: &self.staging_base_dir,
+                },
                 scope,
                 session_id,
                 project_id,

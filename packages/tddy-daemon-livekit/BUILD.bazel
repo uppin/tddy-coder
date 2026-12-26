@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-daemon-livekit",
     # `webrtc-sys`'s build script (through `tddy-livekit` and `livekit`) needs the pinned libwebrtc; see MODULE.bazel.
     deps = [
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-core",
         "//packages/tddy-credential-sync/api",
         "//packages/tddy-daemon-extensions",

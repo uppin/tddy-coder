@@ -11,6 +11,7 @@
 //! entries are released before the agent starts, or each hook would also fire as they say.
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_coding_agent_specs::slots::hooks::{adapter, LegacyRelease};
 use tddy_coding_agent_specs::slots::RenderedSlots;
@@ -27,6 +28,7 @@ use crate::cli_session_pointer::{inside_a_git_checkout, PointerHost};
 /// adapter's legacy shared file, if it names one, has the daemon's entries released. On this host,
 /// `as_user` (the session's user's shell on a supervised host) does it as that user.
 pub(crate) async fn prepare_worktree_for_session_hooks(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     spec: &CodingAgentSpec,
     worktree: &Path,
@@ -49,7 +51,7 @@ pub(crate) async fn prepare_worktree_for_session_hooks(
             Some(shell) => {
                 prepare_through(shell, worktree, &patterns, legacy.as_deref(), release).await
             }
-            None => prepare_locally(fs, worktree, &patterns, legacy.as_deref(), release),
+            None => prepare_locally(git, fs, worktree, &patterns, legacy.as_deref(), release),
         },
         // The pointer in the user's own session home: the worktree is theirs too.
         PointerHost::AsUser(home) => {
@@ -91,21 +93,17 @@ fn exclude_patterns(worktree: &Path, slots: &RenderedSlots) -> Vec<String> {
 }
 
 fn prepare_locally(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree: &Path,
     patterns: &[String],
     legacy: Option<&Path>,
     release: impl Fn(&[u8]) -> LegacyRelease,
 ) -> Result<(), Status> {
-    if inside_a_git_checkout(worktree)? {
+    if inside_a_git_checkout(git, worktree)? {
         for pattern in patterns {
-            tddy_core::turn_files::exclude_from_git(
-                &tddy_git_exec::resolved_git_program()
-                    .map_err(|e| Status::internal(e.to_string()))?,
-                worktree,
-                pattern,
-            )
-            .map_err(|e| Status::internal(e.to_string()))?;
+            tddy_core::turn_files::exclude_from_git(git, worktree, pattern)
+                .map_err(|e| Status::internal(e.to_string()))?;
         }
     }
     let Some(legacy) = legacy else {

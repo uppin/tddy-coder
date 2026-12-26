@@ -424,7 +424,7 @@ fn a_clean_checkout_snapshots_as_its_branch_and_head_with_no_changes() {
     let (_dir, checkout) = a_checkout();
 
     // When it is snapshotted
-    let snapshot = snapshot_worktree(&checkout);
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), &checkout);
 
     // Then it reports where it is and that nothing has moved
     assert_eq!(snapshot.head_commit, head_commit_of(&checkout));
@@ -442,7 +442,7 @@ fn writing_into_a_tracked_file_snapshots_the_path_and_the_line_counts() {
     std::fs::write(checkout.join("tracked.txt"), "one\nthree\nfour\n").expect("edit the checkout");
 
     // When it is snapshotted
-    let snapshot = snapshot_worktree(&checkout);
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), &checkout);
 
     // Then the counts are `git diff --numstat HEAD`'s, and the path is recorded for room metadata
     assert_eq!(snapshot.changed_paths, vec!["tracked.txt".to_string()]);
@@ -458,7 +458,7 @@ fn an_untracked_file_snapshots_as_a_count_and_not_as_a_diff() {
     std::fs::write(checkout.join("scratch.txt"), "notes\n").expect("add an untracked file");
 
     // When it is snapshotted
-    let snapshot = snapshot_worktree(&checkout);
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), &checkout);
 
     // Then it is counted but contributes no lines. `git diff --numstat HEAD` cannot report line
     // counts for a path it does not track, and inventing them would make the room's totals disagree
@@ -477,7 +477,7 @@ fn committing_moves_the_snapshots_head_and_clears_its_working_tree() {
     git(&checkout, &["commit", "-am", "third line"]);
 
     // When it is snapshotted
-    let snapshot = snapshot_worktree(&checkout);
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), &checkout);
 
     // Then HEAD is the new commit and the working tree is clean — which is why the room's metadata
     // carries the sha: a committed change is invisible in a HEAD-relative diff, so a snapshot that

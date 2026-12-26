@@ -1,12 +1,13 @@
 //! Planned-node writers: add, update, delete, and the plan-level parent rewrite.
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkItem;
 
 use super::groups;
 use super::order::assign_missing_display_order;
-use super::repoint::realign_node_to_effective_base;
+use super::repoint::{realign_node_to_effective_base, NodeBranch};
 use super::{
     append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
     WorkQueueHome,
@@ -315,6 +316,7 @@ fn remove_node_reparenting_children(
 ///
 /// [`repoint_work_item`]: super::repoint_work_item
 pub fn set_work_item_parents(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -356,12 +358,15 @@ pub fn set_work_item_parents(
     // of its own to re-target, so the persisted parent change is the whole effect.
     if let Some(branch) = moved.branch.as_deref() {
         realign_node_to_effective_base(
+            git,
             OP,
             session_dir,
             repo_root,
-            node_id,
-            branch,
-            default_branch,
+            NodeBranch {
+                node_id,
+                branch,
+                default_branch,
+            },
             gh,
         )?;
     }

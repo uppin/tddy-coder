@@ -13,6 +13,7 @@
 //! [`AgentRoster`](super::agent_host_callbacks::AgentRoster) exactly.
 
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_daemon_extensions::{
     ReachableSessions, RemoteSnapshotSource, SplitRoomHosting, WorktreeSnapshot,
@@ -111,6 +112,8 @@ pub type AgentBinary = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sync>
 /// `Arc` the host holds, so a clone of this talks to the registries, rooms and peers the host does.
 #[derive(Clone)]
 pub struct SplitSessions {
+    /// The git a split session's worktrees are made and removed with.
+    pub git: GitResolver,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,
@@ -201,6 +204,7 @@ impl SplitSessions {
             staging_base_dir: &self.staging_base_dir,
             peer_routing: &self.peer_routing,
             fs: &tddy_fs::DiskFs,
+            git: &self.git,
         }
     }
 

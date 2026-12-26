@@ -41,7 +41,12 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
             None
         }
     });
-    WorktreeServiceImpl::new(config, tddy_data_dir, user_resolver)
+    WorktreeServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        config,
+        tddy_data_dir,
+        user_resolver,
+    )
 }
 
 fn require_git() {

@@ -43,6 +43,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::SessionMetadata;
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_service::proto::session::{ResumeMode, ResumeSessionRequest, ResumeSessionResponse};
@@ -185,6 +186,7 @@ impl crate::launch_ports::LaunchSessions {
             .await?;
         let tab_worktree = worktree.clone();
         let resumed = resume_cli_harness_session(
+            &self.git_program()?,
             &session_agent,
             &self.cli_manager,
             &self.host.session_account_access(&req.session_token),
@@ -303,6 +305,7 @@ impl crate::launch_ports::LaunchSessions {
 /// recorded resume token) in its worktree, with its provider route re-resolved from the vault as it
 /// stands now. Refused when the worktree is gone — there is nothing for `--continue` to continue.
 async fn resume_cli_harness_session(
+    git: &GitProgram,
     session_agent: &CliSessionAgent,
     cli_manager: &Arc<CliSessionManager>,
     account_access: &SessionAccountAccess,
@@ -457,6 +460,7 @@ async fn resume_cli_harness_session(
         }
     } else {
         super::start_steps::place_slot_files_and_pointer(
+            git,
             &*fs,
             spec,
             &worktree_path,

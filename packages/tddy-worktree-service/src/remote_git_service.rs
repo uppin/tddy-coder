@@ -27,6 +27,7 @@ mod request;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 
@@ -193,11 +194,13 @@ struct AdmittedGitStream {
 
 impl RemoteGitServiceImpl {
     pub fn new(
+        git: GitProgram,
         user_resolver: UserResolver,
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
     ) -> Self {
         Self::new_with_pack_execution_resolver(
+            git,
             user_resolver,
             projects_dir_resolver,
             config,
@@ -206,6 +209,7 @@ impl RemoteGitServiceImpl {
     }
 
     pub fn new_with_pack_execution_resolver(
+        git: GitProgram,
         user_resolver: UserResolver,
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
@@ -216,7 +220,7 @@ impl RemoteGitServiceImpl {
             projects_dir_resolver,
             config,
             pack_execution_resolver,
-            pack_spawner: Arc::new(RealPackSpawner),
+            pack_spawner: Arc::new(RealPackSpawner { git }),
             held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
             stream_slots: GitStreamSlots::new(MAX_CONCURRENT_GIT_STREAMS),
         }

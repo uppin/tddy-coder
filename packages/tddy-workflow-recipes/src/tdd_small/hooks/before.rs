@@ -219,8 +219,8 @@ mod tests {
             &tddy_fs::DiskFs,
             session_dir,
             context,
-            &TddSmallRecipe,
-            &TddSmallRecipe,
+            &TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()),
+            &TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()),
         )
         .expect("merged red is prepared");
         context

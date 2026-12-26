@@ -192,6 +192,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
     let shells = TheTargetShells(reach(&target));
     let service = WorktreeServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
         config_for(&os_user),
         data_dir.path().to_path_buf(),
         user_resolver,

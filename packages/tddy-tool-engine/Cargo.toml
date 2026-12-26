@@ -43,12 +43,13 @@ futures-util = "0.3"
 
 # Signalling a timed-out shell's whole *process group* — `kill(-pid, …)`, which neither `std` nor
 # `tokio` exposes. Same escalation `tddy-daemon-sandbox` applies to a jail leader.
-tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["tokio"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
+tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_item_link_tools.rs` links a session through the stack crate's own operation.

@@ -7,6 +7,7 @@
 //! answer says so (`unavailable_reason`).
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use super::WorkQueueRpcHandler;
 use tddy_core::changeset::WorkQueue;
@@ -81,10 +82,11 @@ pub(crate) async fn flow_site(inputs: FlowInputs<'_>) -> Result<FlowSite, String
 /// Fetch, then run `read` over the site's items — git is blocking, and the clone's flow (and its
 /// cache) is shared across requests.
 pub(crate) async fn read_flow<T: Send + 'static>(
+    git: &GitProgram,
     site: &FlowSite,
     read: impl FnOnce(&CommitFlow, &[ItemBranch]) -> Result<T, CommitFlowError> + Send + 'static,
 ) -> Result<T, String> {
-    let flow = commit_flow::shared_for(&site.repo_root);
+    let flow = commit_flow::shared_for(git, &site.repo_root);
     let items = site.items.clone();
     tokio::task::spawn_blocking(move || {
         flow.fetch()?;
@@ -251,9 +253,11 @@ impl WorkQueueRpcHandler {
         let item_id = req.item_id.trim().to_string();
         let (queue, site) = self.commit_flow_site(&call, &req.session_token).await?;
         check_item(&queue, &site, &item_id).map_err(Status::not_found)?;
-        let entries = read_flow(&site, move |flow, items| flow.inbox(items, &item_id))
-            .await
-            .map_err(Status::failed_precondition)?;
+        let entries = read_flow(&crate::resolved_git()?, &site, move |flow, items| {
+            flow.inbox(items, &item_id)
+        })
+        .await
+        .map_err(Status::failed_precondition)?;
         Ok(Response::new(WorkItemInboxResponse {
             commits: inbox_view(entries),
             unavailable_reason: site.unavailable_reason,
@@ -279,9 +283,11 @@ impl WorkQueueRpcHandler {
         let item_id = req.item_id.trim().to_string();
         let (queue, site) = self.commit_flow_site(&call, &req.session_token).await?;
         check_item(&queue, &site, &item_id).map_err(Status::not_found)?;
-        let entries = read_flow(&site, move |flow, items| flow.outbox(items, &item_id))
-            .await
-            .map_err(Status::failed_precondition)?;
+        let entries = read_flow(&crate::resolved_git()?, &site, move |flow, items| {
+            flow.outbox(items, &item_id)
+        })
+        .await
+        .map_err(Status::failed_precondition)?;
         Ok(Response::new(WorkItemOutboxResponse {
             successors: outbox_view(entries),
             unavailable_reason: site.unavailable_reason,
@@ -305,9 +311,11 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (_, site) = self.commit_flow_site(&call, &req.session_token).await?;
-        let counts = read_flow(&site, |flow, items| flow.counts(items))
-            .await
-            .map_err(Status::failed_precondition)?;
+        let counts = read_flow(&crate::resolved_git()?, &site, |flow, items| {
+            flow.counts(items)
+        })
+        .await
+        .map_err(Status::failed_precondition)?;
         Ok(Response::new(WorkQueueCommitCountsResponse {
             items: counts_view(counts),
             unavailable_reason: site.unavailable_reason,

@@ -273,6 +273,7 @@ mod svc_activity_ports;
 /// wire-identical messages.
 pub use family_proto_bridge::wire_same;
 mod handler_state;
+pub use handler_state::git_resolver;
 /// The host state `tddy-daemon-rpc`'s family handlers are built from.
 /// The host's constant field groups, regrouped out of the struct above.
 mod svc_host_groups;

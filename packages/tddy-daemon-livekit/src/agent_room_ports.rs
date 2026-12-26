@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_session_whose_room_is_not_hosted_here_has_nobody_to_hear_its_roster() {
-        let registry = SessionRoomRegistry::new();
+        let registry = SessionRoomRegistry::new(tddy_workspace_bins::git_stub::git_program());
 
         let published = registry.publish("1780828020298-abc", "session.agents", b"roster".to_vec());
 

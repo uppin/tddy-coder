@@ -139,7 +139,16 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
     let gh = FakeGithub::new();
 
     // When
-    repoint_work_item(dir, dir, "n2", "master", None, &gh).expect("repoint should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        "master",
+        None,
+        &gh,
+    )
+    .expect("repoint should succeed");
 
     // Then — the merged parent n1 is gone; the open parent n3 remains
     let loaded = tddy_changeset::work_queue_fixtures::stack_on_disk(dir);
@@ -161,7 +170,16 @@ fn repoint_work_item_retargets_the_open_pr_base_to_the_effective_base() {
     let gh = FakeGithub::new();
 
     // When
-    repoint_work_item(dir, dir, "n2", "master", None, &gh).expect("repoint should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        "master",
+        None,
+        &gh,
+    )
+    .expect("repoint should succeed");
 
     // Then — the open PR (#42) is re-based onto the stack default branch on GitHub
     assert_eq!(

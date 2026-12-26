@@ -21,7 +21,7 @@ const BUGFIX_INTERVIEW_HANDOFF_RELATIVE: &str = ".workflow/bugfix_interview_hand
 fn bugfix_graph_orders_interview_before_analyze() {
     // Given
     let backend = Arc::new(StubBackend::new());
-    let recipe = BugfixRecipe;
+    let recipe = BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
     let ctx = Context::new();
 
@@ -46,7 +46,7 @@ fn bugfix_graph_orders_interview_before_analyze() {
         "edge reproduce → end"
     );
 
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(recipe);
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(recipe.clone());
     assert_eq!(
         r.start_goal(),
         GoalId::new("interview"),
@@ -83,7 +83,9 @@ fn bugfix_graph_orders_interview_before_analyze() {
 #[test]
 fn bugfix_interview_goal_opted_out_of_structured_submit() {
     // Given
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ));
     let gid = GoalId::new("interview");
 
     // Then
@@ -129,7 +131,7 @@ fn bugfix_interview_goal_opted_out_of_structured_submit() {
 #[test]
 fn bugfix_interview_prompt_requires_demo_and_persistence_contract() {
     // Given
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
 
     // When
@@ -170,7 +172,7 @@ fn bugfix_interview_handoff_visible_to_analyze_context() {
     fs::create_dir_all(tmp.join(".workflow")).unwrap();
     const MARKER: &str = "BUGFIX_INTERVIEW_HANDOFF_ACCEPTANCE_XYZZY";
     fs::write(tmp.join(BUGFIX_INTERVIEW_HANDOFF_RELATIVE), MARKER).unwrap();
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", tmp.clone());
     ctx.set_sync(

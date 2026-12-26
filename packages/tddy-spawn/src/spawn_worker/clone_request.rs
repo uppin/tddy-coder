@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::clone_run::clone_with_progress;
 use crate::git_progress::GitProgress;
@@ -25,6 +26,7 @@ impl CloneRequest {
     /// throttled line of git's progress.
     pub(super) fn run(
         &self,
+        git: &GitProgram,
         on_started: impl FnOnce(u32),
         on_progress: impl FnMut(GitProgress),
     ) -> anyhow::Result<()> {
@@ -34,11 +36,14 @@ impl CloneRequest {
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
         clone_with_progress(
+            git,
             &tddy_fs::DiskFs,
-            &self.os_user,
-            &self.git_url,
-            Path::new(&self.destination),
-            &env,
+            &crate::clone_run::CloneSpec {
+                os_user: &self.os_user,
+                git_url: &self.git_url,
+                destination: Path::new(&self.destination),
+                env: &env,
+            },
             |handle| on_started(handle.pid()),
             on_progress,
         )

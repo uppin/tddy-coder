@@ -11,13 +11,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-pub use tddy_git_exec_contract::GitProgram;
+pub use tddy_git_exec_contract::{GitProgram, GIT_BIN_ENV};
 
 #[cfg(feature = "testing")]
 pub mod testing;
-
-/// The environment variable that overrides the git executable.
-pub const GIT_BIN_ENV: &str = "TDDY_GIT_BIN";
 
 /// Why [`GIT_BIN_ENV`] names no usable git executable.
 #[derive(Debug, Clone, PartialEq, Eq)]

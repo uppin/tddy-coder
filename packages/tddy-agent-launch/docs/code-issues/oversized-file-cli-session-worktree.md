@@ -19,6 +19,7 @@
 | 2026-12-19 | 581 → 667 | #1252 (`#supervised-rpi5` 4/5): +86 — supervised cross-user routing (`project_repo_root_for_user`, shell-backed home-worktree / `announce_local_cut` / `RepoPath` verification through `tddy-git::as_user_worktree`). Touched, not closed; the split stays deferred because dependent node `n5` shares the file |
 | 2026-12-21 | 667 → 668 | #1272 (`#start-tab` 2/8): one arm in `ProgressCalls::report` mapping `Attached` → `OUTCOME_ATTACHED`. Touched, grown by one line, not split — a one-line outcome mapping does not carry a 200-line seam extraction, and no open `#start-tab` node touches this file. Still over budget, stays open |
 | 2026-12-24 | 658 → 650 | #1325 (`#bazel-rust-2` 16/19): shrank by 8 production lines by routing the local cut through `tddy_session_split::worktree_cut::WorktreeCut`. Still over budget; stays open |
+| 2026-12-26 | 661 → 674 | **worse** by 13: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 
 ## What would close it — candidate seams (not proven)
 

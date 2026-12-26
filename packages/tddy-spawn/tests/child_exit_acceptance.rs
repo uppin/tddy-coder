@@ -112,7 +112,11 @@ impl ATool {
 fn a_worker() -> (SpawnClient, std::thread::JoinHandle<()>) {
     let (request_reader, request_writer) = a_pipe();
     let (response_reader, response_writer) = a_pipe();
-    let worker = spawn_worker_over(request_reader, response_writer);
+    let worker = spawn_worker_over(
+        tddy_workspace_bins::git_stub::git_program(),
+        request_reader,
+        response_writer,
+    );
     (client_over(request_writer, response_reader, 4242), worker)
 }
 

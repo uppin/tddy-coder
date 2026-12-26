@@ -23,6 +23,7 @@ pub(crate) const TASK_BRANCH_REVIEW: &str = "branch-review";
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::workflow::graph::{Graph, GraphBuilder};
@@ -35,8 +36,17 @@ use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
 use crate::SessionArtifactManifest;
 
 /// Recipe CLI name and workflow: **`inspect`** (elicitation, no structured submit) → **`branch-review`** → **`end`**.
-#[derive(Clone, Copy, Default, Debug)]
-pub struct ReviewRecipe;
+#[derive(Clone, Debug)]
+pub struct ReviewRecipe {
+    /// The git the worktree and diff hooks of this recipe run.
+    git: GitProgram,
+}
+
+impl ReviewRecipe {
+    pub fn new(git: GitProgram) -> Self {
+        Self { git }
+    }
+}
 
 impl WorkflowRecipe for ReviewRecipe {
     fn name(&self) -> &str {
@@ -45,7 +55,7 @@ impl WorkflowRecipe for ReviewRecipe {
 
     fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
         log::info!("ReviewRecipe::build_graph: inspect -> branch-review -> end");
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let inspect = Arc::new(BackendInvokeTask::from_recipe(
             TASK_INSPECT,
             GoalId::new(TASK_INSPECT),
@@ -73,7 +83,7 @@ impl WorkflowRecipe for ReviewRecipe {
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         log::debug!("ReviewRecipe::create_hooks");
-        Arc::new(ReviewWorkflowHooks::new(event_tx))
+        Arc::new(ReviewWorkflowHooks::new(self.git.clone(), event_tx))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

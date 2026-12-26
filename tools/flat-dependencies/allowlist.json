@@ -1993,11 +1993,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P419",
-      "from": "tddy-agent-launch",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P421",
       "from": "tddy-agent-launch",
       "to": "tddy-pty"
@@ -2268,11 +2263,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P492",
-      "from": "tddy-projects",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P493",
       "from": "tddy-pty",
       "to": "tddy-task"
@@ -2373,19 +2363,9 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P517",
-      "from": "tddy-session-activity",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P518",
       "from": "tddy-session-agents",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P519",
-      "from": "tddy-session-agents",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P520",
@@ -2406,11 +2386,6 @@
       "row": "P523",
       "from": "tddy-session-files",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P524",
-      "from": "tddy-session-files",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P525",
@@ -2456,11 +2431,6 @@
       "row": "P533",
       "from": "tddy-session-split",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P534",
-      "from": "tddy-session-split",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P535",
@@ -2513,11 +2483,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P548",
-      "from": "tddy-spawn",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P549",
       "from": "tddy-spawn",
       "to": "tddy-task"
@@ -2558,11 +2523,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P560",
-      "from": "tddy-tool-engine",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P561",
       "from": "tddy-tool-engine",
       "to": "tddy-task"
@@ -2588,11 +2548,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P570",
-      "from": "tddy-work-queue",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P571",
       "from": "tddy-workflow-engine",
       "to": "tddy-fs"
@@ -2608,19 +2563,9 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P574",
-      "from": "tddy-workflow-recipes",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P575",
       "from": "tddy-worktree-service",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P576",
-      "from": "tddy-worktree-service",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P577",
@@ -2936,11 +2881,6 @@
       "row": "T62",
       "from": "tddy-daemon-rpc",
       "to": "tddy-sandbox"
-    },
-    {
-      "row": "T63",
-      "from": "tddy-daemon-sandbox",
-      "to": "tddy-git-exec"
     },
     {
       "row": "T66",

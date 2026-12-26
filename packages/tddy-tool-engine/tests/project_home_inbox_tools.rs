@@ -137,6 +137,10 @@ impl ProjectHomeInboxPort for FakeInbox {
 
 #[async_trait]
 impl ProjectHomePort for FakeInbox {
+    fn git_program(&self) -> anyhow::Result<tddy_git_exec_contract::GitProgram> {
+        Ok(tddy_workspace_bins::git_stub::git_program())
+    }
+
     async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>> {
         anyhow::bail!("not used by the inbox tools")
     }
