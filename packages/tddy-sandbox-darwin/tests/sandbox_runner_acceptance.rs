@@ -46,7 +46,7 @@ async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
             panic!(
                 "timed out waiting for sandbox-runner ready marker at {}\n{}",
                 ready_marker.display(),
-                format_egress_logs_on(&tddy_fs::DiskFs, egress)
+                format_egress_logs_on(&tddy_fs_testing::DiskFs, egress)
             );
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -91,7 +91,7 @@ async fn stop_runner(runner_task: tokio::task::JoinHandle<()>) {
 
 /// Host-side SessionChannel loop (mirrors `dial_and_bridge` in the daemon).
 async fn open_host_session_channel(ready_marker: &Path) -> tokio::task::JoinHandle<()> {
-    let mut client = connect_sandbox_client(&tddy_fs::DiskFs, ready_marker)
+    let mut client = connect_sandbox_client(&tddy_fs_testing::DiskFs, ready_marker)
         .await
         .expect("connect sandbox grpc");
 
@@ -164,12 +164,12 @@ async fn sandbox_runner_echo_unary_round_trips() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs_testing::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
 
@@ -187,7 +187,7 @@ async fn sandbox_runner_echo_unary_round_trips() {
             resp.into_inner().message,
             echo_message,
             "Echo must round-trip the message\n{}",
-            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -208,12 +208,12 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs_testing::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
 
@@ -233,7 +233,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             }
             panic!(
                 "EchoStream closed before echo arrived\n{}",
-                format_egress_logs_on(&tddy_fs::DiskFs, &egress_for_reader)
+                format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress_for_reader)
             );
         });
 
@@ -250,7 +250,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             .unwrap_or_else(|_| {
                 panic!(
                     "EchoStream response timed out\n{}",
-                    format_egress_logs_on(&tddy_fs::DiskFs, &egress)
+                    format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
                 )
             })
             .expect("reader task");
@@ -260,7 +260,7 @@ async fn sandbox_runner_echo_stream_bidi_round_trips() {
             echoed,
             echo_message,
             "EchoStream must echo the inbound message\n{}",
-            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;
@@ -281,12 +281,12 @@ async fn sandbox_runner_session_channel_streams_pty_output_and_accepts_input() {
         let ready_marker = args.ready_marker.clone();
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
 
-        let mut client = connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
+        let mut client = connect_sandbox_client(&tddy_fs_testing::DiskFs, &ready_marker)
             .await
             .expect("connect sandbox grpc");
         let (host_tx, host_rx) = tokio::sync::mpsc::channel(64);
@@ -351,7 +351,7 @@ async fn sandbox_runner_session_channel_streams_pty_output_and_accepts_input() {
         assert!(
             saw_argv,
             "SessionChannel must stream stub claude PTY output\n{}",
-            format_egress_logs_on(&tddy_fs::DiskFs, &egress_for_reader)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress_for_reader)
         );
 
         stop_runner(runner_task).await;
@@ -374,7 +374,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
         std::env::set_var("TDDY_SANDBOX_TOOL_IPC", &tool_ipc);
 
         let runner_task = tokio::spawn(async move {
-            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs::DiskFs)).await;
+            let _ = run_exec_plan(args, plan, std::sync::Arc::new(tddy_fs_testing::DiskFs)).await;
         });
 
         wait_for_ready(&ready_marker, &egress, Duration::from_secs(15)).await;
@@ -394,7 +394,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
         .unwrap_or_else(|_| {
             panic!(
                 "tool IPC dispatch timed out\n{}",
-                format_egress_logs_on(&tddy_fs::DiskFs, &egress)
+                format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
             )
         });
 
@@ -405,7 +405,7 @@ async fn sandbox_runner_session_channel_tool_exec_round_trips() {
             parsed.get("path").and_then(|v| v.as_str()),
             Some("Read"),
             "tool IPC must return host response: {parsed}\n{}",
-            format_egress_logs_on(&tddy_fs::DiskFs, &egress)
+            format_egress_logs_on(&tddy_fs_testing::DiskFs, &egress)
         );
 
         stop_runner(runner_task).await;

@@ -43,6 +43,7 @@ impl TabJailPaths {
     /// `session_dir`. A terminal id that is not one path segment is `INVALID_ARGUMENT`: a roster
     /// entry read back from disk must not place a jail's files outside its session.
     pub fn for_tab(
+        fs: &dyn tddy_fs_contract::Fs,
         session_dir: &Path,
         session_id: &str,
         terminal_id: &str,
@@ -57,7 +58,7 @@ impl TabJailPaths {
             .join(TAB_JAILS_DIR)
             .join(terminal_id);
         Ok(TabJailPaths {
-            ipc_socket: tab_ipc_socket_path(session_id, terminal_id),
+            ipc_socket: tab_ipc_socket_path(fs, session_id, terminal_id),
             ready_marker: root.join("sandbox.ready"),
             exec_plan: root.join("exec-plan.json"),
             profile: root.join("sandbox.sb"),
@@ -80,10 +81,14 @@ fn is_one_path_segment(id: &str) -> bool {
 /// The tool-IPC socket of the jail of tab `terminal_id` of session `session_id`: short enough for
 /// `SUN_LEN`, and distinct from the session's main socket
 /// ([`tddy_sandbox::SandboxSpec::short_ipc_socket_path`]) and from every other tab's.
-pub fn tab_ipc_socket_path(session_id: &str, terminal_id: &str) -> PathBuf {
+pub fn tab_ipc_socket_path(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_id: &str,
+    terminal_id: &str,
+) -> PathBuf {
     // The main jail's socket hashes the session id; hashing the pair keeps a tab's socket in the
     // same short temp directory yet distinct from the main's and from every other tab's.
-    SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, &format!("{session_id}\0{terminal_id}"))
+    SandboxSpec::short_ipc_socket_path(fs, &format!("{session_id}\0{terminal_id}"))
 }
 
 #[cfg(test)]

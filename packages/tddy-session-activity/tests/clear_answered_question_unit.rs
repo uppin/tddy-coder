@@ -26,13 +26,14 @@ fn a_permission_question(request_id: &str) -> PendingQuestion {
 
 fn a_session_waiting_on(question: &PendingQuestion) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session dir");
-    write_pending_question_on(&tddy_fs::DiskFs, dir.path(), question)
+    write_pending_question_on(&tddy_fs_testing::DiskFs, dir.path(), question)
         .expect("the pending question");
     dir
 }
 
 fn pending_in(dir: &Path) -> Option<PendingQuestion> {
-    read_pending_question_on(&tddy_fs::DiskFs, dir).expect("the pending question file is readable")
+    read_pending_question_on(&tddy_fs_testing::DiskFs, dir)
+        .expect("the pending question file is readable")
 }
 
 #[test]
@@ -41,7 +42,7 @@ fn the_question_that_was_answered_is_cleared() {
     let session = a_session_waiting_on(&a_permission_question(ANSWERED));
 
     // When the answer clears it
-    clear_answered_pending_question(session.path(), ANSWERED);
+    clear_answered_pending_question(&tddy_fs_testing::DiskFs, session.path(), ANSWERED);
 
     // Then the session waits on nothing
     assert_eq!(pending_in(session.path()), None);
@@ -54,7 +55,7 @@ fn a_question_with_another_request_id_is_kept() {
     let session = a_session_waiting_on(&next);
 
     // When the answer to the earlier one clears what it answered
-    clear_answered_pending_question(session.path(), ANSWERED);
+    clear_answered_pending_question(&tddy_fs_testing::DiskFs, session.path(), ANSWERED);
 
     // Then the next question is still pending, untouched
     assert_eq!(pending_in(session.path()), Some(next));
@@ -71,7 +72,7 @@ fn a_question_with_no_request_id_is_kept() {
     let session = a_session_waiting_on(&clarification);
 
     // When an answer to a request clears what it answered
-    clear_answered_pending_question(session.path(), ANSWERED);
+    clear_answered_pending_question(&tddy_fs_testing::DiskFs, session.path(), ANSWERED);
 
     // Then the clarification is still pending: it is not that request
     assert_eq!(pending_in(session.path()), Some(clarification));
@@ -83,7 +84,7 @@ fn a_session_with_no_pending_question_is_left_as_it_is() {
     let session = tempfile::tempdir().expect("a session dir");
 
     // When an answer clears what it answered
-    clear_answered_pending_question(session.path(), ANSWERED);
+    clear_answered_pending_question(&tddy_fs_testing::DiskFs, session.path(), ANSWERED);
 
     // Then there is still nothing pending, and no file was made
     assert_eq!(pending_in(session.path()), None);

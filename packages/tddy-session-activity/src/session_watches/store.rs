@@ -30,12 +30,7 @@ use std::time::Duration;
 impl SessionWatchStore {
     /// The store persisted under `data_dir`, holding what a previous run kept there. An unreadable
     /// watches file is an error.
-    pub fn open(data_dir: &Path) -> anyhow::Result<Self> {
-        Self::open_on(Arc::new(tddy_fs::DiskFs), data_dir)
-    }
-
-    /// [`SessionWatchStore::open`] through the filesystem port.
-    pub fn open_on(fs: Arc<dyn tddy_fs::Fs>, data_dir: &Path) -> anyhow::Result<Self> {
+    pub fn open_on(fs: Arc<dyn tddy_fs_contract::Fs>, data_dir: &Path) -> anyhow::Result<Self> {
         let mut projects = HashMap::new();
         let dir = data_dir.join("projects");
         let entries = match fs.read_dir(&dir) {
@@ -62,7 +57,8 @@ impl SessionWatchStore {
             };
             let path = entry.join(SESSION_WATCHES_FILE);
             // `metadata_follow`, as before: `is_file` follows a link.
-            if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::File) {
+            if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
+            {
                 continue;
             }
             let body = fs

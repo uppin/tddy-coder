@@ -36,15 +36,18 @@ fn a_session_on_disk() -> SessionOnDisk {
 }
 
 fn a_workspace_tool_plan(session: &SessionOnDisk) -> SandboxPlan {
-    build_workspace_tool_plan(WorkspaceToolPlanRequest {
-        layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
-        worktree_path: session.worktree.clone(),
-        session_id: SESSION_ID.to_string(),
-        runner_path: "/opt/tddy/bin/tddy-sandbox-runner".to_string(),
-        tddy_tools_path: "/opt/tddy/bin/tddy-tools".to_string(),
-        cgroup: Default::default(),
-        tools: Vec::new(),
-    })
+    build_workspace_tool_plan(
+        tddy_fs_testing::disk_fs(),
+        WorkspaceToolPlanRequest {
+            layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
+            worktree_path: session.worktree.clone(),
+            session_id: SESSION_ID.to_string(),
+            runner_path: "/opt/tddy/bin/tddy-sandbox-runner".to_string(),
+            tddy_tools_path: "/opt/tddy/bin/tddy-tools".to_string(),
+            cgroup: Default::default(),
+            tools: Vec::new(),
+        },
+    )
     .expect("a workspace tool plan must build")
 }
 
@@ -303,21 +306,24 @@ fn a_host_with_no_sandbox_backend_refuses_a_workspace_jail_rather_than_running_o
 const DECLARED_RG: &str = "/opt/homebrew/Cellar/ripgrep/14.1.1/bin/rg";
 
 fn a_plan_running_the_declared_rg(session: &SessionOnDisk) -> SandboxPlan {
-    build_workspace_tool_plan(WorkspaceToolPlanRequest {
-        layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
-        worktree_path: session.worktree.clone(),
-        session_id: SESSION_ID.to_string(),
-        runner_path: "/opt/tddy/bin/tddy-sandbox-runner".to_string(),
-        tddy_tools_path: "/opt/tddy/bin/tddy-tools".to_string(),
-        cgroup: Default::default(),
-        tools: vec![tddy_actions::tool::ResolvedTool {
-            id: "rg".into(),
-            command: "rg".into(),
-            binary: PathBuf::from(DECLARED_RG),
-            reads: vec![],
-            network: Default::default(),
-        }],
-    })
+    build_workspace_tool_plan(
+        tddy_fs_testing::disk_fs(),
+        WorkspaceToolPlanRequest {
+            layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
+            worktree_path: session.worktree.clone(),
+            session_id: SESSION_ID.to_string(),
+            runner_path: "/opt/tddy/bin/tddy-sandbox-runner".to_string(),
+            tddy_tools_path: "/opt/tddy/bin/tddy-tools".to_string(),
+            cgroup: Default::default(),
+            tools: vec![tddy_actions::tool::ResolvedTool {
+                id: "rg".into(),
+                command: "rg".into(),
+                binary: PathBuf::from(DECLARED_RG),
+                reads: vec![],
+                network: Default::default(),
+            }],
+        },
+    )
     .expect("a workspace tool plan must build")
 }
 

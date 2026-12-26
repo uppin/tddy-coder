@@ -493,7 +493,7 @@ mod tests {
     #[tokio::test]
     async fn a_manager_that_shut_down_starts_no_watcher_for_a_detached_agent() {
         // Given a manager that has shut down
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         manager.kill_all().await;
 
         // When a main cancelled by that shutdown exits as a client only
@@ -515,8 +515,8 @@ mod tests {
     async fn a_location_reporting_gone_ends_the_detached_agent() {
         use crate::tmux_location::FakeTmuxLocation;
         // Given a watcher over a location whose tmux session is gone
-        let manager =
-            CliSessionManager::new().with_detach_watch_interval(Duration::from_millis(10));
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_detach_watch_interval(Duration::from_millis(10));
         let mut ends = manager.agent_ends();
         let fake = std::sync::Arc::new(FakeTmuxLocation::new(&[]));
         manager
@@ -552,7 +552,7 @@ mod tests {
     async fn unreachability_never_releases_into_live() {
         use crate::tmux_location::FakeTmuxLocation;
         // Given a watcher whose location cannot be asked
-        let manager = CliSessionManager::new().with_detach_watch_backoff(
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs()).with_detach_watch_backoff(
             Duration::from_millis(10),
             Duration::from_millis(20),
             Duration::from_millis(60),
@@ -599,7 +599,7 @@ mod tests {
     async fn a_watcher_backs_off_while_its_location_is_unreachable() {
         use crate::tmux_location::FakeTmuxLocation;
         // Given a watcher whose location cannot be asked
-        let manager = CliSessionManager::new().with_detach_watch_backoff(
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs()).with_detach_watch_backoff(
             Duration::from_millis(20),
             Duration::from_millis(50),
             Duration::from_secs(60),
@@ -635,7 +635,7 @@ mod tests {
     #[tokio::test]
     async fn a_running_manager_registers_a_watcher_for_a_detached_agent() {
         // Given a running manager
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
 
         // When a tmux-run main exits as a client only
         manager

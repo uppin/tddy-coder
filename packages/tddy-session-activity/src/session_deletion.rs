@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 
 use std::time::Duration;
-use tddy_fs::Fs as _;
 
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -38,8 +37,12 @@ pub fn is_daemon_managed_worktree(worktree: &Path) -> bool {
 /// a project's home worktree, which a path that happens to sit under `.worktrees` also is —
 /// records none. A changeset that cannot be read records nothing either: nothing is removed on a
 /// record this decision cannot read.
-pub fn records_its_own_worktree(session_dir: &Path, worktree: &Path) -> bool {
-    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+pub fn records_its_own_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    worktree: &Path,
+) -> bool {
+    tddy_core::read_changeset_on(fs, session_dir)
         .ok()
         .and_then(|changeset| changeset.worktree)
         .is_some_and(|recorded| Path::new(&recorded) == worktree)
@@ -72,11 +75,11 @@ pub fn worktree_removal_applies_to(
 
 /// After SIGKILL the child may be a zombie until its parent reaps it; `kill(pid, 0)` still succeeds.
 #[cfg(all(unix, target_os = "linux"))]
-fn pid_is_zombie(pid: u32) -> bool {
+fn pid_is_zombie(fs: &dyn tddy_fs_contract::Fs, pid: u32) -> bool {
     // `/proc` is the host's process table, not session disk: read through the port on the real
     // disk, as the `std::fs` call it replaces did.
     let path = format!("/proc/{pid}/stat");
-    let Ok(contents) = tddy_fs::DiskFs.read_to_string(std::path::Path::new(&path)) else {
+    let Ok(contents) = fs.read_to_string(std::path::Path::new(&path)) else {
         return true;
     };
     let Some(rparen) = contents.find(')') else {
@@ -87,13 +90,13 @@ fn pid_is_zombie(pid: u32) -> bool {
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]
-fn pid_is_zombie(_pid: u32) -> bool {
+fn pid_is_zombie(_fs: &dyn tddy_fs_contract::Fs, _pid: u32) -> bool {
     false
 }
 
 #[cfg(unix)]
-fn pid_stopped_or_zombie(pid: u32) -> bool {
-    !is_pid_alive(pid) || pid_is_zombie(pid)
+fn pid_stopped_or_zombie(fs: &dyn tddy_fs_contract::Fs, pid: u32) -> bool {
+    !is_pid_alive(pid) || pid_is_zombie(fs, pid)
 }
 
 /// Validates `session_id` for use as a single path segment under the sessions base.
@@ -137,7 +140,7 @@ pub fn signal_pid(pid: i32, sig: libc::c_int) -> Result<(), Status> {
 /// Best-effort: a missing file, an invalid pid, or a process already gone must not fail the delete.
 #[cfg(unix)]
 fn teardown_workspace_sandbox(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     metadata: &tddy_core::SessionMetadata,
 ) {
@@ -163,7 +166,7 @@ fn teardown_workspace_sandbox(
         pid,
         pid_path
     );
-    if let Err(e) = terminate_session_process(pid) {
+    if let Err(e) = terminate_session_process(fs, pid) {
         log::warn!(
             "teardown_workspace_sandbox: failed to terminate jail runner pid={}: {}",
             pid,
@@ -180,7 +183,7 @@ fn teardown_workspace_sandbox(
 
 #[cfg(not(unix))]
 fn teardown_workspace_sandbox(
-    _fs: &dyn tddy_fs::Fs,
+    _fs: &dyn tddy_fs_contract::Fs,
     _session_dir: &Path,
     _metadata: &tddy_core::SessionMetadata,
 ) {
@@ -214,32 +217,37 @@ fn reap_child_if_ours(pid: i32) {
 
 /// SIGTERM, wait, then SIGKILL if the PID from session metadata is still alive.
 #[cfg(unix)]
-fn terminate_session_process(pid: u32) -> Result<(), Status> {
-    if pid_stopped_or_zombie(pid) {
+fn terminate_session_process(fs: &dyn tddy_fs_contract::Fs, pid: u32) -> Result<(), Status> {
+    if pid_stopped_or_zombie(fs, pid) {
         return Ok(());
     }
     let pid_i = pid as i32;
     signal_pid(pid_i, libc::SIGTERM)?;
-    if wait_until_pid_stopped(pid, Duration::from_secs(5), Duration::from_millis(100)) {
+    if wait_until_pid_stopped(fs, pid, Duration::from_secs(5), Duration::from_millis(100)) {
         return Ok(());
     }
     signal_pid(pid_i, libc::SIGKILL)?;
     // SIGKILL cannot be blocked or ignored; the process is dead. On some platforms (macOS) the
     // zombie remains visible to kill(pid,0) until the parent calls waitpid, so we do a brief
     // best-effort wait but do not return an error — the process has no running threads.
-    let _ = wait_until_pid_stopped(pid, Duration::from_secs(3), Duration::from_millis(100));
+    let _ = wait_until_pid_stopped(fs, pid, Duration::from_secs(3), Duration::from_millis(100));
     Ok(())
 }
 
 #[cfg(unix)]
-fn wait_until_pid_stopped(pid: u32, total: Duration, step: Duration) -> bool {
+fn wait_until_pid_stopped(
+    fs: &dyn tddy_fs_contract::Fs,
+    pid: u32,
+    total: Duration,
+    step: Duration,
+) -> bool {
     let mut waited = Duration::ZERO;
     loop {
-        if pid_stopped_or_zombie(pid) {
+        if pid_stopped_or_zombie(fs, pid) {
             return true;
         }
         if waited >= total {
-            return pid_stopped_or_zombie(pid);
+            return pid_stopped_or_zombie(fs, pid);
         }
         std::thread::sleep(step);
         waited += step;
@@ -248,7 +256,7 @@ fn wait_until_pid_stopped(pid: u32, total: Duration, step: Duration) -> bool {
 
 /// Stop hosting the LiveKit room a session opened for its worktree, if it opened one.
 ///
-/// Call this **before** [`delete_session_directory`]: it stops the room's poll loop from starting
+/// Call this **before** [`delete_session_directory_on`]: it stops the room's poll loop from starting
 /// another measurement, so the checkout is not being polled every couple of seconds while it is
 /// removed. It does not promise the directory is untouched the instant this returns — a `git` the
 /// loop had already started keeps running until it exits or its own budget kills it
@@ -272,24 +280,8 @@ pub fn close_session_room(rooms: &dyn tddy_daemon_extensions::SessionRooms, sess
 /// `std::fs::remove_dir_all` (leaving a dangling git worktree registration). `agents` says which
 /// agent sessions own a worktree; `None` for a caller with no registry, whose agent sessions are then
 /// treated as owning none.
-pub fn delete_session_directory(
-    sessions_base: &Path,
-    session_id: &str,
-    projects_dir: Option<&Path>,
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
-) -> Result<(), Status> {
-    delete_session_directory_on(
-        &tddy_fs::DiskFs,
-        sessions_base,
-        session_id,
-        projects_dir,
-        agents,
-    )
-}
-
-/// [`delete_session_directory`] through the filesystem port.
 pub fn delete_session_directory_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
     projects_dir: Option<&Path>,
@@ -305,7 +297,8 @@ pub fn delete_session_directory_on(
     );
 
     // `metadata_follow`, as before: `is_dir` follows a link.
-    if !matches!(fs.metadata_follow(&session_dir), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+    if !matches!(fs.metadata_follow(&session_dir), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+    {
         log::info!(
             "delete_session_directory: no session directory on this daemon (session_id={}); refusing as wrong routing / ownership",
             session_id
@@ -315,7 +308,7 @@ pub fn delete_session_directory_on(
         ));
     }
 
-    let metadata = match read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
+    let metadata = match read_session_metadata_on(fs, &session_dir) {
         Ok(m) => Some(m),
         Err(e) => {
             log::warn!(
@@ -337,7 +330,7 @@ pub fn delete_session_directory_on(
             worktree_removal_applies_to(agents, m.session_type.as_deref().unwrap_or_default())
         })
         .and_then(|m| m.repo_path.clone())
-        .filter(|worktree| records_its_own_worktree(&session_dir, Path::new(worktree)));
+        .filter(|worktree| records_its_own_worktree(fs, &session_dir, Path::new(worktree)));
 
     // For session types that own their worktree, remove the linked git worktree.
     worktree_cleanup::remove_session_worktree(
@@ -371,6 +364,7 @@ pub fn delete_session_directory_on(
         .filter(|w| w.starts_with(&session_dir) && !fs.exists(w))
     {
         worktree_cleanup::prune_worktree_registration(
+            fs,
             projects_dir,
             metadata.as_ref(),
             &worktree,
@@ -384,18 +378,19 @@ pub fn delete_session_directory_on(
 /// recorded in it) without running in-process git or `remove_dir_all` on the user's worktree.
 /// Used by supervised callers that have already removed the user's worktree through `OsUserShell`.
 pub fn delete_session_directory_keeping_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<(), Status> {
-    let fs = &tddy_fs::DiskFs;
     let session_id = session_id.trim();
     let session_dir = resolve_session_directory_for_delete(sessions_base, session_id)?;
-    if !matches!(fs.metadata_follow(&session_dir), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+    if !matches!(fs.metadata_follow(&session_dir), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+    {
         return Err(Status::failed_precondition(
             "session is not present on this daemon; use the daemon that owns it (check routing / host)",
         ));
     }
-    if let Ok(m) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
+    if let Ok(m) = read_session_metadata_on(fs, &session_dir) {
         teardown_workspace_sandbox(fs, &session_dir, &m);
     }
     fs.remove_dir_all(&session_dir).map_err(|e| {
@@ -459,7 +454,7 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, dir, &metadata).unwrap();
     }
 
     /// Lower-level: non-empty session ids should be accepted once validation exists.
@@ -487,7 +482,7 @@ mod tests {
         let dir = unified_session_dir_path(&base, sid);
         std::fs::create_dir_all(dir.join("logs")).unwrap();
 
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory_on(&tddy_fs_testing::DiskFs, &base, sid, None, None);
         assert!(r.is_ok(), "expected delete to succeed without metadata");
         assert!(!dir.exists(), "directory should be removed");
     }
@@ -506,7 +501,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         write_dead_pid_session(&dir, sid, pid);
 
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory_on(&tddy_fs_testing::DiskFs, &base, sid, None, None);
         assert!(r.is_ok(), "expected delete to succeed for inactive session");
         assert!(!dir.exists(), "directory should be removed");
     }
@@ -529,8 +524,14 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let base = temp.path().join("sessions_this_daemon");
         std::fs::create_dir_all(&base).unwrap();
-        let err = delete_session_directory(&base, "session-owned-on-another-daemon", None, None)
-            .unwrap_err();
+        let err = delete_session_directory_on(
+            &tddy_fs_testing::DiskFs,
+            &base,
+            "session-owned-on-another-daemon",
+            None,
+            None,
+        )
+        .unwrap_err();
         assert_eq!(err.code, tddy_rpc::Code::FailedPrecondition);
     }
 
@@ -559,7 +560,7 @@ mod tests {
         let dir = unified_session_dir_path(temp.path(), "cut-for-me");
         std::fs::create_dir_all(&dir).unwrap();
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &tddy_core::Changeset {
                 worktree: Some("/repo/.worktrees/claude-cli-cut-for-me".to_string()),
@@ -571,6 +572,7 @@ mod tests {
         // When the recorded path is asked about
         // Then it is the session's own
         assert!(records_its_own_worktree(
+            &tddy_fs_testing::DiskFs,
             &dir,
             Path::new("/repo/.worktrees/claude-cli-cut-for-me")
         ));
@@ -584,12 +586,17 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let dir = unified_session_dir_path(temp.path(), "client-supplied");
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &tddy_core::Changeset::default())
-            .unwrap();
+        tddy_core::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &tddy_core::Changeset::default(),
+        )
+        .unwrap();
 
         // When the checkout it was handed is asked about
         // Then it is nobody's to remove
         assert!(!records_its_own_worktree(
+            &tddy_fs_testing::DiskFs,
             &dir,
             Path::new("/repo/.worktrees/<project>/home")
         ));
@@ -602,7 +609,7 @@ mod tests {
         let dir = unified_session_dir_path(temp.path(), "one-worktree");
         std::fs::create_dir_all(&dir).unwrap();
         tddy_core::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &tddy_core::Changeset {
                 worktree: Some("/repo/.worktrees/claude-cli-one-worktree".to_string()),
@@ -614,6 +621,7 @@ mod tests {
         // When another path is asked about
         // Then it is not the session's own
         assert!(!records_its_own_worktree(
+            &tddy_fs_testing::DiskFs,
             &dir,
             Path::new("/repo/.worktrees/claude-cli-something-else")
         ));
@@ -628,7 +636,7 @@ mod tests {
 
         let mut child = Command::new("sleep").arg("120").spawn().unwrap();
         let pid = child.id();
-        terminate_session_process(pid).expect("terminate should succeed");
+        terminate_session_process(&tddy_fs_testing::DiskFs, pid).expect("terminate should succeed");
         // `terminate_session_process` signals the child but does not reap it; the caller owns the
         // `Child` handle and reaps. A killed-but-unreaped child is a zombie that `kill(pid, 0)`
         // still reports as alive, so reap through the handle before asserting liveness.
@@ -696,9 +704,9 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata).unwrap();
 
-        let r = delete_session_directory(base, sid, None, None);
+        let r = delete_session_directory_on(&tddy_fs_testing::DiskFs, base, sid, None, None);
         assert!(r.is_ok(), "delete should succeed: {r:?}");
         assert!(!dir.exists(), "session directory should be removed");
 
@@ -763,10 +771,10 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata).unwrap();
 
         // When — the session is deleted with no projects dir (external checkout, no project)
-        let r = delete_session_directory(&base, sid, None, None);
+        let r = delete_session_directory_on(&tddy_fs_testing::DiskFs, &base, sid, None, None);
 
         // Then — the session dir is gone but the user's checkout is left intact
         assert!(r.is_ok(), "expected delete to succeed");
@@ -792,7 +800,7 @@ mod tests {
             ))
         }
 
-        impl tddy_fs::Fs for PermissionDeniedFs {
+        impl tddy_fs_testing::Fs for PermissionDeniedFs {
             fn read(&self, _: &Path) -> std::io::Result<Vec<u8>> {
                 denied()
             }
@@ -838,10 +846,10 @@ mod tests {
             fn rename(&self, _: &Path, _: &Path) -> std::io::Result<()> {
                 denied()
             }
-            fn metadata_follow(&self, _: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+            fn metadata_follow(&self, _: &Path) -> std::io::Result<tddy_fs_testing::FsMetadata> {
                 denied()
             }
-            fn metadata(&self, _: &Path) -> std::io::Result<tddy_fs::FsMetadata> {
+            fn metadata(&self, _: &Path) -> std::io::Result<tddy_fs_testing::FsMetadata> {
                 denied()
             }
             fn read_dir(&self, _: &Path) -> std::io::Result<Vec<PathBuf>> {

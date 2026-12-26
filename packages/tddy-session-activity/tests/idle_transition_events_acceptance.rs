@@ -54,7 +54,7 @@ impl AnActivityHost {
         let bus_received = Arc::new(RecordingSessionNotificationSubscriber::new());
         let bus = SessionNotificationBus::new().with_subscriber(Arc::clone(&bus_received));
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -126,7 +126,7 @@ fn write_session(data_dir: &Path, activity_status: Option<&str>) {
         .with_repo_path(format!("/home/{OS_USER}/{LABEL}"))
         .build();
     meta.activity_status = activity_status.map(str::to_string);
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

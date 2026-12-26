@@ -286,6 +286,7 @@ impl SandboxSessionManager {
 /// (e.g. a `dyld` SIGABRT in the jail) fails fast with the decoded exit reason instead
 /// of blocking until `timeout`.
 pub async fn wait_for_sandbox_ready(
+    fs: &dyn tddy_fs_contract::Fs,
     handle: &mut tddy_sandbox::SandboxHandle,
     ready_marker: &Path,
     timeout: Duration,
@@ -303,11 +304,7 @@ pub async fn wait_for_sandbox_ready(
         }
         if let Some(reason) = handle.try_exit_diagnostic() {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(
-                &tddy_fs::DiskFs,
-                egress_dir,
-                project_root,
-            );
+            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             log::error!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "sandbox child died before ready marker: {reason}"
@@ -319,11 +316,7 @@ pub async fn wait_for_sandbox_ready(
         }
         if tokio::time::Instant::now() >= deadline {
             let project_root = ready_marker.parent();
-            let logs = tddy_sandbox::format_sandbox_diagnostics_on(
-                &tddy_fs::DiskFs,
-                egress_dir,
-                project_root,
-            );
+            let logs = tddy_sandbox::format_sandbox_diagnostics_on(fs, egress_dir, project_root);
             return Err(format!(
                 "timed out waiting for sandbox ready marker at {} ({}s)\n{logs}",
                 ready_marker.display(),
@@ -366,8 +359,8 @@ pub fn build_sandbox_runner_env(
 }
 
 /// Recursively copy a directory tree (follows symlinks).
-pub fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
-    tddy_sandbox::copy_tree_on(&tddy_fs::DiskFs, src, dst).map_err(|e| e.to_string())
+pub fn copy_dir_all(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> Result<(), String> {
+    tddy_sandbox::copy_tree_on(fs, src, dst).map_err(|e| e.to_string())
 }
 
 /// Prepare the jail's context dir from the worktree's agent configuration.
@@ -377,11 +370,12 @@ pub fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
 /// and a Claude one does not, and neither gets this repo's `docs/` conventions.
 pub fn prepare_context_dir(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_path: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_on(git, &tddy_fs::DiskFs, worktree_path, globs, guidance_files)
+    SandboxContextDir::create_on(git, fs, worktree_path, globs, guidance_files)
         .map_err(|e| e.to_string())
 }
 
@@ -389,6 +383,7 @@ pub fn prepare_context_dir(
 /// next to the exec tools it replaces for this session.
 pub fn prepare_context_dir_with_subagent(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_path: &Path,
     replacements: &[tddy_sandbox::SubagentReplacement<'_>],
     globs: &[&str],
@@ -396,7 +391,7 @@ pub fn prepare_context_dir_with_subagent(
 ) -> Result<SandboxContextDir, String> {
     SandboxContextDir::create_with_subagent_on(
         git,
-        &tddy_fs::DiskFs,
+        fs,
         worktree_path,
         replacements,
         globs,
@@ -518,6 +513,7 @@ mod tests {
             "dial-and-bridge-unit",
             tmp.path().join("worktree"),
             git_program(),
+            tddy_fs_testing::disk_fs(),
             &mut handle,
             task_registry,
             stdout_tx,
@@ -554,6 +550,7 @@ mod tests {
         hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
     ) -> DaemonToolHandler {
         DaemonToolHandler {
+            fs: tddy_fs_testing::disk_fs(),
             worktree,
             git: git_program(),
             task_registry: tddy_task::TaskRegistry::default(),
@@ -689,9 +686,11 @@ mod tests {
         assert!(outcome.is_error, "reading a missing file must be an error");
 
         // Then the coalesced call is in the error state.
-        let records =
-            tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &session_dir)
-                .unwrap();
+        let records = tddy_core::agent_activity::read_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+        )
+        .unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].status, tddy_core::agent_activity::STATUS_ERROR);
     }

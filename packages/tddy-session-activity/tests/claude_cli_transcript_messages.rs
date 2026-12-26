@@ -61,7 +61,7 @@ impl AnActivityHost {
         let data_dir = tempfile::tempdir().expect("a temporary data dir");
         write_session(data_dir.path());
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|token: &str| {
                 if token == WEB_TOKEN {
                     Ok(OS_USER.to_string())
@@ -223,7 +223,7 @@ fn write_session(data_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

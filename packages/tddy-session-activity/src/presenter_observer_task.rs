@@ -302,6 +302,7 @@ mod tests {
         SessionNotificationPublishing {
             bus: Arc::new(bus),
             os_user: OS_USER.to_string(),
+            fs: tddy_fs_testing::disk_fs(),
             sessions_base: sessions_base.to_path_buf(),
         }
     }

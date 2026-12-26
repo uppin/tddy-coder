@@ -13,15 +13,19 @@ use tddy_core::tab_roster::{read_tab_roster_on, write_tab_roster_on, TabEntry, T
 
 /// Records and forgets the tabs of every session this daemon serves, one rewrite at a time per
 /// session.
-#[derive(Default)]
 pub struct TabRosterStore {
+    /// The filesystem rosters are read and written through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// One lock per session directory, held across a whole read-modify-write of its roster.
     locks: tokio::sync::Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl TabRosterStore {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            locks: Default::default(),
+        }
     }
 
     /// Record `entry` in the roster of the session in `session_dir`, replacing an entry of the same
@@ -64,11 +68,11 @@ impl TabRosterStore {
             Arc::clone(locks.entry(session_dir.to_path_buf()).or_default())
         };
         let _held = lock.lock().await;
-        let mut roster = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)?;
+        let mut roster = read_tab_roster_on(&*self.fs, session_dir)?;
         if !change(&mut roster) {
             return Ok(());
         }
-        write_tab_roster_on(&tddy_fs::DiskFs, session_dir, &roster)
+        write_tab_roster_on(&*self.fs, session_dir, &roster)
     }
 }
 
@@ -89,7 +93,7 @@ mod tests {
     }
 
     fn the_recorded_terminal_ids(session_dir: &std::path::Path) -> Vec<String> {
-        let mut ids: Vec<String> = read_tab_roster_on(&tddy_fs::DiskFs, session_dir)
+        let mut ids: Vec<String> = read_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir)
             .expect("the roster reads")
             .tabs
             .into_iter()
@@ -102,7 +106,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn tabs_recorded_at_once_in_one_session_are_all_kept() {
         // Given one store and one session directory
-        let store = Arc::new(TabRosterStore::new());
+        let store = Arc::new(TabRosterStore::new(tddy_fs_testing::disk_fs()));
         let session_dir = tempfile::tempdir().unwrap();
 
         // When many tabs are recorded at the same time
@@ -134,7 +138,7 @@ mod tests {
     #[tokio::test]
     async fn forgetting_a_tab_removes_only_that_tab() {
         // Given a session that recorded three tabs
-        let store = TabRosterStore::new();
+        let store = TabRosterStore::new(tddy_fs_testing::disk_fs());
         let session_dir = tempfile::tempdir().unwrap();
         for terminal_id in ["tab-a", "tab-b", "tab-c"] {
             store
@@ -159,7 +163,7 @@ mod tests {
     #[tokio::test]
     async fn recording_a_terminal_again_replaces_its_entry() {
         // Given a session that recorded a tab as a shell
-        let store = TabRosterStore::new();
+        let store = TabRosterStore::new(tddy_fs_testing::disk_fs());
         let session_dir = tempfile::tempdir().unwrap();
         store
             .record(session_dir.path(), a_shell_tab("tab-a"))
@@ -175,7 +179,7 @@ mod tests {
 
         // Then the roster holds it once, as last recorded
         assert_eq!(
-            read_tab_roster_on(&tddy_fs::DiskFs, session_dir.path())
+            read_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir.path())
                 .expect("the roster reads")
                 .tabs,
             vec![relaunched]

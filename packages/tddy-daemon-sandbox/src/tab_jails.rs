@@ -83,6 +83,7 @@ impl TabJailLaunch {
     /// `session_dir` and whose worktree is `worktree`, run for `owner`; `INVALID_ARGUMENT` when the
     /// terminal id cannot name a directory of the session ([`TabJailPaths::for_tab`]).
     pub fn for_tab(
+        fs: &dyn tddy_fs_contract::Fs,
         session_id: &str,
         terminal_id: &str,
         session_dir: &Path,
@@ -94,7 +95,7 @@ impl TabJailLaunch {
             terminal_id: terminal_id.to_string(),
             session_dir: session_dir.to_path_buf(),
             worktree: worktree.to_path_buf(),
-            paths: TabJailPaths::for_tab(session_dir, session_id, terminal_id)?,
+            paths: TabJailPaths::for_tab(fs, session_dir, session_id, terminal_id)?,
             os_user: owner.os_user.to_string(),
             login_shell: owner.login_shell.to_string(),
             subject: owner.subject.to_string(),

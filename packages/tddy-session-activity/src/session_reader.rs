@@ -96,16 +96,8 @@ pub fn is_pid_alive(_pid: u32) -> bool {
 /// List sessions under `{sessions_base}/sessions/`.
 /// Each subdir with `.session.yaml` is returned.
 /// `is_active` is true when `live` holds the session: the recorded pid is never consulted.
-pub fn list_sessions_in_dir(
-    sessions_base: &Path,
-    live: &LiveSessions,
-) -> anyhow::Result<Vec<SessionEntry>> {
-    list_sessions_in_dir_on(&tddy_fs::DiskFs, sessions_base, live)
-}
-
-/// [`list_sessions_in_dir`] through the filesystem port.
 pub fn list_sessions_in_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     live: &LiveSessions,
 ) -> anyhow::Result<Vec<SessionEntry>> {
@@ -119,7 +111,7 @@ pub fn list_sessions_in_dir_on(
 
     for path in entries {
         // `metadata_follow`, as before: `is_dir` follows a link.
-        if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+        if !matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir) {
             continue;
         }
         let session_dir = path;
@@ -127,11 +119,10 @@ pub fn list_sessions_in_dir_on(
         if !fs.exists(&metadata_path) {
             continue;
         }
-        let metadata: SessionMetadata =
-            match read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
+        let metadata: SessionMetadata = match read_session_metadata_on(fs, &session_dir) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
         let is_active = live.contains(&metadata.session_id);
         let liveness = liveness_of(fs, &session_dir, &metadata.session_id, live);
         let reads_host_paths = tddy_core::reads_host_paths(&metadata);
@@ -168,7 +159,7 @@ pub fn list_sessions_in_dir_on(
 /// How live `session_id` is, from what this daemon holds (`live`) and what its directory records of
 /// its agent's run (`#live-truth` 1/5's `agent-run`).
 pub fn liveness_of(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
     live: &LiveSessions,
@@ -192,13 +183,14 @@ pub fn liveness_of(
 /// crate's. Implementing the port here rather than moving the reader is what keeps that boundary a
 /// boundary — see [`tddy_worktree_service::branch_owner`].
 pub struct DaemonSessionListing {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     live: LiveSessions,
 }
 
 impl DaemonSessionListing {
     /// A listing that reads sessions' activity off `live`, this daemon's live set.
-    pub fn new(live: LiveSessions) -> Self {
-        Self { live }
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, live: LiveSessions) -> Self {
+        Self { fs, live }
     }
 }
 
@@ -207,20 +199,22 @@ impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListin
         &self,
         sessions_base: &std::path::Path,
     ) -> anyhow::Result<Vec<tddy_worktree_service::branch_owner::SessionClaim>> {
-        Ok(list_sessions_in_dir(sessions_base, &self.live)?
-            .into_iter()
-            .map(|s| {
-                // A session held while its location cannot be asked claims its branch as an
-                // active owner would: its agent may still run there (`#live-truth` 3/5).
-                let possibly_running = self.live.may_be_running(&s.session_id);
-                tddy_worktree_service::branch_owner::SessionClaim {
-                    session_id: s.session_id,
-                    is_active: possibly_running,
-                    status: s.status,
-                    updated_at: s.updated_at,
-                }
-            })
-            .collect())
+        Ok(
+            list_sessions_in_dir_on(&*self.fs, sessions_base, &self.live)?
+                .into_iter()
+                .map(|s| {
+                    // A session held while its location cannot be asked claims its branch as an
+                    // active owner would: its agent may still run there (`#live-truth` 3/5).
+                    let possibly_running = self.live.may_be_running(&s.session_id);
+                    tddy_worktree_service::branch_owner::SessionClaim {
+                        session_id: s.session_id,
+                        is_active: possibly_running,
+                        status: s.status,
+                        updated_at: s.updated_at,
+                    }
+                })
+                .collect(),
+        )
     }
 }
 
@@ -242,7 +236,7 @@ mod tests {
             Some(pid) => builder.with_pid(pid).build(),
             None => builder.without_pid().build(),
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata).unwrap();
     }
 
     fn is_active_in(entries: &[SessionEntry], session_id: &str) -> bool {
@@ -260,7 +254,9 @@ mod tests {
         a_recorded_session(temp.path(), "recycled-pid", Some(std::process::id()));
 
         // When
-        let entries = list_sessions_in_dir(temp.path(), &LiveSessions::none()).unwrap();
+        let entries =
+            list_sessions_in_dir_on(&tddy_fs_testing::DiskFs, temp.path(), &LiveSessions::none())
+                .unwrap();
 
         // Then
         assert!(!is_active_in(&entries, "recycled-pid"));
@@ -273,8 +269,12 @@ mod tests {
         a_recorded_session(temp.path(), "live-session", None);
 
         // When
-        let entries =
-            list_sessions_in_dir(temp.path(), &LiveSessions::of(["live-session"])).unwrap();
+        let entries = list_sessions_in_dir_on(
+            &tddy_fs_testing::DiskFs,
+            temp.path(),
+            &LiveSessions::of(["live-session"]),
+        )
+        .unwrap();
 
         // Then
         assert!(is_active_in(&entries, "live-session"));
@@ -326,9 +326,11 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata).unwrap();
 
-        let entries = list_sessions_in_dir(temp.path(), &LiveSessions::none()).unwrap();
+        let entries =
+            list_sessions_in_dir_on(&tddy_fs_testing::DiskFs, temp.path(), &LiveSessions::none())
+                .unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].tool, "tddy-coder");
         assert_eq!(entries[0].livekit_room, "room-abc");

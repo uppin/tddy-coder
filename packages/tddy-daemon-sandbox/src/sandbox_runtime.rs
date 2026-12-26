@@ -10,16 +10,17 @@ pub use crate::sandbox_action::spawn_sandbox_action;
 
 /// Attach sandbox request from StartAction params when `sandbox` is true.
 pub fn attach_sandbox_request(
+    fs: &dyn tddy_fs_contract::Fs,
     mut spec: ActionSpec,
     output_dir: PathBuf,
     recipe: Option<String>,
     extra_read_paths: Vec<PathBuf>,
     stdin: Option<String>,
 ) -> ActionSpec {
-    let output_dir = canonicalize_path_on(&tddy_fs::DiskFs, &output_dir);
+    let output_dir = canonicalize_path_on(fs, &output_dir);
     let extra_read_paths = extra_read_paths
         .into_iter()
-        .map(|p| canonicalize_path_on(&tddy_fs::DiskFs, &p))
+        .map(|p| canonicalize_path_on(fs, &p))
         .collect();
     spec.sandbox = Some(SandboxRequest {
         output_dir,
@@ -31,7 +32,7 @@ pub fn attach_sandbox_request(
 }
 
 /// Resolve `path` when it still exists through the filesystem port, else keep it as spelled.
-fn canonicalize_path_on(fs: &dyn tddy_fs::Fs, path: &std::path::Path) -> PathBuf {
+fn canonicalize_path_on(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> PathBuf {
     fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
@@ -40,10 +41,11 @@ pub struct SandboxRuntime;
 
 impl SandboxRuntime {
     pub async fn spawn(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         registry: &TaskRegistry,
         spec: ActionSpec,
         session_id: impl Into<String>,
     ) -> Result<Arc<TaskHandle>, String> {
-        spawn_sandbox_action(registry, spec, session_id).await
+        spawn_sandbox_action(fs, registry, spec, session_id).await
     }
 }

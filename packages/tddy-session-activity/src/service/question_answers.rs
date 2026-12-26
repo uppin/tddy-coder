@@ -81,7 +81,7 @@ impl ActivityServiceImpl {
         }
 
         // 2. The question is the one asked for.
-        let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+        let question = read_pending_question_on(&*self.ports.fs, &session_dir)
             .map_err(|e| Status::internal(format!("cannot read the pending question: {e}")))?
             .filter(|question| !req.request_id.is_empty() && question.request_id == req.request_id)
             .ok_or_else(|| {
@@ -93,7 +93,7 @@ impl ActivityServiceImpl {
 
         // 3. Hold the hook until it is answered or the deadline passes — the wait this session's
         // launch recorded, which is the timeout it wrote into the agent's hooks file.
-        let hold = session_answer_wait(&session_dir, session_type, &self.agents);
+        let hold = session_answer_wait(&*self.ports.fs, &session_dir, session_type, &self.agents);
         let pending = &self.answers.pending;
         let response = if question.kind == "permission" {
             let has_suggestions = has_permission_suggestions(&req.permission_suggestions_json);
@@ -118,7 +118,7 @@ impl ActivityServiceImpl {
     /// Whether the session's orchestrator is served by the daemon it runs on: this one, asked from
     /// its own terminals, or another host, asked over the peer query (`#home-inbox` 10/11).
     async fn orchestrator_is_present(&self, session_dir: &Path) -> bool {
-        let changeset = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
+        let changeset = match read_changeset_on(&*self.ports.fs, session_dir) {
             Ok(changeset) => changeset,
             Err(e) => {
                 log::debug!(

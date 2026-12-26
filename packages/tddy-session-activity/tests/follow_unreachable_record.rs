@@ -61,7 +61,8 @@ struct ALog {
 fn an_open_log() -> ALog {
     let data_dir = tempfile::tempdir().expect("the log's data dir");
     let base = data_dir.path().to_path_buf();
-    let log = ProjectNotificationLog::open(
+    let log = ProjectNotificationLog::open_on(
+        tddy_fs_testing::disk_fs(),
         data_dir.path(),
         Arc::new(move |_os_user: &str| Some(base.clone())),
     )

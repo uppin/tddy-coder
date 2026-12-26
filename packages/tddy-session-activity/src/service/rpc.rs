@@ -156,7 +156,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         let mode = StreamMode::try_from(req.mode).unwrap_or(StreamMode::SnapshotThenLive);
         if mode == StreamMode::SnapshotThenLive {
             let snapshot =
-                tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &session_dir)
+                tddy_core::agent_activity::read_agent_activity_on(&*self.ports.fs, &session_dir)
                     .unwrap_or_default();
             for record in snapshot {
                 if tx
@@ -188,10 +188,11 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // Authorised as `stream_session_activity` is. A request addressed at a peer never reaches
         // here: the daemon's `PeerRoutedActivity` refuses it, as it does for the activity stream.
         let session_dir = self.session_dir(&req.session_token, &req.session_id)?;
-        Ok(Response::new(
-            self.usage_pollers
-                .stream(&session_dir, &self.ports.usage_bindings),
-        ))
+        Ok(Response::new(self.usage_pollers.stream(
+            &self.ports.fs,
+            &session_dir,
+            &self.ports.usage_bindings,
+        )))
     }
 
     type StreamSessionNotificationsStream = MpscResultStream<SessionNotificationEvent>;
@@ -311,6 +312,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         if !req.conversation_id.is_empty() {
             let mode = StreamMode::try_from(req.mode).unwrap_or(StreamMode::SnapshotThenLive);
             return conversation_replay::stream_conversation(
+                &*self.ports.fs,
                 &self.ports.conversation_frames,
                 &session_dir,
                 &req.session_id,
@@ -332,7 +334,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // transcript payload. It never replays the snapshot itself.
         if mode == StreamMode::CountThenLive {
             let snapshot =
-                tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
+                tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
                     .unwrap_or_default();
             let count = tddy_service::acp_replay::count_activity_entries(&snapshot);
             let seen_ids = tddy_service::acp_replay::tool_call_ids(&snapshot);
@@ -357,7 +359,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // it, and the live tail continues its numbering from the end of it. Live-only replays none
         // of it but still needs its length, so a live frame's `seq` means the same thing there.
         let snapshot =
-            tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
+            tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
                 .unwrap_or_default();
 
         // Which slice of the transcript is replayed on subscribe, and where in the transcript that
@@ -410,13 +412,14 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
 
         let detail = if req.conversation_id.is_empty() {
             tddy_service::acp_replay::tool_call_detail(
-                &tddy_fs::DiskFs,
+                &*self.ports.fs,
                 &session_dir,
                 &req.tool_call_id,
             )
             .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         } else {
             let transcript = conversation_replay::recorded_transcript(
+                &*self.ports.fs,
                 &session_dir,
                 &req.session_id,
                 &req.conversation_id,
@@ -448,10 +451,11 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // A transcript that cannot be read is an error, never an empty page: an empty page means
         // "you have reached the head", and a reader told that stops paging for good.
         let transcript = if req.conversation_id.is_empty() {
-            tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
+            tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
                 .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         } else {
             conversation_replay::recorded_transcript(
+                &*self.ports.fs,
                 &session_dir,
                 &req.session_id,
                 &req.conversation_id,

@@ -201,7 +201,7 @@ mod under_seatbelt {
 
     /// Render `plan`, materialize its links, and run `argv` inside it with the plan's own `PATH`.
     fn run_in_jail(plan: &SandboxPlan, profile_dir: &Path, argv: &[&str]) -> std::process::Output {
-        tddy_sandbox::materialize_symlinks_on(&tddy_fs::DiskFs, &plan.symlinks)
+        tddy_sandbox::materialize_symlinks_on(&tddy_fs_testing::DiskFs, &plan.symlinks)
             .expect("the jail's links");
         let profile = profile_dir.join("probe.sb");
         std::fs::write(&profile, tddy_sandbox_darwin::render_plan(plan).unwrap()).unwrap();

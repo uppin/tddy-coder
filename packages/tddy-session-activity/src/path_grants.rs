@@ -36,17 +36,12 @@ pub struct PathGrant {
 #[derive(Debug, Clone)]
 pub struct PathGrantStore {
     session_dir: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl PathGrantStore {
     /// The store of the session whose directory is `session_dir`. Opening never touches disk.
-    pub fn open(session_dir: &Path) -> Self {
-        Self::open_on(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-    }
-
-    /// [`PathGrantStore::open`] through the filesystem port.
-    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs::Fs>, session_dir: &Path) -> Self {
+    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, session_dir: &Path) -> Self {
         Self {
             session_dir: session_dir.to_path_buf(),
             fs,
@@ -100,7 +95,9 @@ mod tests {
         let session = tempfile::tempdir().unwrap();
 
         // When
-        let grants = PathGrantStore::open(session.path()).grants().unwrap();
+        let grants = PathGrantStore::open_on(tddy_fs_testing::disk_fs(), session.path())
+            .grants()
+            .unwrap();
 
         // Then
         assert_eq!(grants, Vec::<PathGrant>::new());
@@ -110,7 +107,7 @@ mod tests {
     fn an_added_grant_is_listed_after_the_earlier_ones() {
         // Given
         let session = tempfile::tempdir().unwrap();
-        let store = PathGrantStore::open(session.path());
+        let store = PathGrantStore::open_on(tddy_fs_testing::disk_fs(), session.path());
         store.add(a_grant("/srv/a", PathGrantMode::Read)).unwrap();
 
         // When
@@ -130,12 +127,14 @@ mod tests {
     fn grants_survive_reopening_the_store() {
         // Given
         let session = tempfile::tempdir().unwrap();
-        PathGrantStore::open(session.path())
+        PathGrantStore::open_on(tddy_fs_testing::disk_fs(), session.path())
             .add(a_grant("/srv/a", PathGrantMode::Read))
             .unwrap();
 
         // When
-        let reopened = PathGrantStore::open(session.path()).grants().unwrap();
+        let reopened = PathGrantStore::open_on(tddy_fs_testing::disk_fs(), session.path())
+            .grants()
+            .unwrap();
 
         // Then
         assert_eq!(reopened, vec![a_grant("/srv/a", PathGrantMode::Read)]);

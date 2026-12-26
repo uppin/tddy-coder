@@ -80,8 +80,11 @@ impl SessionListStatusDisplay {
 ///
 /// Public because `tddy-daemon-rpc`'s work-queue family reuses it to serialize its responses'
 /// `work_queue_json` in the exact wire shape the web already knows how to parse.
-pub fn work_queue_json_of(session_dir: &Path) -> String {
-    owned_queue(session_dir).json
+pub fn work_queue_json_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> String {
+    owned_queue(fs, session_dir).json
 }
 
 /// The queue a session owns, as a listing row shows it — read once per row.
@@ -92,26 +95,24 @@ struct OwnedQueue {
     json: String,
 }
 
-fn owned_queue(session_dir: &Path) -> OwnedQueue {
+fn owned_queue(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, session_dir: &Path) -> OwnedQueue {
     let none = || OwnedQueue {
         queue_id: String::new(),
         json: String::new(),
     };
-    let stack = match tddy_core::changeset::read_session_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_dir,
-    ) {
-        Ok(Some(stack)) => stack,
-        Ok(None) => return none(),
-        Err(e) => {
-            log::warn!(
-                target: "tddy_daemon::session_list_enrichment",
-                "failed to read the work queue of {}: {e}",
-                session_dir.display()
-            );
-            return none();
-        }
-    };
+    let stack =
+        match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(fs), session_dir) {
+            Ok(Some(stack)) => stack,
+            Ok(None) => return none(),
+            Err(e) => {
+                log::warn!(
+                    target: "tddy_daemon::session_list_enrichment",
+                    "failed to read the work queue of {}: {e}",
+                    session_dir.display()
+                );
+                return none();
+            }
+        };
     let json = serde_json::to_string(&stack).unwrap_or_else(|e| {
         log::warn!(
             target: "tddy_daemon::session_list_enrichment",
@@ -180,6 +181,7 @@ fn find_session_row<'a>(changeset: &'a Changeset, session_id: &str) -> Option<&'
 
 /// Derive list-row status fields from a session directory (`.session.yaml`, `changeset.yaml`).
 pub fn session_list_status_from_session_dir(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
 ) -> anyhow::Result<SessionListStatusDisplay> {
@@ -195,21 +197,27 @@ pub fn session_list_status_from_session_dir(
     let Some(meta) = read_or_log(
         ".session.yaml",
         session_dir,
-        read_session_metadata_on(&tddy_fs::DiskFs, session_dir),
+        read_session_metadata_on(&**fs, session_dir),
     ) else {
         return Ok(SessionListStatusDisplay::all_placeholders());
     };
 
     let session_type = meta.session_type.as_deref().unwrap_or_default();
     if runs_no_workflow(agents, session_type) {
-        let changeset = read_changeset_on(&tddy_fs::DiskFs, session_dir).ok();
-        return Ok(cli_harness_row(session_dir, &meta, session_type, changeset));
+        let changeset = read_changeset_on(&**fs, session_dir).ok();
+        return Ok(cli_harness_row(
+            fs,
+            session_dir,
+            &meta,
+            session_type,
+            changeset,
+        ));
     }
 
     let Some(changeset) = read_or_log(
         "changeset.yaml",
         session_dir,
-        read_changeset_on(&tddy_fs::DiskFs, session_dir),
+        read_changeset_on(&**fs, session_dir),
     ) else {
         return Ok(SessionListStatusDisplay::all_placeholders());
     };
@@ -224,6 +232,7 @@ pub fn session_list_status_from_session_dir(
             meta.session_id
         );
         return Ok(state_only_row(
+            fs,
             session_dir,
             &changeset,
             workflow_state,
@@ -232,6 +241,7 @@ pub fn session_list_status_from_session_dir(
     };
 
     Ok(workflow_row(
+        fs,
         session_dir,
         &changeset,
         row,
@@ -272,12 +282,13 @@ fn runs_no_workflow(
 }
 
 fn state_only_row(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     changeset: &Changeset,
     workflow_state: String,
     elapsed_display: String,
 ) -> SessionListStatusDisplay {
-    let queue = owned_queue(session_dir);
+    let queue = owned_queue(fs, session_dir);
     SessionListStatusDisplay {
         workflow_goal: "—".to_string(),
         workflow_state,
@@ -297,6 +308,7 @@ fn state_only_row(
 }
 
 fn workflow_row(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     changeset: &Changeset,
     row: &CsSessionEntry,
@@ -318,7 +330,7 @@ fn workflow_row(
         elapsed_display
     );
 
-    let queue = owned_queue(session_dir);
+    let queue = owned_queue(fs, session_dir);
     SessionListStatusDisplay {
         workflow_goal,
         workflow_state,
@@ -338,6 +350,7 @@ fn workflow_row(
 }
 
 fn cli_harness_row(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     meta: &tddy_core::SessionMetadata,
     session_type: &str,
@@ -359,7 +372,7 @@ fn cli_harness_row(
             .and_then(|c| c.recipe.clone())
             .unwrap_or_default(),
         work_queue_json: String::new(),
-        queue_id: owned_queue(session_dir).queue_id,
+        queue_id: owned_queue(fs, session_dir).queue_id,
         branch: changeset.and_then(|c| c.branch).unwrap_or_default(),
     }
 }
@@ -388,10 +401,11 @@ fn proto_context_doc_kind(kind: ContextDocKind) -> ProtoContextDocKind {
 /// worktree whose path exists. A worktree on the session's target counts as held until a close
 /// removes it: telling otherwise would take a round trip to the target per listed session.
 pub fn holds_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
 ) -> bool {
-    let Ok(meta) = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
+    let Ok(meta) = tddy_core::read_session_metadata_on(&**fs, session_dir) else {
         return false;
     };
     let session_type = meta.session_type.as_deref().unwrap_or_default();
@@ -400,7 +414,7 @@ pub fn holds_worktree(
     };
     if !crate::session_deletion::worktree_removal_applies_to(agents, session_type)
         || tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
-            &tddy_fs::DiskFs,
+            &**fs,
             session_dir,
         )
     {
@@ -415,6 +429,7 @@ pub fn holds_worktree(
 
 /// Copies enrichment display strings into a proto `SessionEntry` (daemon list path).
 pub fn apply_session_list_status_to_proto(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
     entry: &mut ProtoSessionEntry,
@@ -424,7 +439,7 @@ pub fn apply_session_list_status_to_proto(
         "apply_session_list_status_to_proto session_id={}",
         entry.session_id
     );
-    let status = session_list_status_from_session_dir(agents, session_dir)?;
+    let status = session_list_status_from_session_dir(fs, agents, session_dir)?;
     entry.workflow_goal = status.workflow_goal;
     entry.workflow_state = status.workflow_state;
     entry.elapsed_display = status.elapsed_display;
@@ -434,13 +449,13 @@ pub fn apply_session_list_status_to_proto(
     entry.orchestrator_session_id = status.orchestrator_session_id;
     entry.work_queue_json = status.work_queue_json;
     entry.owns_work_queue = !status.queue_id.is_empty();
-    entry.holds_worktree = holds_worktree(agents, session_dir);
+    entry.holds_worktree = holds_worktree(fs, agents, session_dir);
     entry.work_queue_id = status.queue_id;
     entry.branch = status.branch;
     entry.pending_elicitation =
-        crate::pending_elicitation::pending_elicitation_for_session_dir(session_dir);
+        crate::pending_elicitation::pending_elicitation_for_session_dir(&**fs, session_dir);
     entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session_on(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         &status.recipe,
         session_dir,
     )
@@ -508,6 +523,7 @@ state:
         .unwrap();
 
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -557,7 +573,8 @@ state:
 ",
         )
         .unwrap();
-        let cs = read_changeset_on(&tddy_fs::DiskFs, session_dir).expect("fixture changeset");
+        let cs =
+            read_changeset_on(&tddy_fs_testing::DiskFs, session_dir).expect("fixture changeset");
         let got = elapsed_display_for_changeset(&cs);
         assert_ne!(got, "—");
         assert!(got.contains('m') || got.contains('s') || got.contains('h'));
@@ -580,7 +597,8 @@ state:
 ",
         )
         .unwrap();
-        let cs = read_changeset_on(&tddy_fs::DiskFs, session_dir).expect("fixture changeset");
+        let cs =
+            read_changeset_on(&tddy_fs_testing::DiskFs, session_dir).expect("fixture changeset");
         assert_eq!(
             resolve_model_label_for_tag(&cs, "acceptance-tests").as_deref(),
             Some("sonnet-4")
@@ -671,6 +689,7 @@ state:
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -728,6 +747,7 @@ state:
 
         // When
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -785,6 +805,7 @@ orchestrator_session_id: home-session-1
 
         // When
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -821,6 +842,7 @@ orchestrator_session_id: home-session-1
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -920,10 +942,12 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
         // Intentionally NO changeset.yaml — claude-cli sessions started without a worktree have none.
 
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
         )
@@ -998,9 +1022,11 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
 
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
         )
@@ -1061,9 +1087,11 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
 
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
         )
@@ -1124,7 +1152,8 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
 
         std::fs::write(
             session_dir.join("changeset.yaml"),
@@ -1146,6 +1175,7 @@ sessions:
         .unwrap();
 
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
         )
@@ -1207,7 +1237,8 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
 
         let mut proto = ProtoSessionEntry {
             display_name: String::new(),
@@ -1254,6 +1285,7 @@ sessions:
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut proto,
@@ -1312,9 +1344,13 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+            .unwrap();
         assert!(
-            crate::pending_elicitation::pending_elicitation_for_session_dir(&session_dir),
+            crate::pending_elicitation::pending_elicitation_for_session_dir(
+                &tddy_fs_testing::DiskFs,
+                &session_dir
+            ),
             "pending_elicitation in .session.yaml must map to the Connection list flag"
         );
     }
@@ -1373,6 +1409,7 @@ orchestrator_session_id: orch-sess-abc
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -1430,6 +1467,7 @@ state:
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -1492,6 +1530,7 @@ orchestrator_session_id: orch-sess-proto-xyz
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1556,6 +1595,7 @@ recipe: orchestrate-pr-stack
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -1612,6 +1652,7 @@ state:
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -1668,6 +1709,7 @@ recipe: pr-stack
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -1730,6 +1772,7 @@ recipe: plan-pr-stack
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1798,6 +1841,7 @@ recipe: bugfix
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1908,8 +1952,13 @@ state:
         fn with_attachment(self, basename: &str, contents: &str) -> Self {
             let source = self.sources.path().join(basename);
             fs::write(&source, contents).unwrap();
-            copy_attachment_into_session_on(&tddy_fs::DiskFs, self.path(), &source, basename)
-                .expect("attaching a document must succeed");
+            copy_attachment_into_session_on(
+                &tddy_fs_testing::DiskFs,
+                self.path(),
+                &source,
+                basename,
+            )
+            .expect("attaching a document must succeed");
             self
         }
 
@@ -1920,6 +1969,7 @@ state:
                 ..Default::default()
             };
             apply_session_list_status_to_proto(
+                &tddy_fs_testing::disk_fs(),
                 Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
                 self.path(),
                 &mut entry,
@@ -2171,6 +2221,7 @@ recipe: pr-stack
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -2230,6 +2281,7 @@ state:
 
         // When
         let got = session_list_status_from_session_dir(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
         )
@@ -2254,7 +2306,7 @@ state:
         fs::create_dir_all(&session_dir).unwrap();
         let queues = tddy_core::session_work_queue::SessionWorkQueues::with_fs(
             dir.join("sessions"),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
         queues
             .create_for_session(session_id, project_id, 0)
@@ -2262,7 +2314,7 @@ state:
         queues.update(session_id, |q| *q = queue).unwrap();
         tddy_core::work_queue_store::WorkQueueStore::with_fs(
             dir,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .read(project_id, session_id)
         .unwrap()
@@ -2280,7 +2332,7 @@ state:
         )
         .unwrap();
         tddy_core::changeset::write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &tddy_core::changeset::Changeset::default(),
         )
@@ -2308,6 +2360,7 @@ state:
 
         // When
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut entry,
@@ -2332,6 +2385,7 @@ state:
 
         // When
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut entry,
@@ -2407,6 +2461,7 @@ recipe: pr-stack
             ..Default::default()
         };
         apply_session_list_status_to_proto(
+            &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,

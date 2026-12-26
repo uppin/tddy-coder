@@ -95,6 +95,8 @@ struct ExposedTerminalRecord {
 
 /// Manages PTY session tools via the shared [`TaskRegistry`] and per-session control leases.
 pub struct CliSessionManager {
+    /// The filesystem sessions, their terminals and their rosters go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     task_registry: TaskRegistry,
     pty_registry: PtyRegistry,
     /// Maps `(session_id, terminal_id)` to the backing task.
@@ -157,22 +159,19 @@ pub struct CliSessionManager {
 /// main's exit log takes out.
 type MainsStopping = Arc<RwLock<HashSet<String>>>;
 
-impl Default for CliSessionManager {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl CliSessionManager {
-    #[allow(clippy::new_without_default)]
-    pub fn new() -> Self {
-        Self::with_task_registry(TaskRegistry::new())
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::with_task_registry(fs, TaskRegistry::new())
     }
 
     /// Create a manager sharing the given [`TaskRegistry`] (used by `DaemonSessionHost`).
-    pub fn with_task_registry(task_registry: TaskRegistry) -> Self {
+    pub fn with_task_registry(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        task_registry: TaskRegistry,
+    ) -> Self {
         let (control_tx, _) = broadcast::channel(64);
         Self {
+            fs: fs.clone(),
             task_registry,
             pty_registry: PtyRegistry::new(),
             terminals: Arc::new(RwLock::new(HashMap::new())),
@@ -191,7 +190,7 @@ impl CliSessionManager {
             agent_start_tx: agent_end::agent_start_channel(),
             shutting_down: Arc::new(AtomicBool::new(false)),
             reattach_tx: reattach_outcome::reattach_channel(),
-            tab_rosters: crate::tab_roster_store::TabRosterStore::new(),
+            tab_rosters: crate::tab_roster_store::TabRosterStore::new(fs),
             process_tabs: process_tab::ProcessTabs::default(),
             main_launches: main_launch_claim::MainLaunches::default(),
             mains_stopping: Arc::new(RwLock::new(HashSet::new())),
@@ -326,7 +325,7 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_terminates_registered_pty_processes() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         let handle = manager
@@ -356,7 +355,7 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_terminates_all_sessions() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
         let mut pids = Vec::new();
 
@@ -392,7 +391,7 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_clears_the_registry() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         manager
@@ -436,7 +435,7 @@ mod tests {
     /// AC: No panic or error on a freshly constructed manager.
     #[tokio::test]
     async fn kill_all_is_safe_on_empty_manager() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         manager.kill_all().await; // must not panic
     }
 
@@ -447,7 +446,7 @@ mod tests {
     #[cfg(unix)]
     async fn surfaces_the_underlying_reason_when_the_binary_cannot_be_spawned() {
         // Given
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When
@@ -478,7 +477,7 @@ mod tests {
     #[cfg(unix)]
     async fn fails_to_start_when_the_os_user_cannot_be_resolved() {
         // Given a manager and a session pinned to a user that does not exist on this host
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When starting the session as that unresolvable user
@@ -514,7 +513,7 @@ mod tests {
     #[cfg(unix)]
     async fn does_not_mask_a_spawn_failure_as_a_ready_timeout() {
         // Given
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When

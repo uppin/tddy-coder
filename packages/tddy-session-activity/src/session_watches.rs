@@ -134,7 +134,7 @@ pub(crate) struct ProjectWatches {
 
 /// Every project's watches on this host.
 pub struct SessionWatchStore {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     data_dir: PathBuf,
     /// One lock per project: every operation on a project's watches holds it, which is what makes a
     /// record delivered once across concurrent calls.

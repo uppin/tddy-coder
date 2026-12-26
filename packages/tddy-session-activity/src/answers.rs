@@ -73,6 +73,8 @@ pub struct AnswerContext<'a> {
     /// This host's instance id, the one an absent `orchestrator_daemon_instance_id` means.
     pub this_daemon_instance_id: &'a str,
     pub pending: &'a PendingAnswers,
+    /// Where the child's session files are read and written.
+    pub fs: &'a dyn tddy_fs_contract::Fs,
 }
 
 /// An answer that was delivered.
@@ -259,7 +261,7 @@ pub fn answer_permission(
     }
 
     // 3 and 4. The child waits on exactly this question, and it is a permission.
-    let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+    let question = read_pending_question_on(context.fs, &session_dir)
         .map_err(|e| AnswerRefusal::Io(format!("cannot read the pending question: {e}")))?
         .filter(|question| question.request_id == request_id)
         .ok_or_else(|| AnswerRefusal::UnknownRequest {
@@ -301,6 +303,7 @@ pub fn answer_permission(
 
     let at_unix_ms = tddy_daemon_kernel::now_unix_ms();
     record_answer(
+        context.fs,
         &session_dir,
         &question,
         &open.request,
@@ -308,7 +311,7 @@ pub fn answer_permission(
         &by,
         at_unix_ms,
     );
-    clear_answered_pending_question(&session_dir, &request_id);
+    clear_answered_pending_question(context.fs, &session_dir, &request_id);
 
     Ok(AnsweredPermission {
         session_id: target.to_string(),
@@ -326,15 +329,19 @@ pub fn answer_permission(
 /// same race in [`answer_question`]).
 ///
 /// A failure to read or clear is logged, never returned: the answer is already delivered.
-pub fn clear_answered_pending_question(session_dir: &Path, request_id: &str) {
+pub fn clear_answered_pending_question(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    request_id: &str,
+) {
     let still_pending = matches!(
-        read_pending_question_on(&tddy_fs::DiskFs, session_dir),
+        read_pending_question_on(fs, session_dir),
         Ok(Some(current)) if current.request_id == request_id
     );
     if !still_pending {
         return;
     }
-    if let Err(e) = clear_pending_question_on(&tddy_fs::DiskFs, session_dir) {
+    if let Err(e) = clear_pending_question_on(fs, session_dir) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "answered request {request_id}, but could not clear its pending question: {e}"
@@ -351,7 +358,7 @@ pub(crate) fn require_orchestrator(
     target: &str,
     session_dir: &Path,
 ) -> Result<(), AnswerRefusal> {
-    let changeset = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
+    let changeset = match read_changeset_on(context.fs, session_dir) {
         Ok(changeset) => Some(changeset),
         Err(WorkflowError::ChangesetMissing(_)) => None,
         Err(e) => return Err(AnswerRefusal::Io(format!("cannot read the changeset: {e}"))),
@@ -407,6 +414,7 @@ fn offered_option(
 /// Record in the child's activity who answered what. The answer is already delivered, so a failed
 /// write is logged and not turned into a refusal.
 fn record_answer(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     question: &PendingQuestion,
     request: &PermissionRequestView,
@@ -428,7 +436,7 @@ fn record_answer(
         activity_seq: 0,
         changed_paths: Vec::new(),
     };
-    if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &record) {
+    if let Err(e) = append_agent_activity_on(fs, session_dir, &record) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "could not record the answer to permission request {}: {e}",

@@ -42,11 +42,14 @@ pub struct SandboxRunnerSpawn {
 
 /// Assemble the explicit [`SandboxPlan`] for a runner spawn via `tddy-sandbox-recipes`.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-pub fn build_sandbox_plan(params: SandboxRunnerSpawn) -> Result<SandboxPlan, SandboxError> {
+pub fn build_sandbox_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    params: SandboxRunnerSpawn,
+) -> Result<SandboxPlan, SandboxError> {
     use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 
     let mut plan = build_runner_plan(
-        &tddy_fs::DiskFs,
+        fs,
         RunnerPlanRequest {
             project_root: params.project_root,
             scratch_dir: params.scratch_dir,
@@ -68,16 +71,20 @@ pub fn build_sandbox_plan(params: SandboxRunnerSpawn) -> Result<SandboxPlan, San
     #[cfg(target_os = "macos")]
     let plan = {
         let mut plan = plan;
-        merge_allow_read_paths_into_plan(&mut plan, &params.runner_argv);
+        merge_allow_read_paths_into_plan(fs, &mut plan, &params.runner_argv);
         plan
     };
     Ok(plan)
 }
 
 #[cfg(target_os = "macos")]
-fn merge_allow_read_paths_into_plan(plan: &mut SandboxPlan, runner_argv: &[String]) {
+fn merge_allow_read_paths_into_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    plan: &mut SandboxPlan,
+    runner_argv: &[String],
+) {
     use tddy_sandbox::builder::{ReadReason, ReadSpec};
-    for path in build_allow_read_paths(runner_argv) {
+    for path in build_allow_read_paths(fs, runner_argv) {
         let spec = ReadSpec::subpath(&path, ReadReason::BinaryDeps).executable();
         if !plan
             .reads
@@ -104,23 +111,32 @@ pub fn qemu_backend_requested() -> bool {
 /// ([`crate::workspace_tool_sandbox::build_workspace_tool_plan`] does, because a workspace tool
 /// jail holds a different recipe and a different mount set).
 #[cfg(target_os = "macos")]
-pub fn spawn_sandbox_plan(plan: SandboxPlan) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
+pub fn spawn_sandbox_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     if qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(plan);
+        return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_darwin::spawn_plan(plan)
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan)
 }
 
 #[cfg(target_os = "linux")]
-pub fn spawn_sandbox_plan(plan: SandboxPlan) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
+pub fn spawn_sandbox_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     if qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(plan);
+        return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_cgroups::spawn_plan_on(std::sync::Arc::new(tddy_fs::DiskFs), plan)
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn spawn_sandbox_plan(_plan: SandboxPlan) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
+pub fn spawn_sandbox_plan(
+    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    _plan: SandboxPlan,
+) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     Err(SandboxError::Unsupported {
         platform: std::env::consts::OS.to_string(),
         message: "platform sandboxes are not available on this OS".to_string(),
@@ -131,13 +147,16 @@ pub fn spawn_sandbox_plan(_plan: SandboxPlan) -> Result<tddy_sandbox::SandboxHan
 /// Linux, or the QEMU VM backend when requested).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn spawn_sandbox_runner(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     params: SandboxRunnerSpawn,
 ) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
-    spawn_sandbox_plan(build_sandbox_plan(params)?)
+    let plan = build_sandbox_plan(&*fs, params)?;
+    spawn_sandbox_plan(fs, plan)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn spawn_sandbox_runner(
+    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     _params: SandboxRunnerSpawn,
 ) -> Result<tddy_sandbox::SandboxHandle, SandboxError> {
     Err(SandboxError::Unsupported {

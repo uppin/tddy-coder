@@ -55,13 +55,9 @@ fn input_mounts(inputs: &[ActionInput]) -> Vec<MountSpec> {
         .collect()
 }
 
-fn ensure_layout_dirs(layout: &ActionSandboxLayout) -> Result<(PathBuf, PathBuf), SandboxError> {
-    ensure_layout_dirs_on(&tddy_fs::DiskFs, layout)
-}
-
-/// [`ensure_layout_dirs`] through the filesystem port.
-fn ensure_layout_dirs_on(
-    fs: &dyn tddy_fs::Fs,
+/// Create the directories an action jail needs.
+fn ensure_layout_dirs(
+    fs: &dyn tddy_fs_contract::Fs,
     layout: &ActionSandboxLayout,
 ) -> Result<(PathBuf, PathBuf), SandboxError> {
     create_dir_on(fs, &layout.project_root)?;
@@ -73,42 +69,42 @@ fn ensure_layout_dirs_on(
 }
 
 /// Create `path` and its parents through the filesystem port.
-fn create_dir_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), SandboxError> {
+fn create_dir_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<(), SandboxError> {
     fs.create_dir_all(path)
         .map_err(|e| SandboxError::Io(e.to_string()))
 }
 
-fn canonicalize_path(path: &Path) -> PathBuf {
-    canonicalize_path_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`canonicalize_path`] through the filesystem port: resolved when the path still exists, else
-/// the path as spelled.
-fn canonicalize_path_on(fs: &dyn tddy_fs::Fs, path: &Path) -> PathBuf {
+fn canonicalize_path(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> PathBuf {
     fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-fn is_allowed_cwd(cwd: &Path, layout: &ActionSandboxLayout, mounts: &[MountSpec]) -> bool {
-    let cwd = canonicalize_path(cwd);
-    let under = |base: &Path| cwd.starts_with(canonicalize_path(base));
+fn is_allowed_cwd(
+    fs: &dyn tddy_fs_contract::Fs,
+    cwd: &Path,
+    layout: &ActionSandboxLayout,
+    mounts: &[MountSpec],
+) -> bool {
+    let cwd = canonicalize_path(fs, cwd);
+    let under = |base: &Path| cwd.starts_with(canonicalize_path(fs, base));
     if under(&layout.project_root) || under(&layout.scratch_dir) || under(&layout.egress_dir) {
         return true;
     }
     mounts
         .iter()
-        .any(|m| cwd.starts_with(canonicalize_path(&m.host)))
+        .any(|m| cwd.starts_with(canonicalize_path(fs, &m.host)))
 }
 
 fn resolve_action_cwd(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     mounts: &[MountSpec],
 ) -> Result<PathBuf, SandboxError> {
     let cwd = match &spec.working_dir {
-        Some(wd) => canonicalize_path(wd),
-        None => canonicalize_path(&layout.project_root),
+        Some(wd) => canonicalize_path(fs, wd),
+        None => canonicalize_path(fs, &layout.project_root),
     };
-    if !is_allowed_cwd(&cwd, layout, mounts) {
+    if !is_allowed_cwd(fs, &cwd, layout, mounts) {
         return Err(SandboxError::InvalidSpec(format!(
             "working_dir {} is outside writable jail tree and mounts",
             cwd.display()
@@ -117,15 +113,16 @@ fn resolve_action_cwd(
     Ok(cwd)
 }
 
-fn extra_read_specs(paths: &[PathBuf]) -> Vec<ReadSpec> {
+fn extra_read_specs(fs: &dyn tddy_fs_contract::Fs, paths: &[PathBuf]) -> Vec<ReadSpec> {
     paths
         .iter()
-        .map(|p| ReadSpec::subpath(canonicalize_path(p), ReadReason::BinaryDeps))
+        .map(|p| ReadSpec::subpath(canonicalize_path(fs, p), ReadReason::BinaryDeps))
         .collect()
 }
 
 /// Assemble a generic process [`SandboxPlan`] from an [`ActionSpec`] (orchestrator-only).
 pub fn build_action_sandbox_plan(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -138,10 +135,10 @@ pub fn build_action_sandbox_plan(
 
     let recipe = recipe_from_name(sandbox.recipe.as_deref().or(Some(spec.kind.as_str())));
 
-    let (scratch_home, scratch_tmp) = ensure_layout_dirs(layout)?;
+    let (scratch_home, scratch_tmp) = ensure_layout_dirs(fs, layout)?;
     let ipc_stub = layout.project_root.join("tool_ipc.sock");
     let mounts = input_mounts(&spec.inputs);
-    let cwd = resolve_action_cwd(spec, layout, &mounts)?;
+    let cwd = resolve_action_cwd(fs, spec, layout, &mounts)?;
 
     let mut env = scratch_runner_env(
         &scratch_home,
@@ -153,7 +150,7 @@ pub fn build_action_sandbox_plan(
     env.extend(extra_env);
 
     build_process_plan(
-        &tddy_fs::DiskFs,
+        fs,
         ProcessPlanRequest {
             project_root: layout.project_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
@@ -165,7 +162,7 @@ pub fn build_action_sandbox_plan(
             recipe,
             host_home: std::env::var_os("HOME").map(PathBuf::from),
             cwd: Some(cwd),
-            extra_reads: extra_read_specs(&sandbox.extra_read_paths),
+            extra_reads: extra_read_specs(fs, &sandbox.extra_read_paths),
             stdin: sandbox.stdin.as_ref().map(|s| s.as_bytes().to_vec()),
         },
     )
@@ -173,6 +170,7 @@ pub fn build_action_sandbox_plan(
 
 /// Assemble a sandbox-runner [`SandboxPlan`] for PTY-mode actions.
 pub fn build_action_runner_plan(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -190,16 +188,16 @@ pub fn build_action_runner_plan(
     }
 
     let recipe = SandboxRecipe::RunnerPty;
-    let (scratch_home, scratch_tmp) = ensure_layout_dirs(layout)?;
+    let (scratch_home, scratch_tmp) = ensure_layout_dirs(fs, layout)?;
     let ipc_stub = layout.project_root.join("tool_ipc.sock");
     let mounts = input_mounts(&spec.inputs);
-    let cwd = resolve_action_cwd(spec, layout, &mounts)?;
+    let cwd = resolve_action_cwd(fs, spec, layout, &mounts)?;
 
-    let project_root = canonicalize_path(&layout.project_root);
-    let egress_dir = canonicalize_path(&sandbox.output_dir);
+    let project_root = canonicalize_path(fs, &layout.project_root);
+    let egress_dir = canonicalize_path(fs, &sandbox.output_dir);
     let scratch_dir = project_root.join(".work");
     let context_dir = project_root.join("context");
-    create_dir_on(&tddy_fs::DiskFs, &context_dir)?;
+    create_dir_on(fs, &context_dir)?;
 
     let ready_marker = project_root.join("sandbox.ready");
     let grpc_socket = project_root.join("sandbox.grpc.sock");
@@ -248,7 +246,7 @@ pub fn build_action_runner_plan(
     }
 
     let plan = build_runner_plan(
-        &tddy_fs::DiskFs,
+        fs,
         RunnerPlanRequest {
             project_root: project_root.clone(),
             scratch_dir: scratch_dir.clone(),
@@ -307,8 +305,14 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tmpdir");
         let layout = ActionSandboxLayout::under_output_dir(tmp.path(), "test-action");
         let spec = minimal_spec(tmp.path());
-        let plan = build_action_sandbox_plan(&spec, &layout, "sess", BTreeMap::new())
-            .expect("plan must build");
+        let plan = build_action_sandbox_plan(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            &layout,
+            "sess",
+            BTreeMap::new(),
+        )
+        .expect("plan must build");
         assert!(
             plan.reads.iter().any(|r| r.host == Path::new("/usr/bin")),
             "extra_read_paths must appear in plan reads"
@@ -319,11 +323,17 @@ mod tests {
     fn a_pty_action_runner_argv(tmp: &Path) -> Vec<String> {
         let layout = ActionSandboxLayout::under_output_dir(tmp, "test-action");
         let spec = minimal_spec(tmp);
-        build_action_runner_plan(&spec, &layout, "sess", BTreeMap::new())
-            .expect("runner plan must build")
-            .plan
-            .spec
-            .command
+        build_action_runner_plan(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            &layout,
+            "sess",
+            BTreeMap::new(),
+        )
+        .expect("runner plan must build")
+        .plan
+        .spec
+        .command
     }
 
     /// The runner reads no model (`#agent-tools 24/28`): a jail that runs an action's command

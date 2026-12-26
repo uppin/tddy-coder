@@ -41,7 +41,10 @@ async fn wait_for_ready_marker(
 /// separately rather than done as a quick, riskier edit here). Until then, this reports
 /// `0` once the session ends cleanly and `1` on any connection/boot/relay failure — an
 /// approximation, not the guest command's real exit code.
-pub async fn run_sandbox_qemu(args: cli::SandboxQemuArgs) -> anyhow::Result<i32> {
+pub async fn run_sandbox_qemu(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    args: cli::SandboxQemuArgs,
+) -> anyhow::Result<i32> {
     let mounts = args
         .mounts
         .iter()
@@ -52,7 +55,7 @@ pub async fn run_sandbox_qemu(args: cli::SandboxQemuArgs) -> anyhow::Result<i32>
 
     let scratch = tempfile::tempdir()?;
     let egress_dir = scratch.path().join("egress");
-    tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
+    tddy_fs_contract::AsyncFs::new(fs.clone())
         .create_dir_all(&egress_dir)
         .await?;
 
@@ -72,6 +75,7 @@ pub async fn run_sandbox_qemu(args: cli::SandboxQemuArgs) -> anyhow::Result<i32>
     let runner_dir_path = args.runner_dir.clone().unwrap_or_default();
 
     let mut handle = match spawn::spawn_plan_with(
+        fs.clone(),
         plan,
         spawn::QemuBackendOptions {
             image_path: args.image.clone(),
@@ -93,19 +97,15 @@ pub async fn run_sandbox_qemu(args: cli::SandboxQemuArgs) -> anyhow::Result<i32>
         return Ok(1);
     }
 
-    let client = match tddy_sandbox_runner::connect_sandbox_client(
-        &tddy_fs::DiskFs,
-        &handle.ready_marker_path,
-    )
-    .await
-    {
-        Ok(client) => client,
-        Err(e) => {
-            let _ = handle.child_mut().kill();
-            eprintln!("Error: failed to connect to in-guest runner: {e}");
-            return Ok(1);
-        }
-    };
+    let client =
+        match tddy_sandbox_runner::connect_sandbox_client(&*fs, &handle.ready_marker_path).await {
+            Ok(client) => client,
+            Err(e) => {
+                let _ = handle.child_mut().kill();
+                eprintln!("Error: failed to connect to in-guest runner: {e}");
+                return Ok(1);
+            }
+        };
 
     let (term_tx, mut term_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     let relay = match tddy_sandbox_runner::run_host_relay(

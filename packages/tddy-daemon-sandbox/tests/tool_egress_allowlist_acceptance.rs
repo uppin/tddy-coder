@@ -67,15 +67,18 @@ fn a_session() -> ASession {
 }
 
 fn a_workspace_jail_plan_running(session: &ASession, tools: Vec<ResolvedTool>) -> SandboxPlan {
-    build_workspace_tool_plan(WorkspaceToolPlanRequest {
-        layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
-        worktree_path: session.worktree.clone(),
-        session_id: SESSION_ID.into(),
-        runner_path: "/opt/tddy/bin/tddy-sandbox-runner".into(),
-        tddy_tools_path: "/opt/tddy/bin/tddy-tools".into(),
-        cgroup: Default::default(),
-        tools,
-    })
+    build_workspace_tool_plan(
+        tddy_fs_testing::disk_fs(),
+        WorkspaceToolPlanRequest {
+            layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
+            worktree_path: session.worktree.clone(),
+            session_id: SESSION_ID.into(),
+            runner_path: "/opt/tddy/bin/tddy-sandbox-runner".into(),
+            tddy_tools_path: "/opt/tddy/bin/tddy-tools".into(),
+            cgroup: Default::default(),
+            tools,
+        },
+    )
     .expect("the plan builds")
 }
 
@@ -236,8 +239,11 @@ async fn a_runner_with_its_shim_enforcing(
         initial_rows: 24,
     };
     tokio::spawn(async move {
-        let _ = tddy_sandbox_runner::run_sandbox_runner(args, std::sync::Arc::new(tddy_fs::DiskFs))
-            .await;
+        let _ = tddy_sandbox_runner::run_sandbox_runner(
+            args,
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        )
+        .await;
     });
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
@@ -253,9 +259,10 @@ async fn a_runner_with_its_shim_enforcing(
         );
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    let client = tddy_sandbox_runner::connect_sandbox_client(&tddy_fs::DiskFs, &ready_marker)
-        .await
-        .expect("connect the runner");
+    let client =
+        tddy_sandbox_runner::connect_sandbox_client(&tddy_fs_testing::DiskFs, &ready_marker)
+            .await
+            .expect("connect the runner");
     let (terminal_tx, _terminal_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     let (_stdin_tx, stdin_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     // The relay admits everything here, so whatever is refused below is the shim's refusal.

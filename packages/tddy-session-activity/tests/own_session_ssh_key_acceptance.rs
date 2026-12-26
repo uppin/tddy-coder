@@ -102,7 +102,7 @@ impl AnActivityHost {
         )
         .unwrap();
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",

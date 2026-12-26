@@ -59,7 +59,12 @@ impl SandboxSessionManager {
     ///
     /// Registering again replaces the earlier registration, which stops writing. A session with no
     /// sandbox state has nothing to record, so nothing is registered and that is logged.
-    pub async fn record_main_capture(&self, session_id: &str, path: PathBuf) {
+    pub async fn record_main_capture(
+        &self,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        session_id: &str,
+        path: PathBuf,
+    ) {
         let Some(state) = self.get(session_id).await else {
             log::warn!(
                 target: "tddy_daemon_sandbox::main_recording",
@@ -68,7 +73,7 @@ impl SandboxSessionManager {
             );
             return;
         };
-        let recording = JailRecording::new(path, Arc::clone(&state.capture));
+        let recording = JailRecording::new(fs, path, Arc::clone(&state.capture));
         let replaced = self
             .recorder
             .recordings
@@ -84,6 +89,7 @@ impl SandboxSessionManager {
 
 /// A jailed session's `main` terminal registered for recording.
 struct JailRecording {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: PathBuf,
     capture: Arc<StdMutex<TerminalCapture>>,
     /// Held for every write. `true` once nothing may write this recording again: the state was
@@ -92,8 +98,13 @@ struct JailRecording {
 }
 
 impl JailRecording {
-    fn new(path: PathBuf, capture: Arc<StdMutex<TerminalCapture>>) -> Arc<Self> {
+    fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        path: PathBuf,
+        capture: Arc<StdMutex<TerminalCapture>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
+            fs,
             path,
             capture,
             closed: Mutex::new(false),
@@ -128,12 +139,9 @@ impl JailRecording {
 
     /// A failed write is logged and the session carries on: the recording is a copy.
     async fn write_snapshot(&self) {
-        if let Err(error) = CaptureRecording::record_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            &self.capture,
-            &self.path,
-        )
-        .await
+        if let Err(error) =
+            CaptureRecording::record_on(std::sync::Arc::clone(&self.fs), &self.capture, &self.path)
+                .await
         {
             log::warn!(
                 target: "tddy_daemon_sandbox::main_recording",

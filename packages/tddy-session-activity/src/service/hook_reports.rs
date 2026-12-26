@@ -117,34 +117,34 @@ fn question_asked_by(
 ///   answer, and a pending question is never written without a request id.
 /// - Any other status clears the question, and so does a wait with no question to keep.
 fn record_pending_question(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     req: &ReportSessionStatusRequest,
     asked: Option<PendingQuestion>,
 ) -> Result<PendingChange, Status> {
     if let Some(question) = asked {
-        write_pending_question_on(&tddy_fs::DiskFs, session_dir, &question)
-            .map_err(pending_question_failure)?;
-        set_pending_elicitation(session_dir, true)?;
+        write_pending_question_on(fs, session_dir, &question).map_err(pending_question_failure)?;
+        set_pending_elicitation(fs, session_dir, true)?;
         return Ok(PendingChange::Recorded(question));
     }
 
     let waiting = req.status == tddy_core::SessionActivityStatus::WaitingForInput.as_wire();
     if waiting {
-        let pending = read_pending_question_on(&tddy_fs::DiskFs, session_dir)
-            .map_err(pending_question_failure)?;
+        let pending =
+            read_pending_question_on(fs, session_dir).map_err(pending_question_failure)?;
         if let Some(mut kept) = pending.filter(|question| !question.request_id.is_empty()) {
             if kept.question.is_empty() && !req.message.is_empty() {
                 kept.question = req.message.clone();
-                write_pending_question_on(&tddy_fs::DiskFs, session_dir, &kept)
+                write_pending_question_on(fs, session_dir, &kept)
                     .map_err(pending_question_failure)?;
             }
-            set_pending_elicitation(session_dir, true)?;
+            set_pending_elicitation(fs, session_dir, true)?;
             return Ok(PendingChange::Kept(kept));
         }
     }
 
-    clear_pending_question_on(&tddy_fs::DiskFs, session_dir).map_err(pending_question_failure)?;
-    set_pending_elicitation(session_dir, false)?;
+    clear_pending_question_on(fs, session_dir).map_err(pending_question_failure)?;
+    set_pending_elicitation(fs, session_dir, false)?;
     Ok(PendingChange::Plain)
 }
 
@@ -152,8 +152,12 @@ fn pending_question_failure(e: impl Display) -> Status {
     Status::internal(format!("failed to record the pending question: {e}"))
 }
 
-fn set_pending_elicitation(session_dir: &Path, pending: bool) -> Result<(), Status> {
-    tddy_core::set_pending_elicitation_on(&tddy_fs::DiskFs, session_dir, pending)
+fn set_pending_elicitation(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    pending: bool,
+) -> Result<(), Status> {
+    tddy_core::set_pending_elicitation_on(fs, session_dir, pending)
         .map_err(|e| Status::internal(format!("failed to record pending_elicitation: {e}")))
 }
 
@@ -201,7 +205,7 @@ impl ActivityServiceImpl {
         let now = tddy_daemon_kernel::now_unix_ms();
         let asked = question_asked_by(&req, now)?;
 
-        tddy_core::update_activity_status_on(&tddy_fs::DiskFs, &session_dir, &req.status)
+        tddy_core::update_activity_status_on(&*self.ports.fs, &session_dir, &req.status)
             .map_err(|e| Status::internal(format!("failed to update activity status: {}", e)))?;
 
         self.follow_conversation_rotation(&session_dir, &req)?;
@@ -220,7 +224,7 @@ impl ActivityServiceImpl {
 
         // What the session waits on is kept next to the status that says it waits: a reader that is
         // not watching live (an orchestrator's `ReadSessionActivity`) sees the agent's question.
-        let change = record_pending_question(&session_dir, &req, asked)?;
+        let change = record_pending_question(&*self.ports.fs, &session_dir, &req, asked)?;
 
         log::debug!(
             target: "tddy_daemon::connection_service",
@@ -291,7 +295,7 @@ impl ActivityServiceImpl {
         let worktree_root = meta.repo_path.as_deref().map(PathBuf::from);
         let head_commit = worktree_root
             .as_deref()
-            .map(|root| tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, root))
+            .map(|root| tddy_core::git_head::read_head_commit_on(&*self.ports.fs, root))
             .unwrap_or_default();
         let input = tddy_core::agent_activity::parse_activity_json(&req.input_json);
         let changed_paths = worktree_root
@@ -416,7 +420,7 @@ impl ActivityServiceImpl {
 
         // The durable log is the source of truth; a write failure must not fail the hook call.
         if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
-            &tddy_fs::DiskFs,
+            &*self.ports.fs,
             &session_dir,
             &record,
         ) {

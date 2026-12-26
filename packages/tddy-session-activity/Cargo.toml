@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # `#fs-port`: the filesystem port every disk read and write goes through.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `SessionActivityStatus::from_wire` — the statuses a reported hook may carry, and the mapping from
 # each to the notification it raises.
 tddy-core = { path = "../tddy-core" }

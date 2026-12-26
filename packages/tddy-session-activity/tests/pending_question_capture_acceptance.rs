@@ -81,7 +81,7 @@ impl AnActivityHost {
         let bus_received = Arc::new(RecordingSessionNotificationSubscriber::new());
         let bus = SessionNotificationBus::new().with_subscriber(Arc::clone(&bus_received));
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -137,20 +137,20 @@ impl AnActivityHost {
 
     /// The question the session's directory says it waits on.
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question_on(&tddy_fs::DiskFs, &self.session_dir())
+        read_pending_question_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the pending question file is readable")
     }
 
     /// The `pending_elicitation` flag in the session's `.session.yaml`.
     fn pending_elicitation(&self) -> bool {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .pending_elicitation
     }
 
     /// The `activity_status` in the session's `.session.yaml`.
     fn activity_status(&self) -> Option<String> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .activity_status
     }
@@ -208,7 +208,7 @@ fn write_session(sessions_base: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

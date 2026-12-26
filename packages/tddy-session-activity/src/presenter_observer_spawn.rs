@@ -7,6 +7,8 @@ pub struct PresenterObserverDeps {
     pub tddy_data_dir: std::path::PathBuf,
     pub operator_channel: tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
     pub session_notification_bus: Option<Arc<crate::session_notifications::SessionNotificationBus>>,
+    /// Where a published notification reads the session's label from.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl PresenterObserverDeps {
@@ -30,6 +32,7 @@ impl PresenterObserverDeps {
                                 bus: Arc::clone(bus),
                                 sessions_base,
                                 os_user: os_user.to_string(),
+                                fs: Arc::clone(&self.fs),
                             })
                         }
                         None => {

@@ -154,11 +154,19 @@ impl HostBuilder {
         let data_dir = tempfile::tempdir().expect("a temporary data dir");
         let child_dir = data_dir.path().join("sessions").join(CHILD);
         write_claude_cli_session(&child_dir);
-        tddy_session_activity::answer_wait::record_answer_wait(&child_dir, self.wait)
-            .expect("the wait the child's start recorded");
+        tddy_session_activity::answer_wait::record_answer_wait_on(
+            &tddy_fs_testing::DiskFs,
+            &child_dir,
+            self.wait,
+        )
+        .expect("the wait the child's start recorded");
         write_orchestrator(&child_dir, &self.orchestrator);
-        write_pending_question_on(&tddy_fs::DiskFs, &child_dir, &the_permission_question())
-            .expect("the child's pending question");
+        write_pending_question_on(
+            &tddy_fs_testing::DiskFs,
+            &child_dir,
+            &the_permission_question(),
+        )
+        .expect("the child's pending question");
         let presence = OrchestratorsServedPerHost::default();
         presence
             .here
@@ -167,7 +175,7 @@ impl HostBuilder {
             .extend(self.active.iter().map(|id| id.to_string()));
         let pending = Arc::new(PendingAnswers::new());
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -274,6 +282,7 @@ impl AnActivityHost {
     ) -> Result<AnsweredPermission, AnswerRefusal> {
         answer_permission(
             &AnswerContext {
+                fs: &tddy_fs_testing::DiskFs,
                 sessions_base: self.data_dir.path(),
                 this_daemon_instance_id: THIS_HOST,
                 pending: &self.pending,
@@ -289,17 +298,20 @@ impl AnActivityHost {
     }
 
     fn pending_question(&self) -> Option<PendingQuestion> {
-        read_pending_question_on(&tddy_fs::DiskFs, &self.child_dir())
+        read_pending_question_on(&tddy_fs_testing::DiskFs, &self.child_dir())
             .expect("the pending question file is readable")
     }
 
     /// The child's activity record of the answer to [`REQUEST_ID`]: its raw output.
     fn recorded_answer(&self) -> Option<serde_json::Value> {
-        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.child_dir())
-            .expect("the child's activity log is readable")
-            .into_iter()
-            .find(|record| record.call_id == format!("permission:{REQUEST_ID}"))
-            .map(|record| record.result)
+        tddy_core::agent_activity::read_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            &self.child_dir(),
+        )
+        .expect("the child's activity log is readable")
+        .into_iter()
+        .find(|record| record.call_id == format!("permission:{REQUEST_ID}"))
+        .map(|record| record.result)
     }
 }
 
@@ -344,7 +356,7 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 
@@ -358,7 +370,7 @@ fn write_orchestrator(session_dir: &Path, orchestrator: &Orchestrator) {
             changeset.orchestrator_daemon_instance_id = Some(OTHER_HOST.to_string());
         }
     }
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &changeset)
+    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, session_dir, &changeset)
         .expect("the child's changeset");
 }
 
@@ -588,14 +600,14 @@ async fn a_newer_pending_question_survives_the_clear_after_an_answer_to_the_olde
     // already recorded the next prompt before the answer's clear ran
     let host = a_host().build();
     write_pending_question_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &host.child_dir(),
         &a_newer_permission_question(),
     )
     .expect("the child's newer pending question");
 
     // When the answer to the older prompt clears what it answered
-    clear_answered_pending_question(&host.child_dir(), REQUEST_ID);
+    clear_answered_pending_question(&tddy_fs_testing::DiskFs, &host.child_dir(), REQUEST_ID);
 
     // Then the newer prompt is still pending: it is not that answer's to clear
     assert_eq!(

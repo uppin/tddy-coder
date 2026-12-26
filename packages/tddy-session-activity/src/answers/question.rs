@@ -160,7 +160,7 @@ pub fn answer_question(
 
     // 3 and 4. The child waits on exactly this question, which carries a request id, and it is a
     // question.
-    let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+    let question = read_pending_question_on(context.fs, &session_dir)
         .map_err(|e| AnswerRefusal::Io(format!("cannot read the pending question: {e}")))?
         .ok_or_else(|| AnswerRefusal::UnknownRequest {
             request_id: request_id.to_string(),
@@ -217,8 +217,15 @@ pub fn answer_question(
     }
 
     let at_unix_ms = tddy_daemon_kernel::now_unix_ms();
-    record_answer(&session_dir, &question, &answers, &by, at_unix_ms);
-    clear_answered_pending_question(&session_dir, request_id);
+    record_answer(
+        context.fs,
+        &session_dir,
+        &question,
+        &answers,
+        &by,
+        at_unix_ms,
+    );
+    clear_answered_pending_question(context.fs, &session_dir, request_id);
 
     Ok(AnsweredQuestion {
         session_id: target.to_string(),
@@ -232,6 +239,7 @@ pub fn answer_question(
 /// Record in the child's activity who answered what. The answer is already delivered, so a failed
 /// write is logged and not turned into a refusal.
 fn record_answer(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     question: &PendingQuestion,
     answers: &[QuestionAnswer],
@@ -252,7 +260,7 @@ fn record_answer(
         activity_seq: 0,
         changed_paths: Vec::new(),
     };
-    if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &record) {
+    if let Err(e) = append_agent_activity_on(fs, session_dir, &record) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "could not record the answer to question {}: {e}",

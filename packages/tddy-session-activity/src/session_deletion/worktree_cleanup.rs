@@ -25,7 +25,7 @@ pub(crate) enum FallbackRemovalOutcome {
 /// Remove `worktree` via `fs.remove_dir_all` and report the real outcome (never discarding an
 /// error and claiming removal).
 pub(crate) fn remove_managed_worktree_dir(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree: &Path,
     session_id: &str,
 ) -> FallbackRemovalOutcome {
@@ -58,7 +58,7 @@ pub(crate) fn remove_managed_worktree_dir(
 }
 
 pub(super) fn remove_session_worktree(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: Option<&Path>,
     session_id: &str,
     metadata: &Option<tddy_core::SessionMetadata>,
@@ -71,7 +71,7 @@ pub(super) fn remove_session_worktree(
             projects_dir,
             metadata.as_ref().map(|m| m.project_id.as_str()),
         ) {
-            match project_storage::find_project_on(&tddy_fs::DiskFs, pd, project_id) {
+            match project_storage::find_project_on(fs, pd, project_id) {
                 Ok(Some(ref project)) => {
                     let repo_root = PathBuf::from(&project.main_repo_path);
                     match worktrees::remove_worktree_under_repo(&repo_root, &worktree) {
@@ -119,6 +119,7 @@ pub(super) fn remove_session_worktree(
                 match remove_managed_worktree_dir(fs, &worktree, session_id) {
                     FallbackRemovalOutcome::Removed | FallbackRemovalOutcome::AlreadyGone => {
                         prune_worktree_registration(
+                            fs,
                             projects_dir,
                             metadata.as_ref(),
                             &worktree,
@@ -142,6 +143,7 @@ pub(super) fn remove_session_worktree(
 
 /// Drop the project repository's registration of a checkout that no longer exists.
 pub(super) fn prune_worktree_registration(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: Option<&Path>,
     metadata: Option<&tddy_core::SessionMetadata>,
     worktree: &Path,
@@ -152,9 +154,7 @@ pub(super) fn prune_worktree_registration(
     else {
         return;
     };
-    let Ok(Some(project)) =
-        project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)
-    else {
+    let Ok(Some(project)) = project_storage::find_project_on(fs, projects_dir, project_id) else {
         return;
     };
     match tddy_git_exec::git_command()

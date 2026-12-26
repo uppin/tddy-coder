@@ -46,6 +46,8 @@ const LAUNCHER: &str = r#"exec >"$1" 2>"$2"; shift 2; exec "$@""#;
 /// Runs `tddy-build` hermetic actions in a real jail.
 #[derive(Debug, Clone)]
 pub struct DaemonActionSandbox {
+    /// The filesystem each jail is laid out and captured through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// Where each action's jail (its writable tree, scratch and captured output) is created, one
     /// directory per action id. Must be absolute.
     work_dir: PathBuf,
@@ -53,8 +55,8 @@ pub struct DaemonActionSandbox {
 
 impl DaemonActionSandbox {
     /// A sandbox laying out each action's jail under `work_dir`.
-    pub fn new(work_dir: PathBuf) -> Self {
-        Self { work_dir }
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, work_dir: PathBuf) -> Self {
+        Self { fs, work_dir }
     }
 }
 
@@ -64,7 +66,7 @@ impl ActionSandbox for DaemonActionSandbox {
         spec: &'a ActionSpec,
         tools: &'a [ResolvedTool],
     ) -> BoxFuture<'a, Result<ActionOutcome, BuildError>> {
-        Box::pin(run_in_jail(&self.work_dir, spec, tools))
+        Box::pin(run_in_jail(&self.fs, &self.work_dir, spec, tools))
     }
 }
 
@@ -119,39 +121,38 @@ fn jail_dir_name(action_id: &str) -> String {
 }
 
 async fn run_in_jail(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     work_dir: &Path,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
 ) -> Result<ActionOutcome, BuildError> {
     spec.validate().map_err(|e| jail_error(&spec.id, e))?;
     let jail = ActionJail::under(work_dir, &spec.id);
-    prepare_jail(&jail, spec)?;
-    let plan = plan_action(&jail, spec, tools)?;
+    prepare_jail(&**fs, &jail, spec)?;
+    let plan = plan_action(fs, &jail, spec, tools)?;
 
-    let exit_code = tokio::task::spawn_blocking(move || run_to_exit(plan))
-        .await
-        .map_err(|e| BuildError::Exec(format!("hermetic action {}: {e}", spec.id)))?
-        .map_err(|e| jail_error(&spec.id, e))?;
+    let exit_code = {
+        let fs = fs.clone();
+        tokio::task::spawn_blocking(move || run_to_exit(fs, plan))
+    }
+    .await
+    .map_err(|e| BuildError::Exec(format!("hermetic action {}: {e}", spec.id)))?
+    .map_err(|e| jail_error(&spec.id, e))?;
 
     Ok(ActionOutcome {
         action_id: spec.id.clone(),
         cached: false,
         exit_code,
         argv: spec.command.clone(),
-        stdout: read_capture_on(&tddy_fs::DiskFs, &jail.stdout()),
-        stderr: read_capture_on(&tddy_fs::DiskFs, &jail.stderr()),
+        stdout: read_capture(&**fs, &jail.stdout()),
+        stderr: read_capture(&**fs, &jail.stderr()),
     })
 }
 
 /// Create the jail's directories, clear what an earlier run captured, and create each declared output.
 /// A mount needs its path to exist, so an output file is created empty and the action writes into it.
-fn prepare_jail(jail: &ActionJail, spec: &ActionSpec) -> Result<(), BuildError> {
-    prepare_jail_on(&tddy_fs::DiskFs, jail, spec)
-}
-
-/// [`prepare_jail`] through the filesystem port.
-fn prepare_jail_on(
-    fs: &dyn tddy_fs::Fs,
+fn prepare_jail(
+    fs: &dyn tddy_fs_contract::Fs,
     jail: &ActionJail,
     spec: &ActionSpec,
 ) -> Result<(), BuildError> {
@@ -162,7 +163,7 @@ fn prepare_jail_on(
         jail.out.clone(),
     ];
     for dir in &dirs {
-        create_dir_on(fs, dir)?;
+        create_dir(fs, dir)?;
     }
     for capture in [jail.stdout(), jail.stderr()] {
         match fs.remove_file(&capture) {
@@ -173,10 +174,10 @@ fn prepare_jail_on(
     }
     for output in &spec.outputs {
         match output.kind {
-            OutputKind::Directory => create_dir_on(fs, &output.host_path)?,
+            OutputKind::Directory => create_dir(fs, &output.host_path)?,
             OutputKind::File => {
                 if let Some(parent) = output.host_path.parent() {
-                    create_dir_on(fs, parent)?;
+                    create_dir(fs, parent)?;
                 }
                 // Created empty for the mount, as `create(true)` did: the action writes into it.
                 // `append` opens or creates exactly like the `OpenOptions` it replaces.
@@ -191,17 +192,14 @@ fn prepare_jail_on(
 /// The plan for `spec`: its command under the capture launcher, its inputs read-only, its outputs
 /// writable, its working directory, and the tool closure's grants and network.
 fn plan_action(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     jail: &ActionJail,
     spec: &ActionSpec,
     tools: &[ResolvedTool],
 ) -> Result<SandboxPlan, BuildError> {
     let (egress, oauth_inbound) = lower_network(tools);
     refuse_hosts(tools, &egress)?;
-    let grants = lower_tools(
-        tools,
-        &jail.bin_dir(),
-        &HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
-    );
+    let grants = lower_tools(tools, &jail.bin_dir(), &HostBinaryLibraries(fs.clone()));
 
     let cwd = spec
         .working_dir
@@ -235,7 +233,7 @@ fn plan_action(
     env.extend(jail_env);
 
     let mut plan = build_process_plan(
-        &tddy_fs::DiskFs,
+        &**fs,
         ProcessPlanRequest {
             project_root: jail.root.clone(),
             scratch_dir: jail.scratch.clone(),
@@ -301,8 +299,11 @@ fn launcher_argv(command: &[String], stdout: &Path, stderr: &Path) -> Vec<String
 }
 
 /// Spawn the jail and wait for its command to exit. A command ended by a signal answers -1.
-fn run_to_exit(plan: SandboxPlan) -> Result<i32, SandboxError> {
-    let mut handle = spawn_sandbox_plan(plan)?;
+fn run_to_exit(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<i32, SandboxError> {
+    let mut handle = spawn_sandbox_plan(fs, plan)?;
     loop {
         match handle.child_mut().try_wait() {
             Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),
@@ -314,7 +315,7 @@ fn run_to_exit(plan: SandboxPlan) -> Result<i32, SandboxError> {
 
 /// What the launcher captured into `path`, decoded lossily, through the filesystem port. Empty when
 /// the command wrote nothing, or when the launcher never ran; the exit code tells those apart.
-fn read_capture_on(fs: &dyn tddy_fs::Fs, path: &Path) -> String {
+fn read_capture(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> String {
     String::from_utf8_lossy(&fs.read(path).unwrap_or_default()).into_owned()
 }
 
@@ -323,7 +324,7 @@ fn jail_error(action_id: &str, error: impl std::fmt::Display) -> BuildError {
 }
 
 /// Create `path` and its missing parents through the filesystem port.
-fn create_dir_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<(), BuildError> {
+fn create_dir(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<(), BuildError> {
     fs.create_dir_all(path).map_err(|e| io_error(path, e))
 }
 

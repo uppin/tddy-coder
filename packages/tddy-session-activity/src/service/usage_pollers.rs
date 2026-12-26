@@ -37,10 +37,11 @@ impl UsagePollers {
     /// once, so the last subscriber to go stops it without waiting for another change.
     pub(crate) fn stream(
         &self,
+        fs: &Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
         bindings: &UsageBindings,
     ) -> MpscResultStream<SessionUsageSnapshot> {
-        let snapshots = self.join(session_dir, bindings);
+        let snapshots = self.join(fs, session_dir, bindings);
         let (tx, rx) = mpsc::unbounded_channel();
         tokio::spawn(relay(snapshots, tx));
         MpscResultStream::from(rx)
@@ -50,6 +51,7 @@ impl UsagePollers {
     /// evaluates `bindings` against it.
     pub(crate) fn join(
         &self,
+        fs: &Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
         bindings: &UsageBindings,
     ) -> watch::Receiver<Option<SessionUsageSnapshot>> {
@@ -60,6 +62,7 @@ impl UsagePollers {
         let (latest, rx) = watch::channel(None);
         running.insert(session_dir.to_path_buf(), latest.clone());
         tokio::spawn(poll(
+            Arc::clone(fs),
             session_dir.to_path_buf(),
             bindings.clone(),
             latest,
@@ -100,6 +103,7 @@ async fn relay(
 /// Evaluate `session_dir`'s usage every tick, publishing each changed snapshot, until nobody
 /// listens.
 async fn poll(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     session_dir: PathBuf,
     bindings: UsageBindings,
     latest: Latest,
@@ -108,8 +112,9 @@ async fn poll(
     loop {
         let dir = session_dir.clone();
         let bindings = bindings.clone();
+        let fs = Arc::clone(&fs);
         let records = tokio::task::spawn_blocking(move || {
-            gather_session_usage_for_on(&tddy_fs::DiskFs, &dir, &*bindings)
+            gather_session_usage_for_on(&*fs, &dir, &*bindings)
         })
         .await;
         match records {
@@ -182,8 +187,8 @@ mod tests {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
 
-        let _first = pollers.join(dir.path(), &no_bindings());
-        let _second = pollers.join(dir.path(), &no_bindings());
+        let _first = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
+        let _second = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
 
         assert_eq!(pollers.running.lock().unwrap().len(), 1);
     }
@@ -192,7 +197,7 @@ mod tests {
     async fn a_dropped_stream_stops_the_poller_without_waiting_for_a_change() {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
-        let mut stream = pollers.stream(dir.path(), &no_bindings());
+        let mut stream = pollers.stream(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
         let _first = futures_util::StreamExt::next(&mut stream).await;
 
         drop(stream);
@@ -204,8 +209,8 @@ mod tests {
     async fn the_poller_stops_when_its_last_subscriber_leaves() {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
-        let first = pollers.join(dir.path(), &no_bindings());
-        let second = pollers.join(dir.path(), &no_bindings());
+        let first = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
+        let second = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
 
         drop(first);
         assert_eq!(pollers.running.lock().unwrap().len(), 1);

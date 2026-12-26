@@ -65,7 +65,7 @@ async fn kill_all_ends_a_tmux_run_mains_client_but_not_its_tmux_session() {
         .status
         .success());
     let worktree = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let user = std::env::var("USER").expect("USER names the OS user running the test");
     manager
         .start_tmux_terminal(
@@ -153,7 +153,7 @@ async fn holds_unreachable(manager: &CliSessionManager, session_id: &str) -> boo
 async fn a_stop_without_hold_releases_a_session_a_watcher_holds_while_its_target_cannot_be_asked() {
     // Given a tmux-run main — the local client of an agent on a target that cannot be asked
     let worktree = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let user = std::env::var("USER").expect("USER names the OS user running the test");
     manager
         .spawn_rendered_client_main(
@@ -273,7 +273,7 @@ impl TmuxLocation for ASwitchableTarget {
 
 /// A manager whose watchers probe every few milliseconds.
 fn a_quickly_probing_manager() -> CliSessionManager {
-    CliSessionManager::new().with_detach_watch_backoff(
+    CliSessionManager::new(tddy_fs_testing::disk_fs()).with_detach_watch_backoff(
         std::time::Duration::from_millis(10),
         std::time::Duration::from_millis(20),
         std::time::Duration::from_millis(60),

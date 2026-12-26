@@ -17,27 +17,27 @@ use tddy_core::session_label::session_display_label;
 /// `agents` are the host's coding agents: a session whose type one of them declares runs no
 /// workflow, so it has no goal to be named by.
 pub fn resolve_session_label(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     sessions_base: &Path,
     session_id: &str,
 ) -> String {
     let session_dir = tddy_core::unified_session_dir_path(sessions_base, session_id);
 
-    let (display_name, repo_path) =
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-            .map(|meta| {
-                (
-                    meta.display_name.unwrap_or_default(),
-                    meta.repo_path.unwrap_or_default(),
-                )
-            })
-            .unwrap_or_else(|e| {
-                log::debug!(
-                    target: "tddy_daemon::session_notifications",
-                    "resolve_session_label: no readable .session.yaml for session {session_id}: {e}"
-                );
-                (String::new(), String::new())
-            });
+    let (display_name, repo_path) = tddy_core::read_session_metadata_on(&**fs, &session_dir)
+        .map(|meta| {
+            (
+                meta.display_name.unwrap_or_default(),
+                meta.repo_path.unwrap_or_default(),
+            )
+        })
+        .unwrap_or_else(|e| {
+            log::debug!(
+                target: "tddy_daemon::session_notifications",
+                "resolve_session_label: no readable .session.yaml for session {session_id}: {e}"
+            );
+            (String::new(), String::new())
+        });
 
     // A name the session was given wins over anything derived, and costs nothing more to read.
     if !display_name.trim().is_empty() {
@@ -53,16 +53,19 @@ pub fn resolve_session_label(
         return basename;
     }
 
-    let workflow_goal =
-        crate::session_list_enrichment::session_list_status_from_session_dir(agents, &session_dir)
-            .map(|status| status.workflow_goal)
-            .unwrap_or_else(|e| {
-                log::debug!(
-                    target: "tddy_daemon::session_notifications",
-                    "resolve_session_label: could not enrich session {session_id}: {e}"
-                );
-                String::new()
-            });
+    let workflow_goal = crate::session_list_enrichment::session_list_status_from_session_dir(
+        fs,
+        agents,
+        &session_dir,
+    )
+    .map(|status| status.workflow_goal)
+    .unwrap_or_else(|e| {
+        log::debug!(
+            target: "tddy_daemon::session_notifications",
+            "resolve_session_label: could not enrich session {session_id}: {e}"
+        );
+        String::new()
+    });
 
     session_display_label(&display_name, &repo_path, &workflow_goal, session_id)
 }
@@ -81,6 +84,8 @@ pub struct SessionNotificationPublishing {
     /// notification raised through this context names.
     pub os_user: String,
     pub sessions_base: std::path::PathBuf,
+    /// Where the label is read from.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionNotificationPublishing {
@@ -97,7 +102,7 @@ impl SessionNotificationPublishing {
     ) {
         // A presenter observer follows a `tddy-coder` session, which runs a workflow: no coding
         // agent's session type is asked about, so none is passed.
-        let label = resolve_session_label(None, &self.sessions_base, session_id);
+        let label = resolve_session_label(&self.fs, None, &self.sessions_base, session_id);
         if let Some(notification) = build(&label, &self.os_user) {
             self.bus.publish(notification).await;
         }

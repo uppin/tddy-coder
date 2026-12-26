@@ -10,15 +10,17 @@ use tddy_worktree_service::remote_git_service::{
     SessionsBaseResolver,
 };
 
-use crate::session_reader::{list_sessions_in_dir, SessionEntry};
+use crate::session_reader::{list_sessions_in_dir_on, SessionEntry};
 
 /// Production resolver: when a project has an SSH-backed session, pack verbs run on that target.
 pub fn pack_execution_resolver_from_sessions(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base_resolver: SessionsBaseResolver,
     projects_dir_resolver: ProjectsDirResolver,
 ) -> PackExecutionResolver {
     Arc::new(move |ctx| {
         resolve_pack_execution(
+            &*fs,
             &sessions_base_resolver,
             &projects_dir_resolver,
             &ctx.os_user,
@@ -30,6 +32,7 @@ pub fn pack_execution_resolver_from_sessions(
 }
 
 fn resolve_pack_execution(
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base_resolver: &SessionsBaseResolver,
     projects_dir_resolver: &ProjectsDirResolver,
     os_user: &str,
@@ -43,13 +46,11 @@ fn resolve_pack_execution(
     let Some(projects_dir) = projects_dir_resolver(os_user) else {
         return pack_execution_for_session(local_repo_path, "", "");
     };
-    let project =
-        match project_storage::find_project_by_ref_on(&tddy_fs::DiskFs, &projects_dir, project_ref)
-        {
-            Ok(Some(p)) => p,
-            _ => return pack_execution_for_session(local_repo_path, "", ""),
-        };
-    let sessions = list_sessions_in_dir(&sessions_base, live).unwrap_or_default();
+    let project = match project_storage::find_project_by_ref_on(fs, &projects_dir, project_ref) {
+        Ok(Some(p)) => p,
+        _ => return pack_execution_for_session(local_repo_path, "", ""),
+    };
+    let sessions = list_sessions_in_dir_on(fs, &sessions_base, live).unwrap_or_default();
     let Some(session) = best_ssh_session_for_project(&sessions, &project.project_id) else {
         return pack_execution_for_session(local_repo_path, "", "");
     };
@@ -110,7 +111,7 @@ mod tests {
         let session_dir = sessions_base.join("sessions").join(session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
         write_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &SessionMetadata {
                 owner_subject: None,
@@ -189,8 +190,11 @@ mod tests {
             Arc::new(move |_| Some(sessions_base_owned.clone()));
         let projects_dir_resolver: ProjectsDirResolver =
             Arc::new(move |_| Some(projects_dir_owned.clone()));
-        let resolver =
-            pack_execution_resolver_from_sessions(sessions_base_resolver, projects_dir_resolver);
+        let resolver = pack_execution_resolver_from_sessions(
+            tddy_fs_testing::disk_fs(),
+            sessions_base_resolver,
+            projects_dir_resolver,
+        );
 
         // When
         let execution = resolver(PackExecutionContext {
@@ -259,8 +263,11 @@ mod tests {
             Arc::new(move |_| Some(sessions_base_owned.clone()));
         let projects_dir_resolver: ProjectsDirResolver =
             Arc::new(move |_| Some(projects_dir_owned.clone()));
-        let resolver =
-            pack_execution_resolver_from_sessions(sessions_base_resolver, projects_dir_resolver);
+        let resolver = pack_execution_resolver_from_sessions(
+            tddy_fs_testing::disk_fs(),
+            sessions_base_resolver,
+            projects_dir_resolver,
+        );
 
         // When
         let execution = resolver(PackExecutionContext {
@@ -331,8 +338,11 @@ mod tests {
             Arc::new(move |_| Some(sessions_base_owned.clone()));
         let projects_dir_resolver: ProjectsDirResolver =
             Arc::new(move |_| Some(projects_dir_owned.clone()));
-        let resolver =
-            pack_execution_resolver_from_sessions(sessions_base_resolver, projects_dir_resolver);
+        let resolver = pack_execution_resolver_from_sessions(
+            tddy_fs_testing::disk_fs(),
+            sessions_base_resolver,
+            projects_dir_resolver,
+        );
 
         // When
         let execution = resolver(PackExecutionContext {
@@ -396,8 +406,11 @@ mod tests {
             Arc::new(move |_| Some(sessions_base_owned.clone()));
         let projects_dir_resolver: ProjectsDirResolver =
             Arc::new(move |_| Some(projects_dir_owned.clone()));
-        let resolver =
-            pack_execution_resolver_from_sessions(sessions_base_resolver, projects_dir_resolver);
+        let resolver = pack_execution_resolver_from_sessions(
+            tddy_fs_testing::disk_fs(),
+            sessions_base_resolver,
+            projects_dir_resolver,
+        );
 
         // When
         let execution = resolver(PackExecutionContext {

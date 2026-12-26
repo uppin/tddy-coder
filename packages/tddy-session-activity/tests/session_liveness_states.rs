@@ -12,7 +12,7 @@ use tddy_core::testing::a_session_metadata;
 use tddy_core::write_session_metadata_on;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::{
-    list_sessions_in_dir, DaemonSessionListing, SessionLiveness,
+    list_sessions_in_dir_on, DaemonSessionListing, SessionLiveness,
 };
 use tddy_worktree_service::branch_owner::SessionListing;
 
@@ -24,7 +24,7 @@ fn a_sessions_base_where(run: impl Fn(&Path)) -> tempfile::TempDir {
     let dir = base.path().join(SESSIONS_SUBDIR).join(SESSION);
     std::fs::create_dir_all(&dir).unwrap();
     write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &a_session_metadata().with_session_id(SESSION).build(),
     )
@@ -36,17 +36,17 @@ fn a_sessions_base_where(run: impl Fn(&Path)) -> tempfile::TempDir {
 fn nothing_recorded(_: &Path) {}
 
 fn recorded_running(dir: &Path) {
-    record_agent_running_on(&tddy_fs::DiskFs, dir).unwrap();
+    record_agent_running_on(&tddy_fs_testing::DiskFs, dir).unwrap();
 }
 
 fn recorded_ended(dir: &Path) {
-    record_agent_running_on(&tddy_fs::DiskFs, dir).unwrap();
-    record_agent_ended_on(&tddy_fs::DiskFs, dir, "exit code 0").unwrap();
+    record_agent_running_on(&tddy_fs_testing::DiskFs, dir).unwrap();
+    record_agent_ended_on(&tddy_fs_testing::DiskFs, dir, "exit code 0").unwrap();
 }
 
 /// `SESSION`'s `(liveness, is_active)` as a listing over `live` reads it.
 fn listed(base: &Path, live: &LiveSessions) -> (SessionLiveness, bool) {
-    let entry = list_sessions_in_dir(base, live)
+    let entry = list_sessions_in_dir_on(&tddy_fs_testing::DiskFs, base, live)
         .unwrap()
         .into_iter()
         .find(|entry| entry.session_id == SESSION)
@@ -121,7 +121,10 @@ fn a_session_with_no_run_record_is_stopped() {
 fn a_branch_claim_of_a_session_held_unreachable_counts_as_possibly_running() {
     // Given a session held while its target cannot be asked
     let base = a_sessions_base_where(recorded_running);
-    let listing = DaemonSessionListing::new(LiveSessions::none().with_unreachable([SESSION]));
+    let listing = DaemonSessionListing::new(
+        tddy_fs_testing::disk_fs(),
+        LiveSessions::none().with_unreachable([SESSION]),
+    );
 
     // When its branch claim is read, as a start on its branch reads it
     let claims = listing.sessions_under(base.path()).unwrap();

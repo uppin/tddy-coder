@@ -56,7 +56,7 @@ pub async fn bridge_sandbox_stdio<S: tddy_rpc::RpcService>(
 /// Read the in-jail server's ready marker through the filesystem port.
 #[cfg(not(target_os = "linux"))]
 fn read_ready_marker_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     ready_marker: &std::path::Path,
 ) -> Result<String, String> {
     fs.read_to_string(ready_marker).map_err(|e| e.to_string())
@@ -65,9 +65,10 @@ fn read_ready_marker_on(
 /// TCP dialer for the in-jail gRPC server (macOS Seatbelt path; Linux uses AF_UNIX).
 #[cfg(not(target_os = "linux"))]
 async fn connect_sandbox_client(
+    fs: &dyn tddy_fs_contract::Fs,
     ready_marker: &Path,
 ) -> Result<SandboxServiceClient<tonic::transport::Channel>, String> {
-    let port_str = read_ready_marker_on(&tddy_fs::DiskFs, ready_marker)?;
+    let port_str = read_ready_marker_on(fs, ready_marker)?;
     let port: u16 = port_str
         .trim()
         .parse::<u16>()
@@ -81,6 +82,8 @@ async fn connect_sandbox_client(
 /// Tool handler that runs MCP tool calls in the session worktree via `tddy_tool_engine`.
 pub(crate) struct DaemonToolHandler {
     pub(crate) worktree: PathBuf,
+    /// The filesystem the tools and the activity log go through.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git a subagent conversation's own worktree is cut and committed with.
     pub(crate) git: GitProgram,
     pub(crate) task_registry: tddy_task::TaskRegistry,
@@ -127,7 +130,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
             // AC1 of the same document. Read from the filesystem, not by spawning `git rev-parse`:
             // this runs on every in-jail tool call. An unresolvable HEAD stamps an empty string
             // rather than a fabricated sha.
-            head_commit: tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, &self.worktree),
+            head_commit: tddy_core::git_head::read_head_commit_on(&*self.fs, &self.worktree),
             // The covering tick is the session room's poll loop to attribute; `0` is the wire's
             // "no tick has covered it yet".
             activity_seq: 0,
@@ -137,6 +140,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
 
         let outcome =
             crate::conversation_tool::execute_in_conversation(crate::conversation_tool::ToolCall {
+                fs: &self.fs,
                 worktree: &self.worktree,
                 git: &self.git,
                 conversation_id,
@@ -166,7 +170,7 @@ impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
             // Read again rather than copied from the `running` row: the call that just finished may
             // have been a `Bash` that committed, and this row is a record of where the checkout
             // stood when *it* was written.
-            head_commit: tddy_core::git_head::read_head_commit_on(&tddy_fs::DiskFs, &self.worktree),
+            head_commit: tddy_core::git_head::read_head_commit_on(&*self.fs, &self.worktree),
             activity_seq: 0,
             changed_paths: declared_paths,
         };
@@ -196,7 +200,7 @@ impl DaemonToolHandler {
         record: &tddy_core::agent_activity::AgentActivityRecord,
     ) {
         if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.session_dir,
             record,
         ) {
@@ -217,6 +221,7 @@ impl DaemonToolHandler {
 /// loopback TCP — a UDS on the shared filesystem can).
 #[cfg(target_os = "linux")]
 pub async fn connect_sandbox_session_client(
+    _fs: &dyn tddy_fs_contract::Fs,
     _ready_marker: &Path,
     grpc_socket: &Path,
 ) -> Result<SandboxServiceClient<tonic::transport::Channel>, String> {
@@ -227,10 +232,11 @@ pub async fn connect_sandbox_session_client(
 
 #[cfg(not(target_os = "linux"))]
 pub async fn connect_sandbox_session_client(
+    fs: &dyn tddy_fs_contract::Fs,
     ready_marker: &Path,
     _grpc_socket: &Path,
 ) -> Result<SandboxServiceClient<tonic::transport::Channel>, String> {
-    connect_sandbox_client(ready_marker).await
+    connect_sandbox_client(fs, ready_marker).await
 }
 
 /// The runner never initiates calls into the daemon over the stdio-served `SessionChannel` — it
@@ -265,6 +271,7 @@ pub async fn dial_and_bridge(
     session_id: &str,
     worktree_path: PathBuf,
     git: GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
@@ -279,6 +286,7 @@ pub async fn dial_and_bridge(
         session_id,
         worktree_path,
         git,
+        fs,
         handle,
         task_registry,
         stdout_tx,
@@ -301,6 +309,7 @@ pub async fn dial_and_bridge_with_egress(
     session_id: &str,
     worktree_path: PathBuf,
     git: GitProgram,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox::SandboxHandle,
     task_registry: tddy_task::TaskRegistry,
     stdout_tx: broadcast::Sender<Bytes>,
@@ -330,6 +339,7 @@ pub async fn dial_and_bridge_with_egress(
 
     let handler = DaemonToolHandler {
         worktree: worktree_path,
+        fs,
         git,
         task_registry,
         session_env,

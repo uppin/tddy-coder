@@ -335,7 +335,8 @@ async fn an_orchestrators_self_watch_delivers_its_new_trunk_commit_and_no_inbox_
         write_session(data.path(), "dev", session, PROJECT);
     }
     let (log, bus) = a_log_over(data.path());
-    let watches = SessionWatchStore::open(data.path()).expect("the watch store opens");
+    let watches = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), data.path())
+        .expect("the watch store opens");
     watches
         .create(
             &the_owner(ORCHESTRATOR_A),

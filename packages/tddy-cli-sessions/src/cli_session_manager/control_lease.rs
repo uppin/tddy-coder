@@ -128,7 +128,7 @@ mod release_tests {
 
     #[tokio::test]
     async fn the_holder_releases_and_the_session_is_uncontrolled() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let token = a_held_lease(&manager, "project-home:home").await;
 
         let released = manager.release_control("child", &token).await;
@@ -139,7 +139,7 @@ mod release_tests {
 
     #[tokio::test]
     async fn after_a_release_another_screen_claims_without_stealing() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let token = a_held_lease(&manager, "project-home:home").await;
         manager.release_control("child", &token).await;
 
@@ -150,7 +150,7 @@ mod release_tests {
 
     #[tokio::test]
     async fn a_stale_token_releases_nothing() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         let stale = a_held_lease(&manager, "project-home:home").await;
         a_held_lease(&manager, "browser-1").await;
 
@@ -168,7 +168,7 @@ mod release_tests {
 
     #[tokio::test]
     async fn forgetting_an_ended_sessions_lease_leaves_it_uncontrolled() {
-        let manager = CliSessionManager::new();
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
         a_held_lease(&manager, "browser-1").await;
 
         manager.forget_control("child").await;

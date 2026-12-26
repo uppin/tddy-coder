@@ -53,7 +53,7 @@ impl AnActivityHost {
         )
         .unwrap();
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -87,7 +87,7 @@ impl AnActivityHost {
     }
 
     fn recorded_name(&self) -> Option<String> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .unwrap()
             .display_name
     }

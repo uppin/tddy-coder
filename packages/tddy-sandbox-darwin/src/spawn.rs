@@ -30,13 +30,8 @@ pub fn sandbox_exec_argv(plan: &SandboxPlan) -> Vec<String> {
 
 /// Spawn a sandboxed process from an explicit [`SandboxPlan`]: render the strict SBPL profile,
 /// materialize copies/symlinks/secrets, then exec `sandbox-exec`.
-pub fn spawn_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
-    spawn_plan_on(&tddy_fs::DiskFs, plan)
-}
-
-/// [`spawn_plan`] through the filesystem port.
-pub fn spawn_plan_on(
-    fs: &dyn tddy_fs::Fs,
+pub fn spawn_plan(
+    fs: &dyn tddy_fs_contract::Fs,
     plan: SandboxPlan,
 ) -> Result<SandboxHandle, SandboxError> {
     plan.spec.validate()?;
@@ -53,7 +48,7 @@ pub fn spawn_plan_on(
     tddy_sandbox::materialize_secrets_on(fs, &plan.env.secrets, &plan.spec.scratch_dir)
         .map_err(SandboxError::Io)?;
 
-    let profile_text = render_plan(&plan)?;
+    let profile_text = render_plan(fs, &plan)?;
     fs.write(&plan.spec.profile_path, profile_text.as_bytes())
         .map_err(|e| SandboxError::Io(format!("write profile: {e}")))?;
 
@@ -119,7 +114,7 @@ pub fn spawn_plan_on(
     let pid = child.id();
     write_spawn_manifest(fs, &plan.spec, pid, &plan.spec.profile_path)?;
     let _ = append_line_on(
-        &tddy_fs::DiskFs,
+        fs,
         &egress_log_path(&plan.spec.egress_dir, SANDBOX_EXEC_STDERR_LOG),
         &format!(
             "sandbox-exec spawned pid={pid} profile={}",
@@ -142,7 +137,7 @@ pub(crate) fn stdio_mode_of(plan: &SandboxPlan) -> bool {
 }
 
 fn open_egress_log(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     egress_dir: &std::path::Path,
     name: &str,
 ) -> Result<std::os::fd::OwnedFd, SandboxError> {
@@ -176,7 +171,7 @@ fn open_egress_log(
 }
 
 fn write_spawn_manifest(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &SandboxSpec,
     pid: u32,
     profile_path: &std::path::Path,

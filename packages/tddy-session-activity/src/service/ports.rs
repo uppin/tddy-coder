@@ -171,7 +171,7 @@ pub struct ActivityPorts {
     pub usage_bindings: UsageBindings,
     /// The filesystem this host reads and writes through — `DiskFs` in production, `MemFs` in a
     /// test that drives the service without touching disk.
-    pub fs: Arc<dyn tddy_fs::Fs>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// Whether something on this host asks for a session's `activity` events — its session
     /// watches and notification-relay follow interests, wired together. `None` on a host that
     /// keeps neither, where no call's end is ever recorded.

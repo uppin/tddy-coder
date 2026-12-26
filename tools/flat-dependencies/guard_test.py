@@ -480,6 +480,7 @@ MAY_STAY = {
     ("P493", "tddy-pty", "tddy-task"),
     ("P497", "tddy-sandbox-cgroups", "tddy-sandbox"),
     ("P499", "tddy-sandbox-darwin", "tddy-sandbox"),
+    ("P500", "tddy-sandbox-qemu", "tddy-fs"),
     ("P501", "tddy-sandbox-qemu", "tddy-sandbox"),
     ("P502", "tddy-sandbox-recipes", "tddy-actions"),
     ("P504", "tddy-sandbox-recipes", "tddy-sandbox"),

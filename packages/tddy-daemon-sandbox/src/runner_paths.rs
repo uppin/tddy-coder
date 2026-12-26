@@ -123,15 +123,11 @@ fn detect_binary_load_paths(_binary: &str) -> Vec<PathBuf> {
     vec![]
 }
 
-fn canonical_binary_path(binary: &str) -> Option<PathBuf> {
-    canonical_binary_path_on(&tddy_fs::DiskFs, binary)
-}
-
-/// [`canonical_binary_path`] through the filesystem port.
+/// Resolve `binary` to its canonical file.
 ///
 /// A bare name still resolves off the working directory: only an absolute path names a file the
 /// port can resolve, and the relative branch keeps the `Path` spelling it had.
-fn canonical_binary_path_on(fs: &dyn tddy_fs::Fs, binary: &str) -> Option<PathBuf> {
+fn canonical_binary_path(fs: &dyn tddy_fs_contract::Fs, binary: &str) -> Option<PathBuf> {
     let path = Path::new(binary);
     if path.is_absolute() {
         fs.canonicalize(path).ok()
@@ -142,10 +138,13 @@ fn canonical_binary_path_on(fs: &dyn tddy_fs::Fs, binary: &str) -> Option<PathBu
 
 /// Toolchain paths plus the parent dir of the sandbox-runner binary (the argv's first entry). What
 /// the process the runner execs needs to read comes from its tool definition, not from its argv.
-pub fn build_allow_read_paths(runner_argv: &[String]) -> Vec<PathBuf> {
+pub fn build_allow_read_paths(
+    fs: &dyn tddy_fs_contract::Fs,
+    runner_argv: &[String],
+) -> Vec<PathBuf> {
     let mut paths = detect_allow_read_paths();
     if let Some(tool) = runner_argv.first() {
-        if let Some(path) = canonical_binary_path(tool) {
+        if let Some(path) = canonical_binary_path(fs, tool) {
             push_parent_allow_path(&mut paths, &path.to_string_lossy());
             paths.extend(detect_binary_load_paths(&path.to_string_lossy()));
         }

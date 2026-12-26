@@ -119,6 +119,7 @@ fn this_os_user() -> String {
 /// `argv` running in tmux session `name` as an agent session would: what [`start_agent_tmux_session`] starts.
 fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str, argv: &[&str]) {
     start_agent_tmux_session(
+        &tddy_fs_testing::DiskFs,
         &this_os_user(),
         name,
         worktree,
@@ -132,7 +133,7 @@ fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str, arg
 
 /// A tmux client attached to `name`, as the daemon attaches the browser's terminal to it.
 async fn a_client_attached_to(worktree: &Path, name: &str) -> (CliSessionManager, Arc<PtyHandle>) {
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let handle = manager
         .attach_main_to_tmux(
             SESSION_ID,

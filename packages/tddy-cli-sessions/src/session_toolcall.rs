@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
-use tddy_fs::Fs as _;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::presenter::WorkflowEvent;
@@ -33,6 +32,7 @@ use tokio::task::JoinHandle;
 /// A running per-session toolcall listener. The bound socket is removed and the accept task aborted
 /// on drop, so the listener's lifetime is tied to the owning session's state.
 pub struct SessionToolcallListener {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     socket_path: PathBuf,
     accept_task: JoinHandle<()>,
     /// Held so the per-connection `ToolcallRpcService` senders never observe a disconnected
@@ -51,7 +51,7 @@ impl SessionToolcallListener {
 impl Drop for SessionToolcallListener {
     fn drop(&mut self) {
         self.accept_task.abort();
-        let _ = tddy_fs::DiskFs.remove_file(&self.socket_path);
+        let _ = self.fs.remove_file(&self.socket_path);
     }
 }
 
@@ -83,6 +83,7 @@ impl tddy_daemon_sandbox::sandbox_session::SessionScopedResource for ManagedWork
 /// the platform's `SUN_LEN` limit — the session dir is too deep, so callers pass a short location).
 #[allow(clippy::too_many_arguments)]
 pub fn start_session_toolcall_listener(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     socket_dir: &Path,
     session_dir: PathBuf,
@@ -94,7 +95,7 @@ pub fn start_session_toolcall_listener(
     ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> std::io::Result<SessionToolcallListener> {
     let socket_path = socket_dir.join(format!("tddy-wf-{session_id}.sock"));
-    let _ = tddy_fs::DiskFs.remove_file(&socket_path);
+    let _ = fs.remove_file(&socket_path);
     let listener = UnixListener::bind(&socket_path)?;
 
     let (tx, rx) = std::sync::mpsc::sync_channel::<ToolCallRequest>(32);
@@ -103,6 +104,7 @@ pub fn start_session_toolcall_listener(
     let tddy_data_dir = Arc::new(tddy_data_dir);
     let handler: Arc<dyn TransitionHandler> = controller;
 
+    let accept_fs = fs.clone();
     let accept_task = tokio::spawn(async move {
         loop {
             let (stream, _) = match listener.accept().await {
@@ -110,7 +112,7 @@ pub fn start_session_toolcall_listener(
                 Err(_) => break,
             };
             let service = ToolcallRpcService::with_transition_handler(
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                accept_fs.clone(),
                 tx.clone(),
                 Arc::clone(&session_dir),
                 Arc::clone(&repo_root),
@@ -132,6 +134,7 @@ pub fn start_session_toolcall_listener(
     });
 
     Ok(SessionToolcallListener {
+        fs,
         socket_path,
         accept_task,
         _requests: Mutex::new(rx),
@@ -144,6 +147,7 @@ pub fn start_session_toolcall_listener(
 /// (seeding the start goal) before/after this so the controller can persist transitions into it.
 #[allow(clippy::too_many_arguments)]
 pub fn set_up_managed_workflow(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     recipe: Arc<dyn WorkflowRecipe>,
     session_dir: &Path,
@@ -156,6 +160,7 @@ pub fn set_up_managed_workflow(
 ) -> Result<ManagedWorkflow, String> {
     let start = recipe.start_goal();
     build_managed_workflow(
+        fs,
         session_id,
         recipe,
         session_dir,
@@ -175,6 +180,7 @@ pub fn set_up_managed_workflow(
 /// the session's actual position instead of restarting the workflow.
 #[allow(clippy::too_many_arguments)]
 pub fn resume_managed_workflow(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     recipe: Arc<dyn WorkflowRecipe>,
     session_dir: &Path,
@@ -187,6 +193,7 @@ pub fn resume_managed_workflow(
     ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> Result<ManagedWorkflow, String> {
     build_managed_workflow(
+        fs,
         session_id,
         recipe,
         session_dir,
@@ -204,6 +211,7 @@ pub fn resume_managed_workflow(
 /// controller at `start`, binds the per-session listener to it, and returns the wiring bundle.
 #[allow(clippy::too_many_arguments)]
 fn build_managed_workflow(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     recipe: Arc<dyn WorkflowRecipe>,
     session_dir: &Path,
@@ -218,11 +226,11 @@ fn build_managed_workflow(
     // The controller only reads the graph's topology (`successors`); tasks are never executed, so a
     // stub backend is sufficient for graph construction.
     let backend: Arc<dyn CodingBackend> = Arc::new(StubBackend::new());
-    let graph = Arc::new(recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs)));
+    let graph = Arc::new(recipe.build_graph(backend, fs.clone()));
 
     let (event_tx, event_rx) = std::sync::mpsc::channel::<WorkflowEvent>();
     let controller = Arc::new(WorkflowController::new_at(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         recipe.clone(),
         graph,
         Some(session_dir.to_path_buf()),
@@ -232,6 +240,7 @@ fn build_managed_workflow(
     let orchestration_prompt = recipe.orchestration_system_prompt(&start);
 
     let listener = start_session_toolcall_listener(
+        fs,
         session_id,
         socket_dir,
         session_dir.to_path_buf(),

@@ -82,12 +82,13 @@ impl ActivityServiceImpl {
     /// [`Self::with_question_answers`].
     #[must_use]
     pub fn new(ports: ActivityPorts) -> Self {
+        let path_access = crate::path_access::PathAccessRequests::new(Arc::clone(&ports.fs));
         Self {
             ports,
             answers: AnswerWaitPorts::default(),
             agents: Arc::new(CodingAgentRegistry::empty()),
             usage_pollers: usage_pollers::UsagePollers::default(),
-            path_access: crate::path_access::PathAccessRequests::new(),
+            path_access,
             own_session_ssh_keys: None,
         }
     }
@@ -188,7 +189,7 @@ impl ActivityServiceImpl {
         &self,
         session_dir: &std::path::Path,
     ) -> Result<tddy_core::SessionMetadata, Status> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        tddy_core::read_session_metadata_on(&*self.ports.fs, session_dir)
             .map_err(|_| Status::not_found(SESSION_NOT_REGISTERED_YET))
     }
 

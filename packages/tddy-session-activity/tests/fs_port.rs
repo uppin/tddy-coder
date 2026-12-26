@@ -14,9 +14,9 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 fn an_answer_wait_round_trips_through_the_port() {
     use std::time::Duration;
     use tddy_session_activity::answer_wait::{record_answer_wait_on, recorded_answer_wait_on};
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let dir = std::path::Path::new("/data/sessions/s1");
-    tddy_fs::Fs::create_dir_all(&fs, dir).unwrap();
+    tddy_fs_testing::Fs::create_dir_all(&fs, dir).unwrap();
 
     record_answer_wait_on(&fs, dir, Duration::from_secs(90)).unwrap();
 

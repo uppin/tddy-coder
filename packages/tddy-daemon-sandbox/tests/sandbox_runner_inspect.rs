@@ -180,7 +180,7 @@ fn sandbox_runner_inspect_seatbelt_spawn() {
     eprintln!("child try_wait after 2s: {exit:?}");
     eprintln!(
         "{}",
-        format_sandbox_diagnostics_on(&tddy_fs::DiskFs, &egress, Some(&project))
+        format_sandbox_diagnostics_on(&tddy_fs_testing::DiskFs, &egress, Some(&project))
     );
 
     // Tear the jail down: `SandboxHandle` wraps a `std::process::Child`, which neither kills nor

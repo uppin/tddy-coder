@@ -110,7 +110,7 @@ async fn a_manager_with_recorded_terminals(
     dir: &Path,
     sessions: &[&str],
 ) -> Arc<CliSessionManager> {
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     for session in sessions {
         manager
             .start_with_options(
@@ -235,7 +235,7 @@ async fn a_terminal_whose_exposure_ended_is_exposed_again() {
 #[tokio::test]
 async fn a_session_that_recorded_no_terminal_is_not_exposed() {
     // Given a manager that recorded nothing for this session
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let exposure = RecordingExposure::default();
 
     // When it is reached

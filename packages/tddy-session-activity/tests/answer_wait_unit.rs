@@ -12,7 +12,7 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::{CodingAgentRegistry, DEFAULT_ANSWER_WAIT_SECS};
 use tddy_session_activity::answer_wait::{
-    record_answer_wait, recorded_answer_wait, session_answer_wait, ANSWER_WAIT_FILE,
+    record_answer_wait_on, recorded_answer_wait_on, session_answer_wait, ANSWER_WAIT_FILE,
 };
 
 /// The built-in claude.yaml overriding itself with `answer_wait_secs: <secs>` in its
@@ -67,12 +67,17 @@ fn a_recorded_wait_reads_back_as_recorded() {
     let session = a_session_dir();
 
     // When
-    record_answer_wait(session.path(), Duration::from_millis(2_500)).expect("the wait is recorded");
+    record_answer_wait_on(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        Duration::from_millis(2_500),
+    )
+    .expect("the wait is recorded");
 
     // Then
     assert_eq!(
         (
-            recorded_answer_wait(session.path()),
+            recorded_answer_wait_on(&tddy_fs_testing::DiskFs, session.path()),
             the_record_in(session.path())
         ),
         (Some(Duration::from_millis(2_500)), "2500".to_string())
@@ -85,7 +90,7 @@ fn a_session_that_recorded_no_wait_reads_back_none() {
     let session = a_session_dir();
 
     // When
-    let recorded = recorded_answer_wait(session.path());
+    let recorded = recorded_answer_wait_on(&tddy_fs_testing::DiskFs, session.path());
 
     // Then
     assert_eq!(recorded, None);
@@ -96,10 +101,20 @@ fn the_recorded_wait_is_the_hold_even_when_the_spec_now_says_otherwise() {
     // Given — started while claude.yaml said 7 seconds; the override now says 90
     let registry = a_registry_with(&[("claude.yaml", &claude_yaml_waiting(90))]);
     let session = a_session_dir();
-    record_answer_wait(session.path(), Duration::from_secs(7)).expect("the wait is recorded");
+    record_answer_wait_on(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        Duration::from_secs(7),
+    )
+    .expect("the wait is recorded");
 
     // When
-    let hold = session_answer_wait(session.path(), "claude-cli", &registry.agents);
+    let hold = session_answer_wait(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        "claude-cli",
+        &registry.agents,
+    );
 
     // Then
     assert_eq!(hold, Duration::from_secs(7));
@@ -112,7 +127,12 @@ fn a_session_with_no_record_is_held_for_its_agent_specs_answer_wait() {
     let session = a_session_dir();
 
     // When
-    let hold = session_answer_wait(session.path(), "claude-cli", &registry.agents);
+    let hold = session_answer_wait(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        "claude-cli",
+        &registry.agents,
+    );
 
     // Then
     assert_eq!(hold, Duration::from_secs(45));
@@ -125,7 +145,12 @@ fn a_session_of_a_type_no_spec_names_is_held_for_the_specs_default() {
     let session = a_session_dir();
 
     // When
-    let hold = session_answer_wait(session.path(), "no-such-agent-cli", &registry.agents);
+    let hold = session_answer_wait(
+        &tddy_fs_testing::DiskFs,
+        session.path(),
+        "no-such-agent-cli",
+        &registry.agents,
+    );
 
     // Then
     assert_eq!(hold, Duration::from_secs(DEFAULT_ANSWER_WAIT_SECS));

@@ -440,9 +440,13 @@ fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Outp
 /// directory a session-pointer launch prepends) keeps its entries first, with the pane default
 /// behind them — otherwise the pane would lose the user's configured `PATH` and the agent binary
 /// it resolves through it.
-fn pane_environment(account: &ResolvedPtyUser, env: &[(String, String)]) -> Vec<(String, String)> {
+fn pane_environment(
+    fs: &dyn tddy_fs_contract::Fs,
+    account: &ResolvedPtyUser,
+    env: &[(String, String)],
+) -> Vec<(String, String)> {
     let home = PathBuf::from(&account.home_dir);
-    let path_extra = spawn_path_extra_for_home(&tddy_fs::DiskFs, &home);
+    let path_extra = spawn_path_extra_for_home(fs, &home);
     let mut pane = pty_user_env_overrides(&home, path_extra.as_deref());
     if let Some((_, launch_path)) = env.iter().find(|(key, _)| key == "PATH") {
         if let Some((_, default_path)) = pane.iter_mut().find(|(key, _)| key == "PATH") {
@@ -495,7 +499,7 @@ mod tests {
         let env = vec![("PATH".to_string(), "/sessions/s1/bin".to_string())];
 
         // When
-        let pane = pane_environment(&account, &env);
+        let pane = pane_environment(&tddy_fs_testing::DiskFs, &account, &env);
 
         // Then the session bin dir leads, the pane default is still behind it, and PATH
         // appears exactly once
@@ -520,7 +524,7 @@ mod tests {
         };
 
         // When
-        let pane = pane_environment(&account, &[]);
+        let pane = pane_environment(&tddy_fs_testing::DiskFs, &account, &[]);
 
         // Then the pane default stands alone
         assert_eq!(
@@ -746,6 +750,7 @@ mod tests {
         // Given a pane environment holding a secret
         let session_dir = tempfile::tempdir().unwrap();
         let env_file = pane_env::write_pane_env_file(
+            &tddy_fs_testing::DiskFs,
             session_dir.path(),
             None,
             &[(
