@@ -4,9 +4,14 @@ use tddy_task::TaskRegistry;
 
 pub(super) fn default_agent_tool_sockets(
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
+    // Managed workflows serve a toolcall socket per session, over the same framing.
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
+    // Jails are bridged over their pipes with it too.
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio::framing());
     Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
+            tddy_stdio::framing(),
         ),
     )
 }
@@ -50,8 +55,9 @@ pub(super) fn build_host_stores(
         );
     let task_registry = cli_manager.task_registry();
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
-    let host_session_sockets =
-        Arc::new(super::super::host_session_socket::HostSessionSockets::default());
+    let host_session_sockets = Arc::new(
+        super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing()),
+    );
     // Built here rather than inline below because the roster store reads it: an entry's
     // `clone_state` is the state of the checkout serving it, and two stores would let a roster
     // report READY for a clone nobody built.

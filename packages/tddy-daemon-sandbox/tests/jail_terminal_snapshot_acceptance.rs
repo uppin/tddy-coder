@@ -55,6 +55,7 @@ impl JailedTerminal {
 
 #[tokio::test]
 async fn a_jailed_terminal_snapshots_at_the_size_the_jail_reported() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a jail that opened at 100x30, drew, was resized to 140x40 and repainted
     let jailed = JailedTerminal::started();
     jailed.reports(HostTerminalEvent::Resized {
@@ -89,6 +90,7 @@ async fn a_jailed_terminal_snapshots_at_the_size_the_jail_reported() {
 
 #[tokio::test]
 async fn a_jailed_terminal_that_never_reported_its_size_has_no_snapshot() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a jail whose runner never reported a size
     let jailed = JailedTerminal::started();
     jailed.reports(HostTerminalEvent::Output(Bytes::from_static(STARTUP)));

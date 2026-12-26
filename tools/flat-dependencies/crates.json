@@ -601,6 +601,16 @@
       "class": "deep_module",
       "note": "stdio/IPC transport adapter for tddy-rpc. Corrected from library: it owns the child process pipes and the frame pump over them, see \u00a7 Corrections"
     },
+    "tddy-stdio-contract": {
+      "path": "packages/tddy-stdio/contract",
+      "class": "contract",
+      "note": "Pure contract: the StdioFraming port over one duplex byte channel (part of tddy-stdio)"
+    },
+    "tddy-stdio-testing": {
+      "path": "packages/tddy-stdio-testing",
+      "class": "library_for_tests",
+      "note": "StdioFraming implemented over the codec and engines of tddy-rpc, for the tests of crates that take the port"
+    },
     "tddy-subagent-worktree": {
       "path": "packages/tddy-subagent-worktree",
       "class": "deep_module",
@@ -655,6 +665,11 @@
       "path": "packages/tddy-tools",
       "class": "deep_module",
       "note": "Generic tool calling handler for tddy-coder: CLI relay (submit, ask) + MCP server"
+    },
+    "tddy-tools-whole": {
+      "path": "packages/tddy-tools/whole",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-tools that need the real tddy-stdio endpoint across a child process's pipes"
     },
     "tddy-tools-cli": {
       "path": "packages/tddy-tools-cli",

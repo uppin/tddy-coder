@@ -12,6 +12,8 @@ name = "tddy-tools"
 path = "src/main.rs"
 
 [dependencies]
+tddy-core = { path = "../tddy-core" }
+tddy-stdio = { path = "../tddy-stdio" }
 tddy-fs = { path = "../tddy-fs" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }

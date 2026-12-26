@@ -42,6 +42,7 @@ impl BuildExecutor for FakeBuildExecutor {
 /// same JSON payload the old line-JSON protocol relays.
 #[tokio::test]
 async fn build_round_trips_over_the_stdio_rpc_transport() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real toolcall listener with a fake build executor registered
     tddy_toolcall::toolcall::register_build_executor(Arc::new(FakeBuildExecutor));
     let tddy_data_dir =

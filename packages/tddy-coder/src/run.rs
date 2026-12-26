@@ -3528,9 +3528,15 @@ fn run_full_workflow_tui(
             .enable_all()
             .build()
             .expect("tokio runtime");
+        let framing = tddy_core::toolcall::stdio_framing()?;
         rt.block_on(async move {
-            let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_process_stdio(service);
-            endpoint.run().await;
+            let connection = framing.open(
+                Box::new(tokio::io::stdin()),
+                Box::new(tokio::io::stdout()),
+                Arc::new(service),
+                tddy_rpc::RequestTransport::Pipe,
+            );
+            connection.run.await;
         });
         shutdown.store(true, Ordering::Relaxed);
     } else {

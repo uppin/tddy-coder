@@ -73,6 +73,7 @@ fn depends_on(crate_name: &str, dependency: &str) -> bool {
 
 #[test]
 fn the_sandbox_app_reaches_the_sandbox_through_this_crate() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given the app that runs a jailed session
 
     // When its resolved dependency graph is read
@@ -89,6 +90,7 @@ fn the_sandbox_app_reaches_the_sandbox_through_this_crate() {
 /// a dependency moved out of `[dependencies]` and lived on under `[dev-dependencies]`.
 #[test]
 fn the_sandbox_app_no_longer_depends_on_the_daemon_in_any_dependency_table() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given the app's resolved dependencies, of every kind
     let dependencies = resolved_dependencies("tddy-sandbox-app");
 
@@ -112,6 +114,7 @@ fn the_sandbox_app_no_longer_depends_on_the_daemon_in_any_dependency_table() {
 /// hand-copied catalog.
 #[test]
 fn the_catalog_guard_no_longer_lives_in_the_daemons_src_tree() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given the daemon's source tree
     let daemon_src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-daemon/src");
 

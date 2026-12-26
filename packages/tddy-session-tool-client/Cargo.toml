@@ -14,7 +14,7 @@ tddy-service = { path = "../tddy-service" }
 # `session_id_from_env` — the jail's own name for the session it belongs to.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The sandbox socket is a duplex byte stream; `StdioEndpoint::from_duplex` wraps it as one.
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `env_non_empty` — one spelling of "unset or blank" for the whole workspace.
 tddy-core = { path = "../tddy-core" }
@@ -32,6 +32,7 @@ tddy-room-client = { path = "../tddy-room-client" }
 
 [dev-dependencies]
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 pretty_assertions = { workspace = true }
 tddy-room-client = { path = "../tddy-room-client", features = ["test-support"] }
 serial_test = "3"

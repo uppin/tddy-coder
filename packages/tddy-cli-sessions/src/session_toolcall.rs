@@ -93,6 +93,7 @@ pub fn start_session_toolcall_listener(
     github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
     ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 ) -> std::io::Result<SessionToolcallListener> {
+    let framing = tddy_core::toolcall::stdio_framing().map_err(std::io::Error::other)?;
     let socket_path = socket_dir.join(format!("tddy-wf-{session_id}.sock"));
     let _ = tddy_fs::DiskFs.remove_file(&socket_path);
     let listener = UnixListener::bind(&socket_path)?;
@@ -120,13 +121,13 @@ pub fn start_session_toolcall_listener(
             .with_github_credential_handler(github_credential_handler.clone())
             .with_ssh_key_handler(ssh_key_handler.clone());
             let (reader, writer) = stream.into_split();
-            let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                reader,
-                writer,
-                service,
+            let connection = framing.open(
+                Box::new(reader),
+                Box::new(writer),
+                Arc::new(service),
                 tddy_rpc::RequestTransport::UnixSocket,
             );
-            tokio::spawn(endpoint.run());
+            tokio::spawn(connection.run);
         }
     });
 

@@ -19,9 +19,10 @@ tddy-session-actions = { path = "../tddy-session-actions" }
 # `toolcall/listener.rs` serves `ToolcallRpcService` over `tddy-stdio` instead of a bespoke
 # newline-delimited-JSON protocol.
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 
 [dev-dependencies]
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"

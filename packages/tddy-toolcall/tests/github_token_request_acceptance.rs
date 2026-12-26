@@ -40,13 +40,13 @@ async fn a_session_host_answering(outcome: Result<String, String>) -> (tempfile:
             )
             .with_github_credential_handler(Some(Arc::clone(&handler)));
             let (reader, writer) = stream.into_split();
-            let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                reader,
-                writer,
-                service,
+            let connection = tddy_stdio_testing::framing().open(
+                Box::new(reader),
+                Box::new(writer),
+                std::sync::Arc::new(service),
                 tddy_rpc::RequestTransport::UnixSocket,
             );
-            tokio::spawn(endpoint.run());
+            tokio::spawn(connection.run);
         }
     });
     (dir, socket)
@@ -54,6 +54,7 @@ async fn a_session_host_answering(outcome: Result<String, String>) -> (tempfile:
 
 #[tokio::test]
 async fn the_asker_receives_the_token_the_session_host_resolved() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a session host whose project resolves to a token
     let (_dir, socket) = a_session_host_answering(Ok("ghp_project_account".to_string())).await;
 
@@ -66,6 +67,7 @@ async fn the_asker_receives_the_token_the_session_host_resolved() {
 
 #[tokio::test]
 async fn a_refusal_reaches_the_asker_in_the_hosts_own_words() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a session host whose project assigns no account
     let reason = "this project has no github account assigned; assign one to the project";
     let (_dir, socket) = a_session_host_answering(Err(reason.to_string())).await;
@@ -79,6 +81,7 @@ async fn a_refusal_reaches_the_asker_in_the_hosts_own_words() {
 
 #[tokio::test]
 async fn without_a_session_socket_there_is_no_token_even_when_the_environment_holds_one() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given GITHUB_TOKEN exported where the asker runs
     std::env::set_var("GITHUB_TOKEN", "ghp_from_the_environment");
     std::env::set_var("GH_TOKEN", "ghp_from_the_environment");
@@ -93,6 +96,7 @@ async fn without_a_session_socket_there_is_no_token_even_when_the_environment_ho
 
 #[tokio::test]
 async fn a_socket_nobody_listens_on_is_an_error_not_an_empty_token() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a socket path with no host behind it
     let dir = tempfile::tempdir().expect("a temporary directory");
     let absent: &Path = &dir.path().join("absent.sock");
@@ -106,6 +110,7 @@ async fn a_socket_nobody_listens_on_is_an_error_not_an_empty_token() {
 
 #[tokio::test]
 async fn a_process_inside_a_session_asks_the_host_its_socket_names() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a session host whose project resolves to a token, named by TDDY_SOCKET — the only test
     // in this file that touches the variable
     let (_dir, socket) = a_session_host_answering(Ok("ghp_project_account".to_string())).await;

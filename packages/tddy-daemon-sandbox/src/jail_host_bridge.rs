@@ -28,7 +28,13 @@ use tokio::sync::{broadcast, mpsc};
 pub async fn bridge_sandbox_stdio<S: tddy_rpc::RpcService>(
     handle: &mut tddy_sandbox::SandboxHandle,
     service: S,
-) -> Result<(Arc<tddy_stdio::StdioRpcClient>, tokio::task::JoinHandle<()>), String> {
+) -> Result<
+    (
+        Arc<dyn tddy_stdio_contract::StdioClient>,
+        tokio::task::JoinHandle<()>,
+    ),
+    String,
+> {
     use std::os::fd::OwnedFd;
 
     let (stdin, stdout) = handle
@@ -38,16 +44,17 @@ pub async fn bridge_sandbox_stdio<S: tddy_rpc::RpcService>(
         .map_err(|e| format!("wrap sandbox stdin as async pipe: {e}"))?;
     let receiver = tokio::net::unix::pipe::Receiver::from_owned_fd(OwnedFd::from(stdout))
         .map_err(|e| format!("wrap sandbox stdout as async pipe: {e}"))?;
-    let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        receiver,
-        sender,
-        service,
+    let framing = crate::stdio_framing::stdio_framing().map_err(|e| e.to_string())?;
+    let connection = framing.open(
+        Box::new(receiver),
+        Box::new(sender),
+        Arc::new(service),
         tddy_rpc::RequestTransport::Pipe,
     );
-    let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-    let endpoint = endpoint.signal_start_ready(ready_tx);
-    let run_handle = tokio::spawn(async move { endpoint.run().await });
-    ready_rx
+    let client = connection.client;
+    let run_handle = tokio::spawn(connection.run);
+    connection
+        .started
         .await
         .map_err(|_| "sandbox stdio endpoint exited before its read loop started".to_string())?;
     Ok((client, run_handle))
