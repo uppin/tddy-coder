@@ -243,6 +243,22 @@ async fn wait_for_dimensions(client: &mut VncClientState) {
     panic!("timeout waiting for VNC server dimensions");
 }
 
+/// Poll until the fake server has recorded at least one event, and return what it recorded.
+///
+/// The server's reader task records an event some time after the client's write returns; a fixed
+/// sleep raced it on a loaded CI runner (`no pointer events received by server`).
+async fn wait_for_recorded<T>(recorded: impl Fn() -> Vec<T>, timeout_message: &str) -> Vec<T> {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while tokio::time::Instant::now() < deadline {
+        let events = recorded();
+        if !events.is_empty() {
+            return events;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("{timeout_message} within 5s");
+}
+
 /// Request the next frame and poll until the QR content is distinct from `prev`.
 ///
 /// After `SetResolution` the framebuffer is pre-allocated with zeros, so we
@@ -319,11 +335,13 @@ async fn inject_pointer_is_recorded_by_server() {
 
     // When: sending a pointer event
     client.pointer_event(42, 17, 1).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
 
     // Then: server recorded it with the correct coordinates and button mask
-    let events = server.pointer_events();
-    assert!(!events.is_empty(), "no pointer events received by server");
+    let events = wait_for_recorded(
+        || server.pointer_events(),
+        "no pointer events received by server",
+    )
+    .await;
     assert_eq!(events[0], (42, 17, 1));
 }
 
@@ -338,11 +356,10 @@ async fn inject_key_is_recorded_by_server() {
 
     // When: sending a key-down event for XK_Return
     client.keyboard_key(0xff0d, true).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
 
     // Then: server recorded keysym=0xff0d, down=true
-    let events = server.key_events();
-    assert!(!events.is_empty(), "no key events received by server");
+    let events =
+        wait_for_recorded(|| server.key_events(), "no key events received by server").await;
     assert_eq!(events[0], (0xff0d, true));
 }
 

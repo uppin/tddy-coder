@@ -10,7 +10,7 @@
  * list is non-empty); daemon-mode reload/reconnect is covered by `terminal-rendering.cy.ts`.
  *
  * Requires:
- *   cargo build -p tddy-demo-tui -p tddy-daemon
+ *   scripts/bazel-bins.sh --profile debug --bin tddy-demo-tui --bin tddy-daemon --out target/debug
  *   bun run build   (web bundle in packages/tddy-web/dist)
  *   LIVEKIT_TESTKIT_WS_URL (or Docker for testcontainers)
  */

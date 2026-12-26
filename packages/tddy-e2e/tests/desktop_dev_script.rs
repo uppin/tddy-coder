@@ -4,9 +4,8 @@
 use std::path::PathBuf;
 
 use tddy_e2e::dev_script_contract::{
-    read_repo_file, verify_build_flag_uses_shared_runtime_list,
-    verify_declares_and_consumes_new_flags, verify_private_repo_flag_delegates_to_local_registry,
-    verify_syntax,
+    read_repo_file, verify_build_flag_stages_the_dev_set, verify_declares_and_consumes_new_flags,
+    verify_private_repo_flag_delegates_to_local_registry, verify_syntax,
 };
 
 fn repo_root() -> PathBuf {
@@ -40,15 +39,15 @@ fn desktop_dev_declares_build_and_private_repo_flags() {
     verify_declares_and_consumes_new_flags(&contents, "desktop-dev");
 }
 
-/// `--build` must build the shared runtime-invocable package list, so the app's sibling binaries
-/// land in `target/debug` beside the `tddy-desktop` binary `tauri dev` produces.
+/// `--build` must stage the `dev` set, so the app's sibling binaries land in `target/debug` beside
+/// the `tddy-desktop` binary `tauri dev` produces.
 #[test]
-fn desktop_dev_build_flag_uses_shared_runtime_list() {
+fn desktop_dev_build_flag_stages_the_dev_set() {
     // Given
     let contents = read_desktop_dev();
 
     // When / Then
-    verify_build_flag_uses_shared_runtime_list(&contents, "desktop-dev");
+    verify_build_flag_stages_the_dev_set(&contents, "desktop-dev");
 }
 
 /// `--resolve-private-repo` must go through `bun run local-registry-install`.

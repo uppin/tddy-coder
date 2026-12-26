@@ -20,7 +20,7 @@ const ROOM_NAME = "echo-cypress-test";
 
 function getEchoServerPath(): string {
   // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
-  // checkout's debug output (what a bare `cargo build` produces).
+  // checkout's target/debug (where `scripts/bazel-bins.sh --out target/debug` stages them).
   const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
   return path.join(binDir, "examples", "echo_server");
 }
@@ -68,7 +68,7 @@ export default defineConfig({
         const binaryPath = getEchoServerPath();
         if (!fs.existsSync(binaryPath)) {
           throw new Error(
-            `Echo server binary not found at ${binaryPath}. Run: cargo build -p tddy-livekit --example echo_server`
+            `Echo server binary not found at ${binaryPath}. Run: scripts/bazel-bins.sh --profile debug --bin examples/echo_server --out target/debug`
           );
         }
 
