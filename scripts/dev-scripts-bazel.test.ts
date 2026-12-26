@@ -258,6 +258,24 @@ describe("./desktop-dev", () => {
     ).toEqual([]);
     expect(wt.read("users.yaml")).toContain(`os_user: "${THE_USER}"`);
   }, SCRIPT_TIMEOUT);
+
+  test("in snapshot mode it starts nothing: the development app is a Bazel build no snapshot carries", () => {
+    // Given: the worktree switched on (`./snapshot-mode on` records the SHA in the marker).
+    const wt = aCheckout();
+    mkdirSync(join(wt.root, ".tddy"));
+    writeFileSync(join(wt.root, ".tddy", "snapshot-mode"), "0123456789abcdef\n");
+    const bazel = aBazelThatBuildsTheStack();
+
+    // When
+    const run = wt.run("desktop-dev", [], bazel);
+
+    // Then: refused before Vite or the app is started, with what to do instead.
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("snapshot");
+    expect(run.output).toContain("Bazel");
+    expect(run.output).not.toContain("Starting tddy-web Vite");
+    expect(bazel.callsOf("build")).toEqual([]);
+  }, SCRIPT_TIMEOUT);
 });
 
 const SANDBOX = ["tddy-sandbox-app", "tddy-tools", "tddy-sandbox-runner"];

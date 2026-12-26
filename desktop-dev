@@ -179,6 +179,18 @@ if snapshot_sha="$(snapshot_mode_read_sha "$PROJECT_ROOT")"; then
   echo "Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); Rust builds are refused"
 fi
 
+# The development app itself is a Bazel build (//packages/tddy-desktop/src-tauri:bin-tddy-desktop,
+# staged into target/debug below) and no snapshot carries it: a snapshot is the release binaries
+# only. With the build above skipped, target/debug/tddy-desktop could be missing or whatever an
+# older run left there, so say so and stop before anything starts.
+if [[ -n "$snapshot_sha" ]]; then
+  echo "desktop-dev: snapshot mode stages no development tddy-desktop — the app is a Bazel build" >&2
+  echo "desktop-dev: (//packages/tddy-desktop/src-tauri:bin-tddy-desktop), and a snapshot holds the" >&2
+  echo "desktop-dev: release binaries only. Turn ./snapshot-mode off, or run this in a worktree" >&2
+  echo "desktop-dev: that is not in snapshot mode, so the app is built with the siblings." >&2
+  exit 1
+fi
+
 if [[ "$WANT_BUILD" == true && -z "$snapshot_sha" ]]; then
   # The dev set (the siblings the hosted daemon resolves at runtime and never builds) and the
   # application binary itself, staged by label so the launcher names what it starts.

@@ -15,8 +15,8 @@
 #   --installers  Also produce the distributable installer artifacts tauri.conf.json lists —
 #               `dmg` on macOS, `deb`/`appimage` on Linux. Requires --desktop. OFF BY DEFAULT, and
 #               that default is the point: `./install --desktop` installs the .app (macOS) or the
-#               binary (Linux) and needs none of them, while on macOS the `dmg` wraps the `.app` and
-#               `hdiutil` can fail without giving a valid .app its due — long after the .app is
+#               binary (Linux) and needs none of them, while on macOS the `dmg` is produced after
+#               the `.app`, and `hdiutil` can fail even though the `.app` itself is already
 #               complete. Building them by default meant `./install --desktop --build` reported a
 #               failure for an artifact nobody had asked for, having already produced everything it
 #               was going to install.
@@ -118,6 +118,20 @@ else
 fi
 
 if [[ -n "$bundle_kinds" ]]; then
+  bundle_status=0
   "$ROOT_DIR/scripts/bundle-desktop.sh" --binary "$ROOT_DIR/target/release/tddy-desktop" \
-    --bundles "$bundle_kinds" --out "$ROOT_DIR/target/release/bundle"
+    --bundles "$bundle_kinds" --out "$ROOT_DIR/target/release/bundle" || bundle_status=$?
+  if [[ "$bundle_status" -ne 0 ]]; then
+    # The .app is the artifact ./install --desktop installs, and bundling writes it before the dmg
+    # wraps it — so a dmg failure leaves a complete, installable .app behind. Say which of the two
+    # happened, instead of reporting a uniform failure the operator cannot act on.
+    echo "release: bundling failed (exit ${bundle_status})" >&2
+    if [[ -d "${ROOT_DIR}/target/release/bundle/macos/${DESKTOP_APP_NAME}.app" ]]; then
+      echo "release: the application bundle itself IS present and installable:" >&2
+      echo "release:   ${ROOT_DIR}/target/release/bundle/macos/${DESKTOP_APP_NAME}.app" >&2
+      echo "release: drop --installers to build only what ./install --desktop needs, or run" >&2
+      echo "release:   ./install --desktop (without --build) to install what is already built." >&2
+    fi
+    exit "$bundle_status"
+  fi
 fi
