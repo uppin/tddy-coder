@@ -81,7 +81,8 @@ build:ci --skip_incompatible_explicit_targets
 # 12,751. A runner starts empty, so the cache bought nothing within one run.
 common:ci --disk_cache=
 
-# The CI cache (bazel.yml) holds the repository cache's downloads, not extracted repositories:
+# The CI cache (bazel.yml) holds the repository cache's downloads only: no build outputs (no disk cache,
+# above) and no extracted repositories:
 # an empty value turns the repo contents cache off, so the saved entry carries nothing that is
 # cheap to recompute.
 common:ci --repo_contents_cache=

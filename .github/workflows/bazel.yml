@@ -12,11 +12,13 @@ name: Bazel
 # GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
 # job installs only what Bazel does not deliver.
 #
-# A Bazel cache (the disk cache and the repository cache's downloads) is written by `master` only:
-# a push to master builds every target, trims the disk cache to what that run read or wrote,
-# refuses it above BAZEL_CACHE_MAX_GB, and saves it; pull requests and dispatches restore the
-# newest entry of their os/arch and never save. After a save, `Bazel cache retention` — the only
-# job holding `actions: write` — deletes the older entries, so one entry per os/arch remains. See
+# A Bazel cache (the repository cache's downloads) is written by `master` only: a push to master
+# builds every target, trims the repository cache to what that run read or wrote, refuses it above
+# BAZEL_CACHE_MAX_GB, and saves it; pull requests and dispatches restore the newest entry of their
+# os/arch and never save. There is no disk cache in CI (`common:ci --disk_cache=`): it holds a second
+# copy of every output, and with it the full selection filled the runner's disk. After a save,
+# `Bazel cache retention` — the only job holding `actions: write` — deletes the older entries, so
+# one entry per os/arch remains. See
 # docs/dev/guides/ci.md § Caching and the 10 GB budget.
 
 on:
@@ -58,7 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
-      # The trimmed disk cache above this is not saved: an entry this size already pushes the
+      # The trimmed repository cache above this is not saved: an entry this size already pushes the
       # repository's 10 GB toward evicting the cargo keys.
       BAZEL_CACHE_MAX_GB: "4"
     # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
@@ -122,14 +124,12 @@ jobs:
 
       # Every run restores: the same Bazel inputs first, then any entry of this os/arch/image (the
       # second restore key is the `prefix` output spelled out, which the retention job trims). The
-      # caches are content-addressed, so an older entry is a partial hit, never a wrong one. A
+      # repository cache is keyed by checksum, so an older entry is a partial hit, never a wrong one. A
       # pull_request run reads master's entries; only a master push saves (below).
       - name: Restore the Bazel cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            ~/.cache/bazel-disk-cache
-            ~/.cache/bazel-repository-cache
+          path: ~/.cache/bazel-repository-cache
           key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
@@ -177,33 +177,38 @@ jobs:
               --query "$RUNNER_TEMP/bazel-query.jsonl" --out "$RUNNER_TEMP/bazel-affected.txt" >> "$GITHUB_OUTPUT"
           fi
 
+      # `df` on both sides of the build shows the disk headroom it left: two runs with a disk cache died
+      # with No space left on device.
       - name: Build and test the selection
         if: steps.select.outputs.mode != 'none'
-        run: scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-affected.txt"
+        run: |
+          df -h /
+          scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-affected.txt"
+
+      - name: Disk after the build
+        if: ${{ !cancelled() && steps.select.outputs.mode != 'none' }}
+        run: df -h /
 
       - name: No Bazel target affected
         if: steps.select.outputs.mode == 'none'
         run: echo "::notice::no Bazel target affected"
 
-      # Trim the disk cache to this run's working set and check the ceiling; `save=false` above it.
-      # The disk cache is trimmed to this run's working set; the repository cache (downloads only, keyed
-      # by checksum) is saved whole but counts toward the ceiling.
-      - name: Trim the Bazel disk cache
+      # Trim the repository cache (downloads, keyed by checksum) to this run's working set and check the
+      # ceiling; `save=false` above it. Bazel touches a download on every cache hit, so what this run
+      # did not read is older than the marker (skill lesson 83).
+      - name: Trim the Bazel repository cache
         id: prune
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
         run: >-
-          bun scripts/bazel-cache.ts prune ~/.cache/bazel-disk-cache
+          bun scripts/bazel-cache.ts prune ~/.cache/bazel-repository-cache
           --marker "$RUNNER_TEMP/bazel-cache-marker" --max-gb "$BAZEL_CACHE_MAX_GB"
-          --also ~/.cache/bazel-repository-cache
 
       - name: Save the Bazel cache
         id: save
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.prune.outputs.save == 'true' }}
         uses: actions/cache/save@v6
         with:
-          path: |
-            ~/.cache/bazel-disk-cache
-            ~/.cache/bazel-repository-cache
+          path: ~/.cache/bazel-repository-cache
           key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,

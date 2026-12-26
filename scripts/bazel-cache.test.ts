@@ -2,15 +2,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CacheEntry, cachesToDelete, type DiskEntry, directoryBytes, entriesToPrune, parseCliArgs, pruneDiskCache, sizeVerdict } from "./bazel-cache";
+import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, parseCliArgs, pruneCache, sizeVerdict } from "./bazel-cache";
 
 /**
- * The Bazel CI cache is written by `master` only, trimmed to the run's working set and capped before it
- * is saved, and the previous entry is deleted after each save — so PRs reuse it and it never grows past
- * one capped entry per os/arch. These decisions are pure; the prune command is also run on a real
- * directory.
+ * The Bazel CI cache (Bazel's repository cache: downloads) is written by `master` only, trimmed to the
+ * run's working set and capped before it is saved, and the previous entry is deleted after each save —
+ * so PRs reuse it and it never grows past one capped entry per os/arch. These decisions are pure; the
+ * prune command is also run on a real directory.
  *
- * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-ci-cache.md (#bazel-rust-3 12/12)
+ * History: docs/dev/changesets/2026-12-25-bazel-rust-3-bazel-ci-cache.md (#bazel-rust-3 12/12)
  */
 
 const GIB = 1024 ** 3;
@@ -93,21 +93,21 @@ describe("retention", () => {
 
 describe("prune", () => {
   const MARKER = Date.parse("2026-12-25T12:00:00Z");
-  const disk = (path: string, mtime: string, size = 10): DiskEntry => ({ path, mtimeMs: Date.parse(mtime), size });
+  const download = (path: string, mtime: string, size = 10): CacheFile => ({ path, mtimeMs: Date.parse(mtime), size });
 
   test("selects exactly the entries modified before the marker", () => {
     // Given
     const entries = [
-      disk("ac/00/old", "2026-12-25T11:59:59Z"),
-      disk("cas/11/fresh", "2026-12-25T12:00:01Z"),
-      disk("cas/22/at-marker", "2026-12-25T12:00:00Z"),
+      download("content_addressable/sha256/00/file", "2026-12-25T11:59:59Z"),
+      download("content_addressable/sha256/11/file", "2026-12-25T12:00:01Z"),
+      download("content_addressable/sha256/22/file", "2026-12-25T12:00:00Z"),
     ];
 
     // When
     const doomed = entriesToPrune(entries, MARKER);
 
     // Then
-    expect(doomed.map((e) => e.path)).toEqual(["ac/00/old"]);
+    expect(doomed.map((e) => e.path)).toEqual(["content_addressable/sha256/00/file"]);
   });
 
   describe("on a real directory", () => {
@@ -128,17 +128,17 @@ describe("prune", () => {
     test("deletes the untouched files, keeps the touched ones, and reports both sizes", () => {
       // Given
       dir = mkdtempSync(join(tmpdir(), "bazel-cache-prune-"));
-      const stale = put("ac/00/stale", 100, "2026-12-24T00:00:00Z");
-      const staleCas = put("cas/aa/stale", 300, "2026-12-25T11:00:00Z");
-      const used = put("cas/bb/used", 50, "2026-12-25T12:30:00Z");
+      const stale = put("content_addressable/sha256/00/file", 100, "2026-12-24T00:00:00Z");
+      const staleToo = put("content_addressable/sha256/aa/file", 300, "2026-12-25T11:00:00Z");
+      const used = put("content_addressable/sha256/bb/file", 50, "2026-12-25T12:30:00Z");
 
       // When
-      const result = pruneDiskCache(dir, MARKER);
+      const result = pruneCache(dir, MARKER);
 
       // Then
       expect(result).toEqual({ removed: 2, removedBytes: 400, keptBytes: 50 });
       expect(existsSync(stale)).toBe(false);
-      expect(existsSync(staleCas)).toBe(false);
+      expect(existsSync(staleToo)).toBe(false);
       expect(existsSync(used)).toBe(true);
     });
 
@@ -147,40 +147,11 @@ describe("prune", () => {
       const missing = join(tmpdir(), "bazel-cache-prune-does-not-exist");
 
       // When
-      const run = () => pruneDiskCache(missing, MARKER);
+      const run = () => pruneCache(missing, MARKER);
 
       // Then
       expect(run).toThrow(missing);
     });
-  });
-});
-
-describe("directory size", () => {
-  let dir = "";
-  afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
-  });
-
-  test("sums every file under a directory, nested ones included", () => {
-    // Given
-    dir = mkdtempSync(join(tmpdir(), "bazel-cache-size-"));
-    mkdirSync(join(dir, "content_addressable", "sha256"), { recursive: true });
-    writeFileSync(join(dir, "top"), "x".repeat(7));
-    writeFileSync(join(dir, "content_addressable", "sha256", "blob"), "x".repeat(30));
-
-    // When
-    const bytes = directoryBytes(dir);
-
-    // Then
-    expect(bytes).toBe(37);
-  });
-
-  test("a directory that does not exist holds nothing", () => {
-    // When
-    const bytes = directoryBytes(join(tmpdir(), "bazel-cache-size-does-not-exist"));
-
-    // Then
-    expect(bytes).toBe(0);
   });
 });
 
@@ -205,20 +176,20 @@ describe("size ceiling", () => {
 });
 
 describe("command line", () => {
-  test("prune takes the disk cache directory, the marker file and the ceiling", () => {
+  test("prune takes the repository cache directory, the marker file and the ceiling", () => {
     // When
-    const args = parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "4"]);
+    const args = parseCliArgs(["prune", "/cache/repo", "--marker", "/tmp/marker", "--max-gb", "4"]);
 
     // Then
-    expect(args).toEqual({ command: "prune", dir: "/cache/disk", marker: "/tmp/marker", maxGb: 4 });
+    expect(args).toEqual({ command: "prune", dir: "/cache/repo", marker: "/tmp/marker", maxGb: 4 });
   });
 
-  test("prune may name a directory saved alongside, which counts toward the ceiling", () => {
+  test("prune takes no second directory: the repository cache is the whole entry", () => {
     // When
-    const args = parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "4", "--also", "/cache/repo"]);
+    const also = () => parseCliArgs(["prune", "/cache/repo", "--marker", "/tmp/marker", "--max-gb", "4", "--also", "/cache/disk"]);
 
     // Then
-    expect(args).toEqual({ command: "prune", dir: "/cache/disk", marker: "/tmp/marker", maxGb: 4, also: "/cache/repo" });
+    expect(also).toThrow("unexpected argument '--also'");
   });
 
   test("retention takes the os/arch prefix", () => {
@@ -239,8 +210,8 @@ describe("command line", () => {
 
   test("prune without a ceiling, or with one that is not a positive number, is refused", () => {
     // When
-    const missing = () => parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker"]);
-    const notANumber = () => parseCliArgs(["prune", "/cache/disk", "--marker", "/tmp/marker", "--max-gb", "lots"]);
+    const missing = () => parseCliArgs(["prune", "/cache/repo", "--marker", "/tmp/marker"]);
+    const notANumber = () => parseCliArgs(["prune", "/cache/repo", "--marker", "/tmp/marker", "--max-gb", "lots"]);
 
     // Then
     expect(missing).toThrow("--max-gb");

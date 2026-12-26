@@ -1,38 +1,40 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The Bazel CI cache's two decisions — what to drop from the disk cache before `master` saves it, and
- * which saved entries to delete afterwards (docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-ci-cache.md,
- * #bazel-rust-3 12/12).
+ * The Bazel CI cache's two decisions: what to drop from the repository cache before `master` saves it,
+ * and which saved entries to delete afterwards (docs/dev/changesets/2026-12-25-bazel-rust-3-bazel-ci-cache.md,
+ * #bazel-rust-3 12/12). The CI cache is Bazel's repository cache (downloads) only: CI runs with no disk
+ * cache (`common:ci --disk_cache=`), because a second copy of every output does not fit the runner.
  *
- * Only `master` writes the cache. Before a save, the disk cache is trimmed to this run's working set
- * (entries whose mtime is older than a marker written before the build were neither read nor written)
- * and refused above a size ceiling. After a save, every older `master` entry of the same os/arch prefix
- * is deleted, so one entry per prefix remains; a `bazel-` entry on any other ref is deleted too.
+ * Only `master` writes the cache. Before a save, the repository cache is trimmed to this run's working set
+ * (Bazel touches a download on every cache hit, so an entry whose mtime is older than a marker written
+ * before the build was neither read nor written) and refused above a size ceiling. After a save, every
+ * older `master` entry of the same os/arch prefix is deleted, so one entry per prefix remains; a `bazel-`
+ * entry on any other ref is deleted too.
  *
  * CLI (.github/workflows/bazel.yml):
  *
- *   bun scripts/bazel-cache.ts prune <disk-cache-dir> --marker <file> --max-gb <n> [--also <dir>]
- *       trims, counts --also (saved alongside, never trimmed) toward the ceiling, prints `save=true|false` for $GITHUB_OUTPUT and the kept size
+ *   bun scripts/bazel-cache.ts prune <repository-cache-dir> --marker <file> --max-gb <n>
+ *       trims, prints `save=true|false` for $GITHUB_OUTPUT and the kept size
  *   bun scripts/bazel-cache.ts retention --prefix <bazel-v1-<os>-<arch>-…->
  *       lists the repository's caches with `gh cache list` and deletes with `gh cache delete`
  */
 
-/** One file of the disk cache. */
-export type DiskEntry = { path: string; mtimeMs: number; size: number };
+/** One file of the cache. */
+export type CacheFile = { path: string; mtimeMs: number; size: number };
 
 /** The entries this run did not touch: modified before the marker was written. */
-export function entriesToPrune(entries: DiskEntry[], markerMs: number): DiskEntry[] {
+export function entriesToPrune(entries: CacheFile[], markerMs: number): CacheFile[] {
   return entries.filter((entry) => entry.mtimeMs < markerMs);
 }
 
 export type PruneResult = { removed: number; removedBytes: number; keptBytes: number };
 
 /** Every regular file under `dir`, recursively. */
-function listFiles(dir: string): DiskEntry[] {
-  const files: DiskEntry[] = [];
+function listFiles(dir: string): CacheFile[] {
+  const files: CacheFile[] = [];
   for (const dirent of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, dirent.name);
     if (dirent.isDirectory()) {
@@ -46,26 +48,20 @@ function listFiles(dir: string): DiskEntry[] {
 }
 
 /** Delete, under `dir`, every file modified before `markerMs`; report what was removed and kept. */
-export function pruneDiskCache(dir: string, markerMs: number): PruneResult {
+export function pruneCache(dir: string, markerMs: number): PruneResult {
   let isDirectory = false;
   try {
     isDirectory = statSync(dir).isDirectory();
   } catch {
     isDirectory = false;
   }
-  if (!isDirectory) throw new Error(`bazel-cache: the disk cache ${dir} is not a directory`);
+  if (!isDirectory) throw new Error(`bazel-cache: the cache ${dir} is not a directory`);
   const files = listFiles(dir);
   const doomed = entriesToPrune(files, markerMs);
   for (const file of doomed) rmSync(file.path);
   const total = files.reduce((sum, file) => sum + file.size, 0);
   const removedBytes = doomed.reduce((sum, file) => sum + file.size, 0);
   return { removed: doomed.length, removedBytes, keptBytes: total - removedBytes };
-}
-
-/** The bytes of every regular file under `dir`; a directory that does not exist holds none. */
-export function directoryBytes(dir: string): number {
-  if (!existsSync(dir)) return 0;
-  return listFiles(dir).reduce((sum, file) => sum + file.size, 0);
 }
 
 export type SizeVerdict = { save: boolean; message: string };
@@ -102,17 +98,17 @@ export function cachesToDelete(caches: CacheEntry[], options: { prefix: string; 
 
 /** What the CLI was asked for. */
 export type CliArgs =
-  | { command: "prune"; dir: string; marker: string; maxGb: number; also?: string }
+  | { command: "prune"; dir: string; marker: string; maxGb: number }
   | { command: "retention"; prefix: string };
 
 const USAGE = `usage:
-  bun scripts/bazel-cache.ts prune <disk-cache-dir> --marker <file> --max-gb <n> [--also <dir>]
+  bun scripts/bazel-cache.ts prune <repository-cache-dir> --marker <file> --max-gb <n>
   bun scripts/bazel-cache.ts retention --prefix <prefix>`;
 
 /** Parse the CLI arguments; throws with the usage text on an unknown, missing or repeated one. */
 export function parseCliArgs(argv: readonly string[]): CliArgs {
   const [command, ...rest] = argv;
-  const allowed = command === "prune" ? ["--marker", "--max-gb", "--also"] : command === "retention" ? ["--prefix"] : null;
+  const allowed = command === "prune" ? ["--marker", "--max-gb"] : command === "retention" ? ["--prefix"] : null;
   if (!allowed) throw new Error(`bazel-cache: unknown command '${command ?? ""}'\n${USAGE}`);
   const values = new Map<string, string>();
   const positional: string[] = [];
@@ -138,8 +134,7 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
   if (!dir || !marker || !maxGbText || !Number.isFinite(maxGb) || maxGb <= 0) {
     throw new Error(`bazel-cache: prune needs a directory, --marker and a positive --max-gb\n${USAGE}`);
   }
-  const also = values.get("--also");
-  return also === undefined ? { command, dir, marker, maxGb } : { command, dir, marker, maxGb, also };
+  return { command, dir, marker, maxGb };
 }
 
 /** `key=value` lines for the step's outputs: into $GITHUB_OUTPUT when Actions set it, else stdout. */
@@ -163,17 +158,13 @@ function gh(args: string[]): string {
 
 function prune(args: Extract<CliArgs, { command: "prune" }>): void {
   const markerMs = statSync(args.marker).mtimeMs;
-  const result = pruneDiskCache(args.dir, markerMs);
-  // A directory saved in the same entry (the repository cache) is not trimmed, but it counts.
-  const alsoBytes = args.also ? directoryBytes(args.also) : 0;
-  const verdict = sizeVerdict(result.keptBytes + alsoBytes, args.maxGb);
+  const result = pruneCache(args.dir, markerMs);
+  const verdict = sizeVerdict(result.keptBytes, args.maxGb);
   process.stderr.write(
-    `bazel-cache: removed ${result.removed} untouched file(s), ${result.removedBytes} bytes; kept ${result.keptBytes} bytes` +
-      (args.also ? `, plus ${alsoBytes} bytes in ${args.also}` : "") +
-      `\n${verdict.message}\n`,
+    `bazel-cache: removed ${result.removed} untouched file(s), ${result.removedBytes} bytes; kept ${result.keptBytes} bytes\n${verdict.message}\n`,
   );
   if (!verdict.save) process.stdout.write(`::warning::${verdict.message}\n`);
-  writeOutputs({ save: verdict.save, "kept-bytes": result.keptBytes + alsoBytes });
+  writeOutputs({ save: verdict.save, "kept-bytes": result.keptBytes });
 }
 
 function retention(args: Extract<CliArgs, { command: "retention" }>): void {

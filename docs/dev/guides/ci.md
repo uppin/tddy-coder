@@ -335,10 +335,12 @@ everything that depends on them — still builds, and that the hermetic tests am
   list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
   (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
-- **Cache**: every run restores the newest `bazel-v1-…` entry; only a `master` push saves one (it builds every
-  target), and `Bazel cache retention` then deletes the older ones — see the `bazel-` row of
-  [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). A PR's run before its first `master` entry, or after
-  a Bazel-input change, is cold or partial.
+- **Cache**: every run restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the downloads);
+  only a `master` push saves one (it builds every target), and `Bazel cache retention` then deletes the older ones —
+  see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not cached
+  between runs: CI keeps no disk cache (`common:ci --disk_cache=`), because a second copy of every output filled the
+  runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles every action
+  it selects. The log prints `df -h /` before and after the build.
 - **Concurrency**: a new push to a PR cancels its running `Bazel`; `master` runs queue instead, since each is the one
   that saves.
 
@@ -851,15 +853,16 @@ A PR that changes `Cargo.lock` or `flake.lock` therefore pays a cold build once,
 and master repopulates the cache on merge.
 
 **The Bazel cache** (`bazel.yml`, Ubuntu 24.04 x86_64) follows the same rule and adds a retention of its own, because
-each entry is a multi-GB tarball that would otherwise pile up and evict the cargo keys:
+each entry is a multi-GB tarball that would otherwise pile up and evict the cargo keys. It caches downloads only, not
+build outputs:
 
 | | |
 |---|---|
 | Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
-| Holds | Bazel's `--disk_cache` and `--repository_cache` (downloads only: `--config=ci` turns the repo contents cache off) |
+| Holds | Bazel's `--repository_cache` only (downloads: `--config=ci` turns the repo contents cache off). No `--disk_cache`: `--config=ci` turns it off, since a second copy of every output does not fit the runner, the 4 GB ceiling is below a full build's working set, and Bazel 9.3.3 writes a disk cache even under `--noremote_upload_local_results`, so a PR cannot read one without filling it |
 | Writer | a push to `master` only (`actions/cache/save`); pull requests and dispatches restore (`actions/cache/restore`) and never save, so no PR entry competes for the budget |
-| Trim | a marker is written before the build; afterwards `scripts/bazel-cache.ts prune` deletes every disk-cache file older than it — what the run neither read nor wrote. A hit bumps the entry's action result and output blobs, so nothing a later hit needs is lost |
-| Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed disk cache plus the repository cache; above it the save is skipped with a warning naming the size |
+| Trim | a marker is written before the build; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the run neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost |
+| Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
 | Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
 

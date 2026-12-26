@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The Bazel CI cache in the workflow: `master` pushes build everything and are the only runs that save;
- * every run restores the newest entry of its os/arch; the save is trimmed and capped first; and a
- * separate job — the only one holding `actions: write` — deletes the previous entries after a save.
+ * The Bazel CI cache in the workflow: Bazel's repository cache (downloads); CI keeps no disk cache.
+ * `master` pushes build everything and are the only runs that save; every run restores the newest entry
+ * of its os/arch; the save is trimmed and capped first; and a separate job — the only one holding
+ * `actions: write` — deletes the previous entries after a save.
  *
  * These assertions read the workflow as data (Bun.YAML), so they pin properties, not step text.
  *
- * Plan: docs/dev/1-WIP/2026-12-25-bazel-rust-3-bazel-ci-cache.md (#bazel-rust-3 12/12)
+ * History: docs/dev/changesets/2026-12-25-bazel-rust-3-bazel-ci-cache.md (#bazel-rust-3 12/12)
  */
 
 type Step = { name?: string; id?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string> };
@@ -47,7 +48,7 @@ describe("the Bazel cache", () => {
     expect(wf.on.push).toEqual({ branches: ["master"] });
   });
 
-  test("every run restores the newest entry of its os/arch, from the disk and repository caches", () => {
+  test("every run restores the newest entry of its os/arch, which holds the repository cache alone", () => {
     // Given
     const [, job] = jobNamed("Bazel");
 
@@ -56,8 +57,8 @@ describe("the Bazel cache", () => {
 
     // Then
     expect(restore).toBeDefined();
-    expect(String(restore?.with?.path)).toContain("~/.cache/bazel-disk-cache");
-    expect(String(restore?.with?.path)).toContain("~/.cache/bazel-repository-cache");
+    // no disk cache: CI runs with `common:ci --disk_cache=`, so one would be empty
+    expect(restore?.with?.path).toBe("~/.cache/bazel-repository-cache");
     expect(String(restore?.with?.key)).toStartWith("bazel-v1-");
     const prefixes = String(restore?.with?.["restore-keys"]).trim().split("\n").map((line) => line.trim());
     expect(prefixes).toHaveLength(2);
@@ -103,7 +104,8 @@ describe("the Bazel cache", () => {
     expect(steps(job)[save].if ?? "").toContain("steps.prune.outputs.save == 'true'");
     expect(steps(job)[prune].id).toBe("prune");
     expect(steps(job)[prune].run).toContain("--max-gb");
-    expect(steps(job)[prune].run).toContain("--also ~/.cache/bazel-repository-cache");
+    expect(steps(job)[prune].run).toContain("prune ~/.cache/bazel-repository-cache");
+    expect(steps(job)[prune].run).not.toContain("--also");
   });
 
   test("the save writes the key the restore looked for", () => {
@@ -151,6 +153,19 @@ describe("the Bazel cache", () => {
     // Then
     expect(Object.keys(job.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
   });
+  test("the log shows the disk headroom before and after the build, even when the build fails", () => {
+    // Given
+    const [, job] = jobNamed("Bazel");
+    const acceptance = indexOf(job, runs(/scripts\/bazel-acceptance\.sh/));
+
+    // When
+    const after = indexOf(job, (step) => (step.run ?? "").trim() === "df -h /" && (step.if ?? "").includes("!cancelled()"));
+
+    // Then: two runs with a disk cache died with No space left on device
+    expect(steps(job)[acceptance].run ?? "").toMatch(/^df -h \/\n/);
+    expect(after).toBe(acceptance + 1);
+  });
+
   test("a master push is never cancelled by the next one, so a busy master still saves", () => {
     // When
     const { concurrency } = bazel() as Workflow & { concurrency?: { "cancel-in-progress": unknown } };
