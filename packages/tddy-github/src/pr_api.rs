@@ -303,7 +303,7 @@ enum TokenSource {
 }
 
 /// `tddy_core::toolcall::request_github_token_from_session`, from a synchronous caller.
-fn ask_the_session_host() -> Result<String, String> {
+fn ask_the_session_host(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -311,9 +311,7 @@ fn ask_the_session_host() -> Result<String, String> {
                     .enable_all()
                     .build()
                     .map_err(|e| format!("could not ask the session host for a GitHub token: {e}"))?
-                    .block_on(tddy_core::toolcall::request_github_token_from_session(
-                        &tddy_fs::DiskFs,
-                    ))
+                    .block_on(tddy_core::toolcall::request_github_token_from_session(fs))
             })
             .join()
             .map_err(|_| "asking the session host for a GitHub token panicked".to_string())?
@@ -324,6 +322,8 @@ fn ask_the_session_host() -> Result<String, String> {
 /// `repo` is `owner/repo` (e.g. `"acme/myrepo"`).
 pub struct RealGithubPrApi {
     pub repo: String,
+    /// The filesystem the curl transport's request and response files go through.
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     token: TokenSource,
     /// Root of the REST API — [`GITHUB_API_BASE`](crate::github_rest_common::GITHUB_API_BASE) unless
     /// [`Self::with_api_base`] names another. A value, never an environment variable.
@@ -333,8 +333,13 @@ pub struct RealGithubPrApi {
 impl RealGithubPrApi {
     /// Authenticate with an explicitly supplied token — the one resolved for the account the
     /// project is assigned (`tddy_accounts::acting_identity`).
-    pub fn with_token(repo: impl Into<String>, token: impl Into<String>) -> Self {
+    pub fn with_token(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        repo: impl Into<String>,
+        token: impl Into<String>,
+    ) -> Self {
         Self {
+            fs,
             repo: repo.into(),
             token: TokenSource::Explicit(token.into()),
             api_base: crate::github_rest_common::GITHUB_API_BASE.to_string(),
@@ -346,8 +351,12 @@ impl RealGithubPrApi {
     /// `GithubPrApi`, and so that if it does reach one anyway, every authenticated operation
     /// returns an error naming that no account is resolved instead of reaching for an ambient
     /// credential.
-    pub fn without_credential(repo: impl Into<String>) -> Self {
+    pub fn without_credential(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        repo: impl Into<String>,
+    ) -> Self {
         Self {
+            fs,
             repo: repo.into(),
             token: TokenSource::Absent,
             api_base: crate::github_rest_common::GITHUB_API_BASE.to_string(),
@@ -358,10 +367,12 @@ impl RealGithubPrApi {
     /// reason `ask` fails with reaches the caller verbatim, prefixed by the operation that needed
     /// it. There is no environment behind it.
     pub fn asking(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         repo: impl Into<String>,
         ask: impl Fn() -> Result<String, String> + Send + Sync + 'static,
     ) -> Self {
         Self {
+            fs,
             repo: repo.into(),
             token: TokenSource::Asked {
                 ask: Box::new(ask),
@@ -385,8 +396,12 @@ impl RealGithubPrApi {
     /// The ask is sync, so it runs on a thread and runtime of its own: it is safe to be reached from
     /// an async task (and from a runtime thread), and it never depends on the caller's runtime
     /// making progress while the caller waits.
-    pub fn asking_the_session_host(repo: impl Into<String>) -> Self {
-        Self::asking(repo, ask_the_session_host)
+    pub fn asking_the_session_host(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        repo: impl Into<String>,
+    ) -> Self {
+        let asked_through = std::sync::Arc::clone(&fs);
+        Self::asking(fs, repo, move || ask_the_session_host(&*asked_through))
     }
 
     /// Resolve the credential for one call, or an operator-facing reason why there is none.
@@ -767,7 +782,7 @@ mod real_impl_tests {
     /// A client that asks `asked` and is refused in `reason`'s words.
     fn a_client_refused_with(reason: &'static str, asked: &Arc<AtomicUsize>) -> RealGithubPrApi {
         let asked = Arc::clone(asked);
-        RealGithubPrApi::asking("owner/repo", move || {
+        RealGithubPrApi::asking(tddy_fs_testing::disk_fs(), "owner/repo", move || {
             asked.fetch_add(1, Ordering::SeqCst);
             Err(reason.to_string())
         })
@@ -821,7 +836,9 @@ mod real_impl_tests {
     #[test]
     fn a_blank_answer_is_refused_rather_than_sent_as_a_credential() {
         // Given a client whose host answers with a blank token
-        let api = RealGithubPrApi::asking("owner/repo", || Ok("  ".to_string()));
+        let api = RealGithubPrApi::asking(tddy_fs_testing::disk_fs(), "owner/repo", || {
+            Ok("  ".to_string())
+        });
 
         // When an operation needs a token
         let error = api.merge_pr(7).expect_err("a blank token is no credential");
@@ -833,7 +850,7 @@ mod real_impl_tests {
     #[test]
     fn real_github_get_open_pr_errors_without_a_credential() {
         // Given a client with no resolved account
-        let api = RealGithubPrApi::without_credential("owner/repo");
+        let api = RealGithubPrApi::without_credential(tddy_fs_testing::disk_fs(), "owner/repo");
 
         // When it looks a PR up
         let result = api.get_open_pr("owner:feature/branch");
@@ -848,7 +865,7 @@ mod real_impl_tests {
     #[test]
     fn real_github_close_pr_errors_with_a_blank_token() {
         // Given a client holding a blank token
-        let api = RealGithubPrApi::with_token("owner/repo", "  ");
+        let api = RealGithubPrApi::with_token(tddy_fs_testing::disk_fs(), "owner/repo", "  ");
 
         // When it closes a PR
         let result = api.close_pr(7);
@@ -868,6 +885,7 @@ impl GithubPrApi for RealGithubPrApi {
         // would then repoint or merge an arbitrary PR.
         let head = qualified_head(&self.repo, head_branch);
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             "pulls",
@@ -919,6 +937,7 @@ impl GithubPrApi for RealGithubPrApi {
         // Unqualified, GitHub ignores the filter and returns the whole PR list.
         let head = qualified_head(&self.repo, head_branch);
         let body = match crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             "pulls",
@@ -965,6 +984,7 @@ impl GithubPrApi for RealGithubPrApi {
     fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
         let token = self.require_token("RealGithubPrApi::merge_pr")?;
         let body = crate::github_rest_common::curl_github_put_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}/merge"),
@@ -984,6 +1004,7 @@ impl GithubPrApi for RealGithubPrApi {
         let token = self.require_token("RealGithubPrApi::patch_pr_base")?;
         let body = serde_json::json!({ "base": new_base }).to_string();
         crate::github_rest_common::curl_github_patch_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}"),
@@ -1009,6 +1030,7 @@ impl GithubPrApi for RealGithubPrApi {
         .to_string();
         let token = self.require_token("RealGithubPrApi::create_pr")?;
         let resp = crate::github_rest_common::curl_github_post_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             "pulls",
@@ -1033,6 +1055,7 @@ impl GithubPrApi for RealGithubPrApi {
         let token = self.require_token("RealGithubPrApi::disable_auto_merge")?;
         let body = serde_json::json!({ "auto_merge": null }).to_string();
         let _ = crate::github_rest_common::curl_github_patch_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}"),
@@ -1046,6 +1069,7 @@ impl GithubPrApi for RealGithubPrApi {
         let token = self.require_token("RealGithubPrApi::close_pr")?;
         let body = serde_json::json!({ "state": "closed" }).to_string();
         crate::github_rest_common::curl_github_patch_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}"),
@@ -1106,6 +1130,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         const OP: &str = "RealGithubPrApi::get_pr";
         let token = self.require_token(OP)?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}"),
@@ -1119,6 +1144,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         const OP: &str = "RealGithubPrApi::list_pr_files";
         let token = self.require_token(OP)?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}/files"),
@@ -1138,6 +1164,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         const OP: &str = "RealGithubPrApi::list_check_runs";
         let token = self.require_token(OP)?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("commits/{head_sha}/check-runs"),
@@ -1151,6 +1178,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         const OP: &str = "RealGithubPrApi::list_reviews";
         let token = self.require_token(OP)?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}/reviews"),
@@ -1167,6 +1195,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         const OP: &str = "RealGithubPrApi::list_review_comments";
         let token = self.require_token(OP)?;
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}/comments"),
@@ -1184,6 +1213,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         let token = self.require_token(OP)?;
         // A PR's conversation comments live on its issue, not on the pull resource.
         let body = crate::github_rest_common::curl_github_get_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("issues/{number}/comments"),
@@ -1204,6 +1234,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
         // `/search/issues` is not under `/repos/{owner}/{repo}/` — the repository is a `repo:`
         // qualifier inside `q`, which is why this call needs the absolute-path helper.
         let body = crate::github_rest_common::curl_github_get_json_absolute_path(
+            &*self.fs,
             &self.api_base,
             "search/issues",
             &[("q", q.as_str()), ("per_page", per_page.as_str())],
@@ -1280,6 +1311,7 @@ impl GithubPrInsightApi for RealGithubPrApi {
 
         let token = self.require_token(OP)?;
         crate::github_rest_common::curl_github_patch_json_with_token(
+            &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}"),

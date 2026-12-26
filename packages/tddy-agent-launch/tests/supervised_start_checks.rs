@@ -12,7 +12,7 @@ use tddy_agent_launch::supervised_start_checks::{
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, Changeset};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_worktree_service::primary_checkout_claim::{SessionClaim, SessionListing};
 
@@ -140,7 +140,12 @@ async fn identifies_primary_checkout_reuse_and_live_holder_through_the_users_she
     // Given — a project whose primary checkout has `master` checked out, and a live session in it
     let data_dir = tempfile::tempdir().expect("data dir");
     let projects_dir = data_dir.path().join("projects");
-    write_projects(&projects_dir, &[project_at(USER_REPO)]).expect("write project");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        &[project_at(USER_REPO)],
+    )
+    .expect("write project");
 
     let shell = InMemoryShell::new("alice");
     shell.answers(format!("[ -d '{USER_REPO}' ]"), ExecOutput::succeeded(""));
@@ -197,7 +202,12 @@ async fn returns_none_when_selected_branch_worktree_is_a_linked_worktree_via_use
     // Given — `feature/x` is checked out in a linked worktree, not the primary checkout
     let data_dir = tempfile::tempdir().expect("data dir");
     let projects_dir = data_dir.path().join("projects");
-    write_projects(&projects_dir, &[project_at(USER_REPO)]).expect("write project");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        &[project_at(USER_REPO)],
+    )
+    .expect("write project");
     let linked = format!("{USER_REPO}/.worktrees/feat-x");
 
     let shell = InMemoryShell::new("alice");

@@ -411,7 +411,8 @@ fn session_host(
 fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     let tools_dir = tddy_home.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
-    let registry = load_agent_registry(&tools_dir).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the agent registry loads");
     let tool_bin = tddy_home.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     match std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools")) {

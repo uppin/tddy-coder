@@ -204,11 +204,10 @@ pub fn resolve_session_with_file(
         });
     }
     if let Some(path) = explicit_session_file {
-        let pointer = tddy_core::session_pointer::read_session_pointer(path).map_err(|e| {
-            SessionNotFound::UnreadablePointer {
-                path: e.path,
-                cause: UnreadablePointerCause::Invalid(e.reason),
-            }
+        let pointer = tddy_core::session_pointer::read_session_pointer_on(&tddy_fs::DiskFs, path)
+            .map_err(|e| SessionNotFound::UnreadablePointer {
+            path: e.path,
+            cause: UnreadablePointerCause::Invalid(e.reason),
         })?;
         return match pointer {
             Some(pointer) => resolve_pointer(path.to_path_buf(), pointer),

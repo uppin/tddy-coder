@@ -31,7 +31,7 @@ use crate::tree_changes::FileChange;
 // resolver has no answer for a file that is not there, so the store would have to be told apart
 // from "changed". See docs/dev/todo/2026-10-03-live-plans-three-gaps-in-staleness-reporting-and-snapshot-routing.md.
 pub(crate) async fn reresolve_loaded_plans(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     store: SharedPlanStore,
     root: &Path,
     client: &Arc<LspClient>,

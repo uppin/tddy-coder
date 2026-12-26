@@ -54,6 +54,7 @@ pub(crate) async fn serve_coverage(
         let captured = {
             let events = events.clone();
             let stopped = cancel;
+            let fs = index.fs_arc();
             tokio::task::spawn_blocking(move || {
                 // The capture checks this between tests, so the disconnect a failed send below
                 // reports costs the rest of one test rather than the rest of the run.
@@ -61,7 +62,7 @@ pub(crate) async fn serve_coverage(
                     let stopped = stopped.clone();
                     move || stopped.is_cancelled()
                 };
-                capture_coverage_on(&tddy_fs::DiskFs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
+                capture_coverage_on(&*fs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
                     if stopped.is_cancelled() {
                         return;
                     }
@@ -108,13 +109,9 @@ async fn joint_report(
     let written = report_path(&coverage_dir);
     let joint = {
         let coverage_dir = coverage_dir.clone();
+        let fs = index.fs_arc();
         tokio::task::spawn_blocking(move || {
-            generate_report_on(
-                &tddy_fs::DiskFs,
-                &coverage_dir,
-                &crate_path,
-                scores.as_ref(),
-            )
+            generate_report_on(&*fs, &coverage_dir, &crate_path, scores.as_ref())
         })
         .await
         .map_err(|failure| joined("report", &failure))?
@@ -161,9 +158,10 @@ pub(crate) async fn serve_duplicate_tests(
         ));
         let analysed = {
             let cancelled = move || cancel.is_cancelled();
+            let fs = index.fs_arc();
             tokio::task::spawn_blocking(move || {
                 generate_duplicate_tests_report_on(
-                    &tddy_fs::DiskFs,
+                    &*fs,
                     &coverage_dir,
                     &out_dir,
                     min_signature,
@@ -210,7 +208,7 @@ async fn scored_file(
     if index
         .fs()
         .metadata_follow(&file)
-        .map(|m| m.kind != tddy_fs::FsKind::File)
+        .map(|m| m.kind != tddy_fs_contract::FsKind::File)
         .unwrap_or(true)
     {
         return Err(Status::failed_precondition(format!(

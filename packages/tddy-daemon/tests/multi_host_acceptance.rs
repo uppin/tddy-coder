@@ -138,16 +138,23 @@ fn per_host_project_path_roundtrip() {
         orchestrator_defaults: None,
         lifecycle: Default::default(),
     };
-    tddy_projects::project_storage::write_projects(&projects_dir, &[project]).unwrap();
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        &[project],
+    )
+    .unwrap();
 
     // When
     let path_a = tddy_projects::project_storage::main_repo_path_for_host(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         "proj-same-id",
         "host-a",
     )
     .unwrap();
     let path_b = tddy_projects::project_storage::main_repo_path_for_host(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         "proj-same-id",
         "host-b",
@@ -309,7 +316,12 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
     let sessions_b = tempfile::tempdir().unwrap();
     // Register project where connection_service looks: {tddy_data_dir}/projects/
     let projects_dir_b = sessions_b.path().join("projects");
-    tddy_projects::project_storage::write_projects(&projects_dir_b, &[project]).unwrap();
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir_b,
+        &[project],
+    )
+    .unwrap();
     let base_b = sessions_b.path().to_path_buf();
     let resolver_b: SessionsBaseResolver = Arc::new(move |_| Some(base_b.clone()));
     let service_b = DaemonSessionHost::new(

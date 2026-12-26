@@ -56,7 +56,7 @@ async fn setup_session_dir_with_green_complete(
 ) -> (std::path::PathBuf, WorkflowEngine, Arc<MockBackend>) {
     let (output_dir, _) = temp_dir_with_git_repo(&format!("demo-{}", label));
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -65,11 +65,12 @@ async fn setup_session_dir_with_green_complete(
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-demo-engine-{}-{}", label, std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let (session_dir, _) = run_plan(&engine, "Build auth", &output_dir, None)
@@ -287,7 +288,7 @@ async fn evaluate_accepts_demo_complete_state() {
 
     common::write_changeset_with_state(&session_dir, "DemoComplete", "sess-demo-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
     backend.push_ok(VALIDATE_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
@@ -296,11 +297,12 @@ async fn evaluate_accepts_demo_complete_state() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-demo-eval-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_evaluate(
@@ -419,16 +421,17 @@ async fn demo_after_cli_resume_passes_persisted_session_for_agent_resume() {
     // When
     write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(DEMO_OUTPUT);
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-resume-demo-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_demo(session_dir.clone());

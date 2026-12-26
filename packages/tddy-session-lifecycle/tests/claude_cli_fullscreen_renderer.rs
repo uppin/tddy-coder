@@ -215,9 +215,11 @@ fn a_session_host_serving(
         let _ = std::fs::remove_file(tools_dir.join("tddy-tools"));
         std::os::unix::fs::symlink(tddy_tools_binary(), tools_dir.join("tddy-tools")).unwrap();
         // `a_daemon_config` linked the stub there as `claude`.
-        let registry =
-            tddy_coding_agent_specs::load_agent_registry(&sessions_base_dir.join("tools"))
-                .expect("the agent registry loads");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            &sessions_base_dir.join("tools"),
+        )
+        .expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
                 registry,

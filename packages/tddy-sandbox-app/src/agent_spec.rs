@@ -132,8 +132,8 @@ pub fn choose_agent(id: &str, tddy_home: &Path) -> Result<ChosenAgent, AgentChoi
 /// registry, without resolving anything on this host: for a caller whose agent runs elsewhere
 /// (the Linux daemon path), and so need not exist here at all.
 pub fn agent_default_model(id: &str, tddy_home: &Path) -> Result<String, AgentChoiceError> {
-    let registry =
-        load_agent_registry(&tddy_home.join(TOOLS_SUBDIR)).map_err(AgentChoiceError::Registry)?;
+    let registry = load_agent_registry(&tddy_fs::DiskFs, &tddy_home.join(TOOLS_SUBDIR))
+        .map_err(AgentChoiceError::Registry)?;
     let mut known: Vec<String> = registry
         .ids()
         .filter(|tool| {
@@ -162,8 +162,8 @@ pub fn choose_agent_on(
     tddy_home: &Path,
     host: &dyn ToolHost,
 ) -> Result<ChosenAgent, AgentChoiceError> {
-    let registry =
-        load_agent_registry(&tddy_home.join(TOOLS_SUBDIR)).map_err(AgentChoiceError::Registry)?;
+    let registry = load_agent_registry(&tddy_fs::DiskFs, &tddy_home.join(TOOLS_SUBDIR))
+        .map_err(AgentChoiceError::Registry)?;
     let is_coding_agent = |def: &ToolDef| def.extensions.contains_key(CODING_AGENT_EXTENSION);
     let runs_in_a_pty = |def: &ToolDef| {
         def.run
@@ -284,6 +284,7 @@ pub fn agent_exec_plan_with(
     let takes_tool_lists = spec.agent.tool_allow.flag().is_some();
     let replaced: Vec<&str> = session.replaced_tools.iter().map(String::as_str).collect();
     let mut rendered = slots::render(
+        &tddy_fs::DiskFs,
         &spec,
         &SlotInputs {
             workdir: jail.context_dir.clone(),

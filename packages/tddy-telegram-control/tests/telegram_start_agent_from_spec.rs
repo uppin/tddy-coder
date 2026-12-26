@@ -241,7 +241,8 @@ impl ToolHost for AFixtureHost {
 /// The coding agents a daemon would install from `tools` (`<tddyhome>/tools`), each resolving to
 /// its stub in `stubs`.
 fn the_coding_agents(tools: &Path, stubs: &AStubBin) -> Arc<HostCodingAgents> {
-    let registry = load_agent_registry(tools).expect("the agent registry loads");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools).expect("the agent registry loads");
     let env = [
         ("TDDY_CLAUDE_BINARY", "claude"),
         ("TDDY_CURSOR_AGENT", "agent"),

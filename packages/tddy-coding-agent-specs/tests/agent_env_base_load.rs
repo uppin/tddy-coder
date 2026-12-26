@@ -110,7 +110,8 @@ fn the_builtin_base_set_is_the_approved_one() {
 #[test]
 fn a_registry_with_no_override_keeps_the_builtin_base_set() {
     // When
-    let registry = CodingAgentRegistry::load(a_tools_dir().path()).expect("the built-ins load");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, a_tools_dir().path())
+        .expect("the built-ins load");
 
     // Then — guard
     assert_eq!(registry.agent_env_base(), &AgentEnvBase::builtin());
@@ -122,7 +123,8 @@ fn an_operator_override_of_the_base_set_is_honoured() {
     let tools = a_tools_dir().overriding_the_base_set_with("[PATH, HOME, SSL_CERT_FILE]");
 
     // When
-    let registry = CodingAgentRegistry::load(tools.path()).expect("the override loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the override loads");
 
     // Then
     assert_eq!(
@@ -139,7 +141,7 @@ fn a_tddy_entry_in_the_base_set_fails_loading_naming_the_file() {
         let tools = a_tools_dir().overriding_the_base_set_with(&format!("[PATH, {entry}]"));
 
         // When
-        let refused = AgentEnvBase::load(tools.path()).unwrap_err();
+        let refused = AgentEnvBase::load_on(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
         // Then
         let AgentEnvBaseError::Invalid { file, message } = refused;
@@ -175,7 +177,7 @@ fn a_registry_whose_base_set_is_refused_does_not_load() {
     let tools = a_tools_dir().overriding_the_base_set_with("[PATH, TDDY_SOCKET]");
 
     // When
-    let refused = CodingAgentRegistry::load(tools.path()).unwrap_err();
+    let refused = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
     // Then
     assert!(

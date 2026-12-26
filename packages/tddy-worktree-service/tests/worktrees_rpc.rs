@@ -179,7 +179,7 @@ async fn list_worktrees_refresh_returns_git_worktree_rows() {
         lifecycle: Default::default(),
     };
 
-    project_storage::add_project(&projects_dir, project).unwrap();
+    project_storage::add_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project).unwrap();
 
     // When
     let res = service
@@ -271,7 +271,8 @@ async fn clean_worktree_primary_is_failed_precondition() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -346,7 +347,8 @@ async fn clean_worktree_clears_secondary_and_invalidates_cache() {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -460,7 +462,8 @@ async fn restore_session_worktree_recreates_worktree_from_changeset() {
     let main_repo_path = repo.canonicalize().unwrap();
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

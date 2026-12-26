@@ -33,12 +33,13 @@ fn an_assignment(provider: &str, account_id: &str) -> AccountAssignment {
 /// A registry holding one project row.
 fn a_registry_holding(row: ProjectData) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    project_storage::write_projects(dir.path(), &[row]).expect("seed the registry");
+    project_storage::write_projects_on(&tddy_fs_testing::DiskFs, dir.path(), &[row])
+        .expect("seed the registry");
     dir
 }
 
 fn stored_row(dir: &std::path::Path) -> ProjectData {
-    project_storage::find_project(dir, ALPHA)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, dir, ALPHA)
         .expect("read registry")
         .expect("project row is present")
 }
@@ -80,7 +81,7 @@ fn setting_local_gh_stores_it() {
     let dir = a_registry_holding(a_project_row());
 
     // When it is set to local gh
-    project_storage::set_project_accounts(dir.path(), ALPHA, &[], true)
+    project_storage::set_project_accounts(&tddy_fs_testing::DiskFs, dir.path(), ALPHA, &[], true)
         .expect("the setting is accepted");
 
     // Then the row uses local gh
@@ -94,6 +95,7 @@ fn setting_local_gh_keeps_the_other_providers_assignments_it_was_sent() {
 
     // When it is set to local gh with a Cloudflare assignment
     project_storage::set_project_accounts(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         &[an_assignment("cloudflare", "acct-edge")],
@@ -116,6 +118,7 @@ fn local_gh_with_a_github_assignment_is_refused_naming_both() {
 
     // When local gh is set together with a GitHub account
     let refusal = project_storage::set_project_accounts(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         &[an_assignment("github", "acct-octocat")],
@@ -140,6 +143,7 @@ fn a_refused_local_gh_setting_leaves_the_row_exactly_as_it_was() {
 
     // When local gh is set while still naming a GitHub account
     let _refused = project_storage::set_project_accounts(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         &[an_assignment("github", "acct-hubot")],

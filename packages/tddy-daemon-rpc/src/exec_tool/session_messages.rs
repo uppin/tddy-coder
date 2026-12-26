@@ -293,7 +293,12 @@ impl DaemonSessionMessages {
             });
         let main_session = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .and_then(|projects_dir| {
-                tddy_projects::project_storage::find_project(&projects_dir, &caller.project_id).ok()
+                tddy_projects::project_storage::find_project_on(
+                    &tddy_fs::DiskFs,
+                    &projects_dir,
+                    &caller.project_id,
+                )
+                .ok()
             })
             .flatten()
             .and_then(|project| project.home_session_id)

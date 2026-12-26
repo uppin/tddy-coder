@@ -75,8 +75,8 @@ extensions:
 
 /// The rejection `load_agent_registry` answers for `tools`, which must be a `coding_agent` one.
 fn the_refusal_of(tools: &AToolsDir) -> (PathBuf, String) {
-    let refused =
-        load_agent_registry(tools.path()).expect_err("the registry refuses the agent file");
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
+        .expect_err("the registry refuses the agent file");
     let ToolError::ExtensionRejected {
         file,
         owner,

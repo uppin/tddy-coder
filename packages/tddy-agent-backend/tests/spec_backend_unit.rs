@@ -48,6 +48,7 @@ fn the_transport_of(
 
 fn an_acp_backend_for(agent: &str) -> SpecBackend {
     SpecBackend::Acp(SpecAcpBackend::new(
+        tddy_fs_testing::disk_fs(),
         RoutedAgent {
             id: agent.to_string(),
             product: "Acme Code".to_string(),

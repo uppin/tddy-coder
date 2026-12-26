@@ -176,6 +176,7 @@ impl SplitSessions {
         hook_params: tddy_core::HookCommandParams<'_>,
     ) -> Result<(), Status> {
         match tddy_coding_agent_specs::slots::render(
+            &tddy_fs::DiskFs,
             &crate::agent_argv::split_agent_spec(&self.coding_agents)?,
             &tddy_coding_agent_specs::slots::SlotInputs {
                 workdir: context_dir.to_owned(),

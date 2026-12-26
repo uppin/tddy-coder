@@ -131,7 +131,8 @@ impl ARunningDaemon {
     fn with_a_registered_project(self, name: &str) -> Self {
         let projects_dir = projects_path_for_user(OS_USER, Some(&self.tddy_data_dir))
             .expect("the caller's projects directory");
-        project_storage::add_project(
+        project_storage::add_project_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             ProjectData {
                 project_id: format!("{name}-id"),

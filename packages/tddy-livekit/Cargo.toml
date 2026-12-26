@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-limits = { path = "../tddy-limits" }
-tddy-fs = { path = "../tddy-fs", features = ["tokio"] }
+tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
 # The client-side ports this crate implements (`room_connector`).
 tddy-room-client = { path = "../tddy-room-client" }
 # `merge_participant_metadata_json`, re-exported so metadata publishers need not name this crate.

@@ -345,7 +345,8 @@ fn a_project_under(data_dir: &Path) -> AProject {
     );
 
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

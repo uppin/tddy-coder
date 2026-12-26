@@ -219,6 +219,7 @@ async fn cut_session_home_worktree(
         tddy_session_split::service_util::project_repo_root_for_user(&project, start.os_user)
             .await?;
     let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+        &tddy_fs::DiskFs,
         &projects_dir,
         &project.project_id,
     )

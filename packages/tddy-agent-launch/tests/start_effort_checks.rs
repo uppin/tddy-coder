@@ -19,7 +19,7 @@ use tddy_service::proto::session::StartSessionRequest;
 fn the_builtin_agents() -> HostCodingAgents {
     let no_overrides = tempfile::tempdir().expect("an empty tools dir");
     HostCodingAgents::new(
-        tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
+        tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, no_overrides.path())
             .expect("the built-in coding agents load"),
         Arc::new(tddy_actions::tool::ProcessToolHost::new(
             std::sync::Arc::new(tddy_fs::DiskFs),

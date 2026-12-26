@@ -130,7 +130,7 @@ async fn main() {
         }
     };
 
-    if let Err(failure) = run(&credentials, attached).await {
+    if let Err(failure) = run(&credentials, attached, std::sync::Arc::new(tddy_fs::DiskFs)).await {
         eprintln!("tddy-session-sync: {failure}");
     }
     // Non-zero either way. A session being mirrored has no completion, so returning from `run` at

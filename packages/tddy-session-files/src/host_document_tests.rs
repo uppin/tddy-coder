@@ -137,7 +137,8 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
     let data = tempfile::tempdir().unwrap();
     let repo = tempfile::tempdir().unwrap();
     std::fs::write(repo.path().join("README.md"), b"repo doc").unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &data.path().join("projects"),
         &[project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

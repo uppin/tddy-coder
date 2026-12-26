@@ -90,7 +90,7 @@ fn create_session_dir_returns_a_different_uuid_on_each_call() {
 #[tokio::test]
 async fn plan_goal_keeps_the_pre_created_session_dir() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     // Use a custom base dir so we don't pollute real $HOME/.tddy
@@ -104,11 +104,12 @@ async fn plan_goal_keeps_the_pre_created_session_dir() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // Entry layer creates `{session_base}/sessions/{uuid}/` before plan; workflow must not allocate.

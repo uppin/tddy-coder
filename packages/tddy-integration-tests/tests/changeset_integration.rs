@@ -21,7 +21,7 @@ use fixtures::*;
 #[tokio::test]
 async fn changeset_yaml_replaces_session_files() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON);
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -36,11 +36,12 @@ async fn changeset_yaml_replaces_session_files() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -89,7 +90,7 @@ async fn changeset_yaml_replaces_session_files() {
 #[tokio::test]
 async fn plan_discovery_includes_toolchain_and_scripts() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_DISCOVERY);
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -104,11 +105,12 @@ async fn plan_discovery_includes_toolchain_and_scripts() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -136,7 +138,7 @@ async fn plan_discovery_includes_toolchain_and_scripts() {
 #[tokio::test]
 async fn plan_discovery_identifies_doc_locations() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_DISCOVERY);
 
     let output_dir =
@@ -147,11 +149,12 @@ async fn plan_discovery_identifies_doc_locations() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-plan-doc-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -175,7 +178,7 @@ async fn plan_discovery_identifies_doc_locations() {
 #[tokio::test]
 async fn changeset_yaml_contains_prd_name() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_NAME);
 
     let output_dir =
@@ -186,11 +189,12 @@ async fn changeset_yaml_contains_prd_name() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-changeset-name-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -218,7 +222,7 @@ async fn changeset_yaml_contains_prd_name() {
 #[tokio::test]
 async fn plan_goal_creates_demo_plan() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_DISCOVERY);
 
     let output_dir = std::env::temp_dir().join(format!("tddy-plan-demo-{}", std::process::id()));
@@ -228,11 +232,12 @@ async fn plan_goal_creates_demo_plan() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-plan-demo-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -285,7 +290,7 @@ artifacts: {}
     std::fs::write(session_dir.join(".impl-session"), "impl-sess-1")
         .expect("write .impl-session for red");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_JSON_MINIMAL);
     backend.push_ok(GREEN_JSON_MINIMAL);
     backend.push_ok(EVALUATE_JSON);
@@ -298,11 +303,12 @@ artifacts: {}
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -354,7 +360,7 @@ artifacts: {}
 "#;
     std::fs::write(session_dir.join("changeset.yaml"), changeset_content).expect("write changeset");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_JSON_MINIMAL);
     backend.push_ok(GREEN_JSON_MINIMAL);
     backend.push_ok(EVALUATE_JSON);
@@ -367,11 +373,12 @@ artifacts: {}
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -409,7 +416,7 @@ async fn adds_logging_markers() {
     )
     .expect("write AT");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_JSON_WITH_LOGGING_MARKERS);
     backend.push_ok(GREEN_JSON_MINIMAL);
     backend.push_ok(EVALUATE_JSON);
@@ -420,11 +427,12 @@ async fn adds_logging_markers() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-markers-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -467,7 +475,7 @@ fn verifies_marker_collection() {
 #[ignore = "PlanTask does not write system-prompt-plan.md to plan dir; Workflow does"]
 async fn system_prompt_stored_in_session_dir() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_DISCOVERY);
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -480,11 +488,12 @@ async fn system_prompt_stored_in_session_dir() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-system-prompt-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -520,7 +529,7 @@ async fn system_prompt_stored_in_session_dir() {
 #[tokio::test]
 async fn session_object_has_system_prompt_file() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(PLAN_JSON_WITH_DISCOVERY, "sess-plan-123", vec![]);
 
     let output_dir =
@@ -533,11 +542,12 @@ async fn session_object_has_system_prompt_file() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -570,7 +580,7 @@ async fn session_object_has_system_prompt_file() {
 #[tokio::test]
 async fn changeset_contains_initial_prompt() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON_WITH_DISCOVERY);
 
     let output_dir = std::env::temp_dir().join(format!(
@@ -585,11 +595,12 @@ async fn changeset_contains_initial_prompt() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let input = "Build auth with JWT and session management";
@@ -629,7 +640,7 @@ async fn changeset_contains_clarification_qa() {
     use tddy_core::workflow::graph::ExecutionStatus;
     use tddy_core::QuestionOption;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     let questions = vec![
         ClarificationQuestion {
             header: "Scope".to_string(),
@@ -675,11 +686,12 @@ async fn changeset_contains_clarification_qa() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-changeset-qa-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let input = "Feature Z";
@@ -770,7 +782,7 @@ async fn changeset_contains_clarification_qa() {
 #[tokio::test]
 async fn changeset_yaml_sessions_array_tracks_all_sessions() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_JSON);
     backend.push_ok(ACCEPTANCE_TESTS_JSON_MINIMAL);
     backend.push_ok(RED_JSON_MINIMAL);
@@ -793,11 +805,12 @@ async fn changeset_yaml_sessions_array_tracks_all_sessions() {
         uuid::Uuid::now_v7()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -926,11 +939,12 @@ async fn changeset_written_before_plan_agent() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(Arc::new(backend)),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let input = "Build auth with early changeset";

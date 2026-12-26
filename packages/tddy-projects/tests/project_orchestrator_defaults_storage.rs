@@ -49,7 +49,7 @@ fn defaults(model: &str, effort: &str, provider_account_id: &str) -> Orchestrato
 
 /// The row for `project_id`, read back from the file as a restarted daemon would.
 fn stored_row(dir: &std::path::Path, project_id: &str) -> ProjectData {
-    project_storage::find_project(dir, project_id)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, dir, project_id)
         .expect("read registry")
         .expect("project row is present")
 }
@@ -65,6 +65,7 @@ fn orchestrator_defaults_are_saved_per_host_and_read_back() {
 
     // When
     project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         Some(&defaults("sonnet", "high", "acct-meta")),
@@ -85,8 +86,13 @@ fn a_project_row_without_defaults_reads_as_none() {
     let dir = a_registry_with_alpha_defaults_saved();
 
     // When they are cleared
-    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, None)
-        .expect("clearing the defaults succeeds");
+    project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        None,
+    )
+    .expect("clearing the defaults succeeds");
 
     // Then the row reads as having none, and the file carries no key for them
     assert_eq!(stored_row(dir.path(), ALPHA).orchestrator_defaults, None);
@@ -107,8 +113,13 @@ fn orchestrator_defaults_persist_and_round_trip_session_type() {
     };
 
     // When only `session_type` is saved as an orchestrator default
-    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, Some(&expected))
-        .expect("saving session_type default succeeds");
+    project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(&expected),
+    )
+    .expect("saving session_type default succeeds");
 
     // Then reloading the registry preserves `session_type`
     assert_eq!(

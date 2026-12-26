@@ -126,7 +126,8 @@ fn a_rest_call_carries_the_token_the_session_host_returned() {
     // Given a session host answering one account's token, and the API on loopback
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host("acme/repo").with_api_base(&api.base_url);
+    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
+        .with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     let found = client.get_open_pr("feature/auth");
@@ -157,7 +158,8 @@ fn a_refusing_host_means_no_request_reaches_the_api() {
         "this project has no github account assigned".to_string()
     ));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host("acme/repo").with_api_base(&api.base_url);
+    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
+        .with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     let refusal = client
@@ -181,7 +183,8 @@ fn a_github_token_in_the_environment_authenticates_no_call() {
     std::env::set_var("GH_TOKEN", "ghp_from_the_environment");
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host("acme/repo").with_api_base(&api.base_url);
+    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
+        .with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     client
@@ -203,7 +206,8 @@ fn the_token_travels_in_the_header_alone_not_in_the_url() {
     // Given a session host answering a token, and the API on loopback
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host("acme/repo").with_api_base(&api.base_url);
+    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
+        .with_api_base(&api.base_url);
 
     // When a call is made
     client

@@ -17,7 +17,7 @@ use tddy_credentials::SecretString;
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{self, RuntimeOptions};
 use tddy_daemon_auth::SessionVaults;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{MultiRpcService, RequestMetadata, RequestTransport, RpcBridge, RpcMessage, Status};
 use tddy_service::proto::auth::{
     ExchangeCodeRequest, ExchangeCodeResponse, GetAuthUrlRequest, GetAuthUrlResponse,
@@ -124,7 +124,8 @@ struct AStubDaemon {
 async fn a_stub_daemon() -> AStubDaemon {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &dir.path().join("tddy").join("projects"),
         &[ProjectData {
             project_id: THIS_PROJECT.to_string(),

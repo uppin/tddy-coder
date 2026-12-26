@@ -26,11 +26,12 @@ use tddy_task::TaskRegistry;
 /// servers appear as ordinary tasks) and reaping servers idle past `idle_timeout`.
 /// Returns the underlying [`LspRegistry`] so the caller can drive an idle-reaper loop.
 pub fn register(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     task_registry: TaskRegistry,
     allow: LspAllowList,
     idle_timeout: Duration,
 ) -> LspRegistry {
-    let executor = TddyLspExecutor::new(allow, task_registry, idle_timeout);
+    let executor = TddyLspExecutor::with_fs(allow, task_registry, idle_timeout, fs);
     let registry = executor.registry();
     register_lsp_executor(Arc::new(executor));
     registry
@@ -41,26 +42,17 @@ pub fn register(
 pub struct TddyLspExecutor {
     allow: LspAllowList,
     registry: LspRegistry,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl TddyLspExecutor {
-    /// Build an executor over `allow`, spawning servers on `task_registry`.
-    pub fn new(allow: LspAllowList, task_registry: TaskRegistry, idle_timeout: Duration) -> Self {
-        Self::with_fs(
-            allow,
-            task_registry,
-            idle_timeout,
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        )
-    }
-
-    /// [`TddyLspExecutor::new`] with the filesystem port document reads run through.
+    /// Build an executor over `allow`, spawning servers on `task_registry`, reading build targets
+    /// and documents through `fs`.
     pub fn with_fs(
         allow: LspAllowList,
         task_registry: TaskRegistry,
         idle_timeout: Duration,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let registry = LspRegistry::new(allow.clone(), task_registry, idle_timeout);
         Self {
@@ -77,7 +69,7 @@ impl TddyLspExecutor {
 
     /// The allowed language for a target id, resolved from its `BUILD.yaml` `config.type`.
     fn language_for_target(&self, repo_dir: &Path, target: &str) -> Option<LanguageId> {
-        let list = build_list_json(&tddy_fs::DiskFs, repo_dir, &BuildListQuery::default()).ok()?;
+        let list = build_list_json(&*self.fs, repo_dir, &BuildListQuery::default()).ok()?;
         let targets = list.get("targets")?.as_array()?;
         let type_name = targets
             .iter()
@@ -89,7 +81,7 @@ impl TddyLspExecutor {
     /// The first allowed language found among the repo's build targets, if any. Backs both
     /// `is_available` and workspace-level diagnostics.
     fn first_available_language(&self, repo_dir: &Path) -> Option<LanguageId> {
-        let list = build_list_json(&tddy_fs::DiskFs, repo_dir, &BuildListQuery::default()).ok()?;
+        let list = build_list_json(&*self.fs, repo_dir, &BuildListQuery::default()).ok()?;
         let targets = list.get("targets")?.as_array()?;
         targets.iter().find_map(|t| {
             t.get("type")
@@ -326,10 +318,11 @@ mod tests {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     fn rust_executor() -> TddyLspExecutor {
-        TddyLspExecutor::new(
+        TddyLspExecutor::with_fs(
             LspAllowList::rust_only(),
             TaskRegistry::new(),
             Duration::from_secs(60),
+            tddy_fs_testing::disk_fs(),
         )
     }
 

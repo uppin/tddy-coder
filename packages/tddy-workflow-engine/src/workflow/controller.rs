@@ -49,6 +49,8 @@ struct ControllerInner {
 
 /// Passive state machine driven by the agent's `transition` tool calls.
 pub struct WorkflowController {
+    /// The filesystem the state is persisted through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     recipe: Arc<dyn WorkflowRecipe>,
     graph: Arc<Graph>,
     /// Session artifact dir holding `changeset.yaml`. `None` = in-memory only (tests / no persistence).
@@ -60,17 +62,19 @@ pub struct WorkflowController {
 impl WorkflowController {
     /// Create a controller positioned at the recipe's start goal.
     pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         recipe: Arc<dyn WorkflowRecipe>,
         graph: Arc<Graph>,
         session_dir: Option<PathBuf>,
         event_tx: Option<Sender<WorkflowEvent>>,
     ) -> Self {
         let start = recipe.start_goal();
-        Self::new_at(recipe, graph, session_dir, event_tx, start)
+        Self::new_at(fs, recipe, graph, session_dir, event_tx, start)
     }
 
     /// Create a controller positioned at `start` (use when resuming mid-workflow).
     pub fn new_at(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         recipe: Arc<dyn WorkflowRecipe>,
         graph: Arc<Graph>,
         session_dir: Option<PathBuf>,
@@ -78,6 +82,7 @@ impl WorkflowController {
         start: GoalId,
     ) -> Self {
         Self {
+            fs,
             recipe,
             graph,
             session_dir,
@@ -172,9 +177,9 @@ impl WorkflowController {
         session_dir: &std::path::Path,
         to: &GoalId,
     ) -> Result<(), WorkflowError> {
-        let mut cs = read_changeset_on(&tddy_fs::DiskFs, session_dir)?;
+        let mut cs = read_changeset_on(&*self.fs, session_dir)?;
         update_state(&mut cs, WorkflowState::new(to.as_str()));
-        write_changeset_atomic_on(&tddy_fs::DiskFs, session_dir, &cs)
+        write_changeset_atomic_on(&*self.fs, session_dir, &cs)
     }
 
     fn emit(&self, event: WorkflowEvent) {
@@ -228,7 +233,7 @@ mod tests {
         fn build_graph(
             &self,
             _backend: Arc<dyn CodingBackend>,
-            _fs: Arc<dyn tddy_fs::Fs>,
+            _fs: Arc<dyn tddy_fs_contract::Fs>,
         ) -> Graph {
             GraphBuilder::new("controller_test")
                 .add_task(Arc::new(EndTask::new("a")))
@@ -286,8 +291,8 @@ mod tests {
     fn controller(event_tx: Option<Sender<WorkflowEvent>>) -> WorkflowController {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
         let backend: Arc<dyn CodingBackend> = Arc::new(crate::backend::StubBackend::new());
-        let graph = Arc::new(recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs)));
-        WorkflowController::new(recipe, graph, None, event_tx)
+        let graph = Arc::new(recipe.build_graph(backend, tddy_fs_testing::disk_fs()));
+        WorkflowController::new(tddy_fs_testing::disk_fs(), recipe, graph, None, event_tx)
     }
 
     #[test]
@@ -301,7 +306,7 @@ mod tests {
         // Given a graph where `b` has a conditional edge (c|d) plus a static edge to c
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
         let backend: Arc<dyn CodingBackend> = Arc::new(crate::backend::StubBackend::new());
-        let graph = recipe.build_graph(backend, std::sync::Arc::new(tddy_fs::DiskFs));
+        let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
 
         // When listing successors of `b`
         let mut s = graph.successors("b");

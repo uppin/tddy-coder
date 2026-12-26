@@ -72,9 +72,11 @@ impl DaemonStackGitTools {
         // closures inside read an open one (`#vault-prompt` 5/5). A tool that never reaches
         // GitHub asks nobody; a project the row cannot name fails inside, as before.
         if let Some((tool, operation)) = git_work::vault_gate_of(&work) {
-            if let Ok(Some(project)) =
-                tddy_projects::project_storage::find_project(&self.projects_dir, &caller.project_id)
-            {
+            if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
+                &tddy_fs::DiskFs,
+                &self.projects_dir,
+                &caller.project_id,
+            ) {
                 super::super::vault_pre_gate::settle_before_github(
                     self.settle.as_ref(),
                     &project,

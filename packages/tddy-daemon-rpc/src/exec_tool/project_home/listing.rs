@@ -38,10 +38,14 @@ pub(super) fn session_rows(
                 .entry(entry.project_id.clone())
                 .or_insert_with(|| {
                     let dir = projects_dir.as_ref()?;
-                    tddy_projects::project_storage::find_project(dir, &entry.project_id)
-                        .ok()
-                        .flatten()
-                        .and_then(|p| p.main_branch_ref)
+                    tddy_projects::project_storage::find_project_on(
+                        &tddy_fs::DiskFs,
+                        dir,
+                        &entry.project_id,
+                    )
+                    .ok()
+                    .flatten()
+                    .and_then(|p| p.main_branch_ref)
                 })
                 .clone()
                 .unwrap_or_default(),

@@ -28,11 +28,10 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
             "CARGO_BIN_EXE_fake_lsp"
         ))),
     );
-    WorkspaceIndex::new(LspRegistry::new(
-        allow,
-        TaskRegistry::new(),
-        Duration::from_secs(60),
-    ))
+    WorkspaceIndex::new(
+        LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
+        tddy_fs_testing::disk_fs(),
+    )
 }
 
 /// A cargo package on disk, at a canonical path, since that is what the server is told in.

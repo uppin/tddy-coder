@@ -849,8 +849,11 @@ async fn a_claude_cli_start_whose_binary_is_not_found_is_refused_naming_its_bina
     register_project(&sessions_base.join("projects"), repo_dir.path());
     let machine = Arc::new(a_machine_without_claude());
     let (_cfg_dir, config) = a_config_without_agent_sections();
-    let registry = tddy_coding_agent_specs::load_agent_registry(&sessions_base.join("tools"))
-        .expect("the built-in agents load");
+    let registry = tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        &sessions_base.join("tools"),
+    )
+    .expect("the built-in agents load");
     let host = a_host_without_coding_agents(config, sessions_base.clone()).with_coding_agents(
         Arc::new(tddy_agent_launch::spec_launch::HostCodingAgents::new(
             registry,

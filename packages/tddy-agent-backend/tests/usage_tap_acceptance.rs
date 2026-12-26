@@ -8,10 +8,13 @@ use tddy_agent_backend::usage_tap::{UsageTap, UsageTapSpec};
 
 /// A tap writing to `path`, keeping the events that satisfy every predicate in `predicates`.
 fn a_tap_for(path: std::path::PathBuf, predicates: serde_json::Value) -> UsageTap {
-    UsageTap::open(UsageTapSpec {
-        path,
-        events: serde_json::from_value(predicates).expect("a predicate list"),
-    })
+    UsageTap::open_on(
+        tddy_fs_testing::disk_fs(),
+        UsageTapSpec {
+            path,
+            events: serde_json::from_value(predicates).expect("a predicate list"),
+        },
+    )
 }
 
 fn the_tapped_lines(path: &std::path::Path) -> Vec<String> {

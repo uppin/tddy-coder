@@ -83,7 +83,13 @@ impl StubAgent {
     }
 
     fn spawn_driver_with(&self, permissions: Arc<dyn PermissionHandler>) -> AcpDriver {
-        AcpDriver::spawn(self.command(), permissions, Arc::new(NoHooks)).expect("spawn driver")
+        AcpDriver::spawn(
+            tddy_fs_testing::disk_fs(),
+            self.command(),
+            permissions,
+            Arc::new(NoHooks),
+        )
+        .expect("spawn driver")
     }
 
     /// Every recorded line whose `event` is `event`.

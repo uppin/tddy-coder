@@ -24,21 +24,18 @@ struct QueuedMockResponse {
 /// Mock backend that returns pre-configured responses for testing.
 #[derive(Debug)]
 pub struct MockBackend {
+    /// The filesystem a turn's conversation output is written through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     responses: RwLock<VecDeque<QueuedMockResponse>>,
     invocations: RwLock<Vec<InvokeRequest>>,
     submit_channel: SubmitResultChannel,
 }
 
-impl Default for MockBackend {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl MockBackend {
-    /// Create a new empty mock backend.
-    pub fn new() -> Self {
+    /// Create a new empty mock backend writing through `fs`.
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
+            fs,
             responses: RwLock::new(VecDeque::new()),
             invocations: RwLock::new(Vec::new()),
             submit_channel: SubmitResultChannel::new(),
@@ -190,7 +187,7 @@ impl CodingBackend for MockBackend {
 
         if let Some(ref path) = request.conversation_output_path {
             let bytes = response.raw_stream.as_deref().unwrap_or(&response.output);
-            tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
+            tddy_fs_contract::AsyncFs::new(std::sync::Arc::clone(&self.fs))
                 .write(path.clone(), bytes.as_bytes().to_vec())
                 .await
                 .map_err(|e| {

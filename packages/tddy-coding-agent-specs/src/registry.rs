@@ -30,10 +30,13 @@ pub struct CodingAgentRegistry {
 impl CodingAgentRegistry {
     /// The registry of a host: [`crate::load_agent_registry`] over `overrides_dir`
     /// (`<tddyhome>/tools`), then [`Self::from_tools`].
-    pub fn load(overrides_dir: &Path) -> Result<Self, RegistryError> {
+    pub fn load(
+        fs: &dyn tddy_fs_contract::Fs,
+        overrides_dir: &Path,
+    ) -> Result<Self, RegistryError> {
         Ok(
-            Self::from_tools(crate::load_agent_registry(overrides_dir)?)?
-                .with_agent_env_base(crate::AgentEnvBase::load(overrides_dir)?),
+            Self::from_tools(crate::load_agent_registry(fs, overrides_dir)?)?
+                .with_agent_env_base(crate::AgentEnvBase::load_on(fs, overrides_dir)?),
         )
     }
 

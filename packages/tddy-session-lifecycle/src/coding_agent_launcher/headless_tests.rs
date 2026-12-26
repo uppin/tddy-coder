@@ -96,7 +96,8 @@ fn the_stub_clis() -> &'static Path {
 /// The coding agents installed as a daemon has them, their binaries the stubs.
 fn the_coding_agents() -> Arc<HostCodingAgents> {
     let tools = tempfile::tempdir().expect("an empty <tddyhome>/tools");
-    let registry = load_agent_registry(tools.path()).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the agent registry loads");
     let stub = |name: &str| {
         std::fs::canonicalize(the_stub_clis().join(name))
             .expect("stub path")
@@ -491,9 +492,12 @@ async fn a_headless_codex_carries_tddy_tools_inline_with_its_variables_in_the_co
         .expect("codex is handed its MCP server inline");
     let conversation_dir = data_dir.path().join(CONVERSATION);
     let pointer_file = conversation_dir.join("session.json");
-    let pointer = tddy_core::session_pointer::read_session_pointer(&pointer_file)
-        .expect("the pointer is readable")
-        .map(|pointer| pointer.remote);
+    let pointer = tddy_core::session_pointer::read_session_pointer_on(
+        &tddy_fs_testing::DiskFs,
+        &pointer_file,
+    )
+    .expect("the pointer is readable")
+    .map(|pointer| pointer.remote);
     let wrapper = conversation_dir.join("bin/tddy-tools");
     assert_eq!(
         (

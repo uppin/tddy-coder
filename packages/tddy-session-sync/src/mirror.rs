@@ -104,7 +104,7 @@ impl Mirror {
     /// nothing of the deltas an earlier run already applied, so resuming from it would replay the
     /// session from its first tick.
     pub fn open_or_create(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         dest: &Path,
         marker: MirrorMarker,
     ) -> Result<Self, MirrorError> {
@@ -155,7 +155,11 @@ impl Mirror {
     }
 
     /// Read a file from the mirror, as bytes.
-    pub fn read(&self, fs: &dyn tddy_fs::Fs, rel_path: &str) -> Result<Vec<u8>, MirrorError> {
+    pub fn read(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        rel_path: &str,
+    ) -> Result<Vec<u8>, MirrorError> {
         let path = self.dest.join(rel_path);
         fs.read(&path).map_err(|e| MirrorError::Io {
             path,
@@ -169,7 +173,7 @@ impl Mirror {
     /// was, so the reconcile that follows starts from a state the syncer can describe.
     pub fn apply(
         &mut self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         delta: &Delta,
     ) -> Result<ApplyOutcome, MirrorError> {
         // Several tool calls landing in one poll window each name the same tick, so the same
@@ -230,7 +234,7 @@ impl Mirror {
     /// is logged.
     pub fn record_restored(
         &mut self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         applied_seq: u64,
     ) -> Result<(), MirrorError> {
         self.marker.last_head_commit = self.head_commit()?;
@@ -239,7 +243,7 @@ impl Mirror {
     }
 
     /// Persist the marker, which is what lets a restart resume rather than replay.
-    fn write_marker(&self, fs: &dyn tddy_fs::Fs) -> Result<(), MirrorError> {
+    fn write_marker(&self, fs: &dyn tddy_fs_contract::Fs) -> Result<(), MirrorError> {
         let path = self.dest.join(MARKER_FILENAME);
         let body = serde_json::to_vec_pretty(&self.marker).map_err(|e| MirrorError::Io {
             path: path.clone(),
@@ -289,7 +293,10 @@ impl Mirror {
 ///
 /// A marker that exists but does not parse is an error rather than a `None`: treating it as absent
 /// would make an adoptable-looking directory out of one the syncer already owns.
-fn read_marker(fs: &dyn tddy_fs::Fs, dest: &Path) -> Result<Option<MirrorMarker>, MirrorError> {
+fn read_marker(
+    fs: &dyn tddy_fs_contract::Fs,
+    dest: &Path,
+) -> Result<Option<MirrorMarker>, MirrorError> {
     let path = dest.join(MARKER_FILENAME);
     let body = match fs.read(&path) {
         Ok(body) => body,
@@ -310,7 +317,7 @@ fn read_marker(fs: &dyn tddy_fs::Fs, dest: &Path) -> Result<Option<MirrorMarker>
 }
 
 /// Whether an unmarked `dest` may be taken over — absent, or present and empty.
-fn is_adoptable(fs: &dyn tddy_fs::Fs, dest: &Path) -> Result<bool, MirrorError> {
+fn is_adoptable(fs: &dyn tddy_fs_contract::Fs, dest: &Path) -> Result<bool, MirrorError> {
     // The port returns the entries collected: an unreadable entry fails the whole read, which is
     // the old per-entry `Err` refusal, folded into the read.
     let entries = match fs.read_dir(dest) {

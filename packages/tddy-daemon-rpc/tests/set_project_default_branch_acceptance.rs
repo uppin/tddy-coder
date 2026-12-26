@@ -77,7 +77,8 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
 /// Register a legacy project (no stored default branch) directly in the registry.
 fn given_a_registered_project(data_dir: &std::path::Path, os_user: &str) {
     let projects_dir = user_sessions_path::projects_path_for_user(os_user, Some(data_dir)).unwrap();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),
@@ -140,9 +141,10 @@ async fn set_project_default_branch_persists_the_ref_and_list_projects_reports_i
     // ...and it is durable in the registry.
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    let stored = project_storage::find_project(&projects_dir, PROJECT_ID)
-        .unwrap()
-        .unwrap();
+    let stored =
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
+            .unwrap()
+            .unwrap();
     assert_eq!(stored.main_branch_ref.as_deref(), Some("origin/main"));
 }
 
@@ -163,9 +165,10 @@ async fn set_project_default_branch_accepts_a_slash_containing_remote_branch() {
     // Then
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    let stored = project_storage::find_project(&projects_dir, PROJECT_ID)
-        .unwrap()
-        .unwrap();
+    let stored =
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
+            .unwrap()
+            .unwrap();
     assert_eq!(
         stored.main_branch_ref.as_deref(),
         Some("origin/release/2025")
@@ -190,9 +193,10 @@ async fn set_project_default_branch_rejects_an_unsafe_ref_without_mutating_the_r
     assert_eq!(err.code(), Code::InvalidArgument, "got: {err:?}");
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    let stored = project_storage::find_project(&projects_dir, PROJECT_ID)
-        .unwrap()
-        .unwrap();
+    let stored =
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
+            .unwrap()
+            .unwrap();
     assert_eq!(
         stored.main_branch_ref, None,
         "a rejected set must not mutate the stored default"

@@ -553,7 +553,8 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config_without_agent_sections();
-    let registry = CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the coding-agent registry loads");
     let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
     let vaults = vault_dir
         .as_ref()
@@ -859,8 +860,8 @@ impl ARegistryDaemon {
     pub fn restart_with_tool(mut self, name: &str, yaml: &str) -> Self {
         let tools_dir = self.tddy_home.join("tools");
         std::fs::write(tools_dir.join(name), yaml).unwrap();
-        self.registry =
-            CodingAgentRegistry::load(&tools_dir).expect("the coding-agent registry loads");
+        self.registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
+            .expect("the coding-agent registry loads");
         self.service = a_running_daemon(
             &self.config,
             &self.tddy_home,

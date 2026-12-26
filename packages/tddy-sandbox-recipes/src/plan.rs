@@ -76,12 +76,8 @@ fn primary_binary_from_command(command: &[String]) -> Option<PathBuf> {
     command.first().map(PathBuf::from)
 }
 
-fn canonical_binary_path(path: &str) -> Option<PathBuf> {
-    canonical_binary_path_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`canonical_binary_path`] through the filesystem port.
-fn canonical_binary_path_on(fs: &dyn tddy_fs::Fs, path: &str) -> Option<PathBuf> {
+/// `path` in canonical form when it names a file by path; a bare program name has none.
+fn canonical_binary_path(fs: &dyn tddy_fs_contract::Fs, path: &str) -> Option<PathBuf> {
     if path.contains('/') {
         fs.canonicalize(std::path::Path::new(path)).ok()
     } else {
@@ -90,6 +86,7 @@ fn canonical_binary_path_on(fs: &dyn tddy_fs::Fs, path: &str) -> Option<PathBuf>
 }
 
 fn collect_reads(
+    fs: &dyn tddy_fs_contract::Fs,
     recipe: SandboxRecipe,
     runner_binary: Option<&Path>,
 ) -> Vec<tddy_sandbox::ReadSpec> {
@@ -98,14 +95,14 @@ fn collect_reads(
         SandboxRecipe::Generic | SandboxRecipe::Shell | SandboxRecipe::RunnerPty => {
             reads.extend(system_baseline_reads());
             if let Some(primary) = runner_binary {
-                let canon = canonical_binary_path(&primary.to_string_lossy())
+                let canon = canonical_binary_path(fs, &primary.to_string_lossy())
                     .unwrap_or_else(|| primary.to_path_buf());
                 reads.extend(binary_exec_reads(&canon));
             }
         }
     }
     if let Some(runner) = runner_binary {
-        let canon = canonical_binary_path(&runner.to_string_lossy())
+        let canon = canonical_binary_path(fs, &runner.to_string_lossy())
             .unwrap_or_else(|| runner.to_path_buf());
         reads.extend(binary_exec_reads(&canon));
     }
@@ -195,10 +192,13 @@ pub fn route_secrets(
 /// runner's argv is never read for what it runs. A jail lowered from a tool definition overrides the
 /// plan's policy, reads, network and secrets with the tool's own
 /// (`tddy_daemon_sandbox::tool_jail::build_tool_jail_plan`).
-pub fn build_runner_plan(params: RunnerPlanRequest) -> Result<SandboxPlan, SandboxError> {
+pub fn build_runner_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    params: RunnerPlanRequest,
+) -> Result<SandboxPlan, SandboxError> {
     let recipe = params.recipe.unwrap_or(SandboxRecipe::Generic);
     let runner = params.runner_argv.first().map(Path::new);
-    let reads = collect_reads(recipe, runner);
+    let reads = collect_reads(fs, recipe, runner);
 
     // A routed session's non-secret environment joins the jail's, and the route's value wins a
     // clash. Its files are written owner-only into the scratch; the variable that names the first
@@ -206,7 +206,7 @@ pub fn build_runner_plan(params: RunnerPlanRequest) -> Result<SandboxPlan, Sandb
     let mut env = params.env;
     if let Some(route) = &params.route {
         env.extend(route.env.iter().cloned());
-        materialise_route_files(&tddy_fs::DiskFs, &params.scratch_dir, route)?;
+        materialise_route_files(fs, &params.scratch_dir, route)?;
     }
 
     let mut builder = SandboxBuilder::new(
@@ -238,9 +238,12 @@ pub fn build_runner_plan(params: RunnerPlanRequest) -> Result<SandboxPlan, Sandb
 }
 
 /// Build a [`SandboxPlan`] for running a command directly inside the jail (action orchestration).
-pub fn build_process_plan(params: ProcessPlanRequest) -> Result<SandboxPlan, SandboxError> {
+pub fn build_process_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    params: ProcessPlanRequest,
+) -> Result<SandboxPlan, SandboxError> {
     let primary = primary_binary_from_command(&params.command);
-    let mut reads = collect_reads(params.recipe, primary.as_deref());
+    let mut reads = collect_reads(fs, params.recipe, primary.as_deref());
     reads.extend(params.extra_reads);
 
     let builder = SandboxBuilder::new(
@@ -272,20 +275,23 @@ mod tests {
     #[test]
     fn process_plan_carries_cwd_into_spec() {
         let cwd = PathBuf::from("/tmp/tddy-plan-cwd-test/project");
-        let plan = build_process_plan(ProcessPlanRequest {
-            project_root: PathBuf::from("/tmp/tddy-plan-cwd-test/project"),
-            scratch_dir: PathBuf::from("/tmp/tddy-plan-cwd-test/project/.work"),
-            egress_dir: PathBuf::from("/tmp/tddy-plan-cwd-test/out"),
-            profile_path: PathBuf::from("/tmp/tddy-plan-cwd-test/project/profile.sb"),
-            command: vec!["/bin/echo".into(), "hi".into()],
-            env: BTreeMap::new(),
-            mounts: vec![],
-            recipe: SandboxRecipe::Generic,
-            host_home: None,
-            cwd: Some(cwd.clone()),
-            extra_reads: vec![],
-            stdin: None,
-        })
+        let plan = build_process_plan(
+            &tddy_fs_testing::DiskFs,
+            ProcessPlanRequest {
+                project_root: PathBuf::from("/tmp/tddy-plan-cwd-test/project"),
+                scratch_dir: PathBuf::from("/tmp/tddy-plan-cwd-test/project/.work"),
+                egress_dir: PathBuf::from("/tmp/tddy-plan-cwd-test/out"),
+                profile_path: PathBuf::from("/tmp/tddy-plan-cwd-test/project/profile.sb"),
+                command: vec!["/bin/echo".into(), "hi".into()],
+                env: BTreeMap::new(),
+                mounts: vec![],
+                recipe: SandboxRecipe::Generic,
+                host_home: None,
+                cwd: Some(cwd.clone()),
+                extra_reads: vec![],
+                stdin: None,
+            },
+        )
         .expect("plan must build");
         assert_eq!(plan.spec.cwd.as_ref(), Some(&cwd));
     }

@@ -30,7 +30,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tokio = { version = "1", features = ["full"] }
 tddy-git-exec = { path = "../tddy-git-exec", features = ["tokio"] }
 

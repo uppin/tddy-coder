@@ -304,6 +304,7 @@ impl ADaemon {
             .await
             .expect("the hook log is created on the target");
         let slots = slots::render(
+            &tddy_fs_testing::DiskFs,
             &the_acme_spec(),
             &SlotInputs {
                 workdir: target.worktree(),

@@ -411,7 +411,7 @@ async fn backend_invoke_task_submit_takes_priority_over_questions() {
         allow_other: true,
     }];
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(plan_json, "sess-1", stale_questions);
     // Pre-populate submit channel to simulate tddy-tools submit (agent submitted despite stale questions)
     backend
@@ -1102,11 +1102,12 @@ async fn engine_returns_elicitation_needed_to_caller() {
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();
@@ -1162,11 +1163,12 @@ async fn engine_run_workflow_from_returns_elicitation_needed() {
     let _ = std::fs::remove_dir_all(&storage_dir);
 
     let hooks = Arc::new(ElicitationHooks::new("plan"));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         tddy_core::SharedBackend::from_arc(backend),
         storage_dir.clone(),
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();

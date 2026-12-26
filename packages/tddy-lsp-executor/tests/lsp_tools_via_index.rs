@@ -418,6 +418,7 @@ fn the_registered_executor(
     existing: &TheExistingExecutor,
 ) -> Arc<dyn LspExecutor> {
     select_lsp_executor(
+        tddy_fs_testing::disk_fs(),
         index.map(|index| Arc::new(index) as Arc<dyn IndexChannel>),
         Arc::new(existing.clone()),
     )

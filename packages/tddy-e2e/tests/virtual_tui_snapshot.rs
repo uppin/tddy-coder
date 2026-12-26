@@ -127,7 +127,7 @@ async fn every_full_repaint_is_followed_by_the_mouse_tracking_its_reset_undid() 
         input_tx,
         mut output_rx,
         shutdown,
-    }) = start_virtual_tui_session(&*factory, true)
+    }) = start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, true)
     else {
         anyhow::bail!("connect_view / start_virtual_tui_session");
     };

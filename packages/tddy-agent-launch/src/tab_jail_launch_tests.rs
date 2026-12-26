@@ -60,7 +60,8 @@ fn the_claude_session_agent() -> CliSessionAgent {
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755))
         .expect("an executable stub binary");
     let tools_dir = tempfile::tempdir().expect("a tools directory");
-    let registry = load_agent_registry(tools_dir.path()).expect("the built-in agents load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, tools_dir.path())
+        .expect("the built-in agents load");
     let agents = Arc::new(
         HostCodingAgents::try_new(registry, Arc::new(EveryBinaryAt(binary)))
             .expect("the built-in agents are usable"),

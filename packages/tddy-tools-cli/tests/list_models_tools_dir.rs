@@ -50,7 +50,8 @@ fn the_override_fixture_is_a_claude_spec_with_the_given_models() {
     );
 
     // When the host registry is loaded over it
-    let registry = CodingAgentRegistry::load(tools.path()).expect("the override loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the override loads");
 
     // Then claude's curated models are the override's — so the listing test above fails only on
     // what `list-models` reads, never on its fixture

@@ -92,7 +92,8 @@ async fn a_jailed_agent_tab_on_a_supervised_host_resolves_its_agent_under_the_se
     let empty_tools_dir = tempfile::tempdir().expect("an empty tools dir");
     let bin_dir = tempfile::tempdir().expect("a bin directory");
     let scratch = tempfile::tempdir().expect("a scratch directory");
-    let registry = load_agent_registry(empty_tools_dir.path()).expect("the built-in agents load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, empty_tools_dir.path())
+        .expect("the built-in agents load");
     let daemon_stub = write_executable_stub(bin_dir.path());
     let agents = HostCodingAgents::try_new(registry, Arc::new(EveryBinaryAt(daemon_stub.clone())))
         .expect("the built-in agents are usable");

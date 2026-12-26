@@ -59,8 +59,9 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Idempotent: if this host already registers the project_id, return it without re-cloning.
-        if let Some(existing) = project_storage::find_project(&projects_dir, project_id)
-            .map_err(|e| Status::internal(e.to_string()))?
+        if let Some(existing) =
+            project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+                .map_err(|e| Status::internal(e.to_string()))?
         {
             if existing.is_deleted() {
                 return self
@@ -133,8 +134,9 @@ impl ProjectRpcHandler {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         };
-        let (stored, _created) = project_storage::add_or_get_project(&projects_dir, project)
-            .map_err(|e| Status::internal(e.to_string()))?;
+        let (stored, _created) =
+            project_storage::add_or_get_project_on(&tddy_fs::DiskFs, &projects_dir, project)
+                .map_err(|e| Status::internal(e.to_string()))?;
 
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(

@@ -15,7 +15,7 @@ serde_yaml = "0.9"
 thiserror = "1"
 tddy-actions = { path = "../tddy-actions" }
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `NO_AGENT_SESSION_TYPE`: the one session type no tool file declares, re-exported beside the
 # declared ones.
 tddy-workflow = { path = "../tddy-workflow" }

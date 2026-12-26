@@ -19,7 +19,7 @@ use tddy_core::agent_activity::{
     AgentActivityRecord, STATUS_COMPLETED, STATUS_ERROR, STATUS_RUNNING,
 };
 
-use crate::acp_replay::{append_acp_frame, read_session_transcript, tool_call_id_of};
+use crate::acp_replay::{append_acp_frame_on, read_session_transcript, tool_call_id_of};
 use crate::proto::acp::{
     acp_agent_message, session_update, AcpAgentMessage, ToolCall, ToolCallId, ToolCallStatus,
 };
@@ -59,11 +59,13 @@ pub fn conversation_transcript_dir(session_dir: &Path, conversation_id: &str) ->
 
 /// Append one frame to `conversation_id`'s transcript, creating it on the first frame.
 pub fn append_conversation_frame(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     conversation_id: &str,
     frame: &AcpAgentMessage,
 ) -> io::Result<()> {
-    append_acp_frame(
+    append_acp_frame_on(
+        fs,
         &conversation_transcript_dir(session_dir, conversation_id),
         frame,
     )
@@ -73,11 +75,14 @@ pub fn append_conversation_frame(
 /// ([`read_session_transcript`]); `None` when that conversation recorded nothing (an in-jail loop, or
 /// an id this session never ran).
 pub fn read_conversation_transcript(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     conversation_id: &str,
 ) -> io::Result<Option<Vec<AcpAgentMessage>>> {
-    let frames =
-        read_session_transcript(&conversation_transcript_dir(session_dir, conversation_id))?;
+    let frames = read_session_transcript(
+        fs,
+        &conversation_transcript_dir(session_dir, conversation_id),
+    )?;
     Ok((!frames.is_empty()).then_some(frames))
 }
 

@@ -356,7 +356,8 @@ async fn a_managed_claude_copys_shell_run_tddy_tools_submit_reaches_its_session_
     // answer carrying its goal), never "no session to report to"; and the pointer it was answered
     // through also carries the session `tddy-tools notify` reports for
     let answer = started.submit_answer();
-    let pointer = tddy_core::session_pointer::read_session_pointer(
+    let pointer = tddy_core::session_pointer::read_session_pointer_on(
+        &tddy_fs_testing::DiskFs,
         &daemon
             .tddy_home
             .join("sessions")

@@ -325,7 +325,8 @@ TDDY_ACP_SCENARIO='{scenario}' exec '{stub}'
     /// The route the daemon resolves for `id` on `target` from the agent's own spec, as it writes
     /// it for `--provider-route-path`.
     fn a_route_for(&self, id: &str, target: &RouteTarget) -> HarnessRoute {
-        let registry = CodingAgentRegistry::load(&self.tools_dir()).expect("the registry loads");
+        let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &self.tools_dir())
+            .expect("the registry loads");
         let spec = registry.get(id).expect("declared");
         resolve_route(&routed_agent(spec), target)
             .unwrap_or_else(|refusal| panic!("{id} routes on the account: {refusal}"))

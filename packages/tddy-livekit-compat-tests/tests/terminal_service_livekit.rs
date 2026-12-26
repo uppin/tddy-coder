@@ -147,7 +147,8 @@ mod livekit_tests {
         let (_presenter_handle, factory, _shutdown) =
             tddy_e2e::spawn_presenter_with_view_connection_factory(Some("feature".to_string()));
 
-        let terminal_service = TerminalServiceVirtualTui::new(factory, false);
+        let terminal_service =
+            TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, false);
 
         let server = LiveKitParticipant::connect(
             &url,

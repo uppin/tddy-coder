@@ -6,19 +6,10 @@ use std::path::{Path, PathBuf};
 use super::SlotError;
 use crate::spec::slot_shapes::InstructionsSlot;
 
-/// Each of `slot.files` that exists under `workdir`, with `preamble` prepended — once: a file that
-/// already leads with it is returned unchanged, so a re-run is idempotent.
-pub fn render_instruction_files(
-    slot: &InstructionsSlot,
-    workdir: &Path,
-    preamble: &str,
-) -> Result<Vec<(PathBuf, Vec<u8>)>, SlotError> {
-    render_instruction_files_on(&tddy_fs::DiskFs, slot, workdir, preamble)
-}
-
-/// [`render_instruction_files`] through the filesystem port.
+/// The instruction files `slot` names under `workdir`, each led by `preamble`; a file that does not
+/// exist is skipped.
 pub fn render_instruction_files_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     slot: &InstructionsSlot,
     workdir: &Path,
     preamble: &str,
@@ -41,14 +32,9 @@ pub fn render_instruction_files_on(
     Ok(files)
 }
 
-/// Read an overlay system-prompt file through the filesystem port.
-pub fn read_overlay_prompt_file(path: &Path) -> Result<Vec<u8>, SlotError> {
-    read_overlay_prompt_file_on(&tddy_fs::DiskFs, path)
-}
-
 /// [`read_overlay_prompt_file`] through the filesystem port.
 pub fn read_overlay_prompt_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> Result<Vec<u8>, SlotError> {
     fs.read(path).map_err(|e| SlotError::Io {

@@ -24,6 +24,8 @@ pub use super::codex_acp_login::{CodexAcpLogin, CODEX_ACP_LOGIN, CODEX_DEP};
 
 /// What one ACP launch hands its hooks adapter, before the agent is spawned.
 pub struct AcpHooksLaunch<'a> {
+    /// The filesystem the adapter's hooks read and write through.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The command about to be spawned. An adapter may add to its environment
     /// (`OPENCODE_CONFIG` naming a route file it wrote).
     pub command: &'a mut AcpAgentCommand,

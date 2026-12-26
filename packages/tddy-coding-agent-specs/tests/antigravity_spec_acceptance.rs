@@ -12,8 +12,8 @@ use tddy_coding_agent_specs::{
 
 fn the_builtin_registry() -> (tempfile::TempDir, CodingAgentRegistry) {
     let home = tempfile::tempdir().unwrap();
-    let registry =
-        CodingAgentRegistry::load(&home.path().join("tools")).expect("the built-ins load");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
     (home, registry)
 }
 
@@ -237,8 +237,8 @@ fn antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args() {
     };
 
     // When
-    let rendered =
-        tddy_coding_agent_specs::slots::render(spec, &inputs).expect("antigravity slots render");
+    let rendered = tddy_coding_agent_specs::slots::render(&tddy_fs_testing::DiskFs, spec, &inputs)
+        .expect("antigravity slots render");
 
     // Then
     pretty_assertions::assert_eq!(

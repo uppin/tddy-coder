@@ -249,6 +249,7 @@ impl DriverSession {
         };
         let spec = &self.spec;
         slots::render(
+            &tddy_fs::DiskFs,
             &spec.agent.spec,
             &SlotInputs {
                 workdir: spec.worktree.clone(),

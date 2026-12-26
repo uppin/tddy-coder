@@ -45,7 +45,7 @@ fn curl_err(msg: impl Into<String>) -> tddy_core::WorkflowError {
 }
 
 fn run_curl_json_body(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     url: &str,
     method: &str,
     body: &str,
@@ -109,6 +109,7 @@ fn run_curl_json_body(
 
 /// HTTP PATCH with a JSON body string, returns the response body, authenticated as `token`.
 pub fn curl_github_patch_json_with_token(
+    fs: &dyn tddy_fs_contract::Fs,
     api_base: &str,
     repo: &str,
     path: &str,
@@ -116,11 +117,12 @@ pub fn curl_github_patch_json_with_token(
     token: &str,
 ) -> Result<String, tddy_core::WorkflowError> {
     let url = github_api_url(api_base, repo, path);
-    run_curl_json_body(&tddy_fs::DiskFs, &url, "PATCH", body, token)
+    run_curl_json_body(fs, &url, "PATCH", body, token)
 }
 
 /// HTTP POST with a JSON body string (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_post_json_with_token(
+    fs: &dyn tddy_fs_contract::Fs,
     api_base: &str,
     repo: &str,
     path: &str,
@@ -128,23 +130,19 @@ pub fn curl_github_post_json_with_token(
     token: &str,
 ) -> Result<String, tddy_core::WorkflowError> {
     let url = github_api_url(api_base, repo, path);
-    run_curl_json_body(&tddy_fs::DiskFs, &url, "POST", body, token)
+    run_curl_json_body(fs, &url, "POST", body, token)
 }
 
 /// HTTP GET with query parameters (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_get_json_with_token(
+    fs: &dyn tddy_fs_contract::Fs,
     api_base: &str,
     repo: &str,
     path: &str,
     query: &[(&str, &str)],
     token: &str,
 ) -> Result<String, tddy_core::WorkflowError> {
-    run_curl_get(
-        &tddy_fs::DiskFs,
-        &github_api_url(api_base, repo, path),
-        query,
-        token,
-    )
+    run_curl_get(fs, &github_api_url(api_base, repo, path), query, token)
 }
 
 /// HTTP GET against an API path that is **not** under `/repos/{owner}/{repo}/` — `/search/issues`
@@ -155,6 +153,7 @@ pub fn curl_github_get_json_with_token(
 /// same headers, same token handling — only the URL shape differs. `path` is relative to the API
 /// root, e.g. `"search/issues"`.
 pub fn curl_github_get_json_absolute_path(
+    fs: &dyn tddy_fs_contract::Fs,
     api_base: &str,
     path: &str,
     query: &[(&str, &str)],
@@ -165,11 +164,11 @@ pub fn curl_github_get_json_absolute_path(
         api_base.trim_end_matches('/'),
         path.trim_start_matches('/')
     );
-    run_curl_get(&tddy_fs::DiskFs, &url, query, token)
+    run_curl_get(fs, &url, query, token)
 }
 
 fn run_curl_get(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     url: &str,
     query: &[(&str, &str)],
     token: &str,
@@ -227,6 +226,7 @@ fn run_curl_get(
 
 /// HTTP PUT with a JSON body string (see [`curl_github_patch_json_with_token`]).
 pub fn curl_github_put_json_with_token(
+    fs: &dyn tddy_fs_contract::Fs,
     api_base: &str,
     repo: &str,
     path: &str,
@@ -234,7 +234,7 @@ pub fn curl_github_put_json_with_token(
     token: &str,
 ) -> Result<String, tddy_core::WorkflowError> {
     let url = github_api_url(api_base, repo, path);
-    run_curl_json_body(&tddy_fs::DiskFs, &url, "PUT", body, token)
+    run_curl_json_body(fs, &url, "PUT", body, token)
 }
 
 #[cfg(test)]
@@ -248,6 +248,7 @@ mod tests {
 
         // When a PATCH is attempted with it
         let result = curl_github_patch_json_with_token(
+            &tddy_fs_testing::DiskFs,
             GITHUB_API_BASE,
             "owner/repo",
             "pulls/1",
@@ -269,6 +270,7 @@ mod tests {
 
         // When a POST is attempted with it
         let result = curl_github_post_json_with_token(
+            &tddy_fs_testing::DiskFs,
             GITHUB_API_BASE,
             "owner/repo",
             "pulls",
@@ -289,8 +291,14 @@ mod tests {
         let token = "";
 
         // When a GET is attempted with it
-        let result =
-            curl_github_get_json_with_token(GITHUB_API_BASE, "owner/repo", "pulls", &[], token);
+        let result = curl_github_get_json_with_token(
+            &tddy_fs_testing::DiskFs,
+            GITHUB_API_BASE,
+            "owner/repo",
+            "pulls",
+            &[],
+            token,
+        );
 
         // Then it is refused
         assert!(

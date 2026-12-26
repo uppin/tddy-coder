@@ -30,7 +30,8 @@ fn antigravity_settings_permissions_slot_renders_fail_closed_orchestrator_policy
     };
 
     // When
-    let rendered = render(&spec, &inputs).expect("antigravity orchestrator slots render");
+    let rendered = render(&tddy_fs_testing::DiskFs, &spec, &inputs)
+        .expect("antigravity orchestrator slots render");
 
     // Then `--settings <scratch_dir>/agy-settings.json` is passed on argv
     let settings_path = scratch_dir.join("agy-settings.json");

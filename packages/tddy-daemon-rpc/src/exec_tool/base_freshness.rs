@@ -35,6 +35,7 @@ impl DaemonBaseFreshness {
             .repo_path
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+            &tddy_fs::DiskFs,
             &self.projects_dir,
             &caller.project_id,
         )

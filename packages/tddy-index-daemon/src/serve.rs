@@ -34,6 +34,7 @@ pub(crate) async fn serve(
     service: Arc<CodeIndexServiceImpl>,
     servers: LspRegistry,
     tasks: TaskRegistry,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<()> {
     let stop = CancellationToken::new();
     let mut serving: JoinSet<anyhow::Result<()>> = JoinSet::new();
@@ -46,7 +47,7 @@ pub(crate) async fn serve(
     if let Some(path) = transports.grpc_uds.clone() {
         let service = Arc::clone(&service);
         let stop = stop.clone();
-        serving.spawn(async move { over_unix_socket(&path, service, stop).await });
+        serving.spawn(async move { over_unix_socket(&path, service, stop, fs).await });
     }
     if transports.stdio {
         let service = Arc::clone(&service);
@@ -121,6 +122,7 @@ async fn over_unix_socket(
     path: &Path,
     service: Arc<CodeIndexServiceImpl>,
     stop: CancellationToken,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<()> {
     // A socket already at this path is refused rather than unlinked. Unlinking is the shorter
     // route and the wrong one: the file is indistinguishable from the socket of a daemon that is
@@ -136,7 +138,7 @@ async fn over_unix_socket(
     }
     let listener = tokio::net::UnixListener::bind(path)
         .with_context(|| format!("bind the code_index gRPC listener on {}", path.display()))?;
-    let _bound = BoundSocket::new(path.to_path_buf());
+    let _bound = BoundSocket::new(path.to_path_buf(), fs);
     log::info!(target: crate::MAIN, "listening on {}", path.display());
 
     tonic::transport::Server::builder()
@@ -159,15 +161,12 @@ async fn over_unix_socket(
 /// has to run, because the next start refuses a path it finds occupied.
 struct BoundSocket {
     path: std::path::PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BoundSocket {
-    fn new(path: std::path::PathBuf) -> Self {
-        Self {
-            path,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-        }
+    fn new(path: std::path::PathBuf, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { path, fs }
     }
 }
 

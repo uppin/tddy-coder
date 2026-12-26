@@ -42,7 +42,13 @@ pub fn tdd_manifest() -> Arc<dyn SessionArtifactManifest> {
 pub fn tdd_engine(backend: SharedBackend, storage_dir: PathBuf) -> WorkflowEngine {
     let recipe = tdd_recipe();
     let hooks = recipe.create_hooks(None);
-    WorkflowEngine::new(recipe, backend, storage_dir, Some(hooks))
+    WorkflowEngine::with_fs(
+        recipe,
+        backend,
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
 }
 
 /// Build an [`InvokeRequest`] using TDD recipe hints (for backend integration tests).

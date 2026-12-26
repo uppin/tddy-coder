@@ -176,16 +176,19 @@ async fn a_headless_turn_sees_no_unlisted_daemon_variable() {
     // Given
     a_daemon_with_a_session_marker_and_tddy_config();
     let agent = AnEnvRecordingAgent::then(A_CLAUDE_RESULT);
-    let driver = HeadlessDriver::new(HeadlessCommand {
-        env: the_daemon_computed_agent_env(),
-        cwd: Some(agent.dir().to_path_buf()),
-        scratch_dir: Some(agent.dir().join("conversation")),
-        renderer: Some(Arc::new(ARenderer {
-            program: agent.program(),
-            env: Vec::new(),
-        })),
-        ..HeadlessCommand::default()
-    });
+    let driver = HeadlessDriver::new(
+        tddy_fs_testing::disk_fs(),
+        HeadlessCommand {
+            env: the_daemon_computed_agent_env(),
+            cwd: Some(agent.dir().to_path_buf()),
+            scratch_dir: Some(agent.dir().join("conversation")),
+            renderer: Some(Arc::new(ARenderer {
+                program: agent.program(),
+                env: Vec::new(),
+            })),
+            ..HeadlessCommand::default()
+        },
+    );
 
     // When
     tokio::time::timeout(
@@ -210,6 +213,7 @@ async fn an_acp_agent_sees_no_unlisted_daemon_variable() {
 
     // When
     let driver = AcpDriver::spawn(
+        tddy_fs_testing::disk_fs(),
         AcpAgentCommand {
             program: agent.program(),
             args: Vec::new(),
@@ -235,6 +239,7 @@ async fn model_listing_sees_no_unlisted_daemon_variable() {
     let agent = AnEnvRecordingAgent::then("exit 0");
     let backend = SpecHeadlessBackend::new(
         git_program(),
+        tddy_fs_testing::disk_fs(),
         Arc::new(ARenderer {
             program: agent.program(),
             env: Vec::new(),
@@ -299,6 +304,7 @@ async fn a_routed_turns_route_variable_stands_over_a_daemon_variable_of_the_same
     let agent = AnEnvRecordingAgent::then(A_CLAUDE_RESULT);
     let backend = SpecHeadlessBackend::new(
         git_program(),
+        tddy_fs_testing::disk_fs(),
         Arc::new(ARenderer {
             program: agent.program(),
             env: vec![

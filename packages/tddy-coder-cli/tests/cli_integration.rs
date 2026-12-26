@@ -669,7 +669,7 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     const UPDATE_DOCS: &str =
         r#"{"goal":"update-docs","summary":"Documentation updated.","docs_updated":2}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok(ACCEPTANCE_TESTS);
     backend.push_ok(RED);
     backend.push_ok(GREEN);
@@ -684,11 +684,12 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe);
     let hooks = Arc::new(TddWorkflowHooks::new(recipe.clone(), manifest));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         recipe,
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(hooks),
+        tddy_fs_testing::disk_fs(),
     );
 
     let mut ctx = HashMap::new();

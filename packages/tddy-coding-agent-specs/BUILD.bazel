@@ -5,7 +5,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-actions",
         "//packages/tddy-agent-backend",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-usage",
         "//packages/tddy-workflow",
     ],

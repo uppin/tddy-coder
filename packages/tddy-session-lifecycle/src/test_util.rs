@@ -124,7 +124,7 @@ pub fn coding_agents_with_binaries_over(
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
-    let registry = tddy_coding_agent_specs::load_agent_registry(overrides_dir)
+    let registry = tddy_coding_agent_specs::load_agent_registry(&tddy_fs::DiskFs, overrides_dir)
         .expect("the coding agents and their overrides load");
     let env = binaries
         .iter()

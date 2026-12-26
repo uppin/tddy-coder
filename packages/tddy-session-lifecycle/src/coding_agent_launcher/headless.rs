@@ -91,6 +91,7 @@ impl DaemonCodingAgentLauncher {
             .is_some_and(|headless| headless.approval_tool);
         let registers_inline = registers_mcp_inline(&agent.spec);
         let renderer = SpecHeadlessRenderer::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             agent.spec.clone(),
             agent.tool.clone(),
             &agent.deps,
@@ -173,7 +174,8 @@ impl DaemonCodingAgentLauncher {
                 tddy_fs::write_atomic_with_mode(&path, contents, 0o600).map_err(|e| e.to_string())
             })
             .and_then(|()| {
-                tddy_core::session_pointer::write_session_tools_wrapper(
+                tddy_core::session_pointer::write_session_tools_wrapper_on(
+                    &tddy_fs::DiskFs,
                     &scratch_dir.join(SESSION_TOOLS_BIN_SUBDIR),
                     real_tddy_tools,
                     &path,
@@ -287,8 +289,9 @@ impl DaemonCodingAgentLauncher {
             // offer.
             let git = tddy_git_exec::resolved_git_program()
                 .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
-            tddy_core::turn_files::exclude_from_git(
+            tddy_core::turn_files::exclude_from_git_on(
                 &git,
+                &tddy_fs::DiskFs,
                 &launch.worktree,
                 &format!("/{}", relative.display()),
             )

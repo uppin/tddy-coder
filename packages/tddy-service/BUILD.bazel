@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-service",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-tui",
         "//packages/tddy-workflow",

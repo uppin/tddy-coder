@@ -555,9 +555,15 @@ mod tests {
         let tddy_data_dir =
             std::env::temp_dir().join(format!("tddy-service-test-home-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-            .with_broadcast(event_tx)
-            .with_intent_sender(intent_tx);
+        let mut presenter = Presenter::new(
+            "stub",
+            "opus",
+            Arc::new(TddRecipe),
+            tddy_data_dir,
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_broadcast(event_tx)
+        .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();
         let output_dir = std::env::temp_dir().join("tddy-service-test");
         std::fs::create_dir_all(&output_dir).unwrap();
@@ -709,9 +715,15 @@ mod tddy_remote_livekit_acceptance {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-            .with_broadcast(event_tx)
-            .with_intent_sender(intent_tx);
+        let mut presenter = Presenter::new(
+            "stub",
+            "opus",
+            Arc::new(TddRecipe),
+            tddy_data_dir,
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_broadcast(event_tx)
+        .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();
         let output_dir = std::env::temp_dir().join("tddy-service-livekit-test");
         std::fs::create_dir_all(&output_dir).unwrap();
@@ -872,9 +884,15 @@ mod session_view_adapter_surface_acceptance {
             uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&tddy_data_dir).unwrap();
-        let mut presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-            .with_broadcast(event_tx)
-            .with_intent_sender(intent_tx);
+        let mut presenter = Presenter::new(
+            "stub",
+            "opus",
+            Arc::new(TddRecipe),
+            tddy_data_dir,
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_broadcast(event_tx)
+        .with_intent_sender(intent_tx);
         let backend = SharedBackend::stub();
         let output_dir = std::env::temp_dir().join("tddy-service-surface-out");
         std::fs::create_dir_all(&output_dir).unwrap();

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tddy_core::session_pointer::{
-    read_session_pointer, SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME,
+    read_session_pointer_on, SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME,
 };
 
 use super::{
@@ -144,7 +144,7 @@ async fn a_placed_pointer_is_owner_only_with_its_wrapper_and_leaves_the_repo_unt
     // `.tddy/session.json` and its `info/exclude` names no pointer
     let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
     let wrapper = session_dir.path().join("bin/tddy-tools");
-    let found = read_session_pointer(&pointer_path).unwrap();
+    let found = read_session_pointer_on(&tddy_fs_testing::DiskFs, &pointer_path).unwrap();
     let exclude =
         std::fs::read_to_string(checkout.path().join(".git/info/exclude")).unwrap_or_default();
     let status = tddy_git_exec::git_command()
@@ -419,10 +419,10 @@ async fn an_ssh_pointer_is_owner_only_with_its_wrapper_and_bounded() {
     assert_eq!(
         (
             owner,
-            read_session_pointer(&on_the_target)
+            read_session_pointer_on(&tddy_fs_testing::DiskFs, &on_the_target)
                 .unwrap()
                 .map(|found| found.owner),
-            read_session_pointer(&on_the_target)
+            read_session_pointer_on(&tddy_fs_testing::DiskFs, &on_the_target)
                 .unwrap()
                 .map(|mut found| {
                     found.owner = None;
@@ -490,7 +490,7 @@ async fn a_target_without_tddy_tools_gets_the_pointer_but_no_wrapper() {
     let on_the_target = ssh.home().join(".tddy/sessions/s1/session.json");
     assert_eq!(
         (
-            read_session_pointer(&on_the_target).unwrap(),
+            read_session_pointer_on(&tddy_fs_testing::DiskFs, &on_the_target).unwrap(),
             ssh.home().join(".tddy/sessions/s1/bin/tddy-tools").exists(),
             placed.bin_dir,
         ),

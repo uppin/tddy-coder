@@ -690,7 +690,8 @@ livekit:
 
 fn write_project_registry(tddy_data_dir: &Path, repo_path: &Path) {
     let projects_dir = tddy_data_dir.join("projects");
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

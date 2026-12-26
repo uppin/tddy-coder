@@ -78,7 +78,7 @@ fn a_usage_binding_reading(main_path: &str) -> String {
 
 /// The refusal `tools` loads with, as `(file, owner, message)`.
 fn the_refusal(tools: &AToolsDir) -> (PathBuf, String, String) {
-    let refused = load_agent_registry(tools.path()).unwrap_err();
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
     let ToolError::ExtensionRejected {
         file,
         owner,
@@ -96,7 +96,8 @@ fn the_builtin_claude_specs_bind_their_transcripts() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // Then
     for id in ["claude", "claude-acp"] {
@@ -272,7 +273,8 @@ fn the_builtin_claude_spec_taps_its_headless_results_for_their_cost() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
     let spec =
         CodingAgentSpec::of(registry.get("claude").expect("built in")).expect("a coding agent");
 
@@ -359,7 +361,8 @@ fn the_builtin_codex_specs_bind_their_rollouts() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // Then
     for id in ["codex", "codex-acp"] {
@@ -418,7 +421,8 @@ fn the_builtin_opencode_spec_binds_its_store() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
     let spec =
         CodingAgentSpec::of(registry.get("opencode").expect("built in")).expect("a coding agent");
 

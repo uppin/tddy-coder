@@ -77,7 +77,8 @@ fn renderer_and_spec_for(
     tools_dir: &Path,
     host: &dyn ToolHost,
 ) -> anyhow::Result<(CodingAgentSpec, SpecHeadlessRenderer)> {
-    let registry = load_agent_registry(tools_dir).context("the coding agent registry")?;
+    let registry =
+        load_agent_registry(&tddy_fs::DiskFs, tools_dir).context("the coding agent registry")?;
     let def = registry
         .get(agent)
         .ok_or_else(|| anyhow!("no `{agent}` tool is declared"))?;
@@ -87,9 +88,14 @@ fn renderer_and_spec_for(
     let tool: ResolvedTool = closure
         .pop()
         .ok_or_else(|| anyhow!("`{agent}` resolved to no tool"))?;
-    let renderer =
-        SpecHeadlessRenderer::new(spec.clone(), tool, &closure, AdapterRegistry::builtin())?
-            .with_env_base(AgentEnvBase::load(tools_dir)?);
+    let renderer = SpecHeadlessRenderer::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        spec.clone(),
+        tool,
+        &closure,
+        AdapterRegistry::builtin(),
+    )?
+    .with_env_base(AgentEnvBase::load_on(&tddy_fs::DiskFs, tools_dir)?);
     Ok((spec, renderer))
 }
 
@@ -120,8 +126,14 @@ pub fn headless_backend_from_spec(
             .collect(),
         default_model: spec.agent.models.default.clone(),
     };
-    let backend = SpecHeadlessBackend::new(git, Arc::new(renderer), protocol, routed_agent(&spec))
-        .with_curated_models(curated);
+    let backend = SpecHeadlessBackend::new(
+        git,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        Arc::new(renderer),
+        protocol,
+        routed_agent(&spec),
+    )
+    .with_curated_models(curated);
     Ok(match listing {
         Some(listing) => backend.with_model_listing(listing),
         None => backend,

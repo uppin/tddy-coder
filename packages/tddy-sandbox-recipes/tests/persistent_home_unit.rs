@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_sandbox_recipes::homes::{persistent_home, HomeError};
+use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
 
 const CREDENTIALS: &str = r#"{"claudeAiOauth":{"accessToken":"kept-across-the-move"}}"#;
 
@@ -29,7 +29,7 @@ fn an_existing_legacy_home_is_renamed_to_homes_key_with_its_credentials() {
     let legacy = a_legacy_claude_home_with_credentials(tddy_home.path());
 
     // When
-    let home = persistent_home(tddy_home.path(), "claude");
+    let home = persistent_home_on(&tddy_fs_testing::DiskFs, tddy_home.path(), "claude");
 
     // Then
     let expected = canonical(tddy_home.path()).join("homes/claude");
@@ -46,10 +46,11 @@ fn resolving_a_migrated_home_again_returns_it_unchanged() {
     // Given — a home the first resolution migrated
     let tddy_home = tempfile::tempdir().unwrap();
     a_legacy_claude_home_with_credentials(tddy_home.path());
-    let first = persistent_home(tddy_home.path(), "claude").expect("the first resolution");
+    let first = persistent_home_on(&tddy_fs_testing::DiskFs, tddy_home.path(), "claude")
+        .expect("the first resolution");
 
     // When
-    let second = persistent_home(tddy_home.path(), "claude");
+    let second = persistent_home_on(&tddy_fs_testing::DiskFs, tddy_home.path(), "claude");
 
     // Then
     assert_eq!(second, Ok(first.clone()));
@@ -65,7 +66,7 @@ fn a_home_is_created_empty_when_no_legacy_home_exists() {
     let tddy_home = tempfile::tempdir().unwrap();
 
     // When
-    let home = persistent_home(tddy_home.path(), "cursor");
+    let home = persistent_home_on(&tddy_fs_testing::DiskFs, tddy_home.path(), "cursor");
 
     // Then
     let expected = canonical(tddy_home.path()).join("homes/cursor");
@@ -82,7 +83,7 @@ fn a_legacy_and_a_new_home_both_existing_is_refused_naming_both_and_touching_nei
     std::fs::create_dir_all(&new_home).unwrap();
 
     // When
-    let refusal = persistent_home(tddy_home.path(), "claude");
+    let refusal = persistent_home_on(&tddy_fs_testing::DiskFs, tddy_home.path(), "claude");
 
     // Then
     assert_eq!(

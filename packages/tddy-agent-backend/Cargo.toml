@@ -11,7 +11,7 @@ testing = []
 
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs", features = ["tokio"] }
+tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
 # `backend/{acp,codex_acp}` carry `anyhow::Result` from the ACP client they drive.
 anyhow = "1"
 agent-client-protocol = { version = "=0.10.4", features = ["unstable"] }

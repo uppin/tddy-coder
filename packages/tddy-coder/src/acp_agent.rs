@@ -130,7 +130,13 @@ fn spawn_turn(
         });
 
         let hooks = recipe.create_hooks(Some(event_tx));
-        let engine = WorkflowEngine::new(recipe.clone(), backend, storage_dir, Some(hooks));
+        let engine = WorkflowEngine::with_fs(
+            recipe.clone(),
+            backend,
+            storage_dir,
+            Some(hooks),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        );
 
         let mut context: HashMap<String, serde_json::Value> = HashMap::new();
         context.insert("prompt".to_string(), serde_json::json!(prompt));

@@ -69,9 +69,15 @@ fn start_backend(
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-rpc-demo-home-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
-    let presenter = Presenter::new("stub", "opus", Arc::new(TddRecipe), tddy_data_dir)
-        .with_broadcast(event_tx)
-        .with_intent_sender(intent_tx);
+    let presenter = Presenter::new(
+        "stub",
+        "opus",
+        Arc::new(TddRecipe),
+        tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_broadcast(event_tx)
+    .with_intent_sender(intent_tx);
     let output_dir = std::env::temp_dir().join(format!("tddy-rpc-demo-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();
     let session_dir =
@@ -141,7 +147,7 @@ fn connect_in_process(
     factory: &(dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync),
     mouse: bool,
 ) -> anyhow::Result<TerminalIO> {
-    let session = start_virtual_tui_session(factory, mouse)
+    let session = start_virtual_tui_session(tddy_fs_testing::disk_fs(), factory, mouse)
         .ok_or_else(|| anyhow::anyhow!("connect_view not available"))?;
     let VirtualTuiSession {
         input_tx,
@@ -229,7 +235,8 @@ fn connect_livekit(
     .map_err(|e| anyhow::anyhow!("client token: {}", e))?;
 
     // Start server participant
-    let terminal_service = TerminalServiceVirtualTui::new(factory, mouse);
+    let terminal_service =
+        TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, mouse);
     let shutdown_server = shutdown.clone();
     let url_s = url.clone();
     rt.spawn(async move {

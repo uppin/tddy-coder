@@ -88,7 +88,8 @@ struct World {
 }
 
 fn project_repo_of(host: &Host) -> PathBuf {
-    let project = tddy_projects::project_storage::find_project(
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
         &host.sessions.path().join("projects"),
         THIS_PROJECT,
     )
@@ -531,11 +532,20 @@ async fn a_world_with_a_target(git_url: &str) -> ATargetWorld {
     let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&home);
     let projects_dir = a.sessions.path().join("projects");
-    let mut project = tddy_projects::project_storage::find_project(&projects_dir, THIS_PROJECT)
-        .unwrap()
-        .expect("the project is registered");
+    let mut project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        THIS_PROJECT,
+    )
+    .unwrap()
+    .expect("the project is registered");
     project.git_url = git_url.to_string();
-    tddy_projects::project_storage::write_projects(&projects_dir, &[project]).unwrap();
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        &[project],
+    )
+    .unwrap();
     ATargetWorld {
         a,
         home,

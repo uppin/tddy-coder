@@ -95,7 +95,8 @@ async fn transcript_of_permission_once_it_reads(
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             if let Some(frames) =
-                read_conversation_transcript(session_dir, "conv-1").expect("the transcript reads")
+                read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir, "conv-1")
+                    .expect("the transcript reads")
             {
                 if latest_status(&frames) == Some(status) {
                     return frames;

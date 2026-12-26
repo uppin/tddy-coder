@@ -347,9 +347,13 @@ impl PausedConversation {
 
     /// The conversation's transcript, once it has been recorded.
     fn transcript(&self) -> Vec<AcpAgentMessage> {
-        read_conversation_transcript(&self.session_dir, &self.conversation_id)
-            .expect("the transcript reads")
-            .expect("the conversation recorded its turns")
+        read_conversation_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir,
+            &self.conversation_id,
+        )
+        .expect("the transcript reads")
+        .expect("the conversation recorded its turns")
     }
 }
 

@@ -37,6 +37,8 @@ pub fn agent_driven_enabled() -> bool {
 
 /// Inputs for one agent-driven session run.
 pub struct AgentSessionConfig {
+    /// The filesystem the session's graph and state are persisted through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub recipe: Arc<dyn WorkflowRecipe>,
     pub backend: SharedBackend,
     pub event_tx: mpsc::Sender<WorkflowEvent>,
@@ -57,6 +59,7 @@ pub struct AgentSessionConfig {
 /// for each committed transition (via the controller), then `WorkflowComplete`.
 pub async fn run_agent_session(config: AgentSessionConfig) {
     let AgentSessionConfig {
+        fs,
         recipe,
         backend,
         event_tx,
@@ -71,11 +74,11 @@ pub async fn run_agent_session(config: AgentSessionConfig) {
         start_goal,
     } = config;
 
-    let graph =
-        Arc::new(recipe.build_graph(backend.as_arc(), std::sync::Arc::new(tddy_fs::DiskFs)));
+    let graph = Arc::new(recipe.build_graph(backend.as_arc(), std::sync::Arc::clone(&fs)));
     let start = start_goal.unwrap_or_else(|| recipe.start_goal());
 
     let controller = Arc::new(WorkflowController::new_at(
+        fs,
         recipe.clone(),
         graph,
         session_dir.clone(),
@@ -152,7 +155,7 @@ mod tests {
 
         // Given a linear recipe (a->b->c) and an agent scripted to commit a->b then b->c
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new();
+        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
         mock.push_ok_driving_transitions(
             "done",
             vec![("b".to_string(), false), ("c".to_string(), false)],
@@ -162,6 +165,7 @@ mod tests {
         // When running the whole workflow as one agent session
         let (event_tx, event_rx) = mpsc::channel();
         run_agent_session(AgentSessionConfig {
+            fs: tddy_fs_testing::disk_fs(),
             recipe: recipe.clone(),
             backend: backend.clone(),
             event_tx,
@@ -218,7 +222,7 @@ mod tests {
 
         // Given an agent scripted to make a provisional a->b (subagent) then an authoritative a->b
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new();
+        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
         mock.push_ok_driving_transitions(
             "done",
             vec![
@@ -231,6 +235,7 @@ mod tests {
         // When running the agent session
         let (event_tx, event_rx) = mpsc::channel();
         run_agent_session(AgentSessionConfig {
+            fs: tddy_fs_testing::disk_fs(),
             recipe,
             backend,
             event_tx,

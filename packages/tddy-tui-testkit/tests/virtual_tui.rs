@@ -38,9 +38,15 @@ fn spawn_stub_presenter_with_recipe(
     let output_dir =
         std::env::temp_dir().join(format!("tddy-tui-testkit-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();
-    let presenter = Presenter::new("stub", "opus", recipe, output_dir.clone())
-        .with_broadcast(event_tx)
-        .with_intent_sender(intent_tx);
+    let presenter = Presenter::new(
+        "stub",
+        "opus",
+        recipe,
+        output_dir.clone(),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_broadcast(event_tx)
+    .with_intent_sender(intent_tx);
     let backend = SharedBackend::stub();
     let mut presenter = presenter.with_worktree_dir(output_dir.clone());
     presenter.start_workflow(
@@ -93,7 +99,8 @@ async fn tui_testkit_shows_feature_prompt() {
     // Given a stub presenter and a VirtualTui session
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
 
     // When waiting for the initial feature prompt
@@ -110,7 +117,8 @@ async fn tui_testkit_type_text_visible() {
     // Given a VirtualTui session at the feature prompt
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -132,7 +140,8 @@ async fn tui_testkit_wait_for_text_times_out() {
     // Given a VirtualTui session
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
 
     // When waiting for text that will never appear
@@ -151,7 +160,8 @@ async fn tui_testkit_wait_for_text_count_times_out() {
     // Given a VirtualTui session
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
 
     // When waiting for a count that is never reached
@@ -170,7 +180,8 @@ async fn tui_testkit_resize_and_mouse() {
     // Given a VirtualTui session with mouse support enabled
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, true).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, true).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -194,7 +205,8 @@ async fn tui_testkit_screen_line_matches_screen_contents() {
     // Given a rendered TUI screen
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -218,7 +230,8 @@ async fn tui_testkit_press_enter_sends_input() {
     // Given a VirtualTui session at the feature prompt
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -239,7 +252,8 @@ async fn free_prompting_stub_responds_to_first_prompt() {
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) =
         spawn_stub_presenter_with_recipe(None, Arc::new(FreePromptingRecipe));
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     // Match VirtualTui default viewport (80×24); parser cols/rows must match emitted frames.
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
@@ -268,7 +282,8 @@ async fn free_prompting_second_prompt_produces_new_response() {
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) =
         spawn_stub_presenter_with_recipe(None, Arc::new(FreePromptingRecipe));
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -321,7 +336,8 @@ async fn bugfix_demo_asks_two_questions_after_first_prompt() {
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) =
         spawn_stub_presenter_with_recipe(None, Arc::new(BugfixRecipe));
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await
@@ -390,7 +406,8 @@ async fn tdd_full_workflow_interview_through_plan_approval() {
     // Given a VirtualTui session running the TDD recipe with StubBackend
     let _ = env_logger::builder().is_test(true).try_init();
     let (_handle, factory, shutdown) = spawn_stub_presenter(None);
-    let session = start_virtual_tui_session(&*factory, false).expect("session");
+    let session =
+        start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 120, 30);
     tk.wait_for_text("feature description", Duration::from_secs(5))
         .await

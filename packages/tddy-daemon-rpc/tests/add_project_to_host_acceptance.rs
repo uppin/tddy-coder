@@ -155,9 +155,10 @@ async fn add_project_to_host_locally_clones_and_persists_the_row_reusing_the_giv
     // ...and the registry row is persisted with that same id.
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    let stored = project_storage::find_project(&projects_dir, GIVEN_PROJECT_ID)
-        .expect("read registry")
-        .expect("registry contains the reused project_id");
+    let stored =
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, GIVEN_PROJECT_ID)
+            .expect("read registry")
+            .expect("registry contains the reused project_id");
     assert_eq!(
         stored.git_url, source,
         "persisted row keeps the source git_url"
@@ -172,7 +173,8 @@ async fn add_project_to_host_is_idempotent_when_the_project_id_already_exists_on
     let repos_base = tempfile::tempdir().unwrap();
     let projects_dir =
         user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         project_storage::ProjectData {
             project_id: GIVEN_PROJECT_ID.to_string(),
@@ -210,7 +212,8 @@ async fn add_project_to_host_is_idempotent_when_the_project_id_already_exists_on
         .project
         .expect("response carries the project");
     assert_eq!(project.project_id, GIVEN_PROJECT_ID);
-    let rows = project_storage::read_projects(&projects_dir).expect("read registry");
+    let rows = project_storage::read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
+        .expect("read registry");
     let matching = rows
         .iter()
         .filter(|p| p.project_id == GIVEN_PROJECT_ID)

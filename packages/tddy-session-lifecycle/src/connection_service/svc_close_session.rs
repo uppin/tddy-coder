@@ -150,14 +150,18 @@ impl DaemonSessionHost {
         )
         .ok_or_else(|| "the projects of the session's user cannot be resolved".to_string())?;
         let project_id = ctx.metadata.project_id.clone();
-        let project = tddy_projects::project_storage::find_project(&projects_dir, &project_id)
-            .map_err(|e| format!("the projects cannot be read: {e:#}"))?
-            .ok_or_else(|| {
-                format!(
-                    "the session's project {project_id} is not registered on this daemon, so the \
+        let project = tddy_projects::project_storage::find_project_on(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            &project_id,
+        )
+        .map_err(|e| format!("the projects cannot be read: {e:#}"))?
+        .ok_or_else(|| {
+            format!(
+                "the session's project {project_id} is not registered on this daemon, so the \
                      clone its worktree belongs to is unknown"
-                )
-            })?;
+            )
+        })?;
         let (repo, worktree) = (
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),

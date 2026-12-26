@@ -42,7 +42,7 @@ fn assert_uuid_v7(label: &str, s: &str) {
 #[tokio::test]
 async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let base = std::env::temp_dir().join(format!("tddy-v7-engine-sid-{}", std::process::id()));
@@ -60,11 +60,12 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-v7-engine-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = HashMap::new();
@@ -102,7 +103,7 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
 #[tokio::test]
 async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let base = std::env::temp_dir().join(format!("tddy-v7-plan-dirname-{}", std::process::id()));
@@ -122,11 +123,12 @@ async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = HashMap::new();

@@ -160,25 +160,31 @@ impl BackendErrorAssert {
 /// Create a new [`MockBackend`] with no queued responses.
 ///
 /// Call `.push_ok("…")` or `.push_response(…)` to enqueue responses before the test action.
-pub fn mock_backend() -> MockBackend {
-    MockBackend::new()
+pub fn mock_backend(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> MockBackend {
+    MockBackend::new(fs)
 }
 
 /// Ergonomic wrapper: create a [`MockBackend`] pre-loaded with one `Ok` response.
 ///
 /// ```
 /// use tddy_agent_backend::testing::mock_backend_returning_ok;
-/// let backend = mock_backend_returning_ok("{ \"output\": \"done\" }");
+/// let backend = mock_backend_returning_ok(tddy_fs_testing::disk_fs(), "{ \"output\": \"done\" }");
 /// ```
-pub fn mock_backend_returning_ok(output: impl Into<String>) -> MockBackend {
-    let backend = MockBackend::new();
+pub fn mock_backend_returning_ok(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    output: impl Into<String>,
+) -> MockBackend {
+    let backend = MockBackend::new(fs);
     backend.push_ok(output);
     backend
 }
 
 /// Ergonomic wrapper: create a [`MockBackend`] pre-loaded with a sequence of `Ok` responses.
-pub fn mock_backend_returning_outputs(outputs: &[&str]) -> MockBackend {
-    let backend = MockBackend::new();
+pub fn mock_backend_returning_outputs(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    outputs: &[&str],
+) -> MockBackend {
+    let backend = MockBackend::new(fs);
     for &output in outputs {
         backend.push_ok(output);
     }

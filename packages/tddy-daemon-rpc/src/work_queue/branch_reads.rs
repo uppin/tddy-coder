@@ -278,9 +278,13 @@ impl WorkQueueRpcHandler {
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         // This daemon's own checkout of the same logical project. The answer is a remote-tracking
         // ref, so the asking daemon's checkout and this one need only share an origin — never a path.
-        let project = project_storage::find_project(&projects_dir, req.project_id.trim())
-            .map_err(|e| Status::internal(e.to_string()))?
-            .ok_or_else(|| Status::not_found("project not found"))?;
+        let project = project_storage::find_project_on(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            req.project_id.trim(),
+        )
+        .map_err(|e| Status::internal(e.to_string()))?
+        .ok_or_else(|| Status::not_found("project not found"))?;
         let repo_root = PathBuf::from(&project.main_repo_path);
         if !repo_root.exists() {
             return Err(Status::invalid_argument(

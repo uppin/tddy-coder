@@ -8,6 +8,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-core",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-workflow-recipes",
     ],
 )

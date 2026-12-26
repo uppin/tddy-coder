@@ -85,7 +85,7 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
     .expect("PRD");
     write_changeset_with_state(&session_dir, "Planned", "plan-session-id-12345");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -93,11 +93,12 @@ async fn acceptance_tests_creates_fresh_session_no_crash() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -146,7 +147,7 @@ async fn green_resumes_from_state_session_id() {
     });
     write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(GREEN_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -154,11 +155,12 @@ async fn green_resumes_from_state_session_id() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_green(session_dir.clone(), None, false);

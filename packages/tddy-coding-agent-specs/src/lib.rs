@@ -199,10 +199,13 @@ pub fn embedded_spec(id: &str) -> Result<CodingAgentSpec, SpecError> {
 /// stored session of that type), so the override is refused, naming its file and the built-in's
 /// values. Nothing is inherited from the built-in. A new tool that overrides no built-in may declare
 /// none.
-pub fn load_agent_registry(overrides_dir: &Path) -> Result<ToolRegistry, ToolError> {
+pub fn load_agent_registry(
+    fs: &dyn tddy_fs_contract::Fs,
+    overrides_dir: &Path,
+) -> Result<ToolRegistry, ToolError> {
     let builtin = ToolRegistry::from_embedded(&embedded_tool_sources())?;
     let loaded = ToolRegistry::load_with_owners_on(
-        &tddy_fs::DiskFs,
+        fs,
         builtin.clone(),
         overrides_dir,
         &[&CodingAgentExtension, &SessionExtension],

@@ -15,7 +15,7 @@ use tddy_workflow_engine::workflow::context::Context;
 fn changeset_round_trips_workflow_demo_fields() {
     // Given
     let dir = temp_session_dir("changeset-demo-roundtrip");
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &Changeset::default()).expect("seed");
     let path = dir.join("changeset.yaml");
     let mut doc: Value = serde_yaml::from_str(&fs::read_to_string(&path).expect("read"))
         .expect("parse changeset yaml");
@@ -31,8 +31,8 @@ tool_schema_id: urn:tddy:changeset-workflow
     fs::write(&path, serde_yaml::to_string(&doc).expect("serialize")).expect("write");
 
     // When
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read changeset");
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).expect("write round-trip");
+    let cs = read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("read changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).expect("write round-trip");
 
     // Then
     let before = fs::read_to_string(&path).expect("read before");
@@ -64,7 +64,7 @@ tool_schema_id: urn:tddy:changeset-workflow
 fn context_loads_persisted_demo_flag_at_workflow_start() {
     // Given
     let dir = temp_session_dir("changeset-demo-merge");
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &Changeset::default()).expect("seed");
     let path = dir.join("changeset.yaml");
     let mut doc: Value =
         serde_yaml::from_str(&fs::read_to_string(&path).expect("read")).expect("parse");
@@ -74,7 +74,7 @@ fn context_loads_persisted_demo_flag_at_workflow_start() {
     let ctx = Context::new();
 
     // When
-    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).expect("merge");
+    merge_persisted_workflow_into_context(&tddy_fs_testing::DiskFs, &dir, &ctx).expect("merge");
 
     // Then
     assert_eq!(

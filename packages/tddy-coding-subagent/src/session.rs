@@ -37,6 +37,11 @@ type InFlightSlot = AsyncMutex<Option<InFlightPrompt>>;
 /// How far a subscriber to a coding agent's updates may fall behind before it misses some.
 const UPDATE_STREAM_CAPACITY: usize = 1024;
 
+/// The filesystem the drivers this host starts read and write through.
+fn disk() -> Arc<dyn tddy_fs::Fs> {
+    Arc::new(tddy_fs::DiskFs)
+}
+
 /// One conversation with a coding agent: an ACP session over one agent process, or a headless CLI
 /// conversation that resumes its CLI's own session turn by turn.
 ///
@@ -140,7 +145,7 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn(command, permissions.clone(), hooks.hooks.clone())
+        let driver = AcpDriver::spawn(disk(), command, permissions.clone(), hooks.hooks.clone())
             .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
@@ -154,8 +159,11 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn_over(stream, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
+        let driver =
+            AcpDriver::spawn_over(disk(), stream, permissions.clone(), hooks.hooks.clone())
+                .map_err(|e| {
+                    SubagentError::from(format!("could not reach the coding agent: {e}"))
+                })?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
 
@@ -165,7 +173,8 @@ impl CodingAgentSession {
         command: HeadlessCommand,
         model: String,
     ) -> Result<Self, SubagentError> {
-        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(command));
+        let conversation: Arc<dyn ConversationDriver> =
+            Arc::new(HeadlessDriver::new(disk(), command));
         Ok(Self::with_conversation(
             conversation,
             None,

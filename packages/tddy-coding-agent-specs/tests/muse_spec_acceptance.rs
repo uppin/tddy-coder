@@ -9,8 +9,8 @@ use tddy_coding_agent_specs::CodingAgentRegistry;
 
 fn the_builtin_registry() -> (tempfile::TempDir, CodingAgentRegistry) {
     let home = tempfile::tempdir().unwrap();
-    let registry =
-        CodingAgentRegistry::load(&home.path().join("tools")).expect("the built-ins load");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
     (home, registry)
 }
 

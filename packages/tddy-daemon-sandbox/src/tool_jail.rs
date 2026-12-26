@@ -23,7 +23,7 @@ use tddy_sandbox::{
 };
 use tddy_sandbox_recipes::homes::HomeError;
 use tddy_sandbox_recipes::{
-    lower_files, lower_home, lower_network, lower_policy, lower_secrets, lower_tools,
+    lower_files_on, lower_home, lower_network, lower_policy, lower_secrets, lower_tools,
     HostBinaryLibraries, JailPaths,
 };
 
@@ -96,11 +96,12 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
         host_home,
     };
 
-    let home = lower_home(&tool_def.home, &paths).map_err(home_status)?;
+    let home = lower_home(&tddy_fs::DiskFs, &tool_def.home, &paths).map_err(home_status)?;
     let files: Vec<FileItem> = defs.iter().flat_map(|def| def.files.clone()).collect();
-    let file_grants = lower_files(&files, &home.home, &paths).map_err(|e| {
-        Status::internal(format!("place the files of {} in its home: {e}", tool.id))
-    })?;
+    let file_grants =
+        lower_files_on(&tddy_fs::DiskFs, &files, &home.home, &paths).map_err(|e| {
+            Status::internal(format!("place the files of {} in its home: {e}", tool.id))
+        })?;
     let secret_items: Vec<SecretItem> = defs.iter().flat_map(|def| def.secrets.clone()).collect();
     let secrets = lower_secrets(&secret_items, route.is_some(), host);
     let policy_sections: Vec<PolicySection> = defs.iter().map(|def| def.policy.clone()).collect();
@@ -115,7 +116,11 @@ pub fn lower_tool_jail(inputs: &ToolJailInputs<'_>) -> Result<ToolJailGrants, St
     let (declared, oauth_declared) = lower_network(closure);
     let egress = with_route_hosts(declared, route);
     let bin_dir = scratch_dir.join("bin");
-    let tool_grants = lower_tools(closure, &bin_dir, &HostBinaryLibraries);
+    let tool_grants = lower_tools(
+        closure,
+        &bin_dir,
+        &HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
+    );
     // What the binary itself needs to run under the jail: the OS baseline, toolchain directories
     // and its loader dependencies.
     let mut reads = process_exec_reads(&tool.binary);

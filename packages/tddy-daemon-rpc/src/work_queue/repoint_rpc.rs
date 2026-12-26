@@ -115,11 +115,15 @@ impl WorkQueueRpcHandler {
                 .project_id;
             let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                 .ok_or_else(|| "could not resolve the projects path".to_string())?;
-            let project = project_storage::find_project(&projects_dir, project_id.trim())
-                .map_err(|e| format!("the orchestrator's project could not be read: {e}"))?
-                .ok_or_else(|| {
-                    format!("the orchestrator's project '{project_id}' is not registered")
-                })?;
+            let project = project_storage::find_project_on(
+                &tddy_fs::DiskFs,
+                &projects_dir,
+                project_id.trim(),
+            )
+            .map_err(|e| format!("the orchestrator's project could not be read: {e}"))?
+            .ok_or_else(|| {
+                format!("the orchestrator's project '{project_id}' is not registered")
+            })?;
             // The session's own source (its sidecar), else this host's row of its project.
             let local_gh =
                 match tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir)
@@ -144,8 +148,15 @@ impl WorkQueueRpcHandler {
         tokio::task::spawn_blocking(move || {
             // A plan-only repoint reaches no GitHub call, so it holds no credential.
             let gh = match token {
-                Some(token) => tddy_github::pr_api::RealGithubPrApi::with_token(owner_repo, token),
-                None => tddy_github::pr_api::RealGithubPrApi::without_credential(owner_repo),
+                Some(token) => tddy_github::pr_api::RealGithubPrApi::with_token(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    owner_repo,
+                    token,
+                ),
+                None => tddy_github::pr_api::RealGithubPrApi::without_credential(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    owner_repo,
+                ),
             };
             tddy_work_queue::item_ops::repoint_work_item(
                 &session_dir_for_op,

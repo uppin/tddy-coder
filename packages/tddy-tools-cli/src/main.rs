@@ -417,7 +417,7 @@ fn agent_models_catalog(
     let loaded;
     let registry = match &args.tools_dir {
         Some(dir) => {
-            loaded = CodingAgentRegistry::load(dir)
+            loaded = CodingAgentRegistry::load(&tddy_fs::DiskFs, dir)
                 .map_err(|err| anyhow::anyhow!("--tools-dir {}: {err}", dir.display()))?;
             &loaded
         }

@@ -28,9 +28,9 @@ use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
 /// `settings.json` running the fake server with `--diagnoses BROKEN`.
 fn a_data_dir_with_a_diagnosing_extension_language() -> tempfile::TempDir {
     let data = tempfile::tempdir().expect("a temporary data dir");
-    testkit::install_demo_toml_on(&tddy_fs::DiskFs, data.path());
+    testkit::install_demo_toml_on(&tddy_fs_testing::DiskFs, data.path());
     testkit::declare_in_demo_toml_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         data.path(),
         "[language_servers.fake-ls]\nlanguages = [\"Demo TOML\"]\n",
     );
@@ -51,7 +51,7 @@ fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
     let workspace = tempfile::tempdir().expect("a temporary workspace");
     testkit::commit_baseline_on(
         &git_program(),
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         workspace.path(),
         &[(APP, APP_TOML)],
     );
@@ -66,7 +66,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     ));
     let loaded = supports
         .register_installed(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            tddy_fs_testing::disk_fs(),
             &ExtensionsDir::under_data_dir(data),
         )
         .expect("the extensions load");
@@ -82,6 +82,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     );
     CodeIndexServiceImpl::with_supports(
         CodeIndexPorts {
+            fs: tddy_fs_testing::disk_fs(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },

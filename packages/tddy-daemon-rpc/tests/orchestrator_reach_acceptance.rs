@@ -81,7 +81,8 @@ impl Host {
         let other_repo = a_git_repo_with_origin();
         std::fs::write(other_repo.path().join("api.rs"), "pub fn other_api() {}\n").unwrap();
         let sessions = tempfile::tempdir().unwrap();
-        tddy_projects::project_storage::write_projects(
+        tddy_projects::project_storage::write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &sessions.path().join("projects"),
             &[
                 a_project(HOME_PROJECT, "home", home_repo.path()),

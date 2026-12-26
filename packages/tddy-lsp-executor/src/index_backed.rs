@@ -51,25 +51,18 @@ pub struct IndexLspExecutor {
     /// The languages beyond Rust the index serves — the registry the host built it over. `None`
     /// unless [`IndexLspExecutor::with_supports`] says otherwise: Rust only.
     supports: Option<Arc<SupportRegistry>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl IndexLspExecutor {
-    /// An executor asking the index `index` connects to.
+    /// An executor asking the index `index` connects to, reading file lines through `fs`.
     #[must_use]
-    pub fn new(index: Arc<dyn IndexChannel>) -> Self {
+    pub fn new(index: Arc<dyn IndexChannel>, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             index,
             supports: None,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
         }
-    }
-
-    /// The same executor, reading file lines through `fs` instead of the disk.
-    #[must_use]
-    pub fn with_fs(mut self, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
     }
 
     /// Available on an extension-only worktree too when `supports` — the registry the host built
@@ -100,7 +93,7 @@ impl LspExecutor for IndexLspExecutor {
     /// Whether the index serves the worktree: a Rust workspace, or a tree holding a file one of the
     /// host's supports claims and serves ([`tddy_index_daemon::serves_workspace`]).
     fn is_available(&self, repo_dir: &Path) -> bool {
-        tddy_index_daemon::serves_workspace(repo_dir, self.supports.as_deref())
+        tddy_index_daemon::serves_workspace(&*self.fs, repo_dir, self.supports.as_deref())
     }
 
     fn diagnostics(&self, repo_dir: &Path, query: &LspQuery) -> Result<Value, String> {
@@ -362,7 +355,7 @@ fn severity_of(severity: u32) -> Result<u8, String> {
 
 /// The text of one line of `path`, without its terminator.
 /// The text of one line of `path`, through the filesystem port.
-fn line_of_on(fs: &dyn tddy_fs::Fs, path: &Path, line: u32) -> Result<String, String> {
+fn line_of_on(fs: &dyn tddy_fs_contract::Fs, path: &Path, line: u32) -> Result<String, String> {
     let text = fs
         .read_to_string(path)
         .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
@@ -376,7 +369,7 @@ fn line_of_on(fs: &dyn tddy_fs::Fs, path: &Path, line: u32) -> Result<String, St
 /// names — the tools speak LSP's UTF-16 columns, the index bytes.
 /// The byte offset a UTF-16 column names, through the filesystem port.
 fn byte_column_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     line: u32,
     column: u32,
@@ -398,11 +391,11 @@ fn byte_column_on(
 struct Columns<'a> {
     worktree: &'a Path,
     lines: HashMap<(PathBuf, u32), String>,
-    fs: &'a dyn tddy_fs::Fs,
+    fs: &'a dyn tddy_fs_contract::Fs,
 }
 
 impl<'a> Columns<'a> {
-    fn within(fs: &'a dyn tddy_fs::Fs, worktree: &'a Path) -> Self {
+    fn within(fs: &'a dyn tddy_fs_contract::Fs, worktree: &'a Path) -> Self {
         Self {
             worktree,
             lines: HashMap::new(),
@@ -498,11 +491,12 @@ pub fn bind_to_session_worktree(worktree: &Path, file: &str) -> Result<String, S
 /// otherwise. A deployment switch, not a fallback — with an index, `existing` is never asked.
 #[must_use]
 pub fn select_lsp_executor(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     index: Option<Arc<dyn IndexChannel>>,
     existing: Arc<dyn LspExecutor>,
 ) -> Arc<dyn LspExecutor> {
     match index {
-        Some(index) => Arc::new(IndexLspExecutor::new(index)),
+        Some(index) => Arc::new(IndexLspExecutor::new(index, fs)),
         None => existing,
     }
 }
@@ -561,7 +555,8 @@ mod tests {
             id: LanguageId::new("demo-toml"),
         }));
         let executor =
-            IndexLspExecutor::new(Arc::new(AnUndialledIndex)).with_supports(Arc::new(supports));
+            IndexLspExecutor::new(Arc::new(AnUndialledIndex), tddy_fs_testing::disk_fs())
+                .with_supports(Arc::new(supports));
 
         // When the session's tools ask whether the index serves the worktree
         let available = executor.is_available(worktree.path());

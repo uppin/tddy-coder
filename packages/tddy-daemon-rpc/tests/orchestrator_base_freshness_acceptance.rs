@@ -50,7 +50,8 @@ impl Project {
     async fn new() -> Self {
         let repo = a_git_repo_with_origin();
         let sessions = tempfile::tempdir().unwrap();
-        tddy_projects::project_storage::write_projects(
+        tddy_projects::project_storage::write_projects_on(
+            &tddy_fs_testing::DiskFs,
             &sessions.path().join("projects"),
             &[tddy_projects::project_storage::ProjectData {
                 project_id: PROJECT_ID.to_string(),

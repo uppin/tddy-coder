@@ -22,7 +22,7 @@ use support::{
     THIS_PROJECT,
 };
 use tddy_daemon_rpc::test_util::TestDaemon;
-use tddy_projects::project_storage::write_projects;
+use tddy_projects::project_storage::write_projects_on;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
@@ -362,7 +362,8 @@ async fn a_main_on_a_signing_daemon() -> ASigningWorld {
 async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
     let sessions = tempfile::tempdir().unwrap();
     let repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[a_project(THIS_PROJECT, repo.path())],
     )
@@ -578,7 +579,8 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     // the daemon minted.
     let sessions = tempfile::tempdir().unwrap();
     let repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[a_project(THIS_PROJECT, repo.path())],
     )

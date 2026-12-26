@@ -148,9 +148,11 @@ mod tests {
     /// The built-in coding agents on a daemon host that has `tddy-tools` but not Cursor's agent: on a
     /// supervised host the agent is installed for the user, not for the daemon.
     fn coding_agents_without_cursor_for_the_daemon(dir: &Path) -> HostCodingAgents {
-        let registry =
-            tddy_coding_agent_specs::load_agent_registry(Path::new("/nonexistent/tools"))
-                .expect("the built-in coding agents load");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            Path::new("/nonexistent/tools"),
+        )
+        .expect("the built-in coding agents load");
         let tools = dir.join("tddy-tools");
         std::fs::write(&tools, "#!/bin/sh\n").unwrap();
         use std::os::unix::fs::PermissionsExt as _;

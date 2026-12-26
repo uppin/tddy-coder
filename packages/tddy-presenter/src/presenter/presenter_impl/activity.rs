@@ -21,7 +21,7 @@ impl Presenter {
     /// change onto a base it was never cut from and report success.
     fn agent_activity_head_commit(&self) -> String {
         match self.activity.worktree.as_deref() {
-            Some(worktree) => crate::git_head::read_head_commit_on(&tddy_fs::DiskFs, worktree),
+            Some(worktree) => crate::git_head::read_head_commit_on(&*self.fs, worktree),
             None => String::new(),
         }
     }
@@ -137,7 +137,7 @@ impl Presenter {
             }
             _ => return,
         };
-        if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, &dir, &record) {
+        if let Err(e) = append_agent_activity_on(&*self.fs, &dir, &record) {
             log::warn!(
                 target: "tddy_core::presenter",
                 "agent_activity: failed to persist tool call to {}: {}",

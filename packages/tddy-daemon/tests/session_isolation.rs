@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use tddy_core::session_pointer::{
-    prepend_path_entry, write_session_tools_wrapper, SessionPointer, SessionPointerOwner,
+    prepend_path_entry, write_session_tools_wrapper_on, SessionPointer, SessionPointerOwner,
     SESSION_POINTER_FILENAME, SESSION_TOOLS_BIN_SUBDIR,
 };
 use tddy_daemon::config::DaemonConfig;
@@ -393,7 +393,8 @@ async fn two_sessions_in_the_same_repo_reach_only_their_own_sockets_with_no_repo
             &a_pointer(shared_repo.path(), sock, Some(owner.clone())),
         );
         let bin_dir = dir.join(SESSION_TOOLS_BIN_SUBDIR);
-        write_session_tools_wrapper(&bin_dir, &bin, &pointer).expect("write session wrapper");
+        write_session_tools_wrapper_on(&tddy_fs_testing::DiskFs, &bin_dir, &bin, &pointer)
+            .expect("write session wrapper");
         bin_dir
     };
 

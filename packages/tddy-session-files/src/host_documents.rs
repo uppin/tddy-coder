@@ -279,9 +279,10 @@ fn resolve_scope_root(
                 ));
             }
             let projects_dir = tddy_data_dir.join("projects");
-            let project = project_storage::find_project(&projects_dir, project_id)
-                .map_err(|e| Status::internal(e.to_string()))?
-                .ok_or_else(|| Status::not_found("project not found"))?;
+            let project =
+                project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+                    .map_err(|e| Status::internal(e.to_string()))?
+                    .ok_or_else(|| Status::not_found("project not found"))?;
             Ok(PathBuf::from(project.main_repo_path))
         }
         HostDocumentScope::StagedAttachment => Ok(

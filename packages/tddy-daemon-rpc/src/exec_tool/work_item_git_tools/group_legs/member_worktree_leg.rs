@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_git::add_worktree_for_existing_branch_on;
-use tddy_projects::project_storage::find_project;
+use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::work_group_session_tools::{
     disk_allows_a_worktree, member_worktree_branch, MemberWorktreeRefusal,
@@ -82,7 +82,7 @@ fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
     let branch =
         member_worktree_branch(&queue, &env.caller_session_id, &env.group_id, &env.item_id)
             .map_err(|r| refused(refusal_of(&r)))?;
-    let project = find_project(&env.projects_dir, &env.project_id)
+    let project = find_project_on(&tddy_fs::DiskFs, &env.projects_dir, &env.project_id)
         .map_err(|e| {
             refused(format!(
                 "project {} could not be read: {e:#}",

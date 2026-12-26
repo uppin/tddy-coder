@@ -332,7 +332,8 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // transcript payload. It never replays the snapshot itself.
         if mode == StreamMode::CountThenLive {
             let snapshot =
-                tddy_service::acp_replay::read_session_transcript(&session_dir).unwrap_or_default();
+                tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
+                    .unwrap_or_default();
             let count = tddy_service::acp_replay::count_activity_entries(&snapshot);
             let seen_ids = tddy_service::acp_replay::tool_call_ids(&snapshot);
             if tx
@@ -356,7 +357,8 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // it, and the live tail continues its numbering from the end of it. Live-only replays none
         // of it but still needs its length, so a live frame's `seq` means the same thing there.
         let snapshot =
-            tddy_service::acp_replay::read_session_transcript(&session_dir).unwrap_or_default();
+            tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
+                .unwrap_or_default();
 
         // Which slice of the transcript is replayed on subscribe, and where in the transcript that
         // slice starts: all of it (snapshot-then-live, the proto3 default), its newest page only
@@ -407,8 +409,12 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         let session_dir = self.session_dir(&req.session_token, &req.session_id)?;
 
         let detail = if req.conversation_id.is_empty() {
-            tddy_service::acp_replay::tool_call_detail(&session_dir, &req.tool_call_id)
-                .map_err(|e| Status::internal(format!("read transcript: {e}")))?
+            tddy_service::acp_replay::tool_call_detail(
+                &tddy_fs::DiskFs,
+                &session_dir,
+                &req.tool_call_id,
+            )
+            .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         } else {
             let transcript = conversation_replay::recorded_transcript(
                 &session_dir,
@@ -442,7 +448,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // A transcript that cannot be read is an error, never an empty page: an empty page means
         // "you have reached the head", and a reader told that stops paging for good.
         let transcript = if req.conversation_id.is_empty() {
-            tddy_service::acp_replay::read_session_transcript(&session_dir)
+            tddy_service::acp_replay::read_session_transcript(&tddy_fs::DiskFs, &session_dir)
                 .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         } else {
             conversation_replay::recorded_transcript(
