@@ -45,12 +45,14 @@ No user of the product sees a change. Contributors run the same commands.
 3. Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
 4. Update `snapshot-workflow.test.ts`.
 5. Delete `downgrade-weak-glibc.py` and its callers.
-6. Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
+6. Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot package` jobs pass: they run only on master otherwise. That input is in this branch already, because this PR is stacked on it.
+7. Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
 
 ## Acceptance Criteria
 
 - [ ] both tarballs and both .deb files are built with no nix step
 - [ ] a binary that would not start on Ubuntu 22.04 fails the job before it is packed
+- [ ] both `Snapshot package` jobs are green on this branch before it lands, and on the first master run after
 
 ## References
 

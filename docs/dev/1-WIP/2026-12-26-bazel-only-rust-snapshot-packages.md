@@ -70,7 +70,7 @@ The first push of this PR carries the surface below and the failing tests under 
 
 **Wave:** 2 of 4
 **Greenable independently:** no — it needs 1/16 release-build (#1398) to deliver the release set in the `tddy-release-<triple>` artifacts, built by Bazel
-**Concurrent with:** 11/16 dev-scripts (#1408), 13/16 livekit-tests, 14/16 desktop-bundle
+**Concurrent with:** 11/16 dev-scripts (#1408), 13/16 livekit-tests (#1410), 14/16 desktop-bundle (#1411)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):
@@ -94,6 +94,7 @@ Looks already fixed: `package-deb.sh` reads install's list. Confirm and close it
 - [ ] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
 - [ ] Update `snapshot-workflow.test.ts`.
 - [ ] Delete `downgrade-weak-glibc.py` and its callers.
+- [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot package` jobs pass: they run only on master otherwise. That input is in this branch already, because this PR is stacked on it.
 - [ ] Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
 - [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [ ] Guides and feature docs describe the new state
@@ -120,7 +121,8 @@ The jobs check portability instead of creating it, then smoke, pack and upload. 
 3. [ ] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
 4. [ ] Update `snapshot-workflow.test.ts`.
 5. [ ] Delete `downgrade-weak-glibc.py` and its callers.
-6. [ ] Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
+6. [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot package` jobs pass: they run only on master otherwise. That input is in this branch already, because this PR is stacked on it.
+7. [ ] Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
 
 ## Testing Plan
 
