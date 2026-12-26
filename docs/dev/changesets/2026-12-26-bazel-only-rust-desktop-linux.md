@@ -26,6 +26,11 @@ Every other binary keeps Bullseye and its 2.31 floor.
 - **The macOS build of the same targets** had two breakages no job could see: `tddy-fs` missing from the
   `BUILD.bazel`, and a staged manifest with no workspace above it. Both are fixed, and verified on Linux only.
 
+## Cost
+
+On 4 CPUs and 16 GB, `--jobs=4`, no disk cache: the default sysroot's closure (`tddy-daemon`'s binary) takes 15.4 min
+and 3.8 GB of output from empty caches, and the desktop targets with their tests add 13.1 min and 3.9 GB.
+
 ## Docs
 
 [bazel.md § The desktop sysroot](../guides/bazel.md#the-desktop-sysroot), [docs/ft/build/bazel.md](../../ft/build/bazel.md),

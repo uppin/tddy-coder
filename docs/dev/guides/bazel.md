@@ -451,9 +451,10 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   with no such package. A test that opened a window would need WebKitGTK and a display on the host.
 - **Running the built binary** takes the host's own WebKitGTK, as a cargo build does.
 - **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
-  the shard that holds the package and, with `-c opt`, in the release build. From empty caches,
-  `//packages/tddy-desktop/src-tauri:all` with its tests takes 17 min at `--jobs=8` on 16 vCPUs shared with other
-  work, and leaves a 7 GB output base.
+  the shard that holds the package and, with `-c opt`, in the release build. On 4 CPUs and 16 GB (a CI runner's size),
+  `--jobs=4`, no disk cache: `//packages/tddy-daemon:bin-tddy-daemon`, the default sysroot's closure, takes 15.4 min
+  from empty caches and leaves 3.8 GB of output; `//packages/tddy-desktop/src-tauri:all` with its tests then adds
+  13.1 min and 3.9 GB.
 - **Limit**: the `pkg-config` wrapper runs the sysroot's own `pkgconf`, a binary of the target architecture, so the
   desktop builds on a Linux host of that architecture and does not cross-compile.
 
