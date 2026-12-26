@@ -12864,6 +12864,7 @@ dependencies = [
  "syn 2.0.118",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-sandbox-fixtures",
  "tempfile",
  "thiserror 2.0.18",
  "walkdir",
