@@ -24,7 +24,7 @@ use super::reach;
 use super::rebase::{self, Modules};
 use super::scope::Scope;
 use super::sites::{edits_for_file, Context, Qualifiers, Site};
-use super::text::{applied, enclosing_modules, line_end, line_start, use_insertion, Edit};
+use super::text::{applied, line_end, line_start, use_insertion, Edit};
 use super::users::users_of;
 use super::Reach;
 use crate::edit::VisibilityChange;
