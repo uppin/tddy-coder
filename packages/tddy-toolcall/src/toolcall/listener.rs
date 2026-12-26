@@ -1,6 +1,7 @@
 //! Unix domain socket listener for tddy-tools relay, served over `tddy-rpc`/`tddy-stdio` framing.
 
 use super::build::BuildListQuery;
+use super::log_file::toolcall_log;
 use super::{
     build_executor, store_submit_result, transition_handler, ApproveRequestWire, AskRequestWire,
     BuildListRequestWire, BuildOptions, BuildRequestWire, GithubTokenRequestWire,
@@ -17,7 +18,7 @@ use crate::toolcall::conversation_wire::StartConversationRequestWire;
 use crate::toolcall::ssh_key::SshKeyRequest;
 use async_trait::async_trait;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tddy_fs_contract::Fs;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tokio::net::UnixListener;
@@ -89,28 +90,6 @@ fn json_answer(answer: Result<String, String>) -> ToolCallResponse {
 #[async_trait]
 pub trait GithubCredentialHandler: Send + Sync {
     async fn github_token(&self) -> Result<String, String>;
-}
-
-/// The log file and the filesystem it is appended to, once [`set_toolcall_log_dir`] named them.
-static TOOLCALL_LOG: Mutex<Option<(Arc<dyn Fs>, PathBuf)>> = Mutex::new(None);
-
-fn toolcall_log(msg: &str) {
-    let (fs, path) = match TOOLCALL_LOG.lock().ok().and_then(|g| g.clone()) {
-        Some(target) => target,
-        None => return,
-    };
-    let now = chrono::Local::now().format("%H:%M:%S%.3f");
-    let line = format!("{} {}\n", now, msg);
-    let _ = fs.append(&path, line.as_bytes());
-}
-
-/// Set the log file path for toolcall debug logging.
-pub fn set_toolcall_log_dir(fs: Arc<dyn Fs>, log_dir: &std::path::Path) {
-    let _ = fs.create_dir_all(log_dir);
-    let path = log_dir.join("toolcall.log");
-    if let Ok(mut guard) = TOOLCALL_LOG.lock() {
-        *guard = Some((fs, path));
-    }
 }
 
 /// Start the tool call listener. Returns (socket_path, receiver).
@@ -891,6 +870,7 @@ async fn handle_build_request(req_type: &str, request: serde_json::Value) -> Too
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toolcall::set_toolcall_log_dir;
     use serde_json::json;
     use tddy_rpc::{RpcMessage, RpcResult, RpcService};
 

@@ -7,6 +7,7 @@ pub mod base_sync;
 pub mod chain_base_off_worker;
 pub use chain_base_off_worker::resolve_chain_base_ref_off_worker;
 pub mod git_head;
+mod persisted_integration_base;
 pub mod session_chain;
 pub mod worktree;
 
