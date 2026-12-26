@@ -25,6 +25,7 @@ Operator decision, 2026-12-26: Bazel becomes the only thing that builds Rust. `.
 - `tddy_rust_crate(examples = {…})`: an `example-<name>` target per Cargo example
 - `./release` (without `--desktop`), the `Rust build` and `Rust build (arm64)` jobs, and the two fixture steps of `web.yml`
 - `BuiltBinaries::from_dist_dir` accepting a dist directory without `nix-closure.tar.gz`
+- a `profile` input on a manual CI run, so a branch can run the jobs that otherwise run only on master
 
 ### What's Staying the Same
 
@@ -52,12 +53,14 @@ No user of the product sees a change. Contributors run the same commands.
 5. Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
 6. Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
 7. Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
+8. Read the asked-for profile in `scripts/ci-profile.sh` and pass it from `ci.yml`'s new input through the build gate. Then run CI on this branch with `profile=release` and make every job this PR changes pass there before it lands. A manual run publishes nothing: `snapshot.yml` publishes pushes only.
 
 ## Acceptance Criteria
 
 - [ ] `./release` on a host without nix leaves the 13 shipped binaries in `target/release`
 - [ ] both CI architectures upload the same artifact names as before
 - [ ] no `cargo` command is left in `./release`, `rust-build`, `rust-build-arm64` or `web.yml`
+- [ ] the first master run after this PR lands is green in `Rust build` and `Rust build (arm64)`
 
 ## References
 

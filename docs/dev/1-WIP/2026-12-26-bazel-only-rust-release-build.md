@@ -42,6 +42,7 @@ This PR owns:
 - `tddy_rust_crate(examples = {…})`: an `example-<name>` target per Cargo example
 - `./release` (without `--desktop`), the `Rust build` and `Rust build (arm64)` jobs, and the two fixture steps of `web.yml`
 - `BuiltBinaries::from_dist_dir` accepting a dist directory without `nix-closure.tar.gz`
+- a `profile` input on a manual CI run, so a branch can run the jobs that otherwise run only on master
 
 ## Boundaries
 
@@ -54,11 +55,11 @@ This PR does not touch:
 
 ## Placement
 
-**Streak:** `#bazel-only-rust` — 1/16 of 16
+**Streak:** `#bazel-only-rust` — 1 of 16
 **Unit:** stack `release-build` — position 1 of 3 (**1/16** · 11/16 · 12/16)
 **Base:** `master`
 **Snapshot mode:** full — the worktree builds Rust
-**Why a stack root:** it needs no other node; 11/16 dev-scripts, 12/16 snapshot-packages build on it.
+**Why a stack root:** it needs no other node; 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409) build on it.
 
 ## Dependencies
 
@@ -71,13 +72,14 @@ The first push of this PR carries the surface below and the failing tests under 
 - `scripts/bazel-bins.sh`: usage, exit statuses; body to implement
 - `bazel/binaries.tsv`: the complete table
 - `scripts/bazel-run.sh`: complete
+- the `profile` input of a manual CI run (`ASKED` in `scripts/ci-profile.sh`): specified by the tests
 
 ## Green wave
 
 **Wave:** 1 of 4
 **Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
-**Concurrent with:** 2/16 capability-tests, 3/16 desktop-linux, 4/16 rust-analyzer-tests, 5/16 excluded-tests, 6/16 rust-lint, 7/16 bazel-test-shards, 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
-**Blocks:** 11/16 dev-scripts: the launchers stage the `dev` set into `target/debug`; 12/16 snapshot-packages: the jobs package those files as they are
+**Concurrent with:** 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests (#1404), 5/16 excluded-tests (#1401), 6/16 rust-lint (#1402), 7/16 bazel-test-shards (#1403), 8/16 restructure-bazel (#1405), 9/16 coverage-bazel (#1406), 10/16 vm-tests (#1407)
+**Blocks:** 11/16 dev-scripts (#1408): the launchers stage the `dev` set into `target/debug`; 12/16 snapshot-packages (#1409): the jobs package those files as they are
 
 The streak's dependency edges (all of them behaviour needs):
 
@@ -106,6 +108,7 @@ The web shards still trigger on the same paths; recorded, not fixed here.
 - [ ] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
 - [ ] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
 - [ ] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
+- [ ] Read the asked-for profile in `scripts/ci-profile.sh` and pass it from `ci.yml`'s new input through the build gate. Then run CI on this branch with `profile=release` and make every job this PR changes pass there before it lands. A manual run publishes nothing: `snapshot.yml` publishes pushes only.
 - [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [ ] Guides and feature docs describe the new state
 
@@ -136,6 +139,7 @@ The web shards still trigger on the same paths; recorded, not fixed here.
 5. [ ] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
 6. [ ] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
 7. [ ] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
+8. [ ] Read the asked-for profile in `scripts/ci-profile.sh` and pass it from `ci.yml`'s new input through the build gate. Then run CI on this branch with `profile=release` and make every job this PR changes pass there before it lands. A manual run publishes nothing: `snapshot.yml` publishes pushes only.
 
 ## Testing Plan
 
@@ -162,6 +166,11 @@ Every test below was run and fails because this PR's implementation is missing, 
   - line 144: a failed build stages nothing and fails
   - line 156: a binary Bazel reports but did not write fails the run and is named
   - ✓ line 170: the dist set is exactly what install ships, plus the supervisor
+- `scripts/master-jobs-on-a-branch.test.ts`
+  - line 24: builds release when it asks for it
+  - ✓ line 28: builds debug when it asks for nothing
+  - line 32: is refused when it asks for a profile nobody defined
+  - line 41: offers the profile as an input, and the build gate hands it on
 - `scripts/release-build-ci.test.ts`
   - line 27: ./release stages the release set through scripts/bazel-bins.sh and runs no cargo
   - line 36: both Rust build jobs stage their binaries through scripts/bazel-bins.sh and run no cargo
@@ -178,6 +187,8 @@ None recorded yet.
 
 - The binaries are copied, not symlinked: on Linux `current_exe()` resolves links, and the daemon finds its siblings beside its own executable.
 - A tab-separated table and a bash script, not a TypeScript one: `./release` must run where neither nix nor bun is installed.
+- **Master-only jobs can be run from a branch.** Six CI jobs (four snapshot jobs, two cache feeds) run only with the release profile, which only master gets, so a pull request that breaks one cannot see it. The input belongs here because this PR owns what the release profile builds.
+- **Where the operator's green-master scope went (2026-12-26):** the release-configuration check on pull requests and its canary are 7/16 bazel-test-shards; the list of every job a push to master runs, with its owner, and the streak's done criterion are in the backlog entry this PR carries for 15/16 drop-cargo.
 
 ## Refactoring Needed
 

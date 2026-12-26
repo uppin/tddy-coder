@@ -13,6 +13,25 @@ contain ten unrelated pull requests at once. Stacking them would make every inde
 `gh pr list --state all --search '"#bazel-only-rust" in:title'`. Then cut 15 from `master` and 16 from 15's branch, and register the two as
 a stack.
 
+## What a push to master runs, and which PR moves it to Bazel
+
+| Job | Workflow | Moved by |
+|---|---|---|
+| Rust build, Rust build (arm64) | `ci.yml` | 1/16 release-build |
+| Web tests: `tddy-coder` and the `echo_server` fixture | `web.yml` | 1/16 release-build |
+| Rust lint | `ci.yml` | 6/16 rust-lint |
+| Bazel, and its cache retention | `bazel.yml` | on Bazel already; 7/16 bazel-test-shards splits it |
+| the three VM suites | `vm-tests.yml` | 10/16 vm-tests |
+| Snapshot package, both architectures (master only) | `ci.yml` | 12/16 snapshot-packages |
+| Rust LiveKit e2e tests | `ci.yml` | 13/16 livekit-tests |
+| Snapshot desktop, both architectures (master only) | `ci.yml` | 14/16 desktop-bundle |
+| Rust tests and its shards, the e2e archive, its shards and sum | `ci.yml` | 15/16 drop-cargo, onto the Bazel shards |
+| Cache feed (build), Cache feed (build arm64) (master only) | `ci.yml` | 15/16 drop-cargo removes them; Bazel's cache is saved by `bazel.yml` |
+| Publish snapshot | `snapshot.yml` | builds nothing; 15/16 updates the checks it waits for |
+| Generated code, Web build, Web lint, Storybook build | `ci.yml`, `web.yml`, `storybook.yml` | build no Rust; 15/16 only drops the cargo cache step |
+
+Not in the table: `Rust compile timings` runs by hand only, and 15/16 removes it.
+
 ## 15/16 `feature/bazel-only-rust/drop-cargo`: make Bazel the only thing that builds Rust
 
 Title: `build(ci,scripts): make Bazel the only thing that builds Rust (#bazel-only-rust 15/16)`. Complexity 5 — the required test check, workflows, the nix shell, AGENTS.md, guides and skills; a guard over all of them.
@@ -45,6 +64,7 @@ Title: `build(ci,scripts): make Bazel the only thing that builds Rust (#bazel-on
 6. Update the commands and skills that quote cargo; retire `migration-to-bazel` as a playbook and keep its lessons as reference.
 7. Document adding and upgrading a crate without a cargo build.
 8. Close the cargo-only backlog entries.
+9. After the merge, watch every workflow of that master commit to the end. A red job is fixed at once by a pull request off `master`, and the streak stays open until a master commit is green in all of them.
 
 **Failing tests to write first**
 
@@ -56,12 +76,14 @@ Title: `build(ci,scripts): make Bazel the only thing that builds Rust (#bazel-on
 
 - the guard passes on the repository and runs in CI
 - a new contributor following AGENTS.md never runs a cargo build
+- **Done criterion of the streak:** every workflow a push to `master` starts is green on Bazel alone, verified on the first master commit after this PR lands
 
 **Decisions**
 
 - `Cargo.toml` and `Cargo.lock` stay: crate_universe resolves from them, and editors read them.
 - The guard checks how things are built, not the word cargo: the product still supports users' cargo workspaces.
 - The required names stay and Bazel moves behind them, so no ruleset edit is needed.
+- Green pull requests do not prove a green master: master also runs the release profile and six jobs of its own. So the streak ends on a master run, not on this PR's checks (operator, 2026-12-26).
 
 **Backlog entries it closes or meets**
 
