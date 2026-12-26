@@ -41,9 +41,10 @@ pub enum LspError {
     #[error("lsp server error {code}: {message}")]
     Server { code: i64, message: String },
 
-    /// The server process exited before the request completed.
-    #[error("lsp server exited")]
-    ServerExited,
+    /// The server went away before the request was answered, or before it could be asked. Carries
+    /// what happened to it: how it exited and the last of what it wrote to stderr.
+    #[error("lsp server exited: {0}")]
+    ServerExited(String),
 
     /// The caller abandoned the request before the server answered it.
     ///

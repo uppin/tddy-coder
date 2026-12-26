@@ -186,6 +186,28 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
 mod tests {
     use super::*;
 
+    /// A server that died is not a defect of the plan, and nothing is gained by waiting for it: the
+    /// report is the server's own exit, so that nobody goes and edits anchors that were right.
+    #[test]
+    fn reports_a_server_that_exited_as_the_servers_defect_saying_how_it_ended() {
+        // Given a request whose server exited under it
+        let exited = LspError::ServerExited("exit status: 101".to_string());
+
+        // When it is classified
+        let error = map_lsp_error(exited);
+
+        // Then it is the server's defect, with the exit in it
+        assert_eq!(
+            format!("{error:?}"),
+            format!(
+                "{:?}",
+                RestructureError::ServerDefect(
+                    "rust-analyzer exited before it answered: exit status: 101".to_string()
+                )
+            )
+        );
+    }
+
     /// A request that outlived its wait is a slow index, not a defective plan. Reporting it as
     /// `MalformedPlan` sends the reader to rewrite anchors that were never wrong, and — because
     /// only `ServerCatchingUp` is retried — skips the retry loop that waits an index out.

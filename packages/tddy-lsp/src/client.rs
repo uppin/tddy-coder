@@ -306,7 +306,7 @@ impl LspClient {
             .send(Bytes::from(encode_message(&message)))
             .is_err()
         {
-            return Err(LspError::ServerExited);
+            return Err(LspError::ServerExited(String::new()));
         }
 
         tokio::select! {
@@ -316,7 +316,7 @@ impl LspClient {
                     code: error.code,
                     message: error.message,
                 }),
-                Ok(Err(_)) => Err(LspError::ServerExited),
+                Ok(Err(_)) => Err(LspError::ServerExited(String::new())),
                 Err(_) => Err(LspError::Timeout),
             },
             () = abandon => {
@@ -341,7 +341,7 @@ impl LspClient {
         });
         self.stdin
             .send(Bytes::from(encode_message(&message)))
-            .map_err(|_| LspError::ServerExited)
+            .map_err(|_| LspError::ServerExited(String::new()))
     }
 }
 

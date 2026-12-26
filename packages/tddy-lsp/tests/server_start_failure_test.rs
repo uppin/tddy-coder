@@ -175,7 +175,7 @@ async fn a_request_to_a_server_that_exited_after_it_came_up_is_still_refused_as_
 
     // Then that is still the server that went away, not one that never started
     assert!(
-        matches!(refusal, Err(LspError::ServerExited)),
+        matches!(refusal, Err(LspError::ServerExited(_))),
         "{refusal:?}"
     );
 }
