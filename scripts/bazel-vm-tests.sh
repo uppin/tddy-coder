@@ -114,6 +114,7 @@ qemu_img_labels=()
 while IFS= read -r label; do
   counts="$(counts_of "$label")"
   read -r tests ignored <<<"$counts"
+  [[ "$tests" -gt 0 ]] || fail "$label: no #[test] or #[tokio::test] in its source, so it is in neither set and would never run"
   if [[ "$ignored" -gt 0 ]]; then suite_labels+=("$label"); fi
   if [[ "$tests" -gt "$ignored" ]]; then qemu_img_labels+=("$label"); fi
 done < <(qemu_labels)
@@ -170,6 +171,9 @@ args=(
   --config=qemu
   --local_test_jobs=1
   --test_output=streamed
+  # The `ci` config turns colour on, and a coloured `(cached) PASSED` slips past the check below.
+  --color=no
+  --curses=no
   "--test_timeout=$timeout"
   --nocache_test_results
   --keep_going
@@ -202,7 +206,7 @@ read -r binaries passed empty <<<"$(awk '/^test result: / {
   } END { print binaries + 0, passed + 0, empty + 0 }' "$log")"
 
 if [[ -n "$expected" && "$passed" -ne "$expected" ]]; then
-  fail "expected $expected passing tests, got $passed"
+  fail "expected $expected passing tests, got $passed. If tests were added or removed on purpose, change the number given to --expect (\`expected_passing\` in .github/workflows/vm-tests.yml)"
 fi
 [[ "$passed" -gt 0 ]] || fail "no test passed: nothing ran"
 if [[ -z "$filter" ]]; then

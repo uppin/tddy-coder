@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { excludedUnder } from "./fixtures/acceptance-lists";
@@ -36,6 +36,20 @@ const passes = (passed: number) => `test result: ok. ${passed} passed; 0 failed;
 
 /** The test targets a `bazel test` call names. */
 const targetsOf = (bazel: FakeBazel) => bazel.callsOf("test").flat().filter((arg) => arg.startsWith("//"));
+
+/** A repository holding the script and one listed `qemu` target, whose test file is `source`. */
+function aRepositoryWithOneQemuTarget(source: string): string {
+  const root = mkdtempSync(join(tmpdir(), "vm-repository-"));
+  for (const dir of ["scripts", "bazel/acceptance", "packages/tddy-probe/tests"]) {
+    mkdirSync(join(root, dir), { recursive: true });
+  }
+  for (const file of ["scripts/bazel-vm-tests.sh", "scripts/bazel-run.sh", ".bazelversion"]) {
+    copyFileSync(join(ROOT, file), join(root, file));
+  }
+  writeFileSync(join(root, "bazel/acceptance/probe.txt"), "qemu-test //packages/tddy-probe:nonhermetic-test-probe\n");
+  writeFileSync(join(root, "packages/tddy-probe/tests/probe.rs"), source);
+  return root;
+}
 
 /** A shell script without its comment lines. */
 const codeOf = (script: string) => script.replace(/^\s*#.*$/gm, "");
@@ -86,6 +100,18 @@ describe("bazel-vm-tests.sh", () => {
     expect(result.output).toMatch(/expected 6[^\n]*\b0\b/i);
   });
 
+  test("a wrong count says where the expected number is written", () => {
+    // Given
+    const bazel = aBazelWhoseSuitePasses(7);
+
+    // When
+    const result = runSuite(bazel, [SUITE, "--expect", "6"]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("`expected_passing` in .github/workflows/vm-tests.yml");
+  });
+
   test("a suite nobody listed is refused before Bazel runs", () => {
     // Given
     const bazel = aFakeBazel();
@@ -129,6 +155,34 @@ describe("bazel-vm-tests.sh, a run that proved nothing", () => {
     // Then
     expect(result.status).toBe(1);
     expect(result.output).toContain(complaint);
+  });
+
+  test("asks Bazel for no colour, which would hide a cached result from the check", () => {
+    // Given the `ci` config turns colour on
+    const bazel = aBazelWhoseSuitePasses(6);
+
+    // When
+    runSuite(bazel, [SUITE]);
+
+    // Then
+    expect(bazel.callsOf("test").flat()).toContain("--color=no");
+  });
+
+  test("refuses a listed target whose source shows no test, which neither set would run", () => {
+    // Given
+    const bazel = aFakeBazel();
+    const root = aRepositoryWithOneQemuTarget("#[rstest]\nfn boots() {}\n");
+
+    // When
+    const run = spawnSync("bash", [join(root, "scripts/bazel-vm-tests.sh"), "--qemu-img"], {
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env },
+      encoding: "utf8",
+    });
+
+    // Then
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("//packages/tddy-probe:nonhermetic-test-probe: no #[test]");
+    expect(bazel.calls()).toEqual([]);
   });
 
   test("fails when a suite of the whole set reported no result", () => {

@@ -52,9 +52,10 @@ jobs:
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     # The image the Bazel check runs on: its cache is keyed by it.
     runs-on: ubuntu-24.04
-    # Per leg. A Bazel build on a runner starts with no build outputs (the restored cache holds
-    # downloads only), and the chain leg also waits for CI's build. Each is well under GitHub's
-    # 360-minute ceiling, so a leg fails on its own timeout with logs.
+    # Per leg, each with its reason beside it. A Bazel build on a runner starts with no build
+    # outputs (the restored cache holds downloads only), so every leg compiles what it tests before
+    # it tests it. Each is well under GitHub's 360-minute ceiling, so a leg fails on its own
+    # timeout with logs.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       # One suite's guest failing says nothing about the other's, and cancelling
@@ -69,6 +70,7 @@ jobs:
             # No filter: the whole suite is the check.
             filter: ""
             expected_passing: 6
+            # The 90 this leg had for the guests, and 30 for the cold Bazel build.
             timeout_minutes: 120
           # The bake, used rather than inspected: cloud-init bakes a prepared
           # base, a VM is created from it, and the guest is logged into over
@@ -80,6 +82,7 @@ jobs:
             suite: cloud_init_acceptance
             filter: a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh
             expected_passing: 1
+            # As above: the guests' 90, and 30 for the cold Bazel build.
             timeout_minutes: 120
           # Cloud-init layers all the way to a serving daemon: bake tddy-nix-base,
           # bake the test host on top of it, install the binaries `Rust build`
@@ -91,6 +94,8 @@ jobs:
             suite: tddy_image_chain_acceptance
             filter: ""
             expected_passing: 1
+            # Up to 60 waiting for CI's `Rust build`, then a cold Bazel build that includes
+            # tddy-coder and libwebrtc, then two bakes and a boot. 90 left 30 for the last two.
             timeout_minutes: 180
           # Every qemu target's tests that are not `#[ignore]`d: overlays, the image
           # library, the manifests, seed ISOs. No guest is booted. A test added to one
@@ -101,6 +106,8 @@ jobs:
             suite: --qemu-img
             filter: ""
             expected_passing: 81
+            # Nearly all of it is the cold Bazel build; the tests take minutes. The same ceiling
+            # as the cheap guest legs.
             timeout_minutes: 120
     # The cloud image these boot. amd64 to match the x86_64 runner: VmArch::host()
     # reads std::env::consts::ARCH, and the guest image must match it.
@@ -114,8 +121,8 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          # The chain's builder overlay carries a Nix store and a full release
-          # `target/`; the preloaded Docker images are ~10 GB nothing here uses.
+          # Bazel's output base and the guests' disks need the room; the preloaded Docker
+          # images are ~10 GB nothing here uses.
           sudo docker image prune -af || true
           df -h /
 
