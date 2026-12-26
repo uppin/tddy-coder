@@ -13,12 +13,12 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 #[test]
 fn a_file_is_hashed_through_the_port_and_absent_hashes_as_empty() {
     use tddy_code_restructuring::apply::hash_file_on;
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let path = std::path::Path::new("/ws/src/lib.rs");
     let absent = hash_file_on(&fs, path).unwrap();
-    tddy_fs::Fs::write_atomic(&fs, path, b"", None).unwrap();
+    tddy_fs_testing::Fs::write_atomic(&fs, path, b"", None).unwrap();
     let empty = hash_file_on(&fs, path).unwrap();
-    tddy_fs::Fs::write_atomic(&fs, path, b"fn main() {}", None).unwrap();
+    tddy_fs_testing::Fs::write_atomic(&fs, path, b"fn main() {}", None).unwrap();
     let full = hash_file_on(&fs, path).unwrap();
 
     assert_eq!(absent, empty);

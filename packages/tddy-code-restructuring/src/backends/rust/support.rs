@@ -30,19 +30,28 @@ const STATIC_PLACEHOLDER_HOME: &str = "/tmp";
 #[derive(Debug, Clone)]
 pub struct RustSupport {
     program: String,
+    /// The filesystem port the workspace-root rule and every backend built here read through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl RustSupport {
     /// Rust, launching `rust-analyzer` from `PATH`.
-    pub fn new() -> Self {
-        Self::launching("rust-analyzer")
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::launching("rust-analyzer", fs)
     }
 
     /// Rust, launching the rust-analyzer at `program`.
-    pub fn launching(program: impl Into<String>) -> Self {
+    pub fn launching(program: impl Into<String>, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             program: program.into(),
+            fs,
         }
+    }
+
+    /// A `.rs` file, the rule the Rust backend has always applied to an extension. Asked without a
+    /// support in hand, since which files are Rust's takes no filesystem to answer.
+    pub(crate) fn claims_source(path: &Path) -> bool {
+        path.extension() == Some(OsStr::new("rs"))
     }
 
     /// The launch the built-in Rust support runs: rust-analyzer with the handshake the restructure
@@ -60,20 +69,13 @@ impl RustSupport {
     }
 }
 
-impl Default for RustSupport {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl LanguageSupport for RustSupport {
     fn id(&self) -> &LanguageId {
         &super::RUST_LANGUAGE
     }
 
-    /// A `.rs` file, the rule the Rust backend has always applied to an extension.
     fn claims(&self, path: &Path) -> bool {
-        path.extension() == Some(OsStr::new("rs"))
+        Self::claims_source(path)
     }
 
     fn launch(&self) -> Option<LaunchSpec> {
@@ -92,7 +94,7 @@ impl LanguageSupport for RustSupport {
                 absolute.display()
             )));
         };
-        workspace_root_within_on(&tddy_fs::DiskFs, directory, root)
+        workspace_root_within_on(&*self.fs, directory, root)
     }
 
     /// The backend over a live server's shared client, or over no server for the static tier.
@@ -109,6 +111,7 @@ impl LanguageSupport for RustSupport {
                     Arc::clone(live.client),
                     Some(live.cancel.clone()),
                     Arc::clone(live.progress),
+                    Arc::clone(&self.fs),
                 )
                 .with_wait_heartbeat(live.wait_heartbeat)
                 .with_document_language(language_id);
@@ -122,6 +125,7 @@ impl LanguageSupport for RustSupport {
                     STATIC_PLACEHOLDER_BINARY,
                     STATIC_PLACEHOLDER_HOME,
                     STATIC_PLACEHOLDER_HOME,
+                    Arc::clone(&self.fs),
                 )
                 .with_document_language(language_id),
             ),

@@ -64,7 +64,8 @@ fn a_record_file_in(directory: &Path) -> PathBuf {
 }
 
 fn a_sink_over(record: &Path) -> JsonlSpawnRecord {
-    JsonlSpawnRecord::open(record).expect("the record file opens for appending")
+    JsonlSpawnRecord::open_on(record, tddy_fs_testing::disk_fs())
+        .expect("the record file opens for appending")
 }
 
 fn a_recorder_writing_to(record: &Path) -> SpawnRecorder {
@@ -412,6 +413,7 @@ fn a_language_server_the_backend_starts_itself_is_recorded_with_the_names_of_its
         tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
         cargo_home,
         rustup_home,
+        tddy_fs_testing::disk_fs(),
     )
     .with_spawn_recorder(spawns.recorder());
 
@@ -426,7 +428,7 @@ fn a_language_server_the_backend_starts_itself_is_recorded_with_the_names_of_its
         &Workspace {
             root: workspace.path(),
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         },
     );
     drop(backend);

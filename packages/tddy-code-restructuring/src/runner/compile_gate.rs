@@ -48,7 +48,7 @@ use super::{Options, StatePaths};
 /// raises nothing here — that is a crate the move creates, and there is nothing to check before it
 /// exists. A manifest that is there but cannot be read, or declares no package, is refused.
 pub(super) fn baseline_packages(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     plan: &Plan,
 ) -> Result<BTreeSet<String>> {
@@ -73,7 +73,11 @@ pub(super) fn baseline_packages(
 ///
 /// Only a missing manifest is passed over: one that cannot be read or declares no `[package] name`
 /// is [`Destination::read`]'s refusal, not a destination to leave out of the baseline.
-fn destination_package(fs: &dyn tddy_fs::Fs, root: &Path, to: &str) -> Result<Option<String>> {
+fn destination_package(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    to: &str,
+) -> Result<Option<String>> {
     match fs.metadata_follow(&root.join(to).join("Cargo.toml")) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         _ => Destination::read_on(fs, root, to).map(|destination| Some(destination.package)),
@@ -265,7 +269,7 @@ pub struct AppliedRun<'a> {
 /// just renamed away no longer exists — its directory usually still does, and a manifest above it
 /// certainly does. A file no package owns is compiled by nothing, so it adds nothing to check.
 pub(super) fn owning_packages(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     files: impl Iterator<Item = String>,
 ) -> Result<BTreeSet<String>> {
@@ -276,7 +280,7 @@ pub(super) fn owning_packages(
             let manifest = directory.join("Cargo.toml");
             if fs
                 .metadata_follow(&manifest)
-                .map(|m| m.kind != tddy_fs::FsKind::File)
+                .map(|m| m.kind != tddy_fs_contract::FsKind::File)
                 .unwrap_or(true)
             {
                 continue;
@@ -518,7 +522,7 @@ mod tests {
         .expect("the plan parses");
 
         // When the baseline's packages are read
-        let packages = baseline_packages(&tddy_fs::DiskFs, workspace.path(), &plan)
+        let packages = baseline_packages(&tddy_fs_testing::DiskFs, workspace.path(), &plan)
             .expect("the packages are read");
 
         // Then only the origin is checked
@@ -546,7 +550,7 @@ mod tests {
         .expect("the plan parses");
 
         // When the baseline's packages are read
-        let refusal = baseline_packages(&tddy_fs::DiskFs, workspace.path(), &plan)
+        let refusal = baseline_packages(&tddy_fs_testing::DiskFs, workspace.path(), &plan)
             .expect_err("a manifest naming no package is refused");
 
         // Then the refusal says the manifest declares no package

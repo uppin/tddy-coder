@@ -170,6 +170,7 @@ fn repoint_callers(
         .collect();
     let sink = RefCell::new(Vec::new());
     let context = Context {
+        fs: moving.workspace.fs,
         root: moving.workspace.root,
         destination: &moving.survey.new_parent,
         crate_name,

@@ -159,11 +159,11 @@ fn creating(
 
     let skeleton = creation.skeleton(workspace, &origin)?;
     let mut overlay = workspace.overlay.clone();
-    overlay.record(workspace.root, &skeleton.creation())?;
+    overlay.record(workspace.fs, workspace.root, &skeleton.creation())?;
     let seeded = Workspace {
         root: workspace.root,
         overlay: &overlay,
-        fs: &tddy_fs::DiskFs,
+        fs: workspace.fs,
     };
     // The new root declares nothing yet, so every member lands in the same gap and would keep the
     // order the plan named them in; by name is the order a sorted root has.
@@ -475,7 +475,7 @@ mod tests {
             Workspace {
                 root: self.root.path(),
                 overlay: &self.overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             }
         }
     }

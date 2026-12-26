@@ -56,6 +56,7 @@ fn a_committed_worktree_holding_the_app_config() -> tempfile::TempDir {
 fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
     let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
         tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+        tddy_fs_testing::disk_fs(),
     ));
     let loaded = supports
         .register_installed(&ExtensionsDir::under_data_dir(data))
