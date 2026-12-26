@@ -15,6 +15,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Orchestrator sessions.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_actions::tool::HomeSection;
 use tddy_core::session_lifecycle::unified_session_dir_path;
@@ -156,7 +157,8 @@ impl ExecToolRpcHandler {
             os_user_home: home_dir_for_user(&os_user),
             agents: self.agent_homes(),
         };
-        tokio::task::spawn_blocking(move || build_reach(inputs))
+        let git = crate::resolved_git()?;
+        tokio::task::spawn_blocking(move || build_reach(&git, inputs))
             .await
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))?
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))
@@ -225,7 +227,7 @@ impl ExecToolRpcHandler {
     }
 }
 
-fn build_reach(inputs: ReachInputs) -> Result<ReadReach, String> {
+fn build_reach(git: &GitProgram, inputs: ReachInputs) -> Result<ReadReach, String> {
     let home = inputs.home_worktree.canonicalize().map_err(|e| {
         format!(
             "cannot canonicalize {}: {e}",
@@ -244,7 +246,7 @@ fn build_reach(inputs: ReachInputs) -> Result<ReadReach, String> {
         .grants()
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));
-    Ok(ReadReach::new(home, roots).with_worktrees(worktrees))
+    Ok(ReadReach::new(home, roots).with_worktrees(git.clone(), worktrees))
 }
 
 /// Every worktree of every project registered on this host, each project's main checkout included.

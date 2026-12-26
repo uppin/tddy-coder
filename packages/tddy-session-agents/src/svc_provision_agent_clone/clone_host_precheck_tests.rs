@@ -110,6 +110,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
         )),
         session_agent_clones: clones,
         hosted_agent_clones: Arc::new(HostedAgentClones::default()),
+        git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         roster_keepalive_interval: Duration::from_secs(30),
         session_admissions: Arc::new(NoRoomAdmission),
         model_registry: None,

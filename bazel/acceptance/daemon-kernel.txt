@@ -143,9 +143,9 @@ test  //packages/tddy-worktree-service:test-worktrees_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_rpc
 excluded packages/tddy-worktree-service/tests/real_git_interop.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
 excluded packages/tddy-worktree-service/tests/remote_git_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/remote_git_ssh_serve_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/target_worktree_actions_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/target_worktree_stats_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
+test  //packages/tddy-worktree-service:test-remote_git_ssh_serve_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
 build //packages/tddy-app-debug:tddy-app-debug
 test  //packages/tddy-app-debug:tddy-app-debug-unit
 test  //packages/tddy-app-debug:test-audit
@@ -232,9 +232,9 @@ test  //packages/tddy-tool-engine:test-work_queue_tools_catalogue
 test  //packages/tddy-tool-engine:test-work_queue_waves_tools
 test  //packages/tddy-tool-engine:test-worktree_entry_free_space
 test  //packages/tddy-service:test-unbundle_service_split
-excluded packages/tddy-tool-engine/tests/grep_context_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
-excluded packages/tddy-tool-engine/tests/remote_shell_exec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
-excluded packages/tddy-tool-engine/tests/search_window_engine.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
+nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-grep_context_acceptance
+nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
+nonhermetic-test host-tools //packages/tddy-tool-engine:nonhermetic-test-search_window_engine
 excluded packages/tddy-tool-engine/tests/start_session_args_parity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/work_queue_vocabulary.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/worktree_tools_parity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md

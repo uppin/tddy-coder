@@ -37,7 +37,8 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
         credential.map(|c| Arc::new(FixedCredential(c)) as Arc<dyn GithubCredentialHandler>);
     let workflow = set_up_managed_workflow(
         "github-token-session",
-        resolve_workflow_recipe_from_cli_name("tdd").expect("recipe must resolve"),
+        resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd")
+            .expect("recipe must resolve"),
         session_dir.path(),
         worktree.path(),
         tddy_data.path(),

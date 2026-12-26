@@ -213,24 +213,18 @@ function uncoveredFiles(): string[] {
  * entry of its BUILD.bazel. A number only falls; `#bazel-only-rust` drop-cargo needs none left.
  */
 const MAY_STAY_UNCOVERED: Record<string, number> = {
-  "tddy-agent-launch": 7,
-  "tddy-cli-sessions": 5,
   "tddy-code-restructuring": 58,
   "tddy-daemon": 7,
-  "tddy-daemon-rpc": 3,
-  "tddy-daemon-sandbox": 5,
   "tddy-integration-tests": 3,
   "tddy-livekit-compat-tests": 25,
   "tddy-livekit-testkit": 1,
-  "tddy-sandbox-app": 1,
   "tddy-sandbox-testkit": 1,
-  "tddy-session-lifecycle": 3,
+  "tddy-session-lifecycle": 2,
   "tddy-session-worktree": 1,
   "tddy-subagent-worktree": 1,
-  "tddy-supervisor": 9,
-  "tddy-tool-engine": 6,
+  "tddy-tool-engine": 3,
   "tddy-vm-testkit": 1,
-  "tddy-worktree-service": 5,
+  "tddy-worktree-service": 2,
 };
 
 describe("the files clippy cannot see", () => {
@@ -250,7 +244,7 @@ describe("the files clippy cannot see", () => {
   });
 
   test("are found in a BUILD.bazel's excluded tests", () => {
-    expect(uncoveredFiles()).toContain("packages/tddy-sandbox-app/tests/sandboxed_codebase_seatbelt_acceptance.rs");
+    expect(uncoveredFiles()).toContain("packages/tddy-vm-testkit/tests/vm_library_acceptance.rs");
   });
 });
 

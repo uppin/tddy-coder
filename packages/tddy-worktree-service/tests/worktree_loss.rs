@@ -119,11 +119,21 @@ impl ASessionWorktree {
     }
 
     fn loss(&self) -> WorktreeLoss {
-        read_local_worktree_loss(&self.path, None).expect("the worktree reads")
+        read_local_worktree_loss(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &self.path,
+            None,
+        )
+        .expect("the worktree reads")
     }
 
     fn loss_above(&self, base: &str) -> WorktreeLoss {
-        read_local_worktree_loss(&self.path, Some(base)).expect("the worktree reads")
+        read_local_worktree_loss(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &self.path,
+            Some(base),
+        )
+        .expect("the worktree reads")
     }
 }
 
@@ -457,7 +467,11 @@ fn a_directory_that_is_not_a_worktree_cannot_be_read() {
     let not_a_repository = tempfile::tempdir().unwrap();
 
     // When
-    let read = read_local_worktree_loss(not_a_repository.path(), None);
+    let read = read_local_worktree_loss(
+        &tddy_workspace_bins::git_stub::git_program(),
+        not_a_repository.path(),
+        None,
+    );
 
     // Then
     assert!(read.is_err(), "{read:?}");

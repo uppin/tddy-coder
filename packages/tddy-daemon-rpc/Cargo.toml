@@ -11,6 +11,7 @@ description = "The daemon's RPC-family handlers, above the session lifecycle the
 # without closing the cycles a move into each family's domain crate would.
 
 [dependencies]
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 # The reserved token-renewal call name an agent's `tddy-tools --mcp` sends (`exec_tool/agent_token_renewal.rs`).
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
