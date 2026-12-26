@@ -3,6 +3,7 @@ use crate::session_action_pipeline::SessionActionPipelineError;
 use log::{debug, info};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -44,8 +45,7 @@ pub fn run_input_mapper_for_envelope(
     let mut child = cmd.spawn().map_err(SessionActionPipelineError::Io)?;
 
     if let Some(mut stdin) = child.stdin.take() {
-        serde_json::to_writer(&mut stdin, input)
-            .map_err(|e| SessionActionPipelineError::Io(std::io::Error::other(e)))?;
+        write_mapper_input(&mut stdin, input)?;
     }
 
     let output = child
@@ -80,6 +80,18 @@ pub fn run_input_mapper_for_envelope(
     })?;
 
     parse_invocation_envelope(&value)
+}
+
+/// Write the action input to the mapper's stdin. A broken pipe means the mapper stopped reading —
+/// it may exit without consuming its input — so its exit status, not the write, decides the result.
+fn write_mapper_input(
+    stdin: &mut impl std::io::Write,
+    input: &Value,
+) -> Result<(), SessionActionPipelineError> {
+    match serde_json::to_writer(stdin, input) {
+        Err(e) if e.io_error_kind() == Some(ErrorKind::BrokenPipe) => Ok(()),
+        written => written.map_err(|e| SessionActionPipelineError::Io(std::io::Error::other(e))),
+    }
 }
 
 fn parse_invocation_envelope(
