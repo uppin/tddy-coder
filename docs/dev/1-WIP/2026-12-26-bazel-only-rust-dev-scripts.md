@@ -75,7 +75,7 @@ The first push of this PR carries the surface below and the failing tests under 
 
 **Wave:** 2 of 4
 **Greenable independently:** no — it needs 1/16 release-build (#1398) to deliver `scripts/bazel-bins.sh` and `bazel/binaries.tsv`
-**Concurrent with:** 12/16 snapshot-packages, 13/16 livekit-tests, 14/16 desktop-bundle
+**Concurrent with:** 12/16 snapshot-packages (#1409), 13/16 livekit-tests (#1410), 14/16 desktop-bundle (#1411)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):
