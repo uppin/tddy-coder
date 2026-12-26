@@ -12,11 +12,11 @@ test  //packages/tddy-cli-sessions:test-pty_terminal_service_snapshot
 test  //packages/tddy-cli-sessions:test-supervised_pane_env
 test  //packages/tddy-cli-sessions:test-tmux_brokered_output
 test  //packages/tddy-cli-sessions:test-tmux_exit_hook
-excluded packages/tddy-cli-sessions/tests/tmux_agent_end.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_clipboard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_mouse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_pane_start_and_kill.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_reattach.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_agent_end
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_clipboard
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_mouse
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_pane_start_and_kill
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_reattach
 build //packages/tddy-coder:tddy-coder
 test  //packages/tddy-coder:tddy-coder-unit
 test  //packages/tddy-coder:test-acp_backends_from_spec_acceptance
