@@ -6,6 +6,7 @@
 **Complexity**: 4 — a CI workflow, two scripts and a report conversion
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 7/16
+**PR:** [#1403](https://github.com/uppin/tddy-coder/pull/1403)
 
 ## Initial Discovery
 
@@ -60,9 +61,8 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/bazel-shards.ts`: splits a selection into shards that share as few rebuilt crates as possible
-- `scripts/bazel-junit.ts`: JUnit from libtest logs, one case per Rust test
-- the shard jobs of `bazel.yml` and the `Bazel` check as their sum
+- `splitIntoShards(lines, count)` in `scripts/bazel-shards.ts`: the signature; body to implement
+- `junitOf(logs)` in `scripts/bazel-junit.ts`: the signature; body to implement
 
 ## Green wave
 
@@ -131,28 +131,29 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-shards.test.ts`
+### Written and failing
 
-- every test lands in exactly one shard
-- tests of one package stay together
-- shards are balanced by weight
-- the same selection always splits the same way
-- fewer packages than shards leaves the rest empty, and an empty shard passes
+Every test below was run and fails because this PR's implementation is missing.
 
-`scripts/bazel-junit.test.ts`
+- `scripts/bazel-junit.test.ts`
+  - line 15: has one case per Rust test, under its target
+  - line 37: a failed test carries its own output
+  - line 63: an ignored test is reported as skipped
+  - line 78: a target that died before its summary is a failure, not a target without tests
+  - line 89: escapes what XML cannot hold
+- `scripts/bazel-shards-ci.test.ts`
+  - line 28: runs its selection in several shards and lets each finish
+  - line 38: passes only when every shard succeeded, also when one was cancelled
+  - line 51: publishes a per-test report from every shard
+  - line 61: saves the Bazel cache from one place
+- `scripts/bazel-shards.test.ts`
+  - line 15: puts every line in exactly one shard
+  - line 27: keeps a package's targets together
+  - line 39: deals the heaviest package first, to the shard with the fewest tests
+  - line 55: splits one selection the same way whatever order it arrives in
+  - line 67: leaves shards empty when there are fewer packages than shards
+  - line 78: keeps a non-hermetic test's capability with its label
 
-- each Rust test in a log is one JUnit case under its target
-- a failed test carries its own output
-- an ignored test is reported as skipped
-- a target that died before its summary is a failure, not zero tests
-- XML special characters in output are escaped
-
-`scripts/bazel-shards-ci.test.ts`
-
-- the Bazel check is the sum of its shards
-- a cancelled shard fails the sum
-- every shard publishes a per-test report
-- only one job saves the Bazel cache
 
 ## Technical Debt & Production Readiness
 
@@ -176,10 +177,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
