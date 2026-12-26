@@ -3,11 +3,12 @@
 //! maps a build-target type to a [`LanguageId`] (pure), and [`LspAllowList`] decides policy
 //! (which languages are permitted, and how to launch them).
 
-use crate::root_settings::RootSettings;
 use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
+
+use crate::root_settings::RootSettings;
 
 /// A programming language, decoupled from any specific server binary.
 ///
