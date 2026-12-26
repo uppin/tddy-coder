@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-session-store",
     deps = [
         "//packages/tddy-actions",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-task",
         "//packages/tddy-workflow",
     ],

@@ -72,13 +72,10 @@ impl VaultTransportKey {
     /// make every payload sealed before a restart undeliverable, with nothing in the journal to
     /// explain why. Written mode `0600`, and any file of the wrong length is reported rather than
     /// silently regenerated — regenerating would mint a new identity nobody asked for.
-    pub fn load_or_generate(path: &std::path::Path) -> std::io::Result<Self> {
-        Self::load_or_generate_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`VaultTransportKey::load_or_generate`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub fn load_or_generate_on(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         path: &std::path::Path,
     ) -> std::io::Result<Self> {
         match fs.read(path) {
@@ -127,7 +124,7 @@ impl VaultTransportKey {
 /// Write `bytes` to `path`, mode `0600` on unix, by writing a sibling staging file and renaming it
 /// into place — a crash mid-write leaves the old key, never a truncated one.
 fn write_owner_only(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     bytes: &[u8],
 ) -> std::io::Result<()> {

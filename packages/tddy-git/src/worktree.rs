@@ -14,20 +14,11 @@ pub fn worktree_dir(repo_root: &Path) -> PathBuf {
 ///
 /// When `start_point` is `Some("origin/master")`, creates the branch from that ref.
 /// Otherwise uses HEAD.
-pub fn create_worktree(
-    git: &GitProgram,
-    repo_root: &Path,
-    name: &str,
-    branch: &str,
-    start_point: Option<&str>,
-) -> Result<PathBuf, String> {
-    create_worktree_on(git, &tddy_fs::DiskFs, repo_root, name, branch, start_point)
-}
-
-/// [`create_worktree`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn create_worktree_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     name: &str,
     branch: &str,
@@ -329,19 +320,11 @@ pub fn try_find_existing_worktree_for_branch_ref(
 /// matches the selected branch (PRD: work on selected branch).
 ///
 /// When the path already exists, the error instructs the user to confirm reuse (PRD).
-pub fn add_worktree_for_existing_branch(
-    git: &GitProgram,
-    repo_root: &Path,
-    name: &str,
-    branch: &str,
-) -> Result<PathBuf, String> {
-    add_worktree_for_existing_branch_on(git, &tddy_fs::DiskFs, repo_root, name, branch)
-}
-
-/// [`add_worktree_for_existing_branch`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn add_worktree_for_existing_branch_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     name: &str,
     branch: &str,
@@ -459,12 +442,13 @@ const MAX_WORKTREE_RETRIES: u32 = 20;
 /// Returns `(worktree_path, actual_branch_name)`.
 pub fn create_worktree_with_retry(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     name: &str,
     branch: &str,
     start_point: Option<&str>,
 ) -> Result<(PathBuf, String), String> {
-    match create_worktree(git, repo_root, name, branch, start_point) {
+    match create_worktree_on(git, fs, repo_root, name, branch, start_point) {
         Ok(path) => return Ok((path, branch.to_string())),
         Err(e) if e.contains("already exists") => {
             log::debug!("worktree branch {branch:?} exists, retrying with suffix");
@@ -474,8 +458,9 @@ pub fn create_worktree_with_retry(
     for i in 1..=MAX_WORKTREE_RETRIES {
         let suffixed_branch = format!("{branch}-{i}");
         let suffixed_name = format!("{name}-{i}");
-        match create_worktree(
+        match create_worktree_on(
             git,
+            fs,
             repo_root,
             &suffixed_name,
             &suffixed_branch,
@@ -492,18 +477,11 @@ pub fn create_worktree_with_retry(
 }
 
 /// Remove an existing worktree. Uses `git worktree remove --force`.
-pub fn remove_worktree(
-    git: &GitProgram,
-    repo_root: &Path,
-    worktree_path: &Path,
-) -> Result<(), String> {
-    remove_worktree_on(git, &tddy_fs::DiskFs, repo_root, worktree_path)
-}
-
-/// [`remove_worktree`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn remove_worktree_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), String> {

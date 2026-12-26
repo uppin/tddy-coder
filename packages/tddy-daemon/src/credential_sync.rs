@@ -76,7 +76,8 @@ pub fn build(
     local_instance_id: &str,
 ) -> anyhow::Result<CredentialSyncWiring> {
     let transport_key_path = transport_key_path(config)?;
-    let transport_key = tddy_credential_sync::VaultTransportKey::load_or_generate(
+    let transport_key = tddy_credential_sync::VaultTransportKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
         &transport_key_path,
     )
     .map_err(|e| {

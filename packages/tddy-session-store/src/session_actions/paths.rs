@@ -83,18 +83,10 @@ pub fn resolve_action_manifest_path(
 }
 
 /// Ensure a path requested by JSON args stays within allowed roots (session + declared repo).
-pub fn resolve_allowlisted_path(
-    session_dir: &Path,
-    repo_root: Option<&Path>,
-    raw: &str,
-    purpose: &'static str,
-) -> Result<PathBuf, SessionActionsError> {
-    resolve_allowlisted_path_on(&tddy_fs::DiskFs, session_dir, repo_root, raw, purpose)
-}
-
-/// [`resolve_allowlisted_path`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn resolve_allowlisted_path_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     repo_root: Option<&Path>,
     raw: &str,

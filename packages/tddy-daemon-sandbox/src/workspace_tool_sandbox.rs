@@ -352,13 +352,17 @@ impl JailedWorkspaceSandboxProvisioner {
 
     /// The daemon's provisioner: overrides from `<tddy_home>/tools`, resolved against this process.
     pub fn for_tddy_home(tddy_home: &Path) -> Self {
-        Self::new(tddy_home.join("tools"), Arc::new(ProcessToolHost))
+        Self::new(
+            tddy_home.join("tools"),
+            Arc::new(ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs))),
+        )
     }
 
     /// The jail's declared tools, resolved — or the refusal naming the tool the host lacks.
     pub fn resolve_jail_tools(&self) -> Result<Vec<ResolvedTool>, SandboxError> {
         let builtin = ToolRegistry::builtin().map_err(tool_refusal)?;
-        let registry = ToolRegistry::load(builtin, &self.tools_dir).map_err(tool_refusal)?;
+        let registry = ToolRegistry::load_on(&tddy_fs::DiskFs, builtin, &self.tools_dir)
+            .map_err(tool_refusal)?;
         registry
             .resolve_closure(WORKSPACE_JAIL_TOOLS, &*self.host)
             .map_err(tool_refusal)

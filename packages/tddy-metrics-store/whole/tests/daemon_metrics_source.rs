@@ -31,7 +31,7 @@ fn a_sampler_tick_records_rpc_and_livekit_counters_into_the_store() {
     let dir = tempfile::tempdir().expect("tempdir");
     let store = Arc::new(
         MetricsStore::open(
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
             dir.path(),
             StoreConfig { retention_days: 7 },
             noon(),

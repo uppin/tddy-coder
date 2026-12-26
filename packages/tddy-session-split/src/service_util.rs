@@ -42,12 +42,14 @@ pub async fn index_session_worktree(
     worktree_path: &Path,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    let embedder = tddy_semantic_index::production_embedder(tddy_data_dir).map_err(|e| {
-        Status::failed_precondition(format!(
-            "semantic index requested but no embedder is available: {e}"
-        ))
-    })?;
+    let embedder = tddy_semantic_index::production_embedder(&tddy_fs::DiskFs, tddy_data_dir)
+        .map_err(|e| {
+            Status::failed_precondition(format!(
+                "semantic index requested but no embedder is available: {e}"
+            ))
+        })?;
     tddy_semantic_index::semantic_index::run_semantic_index_blocking(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         worktree_path,
         session_dir,
         embedder,

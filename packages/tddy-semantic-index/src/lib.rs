@@ -21,7 +21,7 @@ pub mod search;
 pub mod semantic_index;
 pub mod store;
 
-pub use chunk::{chunk_worktree, Chunk};
+pub use chunk::{chunk_worktree_on, Chunk};
 pub use embed::Embedder;
 pub use index_task::{SemanticIndexTask, SEMANTIC_INDEX_TASK_KIND};
 pub use local_model::{embedding_model_dir, production_embedder};

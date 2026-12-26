@@ -27,11 +27,13 @@ impl tddy_actions::tool::ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &std::path::Path) -> bool {
-        tddy_actions::tool::ProcessToolHost.is_executable_file(path)
+        tddy_actions::tool::ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs))
+            .is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-        tddy_actions::tool::ProcessToolHost.canonicalize(path)
+        tddy_actions::tool::ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs))
+            .canonicalize(path)
     }
 }
 

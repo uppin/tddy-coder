@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
-use tddy_core::output::create_session_dir_with_id;
+use tddy_core::output::create_session_dir_with_id_on;
 use tddy_core::session_metadata::SESSION_METADATA_FILENAME;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend};
@@ -80,7 +80,8 @@ async fn session_yaml_and_changeset_yaml_must_be_in_same_directory() {
 
     // Step 1: Daemon writes .session.yaml to {tddy_data_dir}/sessions/{id}/
     let daemon_session_dir =
-        create_session_dir_with_id(&tddy_data_dir, &session_id).expect("create daemon session dir");
+        create_session_dir_with_id_on(&tddy_fs::DiskFs, &tddy_data_dir, &session_id)
+            .expect("create daemon session dir");
     tddy_core::write_initial_tool_session_metadata(
         &daemon_session_dir,
         tddy_core::InitialToolSessionMetadataOpts {
@@ -196,8 +197,8 @@ async fn changeset_yaml_must_be_written_on_prompt_submission_not_deferred_to_bef
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
 
     let session_id = uuid::Uuid::now_v7().to_string();
-    let session_dir =
-        create_session_dir_with_id(&tddy_data_dir, &session_id).expect("create session dir");
+    let session_dir = create_session_dir_with_id_on(&tddy_fs::DiskFs, &tddy_data_dir, &session_id)
+        .expect("create session dir");
 
     // Simulate daemon writing .session.yaml (happens at process start, before any prompt)
     tddy_core::write_initial_tool_session_metadata(

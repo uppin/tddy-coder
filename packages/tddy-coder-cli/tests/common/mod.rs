@@ -24,7 +24,8 @@ pub fn isolated_presenter_session_dir(label: &str) -> PathBuf {
         n
     ));
     std::fs::create_dir_all(&base).expect("create isolated sessions base");
-    tddy_core::output::create_session_dir_in(&base).expect("create_session_dir_in")
+    tddy_core::output::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
+        .expect("create_session_dir_in")
 }
 
 /// Create a temp directory with a git repo (init, commit, origin/master).

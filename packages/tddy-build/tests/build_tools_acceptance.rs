@@ -103,9 +103,13 @@ impl ARepo {
 
     /// Load the manifest and build `target` with the repository's tools resolving against `host`.
     async fn build(&self, target: &str, host: AHost) -> Result<BuildRecord, BuildError> {
-        let tools = BuildTools::load(&self.tools_dir, Arc::new(host))?;
-        self.build_with(target, &tools, &ExecuteOptions::default())
-            .await
+        let tools = BuildTools::load(&tddy_fs_testing::DiskFs, &self.tools_dir, Arc::new(host))?;
+        self.build_with(
+            target,
+            &tools,
+            &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
+        )
+        .await
     }
 
     /// Build `target` with the given `tools` and `opts`.
@@ -387,12 +391,16 @@ targets:
         .await
         .expect("builds unconfined");
     let sandbox = a_recording_sandbox("hermetic\n");
-    let tools = BuildTools::load(&repo.tools_dir, Arc::new(a_host()))
-        .expect("tools")
-        .with_sandbox(sandbox.clone());
+    let tools = BuildTools::load(
+        &tddy_fs_testing::DiskFs,
+        &repo.tools_dir,
+        Arc::new(a_host()),
+    )
+    .expect("tools")
+    .with_sandbox(sandbox.clone());
     let hermetic = ExecuteOptions {
         hermetic: true,
-        ..ExecuteOptions::default()
+        ..ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs))
     };
 
     // When — the same target builds hermetically, twice

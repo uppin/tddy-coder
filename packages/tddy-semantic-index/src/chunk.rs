@@ -15,25 +15,17 @@ pub struct Chunk {
     pub text: String,
 }
 
-/// Walk `root` and split its indexable text files into [`Chunk`]s (worktree-relative paths).
-///
-/// v1 emits one whole-file chunk per text file. Directories, symlinks, oversized files, and files
-/// whose bytes are not valid UTF-8 (a cheap binary filter) are skipped.
-pub fn chunk_worktree(root: &Path) -> anyhow::Result<Vec<Chunk>> {
-    chunk_worktree_on(&tddy_fs::DiskFs, root)
-}
-
-/// [`chunk_worktree`] through the filesystem port: the same walk, with symlinks not
+/// [`chunk_worktree_on`] through the filesystem port: the same walk, with symlinks not
 /// followed (a symlink is neither a file nor a directory to descend into here).
-pub fn chunk_worktree_on(fs: &dyn tddy_fs::Fs, root: &Path) -> anyhow::Result<Vec<Chunk>> {
+pub fn chunk_worktree_on(fs: &dyn tddy_fs_contract::Fs, root: &Path) -> anyhow::Result<Vec<Chunk>> {
     let mut chunks = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(dir) = pending.pop() {
         for path in fs.read_dir(&dir)? {
             let metadata = fs.metadata(&path)?;
             match metadata.kind {
-                tddy_fs::FsKind::Dir => pending.push(path),
-                tddy_fs::FsKind::File => {
+                tddy_fs_contract::FsKind::Dir => pending.push(path),
+                tddy_fs_contract::FsKind::File => {
                     if metadata.len > MAX_FILE_BYTES {
                         continue;
                     }

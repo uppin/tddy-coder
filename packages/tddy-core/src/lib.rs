@@ -14,7 +14,6 @@ pub use tddy_session_worktree::*;
 pub use tddy_toolcall::*;
 pub use tddy_workflow_engine::*;
 
-pub mod atomic_file;
 pub mod changeset;
 pub mod error;
 pub mod output;
@@ -22,7 +21,6 @@ pub mod ssh_exec;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use atomic_file::{write_atomic, write_atomic_labelled};
 pub use error::{BackendError, ParseError, WorkflowError};
 pub use ssh_exec::{contain_remote_path, shell_single_quote};
 pub use tddy_workflow::{

@@ -162,7 +162,7 @@ mod tests {
         HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host()
+                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                     .with_envs(vec![(var, tools.to_string_lossy().into_owned())])
                     .build(),
             ),

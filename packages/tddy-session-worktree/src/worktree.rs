@@ -86,6 +86,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
                         git,
+                        &tddy_fs::DiskFs,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -154,8 +155,9 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
-                    let worktree_path = add_worktree_for_existing_branch(
+                    let worktree_path = add_worktree_for_existing_branch_on(
                         git,
+                        &tddy_fs::DiskFs,
                         repo_root,
                         &worktree_name,
                         &branch_name,
@@ -208,6 +210,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
         git,
+        &tddy_fs::DiskFs,
         repo_root,
         &worktree_name,
         &branch,
@@ -371,6 +374,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
                         git,
+                        &tddy_fs::DiskFs,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -442,8 +446,9 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
-                    let worktree_path = add_worktree_for_existing_branch(
+                    let worktree_path = add_worktree_for_existing_branch_on(
                         git,
+                        &tddy_fs::DiskFs,
                         repo_root,
                         &worktree_name,
                         &branch_name,
@@ -510,6 +515,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
         git,
+        &tddy_fs::DiskFs,
         repo_root,
         &worktree_name,
         &branch,

@@ -21,7 +21,9 @@ fn the_builtin_agents() -> HostCodingAgents {
     HostCodingAgents::new(
         tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
             .expect("the built-in coding agents load"),
-        Arc::new(tddy_actions::tool::ProcessToolHost),
+        Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )),
     )
 }
 

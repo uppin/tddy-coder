@@ -72,7 +72,7 @@ impl SampleSource for ABrokenSource {
 fn a_store_in(dir: &Path) -> Arc<MetricsStore> {
     Arc::new(
         MetricsStore::open(
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
             dir,
             StoreConfig { retention_days: 7 },
             noon(),
@@ -89,7 +89,7 @@ async fn one_tick_records_process_task_disk_and_limit_series() {
     let _lane = limits
         .register(LimitSpec::new("work_queue.query_branch_lane", LimitKind::Pool).with_capacity(4));
     let (store, sampler) = daemon_store(
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
         SampledSources {
@@ -127,7 +127,7 @@ async fn the_daemon_store_writes_todays_metrics_file_on_its_first_tick() {
     // Given
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (_store, sampler) = daemon_store(
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
         SampledSources {

@@ -49,13 +49,10 @@ impl ToolRegistry {
     /// built-in replaces it **whole**; a new id adds a tool. A missing directory adds nothing (a
     /// fresh `<tddyhome>` has none). Refuses an unknown field, a duplicate id among the overrides,
     /// an unknown dep and a dep cycle — across the merged set.
-    pub fn load(builtin: Self, overrides_dir: &Path) -> Result<Self, ToolError> {
-        Self::load_on(&tddy_fs::DiskFs, builtin, overrides_dir)
-    }
-
-    /// [`ToolRegistry::load`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub fn load_on(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         builtin: Self,
         overrides_dir: &Path,
     ) -> Result<Self, ToolError> {
@@ -66,7 +63,7 @@ impl ToolRegistry {
 
     /// This registry plus one more definition, held under `origin` — a build target's id, for an
     /// inline tool target. An id already held is refused as a duplicate, and the result is validated
-    /// as [`Self::load`] validates its own.
+    /// as [`Self::load_on`] validates its own.
     pub fn with_tool(mut self, def: ToolDef, origin: PathBuf) -> Result<Self, ToolError> {
         insert_unique(&mut self.tools, def, origin)?;
         self.validated()
@@ -75,7 +72,7 @@ impl ToolRegistry {
     /// A registry of exactly `sources` — embedded `(source path, YAML)` files, such as
     /// [`BUILTIN_TOOLS`], [`BUILTIN_SUPPORT_TOOLS`] and an agent-spec crate's specs — validated as
     /// [`Self::builtin`] validates its own: a duplicate id, an unknown dep and a dep cycle are
-    /// refused. Extensions are not checked here; [`Self::load_with_owners`] checks them.
+    /// refused. Extensions are not checked here; [`Self::load_with_owners_on`] checks them.
     pub fn from_embedded(sources: &[(&str, &str)]) -> Result<Self, ToolError> {
         let mut tools = BTreeMap::new();
         for &(source, yaml) in sources {
@@ -86,21 +83,14 @@ impl ToolRegistry {
         Self { tools }.validated()
     }
 
-    /// [`Self::load`], then every tool's `extensions:` checked against `owners`: a key no owner
+    /// [`Self::load_on`], then every tool's `extensions:` checked against `owners`: a key no owner
     /// [`ExtensionOwner::name`]s is [`ToolError::UnknownExtension`], a section its owner refuses is
     /// [`ToolError::ExtensionRejected`] — both naming the file the tool came from (an override, or
     /// the built-in's embedded path).
-    pub fn load_with_owners(
-        builtin: Self,
-        overrides_dir: &Path,
-        owners: &[&dyn ExtensionOwner],
-    ) -> Result<Self, ToolError> {
-        Self::load_with_owners_on(&tddy_fs::DiskFs, builtin, overrides_dir, owners)
-    }
-
-    /// [`ToolRegistry::load_with_owners`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub fn load_with_owners_on(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         builtin: Self,
         overrides_dir: &Path,
         owners: &[&dyn ExtensionOwner],
@@ -285,7 +275,10 @@ fn insert_unique(
 }
 
 /// The override files in `dir`, keyed by id. A missing directory has none.
-fn read_overrides(fs: &dyn tddy_fs::Fs, dir: &Path) -> Result<BTreeMap<String, Entry>, ToolError> {
+fn read_overrides(
+    fs: &dyn tddy_fs_contract::Fs,
+    dir: &Path,
+) -> Result<BTreeMap<String, Entry>, ToolError> {
     let mut overrides = BTreeMap::new();
     for file in yaml_files_in(fs, dir)? {
         let yaml = fs.read_to_string(&file).map_err(|e| ToolError::Parse {
@@ -300,7 +293,7 @@ fn read_overrides(fs: &dyn tddy_fs::Fs, dir: &Path) -> Result<BTreeMap<String, E
 
 /// The `*.yaml` and `*.yml` files directly in `dir`, sorted by name so that a duplicate id is always
 /// reported against the same pair of files.
-fn yaml_files_in(fs: &dyn tddy_fs::Fs, dir: &Path) -> Result<Vec<PathBuf>, ToolError> {
+fn yaml_files_in(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Result<Vec<PathBuf>, ToolError> {
     let entries = match fs.read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -310,7 +303,7 @@ fn yaml_files_in(fs: &dyn tddy_fs::Fs, dir: &Path) -> Result<Vec<PathBuf>, ToolE
     for path in entries {
         // `metadata_follow`, as before: `is_file` follows a link.
         if is_yaml(&path)
-            && matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs::FsKind::File)
+            && matches!(fs.metadata_follow(&path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
         {
             files.push(path);
         }
