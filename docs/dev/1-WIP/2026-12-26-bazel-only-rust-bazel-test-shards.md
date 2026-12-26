@@ -97,16 +97,16 @@ nextest retried twice; Bazel does not until this node sets it.
 
 ## Scope
 
-- [ ] Implement the splitter: whole packages, weighed by test-target count, largest first.
-- [ ] Implement the log converter from recorded `test.log` samples.
-- [ ] Turn the `Bazel` job into a select job, shard jobs and a sum named `Bazel`; restore the repository cache in each shard, save it from one.
-- [ ] Publish the reports and check `scripts/ci-status.sh` reads them.
-- [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`.
-- [ ] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
-- [ ] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
-- [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Implement the splitter: whole packages, weighed by test-target count, largest first.
+- [x] Implement the log converter from recorded `test.log` samples.
+- [x] Turn the `Bazel` job into a select job, shard jobs and a sum named `Bazel`; restore the repository cache in each shard, save it from one. Saved from a job of its own, `Bazel cache`.
+- [ ] Publish the reports and check `scripts/ci-status.sh` reads them. — published per shard; that `ci-status.sh` prints them is read from the script only, to be seen on the first CI run
+- [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`. — not measured: needs the first full CI run; 4 shards until then
+- [x] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
+- [x] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
+- [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`. — job added and needed by `Bazel`; not measured yet
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -125,14 +125,14 @@ Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each
 
 ## Implementation Milestones
 
-1. [ ] Implement the splitter: whole packages, weighed by test-target count, largest first.
-2. [ ] Implement the log converter from recorded `test.log` samples.
-3. [ ] Turn the `Bazel` job into a select job, shard jobs and a sum named `Bazel`; restore the repository cache in each shard, save it from one.
-4. [ ] Publish the reports and check `scripts/ci-status.sh` reads them.
-5. [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`.
-6. [ ] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
-7. [ ] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
-8. [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`.
+1. [x] Implement the splitter: whole packages, weighed by test-target count, largest first.
+2. [x] Implement the log converter from recorded `test.log` samples.
+3. [x] Turn the `Bazel` job into a select job, shard jobs and a sum named `Bazel`; restore the repository cache in each shard, save it from one. Saved from a job of its own, `Bazel cache`.
+4. [ ] Publish the reports and check `scripts/ci-status.sh` reads them. — published per shard; that `ci-status.sh` prints them is read from the script only, to be seen on the first CI run
+5. [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`. — not measured: needs the first full CI run; 4 shards until then
+6. [x] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
+7. [x] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
+8. [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`. — job added and needed by `Bazel`; not measured yet
 
 ## Testing Plan
 
@@ -202,8 +202,8 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass — no package is touched; the Bazel script tests pass (155)
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
