@@ -135,7 +135,12 @@ fn a_daemon_signing_in_with_real_github_does_not_start_with_the_switch() {
     ));
 
     // When auth is wired at startup
-    let built = tddy_daemon_auth::build_auth_entries(&config, "127.0.0.1", 8080);
+    let built = tddy_daemon_auth::build_auth_entries(
+        &config,
+        "127.0.0.1",
+        8080,
+        tddy_fs_testing::disk_fs(),
+    );
 
     // Then the daemon refuses to start, naming the setting and what it needs
     let error = built
@@ -173,7 +178,8 @@ fn the_dev_vault_posture_of(file: &str) -> (bool, bool) {
     let path = dir.path().join(file);
     std::fs::copy(&checked_in, &path).expect("the dev config is copied");
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("the users file is written");
-    let config = DaemonConfig::load(&path).expect("the dev config loads");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the dev config loads");
     let github = config.github.as_ref().expect("a dev config signs in");
     let without_passphrase = tddy_daemon_auth::dev_vault::vaults_without_passphrase(github)
         .expect("a stub dev daemon may open its vaults without a passphrase");
@@ -220,7 +226,7 @@ fn a_daemon_from(yaml: &str) -> DaemonConfig {
     std::fs::write(&path, yaml).expect("the config is written");
     // Every load needs a users.yaml beside the config; this daemon maps nobody
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("the users file is written");
-    DaemonConfig::load(&path).expect("the config loads")
+    DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads")
 }
 
 /// The credential vaults in `storage` — not the daemon's signing key, which lives there too.

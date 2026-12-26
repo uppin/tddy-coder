@@ -67,6 +67,7 @@ fn a_worker() -> AWorker {
         tddy_git_exec_contract::GitProgram::new("git"),
         request_reader,
         response_writer,
+        tddy_fs_testing::disk_fs(),
     );
     let fake_git_dir = tempfile::tempdir().unwrap();
     a_fake_git_in(fake_git_dir.path());

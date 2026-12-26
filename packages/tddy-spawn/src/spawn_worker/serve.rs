@@ -18,6 +18,7 @@ use crate::git_progress::GitProgress;
 /// written its result.
 pub(super) fn serve(
     git: GitProgram,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     request_reader: super::PipeEnd,
     response_writer: super::PipeEnd,
 ) {
@@ -35,12 +36,18 @@ pub(super) fn serve(
             };
             log::info!("spawn_worker: received request ({} bytes)", line.len());
             let out = &response_writer;
-            scope.spawn(move || serve_line(git, &line, out));
+            let fs = &*fs;
+            scope.spawn(move || serve_line(git, fs, &line, out));
         }
     });
 }
 
-fn serve_line(git: &GitProgram, line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
+fn serve_line(
+    git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
+    line: &str,
+    out: &Arc<Mutex<super::PipeEnd>>,
+) {
     let envelope: WorkerEnvelope = match serde_json::from_str(line) {
         Ok(envelope) => envelope,
         Err(e) => {
@@ -61,12 +68,14 @@ fn serve_line(git: &GitProgram, line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
             // The wait thread of the child outlives this request, so its report owns the pipe.
             let pipe = Arc::clone(out);
             run_spawn(
+                fs,
                 &req,
                 Some(Box::new(move |pid, exit| report_exit(&pipe, id, pid, exit))),
             )
         }
         WorkerRequest::Clone(req) => run_clone(
             git,
+            fs,
             &req,
             |pid| write_event(out, id, WorkerEvent::Started { pid }),
             |progress| write_event(out, id, WorkerEvent::CloneProgress(progress)),
@@ -78,6 +87,7 @@ fn serve_line(git: &GitProgram, line: &str, out: &Arc<Mutex<super::PipeEnd>>) {
 
 fn run_clone(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     req: &CloneRequest,
     on_started: impl FnOnce(u32),
     on_progress: impl FnMut(GitProgress),
@@ -87,7 +97,7 @@ fn run_clone(
         req.os_user,
         req.destination
     );
-    let result = req.run(git, on_started, on_progress);
+    let result = req.run(git, fs, on_started, on_progress);
     match &result {
         Ok(()) => log::info!("spawn_worker: clone_as_user ok dest={}", req.destination),
         Err(e) => log::warn!(

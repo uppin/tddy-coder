@@ -30,7 +30,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_fs::Fs as _;
 use tddy_remote_shell::{
     command_head, run_to_end, stream, ChildOutput, ExecObserver, ExecOutput, ExecRequest,
     InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
@@ -63,16 +62,22 @@ pub struct OsUserShell {
     os_user: String,
     backend: SpawnBackendChoice,
     agent_socket: Option<PathBuf>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl OsUserShell {
     /// A shell running as `os_user` through `backend`.
     #[must_use]
-    pub fn new(os_user: impl Into<String>, backend: SpawnBackendChoice) -> Self {
+    pub fn new(
+        os_user: impl Into<String>,
+        backend: SpawnBackendChoice,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             os_user: os_user.into(),
             backend,
             agent_socket: None,
+            fs,
         }
     }
 
@@ -149,9 +154,9 @@ impl OsUserShell {
     /// `<home>/.local/bin`, any configured `spawn_path_extra` from `<home>/.tddy/config.yaml`,
     /// and standard POSIX system directories (`/usr/local/bin:/usr/bin:/bin`).
     #[cfg(unix)]
-    pub fn relayed_path_for_home(home: &Path) -> String {
+    pub fn relayed_path_for_home(fs: &dyn tddy_fs_contract::Fs, home: &Path) -> String {
         let mut entries = vec![home.join(".local/bin").display().to_string()];
-        if let Some(extra) = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(home)
+        if let Some(extra) = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(fs, home)
             .map(|extra| extra.trim().to_string())
             .filter(|extra| !extra.is_empty())
         {
@@ -187,7 +192,7 @@ impl OsUserShell {
             .home;
         env.insert(
             "PATH".to_string(),
-            Self::relayed_path_for_home(Path::new(&home)),
+            Self::relayed_path_for_home(&*self.fs, Path::new(&home)),
         );
         env.insert("HOME".to_string(), home);
         Ok(env)
@@ -203,10 +208,10 @@ impl OsUserShell {
         socket_path: &Path,
         command: &str,
     ) -> Result<RelayedChild, RemoteShellError> {
-        let relay = bind_private_relay_socket().map_err(|error| {
+        let relay = bind_private_relay_socket(&self.fs).map_err(|error| {
             RemoteShellError::Spawn(format!("binding the relay socket: {error}"))
         })?;
-        let stderr_relay = bind_private_relay_socket().map_err(|error| {
+        let stderr_relay = bind_private_relay_socket(&self.fs).map_err(|error| {
             RemoteShellError::Spawn(format!("binding the relay stderr socket: {error}"))
         })?;
         let client = connect_supervisor(socket_path).await.map_err(|error| {
@@ -406,14 +411,15 @@ struct RelayedChild {
 struct RelaySocket {
     listener: tokio::net::UnixListener,
     path: PathBuf,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 #[cfg(unix)]
 impl Drop for RelaySocket {
     fn drop(&mut self) {
-        // `DiskFs`: the socket is bound on the real disk by `tokio` below, so its removal lands
-        // on the same filesystem it was bound on — never a memory one.
-        let _ = tddy_fs::DiskFs.remove_file(&self.path);
+        // The socket is bound on the real disk by `tokio` below, so the port handed to the shell
+        // must be the disk the socket is bound on — never a memory one.
+        let _ = self.fs.remove_file(&self.path);
     }
 }
 
@@ -426,10 +432,12 @@ impl Drop for RelaySocket {
 /// `RelayEndpoint::socket_dir` the coding-agent relays are given) rather than a per-process temp
 /// one.
 #[cfg(unix)]
-fn bind_private_relay_socket() -> io::Result<RelaySocket> {
+fn bind_private_relay_socket(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> io::Result<RelaySocket> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!("tddy-relay-{}", std::process::id()));
-    tddy_fs::DiskFs.create_dir_all_with_mode(&dir, 0o700)?;
+    fs.create_dir_all_with_mode(&dir, 0o700)?;
     let path = dir.join(format!(
         "r{}-{}.sock",
         std::process::id(),
@@ -443,6 +451,7 @@ fn bind_private_relay_socket() -> io::Result<RelaySocket> {
     Ok(RelaySocket {
         listener: tokio::net::UnixListener::bind(&path)?,
         path,
+        fs: std::sync::Arc::clone(fs),
     })
 }
 

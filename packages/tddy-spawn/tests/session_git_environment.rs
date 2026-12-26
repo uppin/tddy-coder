@@ -78,7 +78,8 @@ fn plan_with(git_environment: &[(String, String)]) -> anyhow::Result<spawner::Se
     let data_dir = tempfile::tempdir().unwrap();
     let tools = tempfile::tempdir().unwrap();
     let tool = a_tool_that_dumps_its_environment(tools.path(), &tools.path().join("env"));
-    spawner::plan_session_child(
+    spawner::plan_session_child_on(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),
@@ -176,6 +177,7 @@ fn a_spawned_child_starts_with_the_commit_identity_in_its_environment() {
 
     // When a session is spawned for a project that acts as ada
     spawner::spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),
@@ -224,6 +226,7 @@ fn a_spawned_child_is_not_handed_the_daemons_github_token_by_inheritance() {
 
     // When a session child is spawned
     spawner::spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),

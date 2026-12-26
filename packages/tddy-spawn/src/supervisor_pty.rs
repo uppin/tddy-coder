@@ -9,7 +9,6 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_fs::Fs as _;
 use tddy_supervisor::{SessionState, SpawnPtyRequest, SupervisorClient};
 
 /// Wrap `argv` as `["-c", "exec \"$@\"", "sh", argv[0], argv[1], ...]` for `/bin/sh`, preserving
@@ -35,6 +34,7 @@ pub struct SupervisedPtySpawn {
 /// Request `tddy-supervisor` at `supervisor_socket` to spawn `argv` in a fresh PTY as `os_user`,
 /// receiving the PTY master descriptor back over a private caller-owned Unix socket via `SCM_RIGHTS`.
 pub async fn spawn_pty_via_supervisor(
+    fs: &dyn tddy_fs_contract::Fs,
     supervisor_socket: &Path,
     os_user: &str,
     argv: &[String],
@@ -50,8 +50,7 @@ pub async fn spawn_pty_via_supervisor(
     ));
     // The handover socket is the supervisor's only proof of who called: its directory is
     // created owner-only up front, through the filesystem port like all production disk I/O.
-    tddy_fs::DiskFs
-        .create_dir_all_with_mode(&pty_dir, 0o700)
+    fs.create_dir_all_with_mode(&pty_dir, 0o700)
         .map_err(|error| anyhow::anyhow!("create the PTY handover directory: {error}"))?;
     let pty_socket = pty_dir.join("pty.sock");
     let listener = tokio::net::UnixListener::bind(&pty_socket)
@@ -80,8 +79,8 @@ pub async fn spawn_pty_via_supervisor(
     // The path has served its purpose: the handover rides the accepted connection, so the
     // socket and its directory are removed rather than left for the next spawn to trip over.
     drop(listener);
-    let _ = tddy_fs::DiskFs.remove_file(&pty_socket);
-    let _ = tddy_fs::DiskFs.remove_dir(&pty_dir);
+    let _ = fs.remove_file(&pty_socket);
+    let _ = fs.remove_dir(&pty_dir);
     let std_stream = stream
         .into_std()
         .map_err(|error| anyhow::anyhow!("take the PTY handover socket: {error}"))?;
