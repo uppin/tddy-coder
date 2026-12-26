@@ -12,12 +12,9 @@ on:
   workflow_dispatch:
 
 # Keyed on the event too, so a manual dispatch never cancels the pull_request run of the same branch.
-#
-# Only a pull request's push cancels the run in flight. A run on master finishes, and the newest master
-# commit waits for it (docs/dev/guides/ci.md § Master runs finish).
 concurrency:
   group: storybook-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

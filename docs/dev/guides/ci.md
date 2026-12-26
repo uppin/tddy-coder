@@ -754,22 +754,6 @@ do not cancel each other.
 A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.
 
-## Master runs finish
-
-A push to a pull request cancels that pull request's run in flight: its result is worthless once the branch moves. A
-run on `master` is never cancelled, in any of the five workflows that run there (`ci.yml`, `bazel.yml`, `web.yml`,
-`vm-tests.yml`, `storybook.yml`): `cancel-in-progress` is true for `pull_request` events only. Before, each merge
-cancelled the run of the one before it, and under steady merges `master` CI never completed.
-
-GitHub keeps one running and one waiting run per concurrency group, and a newer run replaces the waiting one. So runs do
-not pile up, and not every `master` commit gets a run: a commit merged while another waited shows its runs as
-cancelled. Each workflow picks its own next commit, so two workflows may complete on different ones. To say that
-`master` is green, name one commit on which all five completed.
-
-A manual run without a profile shares its branch's group in `ci.yml`, `bazel.yml` and `vm-tests.yml`: it waits for the
-run in flight instead of cancelling it. `scripts/master-runs-finish.test.ts` pins the rule for every workflow that a
-push to `master` starts.
-
 ## Snapshot release
 
 After every push to `master` whose CI and Web runs both finished green, GitHub

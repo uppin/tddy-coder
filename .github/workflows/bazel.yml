@@ -48,7 +48,7 @@ on:
 # the next push would leave a busy master never saving. Master runs queue instead.
 concurrency:
   group: bazel-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read

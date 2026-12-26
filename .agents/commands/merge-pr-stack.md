@@ -418,7 +418,7 @@ this same stack.
   `reviewDecision` and the review states per PR during the sweep). That record is the decision
   `/pr-stack-rebase` step 8 asks for before force-pushing a reviewed PR — Wave 2 never stops per
   layer, and re-requests review on each dismissed PR after its push.
-- **Say what a force-push costs on CI.** `ci.yml` cancels a pull request's run on a new push, so each
+- **Say what a force-push costs on CI.** `ci.yml` sets `cancel-in-progress: true` per PR, so each
   push cancels the run still in flight and starts a fresh one; a cold cache makes that ~25 minutes
   of wall clock before `Rust tests` even reports. That is the reason for one push per layer, not
   one per comment.

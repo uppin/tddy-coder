@@ -30,6 +30,3 @@ Feature docs: [build/bazel.md](../../ft/build/bazel.md), [build/snapshot-release
 ## Not proven when this was written
 
 The release build on arm64, the master-only jobs on Bazel's binaries and `./release` on macOS had no run.
-
-**Master runs finish:** in the five workflows that run on `master`, `cancel-in-progress` is now true for `pull_request`
-events only, so a merge no longer cancels the `master` run before it. `scripts/master-runs-finish.test.ts` pins it.
