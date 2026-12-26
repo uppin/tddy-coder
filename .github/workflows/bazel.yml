@@ -10,9 +10,7 @@ name: Bazel
 #
 #   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
 #   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
-#                         publishes a JUnit report with one case per Rust test (scripts/bazel-junit.ts);
-#                         the shard that builds tddy-tools also captures one crate's coverage through
-#                         Bazel with it (scripts/bazel-coverage-check.ts)
+#                         publishes a JUnit report with one case per Rust test (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh)
 #   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
