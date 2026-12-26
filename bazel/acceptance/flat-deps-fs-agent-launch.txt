@@ -1,7 +1,7 @@
 # refactor(fs): inject the Fs port into agent-launch, coder, tools and session-split (#flat-deps 15/15)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/flat-deps-fs-agent-launch.txt (plus //tools/flat-dependencies:guard_test and :lines_test)
 # build <label> must build; test <label> must build and pass.
-build //packages/tddy-tools:bin-execute-tool-stdio-fixture
+build //packages/tddy-tools/whole:tddy-tools-whole
 build //packages/tddy-agent-launch:tddy-agent-launch
 build //packages/tddy-coder:tddy-coder
 build //packages/tddy-fs-testing:tddy-fs-testing
@@ -127,7 +127,7 @@ test //packages/tddy-tools:test-session_hook_pending_question
 test //packages/tddy-tools:test-session_source_unit
 test //packages/tddy-tools:test-session_tool_livekit_dispatch
 test //packages/tddy-tools:test-session_tool_livekit_room_cache
-test //packages/tddy-tools:test-session_tool_stdio_rpc_dispatch
+test //packages/tddy-tools/whole:test-session_tool_stdio_rpc_dispatch
 test //packages/tddy-tools:test-session_tool_streaming_dispatch
 test //packages/tddy-tools:test-spawn_conversation_universal
 test //packages/tddy-tools:test-ssh_exec_replaces_refusal
