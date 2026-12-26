@@ -30,9 +30,8 @@
 //! and the kernel is what this chain keeps stock.
 
 use tddy_vm::cloud_init::{CloudInitUser, CloudInitUserData, CloudInitWriteFile};
-use tddy_vm::tddy_host::{
-    ninep_capable_kernel_command, release_prerequisites_command, GUEST_BAZEL_CONFIG_COMMAND,
-};
+use tddy_vm::guest_toolchain::{release_prerequisites_command, GUEST_BAZEL_CONFIG_COMMAND};
+use tddy_vm::tddy_host::ninep_capable_kernel_command;
 
 /// The unprivileged account the daemon runs as on the test host.
 pub const TDDY_SERVICE_USERNAME: &str = "tddy";

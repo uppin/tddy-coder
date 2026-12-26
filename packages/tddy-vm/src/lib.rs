@@ -1,6 +1,7 @@
 pub mod build;
 pub mod cloud_init;
 pub mod derived;
+pub mod guest_toolchain;
 pub mod host_lifecycle;
 pub mod image_import;
 pub mod library;

@@ -6,11 +6,13 @@
 
 use pretty_assertions::assert_eq;
 use tddy_vm::cloud_init::reset_cloud_init_and_reboot;
+use tddy_vm::guest_toolchain::{
+    release_prerequisites_command, GUEST_BAZELISK_PATH, GUEST_BAZELISK_SHA256_AMD64,
+    GUEST_BAZELISK_SHA256_ARM64, GUEST_BAZELISK_VERSION, GUEST_BAZEL_CONFIG_COMMAND,
+};
 use tddy_vm::tddy_host::{
-    daemon_config_yaml, ninep_capable_kernel_command, release_prerequisites_command,
-    tddy_host_user_data, LiveKitCommonRoom, TddyHostSpec, GUEST_BAZELISK_PATH,
-    GUEST_BAZELISK_SHA256_AMD64, GUEST_BAZELISK_SHA256_ARM64, GUEST_BAZELISK_VERSION,
-    GUEST_BAZEL_CONFIG_COMMAND, GUEST_CHECKOUT_DIR, GUEST_SOURCE_MOUNT, TDDY_SOURCE_MOUNT_TAG,
+    daemon_config_yaml, ninep_capable_kernel_command, tddy_host_user_data, LiveKitCommonRoom,
+    TddyHostSpec, GUEST_CHECKOUT_DIR, GUEST_SOURCE_MOUNT, TDDY_SOURCE_MOUNT_TAG,
 };
 
 fn a_tddy_host_spec() -> TddyHostSpec {

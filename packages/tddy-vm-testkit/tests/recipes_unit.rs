@@ -262,7 +262,7 @@ fn gives_only_the_builder_what_the_release_build_needs() {
     assert!(
         builder
             .runcmd
-            .contains(&tddy_vm::tddy_host::release_prerequisites_command()),
+            .contains(&tddy_vm::guest_toolchain::release_prerequisites_command()),
         "the builder must install the launcher: {:?}",
         builder.runcmd
     );
@@ -284,7 +284,7 @@ fn installs_the_launcher_in_the_booted_builder_before_running_release() {
     // Then the first command is the pinned install, as root, and the second builds
     assert!(
         prerequisites.starts_with("sudo sh -c '")
-            && prerequisites.contains(&tddy_vm::tddy_host::release_prerequisites_command()),
+            && prerequisites.contains(&tddy_vm::guest_toolchain::release_prerequisites_command()),
         "prerequisites: {prerequisites}"
     );
     assert!(release.ends_with("./release"), "release: {release}");
@@ -301,7 +301,7 @@ fn builds_the_release_in_the_builder_without_the_nix_profile() {
         "./release needs no nix shell: {release}"
     );
     assert!(
-        release.contains(tddy_vm::tddy_host::GUEST_BAZEL_CONFIG_COMMAND),
+        release.contains(tddy_vm::guest_toolchain::GUEST_BAZEL_CONFIG_COMMAND),
         "release: {release}"
     );
 }
