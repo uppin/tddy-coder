@@ -28,6 +28,7 @@ tddy_rust_crate(
     ],
     excluded_tests = [
         "tests/branch_owner_unit.rs",
+        "tests/real_git_interop.rs",
         "tests/remote_git_livekit_acceptance.rs",
         "tests/remote_git_relay_acceptance.rs",
         "tests/remote_git_ssh_serve_acceptance.rs",

@@ -140,6 +140,7 @@ test  //packages/tddy-worktree-service:test-worktree_sync_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_rpc
 excluded packages/tddy-worktree-service/tests/branch_owner_unit.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
+excluded packages/tddy-worktree-service/tests/real_git_interop.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
 excluded packages/tddy-worktree-service/tests/remote_git_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
 excluded packages/tddy-worktree-service/tests/remote_git_relay_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
 excluded packages/tddy-worktree-service/tests/remote_git_ssh_serve_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
