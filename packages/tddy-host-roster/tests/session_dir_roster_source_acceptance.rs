@@ -13,6 +13,7 @@ use tddy_core::{
     unified_session_dir_path, write_changeset_on, write_session_metadata_on, Changeset,
     SessionMetadata, SessionTarget, WorkItem,
 };
+use tddy_fs_testing::Fs;
 use tddy_host_roster::{AutoHost, RosterHostKind, RosterSessionSource, SessionDirRosterSource};
 
 const LAPTOP: &str = "laptop";
@@ -27,18 +28,28 @@ fn a_session(
     orchestrator: Option<&str>,
     shape: impl FnOnce(&mut SessionMetadata),
 ) -> PathBuf {
+    a_session_on(&tddy_fs_testing::DiskFs, base, id, orchestrator, shape)
+}
+
+/// [`a_session`] held by `fs`.
+fn a_session_on(
+    fs: &dyn Fs,
+    base: &Path,
+    id: &str,
+    orchestrator: Option<&str>,
+    shape: impl FnOnce(&mut SessionMetadata),
+) -> PathBuf {
     let dir = unified_session_dir_path(base, id);
-    std::fs::create_dir_all(&dir).expect("the session dir");
+    fs.create_dir_all(&dir).expect("the session dir");
     let mut metadata: SessionMetadata = serde_yaml::from_str(&format!(
         "session_id: {id}\nproject_id: tddy-coder\ncreated_at: 2026-12-04T10:00:00Z\nupdated_at: 2026-12-04T10:00:00Z\nstatus: active\n"
     ))
     .expect("minimal session metadata");
     shape(&mut metadata);
-    write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata)
-        .expect("write .session.yaml");
+    write_session_metadata_on(fs, &dir, &metadata).expect("write .session.yaml");
     if let Some(orchestrator) = orchestrator {
         write_changeset_on(
-            &tddy_fs_testing::DiskFs,
+            fs,
             &dir,
             &Changeset {
                 orchestrator_session_id: Some(orchestrator.to_string()),
@@ -208,6 +219,61 @@ async fn a_queue_item_linked_to_a_session_on_another_daemon_contributes_that_dae
             ),
             (
                 "remote-worker".to_string(),
+                "workstation-b".to_string(),
+                RosterHostKind::Daemon
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn sessions_held_only_by_the_filesystem_port_contribute_their_hosts() {
+    // Given — an orchestrator, a split child of it and a work item's session, none on the real disk
+    let fs = tddy_fs_testing::mem_fs();
+    let base = Path::new("/in-memory/tddy-home");
+    a_session_on(&*fs, base, ORCHESTRATOR, None, |_| {});
+    a_session_on(&*fs, base, "split-child", Some(ORCHESTRATOR), |m| {
+        m.agent_daemon_instance_id = Some("workstation-b".to_string());
+    });
+    a_session_on(&*fs, base, "queued-worker", None, |m| {
+        m.agent_daemon_instance_id = Some("gpu-box".to_string());
+    });
+    let queues = SessionWorkQueues::with_fs(base.join("sessions"), fs.clone());
+    queues
+        .create_for_session(ORCHESTRATOR, "tddy-coder", 1_796_400_000_000)
+        .expect("the queue is created");
+    queues
+        .update(ORCHESTRATOR, |queue| {
+            queue.nodes.push(WorkItem {
+                node_id: "n1".to_string(),
+                session_id: Some("queued-worker".to_string()),
+                ..Default::default()
+            })
+        })
+        .expect("the item is added");
+
+    // When
+    let hosts = SessionDirRosterSource::new(fs, LAPTOP)
+        .auto_hosts(base, ORCHESTRATOR)
+        .await
+        .expect("the hosts are read");
+
+    // Then
+    assert_eq!(
+        hosts_by_session(&hosts),
+        vec![
+            (
+                ORCHESTRATOR.to_string(),
+                LAPTOP.to_string(),
+                RosterHostKind::Daemon
+            ),
+            (
+                "queued-worker".to_string(),
+                "gpu-box".to_string(),
+                RosterHostKind::Daemon
+            ),
+            (
+                "split-child".to_string(),
                 "workstation-b".to_string(),
                 RosterHostKind::Daemon
             ),

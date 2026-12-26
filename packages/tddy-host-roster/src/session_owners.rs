@@ -25,7 +25,7 @@ pub type OsUsersOf = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 pub struct ConfiguredSessionOwners {
     os_users_of: OsUsersOf,
     sessions_base_of: SessionsBaseOf,
-    /// Where a session's label is read from.
+    /// Where the session dirs are looked up and a session's label is read from.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
@@ -49,7 +49,8 @@ impl SessionOwners for ConfiguredSessionOwners {
             let Some(base) = (self.sessions_base_of)(&os_user) else {
                 continue;
             };
-            if !tddy_core::unified_session_dir_path(&base, session_id).is_dir() {
+            let dir = tddy_core::unified_session_dir_path(&base, session_id);
+            if !crate::is_dir(&*self.fs, &dir) {
                 continue;
             }
             return Some((

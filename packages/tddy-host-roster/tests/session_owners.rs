@@ -191,3 +191,22 @@ fn a_session_held_without_metadata_is_owned_and_named_by_its_short_id() {
     // Then — ownership stands (the directory proves it); the label falls to the short session id
     assert_eq!(owner, Some(("ada".to_string(), "orchestr".to_string())));
 }
+
+#[test]
+fn a_session_held_only_by_the_filesystem_port_is_owned() {
+    // Given — ada's session dir exists in the port's filesystem, not on the real disk
+    let fs = tddy_fs_testing::mem_fs();
+    fs.create_dir_all(&std::path::Path::new("/in-memory/ada/sessions").join(ORCHESTRATOR))
+        .expect("the session dir");
+    let owners = ConfiguredSessionOwners::new(
+        fs,
+        Arc::new(|| vec!["ada".to_string()]),
+        Arc::new(|os_user: &str| Some(PathBuf::from("/in-memory").join(os_user))),
+    );
+
+    // When
+    let owner = owners.owner_of(ORCHESTRATOR);
+
+    // Then
+    assert_eq!(owner, Some(("ada".to_string(), "orchestr".to_string())));
+}

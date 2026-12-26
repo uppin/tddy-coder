@@ -64,17 +64,16 @@ impl SessionDirRosterSource {
         let local = self.local_daemon_instance_id.as_str();
         let mut hosts = Vec::new();
         let sessions_dir = sessions_base.join("sessions");
-        match std::fs::read_dir(&sessions_dir) {
+        match self.fs.read_dir(&sessions_dir) {
             Ok(entries) => {
-                for entry in entries.flatten() {
-                    let dir = entry.path();
+                for dir in entries {
                     let Some(name) = dir
                         .file_name()
                         .map(|name| name.to_string_lossy().into_owned())
                     else {
                         continue;
                     };
-                    if name == session_id || !dir.is_dir() {
+                    if name == session_id || !crate::is_dir(&*self.fs, &dir) {
                         continue;
                     }
                     let Ok(changeset) = read_changeset_on(&*self.fs, &dir) else {
@@ -122,7 +121,7 @@ impl SessionDirRosterSource {
                 }
                 if let Some(child_id) = node.session_id.as_deref() {
                     let dir = unified_session_dir_path(sessions_base, child_id);
-                    if dir.is_dir() {
+                    if crate::is_dir(&*self.fs, &dir) {
                         if let Ok(meta) = read_session_metadata_on(&*self.fs, &dir) {
                             hosts.extend(hosts_of_metadata(local, child_id, &meta));
                         }

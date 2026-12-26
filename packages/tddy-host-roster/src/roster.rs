@@ -25,6 +25,8 @@ pub type SessionsBaseOf = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 /// Everything a roster reads through.
 pub struct HostRosterDeps {
     pub sessions_base_of: SessionsBaseOf,
+    /// Where a caller's session dir is looked up.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub store: HostRosterStore,
     /// The launch scripts cached per host, in the tddy home (the sessions base) of the caller —
     /// one copy per host, whichever session put it, so every start on the host reads it.
@@ -86,7 +88,7 @@ impl HostRoster {
         let base = (self.deps.sessions_base_of)(&caller.os_user)
             .ok_or_else(|| RosterError::NotOwner(session_id.to_string()))?;
         let dir = base.join("sessions").join(session_id);
-        if !dir.is_dir() {
+        if !crate::is_dir(&*self.deps.fs, &dir) {
             return Err(RosterError::NoSuchSession(session_id.to_string()));
         }
         Ok(ResolvedSession { base, dir })

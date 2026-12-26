@@ -585,6 +585,7 @@ pub fn wire_host_roster(
     let daemons = build_roster_daemon_disk(config, &local_id, tddy_data_dir, common_room_slot);
     let roster = Arc::new(HostRoster::new(HostRosterDeps {
         sessions_base_of: sessions_base_resolver.clone(),
+        fs: Arc::new(tddy_fs::DiskFs),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
         sessions: Arc::new(SessionDirRosterSource::new(
