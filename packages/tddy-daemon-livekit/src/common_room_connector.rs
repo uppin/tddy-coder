@@ -25,7 +25,7 @@ pub struct CommonRoomParts {
     /// Peer discovery's handles, `None` when this daemon assembled none.
     pub peer_discovery: Option<PeerDiscoveryHandles>,
     /// The daemon's metrics, when the runtime built a registry.
-    pub metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    pub metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
     /// The daemon's one open-rooms counter.
     pub open_rooms: Arc<OpenRooms>,
 }

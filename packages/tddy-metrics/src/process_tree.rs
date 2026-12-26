@@ -9,21 +9,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::io;
 
-/// One process, read once.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ProcessReading {
-    pub pid: u32,
-    pub ppid: u32,
-    /// The kernel's short name: `/proc/<pid>/comm` on Linux, `pbi_comm` on macOS.
-    pub command: String,
-    pub resident_bytes: u64,
-    /// macOS `ri_phys_footprint`; Linux `RssAnon` + `VmSwap`.
-    pub footprint_bytes: u64,
-    /// User + system time of this process.
-    pub cpu_seconds: f64,
-    /// User + system time of the children this process has waited for.
-    pub reaped_children_cpu_seconds: f64,
-}
+pub use crate::api::{ProcessReading, ProcessTree};
 
 /// `pid`, now. `NotFound` when no process has it; `PermissionDenied` when this process may not
 /// inspect it.
@@ -31,73 +17,11 @@ pub fn read_process(pid: u32) -> io::Result<ProcessReading> {
     platform::read_process(pid)
 }
 
-/// The processes descending from a set of roots, the roots included, each once.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ProcessTree {
-    processes: Vec<ProcessReading>,
-}
-
-impl ProcessTree {
-    /// Walk the descendants of `roots` now. `NotFound` when a root has no process;
-    /// `PermissionDenied` when any process of the tree cannot be read. A descendant that exits
-    /// between being listed and being read is not in the tree.
-    pub fn walk(roots: &[u32]) -> io::Result<ProcessTree> {
-        Ok(ProcessTree {
-            processes: platform::walk(roots)?,
-        })
-    }
-
-    /// A tree of exactly these readings.
-    #[must_use]
-    pub fn from_readings(readings: Vec<ProcessReading>) -> ProcessTree {
-        ProcessTree {
-            processes: readings,
-        }
-    }
-
-    #[must_use]
-    pub fn processes(&self) -> &[ProcessReading] {
-        &self.processes
-    }
-
-    #[must_use]
-    pub fn process_count(&self) -> usize {
-        self.processes.len()
-    }
-
-    /// Σ resident set size.
-    #[must_use]
-    pub fn resident_bytes(&self) -> u64 {
-        self.processes.iter().map(|p| p.resident_bytes).sum()
-    }
-
-    /// Σ footprint.
-    #[must_use]
-    pub fn footprint_bytes(&self) -> u64 {
-        self.processes.iter().map(|p| p.footprint_bytes).sum()
-    }
-
-    /// Σ (`cpu_seconds` + `reaped_children_cpu_seconds`).
-    #[must_use]
-    pub fn cpu_seconds(&self) -> f64 {
-        self.processes
-            .iter()
-            .map(|p| p.cpu_seconds + p.reaped_children_cpu_seconds)
-            .sum()
-    }
-
-    /// The `n` largest by footprint, largest first; equal footprints by ascending pid.
-    #[must_use]
-    pub fn largest_by_footprint(&self, n: usize) -> Vec<&ProcessReading> {
-        let mut largest: Vec<&ProcessReading> = self.processes.iter().collect();
-        largest.sort_by(|a, b| {
-            b.footprint_bytes
-                .cmp(&a.footprint_bytes)
-                .then_with(|| a.pid.cmp(&b.pid))
-        });
-        largest.truncate(n);
-        largest
-    }
+/// The tree of the processes descending from `roots`, now, the roots included. `NotFound` when a
+/// root has no process; `PermissionDenied` when any process of the tree cannot be read. A
+/// descendant that exits between being listed and being read is not in the tree.
+pub fn walk(roots: &[u32]) -> io::Result<ProcessTree> {
+    Ok(ProcessTree::from_readings(platform::walk(roots)?))
 }
 
 /// Breadth-first over `children_of`, every process read once: a root that has no process is

@@ -14194,6 +14194,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-metrics-store-whole"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs",
+ "tddy-limits",
+ "tddy-metrics",
+ "tddy-metrics-store",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-model-registry"
 version = "0.1.0"
 dependencies = [
@@ -14257,6 +14269,16 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-metrics",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-process-capture-whole"
+version = "0.1.0"
+dependencies = [
+ "tddy-metrics",
+ "tddy-process-capture",
  "tempfile",
  "tokio",
 ]

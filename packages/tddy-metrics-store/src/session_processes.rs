@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use tddy_metrics::process_tree::ProcessTree;
+use crate::metrics_api::{ProcessReader, ProcessTree};
 
 use crate::sampler::SampleSource;
 use crate::store::{Sample, SeriesKind};
@@ -38,13 +38,14 @@ pub enum SessionProcessMetrics {
 
 /// Walks each live session's process tree.
 pub struct SessionProcessSource {
+    processes: Arc<dyn ProcessReader>,
     roots: SessionRootsProvider,
 }
 
 impl SessionProcessSource {
     #[must_use]
-    pub fn new(roots: SessionRootsProvider) -> Self {
-        Self { roots }
+    pub fn new(processes: Arc<dyn ProcessReader>, roots: SessionRootsProvider) -> Self {
+        Self { processes, roots }
     }
 }
 
@@ -56,7 +57,7 @@ impl SampleSource for SessionProcessSource {
     fn sample(&self) -> Result<Vec<Sample>, String> {
         let mut samples = Vec::new();
         for roots in (self.roots)() {
-            match ProcessTree::walk(&roots.pids) {
+            match self.processes.walk(&roots.pids) {
                 Ok(tree) => samples.extend(series_for(&roots.session_id, &tree)),
                 Err(error) => {
                     log::warn!(

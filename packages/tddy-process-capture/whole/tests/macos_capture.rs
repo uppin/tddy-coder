@@ -8,6 +8,7 @@
 mod support;
 
 use support::{a_request, read, StandInTree};
+use tddy_metrics::OsProcesses;
 use tddy_process_capture::{capture_process, ToolStatus};
 
 #[tokio::test]
@@ -17,7 +18,7 @@ async fn a_macos_capture_records_sample_footprint_and_vmmap_of_the_root() {
     let out = tempfile::tempdir().unwrap();
 
     // When it is captured
-    let report = capture_process(a_request(tree.root_pid, out.path()))
+    let report = capture_process(a_request(tree.root_pid, out.path()), &OsProcesses)
         .await
         .expect("the capture is written");
 

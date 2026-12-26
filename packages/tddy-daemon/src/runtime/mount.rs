@@ -320,7 +320,7 @@ impl BuildContext {
                     // Completed once the session host is built and its codebase watcher exists;
                     // before that, peer discovery runs with nothing to feed.
                     codebase_watcher: None,
-                    metrics: self.metrics.clone(),
+                    metrics: self.metrics.clone().map(|metrics| metrics as _),
                     open_rooms: Arc::clone(&self.open_rooms),
                 });
                 self.tasks.oauth_loopback_tunnel = Some(OauthLoopbackTunnel {

@@ -8,7 +8,7 @@ use std::io::ErrorKind;
 use support::{
     a_held_child, a_reaped_pid, release, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD,
 };
-use tddy_metrics::process_tree::{read_process, ProcessReading, ProcessTree};
+use tddy_metrics::process_tree::{read_process, walk, ProcessReading, ProcessTree};
 
 fn a_reading(pid: u32, footprint_bytes: u64) -> ProcessReading {
     ProcessReading {
@@ -120,7 +120,7 @@ fn a_walk_lists_every_descendant_with_its_parent() {
     );
 
     // When
-    let tree = ProcessTree::walk(&[root]).expect("the tree is walked");
+    let tree = walk(&[root]).expect("the tree is walked");
 
     // Then
     assert_eq!(
@@ -143,7 +143,7 @@ fn a_root_inside_another_roots_tree_is_counted_once() {
     family.reported("child");
 
     // When
-    let tree = ProcessTree::walk(&[family.root_pid(), subshell]).expect("the tree is walked");
+    let tree = walk(&[family.root_pid(), subshell]).expect("the tree is walked");
 
     // Then
     assert_eq!(tree.process_count(), 4);
@@ -155,7 +155,7 @@ fn a_walk_whose_root_has_exited_is_not_found() {
     let gone = a_reaped_pid();
 
     // When
-    let walked = ProcessTree::walk(&[gone]);
+    let walked = walk(&[gone]);
 
     // Then
     assert_eq!(

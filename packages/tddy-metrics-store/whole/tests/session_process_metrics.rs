@@ -14,10 +14,11 @@ use support::{
     a_held_child, a_reaped_pid, release, ProcessFamily, FOUR_PROCESS_TREE, REAPED_CPU_CHILD,
 };
 use tddy_limits::LimitRegistry;
+use tddy_metrics::OsProcesses;
 use tddy_metrics_store::{
-    daemon_store, Aggregate, MetricsSampler, MetricsStore, SeriesQuery, SessionProcessMetrics,
-    SessionProcessRoots, SessionProcessSource, SessionRootsProvider, StoreConfig, TaskCounts,
-    TimeRange,
+    daemon_store, Aggregate, MetricsSampler, MetricsStore, SampledSources, SeriesQuery,
+    SessionProcessMetrics, SessionProcessRoots, SessionProcessSource, SessionRootsProvider,
+    StoreConfig, TaskCounts, TimeRange,
 };
 
 const SESSION_SERIES: [&str; 6] = [
@@ -71,7 +72,10 @@ fn sessions(roots: &[(&str, &[u32])]) -> SessionRootsProvider {
 fn one_tick_of(store: &Arc<MetricsStore>, roots: SessionRootsProvider) {
     MetricsSampler::new(
         Arc::clone(store),
-        vec![Arc::new(SessionProcessSource::new(roots))],
+        vec![Arc::new(SessionProcessSource::new(
+            Arc::new(OsProcesses),
+            roots,
+        ))],
     )
     .tick(noon())
     .expect("a tick");
@@ -341,9 +345,12 @@ fn with_session_processes_off_no_session_series_is_recorded() {
         Arc::new(tddy_fs::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
-        LimitRegistry::new(),
-        no_tasks(),
-        SessionProcessMetrics::Off,
+        SampledSources {
+            limits: LimitRegistry::new(),
+            tasks: no_tasks(),
+            processes: Arc::new(OsProcesses),
+            sessions: SessionProcessMetrics::Off,
+        },
         noon(),
     )
     .expect("the daemon store opens");
@@ -387,9 +394,12 @@ fn with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_
         Arc::new(tddy_fs::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
-        LimitRegistry::new(),
-        no_tasks(),
-        SessionProcessMetrics::On(provider),
+        SampledSources {
+            limits: LimitRegistry::new(),
+            tasks: no_tasks(),
+            processes: Arc::new(OsProcesses),
+            sessions: SessionProcessMetrics::On(provider),
+        },
         noon(),
     )
     .expect("the daemon store opens");

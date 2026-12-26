@@ -2,11 +2,13 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/flat-deps-metrics-automations-contract.txt (plus //tools/flat-dependencies:guard_test and :lines_test)
 # build <label> must build; test <label> must build and pass.
 build //packages/tddy-agent-launch:tddy-agent-launch
+build //packages/tddy-automations/api:api
 build //packages/tddy-automations:tddy-automations
 build //packages/tddy-daemon-kernel:tddy-daemon-kernel
 build //packages/tddy-daemon-livekit/api:api
 build //packages/tddy-daemon-livekit:tddy-daemon-livekit
 build //packages/tddy-metrics-store:tddy-metrics-store
+build //packages/tddy-metrics/api:api
 build //packages/tddy-metrics:tddy-metrics
 build //packages/tddy-process-capture:tddy-process-capture
 build //packages/tddy-tool-engine:tddy-tool-engine
@@ -110,11 +112,11 @@ test //packages/tddy-daemon-livekit:test-split_rooms
 test //packages/tddy-daemon-livekit:test-stream_livekit_rooms_rpc
 test //packages/tddy-daemon-livekit:test-worktree_activity
 test //packages/tddy-metrics-store:tddy-metrics-store-unit
-test //packages/tddy-metrics-store:test-daemon_metrics_source
 test //packages/tddy-metrics-store:test-fs_port
-test //packages/tddy-metrics-store:test-sampler_acceptance
-test //packages/tddy-metrics-store:test-session_process_metrics
 test //packages/tddy-metrics-store:test-store_acceptance
+test //packages/tddy-metrics-store/whole:test-daemon_metrics_source
+test //packages/tddy-metrics-store/whole:test-sampler_acceptance
+test //packages/tddy-metrics-store/whole:test-session_process_metrics
 test //packages/tddy-metrics:tddy-metrics-unit
 test //packages/tddy-metrics:test-connection_families
 test //packages/tddy-metrics:test-endpoint
@@ -122,10 +124,10 @@ test //packages/tddy-metrics:test-process_footprint
 test //packages/tddy-metrics:test-process_stats
 test //packages/tddy-metrics:test-process_tree
 test //packages/tddy-process-capture:tddy-process-capture-unit
-test //packages/tddy-process-capture:test-capture_budget
-test //packages/tddy-process-capture:test-linux_capture
-test //packages/tddy-process-capture:test-macos_capture
-test //packages/tddy-process-capture:test-tree_capture
+test //packages/tddy-process-capture/whole:test-capture_budget
+test //packages/tddy-process-capture/whole:test-linux_capture
+test //packages/tddy-process-capture/whole:test-macos_capture
+test //packages/tddy-process-capture/whole:test-tree_capture
 test //packages/tddy-tool-engine:tddy-tool-engine-unit
 test //packages/tddy-tool-engine:test-automation_event_tools
 test //packages/tddy-tool-engine:test-automation_tools

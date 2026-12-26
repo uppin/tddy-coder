@@ -1,3 +1,6 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-tddy_rust_crate(name = "tddy-automations")
+tddy_rust_crate(
+    name = "tddy-automations",
+    has_api = True,
+)

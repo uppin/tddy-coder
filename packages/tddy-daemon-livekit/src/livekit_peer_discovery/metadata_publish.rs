@@ -1,12 +1,12 @@
 use crate::livekit_peer_discovery::advertisement::{daemon_metadata_json, DaemonAdvertisement};
 use crate::livekit_peer_discovery::SET_METADATA_MIN_SDK_CALL_INTERVAL;
 use crate::livekit_peer_discovery::SET_METADATA_RETRY_INTERVAL_SECS;
+use crate::metrics_api::{LiveKitRoomKind, MetricsRecorder};
 use livekit::prelude::{Room, RoomError, RoomEvent};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
-use tddy_metrics::{DaemonMetrics, LiveKitRoomKind};
 
 /// Validates `livekit` + `common_room` URL/key/secret strings for discovery, returning
 /// `(room_name, url, api_key, api_secret)`.
@@ -201,7 +201,7 @@ pub(super) async fn advance_daemon_adv_publish_on_tick(
     intent: &str,
     budget: Duration,
     st: &mut DaemonAdvPublishState,
-    metrics: Option<&DaemonMetrics>,
+    metrics: Option<&dyn MetricsRecorder>,
 ) {
     if st.on_server {
         return;

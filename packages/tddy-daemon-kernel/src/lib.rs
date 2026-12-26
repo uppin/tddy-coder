@@ -40,10 +40,16 @@
 //!   `docs/dev/todo/2026-08-13-tddy-daemon-connection-service-rs-repeats-a-trim-to-option-string-bloc.md`.
 //!   Every subsystem that carries handlers out would otherwise copy it again, once per crate.
 
+#![allow(unexpected_cfgs)]
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+#[cfg(not(tddy_bazel_api))]
+pub(crate) use tddy_metrics::api as metrics_api;
+#[cfg(tddy_bazel_api)]
+pub(crate) use tddy_metrics_api::api as metrics_api;
 
 // What `#unbundle` node 1 added, and the granularity rule it follows.
 //

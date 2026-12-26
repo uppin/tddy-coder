@@ -21,7 +21,7 @@ tddy_rust_crate(
         "//packages/tddy-host-roster",
         "//packages/tddy-host-service",
         "//packages/tddy-limits",
-        "//packages/tddy-metrics",
+        "//packages/tddy-metrics/api",
         "//packages/tddy-process-capture",
         "//packages/tddy-projects",
         "//packages/tddy-pty",

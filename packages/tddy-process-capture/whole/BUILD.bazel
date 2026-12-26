@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+tddy_rust_crate(
+    name = "tddy-process-capture-whole",
+    dev_deps = [
+        "//packages/tddy-metrics",
+        "//packages/tddy-process-capture",
+    ],
+    testonly = True,
+    unit_tests = False,
+)

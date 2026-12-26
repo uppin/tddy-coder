@@ -24,6 +24,8 @@ use tddy_daemon_kernel::session_notification::{
 use tddy_process_capture::{CaptureReport, CaptureRequest};
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
+use crate::metrics_api::ProcessReader;
+
 /// Where, under a session's directory, its captures are written: one directory per capture.
 pub const FREEZE_CAPTURES_DIR: &str = "artifacts/freeze-captures";
 
@@ -34,12 +36,15 @@ pub trait AgentCapturer: Send + Sync {
 }
 
 /// The OS's own tools, through [`tddy_process_capture::capture_process`].
-pub struct OsCapturer;
+pub struct OsCapturer {
+    /// Lists the captured agent's process tree.
+    pub processes: Arc<dyn ProcessReader>,
+}
 
 #[async_trait]
 impl AgentCapturer for OsCapturer {
     async fn capture(&self, request: CaptureRequest) -> io::Result<CaptureReport> {
-        tddy_process_capture::capture_process(request).await
+        tddy_process_capture::capture_process(request, self.processes.as_ref()).await
     }
 }
 

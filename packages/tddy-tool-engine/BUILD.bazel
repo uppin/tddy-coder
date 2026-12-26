@@ -3,7 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-tool-engine",
     deps = [
-        "//packages/tddy-automations",
+        "//packages/tddy-automations/api",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-core",
         "//packages/tddy-daemon-kernel",

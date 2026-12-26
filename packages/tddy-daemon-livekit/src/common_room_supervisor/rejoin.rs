@@ -1,8 +1,8 @@
 use crate::common_room_supervisor::cloned_entries;
+use crate::metrics_api::{JoinResult, LiveKitRoomKind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_metrics::{JoinResult, LiveKitRoomKind};
 
 /// The first wait before rejoining a common room the RPC participant lost, and the wait after a
 /// connection that did join and then ended: one second is long enough not to hammer a server that
@@ -87,7 +87,7 @@ pub(super) async fn serve_rpc_participant_until_shutdown(
     entries: Vec<tddy_rpc::ServiceEntry>,
     shutdown: Arc<AtomicBool>,
     ice_gathering: tddy_daemon_kernel::config::IceGathering,
-    metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
     open_rooms: Option<Arc<crate::connection_counters::OpenRooms>>,
 ) {
     let mut backoff = RejoinBackoff::new();
@@ -102,7 +102,7 @@ pub(super) async fn serve_rpc_participant_until_shutdown(
                 Arc::new(tddy_rpc::InstrumentedRpcService::new(
                     multi,
                     recorder,
-                    tddy_metrics::listeners::LIVEKIT_ROSTER,
+                    tddy_rpc::listeners::LIVEKIT_ROSTER,
                 ))
             }
             None => Arc::new(multi),

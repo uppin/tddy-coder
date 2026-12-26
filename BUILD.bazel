@@ -209,6 +209,8 @@ filegroup(
         "//packages/tddy-fs/contract:tddy-fs-contract-cargo-files",
         "//packages/tddy-fs/mem:tddy-fs-mem-cargo-files",
         "//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole-cargo-files",
+        "//packages/tddy-metrics-store/whole:tddy-metrics-store-whole-cargo-files",
+        "//packages/tddy-process-capture/whole:tddy-process-capture-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
         "//packages/tddy-session-lifecycle/whole/tools-cli-tests:tddy-session-lifecycle-whole-tools-cli-tests-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
@@ -220,6 +222,7 @@ filegroup(
 # the `api/` subpackages and the parts of crates (docs/dev/guides/flat-dependencies.md § Parts of a crate). A package
 # missing here is one the guard cannot see behind; it names an edge into one.
 FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
+    "tddy-automations/api",
     "tddy-credential-sync/api",
     "tddy-credentials/api",
     "tddy-daemon-livekit/api",
@@ -229,6 +232,9 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-fs/contract",
     "tddy-fs/mem",
     "tddy-ios-emulator/whole",
+    "tddy-metrics/api",
+    "tddy-metrics-store/whole",
+    "tddy-process-capture/whole",
     "tddy-rdp/whole",
     "tddy-screenshare/api",
     "tddy-session-lifecycle/whole/tools-cli-tests",

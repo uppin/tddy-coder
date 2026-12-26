@@ -125,7 +125,9 @@ impl LaunchSessions {
             }
         });
         Some(CaptureStep {
-            capturer: Arc::new(OsCapturer),
+            capturer: Arc::new(OsCapturer {
+                processes: Arc::clone(&self.processes),
+            }),
             into: freeze_captures_dir(session_dir),
             budget: self.config.session_stop.capture_budget(),
             announce,

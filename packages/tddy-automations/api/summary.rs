@@ -1,7 +1,7 @@
 //! One-line wording of a trigger and an action, for the operator (`#automations` 4/4): the Work
 //! queue pane shows it as the daemon words it, so the web parses no cron expression.
 
-use crate::model::{Action, Trigger};
+use crate::api::model::{Action, Trigger};
 
 impl Trigger {
     /// `every 30 min`, `every 2 h`, `cron 0 9 * * 1-5`, `on became_idle of <session> + 10 min`.

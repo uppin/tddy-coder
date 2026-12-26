@@ -18,12 +18,18 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md
 
+#![allow(unexpected_cfgs)]
+
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+#[cfg(not(tddy_bazel_api))]
+pub(crate) use tddy_metrics::api as metrics_api;
+#[cfg(tddy_bazel_api)]
+pub(crate) use tddy_metrics_api::api as metrics_api;
 
+use crate::metrics_api::{ProcessReader, ProcessReading};
 use serde::{Deserialize, Serialize};
-use tddy_metrics::process_tree::{ProcessReading, ProcessTree};
 
 /// The summary every capture directory holds: a [`CaptureReport`] as JSON.
 pub const SUMMARY_FILE: &str = "summary.json";
@@ -212,8 +218,11 @@ pub struct CaptureReport {
 /// ([`CaptureTool::for_root`], [`CaptureTool::for_tree`]), within the request's budget.
 ///
 /// Fails only when the capture directory or its summary cannot be written.
-pub async fn capture_process(request: CaptureRequest) -> io::Result<CaptureReport> {
-    let readings = match ProcessTree::walk(&[request.root_pid]) {
+pub async fn capture_process(
+    request: CaptureRequest,
+    processes: &dyn ProcessReader,
+) -> io::Result<CaptureReport> {
+    let readings = match processes.walk(&[request.root_pid]) {
         Ok(tree) => tree.processes().to_vec(),
         Err(_) => Vec::new(),
     };
