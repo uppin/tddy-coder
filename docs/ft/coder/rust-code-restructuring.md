@@ -819,7 +819,7 @@ and no cargo at all.
 
 | | Cargo workspace | Bazel workspace |
 |---|---|---|
-| Compile gates and the tidy | `cargo check --all-targets -p <pkg>…` | `bazel build //<dir>:all…` over the same packages, with rustc's JSON diagnostics |
+| Compile gates and the tidy | `cargo check --all-targets -p <pkg>…` | `bazel build //<dir>/...` over the same packages (a crate's `api/` package included), with rustc's JSON diagnostics |
 | A crate move's new dependencies | `Cargo.toml` | `Cargo.toml`, and `deps` / `dev_deps` / `build_deps` / `proc_macro_deps` of the package's crate rule in `BUILD.bazel`; a crate the move creates gets a `BUILD.bazel` |
 | What rust-analyzer is told | its own `cargo metadata` | the project rules_rust's `discover_bazel_rust_project` describes, inline as `linkedProjects`, with `checkOnSave` off |
 
@@ -832,6 +832,16 @@ and no cargo at all.
   `CARGO_HOME` naming nothing: given a project description rust-analyzer 1.94 still runs
   `cargo metadata` on the standard library's sources, with the rustup `cargo` under `~/.cargo`
   whatever its `PATH` holds. Unable to, it reads the library's layout itself and logs the failure.
+- **What the build did not read is said.** Bazel compiles the targets a package declares, so after a
+  passing apply each `.rs` file the run wrote that is a source of none of them (a test a build file leaves
+  out) is named: `not checked: …`. The run still succeeds.
+- **A moved test takes nothing from its build file.** A test the origin's `BUILD.bazel` names
+  (`excluded_tests`, `nonhermetic_tests`, `per_test_data`, a target of its own) is refused before anything
+  is written; settings that file gives every test (`test_data`, `test_run_env`, `git_stub`, …) are noted,
+  for the destination to say for itself.
+- **A later operation sees what an earlier one declared.** After an operation that changes what is built (a
+  manifest, a build file, a new crate root) the server is given the project again, before the next
+  operation is resolved.
 - **The workspace's rules_rust** provides the project generator, so a Bazel workspace without
   rules_rust cannot start rust-analyzer: the run refuses with the generator's own words.
 
@@ -1389,12 +1399,10 @@ How the crate delivers this: [path-survey.md](../../../packages/tddy-code-restru
 
 ## Known limitations
 
-- **In a Bazel workspace, within one run**, a crate or dependency an earlier operation added is not in
-  the running rust-analyzer's project: an operation that needs it takes a new run (`apply --resume`).
-- **The Bazel gate compiles the declared targets.** A test a build file leaves out is not checked, and a
-  warning in a contract (`api/`) package is not read by the tidy, though an error there fails the gate.
-- **A moved test's Bazel settings stay behind.** `test_data`, `env` and `excluded_tests` entries are not
-  carried to the destination's build file.
+- **The Bazel gate compiles the declared targets.** A source a build file leaves out is named as not
+  checked, not compiled; a cargo workspace compiles it.
+- **`rename_symbol` on an `items` or `item` anchor without a range** asks at the item's first column, where
+  rust-analyzer finds nothing to rename. Anchor the name with `symbol`, or give a range over it.
 
 - **`move_impl_members` leaves a stayed member in an inline module of an ancestor un-widened.** The members
   of an ancestor module are read from its file's top-level outline, so a block of the type written inside

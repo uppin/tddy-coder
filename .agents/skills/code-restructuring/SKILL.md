@@ -98,8 +98,10 @@ record's.
    A plain `check` reads text; only `--deep` resolves each operation through the same path `apply`
    uses, so it is the only form that reports an assist or import refusal — and it writes nothing. A
    plain `check` returning `no findings` says nothing about whether the apply will run.
-9. **Apply** — `--dry-run` first, then apply; `verify --against HEAD` after. An apply ends with
-   `cargo check --all-targets` over every package it touched, and **a tree that does not compile is a
+9. **Apply** — `--dry-run` first, then apply; `verify --against HEAD` after. An apply ends with a
+   compile of every package it touched — `bazel build //<dir>/...` in a workspace with a
+   `MODULE.bazel` (this repository), `cargo check --all-targets` in any other, never one instead of the
+   other — and **a tree that does not compile is a
    failed run**, never "applied N of N": the edits are left on disk for inspection and the message says
    how to roll them back. A fresh apply first checks the packages the plan names and the destination
    crate of every cross-crate move, and refuses to write anything into a tree that already does not
@@ -157,11 +159,12 @@ rust-analyzer, tens of seconds each) and tells you nothing the loop did not.
 
 Between plans, and after each one, the evidence is only what the tool produces:
 
-- `restructure apply` — its own `cargo check --all-targets` before (over the plan's packages and every
-  cross-crate move's destination) and after (the compile gate), the
+- `restructure apply` — its own compile before (over the plan's packages and every
+  cross-crate move's destination) and after (the compile gate: Bazel here, step 9), the
   tidy of imports the compiler reports unused, and `rustfmt` over every file it wrote. That gate is part
   of the apply: do not skip it, and do not add a build, `cargo clippy`, `cargo fmt` or `./test` of your
-  own beside it.
+  own beside it. Under Bazel it compiles the declared targets only: act on each `not checked:` line,
+  which names a written file no target compiles.
 - `restructure verify --against HEAD` — every statement accounted for. No cargo.
 - Commit that plan on its own, so a failure found later bisects to one move.
 

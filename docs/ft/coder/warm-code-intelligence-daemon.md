@@ -257,9 +257,11 @@ index_daemon:
 For a **Bazel workspace** the daemon needs Bazel rather than cargo: `TDDY_BAZEL` in `env`, or `bazel` /
 `bazelisk` on `/usr/local/bin`, `/opt/homebrew/bin` or the system directories. rust-analyzer is told what
 Bazel builds, by a project generated when the server starts
-([Cargo and Bazel workspaces](rust-code-restructuring.md#cargo-and-bazel-workspaces)). It is told once,
-so when a `BUILD.bazel`, `BUILD`, `MODULE.bazel`, `*.bzl`, `Cargo.toml` or `Cargo.lock` under the root
-has changed since the previous request, that request replaces the server and pays its load again.
+([Cargo and Bazel workspaces](rust-code-restructuring.md#cargo-and-bazel-workspaces)). When a
+`BUILD.bazel`, `BUILD`, `MODULE.bazel`, `*.bzl`, `Cargo.toml` or `Cargo.lock` under the root has changed
+since the previous request, that request replaces the server and pays its load again — unless an operation
+has the root's turn, whose server is kept and replaced by a later request. A request in flight on a
+replaced server fails at once as unavailable, saying so; ask it again.
 
 Without `rust_analyzer_path` the index daemon runs `rust-analyzer` from its own `PATH`. `env` is added to
 the daemon's own environment, overriding a variable of the same name, and is one environment for every
@@ -336,7 +338,9 @@ path that exists without a daemon installed.
 
 - **Replacing a Bazel root's server interrupts a request already using it.** Navigation and symbol
   requests do not queue behind a root's tree operations, so one in flight when a build file change
-  replaces the server fails with the server having exited, and is answered when asked again.
+  replaces the server fails as unavailable and is answered when asked again. While an operation runs on
+  the root they are answered from the server it uses, which reads the build files as they were when it was
+  started or last told.
 
 - **`Warm.ready` waits for the graph to be loaded, and a degraded index still ends it.** A root whose
   index rust-analyzer reports as degraded is `ready` too; the first operation on that root is refused,
