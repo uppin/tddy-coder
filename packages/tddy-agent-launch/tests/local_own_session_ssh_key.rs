@@ -74,6 +74,7 @@ async fn a_local_sessions_own_ssh_key_settles_on_the_daemon_host_and_returns_the
         .expect("write session metadata");
     let settler = DaemonOwnSessionSshKeys {
         deps: OwnSessionSshKeyDeps {
+            fs: tddy_fs_testing::disk_fs(),
             tddy_data_dir: data_dir.path().to_path_buf(),
             tab_target_shell: Arc::new(LocalOnlyTargetShells),
             spawn_backend: SpawnBackendChoice::ForkedWorker,
