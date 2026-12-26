@@ -1,7 +1,6 @@
 mod uncommitted;
 
 use crate::metrics_api::MetricsRecorder;
-use tddy_git_exec_contract::GitProgram;
 use crate::session_activity_feed::{activity_frame, ActivityTail};
 use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};

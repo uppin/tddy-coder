@@ -1,7 +1,6 @@
 mod opening;
 
 use crate::metrics_api::MetricsRecorder;
-use tddy_git_exec_contract::GitProgram;
 use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::delta_store::SessionDeltaStore;
 use crate::session_room::git_diff::room_metadata_json;
