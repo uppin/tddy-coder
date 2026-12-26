@@ -74,7 +74,7 @@ The first push of this PR carries the surface below and the failing tests under 
 
 **Wave:** 2 of 4
 **Greenable independently:** no — it needs 2/16 capability-tests (#1399) to deliver capability sets that run by tag, per-file tags
-**Concurrent with:** 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409), 14/16 desktop-bundle
+**Concurrent with:** 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409), 14/16 desktop-bundle (#1411)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):
