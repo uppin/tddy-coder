@@ -86,7 +86,7 @@ pub struct SampledSources {
 /// process, the task registry, the data directory's disk, every limit, and — when
 /// [`SampledSources::sessions`] is [`SessionProcessMetrics::On`] — every live session's process tree.
 pub fn daemon_store(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     data_dir: &Path,
     config: StoreConfig,
     sampled: SampledSources,

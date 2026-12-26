@@ -77,14 +77,15 @@ pub async fn connect_sandbox_ipc(
         .await
         .map_err(|e| format!("tool ipc connect: {e}"))?;
     let (read_half, write_half) = tokio::io::split(stream);
-    let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        read_half,
-        write_half,
-        NoCallbackToolService,
+    let framing = crate::stdio_framing::stdio_framing().map_err(|e| e.to_string())?;
+    let connection = framing.open(
+        Box::new(read_half),
+        Box::new(write_half),
+        Arc::new(NoCallbackToolService),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(endpoint.run());
-    Ok(client)
+    tokio::spawn(connection.run);
+    Ok(connection.client)
 }
 
 /// The held connection to the daemon `key` names, connecting it if this is the first caller.

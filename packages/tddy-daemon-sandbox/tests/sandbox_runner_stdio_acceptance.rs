@@ -7,6 +7,9 @@
 //! transport plumbing via `test.EchoService` rather than full PTY/session-control business logic
 //! (already covered by `tddy-sandbox-darwin`'s Seatbelt-confined acceptance tests).
 //!
+//! The runner serves with `tddy-stdio`; this end speaks through `tddy-stdio-testing`, which is held
+//! to the same wire, because this crate may not depend on `tddy-stdio`.
+//!
 //! See docs/ft/coder/1-WIP/PRD-2026-07-01-stdio-transport-for-grpc-binaries.md (Milestone 3).
 
 #![cfg(unix)]
@@ -16,11 +19,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use prost::Message;
-use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
+use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tddy_service::proto::sandbox::{
     session_frame, EchoRequest, EchoResponse, HostPoll, SessionFrame, SubscribeTerminal,
 };
-use tddy_stdio::spawn_child_endpoint;
+use tddy_stdio_testing::spawn_child_endpoint;
 use tokio::process::Command;
 use tokio::time::timeout;
 

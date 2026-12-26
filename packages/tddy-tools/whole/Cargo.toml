@@ -1,0 +1,26 @@
+[package]
+name = "tddy-tools-whole"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring-level tests of tddy-tools against a real child process over tddy-stdio"
+
+# Test fixture: hosts a fake connection.ConnectionService/ExecuteTool handler over its own
+# stdin/stdout. Exercised by tests/session_tool_stdio_rpc_dispatch.rs. Its dependencies must live
+# in [dependencies], not [dev-dependencies]: this is a real [[bin]] target built under plain
+# `cargo build`/`cargo clippy`, which don't pull in dev-dependencies the way `cargo test` does.
+[[bin]]
+name = "execute-tool-stdio-fixture"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = "0.1"
+prost = "0.13"
+serde_json = "1"
+tddy-rpc = { path = "../../tddy-rpc" }
+tddy-service = { path = "../../tddy-service" }
+tddy-stdio = { path = "../../tddy-stdio" }
+tokio = { version = "1", features = ["macros", "rt", "process", "sync"] }
+
+[dev-dependencies]
+tddy-tools = { path = ".." }

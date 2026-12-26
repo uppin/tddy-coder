@@ -1,0 +1,63 @@
+//! A deleted session whose worktree git cannot remove loses the directory itself, and the worktree's
+//! Bazel output base with it.
+//!
+//! One test: it points the process's `HOME` at a temporary home, which no other test may see.
+
+use pretty_assertions::assert_eq;
+use tddy_core::testing::a_session_metadata;
+
+const SESSION: &str = "session-1";
+
+#[test]
+fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_knows() {
+    // Given a session with a worktree of its own, whose project is not registered here
+    let host = tempfile::tempdir().expect("a temporary host");
+    let root = host.path().canonicalize().expect("the host's directory");
+    let worktree = root.join("repo/.worktrees/session-1");
+    std::fs::create_dir_all(&worktree).expect("the worktree");
+    let sessions_base = root.join("tddy");
+    let session_dir =
+        tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, SESSION);
+    std::fs::create_dir_all(&session_dir).expect("the session directory");
+    let worktree_name = worktree.to_str().unwrap().to_string();
+    let metadata = a_session_metadata()
+        .with_session_id(SESSION)
+        .with_session_type("workspace")
+        .with_repo_path(&worktree_name)
+        .without_pid()
+        .build();
+    tddy_core::write_session_metadata(&session_dir, &metadata).expect("the session's metadata");
+    tddy_core::write_changeset(
+        &session_dir,
+        &tddy_core::Changeset {
+            worktree: Some(worktree_name.clone()),
+            ..tddy_core::Changeset::default()
+        },
+    )
+    .expect("the session's changeset");
+
+    // And Bazel's output base for that worktree
+    let home = root.join("home");
+    std::env::set_var("HOME", &home);
+    std::env::remove_var("XDG_CACHE_HOME");
+    let caches = if cfg!(target_os = "macos") {
+        "Library/Caches/bazel"
+    } else {
+        ".cache/bazel"
+    };
+    let output_base = home.join(caches).join("_bazel_dev/0123");
+    std::fs::create_dir_all(&output_base).expect("the output base");
+    std::fs::write(output_base.join("DO_NOT_BUILD_HERE"), &worktree_name).expect("its marker");
+
+    // When
+    tddy_session_activity::session_deletion::delete_session_directory(
+        &sessions_base,
+        SESSION,
+        None,
+        None,
+    )
+    .expect("the session is deleted");
+
+    // Then
+    assert_eq!((worktree.exists(), output_base.exists()), (false, false));
+}

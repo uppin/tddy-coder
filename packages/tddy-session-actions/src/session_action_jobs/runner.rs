@@ -16,8 +16,8 @@ use crate::session_actions::runtime::{
     start_manifest_async, task_status_for_job, write_channel_logs,
 };
 use crate::session_actions::{
-    ensure_action_architecture, finalize_invocation_record, parse_action_manifest_file,
-    resolve_action_manifest_path, resolve_allowlisted_path, run_manifest_blocking,
+    ensure_action_architecture, finalize_invocation_record, parse_action_manifest_file_on,
+    resolve_action_manifest_path, resolve_allowlisted_path_on, run_manifest_blocking,
     validate_action_arguments_json, ActionManifest, SessionActionsError,
 };
 
@@ -86,7 +86,7 @@ fn resolve_invoke(
     args: &Value,
 ) -> Result<(ActionManifest, Option<PathBuf>), SessionActionJobsError> {
     let manifest_path = resolve_action_manifest_path(Some(session_dir), None, action_id)?;
-    let manifest = parse_action_manifest_file(&manifest_path)?;
+    let manifest = parse_action_manifest_file_on(&tddy_fs::DiskFs, &manifest_path)?;
     validate_action_arguments_json(&manifest.input_schema, args)?;
 
     let repo = resolve_repo_for_invoke(session_dir, repo_root_hint)?;
@@ -97,7 +97,13 @@ fn resolve_invoke(
                 "missing string field `{bind}` for output path binding (required by manifest)"
             ))
         })?;
-        resolve_allowlisted_path(session_dir, repo.as_deref(), v, "output_binding")?;
+        resolve_allowlisted_path_on(
+            &tddy_fs::DiskFs,
+            session_dir,
+            repo.as_deref(),
+            v,
+            "output_binding",
+        )?;
     }
 
     ensure_action_architecture(&manifest.architecture)?;
@@ -202,7 +208,12 @@ fn start_async_job_on(
     fs.write(&stdout_path, &[])?;
     fs.write(&stderr_path, &[])?;
 
-    schedule_async_log_mirror(handle, stdout_path.clone(), stderr_path.clone());
+    schedule_async_log_mirror(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        handle,
+        stdout_path.clone(),
+        stderr_path.clone(),
+    );
 
     let job = PersistedJob {
         job_id: job_id.clone(),
@@ -261,7 +272,7 @@ fn try_advance_running_job(
     if let Some(handle) =
         crate::session_actions::runtime::block_on(async { registry.get_by_str(&job.task_id).await })
     {
-        let _ = write_channel_logs(&handle, &stdout_path, &stderr_path);
+        let _ = write_channel_logs(&tddy_fs::DiskFs, &handle, &stdout_path, &stderr_path);
     }
     job.phase = match &status {
         TaskStatus::Cancelled => JobPhase::Cancelled,

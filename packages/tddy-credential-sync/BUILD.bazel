@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-credential-sync",
     deps = [
         "//packages/tddy-credentials",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
     has_api = True,

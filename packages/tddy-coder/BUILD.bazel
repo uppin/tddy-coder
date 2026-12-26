@@ -18,7 +18,6 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service",
         "//packages/tddy-session-catalog",
-        "//packages/tddy-stdio",
         "//packages/tddy-task",
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-tool-engine",
@@ -26,6 +25,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",

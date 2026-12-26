@@ -91,6 +91,8 @@ const DEFAULT_STOP_WATCH_INTERVAL: std::time::Duration = std::time::Duration::fr
 /// The daemon's per-OS-user host-session socket servers and the sessions they answer.
 pub struct HostSessionSockets {
     fs: Arc<dyn tddy_fs::Fs>,
+    /// Speaks RPC over each accepted connection; chosen by the composition root.
+    framing: tddy_stdio_contract::Framing,
     registry: Arc<HostSessionRegistry>,
     servers: tokio::sync::Mutex<HashMap<String, BoundServer>>,
     stop_watch_interval: std::time::Duration,
@@ -101,17 +103,20 @@ pub struct HostSessionSockets {
     probes: Arc<std::sync::Mutex<HashMap<String, SessionProbe>>>,
 }
 
-impl Default for HostSessionSockets {
-    fn default() -> Self {
-        Self::with_stop_watch_interval(DEFAULT_STOP_WATCH_INTERVAL)
-    }
-}
-
 impl HostSessionSockets {
+    /// Sockets speaking `framing`, with the default stop-watch interval.
+    pub fn new(framing: tddy_stdio_contract::Framing) -> Self {
+        Self::with_stop_watch_interval(framing, DEFAULT_STOP_WATCH_INTERVAL)
+    }
+
     /// Sockets whose registered sessions' processes are looked at every `stop_watch_interval`.
-    pub fn with_stop_watch_interval(stop_watch_interval: std::time::Duration) -> Self {
+    pub fn with_stop_watch_interval(
+        framing: tddy_stdio_contract::Framing,
+        stop_watch_interval: std::time::Duration,
+    ) -> Self {
         Self {
             fs: Arc::new(tddy_fs::DiskFs),
+            framing,
             registry: Arc::default(),
             servers: tokio::sync::Mutex::default(),
             stop_watch_interval,
@@ -214,7 +219,8 @@ impl HostSessionSockets {
         let registry = Arc::clone(&self.registry);
         let owner = os_user.to_string();
         let exists = session_probe(data_dir);
-        let task = tokio::spawn(serve(listener, owner, registry, exists));
+        let framing = Arc::clone(&self.framing);
+        let task = tokio::spawn(serve(listener, owner, registry, exists, framing));
         servers.insert(
             os_user.to_string(),
             BoundServer {
@@ -274,6 +280,7 @@ async fn serve(
     owner: String,
     registry: Arc<HostSessionRegistry>,
     exists: SessionProbe,
+    framing: tddy_stdio_contract::Framing,
 ) {
     loop {
         let stream = match listener.accept().await {
@@ -290,13 +297,13 @@ async fn serve(
         let service = HostSessionService::new(&owner, Arc::clone(&registry))
             .with_session_probe(Arc::clone(&exists));
         let (reader, writer) = tokio::io::split(stream);
-        let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            service,
+        let connection = framing.open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(service),
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        tokio::spawn(endpoint.run());
+        tokio::spawn(connection.run);
     }
 }
 

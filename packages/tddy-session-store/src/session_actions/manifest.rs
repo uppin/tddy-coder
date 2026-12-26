@@ -33,9 +33,11 @@ pub struct ActionManifest {
     pub output_path_arg: Option<String>,
 }
 
-/// [`parse_action_manifest_file`] through the filesystem port.
+/// Load and deserialize one manifest file.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn parse_action_manifest_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> Result<ActionManifest, SessionActionsError> {
     debug!(
@@ -53,11 +55,6 @@ pub fn parse_action_manifest_file_on(
             path.display()
         );
     })
-}
-
-/// Load and deserialize one manifest file.
-pub fn parse_action_manifest_file(path: &Path) -> Result<ActionManifest, SessionActionsError> {
-    parse_action_manifest_file_on(&tddy_fs::DiskFs, path)
 }
 
 pub fn parse_action_manifest_yaml(text: &str) -> Result<ActionManifest, SessionActionsError> {

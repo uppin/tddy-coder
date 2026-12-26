@@ -239,7 +239,9 @@ impl AMainLaunch {
         let agents = crate::spec_launch::HostCodingAgents::new(
             tddy_coding_agent_specs::load_agent_registry(tools_dir.path())
                 .expect("the built-in coding agents load"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
         );
         let spec = agents
             .agents()

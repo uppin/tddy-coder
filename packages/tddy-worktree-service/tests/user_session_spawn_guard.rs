@@ -26,6 +26,12 @@ struct Allowed {
 
 const ALLOWED: &[Allowed] = &[
     Allowed {
+        file: "src/bazel_cache.rs",
+        code: "let output = std::process::Command::new(\"sh\")",
+        reason: "the Bazel caches of this daemon's own account: supervised close/delete paths \
+                 route through `bazel_cache::release_via_shell` (`OsUserShell`)",
+    },
+    Allowed {
         file: "src/filesystem_space.rs",
         code: "let output = std::process::Command::new(\"df\")",
         reason: "known debt (tddy-userd): host disk space probe runs `df` in-process; fails on \

@@ -96,7 +96,7 @@ pub fn builtin_coding_agents() -> Arc<tddy_agent_launch::spec_launch::HostCoding
 ///
 /// `host_of` builds the host from the environment this maps (`(variable, value)` pairs): this
 /// production library names no test fixture, so the suite hands the factory in
-/// (`tddy_actions::testing::a_tool_host_with_envs`).
+/// (`tddy_actions::testing::a_tool_host_with_envs_on`).
 ///
 /// # Panics
 /// When the built-in specs do not load, or `binaries` names an id that is not a built-in tool or

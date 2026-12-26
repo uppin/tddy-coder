@@ -1,0 +1,36 @@
+name: Bazel setup
+description: >-
+  What a job that builds binaries with Bazel needs before scripts/bazel-bins.sh: pkg-config, the
+  Bazel repository cache `bazel.yml` saves on master (restored here, never saved) and the `ci`
+  Bazel config. Bazel itself is the runner image's bazelisk. See docs/dev/guides/ci.md § Bazel check.
+
+runs:
+  using: composite
+  steps:
+    # The -sys build scripts Bazel did not repoint still probe the host with it.
+    - name: Install pkg-config
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends pkg-config
+
+    - name: Cache key
+      id: key
+      shell: bash
+      run: echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+
+    # The key and restore keys of bazel.yml (scripts/release-build-ci.test.ts holds them equal).
+    - name: Restore the Bazel cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/bazel-repository-cache
+        key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
+        restore-keys: |
+          bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
+          bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-
+
+    # No disk cache and no repo contents cache on a runner (.bazelrc, `common:ci`).
+    - name: Turn on the ci Bazel config
+      shell: bash
+      run: echo 'common --config=ci' > user.bazelrc

@@ -1,0 +1,1 @@
+../packages/tddy-worktree-service/src/bazel_cache_gc.sh

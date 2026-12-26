@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::WorkflowError;
-use crate::output::{create_session_dir_with_id, SESSIONS_SUBDIR};
+use crate::output::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
 
 /// Create or ensure the unified session directory: `{session_base}/sessions/{session_id}/`.
 pub fn materialize_unified_session_directory(
@@ -15,7 +15,7 @@ pub fn materialize_unified_session_directory(
         session_base,
         session_id
     );
-    create_session_dir_with_id(session_base, session_id)
+    create_session_dir_with_id_on(&tddy_fs::DiskFs, session_base, session_id)
 }
 
 /// Effective engine / filesystem session id when the backend returns a distinct agent thread id.
@@ -124,7 +124,7 @@ impl SessionLifecycleBootstrap for UnifiedSessionTreeBootstrap {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::output::create_session_dir_with_id;
+    use crate::output::create_session_dir_with_id_on;
     use std::fs;
 
     const PROC_ID: &str = "019d357e-48ee-7c11-bd44-a967873f58b2";
@@ -140,7 +140,8 @@ mod tests {
 
         // When
         let got = materialize_unified_session_directory(&base, PROC_ID).expect("materialize");
-        let expected = create_session_dir_with_id(&base, PROC_ID).expect("with_id");
+        let expected =
+            create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, PROC_ID).expect("with_id");
 
         // Then
         assert_eq!(

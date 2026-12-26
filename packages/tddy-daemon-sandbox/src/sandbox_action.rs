@@ -460,7 +460,7 @@ fn spawn_confined_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError>
     if crate::sandbox_session::qemu_backend_requested() {
         return tddy_sandbox_qemu::spawn_plan(plan);
     }
-    tddy_sandbox_cgroups::spawn_plan(plan)
+    tddy_sandbox_cgroups::spawn_plan_on(std::sync::Arc::new(tddy_fs::DiskFs), plan)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]

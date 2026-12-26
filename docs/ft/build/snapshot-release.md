@@ -43,9 +43,10 @@ stock Ubuntu 22.04 and 24.04 (floor: glibc 2.35).
 
 ## What master CI builds
 
-- `Rust build` / `Rust build (arm64)` compile `./release`'s package list with
-  `--release`, cold — no release cargo cache — and only the final binaries
-  leave the job.
+- `Rust build` / `Rust build (arm64)` build the shipped binaries with Bazel
+  (`scripts/bazel-bins.sh`, `-c opt`), the same way `./release` does, and only
+  the final binaries leave the job. They link against the system loader, so
+  none of them needs a nix store path.
 - `Rust tests`, `Rust e2e tests` and the web shards run against release
   binaries; suites resolve workspace binaries by profile, never by a literal
   `target/debug/` path.

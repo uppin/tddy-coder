@@ -92,15 +92,16 @@ pub(crate) async fn wait_task_terminal(handle: &TaskHandle) {
 }
 
 pub fn write_channel_logs(
+    fs: &dyn tddy_fs_contract::Fs,
     handle: &TaskHandle,
     stdout_path: &Path,
     stderr_path: &Path,
 ) -> Result<(), SessionActionsError> {
     if let Some(ch) = handle.channel("stdout") {
-        crate::atomic_file::write_atomic(stdout_path, ch.replay_capture())?;
+        fs.write_atomic(stdout_path, &ch.replay_capture(), None)?;
     }
     if let Some(ch) = handle.channel("stderr") {
-        crate::atomic_file::write_atomic(stderr_path, ch.replay_capture())?;
+        fs.write_atomic(stderr_path, &ch.replay_capture(), None)?;
     }
     Ok(())
 }
@@ -158,13 +159,14 @@ pub fn start_manifest_async(
 
 /// Schedule log mirroring once the task reaches a terminal state.
 pub fn schedule_async_log_mirror(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: Arc<TaskHandle>,
     stdout_path: PathBuf,
     stderr_path: PathBuf,
 ) {
     tokio_runtime().spawn(async move {
         wait_task_terminal(&handle).await;
-        let _ = write_channel_logs(&handle, &stdout_path, &stderr_path);
+        let _ = write_channel_logs(fs.as_ref(), &handle, &stdout_path, &stderr_path);
     });
 }
 

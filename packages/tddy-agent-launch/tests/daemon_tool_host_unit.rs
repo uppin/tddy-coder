@@ -78,7 +78,7 @@ impl AMachine {
         HostCodingAgents::new(
             registry,
             daemon_tool_host(Arc::new(
-                a_tool_host()
+                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                     .with_home(&self.home)
                     .with_env("TDDY_TOOLS_BINARY", self.tddy_tools.to_string_lossy())
                     .with_path(self.path.clone())

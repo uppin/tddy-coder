@@ -128,13 +128,13 @@ fn a_daemon_socket(tag: &str, daemon: Arc<OneValidTokenDaemon>) -> std::path::Pa
             let daemon = Arc::clone(&daemon);
             tokio::spawn(async move {
                 let (read_half, write_half) = tokio::io::split(stream);
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    read_half,
-                    write_half,
-                    ExecToolServiceServer::from_arc(daemon),
+                let connection = tddy_stdio_testing::framing().open(
+                    Box::new(read_half),
+                    Box::new(write_half),
+                    std::sync::Arc::new(ExecToolServiceServer::from_arc(daemon)),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                endpoint.run().await;
+                connection.run.await;
             });
         }
     });
@@ -163,6 +163,7 @@ fn an_agent_reaching_its_daemon_over(socket: &std::path::Path, token: &str) {
 #[tokio::test]
 #[serial]
 async fn a_token_near_expiry_is_renewed_and_tool_calls_keep_working_past_its_original_expiry() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given an agent whose spawn token has ten minutes left
     let daemon = Arc::new(OneValidTokenDaemon::holding(SPAWN_TOKEN));
     let socket = a_daemon_socket("renew-near-expiry", Arc::clone(&daemon));
@@ -196,6 +197,7 @@ async fn a_token_near_expiry_is_renewed_and_tool_calls_keep_working_past_its_ori
 #[tokio::test]
 #[serial]
 async fn a_token_with_plenty_of_life_left_is_not_renewed() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given an agent whose token has a day left
     let daemon = Arc::new(OneValidTokenDaemon::holding(SPAWN_TOKEN));
     let socket = a_daemon_socket("renew-not-due", Arc::clone(&daemon));

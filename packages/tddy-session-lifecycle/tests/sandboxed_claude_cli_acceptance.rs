@@ -378,7 +378,7 @@ async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
     let (_cfg_dir, config) = write_config();
     let service = minimal_service(config, sessions_tmp.path().to_path_buf()).with_coding_agents(
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs,
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", &stub)],
         ),
     );
@@ -522,6 +522,7 @@ async fn sandboxed_claude_cli_terminal_io_round_trips() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing());
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

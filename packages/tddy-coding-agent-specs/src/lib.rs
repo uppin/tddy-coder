@@ -201,7 +201,8 @@ pub fn embedded_spec(id: &str) -> Result<CodingAgentSpec, SpecError> {
 /// none.
 pub fn load_agent_registry(overrides_dir: &Path) -> Result<ToolRegistry, ToolError> {
     let builtin = ToolRegistry::from_embedded(&embedded_tool_sources())?;
-    let loaded = ToolRegistry::load_with_owners(
+    let loaded = ToolRegistry::load_with_owners_on(
+        &tddy_fs::DiskFs,
         builtin.clone(),
         overrides_dir,
         &[&CodingAgentExtension, &SessionExtension],

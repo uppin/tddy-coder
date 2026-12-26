@@ -12,6 +12,9 @@ use tddy_coder::participant_host::NoParticipantHost;
 use tddy_coder::{load_config, merge_config_into_args, run_main, Args, DemoArgs};
 
 fn main() {
+    // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
+    tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
     let mut cli_args: Vec<String> = env::args().collect();
     let has_agent = cli_args
         .iter()

@@ -12,6 +12,8 @@ path = "src/lib.rs"
 tddy-core = { path = "../tddy-core" }
 tddy-session-catalog = { path = "../tddy-session-catalog" }
 tddy-actions = { path = "../tddy-actions" }
+# `#fs-port`: the filesystem port the builds and the catalog scan are handed.
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-build = { path = "../tddy-build" }
 # The `build` command's hermetic actions run in the daemon's sandbox (`#agent-tools 4/12`).
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }

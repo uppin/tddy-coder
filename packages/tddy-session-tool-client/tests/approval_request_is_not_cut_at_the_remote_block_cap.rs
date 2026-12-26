@@ -112,6 +112,7 @@ impl RpcClientTransport for SilentDaemon {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_approval_held_past_the_remote_block_cap_is_still_answered() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given: a daemon that holds its answer for longer than the cap before it allows the approval.
     let held = Duration::from_millis(MAX_REMOTE_BLOCK_MS + 5_000);
     let client: Arc<dyn RpcClientTransport> = Arc::new(HoldingDaemon { held });
@@ -141,6 +142,7 @@ async fn an_approval_held_past_the_remote_block_cap_is_still_answered() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_approval_nobody_answers_is_denied_at_its_bound() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given: a daemon that never answers, and an approval whose bound is 200 ms.
     let client: Arc<dyn RpcClientTransport> = Arc::new(SilentDaemon);
 

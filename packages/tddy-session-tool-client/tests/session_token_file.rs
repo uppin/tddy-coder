@@ -148,13 +148,13 @@ fn a_daemon_socket(tag: &str, daemon: Arc<OneValidTokenDaemon>) -> PathBuf {
             let daemon = Arc::clone(&daemon);
             tokio::spawn(async move {
                 let (read_half, write_half) = tokio::io::split(stream);
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    read_half,
-                    write_half,
-                    ExecToolServiceServer::from_arc(daemon),
+                let connection = tddy_stdio_testing::framing().open(
+                    Box::new(read_half),
+                    Box::new(write_half),
+                    std::sync::Arc::new(ExecToolServiceServer::from_arc(daemon)),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                endpoint.run().await;
+                connection.run.await;
             });
         }
     });
@@ -182,6 +182,7 @@ fn an_agent_with_expired_spawn_env(socket: &Path, spawn_token: &str) {
 #[tokio::test]
 #[serial]
 async fn a_tool_call_reads_the_renewed_token_from_the_token_file_past_the_spawn_tokens_expiry() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon that has retired the spawn token and now accepts only the renewed token
     let daemon = Arc::new(OneValidTokenDaemon::holding(RENEWED_TOKEN_ON_DISK));
     let socket = a_daemon_socket("token-file-renewed", Arc::clone(&daemon));
@@ -199,6 +200,7 @@ async fn a_tool_call_reads_the_renewed_token_from_the_token_file_past_the_spawn_
 
 #[test]
 fn a_fresher_token_in_the_file_beats_an_older_in_memory_or_env_token() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon-maintained token file holding a newer token than both memory and spawn env
     let scratch = TempTokenDir::new("priority");
     let token_file = scratch.write_token(RENEWED_TOKEN_ON_DISK);
@@ -253,6 +255,7 @@ fn resolved_with(file: Option<&str>, in_memory: Option<&str>, env: &str) -> Stri
 
 #[test]
 fn an_in_memory_token_that_expires_later_than_the_file_token_wins() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a file token with one hour left and an in-memory token with a day left
     let on_disk = an_agent_token(std::time::Duration::ZERO, HOUR);
     let in_memory = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
@@ -266,6 +269,7 @@ fn an_in_memory_token_that_expires_later_than_the_file_token_wins() {
 
 #[test]
 fn a_file_token_that_expires_later_than_the_in_memory_token_wins() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a file token with a day left and an in-memory token with one hour left
     let on_disk = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
     let in_memory = an_agent_token(std::time::Duration::ZERO, HOUR);
@@ -279,6 +283,7 @@ fn a_file_token_that_expires_later_than_the_in_memory_token_wins() {
 
 #[test]
 fn an_expired_file_token_loses_to_a_valid_in_memory_token() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a file token that expired an hour ago and a valid in-memory token
     let on_disk = an_agent_token(25 * HOUR, 24 * HOUR);
     let in_memory = an_agent_token(std::time::Duration::ZERO, 24 * HOUR);
@@ -292,6 +297,7 @@ fn an_expired_file_token_loses_to_a_valid_in_memory_token() {
 
 #[test]
 fn without_a_token_file_the_in_memory_token_then_the_spawn_env_token_is_carried() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given no token file variable
     // When an in-memory renewed token exists
     let with_memory = resolved_with(None, Some("renewed-in-memory"), EXPIRED_SPAWN_TOKEN);
