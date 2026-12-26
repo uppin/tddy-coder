@@ -52,7 +52,7 @@ This PR does not touch:
 
 **Streak:** `#bazel-only-rust` — 11 of 16
 **Unit:** stack `release-build` — position 2 of 3 (1/16 · **11/16** · 12/16)
-**Base:** `feature/bazel-only-rust/release-build`
+**Base:** `master` — 1/16 release-build (#1398) landed there as a412ab7f9 on 2026-12-26
 **Snapshot mode:** full — the worktree builds Rust
 **Why stacked:** release-build: the launchers stage the `dev` set into `target/debug`.
 
@@ -74,7 +74,7 @@ The first push of this PR carries the surface below and the failing tests under 
 ## Green wave
 
 **Wave:** 2 of 4
-**Greenable independently:** no — it needs 1/16 release-build (#1398) to deliver `scripts/bazel-bins.sh` and `bazel/binaries.tsv`
+**Greenable independently:** yes, since #1398 landed on 2026-12-26 — it needs 1/16 release-build to deliver `scripts/bazel-bins.sh` and `bazel/binaries.tsv`
 **Concurrent with:** 12/16 snapshot-packages (#1409), 13/16 livekit-tests (#1410), 14/16 desktop-bundle (#1411)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
