@@ -41,8 +41,8 @@ jobs:
     # Bazel target.
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
-    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain (#1369); the image has no
-    # WebKitGTK or fontconfig headers and no zsh, so a step below adds them.
+    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain and sysroot (#1369); the
+    # image has no zsh, so a step below adds it.
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -64,19 +64,17 @@ jobs:
       # bun runs scripts/bazel-affected.ts; no nix shell, as in the build gate.
       - uses: oven-sh/setup-bun@v2
 
-      # No C toolchain and no media -dev packages here: Bazel delivers clang, libclang and the
+      # No C toolchain and no -dev packages here: Bazel delivers clang, libclang, fontconfig and the
       # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
-      # no host pkg-config. What is left is still probed on the host through pkg-config: WebKitGTK
-      # 4.1 and its GTK stack for Tauri, and fontconfig (yeslogic-fontconfig-sys, under tddy-e2e).
-      # zsh is the login shell tddy-agent-launch's Coder back-channel test starts.
-      - name: Install the Tauri and fontconfig libraries, and zsh
+      # no host pkg-config. No WebKitGTK or GTK stack either: under Bazel tddy-desktop is macOS-only
+      # (#1348), and the ci config skips its Linux-incompatible targets (.bazelrc). What is left:
+      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
+      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts.
+      - name: Install pkg-config and zsh
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config libfontconfig-dev \
-            libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev glib-networking librsvg2-dev \
-            libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libatk1.0-dev \
-            zsh
+          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
 
       - name: Bazel is the image's bazelisk
         run: |

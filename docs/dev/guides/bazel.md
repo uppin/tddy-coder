@@ -121,12 +121,15 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
 whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
 required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
-runner (`ubuntu-24.04`, operator decision 2026-12-25). The job installs **no C toolchain and no media `-dev`
-packages**: clang, `libclang` and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from Bazel's
-hermetic Linux toolchain (#1369), so the check depends on #1369. From apt it adds only what Bazel does not deliver:
-`pkg-config`, WebKitGTK 4.1 and its GTK stack (Tauri), `libfontconfig-dev` (`yeslogic-fontconfig-sys`, under
-`tddy-e2e`), and `zsh`, the login shell `tddy-agent-launch`'s Coder back-channel test starts. `libva-dev` is not
-installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it builds without VAAPI. Until this check ran,
+runner (`ubuntu-24.04`, operator decision 2026-12-25). The job installs **no C toolchain and no `-dev`
+packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
+Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK stack either: under Bazel
+`tddy-desktop` is macOS-only (#1348, below), and `--config=ci` sets `--skip_incompatible_explicit_targets`, because the
+selection lists the labels `bazel query` reports — query does not evaluate `target_compatible_with`, so the list names
+`tddy-desktop`'s Linux-incompatible targets explicitly, and an explicit incompatible label fails analysis where a
+wildcard skips it. From apt the job adds only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
+back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
+builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 
 1. `bazel query //... --output=streamed_jsonproto` writes the main repository's rules with their inputs.

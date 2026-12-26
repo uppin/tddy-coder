@@ -72,6 +72,10 @@ common:ci --color=yes
 common:ci --show_progress_rate_limit=30
 common:ci --repo_env=CARGO_BAZEL_TIMEOUT=1800
 test:ci --test_output=errors
+# The PR check lists the labels `bazel query` reports, which does not evaluate target_compatible_with,
+# so it names tddy-desktop's Linux-incompatible targets (macOS-only under Bazel, #1348) explicitly.
+# A wildcard skips them; an explicit label fails analysis unless this flag skips it too.
+build:ci --skip_incompatible_explicit_targets
 
 # Host-specific settings (a downloader rewrite onto a crates proxy, a different cache path, …).
 try-import %workspace%/user.bazelrc

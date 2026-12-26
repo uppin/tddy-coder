@@ -29,8 +29,9 @@ non-hermetic tests. Every run is cold until the cache of 12/12 (#1363).
 
 Decisions: the Ubuntu 24.04 x86_64 runner (operator decision 2026-12-25, over the macOS host the layer was proven on),
 with no C toolchain or media `-dev` packages installed by the job — clang, `libclang` and the media sysroot come from
-Bazel's hermetic toolchain (#1369), which this check depends on; only `pkg-config`, the Tauri WebKitGTK/GTK stack,
-`libfontconfig-dev` and `zsh` come from apt; the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
+Bazel's hermetic toolchain (#1369), which this check depends on; only `pkg-config` and `zsh` come from apt —
+no WebKitGTK/GTK stack, since under Bazel `tddy-desktop` is macOS-only (#1348) and `--config=ci` sets
+`--skip_incompatible_explicit_targets` for the explicit labels the query-based selection names; the graph from one query with the closure in TypeScript rather than `rdeps(//..., set(files))`, which fails on
 any file no target declares; a separate workflow so a red `Bazel` run never holds the snapshot release.
 
 At wrap time the stack below (#1340–#1348) was still at its contract stage, so this PR's own full `Bazel` run reports their

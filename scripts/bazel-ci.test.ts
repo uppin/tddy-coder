@@ -90,7 +90,7 @@ describe("the Bazel workflow", () => {
     expect(run).not.toMatch(/\bclang\b|libclang/);
   });
 
-  test("installs the libraries the host still provides, before Bazel runs, and none Bazel delivers", () => {
+  test("installs only what Bazel does not deliver, before Bazel runs", () => {
     // Given
     const all = steps(bazelJob());
     const install = all.findIndex((step) => /apt-get install/.test(step.run ?? ""));
@@ -100,12 +100,19 @@ describe("the Bazel workflow", () => {
     expect(install).toBeGreaterThanOrEqual(0);
     expect(install).toBeLessThan(query);
     const words = (all[install].run ?? "").split(/\s+/);
-    // Tauri (WebKitGTK 4.1 and its GTK stack) and fontconfig are probed on the host through pkg-config
-    for (const pkg of ["pkg-config", "libfontconfig-dev", "libwebkit2gtk-4.1-dev", "libgtk-3-dev", "libsoup-3.0-dev", "librsvg2-dev"]) {
-      expect(words).toContain(pkg);
-    }
+    expect(words).toContain("pkg-config");
     // #1369's sysroot delivers these; webrtc-sys runs with no host pkg-config, so it never finds libva
-    for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libspa-0.2-dev", "libwayland-dev", "libdrm-dev", "libegl-dev", "libgbm-dev", "libxcb1-dev", "libva-dev"]) {
+    for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libspa-0.2-dev", "libwayland-dev", "libdrm-dev", "libegl-dev", "libgbm-dev", "libxcb1-dev", "libva-dev", "libfontconfig-dev"]) {
+      expect(words).not.toContain(pkg);
+    }
+  });
+
+  test("installs no WebKitGTK or GTK stack: under Bazel tddy-desktop is macOS-only (#1348)", () => {
+    // When
+    const words = (stepRunning(bazelJob(), /apt-get install/)?.run ?? "").split(/\s+/);
+
+    // Then
+    for (const pkg of ["libwebkit2gtk-4.1-dev", "libjavascriptcoregtk-4.1-dev", "libsoup-3.0-dev", "libgtk-3-dev", "glib-networking", "librsvg2-dev", "libayatana-appindicator3-dev", "libcairo2-dev", "libpango1.0-dev", "libgdk-pixbuf-2.0-dev", "libatk1.0-dev"]) {
       expect(words).not.toContain(pkg);
     }
   });
@@ -265,12 +272,28 @@ describe("around the Bazel workflow", () => {
     // When
     const patches = [...module.matchAll(/"@@\/\/bazel:([^"]+\.patch)"/g)].map((match) => match[1]);
 
-    // Then: webrtc-sys's OUT_DIR links, and its Linux C++ driver mode
-    expect(patches).toEqual(["webrtc-sys-out-dir.patch", "webrtc-sys-linux-cxx-driver.patch"]);
+    // Then: webrtc-sys's OUT_DIR links and Linux C++ driver mode, then #1369's hermetic-sysroot set
+    expect(patches).toEqual([
+      "webrtc-sys-out-dir.patch",
+      "webrtc-sys-linux-cxx-driver.patch",
+      "khronos-api-relative-paths.patch",
+      "khronos-egl-no-pkg-config.patch",
+      "wayland-sys-no-pkg-config.patch",
+      "libspa-sys-manifest-dir.patch",
+      "yeslogic-fontconfig-sys-no-pkg-config.patch",
+    ]);
     for (const patch of patches) {
       expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);
       expect(build).toContain(`"${patch}"`);
     }
+  });
+
+  test("the ci config skips Linux-incompatible targets the selection names explicitly (tddy-desktop, #1348)", () => {
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then: the selection lists labels from `bazel query`, which does not evaluate target_compatible_with
+    expect(bazelrc).toMatch(/^build:ci --skip_incompatible_explicit_targets$/m);
   });
 
   test(".bazelrc names no host C compiler, so the C toolchain is the one Bazel delivers", () => {
