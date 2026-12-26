@@ -1,0 +1,59 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** Tddy Desktop is compiled by Bazel wherever it is built: released, developed and snapshotted. */
+
+type Step = { uses?: string; run?: string };
+type Job = { name?: string; steps?: Step[] };
+
+const ROOT = join(import.meta.dir, "..");
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+/** A shell script without its comment lines. */
+const codeOf = (path: string) => read(path).replace(/^\s*#.*$/gm, "");
+const A_TAURI_BUILD = /desktop:build|tauri (build|dev)|--filter tddy-desktop dev/;
+
+const snapshotJobs = () =>
+  Object.values((Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, Job> }).jobs).filter((job) =>
+    job.name?.startsWith("Snapshot desktop ("),
+  );
+const stepsOf = (jobs: Job[]) => jobs.flatMap((job) => job.steps ?? []);
+const commandsOf = (jobs: Job[]) => stepsOf(jobs).map((step) => step.run ?? "").join("\n");
+
+describe("the production binary", () => {
+  test("is a target of its own that embeds the web bundle", () => {
+    // When
+    const build = read("packages/tddy-desktop/src-tauri/BUILD.bazel");
+
+    // Then
+    expect(build).toContain('"tddy-desktop-production"');
+    expect(build).toContain("custom-protocol");
+  });
+});
+
+describe("the desktop builds", () => {
+  test("./release --desktop bundles the Bazel-built binary and runs no tauri build", () => {
+    expect(codeOf("release")).toContain("scripts/bundle-desktop.sh");
+    expect(codeOf("release")).not.toMatch(A_TAURI_BUILD);
+  });
+
+  test("./desktop-dev starts the Bazel-built binary and runs no tauri dev", () => {
+    expect(codeOf("desktop-dev")).toContain("//packages/tddy-desktop/src-tauri:bin-tddy-desktop");
+    expect(codeOf("desktop-dev")).not.toMatch(A_TAURI_BUILD);
+  });
+
+  test("both Snapshot desktop jobs bundle the Bazel-built binary", () => {
+    // When
+    const jobs = snapshotJobs();
+
+    // Then
+    expect(jobs).toHaveLength(2);
+    expect(jobs.map((job) => commandsOf([job]).includes("scripts/bundle-desktop.sh"))).toEqual([true, true]);
+    expect(commandsOf(jobs)).not.toMatch(A_TAURI_BUILD);
+  });
+
+  test("the Snapshot desktop jobs install no Rust toolchain", () => {
+    expect(stepsOf(snapshotJobs()).filter((step) => /rust-toolchain|webrtc-prebuilt/.test(step.uses ?? ""))).toEqual([]);
+  });
+});
