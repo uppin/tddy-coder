@@ -172,6 +172,10 @@ None recorded yet.
 - **`bazel_skylib` 1.9.2 is now a direct `bazel_dep`** (the graph already resolved it); the sysroot repository needs it.
 - **The `ci` config's `--skip_incompatible_explicit_targets` is deleted**, and the script test that pinned it now
   asserts that the flag is absent: nothing is incompatible any more.
+- **Limits accepted.** The wrapper runs the sysroot's own `pkgconf`, a target binary, so the desktop builds on a Linux
+  host of its own architecture and does not cross-compile. The platform transition compiles `tddy-desktop`'s dependency
+  closure a second time, apart from the default one; that is the price of leaving every other binary on Bullseye, and
+  the `Bazel` check pays it whenever the desktop is affected.
 
 ## Refactoring Needed
 
@@ -187,7 +191,11 @@ None recorded yet.
 - `aquery` of `//packages/tddy-daemon:bin-tddy-daemon` against master's Bazel files: all 4096 compile, link and build
   script action keys are identical; only the 112 repo-mapping manifests differ (the module has new repositories).
 - `bin-tddy-desktop` needs at most `GLIBC_2.35`; `pkg-config` from the sysroot reports GTK 3.24.33, the host has 3.24.41.
-- `bun test`: `linux-desktop-sysroot`, `linux-desktop-packages`, `bazel-ci`, `webrtc-prebuilt` pass.
+- `bun test`: `linux-desktop-sysroot`, `linux-desktop-packages`, `bazel-ci`, `bazel-affected`, `webrtc-prebuilt` pass.
+- The arm64 sysroot assembles, and every module the build scripts ask for resolves in it (asked with the amd64
+  `pkgconf`). Nothing was compiled or linked for arm64.
+- A build from empty caches of `//packages/tddy-desktop/src-tauri:all` with its tests: 17 min 21 s, `--jobs=8` on 16
+  vCPUs under load from other work; output base 7.3 GB and downloads 3.3 GB.
 
 Not run: arm64, macOS, CI.
 
