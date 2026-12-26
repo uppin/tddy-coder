@@ -1687,6 +1687,7 @@ jobs:
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/ci-status.test.ts
+          ./scripts/wait-for-rust-build.test.ts
           ./scripts/bazel-release-check.test.ts
 
       - name: Check committed generated code
