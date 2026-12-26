@@ -47,7 +47,7 @@ tddy-changeset ──► tddy-session-store, tddy-graph
         ↑
 tddy-session-worktree (──► tddy-git) · tddy-session-actions (──► tddy-task)
         ↑
-tddy-toolcall ──► tddy-rpc, tddy-stdio
+tddy-toolcall ──► tddy-rpc, tddy-stdio-contract
         ↑
 tddy-agent-backend
         ↑
