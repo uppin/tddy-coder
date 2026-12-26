@@ -124,9 +124,11 @@ async fn reattach_when_recorded(
             manager,
             agents,
             tddy_data_dir,
-            &session_dir,
-            &meta,
-            session_id,
+            RecordedMain {
+                session_dir: &session_dir,
+                meta: &meta,
+                session_id,
+            },
             shells,
         )
         .await;
@@ -159,21 +161,30 @@ async fn reattach_when_recorded(
     }
 }
 
+/// The recorded session whose main terminal a re-attach looks for.
+struct RecordedMain<'a> {
+    session_dir: &'a Path,
+    meta: &'a tddy_core::SessionMetadata,
+    session_id: &'a str,
+}
+
 /// Re-attach the main of a target session: resolve its location from its record, probe the
 /// tmux session **there**, and attach a new transport client to it — attach only, so nothing
 /// is relaunched (`#target-reconnect` 2/3, D2). The hook-log follower needs no restart: it is
 /// its own streamed exec on the target and outlives the client with the tmux session.
-#[allow(clippy::too_many_arguments)]
 async fn reattach_target_main(
     fs: &dyn tddy_fs_contract::Fs,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     tddy_data_dir: &Path,
-    session_dir: &Path,
-    meta: &tddy_core::SessionMetadata,
-    session_id: &str,
+    recorded: RecordedMain<'_>,
     shells: &Arc<dyn crate::tab_target_shell::TabTargetShell>,
 ) -> Result<(), ReattachSkip> {
+    let RecordedMain {
+        session_dir,
+        meta,
+        session_id,
+    } = recorded;
     let location = crate::remote_agent_launch::tmux_location_of(fs, session_dir, "", shells)?;
     let name = meta
         .tmux_session

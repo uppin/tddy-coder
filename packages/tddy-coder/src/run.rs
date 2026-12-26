@@ -6,7 +6,7 @@
 use crate::codex_binaries::resolve_codex_binary;
 use crate::livekit_terminal::terminal_and_codex_oauth_for_livekit;
 use crate::provider_route_arg::load_provider_route;
-use crate::spec_backend_build::{create_workflow_backend, BinaryPathFlags};
+use crate::spec_backend_build::{create_workflow_backend, BackendPorts, BinaryPathFlags};
 use anyhow::Context;
 use clap::Parser;
 use std::io::{self, IsTerminal, Read, Write};
@@ -31,6 +31,11 @@ use crate::tty::should_run_tui;
 use tddy_core::Presenter;
 
 use crate::disable_raw_mode;
+
+mod web_serving;
+use web_serving::{
+    build_auth_service_entry, build_client_config, validate_livekit_args, validate_web_args,
+};
 
 fn recipe_arc_for_args(
     git: &GitProgram,
@@ -264,12 +269,14 @@ fn create_backend_for_args(
 ) -> anyhow::Result<SharedBackend> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
-        git.clone(),
-        fs,
+        BackendPorts {
+            git: git.clone(),
+            fs,
+            tool_host: Arc::new(tddy_actions::tool::ProcessToolHost::new(fs.clone())),
+        },
         agent,
         binary_path_flags(args),
         &tools_dir,
-        Arc::new(tddy_actions::tool::ProcessToolHost::new(fs.clone())),
         &resolve_specialized_agent_defs(&**fs, args)?,
         load_provider_route(&**fs, args.provider_route_path.as_deref())?,
     )
@@ -1138,161 +1145,6 @@ impl From<DemoArgs> for Args {
     }
 }
 
-/// Validate LiveKit args: mutual exclusivity of token vs key/secret, and completeness.
-fn validate_livekit_args(args: &Args) -> anyhow::Result<()> {
-    let has_token = args.livekit_token.is_some();
-    let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
-
-    if has_token && has_key_secret {
-        anyhow::bail!(
-            "--livekit-token and --livekit-api-key/--livekit-api-secret are mutually exclusive"
-        );
-    }
-
-    let has_any_livekit = args.livekit_url.is_some()
-        || args.livekit_token.is_some()
-        || args.livekit_api_key.is_some()
-        || args.livekit_api_secret.is_some()
-        || args.livekit_room.is_some()
-        || args.livekit_identity.is_some();
-
-    let livekit_complete = args.livekit_url.is_some()
-        && (has_token || has_key_secret)
-        && args.livekit_room.is_some()
-        && args.livekit_identity.is_some();
-
-    if has_any_livekit && !livekit_complete {
-        anyhow::bail!(
-            "LiveKit requires all of: --livekit-url, (--livekit-token OR --livekit-api-key + --livekit-api-secret), --livekit-room, --livekit-identity"
-        );
-    }
-
-    Ok(())
-}
-
-/// Validate that --web-port and --web-bundle-path are both present or both absent.
-fn validate_web_args(args: &Args) -> anyhow::Result<()> {
-    match (&args.web_port, &args.web_bundle_path) {
-        (Some(_), None) => anyhow::bail!("--web-port requires --web-bundle-path"),
-        (None, Some(_)) => anyhow::bail!("--web-bundle-path requires --web-port"),
-        _ => Ok(()),
-    }
-}
-
-/// Which GitHub provider these CLI args make the standalone web server register — the one
-/// decision both [`build_auth_service_entry`] and [`build_client_config`] read, so the `auth_flow`
-/// served at `/api/config` can never differ from the provider actually serving sign-in.
-///
-/// Both kinds serve the redirect flow: this server has no public (device-flow) provider — a client
-/// id without a secret registers nothing.
-enum StandaloneAuthProvider<'a> {
-    /// `--github-stub`, or non-empty `--github-stub-codes`.
-    Stub,
-    /// `--github-client-id` and `--github-client-secret`.
-    Confidential { client_id: &'a str, secret: &'a str },
-}
-
-/// `None` is a set of args that registers no `auth.AuthService`.
-fn standalone_auth_provider(args: &Args) -> Option<StandaloneAuthProvider<'_>> {
-    // `--github-stub-codes` only makes sense with the stub provider; treat non-empty codes as stub
-    // mode so test harnesses still get AuthService if the boolean flag is omitted or dropped.
-    let stub_mode = args.github_stub
-        || args
-            .github_stub_codes
-            .as_ref()
-            .is_some_and(|s| !s.trim().is_empty());
-    if stub_mode {
-        return Some(StandaloneAuthProvider::Stub);
-    }
-    match (&args.github_client_id, &args.github_client_secret) {
-        (Some(client_id), Some(secret)) => {
-            Some(StandaloneAuthProvider::Confidential { client_id, secret })
-        }
-        _ => None,
-    }
-}
-
-/// Build an optional AuthService RPC entry based on CLI args.
-fn build_auth_service_entry(args: &Args) -> Option<tddy_rpc::ServiceEntry> {
-    match standalone_auth_provider(args)? {
-        StandaloneAuthProvider::Stub => {
-            let client_id = args.github_client_id.as_deref().unwrap_or("stub-client-id");
-            // In stub mode with a web server, return a callback URL on the same origin
-            // so the browser stays on the same domain (no cross-origin redirect to github.com).
-            // Use web_public_url if set, otherwise derive from host+port.
-            let stub = if let Some(ref public_url) = args.web_public_url {
-                let callback_url = auth_callback_on(public_url);
-                tddy_github::StubGitHubProvider::new_with_callback(&callback_url, client_id)
-            } else if let Some(port) = args.web_port {
-                let host = args.web_host.as_deref().unwrap_or("127.0.0.1");
-                let callback_url = format!("http://{}:{}/auth/callback", host, port);
-                tddy_github::StubGitHubProvider::new_with_callback(&callback_url, client_id)
-            } else {
-                tddy_github::StubGitHubProvider::new("https://github.com", client_id)
-            };
-            if let Some(ref codes) = args.github_stub_codes {
-                stub.register_code_mappings(codes);
-            }
-            Some(auth_service_entry_for(stub))
-        }
-        StandaloneAuthProvider::Confidential { client_id, secret } => {
-            let redirect_uri = match (&args.github_redirect_uri, &args.web_public_url) {
-                (Some(redirect_uri), _) => redirect_uri.clone(),
-                (None, Some(public_url)) => auth_callback_on(public_url),
-                (None, None) => format!(
-                    "http://localhost:{}/auth/callback",
-                    args.web_port.unwrap_or(8080)
-                ),
-            };
-            let real = tddy_github::RealGitHubProvider::new(client_id, secret, &redirect_uri);
-            Some(auth_service_entry_for(real))
-        }
-    }
-}
-
-/// The OAuth callback on the web server published at `public_url`.
-fn auth_callback_on(public_url: &str) -> String {
-    format!("{}/auth/callback", public_url.trim_end_matches('/'))
-}
-
-/// `provider` served as this process's `auth.AuthService`.
-fn auth_service_entry_for<P: tddy_github::GitHubOAuthProvider>(
-    provider: P,
-) -> tddy_rpc::ServiceEntry {
-    let auth_service_impl = tddy_github::AuthServiceImpl::new(provider);
-    let auth_server = tddy_service::AuthServiceServer::new(auth_service_impl);
-    tddy_rpc::ServiceEntry {
-        name: "auth.AuthService",
-        service: std::sync::Arc::new(auth_server) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-    }
-}
-
-/// Build client config for the web frontend (served at /api/config).
-fn build_client_config(args: &Args) -> crate::web_server::ClientConfig {
-    crate::web_server::ClientConfig {
-        livekit_url: args
-            .livekit_public_url
-            .clone()
-            .or_else(|| args.livekit_url.clone()),
-        livekit_room: args.livekit_room.clone(),
-        common_room: None,
-        daemon_mode: None,
-        allowed_agents: vec![],
-        // The standalone tddy-coder web server has no daemon DEBUG mask; daemon sets this (server.rs).
-        debug: None,
-        // The standalone tddy-coder web server is not a tddy-daemon common-room participant.
-        daemon_instance_id: None,
-        // …and has no common-room switch to report the state of.
-        livekit_enabled: None,
-        // The standalone web server provisions no `--workspace-tools` jail, so it advertises no
-        // sandboxed-codebase placement: the key is left off the wire entirely.
-        sandboxed_codebase: None,
-        // Exactly the flow `build_auth_service_entry` registers: both of this server's providers
-        // serve the redirect flow, and no provider means no sign-in configured.
-        auth_flow: standalone_auth_provider(args).map(|_| "redirect".to_string()),
-    }
-}
-
 /// Run OpenAI Codex `login` with browser OAuth (default flow, not `--device-auth`).
 fn run_codex_oauth_login(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -1329,6 +1181,7 @@ pub fn run_with_args(
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
 ) -> anyhow::Result<()> {
+    let ports = RunPorts { git, fs };
     validate_web_args(args)?;
     validate_livekit_args(args)?;
     validate_recipe_cli(git, fs, args)?;
@@ -1382,8 +1235,7 @@ pub fn run_with_args(
             |_| {},
         );
         return run_goal_plain(
-            git,
-            fs,
+            ports,
             args,
             backend,
             "acceptance-tests",
@@ -1406,7 +1258,7 @@ pub fn run_with_args(
                 c.insert("run_optional_step_x".to_string(), serde_json::json!(false));
             },
         );
-        return run_goal_plain(git, fs, args, backend, "green", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "green", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("evaluate") {
@@ -1420,7 +1272,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "evaluate", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "evaluate", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("demo") {
@@ -1434,7 +1286,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "demo", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "demo", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("red") {
@@ -1448,7 +1300,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "red", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "red", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("validate") {
@@ -1462,7 +1314,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "validate", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "validate", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("refactor") {
@@ -1476,7 +1328,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "refactor", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "refactor", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("update-docs") {
@@ -1490,7 +1342,7 @@ pub fn run_with_args(
             &resolved_agent,
             |_| {},
         );
-        return run_goal_plain(git, fs, args, backend, "update-docs", ctx, true, &shutdown);
+        return run_goal_plain(ports, args, backend, "update-docs", ctx, true, &shutdown);
     }
 
     let recipe = recipe_arc_for_args(git, fs, args)?;
@@ -1576,7 +1428,7 @@ pub fn run_with_args(
             serde_json::to_value(session_dir.clone()).unwrap(),
         );
     });
-    run_goal_plain(git, fs, args, backend, goal_to_run, ctx, true, &shutdown)
+    run_goal_plain(ports, args, backend, goal_to_run, ctx, true, &shutdown)
 }
 
 /// Resolves paths for the LiveKit Virtual TUI branch inside [`run_daemon`].
@@ -2447,7 +2299,7 @@ mod create_workflow_backend_specialized_agent_tests {
     //! No mocking crate is added for this: a minimal raw-socket one-shot HTTP responder is
     //! sufficient to observe which endpoint the backend actually called.
 
-    use super::{create_workflow_backend, BinaryPathFlags};
+    use super::{create_workflow_backend, BackendPorts, BinaryPathFlags};
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use tddy_core::backend::{CodingBackend, InvokeRequest};
@@ -2521,14 +2373,16 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         let backend = create_workflow_backend(
-            git_program(),
-            &tddy_fs_testing::disk_fs(),
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                )),
+            },
             "explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2573,14 +2427,16 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         create_workflow_backend(
-            git_program(),
-            &tddy_fs_testing::disk_fs(),
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                )),
+            },
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2624,14 +2480,16 @@ mod create_workflow_backend_specialized_agent_tests {
 
         // When
         let backend = create_workflow_backend(
-            git_program(),
-            &tddy_fs_testing::disk_fs(),
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                )),
+            },
             "my-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2654,7 +2512,10 @@ mod agent_def_handover_tests {
     //!
     //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC9).
 
-    use super::{create_workflow_backend, resolve_specialized_agent_defs, Args, BinaryPathFlags};
+    use super::{
+        create_workflow_backend, resolve_specialized_agent_defs, Args, BackendPorts,
+        BinaryPathFlags,
+    };
     use std::path::{Path, PathBuf};
     use tddy_core::backend::CodingBackend;
     use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
@@ -2815,14 +2676,16 @@ mod agent_def_handover_tests {
 
         // When
         let error = create_workflow_backend(
-            git_program(),
-            &tddy_fs_testing::disk_fs(),
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                )),
+            },
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            )),
             &defs,
             None,
         )
@@ -2886,12 +2749,14 @@ mod agent_def_handover_tests {
 
         // When
         let backend = create_workflow_backend(
-            git_program(),
-            &tddy_fs_testing::disk_fs(),
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: host,
+            },
             "claude",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            host,
             &defs,
             None,
         )
@@ -2976,11 +2841,17 @@ fn build_goal_context(
     ctx
 }
 
+/// The host's git program and filesystem, as the plain-mode goal runners take them.
+#[derive(Clone, Copy)]
+struct RunPorts<'a> {
+    git: &'a GitProgram,
+    fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
 /// Run a single goal via WorkflowEngine with clarification loop. Prints output on success unless print_output is false.
 /// When shutdown is set during plan approval (e.g. by SIGINT handler), prints "Session: (workflow did not complete)" and returns Ok.
 fn run_goal_plain(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: RunPorts<'_>,
     args: &Args,
     backend: SharedBackend,
     goal: &str,
@@ -2988,6 +2859,7 @@ fn run_goal_plain(
     print_output: bool,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<()> {
+    let RunPorts { git, fs } = ports;
     let storage_dir = context_values
         .get("session_dir")
         .and_then(|v| serde_json::from_value::<PathBuf>(v.clone()).ok())
@@ -3286,8 +3158,13 @@ fn run_full_workflow_tui(
             Box::new(move |agent: &str| {
                 verify_tddy_tools_available(agent).map_err(|e| e.to_string())?;
                 create_workflow_backend(
-                    git_for_factory.clone(),
-                    &fs_for_factory,
+                    BackendPorts {
+                        git: git_for_factory.clone(),
+                        fs: &fs_for_factory,
+                        tool_host: Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                            fs_for_factory.clone(),
+                        )),
+                    },
                     agent,
                     BinaryPathFlags {
                         cursor_agent: cursor_path_for_factory.as_deref(),
@@ -3296,9 +3173,6 @@ fn run_full_workflow_tui(
                         opencode_cli: opencode_path_for_factory.as_deref(),
                     },
                     &tools_dir_for_factory,
-                    Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                        fs_for_factory.clone(),
-                    )),
                     &specialized_agent_defs_for_factory,
                     provider_route_for_factory.clone(),
                 )
@@ -3713,6 +3587,7 @@ fn run_full_workflow_plain(
     args: &Args,
     shutdown: Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
+    let ports = RunPorts { git, fs };
     let agent_str = resolve_agent_for_full_workflow_plain(args)?;
     let backend = create_backend_for_args(git, fs, args, &agent_str)?;
 
@@ -3760,8 +3635,7 @@ fn run_full_workflow_plain(
             .to_string();
         if !input.is_empty() {
             session_dir = run_plan_to_complete(
-                git,
-                fs,
+                ports,
                 args,
                 backend.clone(),
                 &input,
@@ -3954,6 +3828,7 @@ fn run_plan_bootstrap_in_session_dir(
     resolved_agent_for_model: &str,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<()> {
+    let ports = RunPorts { git, fs };
     let input = read_feature_input(args).context("read feature description")?;
     let input = input.trim().to_string();
     if input.is_empty() {
@@ -4011,13 +3886,12 @@ fn run_plan_bootstrap_in_session_dir(
             c.insert("feature_input".to_string(), serde_json::json!(input));
         },
     );
-    run_goal_plain(git, fs, args, backend, start_g, ctx, false, shutdown)?;
+    run_goal_plain(ports, args, backend, start_g, ctx, false, shutdown)?;
     Ok(())
 }
 
 fn run_plan_to_complete(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: RunPorts<'_>,
     args: &Args,
     backend: SharedBackend,
     input: &str,
@@ -4025,6 +3899,7 @@ fn run_plan_to_complete(
     resolved_agent_for_model: &str,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<PathBuf> {
+    let RunPorts { git, fs } = ports;
     // output_dir from build_goal_context (repo_path in changeset); session_dir.parent() wrong when under ~/.tddy/sessions/
     let conv = resolve_log_defaults(fs, args, session_dir);
     let ctx = build_goal_context(
@@ -4040,7 +3915,7 @@ fn run_plan_to_complete(
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let start_goal_id = recipe.start_goal();
     let start_g = start_goal_id.as_str();
-    run_goal_plain(git, fs, args, backend, start_g, ctx, false, shutdown)?;
+    run_goal_plain(ports, args, backend, start_g, ctx, false, shutdown)?;
     Ok(session_dir.clone())
 }
 

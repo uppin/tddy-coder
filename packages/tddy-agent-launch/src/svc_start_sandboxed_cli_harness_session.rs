@@ -19,6 +19,7 @@ use tddy_service::proto::session::start_phase::Step as StartStep;
 use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_agents::seed_codebase::{SeedCodebase, SeededAgentClones};
 use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_split::service_util::InitialChangeset;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
@@ -31,7 +32,7 @@ use crate::cli_harness_jail::{
 };
 use crate::cli_route_launch::routed_launch_model;
 use crate::cli_session_worktree::{
-    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
+    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart, SemanticIndexStart,
 };
 use crate::cursor_from_spec::node_launcher_of_on;
 use crate::effort_launch::effort_launch;
@@ -51,6 +52,9 @@ use crate::work_queue_parent::SpawnWorkQueueParent;
 use crate::worktree_source::sandbox_claude_passthrough_args;
 use std::path::Path;
 use tddy_daemon_kernel::config::DaemonConfig;
+
+mod jail_hooks;
+use jail_hooks::write_jail_hooks;
 
 impl LaunchSessions {
     /// The sandboxed start of a CLI coding agent: its provider route resolved before anything is
@@ -146,20 +150,26 @@ impl LaunchSessions {
         };
         let intent = tddy_session_split::service_util::write_initial_changeset(
             &*self.fs,
-            session_id,
-            &BranchIntentRequest {
-                branch_worktree_intent: req.branch_worktree_intent.trim(),
-                new_branch_name: req.new_branch_name.trim(),
-                selected_integration_base_ref: req.selected_integration_base_ref.trim(),
-                selected_branch_to_work_on: req.selected_branch_to_work_on.trim(),
-            },
-            crate::harness_from_spec::cli_branch_intent(kind.clone(), &session_agent.agent.spec),
-            None,
             &session_dir,
-            self.orchestrator_link_of(req)
-                .or_else(|| work_queue_parent.as_orchestrator_link())
-                .as_ref(),
-            managed_recipe.as_deref(),
+            InitialChangeset {
+                session_id,
+                branch: &BranchIntentRequest {
+                    branch_worktree_intent: req.branch_worktree_intent.trim(),
+                    new_branch_name: req.new_branch_name.trim(),
+                    selected_integration_base_ref: req.selected_integration_base_ref.trim(),
+                    selected_branch_to_work_on: req.selected_branch_to_work_on.trim(),
+                },
+                policy: crate::harness_from_spec::cli_branch_intent(
+                    kind.clone(),
+                    &session_agent.agent.spec,
+                ),
+                project_main_branch_ref: None,
+                orchestrator: self
+                    .orchestrator_link_of(req)
+                    .or_else(|| work_queue_parent.as_orchestrator_link())
+                    .as_ref(),
+                managed_recipe: managed_recipe.as_deref(),
+            },
         )?;
         let CliWorktree {
             path: worktree_path,
@@ -272,11 +282,13 @@ impl LaunchSessions {
         let semantic_env = semantic_index_env(
             &self.fs,
             &self.tddy_data_dir,
-            session_id,
-            req.semantic_index,
             &self.task_registry,
-            &session_dir,
-            &worktree_path,
+            SemanticIndexStart {
+                enabled: req.semantic_index,
+                session_id,
+                session_dir: &session_dir,
+                worktree_path: &worktree_path,
+            },
             progress,
         )
         .await?;
@@ -421,74 +433,4 @@ impl LaunchSessions {
         ));
         Ok(env)
     }
-}
-
-/// The agent's hooks written into `worktree`, each event reporting over the session's tool-IPC
-/// socket, when its spec declares `hooks` and its adapter reports over a socket — a jail has no other
-/// way to reach the daemon. Returns the per-session token they report with, to be recorded.
-fn write_jail_hooks(
-    fs: &dyn tddy_fs_contract::Fs,
-    agent: &HostAgent,
-    config: &DaemonConfig,
-    worktree: &Path,
-    session_dir: &Path,
-    session_id: &str,
-    os_user: &str,
-) -> Result<Option<String>, Status> {
-    let spec = &agent.spec;
-    let tddy_tools = agent.dep(TDDY_TOOLS_ID).ok_or_else(|| {
-        Status::failed_precondition(format!(
-            "the {} tool does not depend on {TDDY_TOOLS_ID}",
-            spec.id
-        ))
-    })?;
-    let tddy_tools_path = tddy_tools.binary.to_string_lossy().into_owned();
-    if !spec.has(tddy_coding_agent_specs::Capability::Hooks)
-        || !hooks_report_over_the_agent_tool_socket(spec)
-    {
-        return Ok(None);
-    }
-    let adapter = tddy_coding_agent_specs::slots::hooks::adapter(&spec.agent.hooks.adapter)
-        .map_err(|e| Status::internal(e.to_string()))?;
-    // A jail takes no argv hooks: its launch renders slots with `hooks: None`, and this file is
-    // the only hooks a jailed start installs. An argv adapter (Muse's `-c hooks=…`) installs
-    // nothing here, and the jailed session runs hookless — as a jailed Claude session does.
-    if adapter.delivery() == HooksDelivery::Argv {
-        return Ok(None);
-    }
-    let hook_token = uuid::Uuid::new_v4().to_string();
-    let daemon_socket = tool_ipc_socket(fs, session_id)
-        .to_string_lossy()
-        .into_owned();
-    let daemon_url = tddy_daemon_kernel::daemon_hook_urls::advertise_daemon_url(config);
-    let params = HookCommandParams {
-        tddy_tools_path: &tddy_tools_path,
-        daemon_url: &daemon_url,
-        session_id,
-        os_user,
-        hook_token: &hook_token,
-        daemon_socket: Some(&daemon_socket),
-        answer_wait_secs: spec.answer_wait_secs(),
-        remote_log: None,
-        route_env: &[],
-        orchestrator_guard: false,
-    };
-    crate::claude_cli_spawn_steps::record_answer_wait_secs(
-        fs,
-        session_dir,
-        spec.answer_wait_secs(),
-    )?;
-    let RenderedHooks::File(path, bytes) = adapter
-        .try_render(worktree, &params)
-        .map_err(|e| Status::internal(e.to_string()))?
-    else {
-        return Ok(None);
-    };
-    if let Some(parent) = path.parent() {
-        fs.create_dir_all(parent)
-            .map_err(|e| Status::internal(format!("create {}: {e}", parent.display())))?;
-    }
-    fs.write_atomic(&path, &bytes, None)
-        .map_err(|e| Status::internal(format!("write {}: {e}", path.display())))?;
-    Ok(Some(hook_token))
 }

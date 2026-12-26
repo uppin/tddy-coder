@@ -161,22 +161,37 @@ pub(crate) fn record_answer_wait_secs(
 /// The notify wiring a claude-cli start and resume apply — see [`crate::notify_env`].
 pub use crate::notify_env::{
     agent_notify_launch_on, resumed_agent_notify_launch, AgentNotifyLaunch, AgentNotifyWiring,
+    ResumedSession,
 };
+
+/// What a session with a standing role records before its agent is spawned.
+pub(super) struct StandingRole<'a> {
+    pub session_id: &'a str,
+    pub project_id: &'a str,
+    /// Empty for a session with no standing role: nothing is recorded early.
+    pub session_role: &'a str,
+    /// The record's session type.
+    pub session_type: &'a str,
+    pub worktree_path: &'a Path,
+    pub managed_codebase: bool,
+}
 
 /// Record a session's standing role in its `.session.yaml` before its agent is spawned, so there is
 /// no moment in which the agent runs and the daemon reads the session as ordinary. A session without
-/// a role has nothing to record early. `session_type` is the record's.
-#[allow(clippy::too_many_arguments)]
+/// a role has nothing to record early.
 pub(super) fn record_role_of_session_type_before_spawn(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
-    session_id: &str,
-    project_id: &str,
-    session_role: &str,
-    session_type: &str,
-    worktree_path: &Path,
-    managed_codebase: bool,
+    standing: &StandingRole<'_>,
 ) -> Result<(), Status> {
+    let &StandingRole {
+        session_id,
+        project_id,
+        session_role,
+        session_type,
+        worktree_path,
+        managed_codebase,
+    } = standing;
     if session_role.is_empty() {
         return Ok(());
     }

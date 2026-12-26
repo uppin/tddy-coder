@@ -196,21 +196,31 @@ pub fn own_session_env(
     )
 }
 
+/// The stopped session a claude-cli agent is resumed in: whose it is, where it lives, and what its
+/// `.session.yaml` recorded.
+pub struct ResumedSession<'a> {
+    pub os_user: &'a str,
+    pub session_dir: &'a Path,
+    pub meta: &'a tddy_core::SessionMetadata,
+}
+
 /// What a resumed claude-cli agent is given again: the same wiring as at its start, built from the
 /// hook token its `.session.yaml` recorded. A session that recorded none — a sandboxed one has no
 /// hooks — and a session with a standing role are given nothing. `back_channel_guidance` is the
 /// guidance the session's start gave it (`#orchestra` 2/9), appended again.
-#[allow(clippy::too_many_arguments)]
 pub fn resumed_agent_notify_launch(
     fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     agent_tool_socket: &Path,
-    os_user: &str,
-    session_dir: &Path,
-    meta: &tddy_core::SessionMetadata,
+    resumed: ResumedSession<'_>,
     managed_prompt_file: Option<&Path>,
     back_channel_guidance: Option<&str>,
 ) -> Result<AgentNotifyWiring, Status> {
+    let ResumedSession {
+        os_user,
+        session_dir,
+        meta,
+    } = resumed;
     if !meta.session_role.as_deref().unwrap_or("").is_empty() {
         return Ok(AgentNotifyWiring::default());
     }

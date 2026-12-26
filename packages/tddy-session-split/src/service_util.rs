@@ -10,6 +10,9 @@ use tddy_rpc::Status;
 
 use std::time::Duration;
 
+mod initial_changeset;
+pub use initial_changeset::{write_initial_changeset, InitialChangeset};
+
 /// The process-global spawn backend installed once by `tddy-daemon` at startup, so cross-user
 /// supervised worktree and repo-existence checks route through `OsUserShell`.
 static SPAWN_BACKEND: OnceLock<tddy_spawn::supervisor_client::SpawnBackendChoice> = OnceLock::new();
@@ -397,49 +400,6 @@ impl OrchestratorLink {
     }
 }
 
-/// Resolve a starting session's branch intent and write the changeset its worktree setup reads.
-///
-/// The changeset names the orchestrator a session was started by or a stack child was spawned by, and a managed session's
-/// recipe. A managed session also seeds the recipe's start goal, so `changeset.yaml` reflects the
-/// workflow position immediately; the per-session controller advances it from there on
-/// `transition`. Returns the intent, which decides whether the new branch is pushed.
-#[allow(clippy::too_many_arguments)]
-pub fn write_initial_changeset(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_id: &str,
-    branch: &tddy_worktree_service::branch_intent::BranchIntentRequest<'_>,
-    policy: tddy_worktree_service::branch_intent::BranchIntentPolicy,
-    project_main_branch_ref: Option<&str>,
-    session_dir: &Path,
-    orchestrator: Option<&OrchestratorLink>,
-    managed_recipe: Option<&dyn tddy_core::workflow::recipe::WorkflowRecipe>,
-) -> Result<BranchWorktreeIntent, Status> {
-    let tddy_worktree_service::branch_intent::ResolvedBranchWorkflow { intent, workflow } =
-        tddy_worktree_service::branch_intent::resolve_branch_workflow(
-            session_id,
-            branch,
-            policy,
-            project_main_branch_ref,
-        )?;
-    let mut cs = tddy_core::Changeset {
-        workflow: Some(workflow),
-        orchestrator_session_id: orchestrator.map(|link| link.session_id.clone()),
-        orchestrator_daemon_instance_id: orchestrator
-            .and_then(|link| link.daemon_instance_id.clone()),
-        recipe: managed_recipe.map(|r| r.name().to_string()),
-        ..tddy_core::Changeset::default()
-    };
-    if let Some(recipe) = managed_recipe {
-        tddy_core::changeset::update_state(
-            &mut cs,
-            tddy_core::workflow::ids::WorkflowState::new(recipe.start_goal().as_str()),
-        );
-    }
-    tddy_core::write_changeset_on(fs, session_dir, &cs)
-        .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
-    Ok(intent)
-}
-
 /// The ssh environment a daemon-run git operation for `os_user` contacts its remote with:
 /// the socket of the agent that holds their settled key, when one is found. Everything else
 /// is ambient: "looked, found none", and even a lookup that could not be made — a fetch does
@@ -465,6 +425,13 @@ pub fn git_remote_ssh_env_for(
     }
 }
 
+/// The host's git program and filesystem, as a session's worktree operations take them.
+#[derive(Clone, Copy)]
+pub struct WorktreePorts<'a> {
+    pub git: &'a GitProgram,
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
 /// Cut a session's git worktree from `repo_root` into `session_dir` (blocking: a fetch plus
 /// `git worktree add`), based on `base_ref` when there is one, under the spawn deadline.
 ///
@@ -473,8 +440,7 @@ pub fn git_remote_ssh_env_for(
 /// offered ssh only the encrypted key file it cannot unlock — the clone had settled the key
 /// into the agent, and the fetch that followed it never reached that agent.
 pub async fn create_session_worktree(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: WorktreePorts<'_>,
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
@@ -482,6 +448,7 @@ pub async fn create_session_worktree(
     base_ref: Option<String>,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
+    let WorktreePorts { git, fs } = ports;
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return await_supervised_with_timeout(timeout, op_label, async move {
             create_session_worktree_via_shell(
@@ -585,8 +552,7 @@ pub async fn await_supervised_with_timeout<T>(
 /// `git push -u <remote> <branch>` from the worktree, and records `Changeset.remote_pushed = true`.
 /// A push failure fails the session start — no silent fallback.
 pub async fn push_new_branch_to_origin_if_requested(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: WorktreePorts<'_>,
     create_remote_branch: bool,
     intent: BranchWorktreeIntent,
     session_dir: &Path,
@@ -594,6 +560,7 @@ pub async fn push_new_branch_to_origin_if_requested(
     timeout: Duration,
     os_user: &str,
 ) -> Result<(), Status> {
+    let WorktreePorts { git, fs } = ports;
     if !create_remote_branch || !matches!(intent, BranchWorktreeIntent::NewBranchFromBase) {
         return Ok(());
     }

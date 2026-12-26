@@ -33,6 +33,10 @@ use tddy_github::user_api::fetch_authenticated_user;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
 
+mod local_gh;
+pub use local_gh::local_gh_github_token;
+use local_gh::LocalGhCredential;
+
 /// A session's answer to its tools' `github-token`, shared between the listener's connections.
 pub(crate) type SharedGithubCredential = Arc<dyn tddy_core::toolcall::GithubCredentialHandler>;
 
@@ -488,20 +492,6 @@ impl SessionIdentity {
     }
 }
 
-/// The token of the host's `gh` login, asked as `os_user` about the GitHub host `git_url` names —
-/// for an operation the daemon performs itself on behalf of a Local gh session (re-pointing a
-/// planned PR). `Err` carries the reason there is none, in `gh`'s or the resolver's own words.
-pub fn local_gh_github_token(
-    github_cli: &GithubCli,
-    os_user: &str,
-    git_url: &str,
-) -> Result<String, String> {
-    let hostname = github_hostname_of(git_url).map_err(|e| e.to_string())?;
-    github_cli
-        .auth_token(os_user, &hostname)
-        .map_err(|refusal| refusal.to_string())
-}
-
 impl SessionAccountAccess {
     /// The identity a session is launched with, over `accounts` — the project's assignments, or
     /// `None` when there is no project row to read them from (nothing is resolved then: no pairs,
@@ -703,21 +693,6 @@ impl SessionAccountAccess {
             local_gh_hostname: Some(hostname),
             is_local_gh: true,
         }
-    }
-}
-
-/// The `github-token` answer of a Local gh session's host: a refusal. The token is `gh`'s, read by
-/// the process that needs it, as the session's OS user; it never crosses the session's socket.
-struct LocalGhCredential;
-
-#[async_trait::async_trait]
-impl tddy_core::toolcall::GithubCredentialHandler for LocalGhCredential {
-    async fn github_token(&self) -> Result<String, String> {
-        Err(
-            "this session's project uses local gh: its GitHub token is read from the host's gh \
-             login by the process that needs it, and is never handed out by the session host"
-                .to_string(),
-        )
     }
 }
 

@@ -59,6 +59,7 @@ test //packages/tddy-agent-launch:test-target_git_key_acceptance
 test //packages/tddy-agent-launch:test-target_key_passphrase_acceptance
 test //packages/tddy-agent-launch:test-target_trust_acceptance
 test //packages/tddy-agent-launch:test-termination_capture
+test //packages/tddy-agent-launch:test-termination_waits_for_exit
 test //packages/tddy-agent-launch:test-transcript_follower_acceptance
 test //packages/tddy-agent-launch:test-user_session_spawn_guard
 test //packages/tddy-agent-launch:test-work_item_start_files_acceptance

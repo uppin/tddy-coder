@@ -129,7 +129,7 @@ async fn invoke_action_tool(args: serde_json::Value) -> String {
 }
 
 /// Build the `ToolRouter` for the three session-action tools. Merged into
-/// `PermissionServer::new(tddy_fs_testing::disk_fs())`'s router whenever a session-tool transport is configured — the host
+/// `PermissionServer::new`'s router whenever a session-tool transport is configured — the host
 /// surface all three round-trip to.
 pub(crate) fn action_tool_router<S>(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,

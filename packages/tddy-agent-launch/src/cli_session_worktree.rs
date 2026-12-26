@@ -16,6 +16,9 @@ use crate::worktree_source::{
     refuse_a_home_checkout_path, session_worktree_source, WorktreeSource,
 };
 
+mod recorded_shell;
+pub(crate) use recorded_shell::recorded_by;
+
 /// What a start needs to provision its worktree.
 pub(crate) struct CliWorktreeStart<'a> {
     /// The session type being started, named in refusals and logs.
@@ -359,8 +362,7 @@ async fn cut_worktree(
         remote_worktree(&**fs, start, git_url, worktree_base_ref, progress).await?
     };
     tddy_session_split::service_util::push_new_branch_to_origin_if_requested(
-        git,
-        fs,
+        tddy_session_split::service_util::WorktreePorts { git, fs },
         start.create_remote_branch,
         start.intent,
         start.session_dir,
@@ -438,95 +440,6 @@ async fn remote_worktree(
         progress,
     );
     remote_worktree_through(fs, start, git_url, &shell, base_ref, progress).await
-}
-
-/// `shell`, reporting each command it runs to the start's progress, which is how the start's record
-/// comes to list them.
-///
-/// The reports hold the progress stream only weakly: a recorded shell a session keeps past its
-/// start (its pointer's removal on exit, its hook follower) neither keeps the start's stream open
-/// nor reports anything once the start is over.
-pub(crate) fn recorded_by(
-    shell: std::sync::Arc<dyn tddy_remote_shell::RemoteShell>,
-    progress: &AttachmentProgressSink,
-) -> tddy_remote_shell::RecordedShell {
-    tddy_remote_shell::RecordedShell::new(
-        shell,
-        std::sync::Arc::new(ProgressCalls(
-            progress
-                .tx
-                .as_ref()
-                .map(tokio::sync::mpsc::UnboundedSender::downgrade),
-        )),
-    )
-}
-
-/// A [`tddy_remote_shell::RemoteCallSink`] that turns a call's report into the start's
-/// `remote_call` event, while the start's progress stream is still open.
-struct ProgressCalls(
-    Option<
-        tokio::sync::mpsc::WeakUnboundedSender<
-            Result<tddy_service::proto::session::StartSessionEvent, Status>,
-        >,
-    >,
-);
-
-impl tddy_remote_shell::RemoteCallSink for ProgressCalls {
-    fn started(&self, call: tddy_remote_shell::RemoteCallStart) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
-                call_id: call.id.0,
-                activity: Some(Activity::Started(
-                    tddy_service::proto::session::StartRemoteCallStarted {
-                        host: call.address.to_string(),
-                        command: call.command,
-                    },
-                )),
-            },
-        );
-    }
-
-    fn output(&self, id: tddy_remote_shell::RemoteCallId, line: String) {
-        use tddy_service::proto::session::start_remote_call_activity::Activity;
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call_activity(
-            tddy_service::proto::session::StartRemoteCallActivity {
-                call_id: id.0,
-                activity: Some(Activity::StderrLine(line)),
-            },
-        );
-    }
-
-    fn report(&self, call: tddy_remote_shell::RemoteCallReport) {
-        use tddy_remote_shell::RemoteCallOutcome as Ended;
-        use tddy_service::proto::session::start_remote_call::Outcome;
-        let (outcome, exit_code) = match call.outcome {
-            Ended::Exited { code } => (Outcome::Exited, code),
-            Ended::TimedOut => (Outcome::TimedOut, 0),
-            Ended::Unreachable => (Outcome::Unreachable, 0),
-            Ended::Attached => (Outcome::Attached, 0),
-        };
-        let Some(tx) = self.0.as_ref().and_then(|weak| weak.upgrade()) else {
-            return;
-        };
-        AttachmentProgressSink::streaming(tx).remote_call(
-            tddy_service::proto::session::StartRemoteCall {
-                host: call.address.to_string(),
-                command: call.command,
-                duration_ms: u64::try_from(call.duration.as_millis()).unwrap_or(u64::MAX),
-                outcome: outcome as i32,
-                exit_code,
-                stderr_tail: call.stderr_tail,
-                call_id: call.id.0,
-            },
-        );
-    }
 }
 
 /// The session's checkout on its target, cloned from `git_url` through `shell`: under the target
@@ -678,22 +591,32 @@ async fn remote_cut_base(
     })
 }
 
+/// The semantic index a session start asked for.
+pub(crate) struct SemanticIndexStart<'a> {
+    pub enabled: bool,
+    pub session_id: &'a str,
+    pub session_dir: &'a Path,
+    pub worktree_path: &'a Path,
+}
+
 /// Index the worktree into the session dir before launch (blocking; a missing embedder or a failed
 /// index aborts the start — no unindexed fallback), and name the per-session index DB in the env the
-/// agent is launched with. Empty when `semantic_index` is off.
-#[allow(clippy::too_many_arguments)]
+/// agent is launched with. Empty when the start asked for no index.
 pub(crate) async fn semantic_index_env(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
-    session_id: &str,
-    semantic_index: bool,
     task_registry: &tddy_task::TaskRegistry,
-    session_dir: &Path,
-    worktree_path: &Path,
+    start: SemanticIndexStart<'_>,
     progress: &AttachmentProgressSink,
 ) -> Result<Vec<(String, String)>, Status> {
+    let SemanticIndexStart {
+        enabled,
+        session_id,
+        session_dir,
+        worktree_path,
+    } = start;
     let mut session_env: Vec<(String, String)> = Vec::new();
-    if semantic_index {
+    if enabled {
         progress.begin_phase(StartStep::SemanticIndex);
         tddy_session_split::service_util::index_session_worktree(
             fs,

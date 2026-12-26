@@ -10,7 +10,6 @@ use tddy_coding_agent_specs::{Capability, CodingAgentSpec, LaunchKind};
 use tddy_rpc::Status;
 
 use tddy_service::proto::session::{BranchConflict, StartSessionResponse};
-
 use tddy_service::proto::session::{GithubSource, StartSessionRequest};
 
 use crate::launch_ports::LaunchSessions;

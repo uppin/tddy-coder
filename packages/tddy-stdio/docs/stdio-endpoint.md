@@ -45,7 +45,7 @@ the caller has to run, and a signal that fires once that loop has started. `tddy
 The wiring side chooses the implementation, in one of two ways:
 
 - **A value in the constructor.** `AgentToolSockets::new(placement, framing)` and
-  `HostSessionSockets::new(framing)`.
+  `HostSessionSockets::new(framing, fs)`.
 - **Installed once per process.** Code reached through free functions reads a framing installed by
   `install_stdio_framing`; without one the call fails with `NoStdioFraming`. A second install is
   refused with `StdioFramingAlreadyInstalled` and keeps the first. Each of these has its own slot:

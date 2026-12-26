@@ -15,7 +15,9 @@ use tddy_service::proto::session::StartSessionResponse;
 
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_on_target;
 use crate::cli_agent_steps::host_launch_slots::write_slot_files_through_shell;
-use crate::cli_session_pointer::{place_session_pointer, PointerHost, PointerPlacement};
+use crate::cli_session_pointer::{
+    place_session_pointer, PlacedSessionPointer, PointerHost, PointerPlacement,
+};
 use crate::cursor_from_spec::node_launcher_of_on;
 
 pub(super) fn log_hooks_on_the_target(
@@ -27,6 +29,32 @@ pub(super) fn log_hooks_on_the_target(
         if let Some(hooks) = &mut wiring.hooks {
             hooks.point_at_the_target_log(worktree_path);
         }
+    }
+}
+
+/// What removes a one-call launch's script-placed pointer when the agent exits: the session-home
+/// path the script writes, with the shell that reaches it. `None` without a pointer or a target.
+pub(super) fn script_placed_pointer(
+    session_id: &str,
+    has_pointer: bool,
+    target_shell: Option<&Arc<dyn tddy_remote_shell::RemoteShell>>,
+    target_tooling: Option<&crate::slot_files_over_shell::TargetSessionTooling>,
+) -> Option<PlacedSessionPointer> {
+    match (has_pointer, target_shell, target_tooling) {
+        (true, Some(shell), Some(tooling)) => Some(PlacedSessionPointer {
+            path: std::path::PathBuf::from(format!(
+                "{}/.tddy/sessions/{}/session.json",
+                tooling.home, session_id
+            )),
+            bin_dir: Some(std::path::PathBuf::from(format!(
+                "{}/.tddy/sessions/{}/bin",
+                tooling.home, session_id
+            ))),
+            host: PointerHost::Remote {
+                shell: Arc::clone(shell),
+            },
+        }),
+        _ => None,
     }
 }
 
@@ -47,7 +75,7 @@ pub(super) async fn place_slot_files_and_pointer(
     slots: &mut tddy_coding_agent_specs::slots::RenderedSlots,
     as_user: Option<&dyn tddy_remote_shell::RemoteShell>,
     agent_home: &crate::agent_session_home::AgentSessionHome,
-) -> Result<Option<crate::cli_session_pointer::PlacedSessionPointer>, Status> {
+) -> Result<Option<PlacedSessionPointer>, Status> {
     let host = match target_shell {
         Some(shell) => PointerHost::Remote {
             shell: Arc::clone(shell),

@@ -2,12 +2,16 @@ use std::sync::Arc;
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
-#[allow(clippy::too_many_arguments)]
+/// Where a split session's codebase half lives: the other daemon, and its session there.
+pub(crate) struct CodebasePairing<'a> {
+    pub daemon_instance_id: &'a str,
+    pub session_id: &'a str,
+}
+
 pub(crate) fn write_split_agent_metadata(
     fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
-    codebase_instance_id: &str,
-    codebase_session_id: &str,
+    codebase: CodebasePairing<'_>,
     req: &StartSessionRequest,
     session_dir: std::path::PathBuf,
     hook_token: String,
@@ -19,8 +23,8 @@ pub(crate) fn write_split_agent_metadata(
         pid: Some(handle.pid),
         model: Some(req.model.trim().to_string()),
         hook_token: Some(hook_token),
-        codebase_daemon_instance_id: Some(codebase_instance_id.to_string()),
-        codebase_session_id: Some(codebase_session_id.to_string()),
+        codebase_daemon_instance_id: Some(codebase.daemon_instance_id.to_string()),
+        codebase_session_id: Some(codebase.session_id.to_string()),
         managed_codebase: req.managed_codebase,
         ..crate::service_util::starting_session_metadata(
             session_id,

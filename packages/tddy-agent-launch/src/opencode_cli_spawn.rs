@@ -44,9 +44,9 @@ use crate::cli_agent_steps::{wire_session_agent, SessionWiringInputs};
 use crate::cli_resume_token::resume_token_recorder;
 use crate::cli_route_launch::{routed_launch_model, start_cli_route};
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
-use crate::cli_session_pointer::{PlacedSessionPointer, PointerHost, PointerPlacement};
+use crate::cli_session_pointer::PointerPlacement;
 use crate::cli_session_worktree::{
-    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
+    provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart, SemanticIndexStart,
 };
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{harness_template_params, resume_token_adapter, HarnessLaunch};
@@ -56,7 +56,7 @@ use harness_followers::HarnessFollowers;
 use harness_launch::{launch, HarnessRemote, HarnessRun, HarnessSession, HarnessSpecLaunch};
 use start_steps::{
     log_hooks_on_the_target, node_launcher_for, place_slot_files_and_pointer,
-    report_the_started_session,
+    report_the_started_session, script_placed_pointer,
 };
 
 pub(crate) async fn start_cli_harness_session(
@@ -148,20 +148,22 @@ pub(crate) async fn start_cli_harness_session(
 
     let intent = tddy_session_split::service_util::write_initial_changeset(
         &**fs,
-        session_id,
-        &BranchIntentRequest {
-            branch_worktree_intent,
-            new_branch_name,
-            selected_integration_base_ref,
-            selected_branch_to_work_on,
-        },
-        crate::harness_from_spec::cli_branch_intent(kind.clone(), &agent.spec),
-        None,
         &session_dir,
-        orchestrator
-            .or_else(|| work_queue_parent.as_orchestrator_link())
-            .as_ref(),
-        managed.as_ref().map(|managed| managed.recipe.as_ref()),
+        tddy_session_split::service_util::InitialChangeset {
+            session_id,
+            branch: &BranchIntentRequest {
+                branch_worktree_intent,
+                new_branch_name,
+                selected_integration_base_ref,
+                selected_branch_to_work_on,
+            },
+            policy: crate::harness_from_spec::cli_branch_intent(kind.clone(), &agent.spec),
+            project_main_branch_ref: None,
+            orchestrator: orchestrator
+                .or_else(|| work_queue_parent.as_orchestrator_link())
+                .as_ref(),
+            managed_recipe: managed.as_ref().map(|managed| managed.recipe.as_ref()),
+        },
     )?;
 
     let CliWorktree {
@@ -222,11 +224,13 @@ pub(crate) async fn start_cli_harness_session(
     let mut env = semantic_index_env(
         fs,
         tddy_data_dir,
-        session_id,
-        semantic_index,
         task_registry,
-        &session_dir,
-        &worktree_path,
+        SemanticIndexStart {
+            enabled: semantic_index,
+            session_id,
+            session_dir: &session_dir,
+            worktree_path: &worktree_path,
+        },
         progress,
     )
     .await?;
@@ -288,12 +292,14 @@ pub(crate) async fn start_cli_harness_session(
     crate::claude_cli_spawn_steps::record_role_of_session_type_before_spawn(
         &**fs,
         &session_dir,
-        session_id,
-        project_id,
-        role_name,
-        kind.name,
-        &worktree_path,
-        managed_codebase,
+        &crate::claude_cli_spawn_steps::StandingRole {
+            session_id,
+            project_id,
+            session_role: role_name,
+            session_type: kind.name,
+            worktree_path: &worktree_path,
+            managed_codebase,
+        },
     )?;
     let as_user = session_user_shell(fs, os_user);
     let conversation = start_conversation(ConversationStart {
@@ -374,28 +380,12 @@ pub(crate) async fn start_cli_harness_session(
         launch_gate,
         crate::launch_manifest::TargetLaunchGate::OneCall { .. }
     ) {
-        // What removes the script-placed pointer when the agent exits: the session-home path the
-        // script writes, with the shell that reaches it.
-        match (
-            &wiring.session_pointer,
+        script_placed_pointer(
+            session_id,
+            wiring.session_pointer.is_some(),
             target_shell.as_ref(),
             target_tooling.as_ref(),
-        ) {
-            (Some(_), Some(shell), Some(tooling)) => Some(PlacedSessionPointer {
-                path: std::path::PathBuf::from(format!(
-                    "{}/.tddy/sessions/{}/session.json",
-                    tooling.home, session_id
-                )),
-                bin_dir: Some(std::path::PathBuf::from(format!(
-                    "{}/.tddy/sessions/{}/bin",
-                    tooling.home, session_id
-                ))),
-                host: PointerHost::Remote {
-                    shell: Arc::clone(shell),
-                },
-            }),
-            _ => None,
-        }
+        )
     } else {
         place_slot_files_and_pointer(
             git,

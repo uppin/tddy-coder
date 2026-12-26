@@ -1,8 +1,11 @@
 //! Resuming a CLI harness session: its re-derived wiring, its worktree and the agent restarted on
 //! it.
 
+mod reporting;
 mod session_record;
 mod tmux_probe;
+use reporting::remote_host_of;
+pub(crate) use reporting::ResumeReporting;
 
 use super::resume_guard::{claim_the_main_launch, log_resumed, log_resuming};
 use crate::agent_token_renewal::SessionTokenRenewal;
@@ -601,19 +604,4 @@ async fn resume_cli_harness_session(
     log_resumed(kind.name, session_id, host.as_deref(), pid);
 
     resumed_session_response(session_id)
-}
-
-fn remote_host_of(meta: &SessionMetadata) -> Option<&str> {
-    crate::remote_agent_launch::target_config_host(meta.target.as_ref()).or_else(|| {
-        meta.ssh_config_host
-            .as_deref()
-            .filter(|alias| !alias.is_empty())
-    })
-}
-
-/// How a resume reports its progress (`#live-truth` 2/5): the sink its steps are reported to,
-/// and the mode that decides whether it may relaunch the agent at all.
-pub(crate) struct ResumeReporting<'a> {
-    pub(crate) progress: &'a AttachmentProgressSink,
-    pub(crate) mode: ResumeMode,
 }

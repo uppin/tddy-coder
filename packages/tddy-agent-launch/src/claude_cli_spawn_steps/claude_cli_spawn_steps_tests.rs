@@ -456,12 +456,14 @@ fn a_role_is_on_disk_before_the_agent_is_spawned() {
     record_role_of_session_type_before_spawn(
         &tddy_fs_testing::DiskFs,
         dir.path(),
-        "home-1",
-        "p-1",
-        "project-home",
-        "cursor-cli",
-        Path::new("/work/home"),
-        true,
+        &StandingRole {
+            session_id: "home-1",
+            project_id: "p-1",
+            session_role: "project-home",
+            session_type: "cursor-cli",
+            worktree_path: Path::new("/work/home"),
+            managed_codebase: true,
+        },
     )
     .expect("recorded");
 
@@ -484,12 +486,14 @@ fn an_ordinary_session_writes_nothing_before_the_spawn() {
     record_role_of_session_type_before_spawn(
         &tddy_fs_testing::DiskFs,
         dir.path(),
-        "s-1",
-        "p-1",
-        "",
-        "claude-cli",
-        Path::new("/work"),
-        false,
+        &StandingRole {
+            session_id: "s-1",
+            project_id: "p-1",
+            session_role: "",
+            session_type: "claude-cli",
+            worktree_path: Path::new("/work"),
+            managed_codebase: false,
+        },
     )
     .expect("nothing to record is not a failure");
 
@@ -611,9 +615,11 @@ fn a_resumed_claude_cli_session_carries_the_notify_environment_again() {
             &tddy_fs_testing::DiskFs,
             &host.config,
             &host.socket_path(),
-            ITS_OS_USER,
-            session_dir.path(),
-            &recorded,
+            ResumedSession {
+                os_user: ITS_OS_USER,
+                session_dir: session_dir.path(),
+                meta: &recorded,
+            },
             None,
             None,
         )

@@ -132,9 +132,11 @@ impl LaunchSessions {
                 &*self.fs,
                 &self.config,
                 &tool_socket,
-                os_user,
-                session_dir,
-                meta,
+                crate::notify_env::ResumedSession {
+                    os_user,
+                    session_dir,
+                    meta,
+                },
                 system_prompt_file.as_deref(),
                 back_channel.as_deref(),
             )?;

@@ -109,8 +109,10 @@ impl SplitSessions {
         write_split_agent_metadata(
             &*self.fs,
             session_id,
-            codebase_instance_id,
-            codebase_session_id,
+            CodebasePairing {
+                daemon_instance_id: codebase_instance_id,
+                session_id: codebase_session_id,
+            },
             req,
             launch.session_dir,
             hook_token,
@@ -521,4 +523,4 @@ mod split_agent_pty_tests;
 mod startup;
 
 pub use crate::svc_paired_codebase_teardown;
-use crate::svc_split_agent_metadata::write_split_agent_metadata;
+use crate::svc_split_agent_metadata::{write_split_agent_metadata, CodebasePairing};

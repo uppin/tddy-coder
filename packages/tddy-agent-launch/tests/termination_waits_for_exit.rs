@@ -128,6 +128,7 @@ async fn a_stop_of(
         "s-1",
         StopCause::Terminate,
         TerminateAgent {
+            fs: tddy_fs_testing::disk_fs(),
             target,
             grace,
             cli,

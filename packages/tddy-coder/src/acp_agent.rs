@@ -88,21 +88,30 @@ fn prompt_text(blocks: &[acp::ContentBlock]) -> String {
 /// Outcome of running one workflow turn on the worker thread.
 type TurnResult = Result<acp::StopReason, String>;
 
+/// One ACP prompt turn: where its workflow state is stored, its session, and what was asked.
+struct Turn {
+    storage_dir: PathBuf,
+    session_id: String,
+    prompt: String,
+}
+
 /// Run one workflow turn on a dedicated worker thread.
 ///
 /// Streams the workflow's agent output / progress as ACP session updates over `update_tx` (live,
 /// via a forwarder thread) and reports the terminal stop reason over `done_tx`.
-#[allow(clippy::too_many_arguments)]
 fn spawn_turn(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: SharedBackend,
     recipe: Arc<dyn WorkflowRecipe>,
-    storage_dir: PathBuf,
-    session_id: String,
-    prompt: String,
+    turn: Turn,
     update_tx: mpsc::UnboundedSender<acp::SessionUpdate>,
     done_tx: oneshot::Sender<TurnResult>,
 ) {
+    let Turn {
+        storage_dir,
+        session_id,
+        prompt,
+    } = turn;
     let fs = fs.clone();
     std::thread::spawn(move || {
         if let Err(e) = tddy_fs_contract::Fs::create_dir_all(&*fs, &storage_dir) {
@@ -248,9 +257,11 @@ impl acp::Agent for AcpAgent {
             &self.fs,
             self.backend.clone(),
             self.recipe.clone(),
-            storage_dir,
-            session_id_str,
-            prompt,
+            Turn {
+                storage_dir,
+                session_id: session_id_str,
+                prompt,
+            },
             update_tx,
             done_tx,
         );

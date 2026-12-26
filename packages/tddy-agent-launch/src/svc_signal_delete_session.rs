@@ -33,6 +33,11 @@ use crate::terminate_task::{
 use tddy_rpc::Request;
 use tddy_service::proto::session::{Signal, StopOutcome};
 
+mod target_records;
+use target_records::{
+    closed_on_its_target, is_target_tmux_run, target_tmux_run_of, target_worktree_of,
+};
+
 impl LaunchSessions {
     pub async fn signal_session_at_session_coordinate(
         &self,
@@ -635,44 +640,6 @@ fn ends_the_agent(signal: i32) -> bool {
         Signal::try_from(signal),
         Ok(Signal::Sigterm) | Ok(Signal::Sigkill)
     )
-}
-
-/// Whether the session in `session_dir` ran its agent in tmux on a target: its record names
-/// both a tmux session and a target. Its agent is ended on that target, never by a local task.
-fn is_target_tmux_run(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> bool {
-    read_session_metadata_on(fs, session_dir)
-        .map(|metadata| metadata.tmux_session.is_some() && metadata.target.is_some())
-        .unwrap_or(false)
-}
-
-/// Whether the session in `session_dir` ran its agent in tmux on a target and was closed since: its
-/// `worktree-removed` marker says the close ended and checked that tmux session.
-fn closed_on_its_target(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> bool {
-    target_tmux_run_of(fs, session_dir).is_some() && worktree_removal_recorded_on(fs, session_dir)
-}
-
-fn target_tmux_run_of(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-) -> Option<tddy_core::SessionTarget> {
-    let metadata = read_session_metadata_on(fs, session_dir).ok()?;
-    metadata.tmux_session?;
-    metadata.target
-}
-
-/// What a delete removes on a session's target, read from its record before the record goes: the
-/// target and the worktree there. `None` for a session whose agent ran here, and for one whose
-/// worktrees a close already removed (its `worktree-removed` marker): nothing is left there, and a
-/// target that can no longer be reached must not keep the record from going.
-pub(crate) fn target_worktree_of(
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-) -> Option<(tddy_core::SessionTarget, String)> {
-    if worktree_removal_recorded_on(fs, session_dir) {
-        return None;
-    }
-    let metadata = read_session_metadata_on(fs, session_dir).ok()?;
-    Some((metadata.target?, metadata.repo_path?))
 }
 
 /// [`remove_recorded_session_pointer`], reaching an ssh target through the ssh client `ssh`.

@@ -181,8 +181,10 @@ impl tddy_session_split::worktree_cut::WorktreeCut for HeldWorktreeCut {
         os_user: &str,
     ) -> Result<PathBuf, Status> {
         let wt = tddy_session_split::service_util::create_session_worktree(
-            &tddy_workspace_bins::git_stub::git_program(),
-            &tddy_fs_testing::disk_fs(),
+            tddy_session_split::service_util::WorktreePorts {
+                git: &tddy_workspace_bins::git_stub::git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+            },
             timeout,
             op_label,
             repo_root,

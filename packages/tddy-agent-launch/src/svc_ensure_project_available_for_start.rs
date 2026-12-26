@@ -68,16 +68,14 @@ pub(super) fn spawn_project_clone(
             runtime,
         };
         let cloner = |git_url: &str, dest: &Path| {
-            clone_as_a_start_step(
-                &fs,
-                &backend,
-                project_cloner.as_ref(),
-                &planner,
-                &progress,
-                &cancel,
-                git_url,
-                dest,
-            )
+            let step = CloneStep {
+                backend: &backend,
+                project_cloner: project_cloner.as_ref(),
+                planner: &planner,
+                progress: &progress,
+                cancel: &cancel,
+            };
+            clone_as_a_start_step(&fs, &step, git_url, dest)
         };
         let provisioned = if let Some(remote_url) = facilitating_remote_url {
             tddy_projects::project_provision::ensure_project_available_from_facilitator(
@@ -119,20 +117,31 @@ pub(super) fn spawn_project_clone(
     handle
 }
 
+/// What a start's `STEP_CLONE` clones with, reports to, and is stopped by.
+struct CloneStep<'a> {
+    backend: &'a CloneBackend,
+    project_cloner: Option<&'a std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
+    planner: &'a ClonePlanner,
+    progress: &'a AttachmentProgressSink,
+    cancel: &'a tddy_task::CancellationToken,
+}
+
 /// Clone `git_url` into `dest` as the start's `STEP_CLONE`, feeding git's progress into `progress`.
 /// The clone is a step of its own, and only a clone that runs reports it: a project that is already
 /// present never reaches the cloner that calls this.
-#[allow(clippy::too_many_arguments)]
 fn clone_as_a_start_step(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    backend: &CloneBackend,
-    project_cloner: Option<&std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
-    planner: &ClonePlanner,
-    progress: &AttachmentProgressSink,
-    cancel: &tddy_task::CancellationToken,
+    step: &CloneStep<'_>,
     git_url: &str,
     dest: &Path,
 ) -> Result<(), String> {
+    let &CloneStep {
+        backend,
+        project_cloner,
+        planner,
+        progress,
+        cancel,
+    } = step;
     progress.begin_phase(StartStep::Clone);
     if let Some(custom) = project_cloner {
         let env = planned_env(planner, git_url)?;

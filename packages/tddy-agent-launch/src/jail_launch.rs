@@ -36,7 +36,7 @@ use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
 use tddy_sandbox_runner::{EgressGuard, ExecPlan, ExecPlanFile};
 use tddy_task::TerminalCapture;
 
-use crate::claude_cli_spawn_steps::record_role_of_session_type_before_spawn;
+use crate::claude_cli_spawn_steps::{record_role_of_session_type_before_spawn, StandingRole};
 use crate::cli_harness_jail::canonical_exec_path_on;
 use crate::launch_ports::LaunchSessions;
 use crate::spec_launch::HostAgent;
@@ -155,12 +155,14 @@ impl LaunchSessions {
         record_role_of_session_type_before_spawn(
             &*self.fs,
             session_dir,
-            session_id,
-            project_id,
-            role,
-            session.session_type,
-            worktree_path,
-            session.managed_codebase,
+            &StandingRole {
+                session_id,
+                project_id,
+                session_role: role,
+                session_type: session.session_type,
+                worktree_path,
+                managed_codebase: session.managed_codebase,
+            },
         )?;
 
         let closure: Vec<ResolvedTool> = spec

@@ -110,6 +110,13 @@ pub fn build_spec_backend(
     Ok(SharedBackend::from_arc(Arc::new(backend)))
 }
 
+/// What a workflow backend reaches this host through.
+pub struct BackendPorts<'a> {
+    pub git: GitProgram,
+    pub fs: &'a Arc<dyn tddy_fs_contract::Fs>,
+    pub tool_host: Arc<dyn ToolHost>,
+}
+
 /// The `--*-path` flags that name a binary a spec resolves through its `binary.env`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BinaryPathFlags<'a> {
@@ -127,17 +134,15 @@ pub struct BinaryPathFlags<'a> {
 /// agent def first (its own endpoint — a provider route is refused for it), otherwise
 /// [`build_spec_backend`] on a host the `--*-path` flags name binaries on. Never falls through to
 /// another agent.
-#[allow(clippy::too_many_arguments)]
 pub fn create_workflow_backend(
-    git: GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: BackendPorts<'_>,
     agent: &str,
     flags: BinaryPathFlags<'_>,
     tools_dir: &Path,
-    tool_host: Arc<dyn ToolHost>,
     specialized_agent_defs: &[tddy_discovery::agent_def::SpecializedAgentDef],
     provider_route: Option<HarnessRoute>,
 ) -> anyhow::Result<SharedBackend> {
+    let BackendPorts { git, fs, tool_host } = ports;
     log::info!("[tddy-coder] using agent: {}", agent);
     if let Some(def) = specialized_agent_defs.iter().find(|d| d.name == agent) {
         crate::provider_route_arg::refuse_route_for_definition(agent, provider_route.as_ref())?;

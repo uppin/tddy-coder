@@ -62,18 +62,27 @@ pub(crate) struct ClonePlanner {
     lifetime: KeyLifetime,
 }
 
+/// Who a start's clones run for: the OS user, and the session token that names them.
+pub(crate) struct CloneRequester<'a> {
+    pub os_user: &'a str,
+    pub user_resolver: SessionUserResolver,
+    pub session_token: &'a str,
+}
+
 impl ClonePlanner {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         facilitator_ssh_command: Option<String>,
         askpass: Option<Arc<AskpassEndpoint>>,
-        os_user: &str,
-        user_resolver: SessionUserResolver,
-        session_token: &str,
+        requester: CloneRequester<'_>,
         spawn_backend: SpawnBackendChoice,
         lifetime: KeyLifetime,
     ) -> Self {
+        let CloneRequester {
+            os_user,
+            user_resolver,
+            session_token,
+        } = requester;
         Self {
             facilitator_ssh_command,
             askpass,
@@ -113,9 +122,11 @@ impl ClonePlanner {
             fs,
             facilitator_ssh_command,
             launch.askpass.clone(),
-            os_user,
-            launch.user_resolver.clone(),
-            session_token,
+            CloneRequester {
+                os_user,
+                user_resolver: launch.user_resolver.clone(),
+                session_token,
+            },
             launch.spawn_backend.clone(),
             lifetime,
         )
@@ -271,9 +282,11 @@ mod tests {
             &tddy_fs_testing::disk_fs(),
             None,
             None,
-            "mantas",
-            the_operator_is_ada(),
-            "token",
+            CloneRequester {
+                os_user: "mantas",
+                user_resolver: the_operator_is_ada(),
+                session_token: "token",
+            },
             SpawnBackendChoice::ForkedWorker,
             KeyLifetime::default(),
         )

@@ -36,7 +36,6 @@ pub struct WorktreeCutRequest<'a> {
 
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
-#[allow(clippy::too_many_arguments)]
 pub async fn run_worktree_cut(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -59,8 +58,7 @@ pub async fn run_worktree_cut(
         }
         None => {
             crate::service_util::create_session_worktree(
-                git,
-                fs,
+                crate::service_util::WorktreePorts { git, fs },
                 timeout,
                 op_label,
                 repo_root,
