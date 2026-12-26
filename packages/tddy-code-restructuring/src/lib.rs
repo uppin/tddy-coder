@@ -21,6 +21,7 @@ pub mod registry;
 mod restructure_args;
 pub mod restructure_cli;
 pub mod runner;
+pub mod rust_build;
 pub mod spawn_record;
 pub mod verify;
 
@@ -41,6 +42,7 @@ pub use plan::{
 };
 pub use registry::{BackendRegistry, LanguageBackend};
 pub use runner::{production_lines_of_file, state_directory_for_plan};
+pub use rust_build::{CheckCommand, RustBuild, TouchedPackage};
 
 /// Errors surfaced by the executor. Every variant is fatal — the executor never falls back.
 #[derive(Debug, thiserror::Error)]

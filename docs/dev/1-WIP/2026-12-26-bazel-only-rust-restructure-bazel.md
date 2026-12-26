@@ -6,6 +6,7 @@
 **Complexity**: 5 — three crates, a build-system seam through the runner, diagnostics parsing and server configuration
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 8/16
+**PR:** [#1405](https://github.com/uppin/tddy-coder/pull/1405)
 
 ## Initial Discovery
 
@@ -65,10 +66,7 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `tddy_code_restructuring::rust_build::RustBuild` (`Cargo` or `Bazel`) and `RustBuild::of_workspace`
-- the Bazel compile gate: argv, diagnostics and the words a refusal prints
-- `linkedProjects` for rust-analyzer, from a generated `rust-project.json`
-- `BUILD.bazel` and `MODULE.bazel` in the index daemon's watch list
+- `tddy_code_restructuring::{RustBuild, TouchedPackage, CheckCommand}`: types and signatures; three bodies to implement. Nothing calls them yet
 
 ## Green wave
 
@@ -149,14 +147,19 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`packages/tddy-code-restructuring/src/rust_build.rs`
+### Written and failing
 
-- a_cargo_workspace_is_checked_with_cargo
-- a_workspace_with_a_module_file_and_build_files_is_checked_with_bazel
-- a_bazel_workspace_whose_crate_has_no_build_file_is_refused
-- the_bazel_check_builds_each_touched_package_with_all_its_targets
-- the_cargo_check_is_unchanged
-- the_bazel_check_is_described_in_bazel_words
+Every test below was run and fails because this PR's implementation is missing.
+
+- `packages/tddy-code-restructuring/src/rust_build.rs`
+  - line 102: a_workspace_without_a_module_file_is_checked_with_cargo
+  - line 118: a_workspace_with_a_module_file_is_checked_with_bazel
+  - line 139: a_bazel_workspace_whose_package_has_no_build_file_is_refused
+  - line 160: cargo_checks_every_target_of_each_package_by_name
+  - line 173: bazel_builds_every_target_of_each_package_by_directory
+  - line 187: bazel_prints_machine_readable_diagnostics_when_asked
+  - line 202: a_refusal_names_the_command_to_run_again
+
 
 ## Technical Debt & Production Readiness
 
@@ -180,10 +183,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
