@@ -12,6 +12,7 @@ use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_testing_commons::remote_target::StandInSshTarget;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "claude-opus-4-8";
@@ -147,7 +148,8 @@ fn ssh_exec_start_request() -> StartSessionRequest {
 /// local `.worktrees/` checkout on this daemon.
 #[tokio::test]
 async fn start_with_ssh_config_host_materializes_a_remote_worktree_path_on_metadata() {
-    // Given
+    // Given — the machine behind the alias: a stand-in `ssh` first on this process's `PATH`
+    let _target = StandInSshTarget::behind_ssh();
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());
     let sessions_tmp = tempfile::tempdir().unwrap();

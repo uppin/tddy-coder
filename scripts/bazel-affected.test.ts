@@ -86,6 +86,7 @@ describe("full-rebuild triggers", () => {
     "Cargo.lock",
     "Cargo.toml",
     "packages/core/Cargo.toml",
+    "scripts/bazel-capabilities.sh",
     "scripts/bazel-affected.ts",
     "scripts/bazel-acceptance.sh",
     "scripts/bazel-run.sh",
@@ -217,6 +218,25 @@ describe("selection: touched targets and their dependents", () => {
     expect(selection.nonhermetic).toEqual([
       { tag: "qemu", label: "//packages/vm:nonhermetic-test-boot" },
       { tag: "host-root", label: "//packages/vm:nonhermetic-vm-unit" },
+    ]);
+  });
+
+  test("a non-hermetic test that carries two capabilities is listed once for each", () => {
+    // Given a jail test that is a cgroups test on Linux and a seatbelt test on macOS
+    const graph: Graph = {
+      packages: ["packages/jail"],
+      rules: [
+        rule("//packages/jail:nonhermetic-test-jail", "rust_test", ["//packages/jail:tests/jail.rs"], [...NONHERMETIC, "cgroups", "seatbelt"]),
+      ],
+    };
+
+    // When
+    const selection = selectTargets([modified("packages/jail/tests/jail.rs")], graph);
+
+    // Then
+    expect(selection.nonhermetic).toEqual([
+      { tag: "cgroups", label: "//packages/jail:nonhermetic-test-jail" },
+      { tag: "seatbelt", label: "//packages/jail:nonhermetic-test-jail" },
     ]);
   });
 

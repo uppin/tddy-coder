@@ -72,12 +72,15 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
-    excluded_tests = [
-        # `tmux` is a host tool the sandbox's `PATH` does not have.
+    # These run host tools Bazel does not deliver (`tmux`, `sshd`, `ssh`, `ssh-keygen`, `ssh-agent`):
+    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        # tmux, each test on its own server (`TMUX_TMPDIR`)
         "tests/remote_agent_launch_acceptance.rs",
         "tests/target_agent_tab_acceptance.rs",
         "tests/target_shell_tab_acceptance.rs",
-        # `sshd`, `ssh-keygen` and `ssh-agent` from the host, plus `tddy-askpass` and `tddy-tools` binaries from two packages (a test finds its workspace binaries in one directory).
+        # sshd and the ssh tools
         "tests/agent_git_ssh_acceptance.rs",
         "tests/clone_askpass_acceptance.rs",
         "tests/local_own_session_ssh_key.rs",

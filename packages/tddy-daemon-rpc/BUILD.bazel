@@ -55,36 +55,36 @@ tddy_rust_crate(
         "//packages/tddy-process-capture",
         "//packages/tddy-remote-shell",
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
     ],
-    # macOS Seatbelt suites: a nested sandbox profile is refused inside Bazel's sandbox (lesson 51)
-    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md`).
-    excluded_tests = [
-        "tests/in_jail_conversation_acceptance.rs",
-        "tests/sandboxed_codebase_seatbelt_acceptance.rs",
-        "tests/workspace_tool_sandbox_seatbelt_acceptance.rs",
-    ],
     # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`; ripgrep's `rg`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
-    nonhermetic_tag = "host-tools",
-    nonhermetic_tests = [
-        "tests/async_start_acceptance.rs",
+    # The macOS suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
+    # (lesson 51): `--config=seatbelt`.
+    nonhermetic_tests = {
+        "tests/async_start_acceptance.rs": "host-tools",
         # Its `Grep` call runs the host's ripgrep (`rg`, from the nix dev shell).
-        "tests/orchestrator_reach_acceptance.rs",
-        "tests/settling_git_key_gate_acceptance.rs",
-    ],
+        "tests/orchestrator_reach_acceptance.rs": "host-tools",
+        "tests/settling_git_key_gate_acceptance.rs": "host-tools",
+        "tests/in_jail_conversation_acceptance.rs": "seatbelt",
+        "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
+        "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
+    },
     # Reads tddy-session-lifecycle's and tddy-daemon's sources and manifests through `CARGO_MANIFEST_DIR/..`.
     per_test_data = {
         "tests/rpc_handlers_shape.rs": ["//:workspace-cargo-files"],
     },
-    # Binaries the suites start: the stub agent, `tddy-tools` (the daemon's toolchain finds it, `async_start`) and
-    # `tddy-askpass` (`settling_git_key_gate`). A binary is no edge the flat-dependency guard reads (`guard.py`), so the
-    # wiring `tddy-tools-cli` here adds none. Three packages' binaries, so one staged directory (lesson 72).
+    # Binaries the suites start: the stub agent, `tddy-tools` (the daemon's toolchain finds it, `async_start`),
+    # `tddy-askpass` (`settling_git_key_gate`) and `tddy-sandbox-runner` (the seatbelt suites). A binary is no edge the
+    # flat-dependency guard reads (`guard.py`), so the wiring `tddy-tools-cli` here adds none. Four packages' binaries, so
+    # one staged directory (lesson 72).
     test_bins = {
         "tddy-acp-stub": "//packages/tddy-acp-stub",
         "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,

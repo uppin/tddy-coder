@@ -28,8 +28,9 @@ use tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox;
 
 /// Linux cgroups sandbox requires unprivileged user namespaces; macOS sandboxing does not.
 /// Mirrors the self-skip contract in `action_sandbox_acceptance.rs` and
-/// `tddy-sandbox-cgroups/tests/jail_smoke.rs`. CI's ubuntu runners forbid them, so there these tests
-/// skip: see `docs/dev/todo/2026-11-02-ci-runs-no-linux-jail.md`.
+/// `tddy-sandbox-cgroups/tests/jail_smoke.rs`. The cargo test jobs leave CI's ubuntu runners forbidding
+/// them, so there these tests skip: see `docs/dev/todo/2026-11-02-ci-runs-no-linux-jail.md`. The `Bazel`
+/// check allows them, and `scripts/bazel-acceptance.sh --capabilities cgroups` fails on a skip.
 #[cfg(target_os = "linux")]
 fn sandbox_userns_available() -> bool {
     tddy_sandbox_cgroups::unprivileged_userns_available()
