@@ -174,4 +174,15 @@ describe("bazel/binaries.tsv", () => {
     // Then
     expect(dist).toEqual(whatInstallShips());
   });
+
+  test("./release builds everything ./install then looks for in target/release", () => {
+    // Given
+    const release = namesInSet("release");
+
+    // When
+    const unbuilt = whatInstallShips().filter((name) => !release.includes(name));
+
+    // Then
+    expect(unbuilt).toEqual([]);
+  });
 });

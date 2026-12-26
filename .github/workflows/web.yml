@@ -26,6 +26,13 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      profile:
+        description: >-
+          Build profile, `debug` or `release`. Leave empty for the usual one. A branch that runs CI
+          with `release` runs this with it first: the desktop jobs there take its web bundle.
+        required: false
+        default: ""
 
 # Keyed on the event too, so a manual dispatch never cancels the pull_request run of the same branch.
 concurrency:

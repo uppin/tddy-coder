@@ -36,8 +36,10 @@ on:
 #
 # `ref_name`, not `ref`: a `#forcebuild` dispatch runs on refs/heads/<branch>
 # while the PR's own runs report `head_ref` = <branch>; both must share a group.
+# A manual run that asks for a profile is neither: it gets a group of its own, so
+# that it does not cancel the PR's run and a push does not cancel it.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -1567,7 +1569,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: build
-          save-if: true
+          # A manual `profile=release` run on a branch runs this job too: it saves nothing there.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo build
         run: ./dev cargo build --workspace --bins --examples --locked
@@ -1597,7 +1600,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: build-arm64
-          save-if: true
+          # A manual `profile=release` run on a branch runs this job too: it saves nothing there.
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: cargo build
         run: ./dev cargo build --workspace --bins --examples --locked

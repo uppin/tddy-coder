@@ -38,14 +38,27 @@ describe("a manual CI run on a branch", () => {
     expect(decided.stderr).toContain("fast");
   });
 
-  test("offers the profile as an input, and the build gate hands it on", () => {
+  test("has a concurrency group of its own, so it and the pull request's run do not cancel each other", () => {
     // Given
-    const ci = Bun.YAML.parse(workflow("ci.yml")) as {
+    const { concurrency } = Bun.YAML.parse(workflow("ci.yml")) as { concurrency: { group: string } };
+
+    // Then — a `#forcebuild` dispatch asks for no profile, so it still shares the pull request's group
+    expect(concurrency.group).toBe(
+      "ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}" +
+        "${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}",
+    );
+  });
+
+  // Web too: CI's desktop jobs take the web bundle from the Web run of the same commit, and only a
+  // release run of Web uploads one.
+  test.each(["ci.yml", "web.yml"])("%s offers the profile as an input, and the build gate hands it on", (file) => {
+    // Given
+    const offering = Bun.YAML.parse(workflow(file)) as {
       on: { workflow_dispatch: { inputs: Record<string, unknown> } };
     };
 
     // Then
-    expect(Object.keys(ci.on.workflow_dispatch.inputs)).toContain("profile");
+    expect(Object.keys(offering.on.workflow_dispatch.inputs)).toContain("profile");
     expect(workflow("build-gate.yml")).toMatch(/ASKED: \$\{\{ (github\.event\.)?inputs\.profile/);
   });
 });

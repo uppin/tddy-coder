@@ -25,6 +25,7 @@ const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, f
 
 const PROFILE = "needs.gate.outputs.profile";
 const RELEASE_ONLY = `${PROFILE} == 'release'`;
+const MASTER_ONLY = "${{ github.ref == 'refs/heads/master' }}";
 const DEBUG_ONLY = `${PROFILE} == 'debug'`;
 
 /** Compiles Rust only to time the compile, on a manual dispatch; it ships and tests nothing. */
@@ -136,7 +137,8 @@ describe("master CI builds and tests release", () => {
     // Then
     expect(keys).toEqual(["build", "build-arm64"]);
     expect(feeds.map((job) => job.if ?? "").every((condition) => condition.includes(RELEASE_ONLY))).toBe(true);
-    expect(feeds.flatMap(rustCacheSteps).every((step) => step.with?.["save-if"] === undefined || step.with?.["save-if"] === true)).toBe(true);
+    // A manual `profile=release` run on a branch is a release run too, and must not spend the cache budget.
+    expect(feeds.flatMap(rustCacheSteps).map((step) => step.with?.["save-if"])).toEqual([MASTER_ONLY, MASTER_ONLY]);
   });
 
   test("both architectures upload their release set for one day under the names the publisher reads", () => {

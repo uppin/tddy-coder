@@ -68,11 +68,11 @@ describe("the release build", () => {
     const restoreOf = (steps: Step[]) => steps.find((step) => step.uses?.startsWith("actions/cache/restore"))?.with;
 
     // When
-    const saved = restoreOf(jobsOf("bazel.yml").flatMap((job) => job.steps ?? []));
+    const restored = restoreOf(jobsOf("bazel.yml").flatMap((job) => job.steps ?? []));
 
     // Then
-    expect(saved).toBeDefined();
-    expect(restoreOf(action.runs.steps)).toEqual(saved);
+    expect(restored).toBeDefined();
+    expect(restoreOf(action.runs.steps)).toEqual(restored);
     for (const job of [...rustBuilds(), ...jobsOf("web.yml").filter((job) => commandsOf([job]).includes("bazel-bins"))]) {
       expect(job.steps?.map((step) => step.uses)).toContain("./.github/actions/bazel-setup");
     }
