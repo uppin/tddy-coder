@@ -141,7 +141,7 @@ nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-t
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-yaml_only_agent_acceptance
-excluded packages/tddy-session-lifecycle/tests/ssh_exec_start_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-ssh_exec_start_acceptance
 excluded packages/tddy-session-lifecycle/tests/session_room_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 excluded packages/tddy-session-lifecycle/whole/tools-cli-tests/tests/session_sync_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-tool_session_host_socket
