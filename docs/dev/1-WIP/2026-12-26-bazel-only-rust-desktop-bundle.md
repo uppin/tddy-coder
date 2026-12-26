@@ -6,6 +6,7 @@
 **Complexity**: 5 — Tauri's production mode, bundling outside `tauri build`, two platforms, CI and three root scripts
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 14/16
+**PR:** [#1411](https://github.com/uppin/tddy-coder/pull/1411)
 
 ## Initial Discovery
 
@@ -68,10 +69,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `//packages/tddy-desktop/src-tauri:tddy-desktop-production`: `custom-protocol` on, the web bundle embedded
-- `scripts/bundle-desktop.sh --binary <file> --bundles <list> --out <dir>`
-- the desktop half of `./release --desktop`, the `tauri dev` step of `./desktop-dev`, `e2e:build`
-- the two `Snapshot desktop` jobs
+- `scripts/bundle-desktop.sh --binary <file> --bundles <kinds> --out <dir>`: usage, exit statuses; body to implement
 
 ## Green wave
 
@@ -143,20 +141,22 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bundle-desktop.test.ts`
+### Written and failing
 
-- the bundle holds the binary it was given
-- bundling never starts a Rust build
-- a missing web bundle fails before Bazel starts
-- a development-mode binary is refused
-- the bundles land where install and the snapshot jobs read them
+Every test below was run and fails because this PR's implementation is missing.
 
-`scripts/desktop-bazel.test.ts`
+- `scripts/bundle-desktop.test.ts`
+  - line 38: a .deb holds exactly the binary it was given
+  - line 53: bundling starts no Rust build
+  - line 62: a development binary is refused: its window would be blank
+  - line 72: a bundle kind nobody defined is refused
+- `scripts/desktop-bazel.test.ts`
+  - line 25: is a target of its own that embeds the web bundle
+  - line 36: ./release --desktop bundles the Bazel-built binary and runs no tauri build
+  - line 41: ./desktop-dev starts the Bazel-built binary and runs no tauri dev
+  - line 46: both Snapshot desktop jobs bundle the Bazel-built binary
+  - line 56: the Snapshot desktop jobs install no Rust toolchain
 
-- the production binary turns on custom-protocol and embeds the web bundle
-- the desktop builds in ./release and ./desktop-dev run no tauri build and no tauri dev
-- the snapshot desktop jobs bundle a Bazel-built binary
-- the snapshot desktop jobs install no Rust toolchain
 
 ## Technical Debt & Production Readiness
 
@@ -180,10 +180,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
