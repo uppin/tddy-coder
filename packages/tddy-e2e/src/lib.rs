@@ -51,6 +51,7 @@ pub fn spawn_presenter_with_grpc(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);
@@ -168,6 +169,7 @@ pub fn spawn_presenter_with_grpc_and_tui(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx.clone())
     .with_intent_sender(intent_tx.clone());
@@ -304,6 +306,7 @@ pub fn spawn_presenter_with_view_connection_factory(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx.clone())
     .with_intent_sender(intent_tx.clone())
@@ -393,6 +396,7 @@ fn spawn_presenter_stub_workflow(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx)

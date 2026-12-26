@@ -76,6 +76,7 @@ fn start_backend(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);
