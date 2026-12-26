@@ -105,6 +105,7 @@ Unchanged; the installed config stays as it is.
 - [ ] Switch `./release --desktop`, `./desktop-dev` and `e2e:build` (its `wdio` feature needs a target).
 - [ ] Switch the two CI jobs and drop rustup and the `-dev` packages bundling does not need.
 - [ ] Update `snapshot-desktop.test.ts` and the desktop contracts in `tddy-e2e`.
+- [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot desktop` jobs pass: they run only on master otherwise. If 1/16 is not on `master` yet, land after it.
 - [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [ ] Guides and feature docs describe the new state
 
@@ -133,6 +134,7 @@ Bazel builds the production binary from a staged web bundle; `bundle-desktop.sh`
 5. [ ] Switch `./release --desktop`, `./desktop-dev` and `e2e:build` (its `wdio` feature needs a target).
 6. [ ] Switch the two CI jobs and drop rustup and the `-dev` packages bundling does not need.
 7. [ ] Update `snapshot-desktop.test.ts` and the desktop contracts in `tddy-e2e`.
+8. [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot desktop` jobs pass: they run only on master otherwise. If 1/16 is not on `master` yet, land after it.
 
 ## Testing Plan
 
@@ -165,6 +167,7 @@ None recorded yet.
 ## Decisions & Trade-offs
 
 - The script refuses a development-mode binary: such a bundle builds, installs and shows a blank window.
+- No test here needs 1/16 release-build, so the stacks stay separate; only the check before landing uses its `profile` input.
 
 ## Refactoring Needed
 

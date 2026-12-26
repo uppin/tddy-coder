@@ -51,11 +51,13 @@ No user of the product sees a change. Contributors run the same commands.
 5. Switch `./release --desktop`, `./desktop-dev` and `e2e:build` (its `wdio` feature needs a target).
 6. Switch the two CI jobs and drop rustup and the `-dev` packages bundling does not need.
 7. Update `snapshot-desktop.test.ts` and the desktop contracts in `tddy-e2e`.
+8. Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot desktop` jobs pass: they run only on master otherwise. If 1/16 is not on `master` yet, land after it.
 
 ## Acceptance Criteria
 
 - [ ] an installed bundle opens the embedded dashboard with no Vite server running
 - [ ] `Snapshot desktop` publishes the same two file names per architecture
+- [ ] both `Snapshot desktop` jobs are green on this branch before it lands, and on the first master run after
 
 ## References
 
