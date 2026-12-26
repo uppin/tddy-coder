@@ -6,8 +6,8 @@ name: Forcebuild
 # Draft PRs skip CI (build-gate.yml). A comment is not a `pull_request` event,
 # so this workflow starts the build itself: it dispatches ci.yml and
 # vm-tests.yml on the PR's head branch. Their check runs attach to the head
-# commit, so they show in the PR's checks and in scripts/ci-status.sh like any
-# other run. The comment then stays on the PR, and build-gate.yml lets every
+# commit, where scripts/ci-status.sh counts their tests; GitHub does not list a
+# dispatched run among the PR's own checks. The comment then stays on the PR, and build-gate.yml lets every
 # later push to the draft build as well.
 #
 # Bazel is not part of it: `#forcebazel` asks for that (forcebazel.yml).
