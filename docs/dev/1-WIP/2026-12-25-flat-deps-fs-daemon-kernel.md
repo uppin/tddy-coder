@@ -117,10 +117,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -150,6 +150,11 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-daemon-kernel.txt` (the
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **[G] P505 kept, own program** (orchestrator rule): `tddy-sandbox-runner`'s binary builds the filesystem in its own `main.rs`, so its row is restored unchanged in `allowlist.json` and `MAY_STAY`: kept: P505, own program, cut by the program-whole-parts node. Its library takes the `Fs` anyway (`run_sandbox_runner`, `run_exec_plan`, `run_workspace_tool_runner`, `connect_sandbox_client`, `resolve_secret_envs`, `ExecPlan::child_env`), and `set_runner_fs` is crate-private with no `DiskFs` fallback.
+- **[G] Seam**: the `DiskFs` wrappers are deleted and their `_on` forms remain; functions with no `_on` form gained an `fs` parameter; long-lived values hold `Arc<dyn Fs>` (`AgentToolSockets`, `OsUserShell`, `BackendUserRunner` (loses `PartialEq`/`Eq`), `FirstLoginEnrolment`). Callers that still have a `tddy-fs` row pass `tddy_fs::DiskFs`; tests of cut crates use `tddy_fs_testing`.
+- **[G] Outside the row list**: `tddy-terminal-rpc` gains a `tddy-fs-contract` dependency and takes the `Fs` for `PtyRuntime::spawn`; `tddy-vm-testkit` and `tddy-sandbox-testkit` (wiring, tests only) take `tddy-fs-testing` as a normal dependency.
+- **[G] Not compiled locally**: `tddy-daemon`, `tddy-daemon-rpc`, `tddy-session-lifecycle`, `tddy-desktop`, `tddy-livekit-compat-tests` and `tddy-telegram-control` have no Bazel target and no cargo runs on this host; their call sites were updated by search and CI compiles them first. `Cargo.lock` was edited by hand. macOS-only `tddy-sandbox-darwin` tests were updated by search too.
+- **[G] Line budget**: files already over 500 production lines grew by 1 to 9 lines from the added argument; no file newly crosses 500.
 
 ## TODO
 
@@ -158,6 +163,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-daemon-kernel.txt` (the
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs

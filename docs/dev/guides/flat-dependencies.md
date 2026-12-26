@@ -308,6 +308,10 @@ node that moves program binaries into wiring parts.
 `tddy-fs`'s fan-in from other deep modules' production edges went 32 → 29. `tddy-workflow-recipes`, `tddy-discovery`
 and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `Fs` from their caller.
 
+`#flat-deps 12/15` (`#1382`) deleted 6 rows (`P452`, `P453`, `P487`, `P547`, `P555`, `P567`): 547 → 541 `P` rows; the
+`T` rows stay at 68. `tddy-fs`'s fan-in from other deep modules' production edges went 29 → 23. `tddy-sandbox-runner`
+keeps `P505`: its own binary builds the filesystem, as with `P477`.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

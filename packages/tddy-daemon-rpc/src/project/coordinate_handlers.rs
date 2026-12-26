@@ -29,9 +29,9 @@ use tddy_spawn::{spawn_worker, spawner};
 impl ProjectRpcHandler {
     /// Clone `git_url` into `destination` as `os_user` on the daemon's spawn backend.
     ///
-    /// There is deliberately no deadline: a clone is as slow as its repository and network, and the
-    /// clone itself is killable and leaves no partial destination. The RPC is unary, so it reports
-    /// no progress (see `docs/dev/todo/2026-10-24-stream-create-project-and-add-to-host-clone-progress.md`).
+    /// Deliberately no deadline: a clone is as slow as its repository and network, is killable and
+    /// leaves no partial destination. The unary RPC reports no progress (see
+    /// `docs/dev/todo/2026-10-24-stream-create-project-and-add-to-host-clone-progress.md`).
     pub(super) async fn clone_without_deadline(
         &self,
         op_label: &'static str,
@@ -130,8 +130,7 @@ impl ProjectRpcHandler {
             entries.len(),
             local_daemon_id
         );
-        // `local_only` returns just this daemon's rows and skips peer fan-out, breaking the
-        // recursion when a peer aggregation call fans out back into `ListProjects`.
+        // `local_only`: this daemon's rows only, so a peer's fan-out into `ListProjects` ends here.
         let conn_projects = if req.local_only {
             lifecycle_listing::local_listing(entries, req.include_deleted)
         } else {
@@ -188,9 +187,8 @@ impl ProjectRpcHandler {
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
-        // Creating a deleted project's repository again restores that project rather than adding a
-        // second row over the checkout it kept: matched by its git URL first, which needs no clone
-        // destination, then by the destination it would be cloned to.
+        // Re-creating a deleted project's repository restores it rather than adding a second row over
+        // the checkout it kept: matched by git URL (needs no clone destination), then by destination.
         if let Some(deleted) = deleted_project_at(&projects_dir, git_url, "")? {
             return self
                 .restore_instead_of_creating(&req.session_token, git_url, deleted)
@@ -297,8 +295,7 @@ impl ProjectRpcHandler {
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
-        // Validate the ref shape and project existence up front so the client gets precise codes
-        // (invalid_argument / not_found) before any registry mutation.
+        // Validate ref shape and project first: invalid_argument / not_found before any mutation.
         tddy_core::validate_chain_pr_integration_base_ref(req.main_branch_ref.trim())
             .map_err(|e| Status::invalid_argument(format!("invalid main_branch_ref: {e}")))?;
         if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
@@ -341,8 +338,7 @@ impl ProjectRpcHandler {
         }))
     }
 
-    /// Replace which account a project uses at each provider, on this host or a peer owning the
-    /// same `project_id`.
+    /// Replace which account a project uses at each provider, here or on a peer with the same id.
     ///
     /// Same routing as [`Self::set_project_default_branch_at_project_coordinate`]: the assignment is
     /// a property of the logical project, so every host holding a row for it has to learn about it.
