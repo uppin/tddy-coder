@@ -5,21 +5,18 @@
 
 ## What is not known
 
-The runner's `--capabilities` and its skip check were run on a developer host. The workflow around them needs a real
-run:
+The first run that reached these targets (51953621325) showed the package install, the user-namespace step and the
+delegated unit working, `grep_context_acceptance` and `search_window_engine` passing, and the jail cases failing.
+The causes were fixed afterwards and proven in a container on a developer host, not yet on CI:
 
-- the package install, the `kernel.apparmor_restrict_unprivileged_userns=0` step and the
-  `systemd-run -p Delegate=yes` unit: its environment, exit status, output and the ownership of Bazel's output base
-  for the steps after it;
-- every Linux jail case under `--config=cgroups`, and whether the cgroup subtree of the unit is enough for them;
-- `grep_context_acceptance` and `search_window_engine`, which need `rg`;
-- the hermetic jail tests of `tddy-session-lifecycle`, which skipped themselves while user namespaces were refused.
+- every Linux jail case under `--config=cgroups`, in the delegated cgroup subtree of the runner's unit;
+- the `Bazel result` job, which posts a dispatched run's and its shards' outcomes on its commit, and the
+  `bazel-report-*` artifacts it and `scripts/ci-status.sh` read.
 
 ## Why deferred
 
-No pull request run had happened when the change was wrapped, and no developer host of the change had root, `rg` or
-unprivileged user namespaces.
+The developer host refuses unprivileged user namespaces, so the jail cases ran there only inside a container.
 
 ## What would close it
 
-Read the first `Bazel` run that reaches these targets and fix what it reports. A skipped jail test fails it by name.
+Read a `Bazel` run of the fixed head and fix what it reports. A skipped jail test fails it by name.
