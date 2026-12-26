@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_task::{TaskBody, TaskContext, TaskStatus};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -294,70 +294,112 @@ impl LspServerBody {
         let _ = client_tx.send(Ok(Arc::clone(&client)));
 
         // Run until cancelled, or the server can no longer answer.
-        let cancel = ctx.cancel_token();
-        let end = tokio::select! {
-            _ = cancel.cancelled() => End::Cancelled,
-            result = child.wait() => End::Exited(result),
-            // Its stdout closes as it exits; a server that stays alive will never answer again.
-            _ = &mut stdout_task => {
-                match tokio::time::timeout(EXIT_AFTER_OUTPUT, child.wait()).await {
-                    Ok(result) => End::Exited(result),
-                    Err(_) => End::StoppedAnswering,
-                }
-            }
+        let running = RunningServer {
+            child: &mut child,
+            stdout: &mut stdout_task,
+            stderr: &mut stderr_task,
+            stderr_tail: &stderr_tail,
+            record: &record,
         };
-
-        let (status, how) = match end {
-            End::Cancelled => {
-                // Attempt graceful shutdown (bounded so a wedged server can't stall us), then
-                // ensure the child is gone.
-                let _ = tokio::time::timeout(GRACEFUL_SHUTDOWN, client.shutdown()).await;
-                let _ = child.start_kill();
-                report_end(&record, child.wait().await);
-                (
-                    TaskStatus::Cancelled,
-                    "it was stopped by its host".to_string(),
-                )
-            }
-            End::Exited(result) => {
-                drained(&mut stdout_task).await;
-                drained(&mut stderr_task).await;
-                let words = stderr_tail.lock().unwrap().account();
-                match result {
-                    Ok(exit) => {
-                        report_end(&record, Ok(exit));
-                        let status = if ctx.is_cancelled() {
-                            TaskStatus::Cancelled
-                        } else {
-                            TaskStatus::Completed {
-                                exit_code: exit.code(),
-                            }
-                        };
-                        (status, format!("{exit}; {words}"))
-                    }
-                    Err(err) => {
-                        let message = format!("language server wait failed: {err}");
-                        let how = format!("{message}; {words}");
-                        (TaskStatus::Failed { message }, how)
-                    }
-                }
-            }
-            End::StoppedAnswering => {
-                let _ = child.start_kill();
-                report_end(&record, child.wait().await);
-                drained(&mut stderr_task).await;
-                let words = stderr_tail.lock().unwrap().account();
-                let message = "language server closed its stdout while still running".to_string();
-                let how =
-                    format!("it closed its stdout while still running, and was stopped; {words}");
-                (TaskStatus::Failed { message }, how)
-            }
-        };
+        let (status, how) = running.until_it_is_let_go(&client, &ctx).await;
         client.server_ended(how);
         stdin_task.abort();
         stdout_task.abort();
         stderr_task.abort();
         status
+    }
+}
+
+/// The observer watching a server's process, and what it calls that process.
+type Record = Option<(Arc<dyn SpawnObserver>, ProcessToken)>;
+
+/// A server that has come up: its process, and the tasks reading what it writes.
+struct RunningServer<'a> {
+    child: &'a mut Child,
+    stdout: &'a mut JoinHandle<()>,
+    stderr: &'a mut JoinHandle<()>,
+    stderr_tail: &'a Mutex<StderrTail>,
+    record: &'a Record,
+}
+
+impl RunningServer<'_> {
+    /// Run until the host cancels the task or the server can no longer answer. Returns the status
+    /// the task ends with, and what happened to the server, for whoever is still waiting on it.
+    async fn until_it_is_let_go(
+        mut self,
+        client: &LspClient,
+        ctx: &TaskContext,
+    ) -> (TaskStatus, String) {
+        match self.end(ctx).await {
+            End::Cancelled => self.stopped_by_its_host(client).await,
+            End::Exited(result) => self.exited(result, ctx).await,
+            End::StoppedAnswering => self.stopped_for_not_answering().await,
+        }
+    }
+
+    async fn end(&mut self, ctx: &TaskContext) -> End {
+        let cancel = ctx.cancel_token();
+        tokio::select! {
+            _ = cancel.cancelled() => End::Cancelled,
+            result = self.child.wait() => End::Exited(result),
+            // Its stdout closes as it exits; a server that stays alive will never answer again.
+            _ = &mut *self.stdout => {
+                match tokio::time::timeout(EXIT_AFTER_OUTPUT, self.child.wait()).await {
+                    Ok(result) => End::Exited(result),
+                    Err(_) => End::StoppedAnswering,
+                }
+            }
+        }
+    }
+
+    async fn stopped_by_its_host(self, client: &LspClient) -> (TaskStatus, String) {
+        // Attempt graceful shutdown (bounded so a wedged server can't stall us), then ensure the
+        // child is gone.
+        let _ = tokio::time::timeout(GRACEFUL_SHUTDOWN, client.shutdown()).await;
+        let _ = self.child.start_kill();
+        report_end(self.record, self.child.wait().await);
+        (
+            TaskStatus::Cancelled,
+            "it was stopped by its host".to_string(),
+        )
+    }
+
+    async fn exited(
+        self,
+        result: std::io::Result<ExitStatus>,
+        ctx: &TaskContext,
+    ) -> (TaskStatus, String) {
+        drained(self.stdout).await;
+        drained(self.stderr).await;
+        let words = self.stderr_tail.lock().unwrap().account();
+        match result {
+            Ok(exit) => {
+                report_end(self.record, Ok(exit));
+                let status = if ctx.is_cancelled() {
+                    TaskStatus::Cancelled
+                } else {
+                    TaskStatus::Completed {
+                        exit_code: exit.code(),
+                    }
+                };
+                (status, format!("{exit}; {words}"))
+            }
+            Err(err) => {
+                let message = format!("language server wait failed: {err}");
+                let how = format!("{message}; {words}");
+                (TaskStatus::Failed { message }, how)
+            }
+        }
+    }
+
+    async fn stopped_for_not_answering(self) -> (TaskStatus, String) {
+        let _ = self.child.start_kill();
+        report_end(self.record, self.child.wait().await);
+        drained(self.stderr).await;
+        let words = self.stderr_tail.lock().unwrap().account();
+        let message = "language server closed its stdout while still running".to_string();
+        let how = format!("it closed its stdout while still running, and was stopped; {words}");
+        (TaskStatus::Failed { message }, how)
     }
 }
 
@@ -387,10 +429,7 @@ enum Handshake {
 }
 
 /// Tell the observer how the child ended, when one is watching and the wait produced a status.
-fn report_end(
-    record: &Option<(Arc<dyn SpawnObserver>, ProcessToken)>,
-    status: std::io::Result<ExitStatus>,
-) {
+fn report_end(record: &Record, status: std::io::Result<ExitStatus>) {
     if let (Some((observer, token)), Ok(status)) = (record, status) {
         observer.ended(*token, &outcome_of(status));
     }
