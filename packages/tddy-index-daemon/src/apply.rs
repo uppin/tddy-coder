@@ -175,10 +175,12 @@ fn apply_held_plan(
         options.fs.clone(),
         root,
         client,
-        cancel.clone(),
-        progress,
-        logged_trace,
-        options.wait_heartbeat,
+        runner::ServerWait {
+            cancel: cancel.clone(),
+            progress,
+            trace: logged_trace,
+            heartbeat: options.wait_heartbeat,
+        },
         &options.installed_servers(),
     );
     let PlanRun {

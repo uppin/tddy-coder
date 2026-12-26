@@ -31,7 +31,7 @@ pub use entry_points::{
     apply, apply_from_store, check, check_plan, dispatch, item_anchors, open_plan_run,
     open_run_resolving_anchors, record_applied_op, refuse_a_stale_pending_op, registry_for,
     registry_for_apply, registry_for_waiting, registry_for_waiting_on, run, snapshot,
-    snapshot_resolving, stale_findings, status, status_of_plan, PlanRun,
+    snapshot_resolving, stale_findings, status, status_of_plan, PlanRun, ServerWait,
 };
 pub use installed_servers::{installed_launches_for, names_a_built_in_file, InstalledServers};
 pub use options::{command_of, parse_options, Command, Options};

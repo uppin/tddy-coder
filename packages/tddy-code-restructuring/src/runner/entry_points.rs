@@ -125,10 +125,12 @@ pub fn registry_for(
         fs,
         root,
         client,
-        cancel,
-        progress,
-        trace,
-        WAIT_HEARTBEAT,
+        ServerWait {
+            cancel,
+            progress,
+            trace,
+            heartbeat: WAIT_HEARTBEAT,
+        },
         &installed,
     )
 }
@@ -145,10 +147,12 @@ pub fn registry_for_apply(
         options.fs.clone(),
         root,
         client,
-        cancel,
-        Arc::clone(&options.progress),
-        options.trace,
-        options.wait_heartbeat,
+        ServerWait {
+            cancel,
+            progress: Arc::clone(&options.progress),
+            trace: options.trace,
+            heartbeat: options.wait_heartbeat,
+        },
         &options.installed_servers(),
     )
 }
@@ -174,6 +178,15 @@ fn registry_with_installed(
     registry
 }
 
+/// How a registry waits on its language servers: what ends the wait, where it reports, and how often it
+/// says what it is waiting for.
+pub struct ServerWait {
+    pub cancel: CancellationToken,
+    pub progress: ProgressSink,
+    pub trace: fn(&str),
+    pub heartbeat: Duration,
+}
+
 /// [`registry_for`] for a caller that owns the cadence at which a wait says what it is waiting for.
 ///
 /// The cadence is not a budget: nothing ends a wait at it, and a run still waits until the server
@@ -183,44 +196,33 @@ fn registry_with_installed(
 /// The built-ins come first, over `client`; then each of `installed`'s supports, over the server
 /// started for its language when there is one and with none otherwise (`#reshape`
 /// extension-language-server, R6).
-#[allow(clippy::too_many_arguments)]
 pub fn registry_for_waiting(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     client: Arc<LspClient>,
-    cancel: CancellationToken,
-    progress: ProgressSink,
-    trace: fn(&str),
-    wait_heartbeat: Duration,
+    wait: ServerWait,
     installed: &InstalledServers,
 ) -> BackendRegistry {
-    registry_for_waiting_on(
-        fs,
-        root,
-        Some(client),
-        cancel,
-        progress,
-        trace,
-        wait_heartbeat,
-        installed,
-    )
+    registry_for_waiting_on(fs, root, Some(client), wait, installed)
 }
 
 /// [`registry_for_waiting`] for a run that may hold no built-in server: with `client` absent, the
 /// built-ins answer only what text alone can tell, while each of `installed`'s supports is still
 /// built over the server started for its language. What a run whose plan names no Rust file routes
 /// by, so that it never starts rust-analyzer for nothing.
-#[allow(clippy::too_many_arguments)]
 pub fn registry_for_waiting_on(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     client: Option<Arc<LspClient>>,
-    cancel: CancellationToken,
-    progress: ProgressSink,
-    trace: fn(&str),
-    wait_heartbeat: Duration,
+    wait: ServerWait,
     installed: &InstalledServers,
 ) -> BackendRegistry {
+    let ServerWait {
+        cancel,
+        progress,
+        trace,
+        heartbeat: wait_heartbeat,
+    } = wait;
     let trace = wants_trace(std::env::var_os(TRACE_VARIABLE).as_deref()).then_some(trace);
     let server_over = |client| LiveServer {
         client,
