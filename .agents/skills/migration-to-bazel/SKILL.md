@@ -133,10 +133,11 @@ bazel --nohome_rc fetch --force --repository_cache=$(mktemp -d) --repo=@@rules_r
 
 `.bazelrc` gives every worktree on the host one **repository cache**
 (`~/.cache/bazel-repository-cache`: the toolchain and every `.crate`, by checksum) and one **disk
-cache** (`~/.cache/bazel-disk-cache`: action outputs and test results, garbage-collected to 10 GB /
-30 days). A new worktree starts warm on both. The **output base** is per worktree: keep it while the
-worktree is in use (the implementation worktree of a stack carries it from node to node), and run
-`bazel clean --expunge` before deleting a worktree.
+cache** (`~/.cache/bazel-disk-cache`: action outputs and test results, dropped once unused for 2 days).
+A new worktree starts warm on both. The **output base** is per worktree: keep it while the worktree is
+in use (the implementation worktree of a stack carries it from node to node), and run
+`scripts/bazel-cache-gc.sh release <worktree>` after `git worktree remove`
+([bazel.md § Keeping them from filling the disk](../../../docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk)).
 
 ## The acceptance runner
 

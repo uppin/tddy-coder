@@ -33,7 +33,8 @@ credential sync, and `mount_socket.rs` for the binary host's tonic local socket;
 and runner helpers live beside them in `runtime/mount/workspace_roots.rs`), mount the daemon's own
 settings service, and serve the common room. The rest of the directory is what `build` hands back or
 reads: `runtime/tasks.rs` (`RuntimeTasks` and the children they start, unstarted until the host calls
-`spawn`), `runtime/env.rs` (`apply_env_overrides` and the data-directory rule) and
+`spawn`, which also starts `tddy_worktree_service::bazel_cache::collect_periodically`, the hourly
+collection of this host's Bazel caches), `runtime/env.rs` (`apply_env_overrides` and the data-directory rule) and
 `runtime/telegram_wiring.rs` (`build_telegram`, `split_room_hosting`). Every path a caller outside the
 module names — `tddy_daemon::runtime::{build, split_room_hosting, spawn_common_room_discovery_task,
 DaemonRuntime, RuntimeOptions, RuntimeHost, RuntimeTasks, …}` — resolves through `runtime.rs`.
