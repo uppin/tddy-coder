@@ -37,11 +37,6 @@ permissions:
   checks: write # action-junit-report publishes the test check runs
   pull-requests: read # the build gate reads a draft's comments for #forcebuild
 
-env:
-  # Incremental state and debuginfo are scratch a one-shot CI build never reuses; see ci.yml.
-  CARGO_INCREMENTAL: 0
-  CARGO_PROFILE_DEV_DEBUG: "false"
-
 jobs:
   gate:
     uses: ./.github/workflows/build-gate.yml
@@ -209,26 +204,24 @@ jobs:
             | grep -E '^(affected|cypress|needs-[a-z-]+)=' >> "$GITHUB_OUTPUT"
           cat web-shard-plan.json
 
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
-        if: steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true'
+      # Full runs only, like the two builds below: on a web-only PR the binaries come from the
+      # snapshot above, and a PR whose diff cannot change them must not pay a build.
+      - name: Reclaim runner disk
+        if: (steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true') && needs.gate.outputs.mode != 'web-only'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          df -h /
 
-      # release is the only non-default cargo profile; debug is cargo's own default for a build.
-      # Full runs only: on a web-only PR the binaries come from the snapshot above, and a PR
-      # whose diff cannot change them must not pay a cargo build.
+      - uses: ./.github/actions/bazel-setup
+        if: (steps.plan.outputs.needs-tddy-coder == 'true' || steps.plan.outputs.needs-echo-server == 'true') && needs.gate.outputs.mode != 'web-only'
+
       - name: Build tddy-coder
         if: steps.plan.outputs.needs-tddy-coder == 'true' && needs.gate.outputs.mode != 'web-only'
-        run: |
-          profile_flags=""
-          if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi
-          ./dev cargo build $profile_flags --locked -p tddy-coder-cli --bin tddy-coder
+        run: scripts/bazel-bins.sh --profile "${{ needs.gate.outputs.profile }}" --bin tddy-coder --out "target/${{ needs.gate.outputs.profile }}"
 
       - name: Build the echo_server fixture
         if: steps.plan.outputs.needs-echo-server == 'true' && needs.gate.outputs.mode != 'web-only'
-        run: |
-          profile_flags=""
-          if [ "${{ needs.gate.outputs.profile }}" = release ]; then profile_flags="--release"; fi
-          ./dev cargo build $profile_flags --locked -p tddy-livekit --example echo_server
+        run: scripts/bazel-bins.sh --profile "${{ needs.gate.outputs.profile }}" --bin examples/echo_server --out "target/${{ needs.gate.outputs.profile }}"
 
       # Cypress drives a bundled Electron, which needs these at runtime. Bun and node come from nix.
       - name: Install Cypress runtime libraries

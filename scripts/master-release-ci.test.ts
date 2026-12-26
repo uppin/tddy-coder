@@ -31,7 +31,8 @@ const DEBUG_ONLY = `${PROFILE} == 'debug'`;
 const NOT_PROFILE_BEARING = new Set(["rust-compile-timings"]);
 
 const isCacheFeed = (job: Job) => (job.name ?? "").startsWith("Cache feed");
-const compilesRust = (job: Job) => (job.steps ?? []).some((step) => /cargo (build|nextest|test)\b/.test(step.run ?? ""));
+const compilesRust = (job: Job) =>
+  (job.steps ?? []).some((step) => /cargo (build|nextest|test)\b|scripts\/bazel-bins\.sh\b/.test(step.run ?? ""));
 const rustCacheSteps = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("Swatinem/rust-cache"));
 const stepNamed = (job: Job, name: string) => (job.steps ?? []).find((step) => step.name === name);
 const uploadsOf = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("actions/upload-artifact"));

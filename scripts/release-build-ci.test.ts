@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -7,7 +7,7 @@ import { join } from "node:path";
  * their binaries through `scripts/bazel-bins.sh`, and none of them runs cargo.
  */
 
-type Step = { name?: string; uses?: string; run?: string };
+type Step = { name?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = { name?: string; steps?: Step[] };
 
 const ROOT = join(import.meta.dir, "..");
@@ -60,6 +60,36 @@ describe("the release build", () => {
     expect(commands).toMatch(/scripts\/bazel-bins\.sh[^\n]*--bin tddy-coder/);
     expect(commands).toMatch(/scripts\/bazel-bins\.sh[^\n]*--bin examples\/echo_server/);
     expect(commands).not.toMatch(A_CARGO_BUILD);
+  });
+
+  test("Rust build and the web shards restore the Bazel cache under the keys bazel.yml saves", () => {
+    // Given
+    const action = Bun.YAML.parse(read(".github/actions/bazel-setup/action.yml")) as { runs: { steps: Step[] } };
+    const restoreOf = (steps: Step[]) => steps.find((step) => step.uses?.startsWith("actions/cache/restore"))?.with;
+
+    // When
+    const saved = restoreOf(jobsOf("bazel.yml").flatMap((job) => job.steps ?? []));
+
+    // Then
+    expect(saved).toBeDefined();
+    expect(restoreOf(action.runs.steps)).toEqual(saved);
+    for (const job of [...rustBuilds(), ...jobsOf("web.yml").filter((job) => commandsOf([job]).includes("bazel-bins"))]) {
+      expect(job.steps?.map((step) => step.uses)).toContain("./.github/actions/bazel-setup");
+    }
+  });
+
+  test("Bazel compiles in the version the manifests declare", () => {
+    // Given
+    const manifests = readdirSync(join(ROOT, "packages"))
+      .map((name) => join(ROOT, "packages", name, "Cargo.toml"))
+      .filter((path) => existsSync(path));
+
+    // When
+    const declared = new Set(manifests.map((path) => /^version = "([^"]+)"/m.exec(readFileSync(path, "utf8"))?.[1]));
+
+    // Then
+    const compiled = /^_VERSION = "([^"]+)"$/m.exec(read("bazel/rust.bzl"))?.[1];
+    expect([...declared]).toEqual([compiled]);
   });
 
   test("the echo_server example is a Bazel target", () => {

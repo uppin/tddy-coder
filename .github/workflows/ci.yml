@@ -23,6 +23,13 @@ on:
           normal run.
         required: false
         default: ""
+      profile:
+        description: >-
+          Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
+          debug elsewhere. Ask for `release` on a branch to run the jobs that otherwise run only on
+          master; a manual run publishes nothing.
+        required: false
+        default: ""
 
 # One run per PR. A new push cancels the run still in flight rather than
 # queueing behind it — the older result is worthless once the branch moves.
@@ -768,6 +775,8 @@ jobs:
           extra_nix_config: |
             accept-flake-config = true
 
+      # Nix is for the release set's staging step below; Bazel takes nothing from the dev shell.
+      #
       # The only job that writes the nix cache. A single writer means no two
       # jobs can race to save the same key — previously this job and rust-lint
       # ran concurrently and both tried.
@@ -782,25 +791,18 @@ jobs:
           gc-max-store-size-linux: 5G
           save: ${{ github.ref == 'refs/heads/master' }}
 
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
+      - uses: ./.github/actions/bazel-setup
 
-      # Only debug runs touch the cargo cache. A PR restores master's copy without saving; on
-      # master this job builds release uncached and the check-less `Cache feed (build)` job keeps
-      # the debug cache warm instead — see docs/dev/guides/ci.md § Master builds release.
-      - uses: Swatinem/rust-cache@v2
-        if: ${{ needs.gate.outputs.profile == 'debug' }}
-        with:
-          shared-key: build
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+      # Everything this job uploads, staged under the Cargo names in target/<profile>
+      # (bazel/binaries.tsv). `release` is what `./release` builds, so a binary only it names cannot
+      # break unnoticed; `dist` is the deployment and release sets; `fixtures` is what tests start.
+      - name: Build the binaries
+        run: >-
+          scripts/bazel-bins.sh --profile "$PROFILE"
+          --set release --set dist --set fixtures
+          --out "target/$PROFILE"
 
-      - name: cargo build
-        run: |
-          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
-          ./dev cargo build $profile_flags --workspace --bins --examples --locked
-
-      # Binaries that tests exec by path, not all of target/<profile> — the whole
-      # directory is many GB. Each belongs to a package other than the one whose
+      # Binaries that tests exec by path. Each belongs to a package other than the one whose
       # tests run it, so cargo never builds them as a side effect of those
       # tests, and `CARGO_BIN_EXE_*` is unset for them. The list is everything
       # a test resolves beside its own executable: grep for `target/debug/` AND for
@@ -840,9 +842,11 @@ jobs:
       #
       # The profile the run built: a PR stages debug, master stages release — since #snapshot 2/4
       # master builds and tests release, so the VM chain leg installs exactly the profile this run
-      # proved. (`./release` is a bare `cargo build --release` with no features or flags and no
-      # `[profile.release]` section behind it, so "release" here is the same artifact `./release`
-      # produces; `./install` never inspects what it installs.)
+      # proved. ("release" here is the same build `./release` makes: both go through
+      # scripts/bazel-bins.sh; `./install` never inspects what it installs.)
+      #
+      # Bazel links these against its Debian Bullseye sysroot and the system loader, so the guest
+      # needs no closure shipped beside them.
       - name: Stage the deployment set
         run: |
           mkdir -p dist
@@ -859,26 +863,6 @@ jobs:
           cp packages/tddy-daemon/apparmor/tddy-daemon dist/apparmor-tddy-daemon
           strip dist/tddy-* 2>/dev/null || true
           du -sh dist
-
-      # These binaries are linked by the nix dev shell: their ELF interpreter and their
-      # RPATH are absolute /nix/store paths on *this runner* (glibc, gcc-lib, zlib). The
-      # guest has Nix but not these paths, and a binary whose interpreter is missing
-      # cannot be exec'd at all — the kernel returns ENOENT for the interpreter, which
-      # systemd reports as `203/EXEC` on a file that is plainly present. Shipping the
-      # closure beside them is what makes them runnable anywhere else.
-      - name: Pack the loader closure the binaries were linked against
-        run: |
-          set -euo pipefail
-          refs=$(for b in dist/tddy-*; do ldd "$b" 2>/dev/null || true; done \
-                   | grep -oE '/nix/store/[^ )]+' | sort -u)
-          if [ -z "$refs" ]; then
-            echo "::error::no /nix/store references in the dist binaries — refusing to ship a closure that explains nothing"
-            exit 1
-          fi
-          nix-store -qR $refs | sort -u > closure.txt
-          echo "closure: $(wc -l < closure.txt) store paths"
-          tar -czf dist/nix-closure.tar.gz -C / $(sed 's|^/||' closure.txt)
-          du -sh dist/nix-closure.tar.gz
 
       - name: Upload the deployment set
         uses: actions/upload-artifact@v7
@@ -923,7 +907,7 @@ jobs:
       PROFILE: ${{ needs.gate.outputs.profile }}
     # The same build on the other architecture this project ships to. Native, not
     # emulated: GitHub's arm64 Linux runners are free for public repositories, and
-    # `rustc` there is aarch64-unknown-linux-gnu, so nothing is cross-compiled.
+    # Bazel builds for the host it runs on, so nothing is cross-compiled.
     #
     # It builds and nothing more. The VM tests cannot run here — an arm64 hosted
     # runner has no /dev/kvm node at all, so a guest would fall back to TCG and take
@@ -938,36 +922,19 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
+      # No nix on arm64: Bazel takes nothing from a dev shell, and the staging below is plain bash.
+      - uses: ./.github/actions/bazel-setup
 
-      # No nix-store cache on arm64: the dev shell is substituted from the binary caches. A store of
-      # its own would be a second ~1.5 GB entry in the 10 GB budget (it cannot share the x86_64
-      # key — `runner.os` is "Linux" on both), and it was evicting the test shards' cargo caches
-      # (docs/dev/guides/ci.md § Caching and the 10 GB budget).
-
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      # Debug runs only, like every cargo cache in a profile-bearing job — on master the
-      # `Cache feed (build arm64)` job keeps this key warm instead.
-      - uses: Swatinem/rust-cache@v2
-        if: ${{ needs.gate.outputs.profile == 'debug' }}
-        with:
-          shared-key: build-arm64
-          save-if: ${{ github.ref == 'refs/heads/master' }}
-
-      - name: cargo build
-        run: |
-          if [ "$PROFILE" = release ]; then profile_flags="--release"; else profile_flags=""; fi
-          ./dev cargo build $profile_flags --workspace --bins --examples --locked
+      - name: Build the binaries
+        run: >-
+          scripts/bazel-bins.sh --profile "$PROFILE"
+          --set release --set dist --set fixtures
+          --out "target/$PROFILE"
 
       # The arm64 half of the release pipeline's set, same contract as x86_64's above.
       - name: Stage the release set
         run: |
-          ./dev bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
+          bash scripts/stage-release-set.sh "target/${{ needs.gate.outputs.profile }}" release-set
           # The LiveKit web specs exec the echo_server example beside tddy-coder (under
           # TDDY_WORKSPACE_BIN_DIR). A web-only PR's shards stage them from this snapshot
           # tarball, so the shipped set must carry the example too — staged here from the same
@@ -1704,6 +1671,9 @@ jobs:
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/bazel-release-check.test.ts
+          ./scripts/bazel-bins.test.ts
+          ./scripts/release-build-ci.test.ts
+          ./scripts/master-jobs-on-a-branch.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
