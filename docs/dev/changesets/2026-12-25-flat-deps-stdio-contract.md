@@ -35,8 +35,8 @@ name the framed endpoint. The port and the two ways of handing it over are descr
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 576 | 568 |
-| `T` rows | 56 | 55 |
+| `P` rows | 548 | 540 |
+| `T` rows | 55 | 54 |
 
 ## Left open
 

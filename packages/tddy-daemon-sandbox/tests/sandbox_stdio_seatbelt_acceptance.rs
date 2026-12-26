@@ -17,7 +17,7 @@ use tddy_daemon_sandbox::sandbox_session::{
     bridge_sandbox_stdio, build_sandbox_runner_env, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
 };
-use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
+use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tddy_sandbox::SandboxHandle;
 use tddy_service::proto::sandbox::{EchoRequest, EchoResponse};
 

@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use prost::Message;
-use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
+use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tddy_service::proto::sandbox::{
     session_frame, EchoRequest, EchoResponse, HostPoll, SessionFrame, SubscribeTerminal,
 };
