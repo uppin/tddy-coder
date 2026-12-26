@@ -319,7 +319,8 @@ needs a target for them, as a `filegroup` while it is not on Bazel itself
 A JavaScript package that owns a fixture a Rust test reads has a **file-only `BUILD.bazel`**: it declares
 `exports_files` of just those files, visible to the reading crate, and builds nothing (`tddy-web`,
 `tddy-session-create-web`, `tddy-workqueue-web`). Data one integration test needs goes in
-`per_test_data`. The runfiles hold only declared files, so a test that asserts a directory is **absent**
+`per_test_data`. Add each exported file to `RUST_TEST_INPUTS` too, or a change to it is classified web-only
+([ci.md](./ci.md#rust-inputs-inside-web-packages)). The runfiles hold only declared files, so a test that asserts a directory is **absent**
 passes there whatever the checkout holds: give it the data that would contain it
 (`tddy-tool-engine`'s `work_queue_vocabulary` takes `//:workspace-cargo-files` and `//:js-package-manifests`,
 the latter for the JavaScript packages with no `BUILD.bazel`). Two runs of one test may be alive at once, from

@@ -90,7 +90,12 @@ facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/t
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 
 A fixture owned by a web package is not a reason to stay out: the package exports the file from a file-only
-`BUILD.bazel`, and Bazel still builds none of the JavaScript.
+`BUILD.bazel`, and Bazel still builds none of the JavaScript. A change to such a file, deleting or renaming it
+included, selects the Rust tests that read it: in the Bazel selection, and in the pull request's CI mode, which never
+calls it web-only ([ci.md](../../dev/guides/ci.md#rust-inputs-inside-web-packages)).
+
+Git worktree tests run hermetically against the stub git. Each builds its repository in a temporary directory of its
+own, so two runs of one test can be alive at once.
 
 ## Acceptance criteria
 

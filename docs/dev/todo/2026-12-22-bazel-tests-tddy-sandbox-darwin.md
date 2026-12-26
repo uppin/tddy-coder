@@ -5,13 +5,15 @@
 
 ## Why it was deferred
 
-`packages/tddy-sandbox-testkit/tests/sandbox_runner_behavior_acceptance.rs` runs under Bazel. It was left out
-because `sandbox_runner_streams_demo_tui_dimensions_on_session_channel` failed with no failure text. On Linux the
-cause was the test's own: `CARGO_BIN_EXE_tddy-demo-tui` is a runfiles-relative path under Bazel, and the runner
-starts the binary with the context dir as its working directory. The test now resolves it with
-`tddy_workspace_bins::bin_exe`. The failure was first seen on a macOS host, where the fixed test has not been run.
+`packages/tddy-sandbox-testkit/tests/sandbox_runner_behavior_acceptance.rs` runs under Bazel, on Linux. Its
+`sandbox_runner_streams_demo_tui_dimensions_on_session_channel` needs an absolute path to `tddy-demo-tui`, because
+the runner starts that binary with the context dir as its working directory (`tddy_workspace_bins::bin_exe`).
 
-The missing failure text has its own cause, still present: the test runs the runner in-process
+That test also failed on a macOS host, with no failure text, **and it failed there with an absolute path too**. So the
+path may not be the macOS cause, and the test has not been run on macOS since. The acceptance lists run it on every
+host, so `scripts/bazel-acceptance.sh --all` on macOS may fail on it.
+
+The missing failure text has its own cause: the test runs the runner in-process
 (`run_exec_plan`), which replaces the process's panic hook with one that writes to the egress dir
 (`install_sandbox_panic_hook`, `packages/tddy-sandbox-runner/src/runner.rs`). A failed assertion in any of the
 file's tests therefore prints nothing.
