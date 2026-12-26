@@ -272,12 +272,12 @@ fn negotiated_encoding(handshake: &Value) -> &str {
 /// dozen separate declarations, and which of them merge depends on the order the names came back in.
 /// Asking for crate-level grouping, enforced, makes the result both tidier and the same every run.
 pub fn server_settings() -> Value {
-    json!({
-        "imports": {
-            "granularity": { "group": "crate", "enforce": true },
-            "merge": { "glob": false }
-        }
-    })
+    let mut settings = tddy_lsp::rust_analyzer_settings();
+    settings["imports"] = json!({
+        "granularity": { "group": "crate", "enforce": true },
+        "merge": { "glob": false }
+    });
+    settings
 }
 
 /// The declaration an assist leaves behind for the client to rename, split so the identifier's

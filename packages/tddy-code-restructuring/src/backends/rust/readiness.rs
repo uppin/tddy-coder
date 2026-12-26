@@ -39,11 +39,8 @@ pub const LOADING_SILENCE_BOUND: Duration = Duration::from_secs(600);
 /// The requests rust-analyzer computes types to answer, none of which is sent while it says it is
 /// loading.
 ///
-/// rust-analyzer 1.94.1 cancels what is in flight when a load ends, and a type query cancelled inside
-/// a cycle is then refused with `ContentModified` for as long as that revision lasts (its log says
-/// `Propagating panic for cycle head that panicked in an earlier execution in that revision`), so
-/// neither waiting nor asking again gets an answer. Outlines are read from the syntax tree and are
-/// asked at any time.
+/// A loading server answers from what it has read so far, so a reference search or a rename asked
+/// then can miss callers. Outlines are read from the syntax tree and are asked at any time.
 const REQUESTS_THAT_NEED_TYPES: [&str; 7] = [
     "textDocument/hover",
     "textDocument/rename",

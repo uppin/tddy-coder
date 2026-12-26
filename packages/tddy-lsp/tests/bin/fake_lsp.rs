@@ -57,8 +57,9 @@
 //!   `--loads-crate-graph`.
 //! - `--poisons-a-query-asked-while-loading` — a request that needs types (hover, rename, code
 //!   action, references, semantic tokens, pull diagnostics) received while loading leaves the server
-//!   unable to rename: every `textDocument/rename` after it is answered `ContentModified`, the way
-//!   rust-analyzer 1.94.1 answers once a load has cancelled a query inside a cycle. With
+//!   unable to rename: every `textDocument/rename` after it is answered `ContentModified`, so that a
+//!   test sees whether its client asked. It is how rust-analyzer 1.94.1 answers once a query has
+//!   been cancelled inside a cycle. With
 //!   `--loads-crate-graph-on-signal <path>`, creating `<path>.edited` after the load starts another
 //!   one, as an edited manifest does, which creating `<path>.reloaded` ends.
 //! - `--cancels-its-diagnostics-when-priming-ends` — a document given to a loading server, by a client
