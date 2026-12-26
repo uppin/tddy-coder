@@ -1,0 +1,34 @@
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
+
+# One known violation per target. scripts/bazel-lint.sh lints each alone and stops unless it is rejected
+# for that violation and nothing else (canaries.txt). `manual` keeps them out of `//...` and of every
+# affected selection; they are outside `packages/`, so neither cargo's workspace nor the flat-dependencies
+# guard sees them.
+
+[
+    rust_library(
+        name = name,
+        srcs = [source],
+        crate_name = name.replace("-", "_"),
+        crate_root = source,
+        edition = "2021",
+        tags = ["manual"],
+    )
+    for name, source in [
+        ("library", "library.rs"),
+        ("platform-code", "platform_code.rs"),
+        ("dual-api-code", "dual_api_code.rs"),
+        ("unformatted", "unformatted.rs"),
+    ]
+]
+
+rust_test(
+    name = "integration-test",
+    srcs = ["integration_test.rs"],
+    crate_name = "integration_test",
+    crate_root = "integration_test.rs",
+    edition = "2021",
+    tags = ["manual"],
+)
+
+exports_files(["unformatted.rs"])

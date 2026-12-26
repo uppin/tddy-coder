@@ -29,6 +29,17 @@ common --experimental_convenience_symlinks=ignore
 
 test --test_output=errors
 
+# Lint, on request only: `scripts/bazel-lint.sh` turns both on. An aspect's checks are outputs of their own,
+# outside a target's default outputs: without `--output_groups` Bazel applies the aspect, runs neither
+# clippy nor rustfmt, and reports success (the recorded miss of #1376). Naming the groups also drops the
+# default outputs, so a lint links no binary.
+build:lint --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
+build:lint --output_groups=clippy_checks
+# Every warning is an error. Passing any clippy flag replaces the aspect's own default of the same.
+build:lint --@rules_rust//rust/settings:clippy_flags=-Dwarnings
+build:format --aspects=@rules_rust//rust:defs.bzl%rustfmt_aspect
+build:format --output_groups=rustfmt_checks
+
 # Non-hermetic qemu tests (`nonhermetic-test-*`, tagged external/no-sandbox/qemu): they spawn the
 # qemu of the nix dev shell (flake.nix ships pkgs.qemu), which Bazel must never fetch. Run them
 # from the dev shell so its PATH is the one forwarded: `./dev bazel test --config=qemu
