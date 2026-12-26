@@ -176,6 +176,8 @@ None recorded yet.
   host of its own architecture and does not cross-compile. The platform transition compiles `tddy-desktop`'s dependency
   closure a second time, apart from the default one; that is the price of leaving every other binary on Bullseye, and
   the `Bazel` check pays it whenever the desktop is affected.
+- **#1403 was written while the desktop was macOS-only under Bazel.** Its two guide passages, two `bazel.yml` comments and one
+  test title are reworded for the sysroot; no workflow step or assertion changes.
 
 ## Refactoring Needed
 
@@ -196,6 +198,8 @@ None recorded yet.
   `pkgconf`). Nothing was compiled or linked for arm64.
 - A build from empty caches of `//packages/tddy-desktop/src-tauri:all` with its tests: 17 min 21 s, `--jobs=8` on 16
   vCPUs under load from other work; output base 7.3 GB and downloads 3.3 GB.
+
+- After merging master (#1403): the same labels build and test, the library and binary also build with `-c opt` (the new `Bazel release build` job does that on Linux), and every `bazel-*` script test passes.
 
 Not run: arm64, macOS, CI.
 
