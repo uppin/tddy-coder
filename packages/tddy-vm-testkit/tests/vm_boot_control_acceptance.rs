@@ -16,7 +16,7 @@
 //! Run explicitly with:
 //! ```text
 //! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-//!   cargo test -p tddy-vm --test vm_boot_control_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh vm_boot_control_acceptance
 //! ```
 
 mod common;

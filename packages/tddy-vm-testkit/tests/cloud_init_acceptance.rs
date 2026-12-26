@@ -24,7 +24,7 @@
 //! Run explicitly with:
 //! ```text
 //! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/base.qcow2 \
-//!   cargo test -p tddy-vm --test cloud_init_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh cloud_init_acceptance
 //! ```
 
 use serial_test::serial;

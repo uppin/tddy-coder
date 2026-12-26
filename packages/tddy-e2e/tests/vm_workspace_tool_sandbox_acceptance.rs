@@ -19,7 +19,7 @@
 //! ```sh
 //! # .env at the repo root, or exported:
 //! #   TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-arm64.qcow2
-//! ./vm-tests vm_workspace_tool_sandbox
+//! ./dev scripts/bazel-vm-tests.sh vm_workspace_tool_sandbox_acceptance
 //! ```
 //!
 //! Warm the image cache with `./run-vm-testkit` first, or the first run bakes three images and

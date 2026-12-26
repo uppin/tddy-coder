@@ -18,7 +18,7 @@
 //! Run explicitly with:
 //! ```text
 //! TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-//!   cargo test -p tddy-vm --test bake_provisioning_acceptance -- --ignored --nocapture
+//!   ./dev scripts/bazel-vm-tests.sh bake_provisioning_acceptance
 //! ```
 
 mod common;
