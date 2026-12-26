@@ -71,7 +71,7 @@ The first push of this PR carries the surface below and the failing tests under 
 
 **Wave:** 1 of 4
 **Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
-**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests, 5/16 excluded-tests (#1401), 7/16 bazel-test-shards, 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
+**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests (#1404), 5/16 excluded-tests (#1401), 7/16 bazel-test-shards (#1403), 8/16 restructure-bazel (#1405), 9/16 coverage-bazel (#1406), 10/16 vm-tests (#1407)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):
