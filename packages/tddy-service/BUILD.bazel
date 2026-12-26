@@ -1,5 +1,11 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
+# `tddy-session-worktree`'s `branch_worktree_intent_acceptance` compiles this contract in.
+exports_files(
+    ["proto/tddy/v1/remote.proto"],
+    visibility = ["//packages/tddy-session-worktree:__pkg__"],
+)
+
 tddy_rust_crate(
     name = "tddy-service",
     deps = [
