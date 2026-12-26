@@ -517,7 +517,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("load config");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("load config");
     let tddy_home = tempfile::tempdir().expect("tddy home");
     let home = tddy_home.path().to_path_buf();
     let service = TestDaemon::from_host(

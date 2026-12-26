@@ -171,7 +171,8 @@ pub fn git_argv_as_user(
 /// of the project owner's.
 fn git_child_env(target: &ResolvedPtyUser) -> Vec<(String, String)> {
     let home = PathBuf::from(&target.home_dir);
-    let path_extra = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(&home);
+    let path_extra =
+        tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(&tddy_fs::DiskFs, &home);
     let mut env =
         tddy_daemon_kernel::privilege_drop::pty_user_env_overrides(&home, path_extra.as_deref());
     // The `TDDY_GIT_BIN` seam (`tddy-git-exec`) the rest of the crate resolves for every other

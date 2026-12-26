@@ -36,7 +36,7 @@ pub fn test_config_for_os_user(os_user: &str) -> DaemonConfig {
             format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n").as_bytes(),
         )
         .expect("write test users");
-    DaemonConfig::load(&path).expect("load test config")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
 }
 
 /// The standard test token resolver: [`TEST_TOKEN`] is [`TEST_USER`], everything else is nobody.

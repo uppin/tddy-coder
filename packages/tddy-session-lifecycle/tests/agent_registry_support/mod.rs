@@ -1065,7 +1065,7 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

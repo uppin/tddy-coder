@@ -367,7 +367,7 @@ allowed_tools:
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse")
 }
 
 fn a_service(

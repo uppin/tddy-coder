@@ -30,7 +30,7 @@ fn a_daemon_allowing(ids: &[&str]) -> (tempfile::TempDir, TestDaemon) {
         "- github_user: u\n  os_user: u\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("the config loads");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("the config loads");
     let tddy_home: PathBuf = home.path().to_path_buf();
     let sessions_base = tddy_home.clone();
     let daemon = TestDaemon::from_host(DaemonSessionHost::new(

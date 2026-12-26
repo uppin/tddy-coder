@@ -46,7 +46,7 @@ allowed_tools:
     .unwrap();
     (
         dir,
-        DaemonConfig::load(&config_path).expect("config must parse"),
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse"),
     )
 }
 

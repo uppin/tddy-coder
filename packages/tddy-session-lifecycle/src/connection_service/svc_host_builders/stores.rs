@@ -7,6 +7,7 @@ pub(super) fn default_agent_tool_sockets(
     Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ),
     )
 }

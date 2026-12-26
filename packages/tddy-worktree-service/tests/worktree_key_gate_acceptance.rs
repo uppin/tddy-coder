@@ -138,7 +138,7 @@ fn a_config_for(os_user: &str, dir: &Path) -> DaemonConfig {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn a_session_record(data_dir: &Path, worktree: &Path) {

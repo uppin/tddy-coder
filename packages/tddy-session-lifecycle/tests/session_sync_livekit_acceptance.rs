@@ -215,7 +215,8 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("daemon.yaml must load");
+    let config =
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("daemon.yaml must load");
 
     // The daemon's real surfaces, composed the way `runtime::build` composes them: the session
     // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub

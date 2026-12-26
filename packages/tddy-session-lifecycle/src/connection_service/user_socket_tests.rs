@@ -143,6 +143,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
     let user_sockets = Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ),
     );
     user_sockets.install_roster(vec![tddy_rpc::ServiceEntry {
@@ -150,10 +151,10 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
         service: Arc::new(ARoster),
     }]);
     user_sockets.adopt_inherited(
-        tddy_daemon_kernel::agent_tool_sockets::adopt_user_descriptors(vec![(
-            user.clone(),
-            handed_over(&listener),
-        )]),
+        tddy_daemon_kernel::agent_tool_sockets::adopt_user_descriptors_on(
+            &tddy_fs::DiskFs,
+            vec![(user.clone(), handed_over(&listener))],
+        ),
     );
     let host_sessions = HostSessionSockets::default();
     host_sessions.registry().register(
@@ -209,6 +210,7 @@ async fn a_supervised_host_session_refusal_names_users_yaml() {
     let user_sockets = Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ),
     );
     let host_sessions = HostSessionSockets::default();

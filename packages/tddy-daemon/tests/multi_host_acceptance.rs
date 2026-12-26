@@ -302,8 +302,8 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
         &os_user,
         &fake_tddy_coder_path,
     );
-    let config_a = DaemonConfig::load(&path_a).unwrap();
-    let config_b = DaemonConfig::load(&path_b).unwrap();
+    let config_a = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_a).unwrap();
+    let config_b = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_b).unwrap();
 
     let user_resolver: UserResolver = Arc::new(|token| {
         if token == TEST_TOKEN {

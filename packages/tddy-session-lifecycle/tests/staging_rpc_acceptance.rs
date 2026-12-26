@@ -59,7 +59,7 @@ fn write_config() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

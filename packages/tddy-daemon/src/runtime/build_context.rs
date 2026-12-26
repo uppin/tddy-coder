@@ -363,18 +363,22 @@ fn agent_tool_sockets_for_host(
     options: &RuntimeOptions,
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
     Arc::new(
-        tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(match options.host {
-            RuntimeHost::Embedded => {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded
-            }
-            RuntimeHost::Binary
-                if std::env::var_os(tddy_daemon_kernel::users_file::USERS_FILE_ENV).is_some() =>
-            {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised
-            }
-            RuntimeHost::Binary => {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser
-            }
-        }),
+        tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
+            match options.host {
+                RuntimeHost::Embedded => {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded
+                }
+                RuntimeHost::Binary
+                    if std::env::var_os(tddy_daemon_kernel::users_file::USERS_FILE_ENV)
+                        .is_some() =>
+                {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised
+                }
+                RuntimeHost::Binary => {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser
+                }
+            },
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
     )
 }

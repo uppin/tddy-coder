@@ -338,7 +338,7 @@ fn a_daemon_config_with_github(github: Option<&str>) -> DaemonConfig {
     std::fs::write(&path, github.unwrap_or("")).expect("the config file was not written");
     // Every load needs a users.yaml beside the config; this daemon maps nobody
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("the users file was not written");
-    DaemonConfig::load(&path).expect("the config fixture did not load")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config fixture did not load")
 }
 
 /// `/api/config` from a daemon started with `config`, its sign-in flow decided the way the daemon

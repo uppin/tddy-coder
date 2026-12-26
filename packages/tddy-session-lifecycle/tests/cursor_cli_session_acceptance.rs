@@ -52,7 +52,7 @@ allowed_tools:
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
 }
 
 /// Write a stub `cursor-agent` that mints [`STUB_CHAT_ID`] and otherwise idles on stdin.

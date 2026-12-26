@@ -33,7 +33,8 @@ fn a_daemon_config() -> (
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    let config = tddy_session_lifecycle::config::DaemonConfig::load(&path).unwrap();
+    let config =
+        tddy_session_lifecycle::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     (config, dir)
 }
 

@@ -76,7 +76,7 @@ max_attachment_bytes: {max_attachment_bytes}
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     (dir, config)
 }
 

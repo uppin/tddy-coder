@@ -130,7 +130,7 @@ allowed_tools:
     let config_path = dir.path().join("daemon.yaml");
     std::fs::write(&config_path, yaml).unwrap();
     std::fs::write(std::path::Path::new(&(config_path)).parent().expect("a config directory").join("users.yaml"), format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n- github_user: \"{user}\"\n  os_user: \"{user}\"\n")).unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", std::path::Path::new(stub_binary))],
@@ -446,7 +446,7 @@ async fn claude_cli_session_enrichment_reads_from_metadata() {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&cfg_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", std::path::Path::new("/bin/cat"))],
@@ -604,7 +604,7 @@ async fn claude_cli_start_session_requires_model() {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&cfg_path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).unwrap();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", std::path::Path::new("/bin/cat"))],
@@ -830,7 +830,7 @@ fn a_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must load");
     (dir, config)
 }
 

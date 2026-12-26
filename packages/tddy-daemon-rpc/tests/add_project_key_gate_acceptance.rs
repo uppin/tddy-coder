@@ -123,7 +123,7 @@ repos_base_path: "{repos}"
         format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn test_service(

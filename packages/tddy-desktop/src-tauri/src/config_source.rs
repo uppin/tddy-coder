@@ -157,7 +157,7 @@ impl DaemonConfigSource {
             )
         })?;
         if !text.contains(CURRENT_USER_PLACEHOLDER) {
-            return DaemonConfig::load(&self.config_path);
+            return DaemonConfig::load_on(&tddy_fs::DiskFs, &self.config_path);
         }
 
         let user = current_os_user().ok_or_else(|| {
@@ -182,7 +182,7 @@ impl DaemonConfigSource {
         };
         let substituted =
             SubstitutedConfig::write(&text.replace(CURRENT_USER_PLACEHOLDER, &user), users_text)?;
-        DaemonConfig::load(&substituted.path)
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &substituted.path)
     }
 }
 

@@ -198,7 +198,7 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
 
     // ── Service B: the remote peer. Advertises in the room and serves RPCs.
     let (_tmp_b, path_b) = write_daemon_yaml(Some(RELAY_PEER_ID));
-    let config_b = DaemonConfig::load(&path_b).unwrap();
+    let config_b = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_b).unwrap();
     let sessions_b = tempfile::tempdir().unwrap();
     let service_b = Arc::new(
         tddy_daemon_rpc::RpcHandlers::install(DaemonSessionHost::new(
@@ -227,7 +227,7 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
 
     // ── Service A: the relay. Its registry is attached to the room and will see B.
     let (_tmp_a, path_a) = write_daemon_yaml(None);
-    let config_a = DaemonConfig::load(&path_a).unwrap();
+    let config_a = DaemonConfig::load_on(&tddy_fs::DiskFs, &path_a).unwrap();
     let registry = Arc::new(CommonRoomPeerRegistry::new());
     let _attach = hub.attach_registry(
         RELAY_ROOM,

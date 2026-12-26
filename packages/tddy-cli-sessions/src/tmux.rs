@@ -442,7 +442,7 @@ fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Outp
 /// it resolves through it.
 fn pane_environment(account: &ResolvedPtyUser, env: &[(String, String)]) -> Vec<(String, String)> {
     let home = PathBuf::from(&account.home_dir);
-    let path_extra = spawn_path_extra_for_home(&home);
+    let path_extra = spawn_path_extra_for_home(&tddy_fs::DiskFs, &home);
     let mut pane = pty_user_env_overrides(&home, path_extra.as_deref());
     if let Some((_, launch_path)) = env.iter().find(|(key, _)| key == "PATH") {
         if let Some((_, default_path)) = pane.iter_mut().find(|(key, _)| key == "PATH") {

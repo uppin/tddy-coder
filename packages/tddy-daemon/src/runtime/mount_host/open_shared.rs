@@ -19,12 +19,13 @@ impl BuildContext {
         let reserved_coding_agent_ids =
             tddy_coder::agent_registry_cli::reserved_agent_ids(self.coding_agents.agents());
         let model_registry = Arc::new(
-            tddy_model_registry::ModelRegistryStore::open(
+            tddy_model_registry::ModelRegistryStore::open_on(
                 &tddy_data_dir.join("models.db"),
                 &tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
                 // The same directory `DaemonSessionHost` resolves YAML defs from, so an
                 // assistant cannot be created under a name one of them already answers to.
                 &tddy_data_dir.join("agents"),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
             .await?
             .reserving_agent_ids(config.allowed_agents().iter().map(|a| a.id.clone()))

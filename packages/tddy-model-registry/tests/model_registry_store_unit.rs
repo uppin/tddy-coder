@@ -33,10 +33,11 @@ const ANOTHER_OPERATOR: &str = "bob";
 /// A store over a fresh DB file. The tempdir is returned so it outlives the store.
 async fn a_store() -> (tempfile::TempDir, ModelRegistryStore) {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
-    let store = ModelRegistryStore::open(
+    let store = ModelRegistryStore::open_on(
         &dir.path().join("models.db"),
         THIS_DAEMON,
         &dir.path().join("agents"),
+        tddy_fs_testing::disk_fs(),
     )
     .await
     .expect("open the registry store");
@@ -557,9 +558,14 @@ async fn takes_over_tools_on_a_database_created_before_takeovers_existed() {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let db_path = dir.path().join("models.db");
     let agents_dir = dir.path().join("agents");
-    let store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &agents_dir)
-        .await
-        .expect("open the registry store");
+    let store = ModelRegistryStore::open_on(
+        &db_path,
+        THIS_DAEMON,
+        &agents_dir,
+        tddy_fs_testing::disk_fs(),
+    )
+    .await
+    .expect("open the registry store");
     let provider = store
         .create_provider(a_keyless_ollama_provider(), AN_OPERATOR)
         .await
@@ -568,9 +574,14 @@ async fn takes_over_tools_on_a_database_created_before_takeovers_existed() {
     drop_the_takeover_column(&db_path).await;
 
     // When the daemon opens that file again and an assistant takes a tool over
-    let store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &agents_dir)
-        .await
-        .expect("reopen the registry store");
+    let store = ModelRegistryStore::open_on(
+        &db_path,
+        THIS_DAEMON,
+        &agents_dir,
+        tddy_fs_testing::disk_fs(),
+    )
+    .await
+    .expect("reopen the registry store");
     store
         .create_assistant(
             an_assistant_taking_over(&provider.provider_id, &["Grep"]),
@@ -1102,9 +1113,14 @@ async fn creates_the_database_owner_only_because_it_holds_plaintext_api_keys() {
     let db_path = dir.path().join("models.db");
 
     // When the registry is opened and a credentialed provider is stored in it
-    let store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &dir.path().join("agents"))
-        .await
-        .expect("open the registry store");
+    let store = ModelRegistryStore::open_on(
+        &db_path,
+        THIS_DAEMON,
+        &dir.path().join("agents"),
+        tddy_fs_testing::disk_fs(),
+    )
+    .await
+    .expect("open the registry store");
     store
         .create_provider(a_credentialed_cloud_provider(), AN_OPERATOR)
         .await
@@ -1134,9 +1150,14 @@ async fn restricts_a_database_an_earlier_daemon_left_world_readable() {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let db_path = dir.path().join("models.db");
     {
-        let store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &dir.path().join("agents"))
-            .await
-            .expect("open the registry store");
+        let store = ModelRegistryStore::open_on(
+            &db_path,
+            THIS_DAEMON,
+            &dir.path().join("agents"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .await
+        .expect("open the registry store");
         store
             .create_provider(a_credentialed_cloud_provider(), AN_OPERATOR)
             .await
@@ -1146,9 +1167,14 @@ async fn restricts_a_database_an_earlier_daemon_left_world_readable() {
         .expect("leave the db world-readable, as an older daemon did");
 
     // When the daemon restarts
-    let _store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &dir.path().join("agents"))
-        .await
-        .expect("reopen the registry store");
+    let _store = ModelRegistryStore::open_on(
+        &db_path,
+        THIS_DAEMON,
+        &dir.path().join("agents"),
+        tddy_fs_testing::disk_fs(),
+    )
+    .await
+    .expect("reopen the registry store");
 
     // Then the keys already in it stop being world-readable, rather than staying exposed until
     // someone notices
@@ -1550,9 +1576,14 @@ async fn treats_a_row_written_before_ownership_existed_as_unowned() {
     write_a_pre_ownership_registry(&db_path).await;
 
     // When this daemon opens it
-    let store = ModelRegistryStore::open(&db_path, THIS_DAEMON, &dir.path().join("agents"))
-        .await
-        .expect("open the registry store");
+    let store = ModelRegistryStore::open_on(
+        &db_path,
+        THIS_DAEMON,
+        &dir.path().join("agents"),
+        tddy_fs_testing::disk_fs(),
+    )
+    .await
+    .expect("open the registry store");
 
     // Then the row is still there, and it belongs to nobody: whoever gets there first may use and
     // remove it. Locking it to no one would strand the providers a running daemon already has,

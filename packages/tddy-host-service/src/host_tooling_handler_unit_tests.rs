@@ -188,7 +188,7 @@ fn a_config_named(
         format!("- github_user: \"{github_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// Ask `service` what `host` has installed, as the holder of `session_token`.

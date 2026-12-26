@@ -186,8 +186,8 @@ livekit:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config =
-        tddy_daemon_kernel::config::DaemonConfig::load(&config_path).expect("load daemon config");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("load daemon config");
 
     let base = data_dir.path().to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));

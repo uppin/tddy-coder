@@ -102,9 +102,14 @@ mod tests {
     /// A store on a scratch database, which is all either entry constructor needs of it.
     async fn a_store(root: &std::path::Path) -> Arc<ModelRegistryStore> {
         Arc::new(
-            ModelRegistryStore::open(&root.join("models.db"), "instance-1", &root.join("agents"))
-                .await
-                .expect("open the registry"),
+            ModelRegistryStore::open_on(
+                &root.join("models.db"),
+                "instance-1",
+                &root.join("agents"),
+                tddy_fs_testing::disk_fs(),
+            )
+            .await
+            .expect("open the registry"),
         )
     }
 
@@ -149,8 +154,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
 
         // When
-        let outcome =
-            ModelRegistryStore::open(root.path(), "instance-1", &root.path().join("agents")).await;
+        let outcome = ModelRegistryStore::open_on(
+            root.path(),
+            "instance-1",
+            &root.path().join("agents"),
+            tddy_fs_testing::disk_fs(),
+        )
+        .await;
 
         // Then
         assert!(

@@ -444,7 +444,8 @@ impl FacilitatingDaemon {
             format!("- github_user: \"testuser\"\n  os_user: \"{os_user}\"\n"),
         )
         .unwrap();
-        let config = DaemonConfig::load(&config_path).expect("daemon.yaml must load");
+        let config =
+            DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("daemon.yaml must load");
 
         let sessions = tempfile::tempdir().unwrap();
         register_project(&sessions.path().join("projects"), repo_dir.path());

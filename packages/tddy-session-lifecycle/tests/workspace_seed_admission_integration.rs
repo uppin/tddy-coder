@@ -210,7 +210,7 @@ fn a_codebase_host_in_a_common_room() -> ACodebaseHostInACommonRoom {
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
 
     let laptop = Arc::new(ALaptopListingOneCodingAgent::default());
     let peer_routing = PeerRouting::new(

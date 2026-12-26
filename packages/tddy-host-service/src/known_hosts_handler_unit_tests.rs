@@ -69,7 +69,7 @@ fn a_config_naming_this_daemon(
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// A service over a real, empty, temp-dir-backed registry.

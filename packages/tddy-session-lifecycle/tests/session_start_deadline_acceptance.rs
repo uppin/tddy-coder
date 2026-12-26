@@ -71,7 +71,10 @@ fn a_config_with_a_one_second_start_deadline() -> (tempfile::TempDir, DaemonConf
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    (dir, DaemonConfig::load(&path).expect("the config parses"))
+    (
+        dir,
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config parses"),
+    )
 }
 
 fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {

@@ -89,7 +89,7 @@ fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("the config parses");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config parses");
     (dir, config)
 }
 

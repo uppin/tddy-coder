@@ -16,7 +16,7 @@ fn config_with_instance_id(instance_id: &str) -> (tempfile::TempDir, DaemonConfi
     let path = dir.path().join("daemon.yaml");
     std::fs::write(&path, format!("daemon_instance_id: {instance_id}\n")).unwrap();
     std::fs::write(dir.path().join("users.yaml"), "[]\n").unwrap();
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
     (dir, config)
 }
 

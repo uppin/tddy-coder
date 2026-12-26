@@ -86,7 +86,7 @@ repos_base_path: "{repos}"
             ),
         )
         .unwrap();
-        DaemonConfig::load(&path).unwrap()
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
     }
 
     fn daemon_for(&self, github_user: &'static str) -> TestDaemon {

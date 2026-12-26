@@ -245,7 +245,7 @@ fn a_config_with_a_stub_claude() -> DaemonConfig {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
 }
 
 fn listed_ids(response: &ExecuteToolResponse) -> Vec<String> {

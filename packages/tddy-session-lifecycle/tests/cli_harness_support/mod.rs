@@ -57,7 +57,7 @@ allowed_tools:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&config_path).expect("config must parse")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse")
 }
 
 /// A session host over `sessions_base` serving [`VALID_TOKEN`], with `manager` running its PTYs and

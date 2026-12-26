@@ -412,11 +412,18 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // `start_output_as_user` deliberately anchors a relative program to the daemon's own
         // toolchain root and never consults `PATH` (see `spawner::resolve_tool_path`), so a bare
         // "git" would exec `<daemon-cwd>/git` and every host would report a probe failure.
-        let git_program =
-            tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("git");
-        let gh_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("gh");
-        let coder_program =
-            tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("coder");
+        let git_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs::DiskFs,
+            "git",
+        );
+        let gh_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs::DiskFs,
+            "gh",
+        );
+        let coder_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs::DiskFs,
+            "coder",
+        );
 
         // One deadline for the whole probe, with every command started before any is collected.
         // They are independent reads of the same account, so running them in series would make the
@@ -583,7 +590,7 @@ mod tests {
     /// spawned child, resolved to the absolute path `start_probe` requires.
     #[cfg(unix)]
     fn a_program_on_the_spawn_child_path(name: &str) -> std::path::PathBuf {
-        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(name)
+        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(&tddy_fs::DiskFs, name)
             .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
     }
 

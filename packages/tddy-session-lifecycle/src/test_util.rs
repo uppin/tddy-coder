@@ -61,7 +61,7 @@ fn config_from_mapping(yaml: &str, users_yaml: &str) -> DaemonConfig {
     tddy_fs::DiskFs
         .write(&dir.path().join("users.yaml"), users_yaml.as_bytes())
         .expect("write test users");
-    DaemonConfig::load(&path).expect("load test config")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("load test config")
 }
 
 fn new_connection_service(sessions_base: PathBuf) -> Arc<DaemonSessionHost> {

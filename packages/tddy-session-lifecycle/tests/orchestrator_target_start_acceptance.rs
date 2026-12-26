@@ -224,7 +224,7 @@ fn a_coder_world(callers: Vec<ACoderCaller>) -> ACoderWorld {
         })
         .collect::<String>();
     std::fs::write(config_dir.path().join("users.yaml"), users_yaml).expect("daemon users");
-    let config = DaemonConfig::load(&config_dir.path().join("daemon.yaml"))
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_dir.path().join("daemon.yaml"))
         .expect("the daemon config loads");
 
     let tokens: Vec<(String, String)> = callers

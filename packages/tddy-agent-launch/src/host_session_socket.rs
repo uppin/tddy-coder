@@ -203,7 +203,8 @@ impl HostSessionSockets {
         // the probe below does not mistake it for a live peer.
         drop_stale_server(os_user, &mut servers).await;
         let path = host_session_socket_path(data_dir, os_user)?;
-        let listener = tddy_daemon_kernel::owner_socket::bind_owner_only(
+        let listener = tddy_daemon_kernel::owner_socket::bind_owner_only_on(
+            &tddy_fs::DiskFs,
             &path,
             os_user,
             tddy_daemon_kernel::owner_socket::OwnerSocketKind::HOST_SESSION,

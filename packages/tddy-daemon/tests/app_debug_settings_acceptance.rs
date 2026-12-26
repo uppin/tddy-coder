@@ -101,7 +101,8 @@ impl ADaemon {
         let config_path = dir.path().join("daemon.yaml");
         std::fs::write(&config_path, &self.config_yaml).expect("the config file was not written");
         std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("users.yaml was not written");
-        let mut config = DaemonConfig::load(&config_path).expect("the config fixture did not load");
+        let mut config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+            .expect("the config fixture did not load");
         let users = LiveUsers::new(vec![UserMapping {
             github_user: OPERATOR_LOGIN.to_string(),
             os_user: OS_USER.to_string(),
@@ -201,7 +202,7 @@ impl RunningDaemon {
     }
 
     fn stored_section(&self) -> Option<AppDebugToolsConfig> {
-        DaemonConfig::load(&self.config_path)
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &self.config_path)
             .expect("the written config loads")
             .app_debug_tools
     }

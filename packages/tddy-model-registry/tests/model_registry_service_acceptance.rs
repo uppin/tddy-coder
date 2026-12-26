@@ -141,10 +141,11 @@ impl Harness {
 async fn a_service_with(behavior: FakeProviderBehavior) -> Harness {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let store = Arc::new(
-        ModelRegistryStore::open(
+        ModelRegistryStore::open_on(
             &dir.path().join("models.db"),
             THIS_DAEMON,
             &dir.path().join("agents"),
+            tddy_fs_testing::disk_fs(),
         )
         .await
         .expect("open the registry store"),
@@ -631,8 +632,8 @@ fn a_config_allowing(ids: &[&str]) -> tddy_daemon_kernel::config::DaemonConfig {
         "- github_user: \"gh1\"\n  os_user: \"testuser\"\n",
     )
     .expect("write the users file");
-    let config =
-        tddy_daemon_kernel::config::DaemonConfig::load(&path).expect("load the daemon config");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+        .expect("load the daemon config");
     // The tempdir has done its job once the YAML is parsed.
     drop(dir);
     config

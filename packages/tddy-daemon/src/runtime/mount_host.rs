@@ -377,7 +377,9 @@ impl BuildContext {
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
     ) -> DaemonSessionHost {
         self.agent_tool_sockets.adopt_inherited(
-            tddy_daemon_kernel::agent_tool_sockets::adopt_user_sockets_from_environment(),
+            tddy_daemon_kernel::agent_tool_sockets::adopt_user_sockets_from_environment(
+                &tddy_fs::DiskFs,
+            ),
         );
         self.build_connection_impl(
             sessions_base_resolver,

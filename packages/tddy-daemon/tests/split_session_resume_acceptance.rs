@@ -193,8 +193,8 @@ livekit:
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config =
-        tddy_daemon_kernel::config::DaemonConfig::load(&config_path).expect("config must parse");
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("config must parse");
     (dir, config)
 }
 

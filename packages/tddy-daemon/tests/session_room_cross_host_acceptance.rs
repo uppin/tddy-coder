@@ -285,7 +285,7 @@ async fn a_daemon(
     claude_binary: &str,
 ) -> Daemon {
     let (config_dir, config_path) = write_daemon_yaml(ws_url, instance_id, os_user);
-    let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path)
+    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
         .expect("daemon.yaml must load");
 
     let sessions = tempfile::tempdir().unwrap();

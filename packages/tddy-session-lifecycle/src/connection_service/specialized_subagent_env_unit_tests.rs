@@ -31,7 +31,7 @@ fn make_unit_config() -> crate::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    crate::config::DaemonConfig::load(&path).unwrap()
+    crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {

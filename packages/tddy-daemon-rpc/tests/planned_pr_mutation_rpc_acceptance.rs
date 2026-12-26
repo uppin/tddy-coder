@@ -250,7 +250,9 @@ impl Orchestrator {
             "- github_user: \"u\"\n  os_user: \"u\"\n",
         )
         .unwrap();
-        let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path).unwrap();
+        let config =
+            tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+                .unwrap();
 
         let sessions_base = self.sessions_base();
         let resolved = sessions_base.clone();

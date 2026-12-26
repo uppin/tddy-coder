@@ -52,7 +52,10 @@ fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    (dir, DaemonConfig::load(&path).expect("the config parses"))
+    (
+        dir,
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the config parses"),
+    )
 }
 
 fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {

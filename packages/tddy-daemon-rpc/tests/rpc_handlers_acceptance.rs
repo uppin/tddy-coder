@@ -117,7 +117,7 @@ fn a_config(home: &Path, tools: &[String]) -> DaemonConfig {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    DaemonConfig::load(&path).expect("the daemon config did not load")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("the daemon config did not load")
 }
 
 struct ARunningDaemon {

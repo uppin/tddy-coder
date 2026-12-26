@@ -140,7 +140,7 @@ fn a_daemon(
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .expect("write users.yaml");
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
     let routing = peers(&config);
     let base = sessions_base.to_path_buf();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));

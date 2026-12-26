@@ -358,7 +358,7 @@ fn a_config() -> (tempfile::TempDir, DaemonConfig) {
         "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 

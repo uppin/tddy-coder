@@ -87,7 +87,7 @@ fn a_config_mapping_ada() -> tddy_daemon_kernel::config::DaemonConfig {
         format!("- github_user: \"{GITHUB_USER}\"\n  os_user: \"{OS_USER}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// A service whose tooling probe reports `tooling`, plus the probe itself, so a test can ask

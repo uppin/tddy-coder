@@ -364,7 +364,7 @@ fn a_config() -> (tempfile::TempDir, DaemonConfig) {
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     (dir, config)
 }
 

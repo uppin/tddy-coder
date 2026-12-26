@@ -50,7 +50,7 @@ fn main() -> anyhow::Result<()> {
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("--config is required"))?;
 
-    let config = tddy_daemon::config::DaemonConfig::load(config_path)?;
+    let config = tddy_daemon::config::DaemonConfig::load_on(&tddy_fs::DiskFs, config_path)?;
 
     let log_config = config
         .log

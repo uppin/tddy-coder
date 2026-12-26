@@ -132,7 +132,7 @@ fn a_daemon_config(
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must load");
     (dir, config)
 }
 

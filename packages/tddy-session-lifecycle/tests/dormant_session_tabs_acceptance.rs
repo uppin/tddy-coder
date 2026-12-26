@@ -300,7 +300,7 @@ fn a_config_naming_muse(muse: &Path) -> (tempfile::TempDir, AConfigAndItsAgents)
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config must parse");
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("muse", muse)],

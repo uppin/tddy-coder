@@ -86,10 +86,15 @@ async fn a_registry_reserving(allowed_agent_ids: &[&str]) -> Registry {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let agents_dir = dir.path().join("agents");
     let store = Arc::new(
-        ModelRegistryStore::open(&dir.path().join("models.db"), THIS_DAEMON, &agents_dir)
-            .await
-            .expect("open the registry store")
-            .reserving_agent_ids(allowed_agent_ids.iter().map(|id| id.to_string())),
+        ModelRegistryStore::open_on(
+            &dir.path().join("models.db"),
+            THIS_DAEMON,
+            &agents_dir,
+            tddy_fs_testing::disk_fs(),
+        )
+        .await
+        .expect("open the registry store")
+        .reserving_agent_ids(allowed_agent_ids.iter().map(|id| id.to_string())),
     );
     store
         .create_provider(
@@ -295,10 +300,15 @@ async fn a_registry_on_a_host_with_coding_agents(coding_agent_ids: &[&str]) -> R
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let agents_dir = dir.path().join("agents");
     let store = Arc::new(
-        ModelRegistryStore::open(&dir.path().join("models.db"), THIS_DAEMON, &agents_dir)
-            .await
-            .expect("open the registry store")
-            .reserving_coding_agent_ids(coding_agent_ids.iter().map(|id| id.to_string())),
+        ModelRegistryStore::open_on(
+            &dir.path().join("models.db"),
+            THIS_DAEMON,
+            &agents_dir,
+            tddy_fs_testing::disk_fs(),
+        )
+        .await
+        .expect("open the registry store")
+        .reserving_coding_agent_ids(coding_agent_ids.iter().map(|id| id.to_string())),
     );
     store
         .create_provider(

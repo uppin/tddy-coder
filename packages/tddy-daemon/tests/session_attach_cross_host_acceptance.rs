@@ -151,7 +151,7 @@ async fn a_daemon(
     peer_forward_timeout_secs: u64,
 ) -> Daemon {
     let (config_dir, config_path) = write_daemon_yaml(instance_id, os_user);
-    let mut config = DaemonConfig::load(&config_path).unwrap();
+    let mut config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).unwrap();
     config.peer_forward_timeout_secs = peer_forward_timeout_secs;
 
     let sessions = tempfile::tempdir().unwrap();

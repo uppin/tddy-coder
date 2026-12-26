@@ -160,17 +160,23 @@ async fn a_daemon_with_a_registry() -> Harness {
         "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("the daemon config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("the daemon config must parse");
 
     // The registry's name space and the daemon's def resolution read the same `<tddyhome>/agents`,
     // as they do in production — the store is opened on the directory `DaemonSessionHost`
     // resolves YAML defs from.
     let agents_dir = dir.path().join("agents");
     let store = Arc::new(
-        ModelRegistryStore::open(&dir.path().join("models.db"), THIS_DAEMON, &agents_dir)
-            .await
-            .expect("open the registry store")
-            .reserving_agent_ids(config.allowed_agents().iter().map(|a| a.id.clone())),
+        ModelRegistryStore::open_on(
+            &dir.path().join("models.db"),
+            THIS_DAEMON,
+            &agents_dir,
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .await
+        .expect("open the registry store")
+        .reserving_agent_ids(config.allowed_agents().iter().map(|a| a.id.clone())),
     );
     store
         .create_provider(

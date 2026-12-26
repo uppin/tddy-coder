@@ -116,7 +116,7 @@ fn a_config() -> (tddy_daemon_kernel::config::DaemonConfig, tempfile::TempDir) {
     )
     .unwrap();
     (
-        tddy_daemon_kernel::config::DaemonConfig::load(&path).unwrap(),
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap(),
         dir,
     )
 }
