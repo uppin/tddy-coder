@@ -247,11 +247,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
