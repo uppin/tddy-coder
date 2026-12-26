@@ -19,6 +19,9 @@ tddy_rust_crate(
     name = "tddy-desktop",
     bins = {"tddy-desktop": "src/main.rs"},
     build_script = True,
+    # The workspace manifest the package's `workspace = true` dependencies are inherited from: `tauri-build`
+    # parses the manifest, so the staged copy needs it above it (`src/build_staging.rs`).
+    build_script_data = ["//:Cargo.toml"],
     # `tauri-build` reads `DEP_TAURI_DEV` and the plugins' permission files from these.
     build_script_link_crates = [
         "tauri",
@@ -27,18 +30,13 @@ tddy_rust_crate(
     ],
     build_script_srcs = ["src/build_staging.rs"],
     platform = _LINUX_PLATFORM,
-    test_data = [
-        "//:dev.desktop.yaml",
-        "//bazel:desktop_runtime",
-    ],
-    test_env_toolchains = ["//bazel:desktop_runtime"],
-    # On Linux the tests load GTK and WebKitGTK from the sysroot, so the host needs neither.
-    test_run_env = {"LD_LIBRARY_PATH": "$(DESKTOP_RUNTIME_DIR)"},
+    test_data = ["//:dev.desktop.yaml"],
     deps = [
         "//packages/tddy-app-debug",
         "//packages/tddy-core",
         "//packages/tddy-daemon",
         "//packages/tddy-daemon-kernel",
+        "//packages/tddy-fs",
         "//packages/tddy-metrics",
         "//packages/tddy-rpc",
         "//packages/tddy-session-activity",

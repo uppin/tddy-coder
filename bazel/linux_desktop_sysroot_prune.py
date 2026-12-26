@@ -2,12 +2,8 @@
 
     python3 -I linux_desktop_sysroot_prune.py <sysroot> <triplet>
 
-It keeps what a compile, a link, `pkgconf` and a test's dynamic loader read, makes every symlink relative
-and inside the sysroot, and lays out two directories beside it:
-
-- `pkgconf/`: the `pkgconf` program and its one library, run by the `pkg-config` wrapper;
-- `runtime/`: a symlink to every shared library a test may load, without the C and C++ runtimes,
-  which stay the host's (the host's loader must run with the host's glibc).
+It keeps what a compile, a link and `pkgconf` read, makes every symlink relative and inside the sysroot,
+and stages `pkgconf/` beside it: the `pkgconf` program and its one library, run by the `pkg-config` wrapper.
 """
 
 import os
@@ -17,16 +13,10 @@ import sys
 
 KEPT = ("lib", "lib64", "usr/include", "usr/lib", "usr/share/pkgconfig", "usr/bin/pkgconf")
 
-# Inside the kept trees: nothing a build or a test reads, and names Bazel cannot label.
+# Inside the kept trees: nothing a build reads, and names Bazel cannot label.
 DROPPED = re.compile(r"^(usr/)?lib/(systemd|udev|python3[^/]*)(/|$)|/(perl-base|perl)(/|$)")
 UNLABELLABLE = re.compile(r'[*?"\\:]|[^\x20-\x7e]')
 BAZEL_FILES = {"BUILD", "BUILD.bazel", "MODULE.bazel", "REPO.bazel", "WORKSPACE", "WORKSPACE.bazel"}
-
-# Shipped by glibc and GCC: the host's are used at test time.
-HOST_RUNTIME = re.compile(
-    r"^(ld-linux.*|lib(c|m|mvec|pthread|dl|rt|resolv|anl|util|BrokenLocale|thread_db|memusage|pcprofile"
-    r"|SegFault|c_malloc_debug|nss_[a-z]+|gcc_s|stdc\+\+)\.so.*|libc-.*\.so|libnsl\.so\.1)$"
-)
 
 
 def kept(path):
@@ -91,24 +81,6 @@ def stage_pkgconf(root, triplet):
     shutil.copy2(library, os.path.join(staged, "libpkgconf.so.3"))
 
 
-def stage_runtime(root, triplet):
-    runtime = os.path.join(root, "runtime")
-    os.mkdir(runtime)
-    # `pulseaudio/` holds a library libpulse names by an absolute RUNPATH.
-    for directory in ("usr/lib/" + triplet, "lib/" + triplet, "usr/lib/%s/pulseaudio" % triplet):
-        full = os.path.join(root, directory)
-        if not os.path.isdir(full):
-            continue
-        for name in sorted(os.listdir(full)):
-            source = os.path.join(full, name)
-            # Only versioned names are loaded at run time; `libfoo.so` is the linker's.
-            if ".so." not in name or HOST_RUNTIME.match(name) or not os.path.isfile(source):
-                continue
-            staged = os.path.join(runtime, name)
-            if not os.path.lexists(staged):
-                os.symlink(os.path.relpath(source, runtime), staged)
-
-
 def main(root, triplet):
     root = os.path.realpath(root)
     for name in os.listdir(root):
@@ -117,7 +89,6 @@ def main(root, triplet):
     prune(root)
     relink(root)
     stage_pkgconf(root, triplet)
-    stage_runtime(root, triplet)
 
 
 if __name__ == "__main__":

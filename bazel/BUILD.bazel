@@ -2,7 +2,6 @@
 load(":cmake.bzl", "cmake")
 load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
-load(":linux_desktop_sysroot.bzl", "linux_desktop_runtime")
 load(":linux_sysroot.bzl", "linux_sysroot")
 load(":pkg_config.bzl", "pkg_config")
 load(":protoc.bzl", "protoc")
@@ -129,23 +128,35 @@ platform(
     visibility = ["//visibility:public"],
 )
 
+# Bazel runs a test on an execution platform that has every constraint of the platform it was built for, unless a
+# toolchain of this type says otherwise. No execution platform has the desktop constraints: the tests run on the host,
+# of the same cpu. Registered in MODULE.bazel.
+[
+    toolchain(
+        name = "desktop_test_toolchain_" + cpu,
+        exec_compatible_with = [
+            "@platforms//os:linux",
+            "@platforms//cpu:" + cpu,
+        ],
+        target_compatible_with = [
+            "@platforms//cpu:" + cpu,
+            ":ubuntu_desktop_sysroot",
+        ],
+        toolchain = "@bazel_tools//tools/test:empty_toolchain",
+        toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
+    )
+    for cpu in [
+        "x86_64",
+        "aarch64",
+    ]
+]
+
 # The desktop sysroot's `pkg-config`, for the GTK and WebKit `-sys` build scripts. Empty on macOS.
 pkg_config(
     name = "desktop_pkg_config",
     files = select({
         ":linux_arm64": "@linux_desktop_sysroot_arm64//:pkg_config_files",
         ":linux_x64": "@linux_desktop_sysroot_amd64//:pkg_config_files",
-        "//conditions:default": None,
-    }),
-    visibility = ["//visibility:public"],
-)
-
-# The desktop sysroot's shared libraries, which `tddy-desktop`'s tests load. Empty on macOS.
-linux_desktop_runtime(
-    name = "desktop_runtime",
-    libraries = select({
-        ":linux_arm64": "@linux_desktop_sysroot_arm64//:runtime_libraries",
-        ":linux_x64": "@linux_desktop_sysroot_amd64//:runtime_libraries",
         "//conditions:default": None,
     }),
     visibility = ["//visibility:public"],

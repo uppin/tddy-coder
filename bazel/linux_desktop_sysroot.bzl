@@ -7,14 +7,12 @@ per architecture: `linux_desktop_sysroot_amd64` and `linux_desktop_sysroot_arm64
 `{"name", "version", "url", "sha256"}`. A repository is fetched only when a target of its architecture
 is built.
 
-Each repository serves three readers:
+Each repository serves two readers:
 
 - the desktop `cc.target` (`MODULE.bazel`), which takes the whole repository as its `--sysroot`
   (`:root`, the target name `bazel_cc_hermetic` expects of a sysroot archive);
 - the GTK and WebKit `-sys` build scripts, whose `PKG_CONFIG` is `:pkg-config`: the sysroot's own
-  `pkgconf`, reading the sysroot's `.pc` files and no others;
-- the tests, which load the shared libraries from `runtime/` (`//bazel:desktop_runtime`), so the host
-  needs no GTK or WebKit package.
+  `pkgconf`, reading the sysroot's `.pc` files and no others.
 """
 
 _TRIPLETS = {
@@ -62,11 +60,6 @@ filegroup(
         "usr/lib/pkgconfig/**",
         "usr/share/pkgconfig/**",
     ], allow_empty = True),
-)
-
-filegroup(
-    name = "runtime_libraries",
-    srcs = glob(["runtime/**"]),
 )
 """
 
@@ -127,26 +120,4 @@ def _linux_desktop_sysroot_impl(_module_ctx):
 linux_desktop_sysroot = module_extension(
     implementation = _linux_desktop_sysroot_impl,
     doc = "Declares linux_desktop_sysroot_{amd64,arm64} from bazel/linux-desktop-packages.json.",
-)
-
-# The one file whose directory is the runtime library directory.
-_RUNTIME_MARKER = "/runtime/libwebkit2gtk-4.1.so.0"
-
-def _linux_desktop_runtime_impl(ctx):
-    files = ctx.files.libraries
-    directory = ""
-    if files:
-        markers = [f for f in files if f.short_path.endswith(_RUNTIME_MARKER)]
-        if len(markers) != 1:
-            fail("expected exactly one %s in the desktop runtime libraries, found %d" % (_RUNTIME_MARKER, len(markers)))
-        directory = markers[0].short_path.rsplit("/", 1)[0]
-    return [
-        DefaultInfo(files = depset(files), runfiles = ctx.runfiles(files = files)),
-        platform_common.TemplateVariableInfo({"DESKTOP_RUNTIME_DIR": directory}),
-    ]
-
-linux_desktop_runtime = rule(
-    implementation = _linux_desktop_runtime_impl,
-    attrs = {"libraries": attr.label(default = None)},
-    doc = "The desktop sysroot's shared libraries, and `DESKTOP_RUNTIME_DIR`, their runfiles-relative directory.",
 )

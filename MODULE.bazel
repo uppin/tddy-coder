@@ -106,6 +106,12 @@ use_repo(cc, "cc_toolchains", "cc_archive_debian_bullseye_amd64_any", "cc_archiv
 linux_desktop_sysroot = use_extension("//bazel:linux_desktop_sysroot.bzl", "linux_desktop_sysroot")
 use_repo(linux_desktop_sysroot, "linux_desktop_sysroot_amd64", "linux_desktop_sysroot_arm64")
 
+# The tests of a desktop platform run on the host (`bazel/BUILD.bazel`).
+register_toolchains(
+    "//bazel:desktop_test_toolchain_x86_64",
+    "//bazel:desktop_test_toolchain_aarch64",
+)
+
 cc.archive(
     name = "ubuntu_desktop_amd64",
     sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
