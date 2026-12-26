@@ -90,7 +90,12 @@ fn a_serving_daemon() -> AServingDaemon {
         Arc::new(move |os_user| (os_user == OS_USER).then(|| resolver_dir.clone()));
 
     AServingDaemon {
-        service: RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config)),
+        service: RemoteGitServiceImpl::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            user_resolver,
+            projects_dir_resolver,
+            Arc::new(config),
+        ),
         repo_path,
         _config_dir: config_dir,
         _home: home,
@@ -183,7 +188,12 @@ fn refuses_a_valid_login_that_maps_to_no_os_user() {
     let user_resolver: UserResolver = Arc::new(|_| Some("unmapped-user".to_string()));
     let projects_dir_resolver: ProjectsDirResolver = Arc::new(|_| None);
     let daemon = AServingDaemon {
-        service: RemoteGitServiceImpl::new(user_resolver, projects_dir_resolver, Arc::new(config)),
+        service: RemoteGitServiceImpl::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            user_resolver,
+            projects_dir_resolver,
+            Arc::new(config),
+        ),
         repo_path: home.path().to_path_buf(),
         _config_dir: config_dir,
         _home: home,

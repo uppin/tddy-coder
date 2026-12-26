@@ -19,6 +19,7 @@ wiring, slot files and pointer, launch, workflow hand-off) are the obvious seams
 | 2026-12-20 | 544 → 549 | #1270 (host-level launch script store, operator decision B): the start builds one `LaunchScriptStore`, reads the gate and the worktree scripts from the tddy home, and fails on a store error. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 | 2026-12-21 | 549 → 556 | the supervised start-as-user fix: the start resolves the session user's shell (`session_user_shell`) and passes it to the mint and the slot-file/pointer step. Measured on `origin/master` `3a2e81633` and HEAD. Not split: unclaimed, under the operator's standing deferrals of 2026-12-19/20; the growth is flagged to the orchestrator for consent |
 | 2026-12-24 | 559 → 559 | #1325 (`#bazel-rust-2` 16/19): threaded `worktree_cut` port into `WorkspacePlacement::CutLocal` with zero net production-line growth. Still over budget; stays open |
+| 2026-12-26 | 559 → 563 | **worse** by 4: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 
 ## What the tool found
 

@@ -11,7 +11,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-core",
         "//packages/tddy-fs",
-        "//packages/tddy-git-exec",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
         "//packages/tddy-rpc",
         "//packages/tddy-workflow",

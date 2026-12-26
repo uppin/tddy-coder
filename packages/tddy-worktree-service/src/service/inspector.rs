@@ -2,6 +2,7 @@
 //! then hand its worktree to [`crate::worktree_sync`] or its branch to [`crate::pull_request_view`].
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::worktree::{
@@ -23,7 +24,7 @@ impl WorktreeServiceImpl {
         &self,
         op_label: &'static str,
         req: SessionWorktreeRequest,
-        action: fn(&Path) -> Result<SyncState, WorktreeSyncError>,
+        action: fn(&GitProgram, &Path) -> Result<SyncState, WorktreeSyncError>,
     ) -> Result<Response<WorktreeSyncState>, Status> {
         let os_user = self.authorize(&req.session_token)?;
         let session_dir = self.session_dir_for(&os_user, req.session_id.trim())?;
@@ -54,10 +55,11 @@ impl WorktreeServiceImpl {
         // way. A worktree whose remote cannot be resolved settles nothing — the action's own
         // answer (a detached HEAD, a missing repository) is the refusal then.
         if let Some(gate) = self.git_key_gate.as_ref() {
-            if let Ok(Some(remote)) = sync_remote_of(&worktree) {
+            if let Ok(Some(remote)) = sync_remote_of(&self.git, &worktree) {
                 let github_user = (self.user_resolver)(&req.session_token)
                     .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
                 settle_the_remote_key(
+                    &self.git,
                     gate.as_ref(),
                     &worktree,
                     &remote,
@@ -73,8 +75,9 @@ impl WorktreeServiceImpl {
                 .map_err(|e| Status::failed_precondition(e.0))?;
             }
         }
+        let git = self.git.clone();
         let state = blocking_within(self.request_timeout(), op_label, move || {
-            action(&worktree).map_err(|e| anyhow::anyhow!(e.0))
+            action(&git, &worktree).map_err(|e| anyhow::anyhow!(e.0))
         })
         .await?;
         Ok(Response::new(sync_state_to_proto(state)))

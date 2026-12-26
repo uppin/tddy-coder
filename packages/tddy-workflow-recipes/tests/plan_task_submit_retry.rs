@@ -23,7 +23,10 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
     let backend = Arc::new(MockBackend::new());
     backend.push_ok_without_submit("agent finished without submit");
     backend.push_ok(VALID_PLAN_JSON);
-    let task = PlanTask::new(backend.clone(), Arc::new(TddRecipe));
+    let task = PlanTask::new(
+        backend.clone(),
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+    );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature X SKIP_QUESTIONS");
     ctx.set_sync("output_dir", output_dir.clone());
@@ -67,7 +70,10 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
     for _ in 0..8 {
         backend.push_ok_without_submit("still no submit");
     }
-    let task = PlanTask::new(backend.clone(), Arc::new(TddRecipe));
+    let task = PlanTask::new(
+        backend.clone(),
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+    );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature Y SKIP_QUESTIONS");
     ctx.set_sync("output_dir", output_dir.clone());

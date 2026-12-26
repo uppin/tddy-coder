@@ -100,6 +100,7 @@ impl World {
     /// own: detached at the main branch ref.
     fn the_shared_home_worktree_made(&self) -> PathBuf {
         ensure_home_worktree(
+            &tddy_workspace_bins::git_stub::git_program(),
             self.repo.path(),
             &tddy_core::worktree_dir(self.repo.path()),
             PROJECT_ID,

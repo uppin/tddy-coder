@@ -305,7 +305,9 @@ impl TrunkSource for HostTrunkSource {
             Some(self.host.tddy_data_dir()),
         )
         .ok_or_else(|| "could not resolve the projects path".to_string())?;
+        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+            &git,
             &projects_dir,
             &subscription.project_id,
         )

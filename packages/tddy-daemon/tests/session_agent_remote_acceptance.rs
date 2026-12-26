@@ -345,7 +345,9 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         }));
         let service = daemon_rpc_participant::with_the_livekit_room_ports(
             service,
-            Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new()),
+            Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+                tddy_workspace_bins::git_stub::git_program(),
+            )),
             Arc::new(
                 tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new(),
             ),
@@ -484,7 +486,9 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     let session_admissions =
         Arc::new(tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new());
     let session_rooms_for_admissions =
-        Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());
+        Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        ));
     let service_a = daemon_rpc_participant::with_the_livekit_room_ports(
         service_a,
         Arc::clone(&session_rooms_for_admissions),
@@ -506,6 +510,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         Arc::new(move |os_user| (os_user == serving).then(|| dir.clone()))
     };
     let remote_git_server = RemoteGitServiceServer::new(RemoteGitServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
         user_resolver.clone(),
         remote_git_resolver,
         Arc::new(config_a.clone()),

@@ -196,6 +196,10 @@ impl ProjectHomeLifecyclePort for FakeHost {
 
 #[async_trait]
 impl ProjectHomePort for FakeHost {
+    fn git_program(&self) -> anyhow::Result<tddy_git_exec_contract::GitProgram> {
+        Ok(tddy_workspace_bins::git_stub::git_program())
+    }
+
     async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>> {
         Ok(vec![
             a_record_on(PROJECT_HOME_WORKTREE, HOME, PROJECT, false),

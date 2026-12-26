@@ -97,6 +97,7 @@ pub(crate) async fn fetch_the_queue_remote(
         return git(repo_root, &["fetch", "--quiet", remote]).map(drop);
     };
     settle_the_remote_key(
+        &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
         gate.as_ref(),
         repo_root,
         remote,
@@ -195,14 +196,25 @@ impl QueueGit for DaemonQueueWorld<'_> {
         let worktree = self.worktree_of(branch)?;
         // The fork point is read, never invented: rebasing from a guessed base replays the wrong
         // commits.
-        let old_base =
-            tddy_work_queue::git_ops::merge_base(&worktree, branch, &base_ref).map_err(|e| {
-                failed(format!(
-                    "the fork point of {branch} on {onto} is unknown: {e}"
-                ))
-            })?;
-        tddy_work_queue::git_ops::rebase_onto(&self.repo_root, &base_ref, &old_base, branch)
-            .map_err(|e| failed(format!("rebase of {branch} onto {onto} failed: {e}")))
+        let old_base = tddy_work_queue::git_ops::merge_base(
+            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &worktree,
+            branch,
+            &base_ref,
+        )
+        .map_err(|e| {
+            failed(format!(
+                "the fork point of {branch} on {onto} is unknown: {e}"
+            ))
+        })?;
+        tddy_work_queue::git_ops::rebase_onto(
+            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &self.repo_root,
+            &base_ref,
+            &old_base,
+            branch,
+        )
+        .map_err(|e| failed(format!("rebase of {branch} onto {onto} failed: {e}")))
     }
 
     async fn push_with_lease(&self, branch: &str, _expected_sha: &str) -> Result<(), EngineError> {
@@ -237,6 +249,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
             codebase: None,
         };
         tddy_worktree_service::session_git_ops::run_git_op(
+            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
             &target,
             GitOp::Push {
                 force_with_lease: true,

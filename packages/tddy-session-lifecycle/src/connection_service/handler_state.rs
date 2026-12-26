@@ -22,6 +22,11 @@ use crate::peer_routing::PeerRouting;
 use crate::presenter_observer_task::presenter_observer_spawn::PresenterObserverDeps;
 use crate::relay_idle::RpcActivity;
 
+/// The git a host built on this daemon runs, resolved each time one is first needed.
+pub fn git_resolver() -> tddy_git_exec_contract::GitResolver {
+    std::sync::Arc::new(|| tddy_git_exec::resolved_git_program().map_err(Into::into))
+}
+
 impl DaemonSessionHost {
     /// The daemon's configuration.
     #[must_use]
@@ -179,6 +184,7 @@ impl DaemonSessionHost {
     /// an `Arc`.
     pub(crate) fn agent_roster(&self) -> AgentRoster {
         AgentRoster {
+            git: git_resolver(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),
@@ -207,6 +213,7 @@ impl DaemonSessionHost {
     /// every mutable field is behind an `Arc`.
     pub(crate) fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
+            git: git_resolver(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
@@ -244,6 +251,7 @@ impl DaemonSessionHost {
     /// every mutable field is behind an `Arc`.
     pub(crate) fn launch_sessions(&self) -> LaunchSessions {
         LaunchSessions {
+            git: git_resolver(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
