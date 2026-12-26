@@ -28,17 +28,26 @@ fn a_credential_written_in_one_session_opens_in_the_next_with_the_same_passphras
     // Given an operator who stored a credential and then signed out
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    let first_session = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    let first_session = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
     first_session
         .put(a_github_credential())
         .expect("a credential is retained");
     drop(first_session);
 
     // When they open it again with the passphrase they chose
-    let next_session =
-        CredentialStore::open_with_passphrase(&path, &the_passphrase(), THE_OPERATOR)
-            .expect("the same passphrase opens the same vault");
+    let next_session = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("the same passphrase opens the same vault");
 
     // Then the credential is there, exactly as it was written
     assert_eq!(
@@ -53,10 +62,15 @@ fn the_file_on_disk_holds_no_plaintext_secret_label_metadata_or_passphrase() {
     // Given a vault holding one credential
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created")
-        .put(a_github_credential())
-        .expect("a credential is retained");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created")
+    .put(a_github_credential())
+    .expect("a credential is retained");
 
     // When whoever holds a backup of the data directory reads the bytes
     let on_disk =
@@ -79,15 +93,25 @@ fn altering_a_sealed_record_is_detected_rather_than_absorbed() {
     // Given a vault holding one credential, whose sealed record someone edits on disk
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created")
-        .put(a_github_credential())
-        .expect("a credential is retained");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created")
+    .put(a_github_credential())
+    .expect("a credential is retained");
     flip_the_last_ciphertext_byte(&path);
 
     // When the operator opens the vault and reads the account
-    let reopened = CredentialStore::open_with_passphrase(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("the vault itself still opens; only the record was altered");
+    let reopened = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("the vault itself still opens; only the record was altered");
 
     // Then the alteration is reported, never read past
     assert_eq!(
@@ -102,8 +126,13 @@ fn a_sealed_record_moved_under_another_accounts_id_does_not_open() {
     // Given a vault holding two accounts, and someone who swaps their sealed records' ids on disk
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    let vault = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    let vault = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
     vault.put(a_github_credential()).expect("the first account");
     vault
         .put(a_second_github_credential())
@@ -126,14 +155,20 @@ fn a_wrong_passphrase_locks_the_vault_and_changes_nothing_in_it() {
     // Given a vault sealed under one passphrase
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created")
-        .put(a_github_credential())
-        .expect("a credential is retained");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created")
+    .put(a_github_credential())
+    .expect("a credential is retained");
     let before = std::fs::read(&path).expect("the vault is on disk");
 
     // When somebody presents a different one
-    let refused = CredentialStore::open_with_passphrase(
+    let refused = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &path,
         &SecretString::new(A_WRONG_PASSPHRASE),
         THE_OPERATOR,
@@ -153,12 +188,22 @@ fn a_vault_sealed_for_one_subject_does_not_open_for_another_with_the_same_passph
     // Given a vault sealed for one operator
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
 
     // When a second operator presents the same passphrase against that file
-    let refused =
-        CredentialStore::open_with_passphrase(&path, &the_passphrase(), "somebody-else").err();
+    let refused = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        "somebody-else",
+    )
+    .err();
 
     // Then the subject is bound into the derivation
     assert_eq!(refused, Some(VaultError::Locked));
@@ -171,8 +216,13 @@ fn opening_a_vault_that_was_never_created_reports_it_uninitialized_and_creates_n
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
 
     // When it is opened
-    let refused =
-        CredentialStore::open_with_passphrase(&path, &the_passphrase(), THE_OPERATOR).err();
+    let refused = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .err();
 
     // Then the answer says a passphrase has to be chosen, and still no file exists
     assert_eq!(
@@ -186,15 +236,25 @@ fn creating_over_an_existing_vault_is_refused_and_leaves_it_as_it_was() {
     // Given a vault that already holds a credential
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created")
-        .put(a_github_credential())
-        .expect("a credential is retained");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created")
+    .put(a_github_credential())
+    .expect("a credential is retained");
     let before = std::fs::read(&path).expect("the vault is on disk");
 
     // When a second create is attempted under another passphrase
-    let refused =
-        CredentialStore::create(&path, &SecretString::new(A_NEW_PASSPHRASE), THE_OPERATOR).err();
+    let refused = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &SecretString::new(A_NEW_PASSPHRASE),
+        THE_OPERATOR,
+    )
+    .err();
 
     // Then it is refused by name, and nothing was overwritten
     assert_eq!(
@@ -208,16 +268,25 @@ fn a_reset_sets_the_old_vault_aside_intact_and_opens_a_fresh_one_under_the_new_p
     // Given a vault whose passphrase has been forgotten
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created")
-        .put(a_github_credential())
-        .expect("a credential is retained");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created")
+    .put(a_github_credential())
+    .expect("a credential is retained");
     let old_bytes = std::fs::read(&path).expect("the vault is on disk");
 
     // When the operator resets it under a new passphrase
-    let (fresh, set_aside) =
-        CredentialStore::reset(&path, &SecretString::new(A_NEW_PASSPHRASE), THE_OPERATOR)
-            .expect("a reset succeeds");
+    let (fresh, set_aside) = CredentialStore::reset_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &SecretString::new(A_NEW_PASSPHRASE),
+        THE_OPERATOR,
+    )
+    .expect("a reset succeeds");
     let set_aside = set_aside.expect("an existing vault is set aside");
 
     // Then the old file sits beside the new one byte-for-byte, and the new one is empty
@@ -239,15 +308,30 @@ fn after_a_reset_only_the_new_passphrase_opens_the_vault() {
     // Given a vault reset under a new passphrase
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
-    CredentialStore::reset(&path, &SecretString::new(A_NEW_PASSPHRASE), THE_OPERATOR)
-        .expect("a reset succeeds");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
+    CredentialStore::reset_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &SecretString::new(A_NEW_PASSPHRASE),
+        THE_OPERATOR,
+    )
+    .expect("a reset succeeds");
 
     // When each passphrase is tried
     let opens = |passphrase: &str| {
-        CredentialStore::open_with_passphrase(&path, &SecretString::new(passphrase), THE_OPERATOR)
-            .is_ok()
+        CredentialStore::open_with_passphrase_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &path,
+            &SecretString::new(passphrase),
+            THE_OPERATOR,
+        )
+        .is_ok()
     };
 
     // Then the forgotten one opens nothing
@@ -262,8 +346,13 @@ fn a_removed_credential_is_gone_and_the_others_are_not() {
     // Given a vault holding two accounts at the same provider
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    let vault = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    let vault = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
     vault.put(a_github_credential()).expect("the first account");
     vault
         .put(a_second_github_credential())
@@ -290,8 +379,13 @@ fn listing_is_scoped_to_the_provider_it_names() {
     // Given a vault holding accounts at two providers
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    let vault = CredentialStore::create(&path, &the_passphrase(), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    let vault = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &the_passphrase(),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
     vault.put(a_github_credential()).expect("a github account");
     vault
         .put(a_cloudflare_credential())

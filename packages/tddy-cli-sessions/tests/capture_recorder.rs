@@ -57,7 +57,7 @@ fn let_it_exit(main: &PtyHandle) {
 /// The recording's bytes as text, once the file exists and holds `expected`.
 async fn recording_containing(path: &Path, expected: &str) -> String {
     eventually("the recording to hold the expected output", OBSERVE, || {
-        let text = CaptureRecording::read(path)
+        let text = CaptureRecording::read_on(&tddy_fs::DiskFs, path)
             .map(|recording| String::from_utf8_lossy(&recording.data).into_owned())
             .map_err(|e| format!("{} is not a readable recording yet: {e}", path.display()))?;
         if text.contains(expected) {
@@ -101,7 +101,7 @@ async fn a_registered_main_is_recorded_with_its_last_output_before_it_leaves_the
 
     // Then the recording already holds its last output
     let text = String::from_utf8_lossy(
-        &CaptureRecording::read(&recording)
+        &CaptureRecording::read_on(&tddy_fs::DiskFs, &recording)
             .expect("the recording was written before main left the index")
             .data,
     )

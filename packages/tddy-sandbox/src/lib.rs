@@ -16,13 +16,13 @@ mod spec;
 pub mod tool_ipc;
 
 pub use crate::context_manifest::links::allow_listed_link;
-pub use crate::context_manifest::links::create_context_link;
+pub use crate::context_manifest::links::create_context_link_on;
 pub use crate::context_manifest::links::is_reached_through_link;
 pub use crate::context_manifest::links::is_withheld_through_a_link;
-pub use crate::context_manifest::links::prepare_context_write;
+pub use crate::context_manifest::links::prepare_context_write_on;
 pub use crate::context_manifest::links::ContextLink;
 pub use crate::context_manifest::links::CONTEXT_SECRET_GLOBS;
-pub use crate::context_manifest::walk::context_reach;
+pub use crate::context_manifest::walk::context_reach_on;
 pub use crate::context_manifest::walk::root_relative;
 pub use crate::context_manifest::walk::ContextReach;
 pub use builder::{
@@ -31,8 +31,8 @@ pub use builder::{
     SymlinkSpec,
 };
 pub use context_dir::{
-    clear_context_stale, copy_context_from_repo, copy_tree, copy_tree_within_root,
-    managed_codebase_preamble, mark_context_stale, prepend_preamble, with_stale_marker,
+    clear_context_stale_on, copy_context_from_repo_on, copy_tree_on, copy_tree_within_root_on,
+    managed_codebase_preamble, mark_context_stale_on, prepend_preamble, with_stale_marker,
     without_stale_marker, SandboxContextDir, SubagentReplacement, MANAGED_CODEBASE_PREAMBLE,
 };
 pub use context_manifest::{
@@ -41,18 +41,15 @@ pub use context_manifest::{
 };
 pub use error::SandboxError;
 pub use exec_reads::{
-    binary_exec_reads, detect_toolchain_reads, path_traversal_reads, process_exec_reads,
+    binary_exec_reads, detect_toolchain_reads, path_traversal_reads_on, process_exec_reads,
     system_baseline_reads,
 };
 pub use log::{
-    append_line, append_line_on, egress_log_path, format_egress_logs, format_sandbox_diagnostics,
+    append_line_on, egress_log_path, format_egress_logs_on, format_sandbox_diagnostics_on,
     SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
     SANDBOX_SPAWN_MANIFEST,
 };
-pub use materialize::{
-    materialize_copies, materialize_copies_on, materialize_secrets, materialize_secrets_on,
-    materialize_symlinks, materialize_symlinks_on,
-};
+pub use materialize::{materialize_copies_on, materialize_secrets_on, materialize_symlinks_on};
 pub use network::{EgressPolicy, EgressPolicyArgError, HostPattern};
 pub use runner_env::{process_jail_env, scratch_runner_env};
 pub use spec::{SandboxHandle, SandboxSpec};

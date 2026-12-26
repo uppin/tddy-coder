@@ -36,8 +36,13 @@ fn current_username() -> String {
 /// The owner's vault, unlocked, holding ada's GitHub account.
 fn vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create(&CredentialStore::path_in(dir, OWNER), &passphrase, OWNER)
-        .expect("the owner's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir, OWNER),
+        &passphrase,
+        OWNER,
+    )
+    .expect("the owner's vault is created");
     store
         .put(CredentialRecord {
             provider: ProviderId::new(PROVIDER_GITHUB),
@@ -52,7 +57,10 @@ fn vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
             version: FIRST_VERSION,
         })
         .unwrap();
-    let vaults = Arc::new(SessionVaults::new(dir));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+    ));
     vaults.unlock(OWNER, &passphrase).unwrap();
     vaults
 }

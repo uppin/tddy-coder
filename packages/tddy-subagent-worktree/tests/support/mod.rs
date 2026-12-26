@@ -148,7 +148,12 @@ impl CallerWorktree {
     }
 
     pub fn conversations(&self) -> ConversationWorktrees {
-        ConversationWorktrees::new(git_program(), &self.path, SESSION_ID)
+        ConversationWorktrees::new(
+            git_program(),
+            tddy_fs_testing::disk_fs(),
+            &self.path,
+            SESSION_ID,
+        )
     }
 
     pub fn head(&self) -> String {

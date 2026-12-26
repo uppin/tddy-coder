@@ -12,7 +12,7 @@ use std::path::Path;
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_row};
 use tddy_usage::{
-    account, gather_session_usage_for, register_conversation, write_usage_context,
+    account_on, gather_session_usage_for_on, register_conversation_on, write_usage_context_on,
     RegisteredConversation, UsageContextFile, UsageSection,
 };
 
@@ -45,7 +45,8 @@ fn a_turn_in(home: &Path, conversation: &str, input: u64, output: u64) {
 fn a_recorded_session(root: &Path) -> std::path::PathBuf {
     let session_dir = root.join("session");
     std::fs::create_dir_all(&session_dir).unwrap();
-    write_usage_context(
+    write_usage_context_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &UsageContextFile {
             spec_id: "acme".to_string(),
@@ -80,11 +81,16 @@ fn a_registered_subagent_is_a_child_of_the_main_conversation() {
     // Given
     let root = tempfile::tempdir().unwrap();
     let session_dir = a_recorded_session(root.path());
-    register_conversation(&session_dir, &a_subagent(root.path(), "sub-1", "reviewer")).unwrap();
+    register_conversation_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &a_subagent(root.path(), "sub-1", "reviewer"),
+    )
+    .unwrap();
     a_turn_in(&root.path().join("sub-home"), "sub-1", 20, 2);
 
     // When
-    let records = gather_session_usage_for(&session_dir, &bindings);
+    let records = gather_session_usage_for_on(&tddy_fs_testing::DiskFs, &session_dir, &bindings);
 
     // Then
     let rows: Vec<(&str, &str, Option<&str>, u64)> = records
@@ -112,8 +118,14 @@ fn a_conversation_re_registered_on_resume_appears_once() {
     // Given
     let root = tempfile::tempdir().unwrap();
     let session_dir = a_recorded_session(root.path());
-    register_conversation(&session_dir, &a_subagent(root.path(), "sub-1", "reviewer")).unwrap();
-    register_conversation(
+    register_conversation_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &a_subagent(root.path(), "sub-1", "reviewer"),
+    )
+    .unwrap();
+    register_conversation_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_subagent(root.path(), "sub-1", "reviewer (resumed)"),
     )
@@ -121,7 +133,7 @@ fn a_conversation_re_registered_on_resume_appears_once() {
     a_turn_in(&root.path().join("sub-home"), "sub-1", 20, 2);
 
     // When
-    let records = gather_session_usage_for(&session_dir, &bindings);
+    let records = gather_session_usage_for_on(&tddy_fs_testing::DiskFs, &session_dir, &bindings);
 
     // Then
     let subagents: Vec<&str> = records
@@ -164,7 +176,7 @@ fn two_sources_describing_one_conversation_merge_into_one_row() {
     .unwrap();
 
     // When
-    let records = account(&binding, &session);
+    let records = account_on(&tddy_fs_testing::DiskFs, &binding, &session);
 
     // Then
     assert_eq!(records.len(), 1, "one row per conversation: {records:#?}");

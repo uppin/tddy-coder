@@ -227,7 +227,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("tddy-graph-runner-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
-        Arc::new(FileSessionStorage::new(dir))
+        Arc::new(FileSessionStorage::with_fs(dir, tddy_fs_testing::disk_fs()))
     }
 
     async fn make_runner_with_hooks(

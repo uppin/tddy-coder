@@ -33,15 +33,22 @@ fn a_meta_account(id: &str, label: &str) -> ProviderAccount {
 fn ada_holds(accounts: &[ProviderAccount]) -> (tempfile::TempDir, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir.path(), ADA), &passphrase, ADA)
-            .expect("Ada's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir.path(), ADA),
+        &passphrase,
+        ADA,
+    )
+    .expect("Ada's vault is created");
     for account in accounts {
         store
             .put(account.to_record(1_760_000_000))
             .expect("the record is retained");
     }
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     vaults.unlock(ADA, &passphrase).expect("Ada's vault opens");
     let access = SessionAccountAccess::new(
         Some(vaults),

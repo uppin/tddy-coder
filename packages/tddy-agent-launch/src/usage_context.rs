@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
-use tddy_usage::{write_usage_context, UsageContextFile};
+use tddy_usage::{write_usage_context_on, UsageContextFile};
 
 /// What a launch knows about a session's main conversation, beyond where its agent lives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -36,7 +36,8 @@ pub(crate) fn record_usage_context(
     subject: &UsageSubject,
     worktree: &Path,
 ) -> Result<(), Status> {
-    write_usage_context(
+    write_usage_context_on(
+        &tddy_fs::DiskFs,
         session_dir,
         &UsageContextFile {
             spec_id: spec_id.to_string(),

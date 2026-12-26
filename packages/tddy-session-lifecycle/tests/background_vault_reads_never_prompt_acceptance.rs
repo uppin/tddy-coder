@@ -53,7 +53,7 @@ impl VaultPassphraseAsker for ACountingOwner {
 
 /// The owner's vault, holding ada's GitHub account, after a restart: locked.
 fn locked_vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
-    let before_restart = SessionVaults::new(dir);
+    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), dir);
     before_restart
         .retain(
             OWNER,
@@ -74,7 +74,10 @@ fn locked_vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
     before_restart
         .create(OWNER, &SecretString::new(PASSPHRASE))
         .unwrap();
-    let vaults = Arc::new(SessionVaults::new(dir));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+    ));
     assert_eq!(vaults.state(OWNER), VaultState::Locked);
     vaults
 }

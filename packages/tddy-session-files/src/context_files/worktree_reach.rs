@@ -4,7 +4,8 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use tddy_rpc::Status;
 use tddy_sandbox::{
-    context_reach, is_withheld_through_a_link, matches_context_globs, root_relative, ContextReach,
+    context_reach_on, is_withheld_through_a_link, matches_context_globs, root_relative,
+    ContextReach,
 };
 use tddy_worktree_service::worktree_files::{canonicalize_root_on, validate_rel_path_shape};
 
@@ -54,9 +55,10 @@ impl<'a> WorktreeReach<'a> {
         let reach = match self.walked.take() {
             Some(reach) => reach,
             None => Cow::Owned(
-                context_reach(
+                context_reach_on(
                     &tddy_git_exec::resolved_git_program()
                         .map_err(|e| Status::internal(e.to_string()))?,
+                    &tddy_fs::DiskFs,
                     self.worktree_root,
                     self.globs,
                     self.guidance_files,

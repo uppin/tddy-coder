@@ -83,7 +83,7 @@ fn is_one_path_segment(id: &str) -> bool {
 pub fn tab_ipc_socket_path(session_id: &str, terminal_id: &str) -> PathBuf {
     // The main jail's socket hashes the session id; hashing the pair keeps a tab's socket in the
     // same short temp directory yet distinct from the main's and from every other tab's.
-    SandboxSpec::short_ipc_socket_path(&format!("{session_id}\0{terminal_id}"))
+    SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, &format!("{session_id}\0{terminal_id}"))
 }
 
 #[cfg(test)]

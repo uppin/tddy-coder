@@ -248,7 +248,8 @@ mod tests {
         unlock: bool,
     ) -> (tempfile::TempDir, VaultCoderAccountSource) {
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let vault = tddy_credentials::CredentialStore::create(
+        let vault = tddy_credentials::CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &tddy_credentials::CredentialStore::path_in(dir.path(), ADA),
             &tddy_credentials::SecretString::new(ADAS_PASSPHRASE),
             ADA,
@@ -258,7 +259,10 @@ mod tests {
             .put(adas_coder_record())
             .expect("the record is retained");
         drop(vault);
-        let vaults = Arc::new(tddy_credentials::SessionVaults::new(dir.path()));
+        let vaults = Arc::new(tddy_credentials::SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir.path(),
+        ));
         if unlock {
             vaults
                 .unlock(ADA, &tddy_credentials::SecretString::new(ADAS_PASSPHRASE))

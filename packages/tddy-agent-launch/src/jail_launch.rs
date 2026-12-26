@@ -90,7 +90,7 @@ pub struct JailedSession<'a> {
 /// The AF_UNIX socket the session's in-jail `tddy-tools` dials. It must fit `SUN_LEN`, so it is a
 /// short out-of-tree path the jail's profile grants explicitly.
 pub(crate) fn tool_ipc_socket(session_id: &str) -> PathBuf {
-    tddy_sandbox::SandboxSpec::short_ipc_socket_path(session_id)
+    tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, session_id)
 }
 
 /// The `env` block of the `tddy-tools --mcp` server a jailed agent registers: what it needs to reach
@@ -238,7 +238,7 @@ impl LaunchSessions {
         let egress_dir = &session.dirs.egress_dir;
         let plan = build_tool_jail_plan(spawn, grants).map_err(sandbox_error_to_status)?;
         let mut handle = spawn_sandbox_plan(plan).map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs(egress_dir);
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
             let mut status = sandbox_error_to_status(e);
             status.message = format!("{}\n{logs}", status.message);
             status
@@ -246,7 +246,7 @@ impl LaunchSessions {
         wait_for_sandbox_ready(&mut handle, &ready_marker, JAIL_READY_TIMEOUT, egress_dir)
             .await
             .map_err(|e| {
-                let logs = tddy_sandbox::format_egress_logs(egress_dir);
+                let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
                 Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
             })?;
 
@@ -270,7 +270,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs(egress_dir);
+            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
             Status::internal(format!("dial sandbox SessionChannel: {e}\n{logs}"))
         })?;
         let pid = handle.pid();

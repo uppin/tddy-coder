@@ -6,7 +6,7 @@ use crate::context_sync::ContextSource;
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use tddy_rpc::Status;
-use tddy_sandbox::{context_reach, ContextEntry, ContextManifest, ContextReach};
+use tddy_sandbox::{context_reach_on, ContextEntry, ContextManifest, ContextReach};
 
 /// The co-located half's source: the worktree beside the agent, read directly.
 ///
@@ -67,16 +67,18 @@ impl ContextSource for LocalWorktreeSource {
             );
             Status::internal(format!("failed to read local context manifest: {e}"))
         };
-        let manifest = ContextManifest::of_worktree(
+        let manifest = ContextManifest::of_worktree_on(
             &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            &tddy_fs::DiskFs,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,
             self.max_bytes,
         )
         .map_err(|e| failed(format!("{e:#}")))?;
-        let reach = context_reach(
+        let reach = context_reach_on(
             &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            &tddy_fs::DiskFs,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,

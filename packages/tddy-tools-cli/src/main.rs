@@ -329,7 +329,7 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::ListModels(s)) => {
             tddy_tools::list_models::run_list_models(&s, &agent_models_catalog(&s)?).await?
         }
-        Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s)?,
+        Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {
             index_client::run_restructure(s, installed_languages).await?
         }

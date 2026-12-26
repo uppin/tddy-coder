@@ -3,7 +3,7 @@
 #[test]
 fn chain_workflow_parent_picker_state_reports_ready_when_active() {
     // Given
-    let mut vs = tddy_tui::ViewState::new();
+    let mut vs = tddy_tui::ViewState::new(tddy_fs_testing::disk_fs());
     vs.chain_workflow_parent_picker_active = true;
 
     // When / Then

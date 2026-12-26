@@ -19,7 +19,7 @@ use tddy_service::proto::activity::{
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
-use tddy_usage::{write_usage_context, UsageContextFile, UsageSection};
+use tddy_usage::{write_usage_context_on, UsageContextFile, UsageSection};
 
 const TOKEN: &str = "web-token";
 /// The OS user the web token maps to.
@@ -101,7 +101,8 @@ impl ADaemon {
     /// The session's launch recorded that it runs `acme` with its files under [`Self::agent_home`].
     fn with_a_recorded_acme_session(self) -> Self {
         std::fs::create_dir_all(self.session_dir()).expect("mkdir session");
-        write_usage_context(
+        write_usage_context_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(),
             &UsageContextFile {
                 spec_id: "acme".to_string(),

@@ -42,7 +42,14 @@ pub fn start_virtual_tui_session(
     let (output_tx, output_rx) = mpsc::channel(64);
     let (input_tx, input_rx) = mpsc::channel(64);
     let shutdown = Arc::new(AtomicBool::new(false));
-    run_virtual_tui(conn, output_tx, input_rx, shutdown.clone(), mouse);
+    run_virtual_tui(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        conn,
+        output_tx,
+        input_rx,
+        shutdown.clone(),
+        mouse,
+    );
     Some(VirtualTuiSession {
         input_tx,
         output_rx,

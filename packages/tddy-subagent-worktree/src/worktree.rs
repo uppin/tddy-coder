@@ -2,10 +2,13 @@
 
 mod apply;
 
+use std::sync::Arc;
+
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use tddy_fs_contract::{AsyncFs, Fs};
 use tddy_git_exec_contract::GitProgram;
 
 use serde::{Deserialize, Serialize};
@@ -29,6 +32,9 @@ pub const SUBAGENT_WORKTREES_DIR: &str = "tmp/subagent-worktrees";
 #[derive(Debug, Clone)]
 pub struct ConversationWorktrees {
     git: GitProgram,
+    /// The filesystem the inherited state and the git exclude file are written through. It has to
+    /// be the disk git itself reads, so a caller passes the real-disk adapter.
+    fs: AsyncFs,
     session_worktree: PathBuf,
     session_id: String,
 }
@@ -37,6 +43,7 @@ pub struct ConversationWorktrees {
 #[derive(Debug, Clone)]
 pub struct ConversationWorktree {
     pub(crate) git: GitProgram,
+    pub(crate) fs: AsyncFs,
     root: PathBuf,
     caller: PathBuf,
     branch: String,
@@ -72,11 +79,13 @@ pub enum WorktreeError {
 impl ConversationWorktrees {
     pub fn new(
         git: GitProgram,
+        fs: Arc<dyn Fs>,
         session_worktree: impl Into<PathBuf>,
         session_id: impl Into<String>,
     ) -> Self {
         Self {
             git,
+            fs: AsyncFs::new(fs),
             session_worktree: session_worktree.into(),
             session_id: session_id.into(),
         }
@@ -146,6 +155,7 @@ impl ConversationWorktrees {
         let root = self.path_of(conversation);
         root.exists().then(|| ConversationWorktree {
             git: self.git.clone(),
+            fs: self.fs.clone(),
             root,
             caller: self.session_worktree.clone(),
             branch: self.branch_of(conversation),
@@ -186,7 +196,7 @@ impl ConversationWorktrees {
         }
         self.clear_leftovers(&root, &branch, branch_survived)
             .await?;
-        let fs = crate::port();
+        let fs = self.fs.clone();
         inherit::exclude_conversation_worktrees(
             &fs,
             &inherit::common_dir(&self.git, caller).await?,
@@ -220,6 +230,7 @@ impl ConversationWorktrees {
         .await?;
         Ok(ConversationWorktree {
             git: self.git.clone(),
+            fs: self.fs.clone(),
             root,
             caller: caller.clone(),
             branch,
@@ -269,6 +280,7 @@ impl ConversationWorktrees {
         .await?;
         Ok(ConversationWorktree {
             git: self.git.clone(),
+            fs: self.fs.clone(),
             root,
             caller: self.session_worktree.clone(),
             branch,

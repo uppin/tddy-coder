@@ -10,7 +10,7 @@ use std::path::Path;
 
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_builtin_binding, the_row, usage};
-use tddy_usage::gather_session_usage;
+use tddy_usage::gather_session_usage_on;
 
 /// Write `<session_dir>/egress/accounting.json` with `conversations`.
 fn an_accounting_file(session_dir: &Path, conversations: serde_json::Value) {
@@ -40,7 +40,11 @@ fn tddy_subagent_rows_follow_the_agents_own_rows() {
     );
 
     // When
-    let records = gather_session_usage(Some(&the_builtin_binding("claude.yaml")), &session);
+    let records = gather_session_usage_on(
+        &tddy_fs_testing::DiskFs,
+        Some(&the_builtin_binding("claude.yaml")),
+        &session,
+    );
 
     // Then
     let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
@@ -61,7 +65,7 @@ fn an_accounting_file_written_without_the_new_fields_still_reads() {
     );
 
     // When
-    let records = gather_session_usage(None, &session);
+    let records = gather_session_usage_on(&tddy_fs_testing::DiskFs, None, &session);
 
     // Then
     let row = the_row(&records, "fc-1");
@@ -92,7 +96,7 @@ fn a_session_whose_agent_declares_no_usage_reports_only_its_tddy_subagents() {
     );
 
     // When
-    let records = gather_session_usage(None, &session);
+    let records = gather_session_usage_on(&tddy_fs_testing::DiskFs, None, &session);
 
     // Then
     let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();

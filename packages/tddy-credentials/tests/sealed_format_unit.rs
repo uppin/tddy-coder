@@ -173,13 +173,23 @@ fn a_secret_string_does_not_print_itself() {
 fn a_fresh_vault() -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = CredentialStore::path_in(dir.path(), THE_OPERATOR);
-    CredentialStore::create(&path, &SecretString::new(THE_PASSPHRASE), THE_OPERATOR)
-        .expect("a fresh vault is created");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &SecretString::new(THE_PASSPHRASE),
+        THE_OPERATOR,
+    )
+    .expect("a fresh vault is created");
     (dir, path)
 }
 
 fn open(path: &std::path::Path) -> Result<tddy_credentials::SessionVault, VaultError> {
-    CredentialStore::open_with_passphrase(path, &SecretString::new(THE_PASSPHRASE), THE_OPERATOR)
+    CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        path,
+        &SecretString::new(THE_PASSPHRASE),
+        THE_OPERATOR,
+    )
 }
 
 fn the_header_of(path: &std::path::Path) -> serde_json::Value {

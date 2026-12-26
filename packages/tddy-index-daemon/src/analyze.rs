@@ -13,9 +13,11 @@
 use std::path::{Path, PathBuf};
 
 use tddy_code_analysis::complexity_cache::cached_file_complexity;
-use tddy_code_analysis::coverage::{capture_coverage, CaptureProgress};
+use tddy_code_analysis::coverage::{capture_coverage_on, CaptureProgress};
 use tddy_code_analysis::duplicate_tests::DuplicateAnalysis;
-use tddy_code_analysis::report::{generate_duplicate_tests_report, generate_report, report_path};
+use tddy_code_analysis::report::{
+    generate_duplicate_tests_report_on, generate_report_on, report_path,
+};
 use tddy_code_analysis::AnalysisError;
 use tddy_rpc::Status;
 use tokio_util::sync::CancellationToken;
@@ -59,7 +61,7 @@ pub(crate) async fn serve_coverage(
                     let stopped = stopped.clone();
                     move || stopped.is_cancelled()
                 };
-                capture_coverage(&crate_path, &coverage_dir, &cancelled, &mut |progress| {
+                capture_coverage_on(&tddy_fs::DiskFs, &crate_path, &coverage_dir, &cancelled, &mut |progress| {
                     if stopped.is_cancelled() {
                         return;
                     }
@@ -107,7 +109,12 @@ async fn joint_report(
     let joint = {
         let coverage_dir = coverage_dir.clone();
         tokio::task::spawn_blocking(move || {
-            generate_report(&coverage_dir, &crate_path, scores.as_ref())
+            generate_report_on(
+                &tddy_fs::DiskFs,
+                &coverage_dir,
+                &crate_path,
+                scores.as_ref(),
+            )
         })
         .await
         .map_err(|failure| joined("report", &failure))?
@@ -155,7 +162,8 @@ pub(crate) async fn serve_duplicate_tests(
         let analysed = {
             let cancelled = move || cancel.is_cancelled();
             tokio::task::spawn_blocking(move || {
-                generate_duplicate_tests_report(
+                generate_duplicate_tests_report_on(
+                    &tddy_fs::DiskFs,
                     &coverage_dir,
                     &out_dir,
                     min_signature,

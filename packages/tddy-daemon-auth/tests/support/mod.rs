@@ -66,7 +66,10 @@ impl ADaemon {
 
     /// A fresh daemon process over the same disk: its own, empty set of open vaults.
     pub fn running(&self) -> ARunningDaemon {
-        self.running_with(SessionVaults::new(self.storage()))
+        self.running_with(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.storage(),
+        ))
     }
 
     /// A fresh daemon process whose pending sign-ins wait `lifetime`, reading the time from
@@ -77,7 +80,7 @@ impl ADaemon {
         lifetime: Option<std::time::Duration>,
     ) -> ARunningDaemon {
         self.running_with(
-            SessionVaults::new(self.storage())
+            SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_pending_lifetime(lifetime),
         )
@@ -91,7 +94,7 @@ impl ADaemon {
         idle: std::time::Duration,
     ) -> ARunningDaemon {
         self.running_with(
-            SessionVaults::new(self.storage())
+            SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_idle_lifetime(Some(idle)),
         )
@@ -149,7 +152,8 @@ impl ADaemon {
 
     pub fn unlock_key_opens_the_vault(&self, wire: &str) -> bool {
         let unlock = UnlockKey::from_wire(wire).expect("the daemon hands out well-formed keys");
-        CredentialStore::open_with_unlock_key(
+        CredentialStore::open_with_unlock_key_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &CredentialStore::path_in(self.storage(), unlock.subject()),
             &unlock,
         )

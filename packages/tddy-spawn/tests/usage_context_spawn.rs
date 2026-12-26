@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions};
-use tddy_usage::{read_usage_context, UsageContextFile};
+use tddy_usage::{read_usage_context_on, UsageContextFile};
 
 fn current_username() -> String {
     std::env::var("USER").expect("USER must be set to resolve the target account")
@@ -51,7 +51,7 @@ fn recorded_context(opts: SpawnOptions<'_>, session_id: &str) -> Option<UsageCon
     assert_eq!(plan.session_id, session_id);
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(data_dir.path(), session_id);
-    read_usage_context(&session_dir)
+    read_usage_context_on(&tddy_fs::DiskFs, &session_dir)
 }
 
 #[test]

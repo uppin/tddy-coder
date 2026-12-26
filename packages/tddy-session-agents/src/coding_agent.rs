@@ -427,7 +427,8 @@ fn register_usage_conversation(
 ) -> Option<tddy_coding_subagent::UsageReading> {
     let spec_id = launch.def.harness.as_str();
     let section = coding_agents.get(spec_id)?.agent.usage.clone()?;
-    let parent_id = tddy_usage::read_usage_context(session_dir)?.conversation_id?;
+    let parent_id =
+        tddy_usage::read_usage_context_on(&tddy_fs::DiskFs, session_dir)?.conversation_id?;
     let registered = tddy_usage::RegisteredConversation {
         spec_id: spec_id.to_string(),
         conversation_id: conversation_id.to_string(),
@@ -436,7 +437,8 @@ fn register_usage_conversation(
         parent_id,
         agent_label: agent_name.to_string(),
     };
-    if let Err(e) = tddy_usage::register_conversation(session_dir, &registered) {
+    if let Err(e) = tddy_usage::register_conversation_on(&tddy_fs::DiskFs, session_dir, &registered)
+    {
         log::warn!("usage: could not register conversation {conversation_id}: {e}");
         return None;
     }
@@ -457,7 +459,7 @@ fn register_usage_conversation(
 mod usage_registration_tests {
     use super::*;
     use tddy_coding_agent_specs::CodingAgentRegistry;
-    use tddy_usage::{gather_session_usage_for, write_usage_context, UsageContextFile};
+    use tddy_usage::{gather_session_usage_for_on, write_usage_context_on, UsageContextFile};
 
     const MAIN_CONVERSATION: &str = "main-conv";
     const SUBAGENT_CONVERSATION: &str = "sub-conv";
@@ -482,7 +484,8 @@ mod usage_registration_tests {
     }
 
     fn a_session_with_a_main_conversation(session_dir: &Path, spec_id: &str) {
-        write_usage_context(
+        write_usage_context_on(
+            &tddy_fs::DiskFs,
             session_dir,
             &UsageContextFile {
                 spec_id: spec_id.to_string(),
@@ -530,7 +533,7 @@ mod usage_registration_tests {
             "fix-the-parser",
             SUBAGENT_CONVERSATION,
         );
-        let rows = gather_session_usage_for(session_dir.path(), &|id| {
+        let rows = gather_session_usage_for_on(&tddy_fs::DiskFs, session_dir.path(), &|id| {
             registry.get(id).and_then(|s| s.agent.usage.clone())
         });
 
@@ -561,6 +564,9 @@ mod usage_registration_tests {
         );
 
         assert!(reading.is_none());
-        assert!(tddy_usage::registered_conversations(session_dir.path()).is_empty());
+        assert!(
+            tddy_usage::registered_conversations_on(&tddy_fs::DiskFs, session_dir.path())
+                .is_empty()
+        );
     }
 }

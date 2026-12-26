@@ -19,8 +19,12 @@ impl SessionVaults {
         passphrase: &SecretString,
     ) -> Result<(), VaultError> {
         use crate::vault::CredentialStore;
-        let vault =
-            CredentialStore::open_with_passphrase(&self.path_for(subject), passphrase, subject)?;
+        let vault = CredentialStore::open_with_passphrase_on(
+            self.fs.clone(),
+            &self.path_for(subject),
+            passphrase,
+            subject,
+        )?;
         let _transition = held(&self.transitions);
         self.seal_pending(subject, &vault)?;
         self.register(subject, vault);
@@ -56,7 +60,7 @@ mod tests {
 
     /// The operator's vault, created at a first login and then closed by a daemon restart.
     fn a_locked_vault_in(dir: &Path) {
-        let before_restart = SessionVaults::new(dir);
+        let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir);
         before_restart
             .retain(THE_OPERATOR, a_github_record("gho_from_the_first_login"))
             .unwrap();
@@ -66,7 +70,8 @@ mod tests {
     }
 
     fn the_unlock_slots_on_disk(dir: &Path) -> usize {
-        CredentialStore::open_with_passphrase(
+        CredentialStore::open_with_passphrase_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &CredentialStore::path_in(dir, THE_OPERATOR),
             &SecretString::new(THE_PASSPHRASE),
             THE_OPERATOR,
@@ -84,7 +89,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         a_locked_vault_in(dir.path());
         let slots_before = the_unlock_slots_on_disk(dir.path());
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();
@@ -124,7 +129,7 @@ mod tests {
         // Given a restarted daemon whose operator's vault is locked, with a login waiting for it
         let dir = tempfile::tempdir().unwrap();
         a_locked_vault_in(dir.path());
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();

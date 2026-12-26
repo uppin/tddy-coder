@@ -1,11 +1,11 @@
-use crate::mem::MemFs;
-use crate::{FsKind, FsMetadata};
+use crate::MemFs;
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::SystemTime;
+use tddy_fs_contract::{FsKind, FsMetadata};
 
 /// What a new file carries when no mode was stated, as under a `0o022` umask.
 pub(super) const DEFAULT_FILE_MODE: u32 = 0o644;

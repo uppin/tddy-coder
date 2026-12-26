@@ -67,8 +67,9 @@ impl WorkflowEngine {
         let backend_arc = backend.as_arc();
         let fs = fs;
         let graph = Arc::new(recipe.build_graph(backend_arc, fs.clone()));
-        let storage = Arc::new(crate::workflow::session::FileSessionStorage::new(
+        let storage = Arc::new(crate::workflow::session::FileSessionStorage::with_fs(
             storage_dir,
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ));
         let hooks = hooks.unwrap_or_else(|| recipe.create_hooks(None));
         let runner = FlowRunner::new_with_hooks(graph.clone(), storage.clone(), Some(hooks));

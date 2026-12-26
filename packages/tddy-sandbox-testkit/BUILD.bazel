@@ -8,6 +8,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-runner",
     ],
     dev_deps = [
+        "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-workspace-bins",

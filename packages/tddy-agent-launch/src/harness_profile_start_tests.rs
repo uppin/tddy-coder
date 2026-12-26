@@ -88,7 +88,8 @@ mod through_the_tool_session_route {
         // Given Ada holds the Meta account the profile names
         let dir = tempfile::tempdir().expect("dir");
         let passphrase = SecretString::new("correct horse battery staple");
-        let store = CredentialStore::create(
+        let store = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &CredentialStore::path_in(dir.path(), "ada"),
             &passphrase,
             "ada",
@@ -107,7 +108,10 @@ mod through_the_tool_session_route {
                 .to_record(1_760_000_000),
             )
             .expect("stored");
-        let vaults = Arc::new(SessionVaults::new(dir.path()));
+        let vaults = Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir.path(),
+        ));
         vaults.unlock("ada", &passphrase).expect("unlocked");
         let access = SessionAccountAccess::new(
             Some(vaults),

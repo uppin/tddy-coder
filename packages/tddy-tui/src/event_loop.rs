@@ -1,7 +1,9 @@
 //! Main TUI event loop: crossterm events, ViewConnection-based rendering.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
+use tddy_fs_contract::Fs;
 
 use crossterm::cursor::Show;
 use crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode};
@@ -35,6 +37,7 @@ pub fn local_tui_editing_cursor_policy() -> &'static str {
 /// Local key intents are sent via conn.intent_tx; gRPC clients use the same intent_tx via PresenterHandle.
 /// When `byte_capture` is Some, all terminal output is captured and passed to the callback.
 pub fn run_event_loop(
+    fs: Arc<dyn Fs>,
     conn: ViewConnection,
     shutdown: &AtomicBool,
     byte_capture: Option<ByteCallback>,
@@ -66,7 +69,7 @@ pub fn run_event_loop(
     let mut terminal = Terminal::new(backend)?;
 
     let mut state = conn.state_snapshot;
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(fs);
     view.on_mode_changed(&state.mode);
     let mut event_rx = conn.event_rx;
     let intent_tx = conn.intent_tx;

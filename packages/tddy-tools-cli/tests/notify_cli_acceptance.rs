@@ -70,7 +70,7 @@ struct AnAgentToolSocket {
 impl AnAgentToolSocket {
     fn that(answer: Answer, tag: &str) -> Self {
         let bodies: RecordedCalls = Arc::new(Mutex::new(Vec::new()));
-        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(tag);
+        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         let listener = tokio::net::UnixListener::bind(&path).expect("bind the agent-tool socket");
         let served = Arc::clone(&bodies);

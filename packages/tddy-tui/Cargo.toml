@@ -9,6 +9,7 @@ name = "tddy_tui"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
 crossterm = "0.29"

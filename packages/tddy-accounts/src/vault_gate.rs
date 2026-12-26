@@ -264,7 +264,7 @@ mod tests {
     async fn settle_vault_on_an_open_vault_asks_nobody() {
         // Given ada's vault, created at her sign-in and open on this daemon
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(
                 THE_OPERATOR,

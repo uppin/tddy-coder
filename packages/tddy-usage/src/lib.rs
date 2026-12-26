@@ -22,14 +22,14 @@ pub mod token_accounting;
 mod tree;
 
 pub use context_file::{
-    gather_session_usage_for, read_usage_context, write_usage_context, UsageContextFile,
+    gather_session_usage_for_on, read_usage_context_on, write_usage_context_on, UsageContextFile,
     USAGE_CONTEXT_FILE,
 };
 pub use counter_expr::CounterExpr;
 pub use field_path::FieldPath;
-pub use gather::{account, gather_session_usage, merge_sources, UsageContext};
+pub use gather::{account_on, gather_session_usage_on, merge_sources, UsageContext};
 pub use registry::{
-    register_conversation, registered_conversations, RegisteredConversation,
+    register_conversation_on, registered_conversations_on, RegisteredConversation,
     CONVERSATION_REGISTRY_FILE,
 };
 pub use section::{

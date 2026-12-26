@@ -1,0 +1,8 @@
+[package]
+name = "tddy-fs-mem"
+version = "0.1.0"
+edition = "2021"
+description = "The in-memory adapter of the filesystem port: a tree of files, directories and modes."
+
+[dependencies]
+tddy-fs-contract = { path = "../contract" }

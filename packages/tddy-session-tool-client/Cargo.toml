@@ -31,6 +31,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 tddy-room-client = { path = "../tddy-room-client" }
 
 [dev-dependencies]
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 tddy-room-client = { path = "../tddy-room-client", features = ["test-support"] }
 serial_test = "3"

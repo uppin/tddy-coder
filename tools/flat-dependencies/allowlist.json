@@ -2033,11 +2033,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P425",
-      "from": "tddy-agent-skills",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P426",
       "from": "tddy-bsp",
       "to": "tddy-actions"
@@ -2091,11 +2086,6 @@
       "row": "P436",
       "from": "tddy-cli-sessions",
       "to": "tddy-task"
-    },
-    {
-      "row": "P437",
-      "from": "tddy-code-analysis",
-      "to": "tddy-fs"
     },
     {
       "row": "P438",
@@ -2160,11 +2150,6 @@
     {
       "row": "P450",
       "from": "tddy-credential-sync",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P451",
-      "from": "tddy-credentials",
       "to": "tddy-fs"
     },
     {
@@ -2371,11 +2356,6 @@
       "row": "P493",
       "from": "tddy-pty",
       "to": "tddy-task"
-    },
-    {
-      "row": "P494",
-      "from": "tddy-sandbox",
-      "to": "tddy-fs"
     },
     {
       "row": "P496",
@@ -2643,11 +2623,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P550",
-      "from": "tddy-subagent-worktree",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
@@ -2656,11 +2631,6 @@
       "row": "P553",
       "from": "tddy-supervisor",
       "to": "tddy-stdio"
-    },
-    {
-      "row": "P554",
-      "from": "tddy-task",
-      "to": "tddy-fs"
     },
     {
       "row": "P555",
@@ -2813,16 +2783,6 @@
       "to": "tddy-log"
     },
     {
-      "row": "P588",
-      "from": "tddy-graph",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P589",
-      "from": "tddy-log",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P590",
       "from": "tddy-presenter",
       "to": "tddy-log"
@@ -2851,11 +2811,6 @@
       "row": "P595",
       "from": "tddy-spawn",
       "to": "tddy-usage"
-    },
-    {
-      "row": "P596",
-      "from": "tddy-usage",
-      "to": "tddy-fs"
     },
     {
       "row": "P597",

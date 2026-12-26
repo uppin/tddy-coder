@@ -6,7 +6,9 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tddy_fs_contract::Fs;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use tddy_core::AppMode;
@@ -28,7 +30,7 @@ pub enum InboxFocus {
 }
 
 /// View-local state: buffers, cursors, scroll. Not owned by the Presenter.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ViewState {
     /// Manual scroll offset (lines from top). Used when auto_scroll is false.
     pub scroll_offset: usize,
@@ -99,6 +101,8 @@ pub struct ViewState {
     pending_feature_slash_builtin_recipe_intent: bool,
     /// True after the operator picked `/chain` from the slash menu (parent-picker step; Phase 2 session chaining).
     pub chain_workflow_parent_picker_active: bool,
+    /// The filesystem the slash menu reads the project's skills through.
+    skills_fs: Arc<dyn Fs>,
 }
 
 /// Byte index of the start of the character immediately before `idx`.
@@ -187,8 +191,46 @@ pub(crate) fn mode_is_user_wait_for_status_bar(mode: &AppMode) -> bool {
 }
 
 impl ViewState {
-    pub fn new() -> Self {
-        Self::default()
+    /// A blank view whose slash menu reads the project's skills through `skills_fs`.
+    pub fn new(skills_fs: Arc<dyn Fs>) -> Self {
+        Self {
+            scroll_offset: Default::default(),
+            feature_edit: Default::default(),
+            running_input: Default::default(),
+            running_cursor: Default::default(),
+            select_selected: Default::default(),
+            select_other_text: Default::default(),
+            select_typing_other: Default::default(),
+            multiselect_cursor: Default::default(),
+            multiselect_checked: Default::default(),
+            multiselect_other_text: Default::default(),
+            multiselect_typing_other: Default::default(),
+            text_input: Default::default(),
+            text_input_cursor: Default::default(),
+            inbox_cursor: Default::default(),
+            inbox_focus: Default::default(),
+            inbox_edit_buffer: Default::default(),
+            document_review_selected: Default::default(),
+            markdown_scroll_offset: Default::default(),
+            markdown_at_end: Default::default(),
+            markdown_end_button_selected: Default::default(),
+            plan_refinement_input: Default::default(),
+            plan_refinement_cursor: Default::default(),
+            error_recovery_selected: Default::default(),
+            spinner_tick: Default::default(),
+            last_select_identity: Default::default(),
+            status_bar_mode_identity_cache: Default::default(),
+            frozen_goal_elapsed_for_status_bar: Default::default(),
+            idle_dot_animation_anchor: Default::default(),
+            last_select_click_option: Default::default(),
+            feature_slash_open: Default::default(),
+            feature_slash_entries: Default::default(),
+            feature_slash_selected: Default::default(),
+            feature_slash_trigger_byte: Default::default(),
+            pending_feature_slash_builtin_recipe_intent: Default::default(),
+            chain_workflow_parent_picker_active: Default::default(),
+            skills_fs,
+        }
     }
 
     /// Update frozen goal elapsed and idle-dot anchor when [`PresenterState::mode`] identity changes.
@@ -483,7 +525,8 @@ impl ViewState {
     fn open_feature_slash_menu(&mut self, trigger_byte: usize, skills_project_root: Option<&Path>) {
         let root = skills_project_root.unwrap_or_else(|| Path::new("."));
         self.feature_slash_trigger_byte = trigger_byte;
-        self.feature_slash_entries = tddy_core::slash_menu_entries(root);
+        self.feature_slash_entries =
+            tddy_core::slash_menu_entries_on(self.skills_fs.as_ref(), root);
         self.feature_slash_selected = 0;
         self.feature_slash_open = true;
     }
@@ -966,7 +1009,7 @@ mod tests {
     #[test]
     fn feature_input_ctrl_c_not_inserted_as_text() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.on_mode_changed(&AppMode::FeatureInput);
         let ctrl_c = KeyEvent::new_with_kind(
             KeyCode::Char('c'),
@@ -985,7 +1028,7 @@ mod tests {
     #[test]
     fn view_state_default() {
         // When
-        let vs = ViewState::new();
+        let vs = ViewState::new(tddy_fs_testing::disk_fs());
 
         // Then
         assert_eq!(vs.scroll_offset, 0);
@@ -996,7 +1039,7 @@ mod tests {
     #[test]
     fn view_state_on_mode_changed_feature_input() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.feature_edit.set_plain_text("old");
 
         // When
@@ -1010,7 +1053,7 @@ mod tests {
     #[test]
     fn feature_input_handles_multi_byte_utf8() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.on_mode_changed(&AppMode::FeatureInput);
         // Emoji is 4 bytes in UTF-8; cursor was incremented by 1 before fix, causing panic on next insert
         let emoji = KeyEvent::new(KeyCode::Char('😀'), KeyModifiers::empty());
@@ -1035,7 +1078,7 @@ mod tests {
     #[test]
     fn page_down_scrolls_markdown_viewer_body() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::MarkdownViewer {
             content: "test content".to_string(),
         };
@@ -1051,7 +1094,7 @@ mod tests {
     #[test]
     fn markdown_viewer_inserts_plain_a_into_refinement_buffer() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::MarkdownViewer {
             content: "# p".to_string(),
         };
@@ -1069,7 +1112,7 @@ mod tests {
     #[test]
     fn markdown_viewer_inserts_plain_r_into_refinement_buffer() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::MarkdownViewer {
             content: "# p".to_string(),
         };
@@ -1087,7 +1130,7 @@ mod tests {
     #[test]
     fn markdown_viewer_accepts_text_for_refinement_while_prd_stays_open() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let mode = AppMode::MarkdownViewer {
             content: "# My PRD".to_string(),
         };
@@ -1108,7 +1151,7 @@ mod tests {
     #[test]
     fn markdown_viewer_backspace_edits_refinement_buffer_without_pending_flag() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.plan_refinement_input = "hi".to_string();
         vs.plan_refinement_cursor = 2;
         let mode = AppMode::MarkdownViewer {
@@ -1129,7 +1172,7 @@ mod tests {
     #[test]
     fn markdown_viewer_space_inserts_into_refinement_buffer_without_pending_flag() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.plan_refinement_input = "a".to_string();
         vs.plan_refinement_cursor = 1;
         let mode = AppMode::MarkdownViewer {
@@ -1151,7 +1194,7 @@ mod tests {
     #[test]
     fn markdown_viewer_scroll_does_not_use_space_or_line_arrows() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = false;
         vs.markdown_scroll_offset = 100;
         let mode = AppMode::MarkdownViewer {
@@ -1189,7 +1232,7 @@ mod tests {
     #[test]
     fn down_arrow_navigates_buttons_when_at_end() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = true;
         let mode = AppMode::MarkdownViewer {
             content: "test content".to_string(),
@@ -1206,7 +1249,7 @@ mod tests {
     #[test]
     fn up_arrow_navigates_buttons_when_at_end() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.markdown_at_end = true;
         vs.markdown_end_button_selected = 1;
         let mode = AppMode::MarkdownViewer {
@@ -1224,7 +1267,7 @@ mod tests {
     #[test]
     fn error_recovery_mode_change_resets_selection_index_to_zero() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.error_recovery_selected = 1;
         let mode = AppMode::ErrorRecovery {
             error_message: "failed".to_string(),
@@ -1253,7 +1296,7 @@ mod tests {
         #[case] expected: usize,
     ) {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.error_recovery_selected = start;
         let mode = AppMode::ErrorRecovery {
             error_message: "failed".to_string(),
@@ -1272,7 +1315,7 @@ mod tests {
         use std::fs;
 
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let root = std::env::temp_dir().join(format!("tddy-slash-ui-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join(".agents/skills")).expect("mkdir");
@@ -1315,7 +1358,7 @@ mod tests {
         use std::fs;
 
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         let root =
             std::env::temp_dir().join(format!("tddy-chain-slash-menu-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -1348,7 +1391,7 @@ mod tests {
     #[test]
     fn feature_slash_mid_word_does_not_open() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.on_mode_changed(&AppMode::FeatureInput);
 
         // When
@@ -1374,7 +1417,7 @@ mod tests {
     #[test]
     fn feature_slash_enter_on_parsed_start_line_yields_submit_not_menu_confirm() {
         // Given
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.on_mode_changed(&AppMode::FeatureInput);
         vs.feature_edit.set_plain_text("/start-tdd a todo app");
         vs.feature_slash_open = true;

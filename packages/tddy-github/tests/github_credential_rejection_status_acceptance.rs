@@ -91,7 +91,10 @@ struct Daemon {
 /// A daemon whose operator has signed in and opened their vault.
 fn a_daemon_with_the_operator_signed_in() -> Daemon {
     let storage = tempfile::tempdir().expect("a temporary directory");
-    let vaults = Arc::new(SessionVaults::new(storage.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        storage.path(),
+    ));
     let key = SigningKey::from_bytes(&[9u8; 32]);
     let service = AuthServiceImpl::new_signed(
         SignsInTheOperator,

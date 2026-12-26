@@ -104,7 +104,10 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let dir = std::env::temp_dir().join(format!("tdd-interview-handoff-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).expect("repo root");

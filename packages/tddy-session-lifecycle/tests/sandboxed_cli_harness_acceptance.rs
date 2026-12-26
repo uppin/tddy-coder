@@ -326,8 +326,13 @@ fn a_stub_harness_printing_its_launch(dir: &Path, name: &str) -> PathBuf {
 /// The vaults of a daemon on which the owner has unlocked a vault holding a Meta account.
 fn vaults_holding_a_meta_account(dir: &Path) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create(&CredentialStore::path_in(dir, OWNER), &passphrase, OWNER)
-        .expect("the owner's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir, OWNER),
+        &passphrase,
+        OWNER,
+    )
+    .expect("the owner's vault is created");
     let meta = preset("meta").expect("the meta preset");
     let account = ProviderAccount {
         account: AccountId::new(META_ACCOUNT),
@@ -339,7 +344,10 @@ fn vaults_holding_a_meta_account(dir: &Path) -> Arc<SessionVaults> {
     store
         .put(account.to_record(1_760_000_000))
         .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(dir));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+    ));
     vaults
         .unlock(OWNER, &passphrase)
         .expect("the passphrase opens the vault");

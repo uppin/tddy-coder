@@ -1,9 +1,24 @@
 # The filesystem port (`tddy-fs`)
 
 Every disk read and write in tddy goes through `Fs`, so behaviour that depends on disk is driven
-against `MemFs` in a test and against `DiskFs` in production. The crate is std-only plus `uuid` and
-`log` (and `tokio` behind the `tokio` feature), so any crate — including crypto leaves — can depend
-on it.
+against `MemFs` in a test and against `DiskFs` in production.
+
+## Where the pieces are
+
+| Package | Class | Holds |
+|---|---|---|
+| `tddy-fs-contract` (`contract/`) | contract | `Fs`, `FsKind`, `FsMetadata`, the read helpers and `AsyncFs` (feature `tokio`); no adapter, so no disk I/O of its own |
+| `tddy-fs-mem` (`mem/`) | library | `MemFs` |
+| `tddy-fs` | deep module | `DiskFs`, the free atomic-write functions; re-exports the two packages above |
+| `tddy-fs-testing` | library for tests | a `DiskFs` of its own and `MemFs`, for the tests of a module that may not depend on `tddy-fs` |
+
+A deep module depends on `tddy-fs-contract` only and takes `Arc<dyn Fs>` (or `&dyn Fs`, or
+`AsyncFs`) from its caller; whoever composes it passes `DiskFs`.
+
+`tddy-fs-testing`'s `DiskFs` repeats the production adapter on purpose. An adapter that does disk
+I/O is neither a library nor a contract, which are the only things a library for tests may depend
+on, and the flat-dependency guard refuses a `#[path]` include of another module's source. The
+conformance suite runs both adapters, so a change to one that the other does not follow fails.
 
 ## The trait
 
@@ -50,7 +65,7 @@ this operation on `DiskFs`.
 - `AsyncFs` (the `tokio` feature) runs the port on tokio's blocking pool, as `tokio::fs` does
   with `std::fs`; `sync()` borrows the port underneath for calls that are fine blocking.
 
-`DiskFs` and `MemFs` pass one shared conformance suite, including the atomic-write failure cases,
+`DiskFs`, the test adapter of `tddy-fs-testing` and `MemFs` pass one shared conformance suite, including the atomic-write failure cases,
 so whatever a test pins on `MemFs` holds on `DiskFs`.
 
 ## Migrating a crate onto the port
@@ -60,7 +75,7 @@ An existing free function keeps its signature and delegates to a new `<fn>_on(fs
 `MemFs`; callers outside the migrated crate are untouched.
 
 `tddy_fs_testing::direct_disk_io_in(crate_dir)` (in the `tddy-fs-testing` `library_for_tests`
-crate, which has zero workspace dependencies) reports every place under `src/` where production
+crate, which depends on `tddy-fs-contract` and `tddy-fs-mem` only) reports every place under `src/` where production
 code reaches the disk without the port — `std::fs`, `tokio::fs`, or a bare `fs::` path — skipping
 `#[cfg(test)]` items and comments. A symlink to a `.rs` file is scanned like the file it names
 (Bazel lays a test's data out as symlinks, and a guard that skipped them would scan nothing and
@@ -87,8 +102,8 @@ a `MemFs` could never back the repositories git itself reads and writes.
 `tddy-session-activity`, `tddy-usage`, `tddy-log` and `tddy-cli-sessions` do theirs through the
 port too: guards in each crate's `tests/fs_port.rs`, the session stores and service behind
 struct-held handles (`ActivityPorts.fs`, per-store `Arc<dyn Fs>`, the notification log and watch
-store), free functions behind `<fn>_on` seams, and the logger behind its installed `LOG_FS`
-handle (DiskFs until `set_log_fs`). What the port cannot express stays off it and is recorded in
+store), free functions behind `<fn>_on` seams, and the logger on the handle its initialiser is
+given. What the port cannot express stays off it and is recorded in
 the changeset: glob matching and sqlite in `tddy-usage`, `chown`/`dup2` via `libc`, and the
 `/proc` zombie check.
 

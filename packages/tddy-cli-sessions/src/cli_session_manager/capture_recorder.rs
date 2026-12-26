@@ -49,7 +49,13 @@ impl MainRecording {
     /// Snapshot the capture and write it to the recording's path. A failed write is logged and the
     /// terminal carries on: the recording is a copy, and the live terminal does not depend on it.
     async fn write_snapshot(&self) {
-        if let Err(error) = CaptureRecording::record(&self.capture, &self.path).await {
+        if let Err(error) = CaptureRecording::record_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &self.capture,
+            &self.path,
+        )
+        .await
+        {
             log::warn!(
                 target: "tddy_daemon::claude_cli_session",
                 "could not write the main terminal's recording to {}: {error}",
