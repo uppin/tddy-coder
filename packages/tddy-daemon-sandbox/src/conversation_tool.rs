@@ -5,6 +5,7 @@
 //! [`run_in_conversation`] the route uses — itself.
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_subagent_worktree::{run_in_conversation, ConversationId, ConversationWorktrees};
 use tddy_task::TaskRegistry;
@@ -12,6 +13,7 @@ use tddy_tool_engine::{execute_tool_with_env, ToolOutcome};
 
 /// One tool call as the jail's session channel delivers it.
 pub(crate) struct ToolCall<'a> {
+    pub(crate) git: &'a GitProgram,
     /// The session worktree the call's session owns.
     pub worktree: &'a Path,
     /// The subagent conversation the call belongs to; empty for the session's own call.
@@ -29,6 +31,7 @@ pub(crate) struct ToolCall<'a> {
 /// a tool error: the call never runs in the session worktree instead.
 pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
     let ToolCall {
+        git,
         worktree,
         conversation_id,
         tool_name,
@@ -45,7 +48,7 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         Ok(conversation) => conversation,
         Err(unsafe_id) => return refused(unsafe_id.to_string()),
     };
-    let worktrees = ConversationWorktrees::new(worktree, session_id);
+    let worktrees = ConversationWorktrees::new(git.clone(), worktree, session_id);
     let run = run_in_conversation(&worktrees, &conversation, tool_name, |root| async move {
         execute_tool_with_env(&root, tool_name, args_json, registry, session_id, env).await
     })

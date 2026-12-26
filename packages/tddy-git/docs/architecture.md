@@ -98,7 +98,9 @@ starts in **its own session** (`setsid`, so no controlling terminal), stdin is n
 threads, and a waiter thread with a deadline kills the **process group** (`kill(-pid, SIGKILL)`)
 on expiry, then reaps the child. The failure names the bound:
 `git fetch origin: no answer within 300 s — killed`. **remote_git_command** builds the
-`Command` the runner spawns — through `tddy-git-exec`, so `TDDY_GIT_BIN` applies, and an unusable value is its `Err` — and never runs one itself.
+`Command` the runner spawns and never runs one itself. Every function here that runs git takes a `GitProgram`
+(`tddy-git-exec-contract`) as its first argument: the caller resolves it, so `TDDY_GIT_BIN` applies where the caller
+resolves it.
 
 ### Worktree (`worktree.rs`) — linked worktrees
 

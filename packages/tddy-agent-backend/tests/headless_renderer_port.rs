@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_agent_backend::adapters::{
     AdapterRegistry, FreshSession, GoalParams, HeadlessInvocation, HeadlessMcpServer,
@@ -239,6 +240,7 @@ fn claudes_protocol() -> HeadlessProtocol {
 /// A backend over the recording renderer: only the rendered program can run.
 fn a_backend_rendered_by(renderer: Arc<ARecordingRenderer>) -> SpecHeadlessBackend {
     SpecHeadlessBackend::new(
+        git_program(),
         renderer,
         claudes_protocol(),
         RoutedAgent {

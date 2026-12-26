@@ -7,9 +7,7 @@
 
 fn run_daemon_source() -> &'static str {
     let src = include_str!("../src/run.rs");
-    let start = src
-        .find("fn run_daemon(args: &Args")
-        .expect("run_daemon must exist");
+    let start = src.find("fn run_daemon(").expect("run_daemon must exist");
     let tail = &src[start..];
     let end = tail
         .find("\n/// Print session id and plan dir")

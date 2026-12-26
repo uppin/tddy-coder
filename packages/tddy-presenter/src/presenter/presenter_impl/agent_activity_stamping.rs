@@ -49,8 +49,7 @@ fn a_commit_adding(root: &Path, file: &str, contents: &str) -> String {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let output = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let output = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .output()

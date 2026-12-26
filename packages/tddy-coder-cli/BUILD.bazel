@@ -6,6 +6,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-coder",
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
         "//packages/tddy-livekit",
         "//packages/tddy-rpc",
         "//packages/tddy-service",

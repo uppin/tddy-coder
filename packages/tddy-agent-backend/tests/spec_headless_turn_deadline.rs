@@ -12,6 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::adapters::{
@@ -90,6 +91,7 @@ impl AStubAgent {
 
     fn backend(&self) -> SpecHeadlessBackend {
         SpecHeadlessBackend::new(
+            git_program(),
             Arc::new(ARenderer {
                 agent: "lark",
                 program: self.dir.path().join("agent"),

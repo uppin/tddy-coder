@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use serial_test::serial;
@@ -249,7 +250,7 @@ impl AWorkspace {
     }
 
     fn backend(&self, agent: &str) -> tddy_core::SpecHeadlessBackend {
-        headless_backend_from_spec(agent, &self.tools_dir(), self.host())
+        headless_backend_from_spec(git_program(), agent, &self.tools_dir(), self.host())
             .unwrap_or_else(|e| panic!("the {agent} backend renders from its spec: {e:#}"))
     }
 

@@ -103,10 +103,17 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
     write_changeset(&session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] x\n").unwrap();
 
-    let expected_base = resolve_default_integration_base_ref(&repo).unwrap();
+    let expected_base =
+        resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
+            .unwrap();
 
-    let path_optional =
-        setup_worktree_for_session_with_optional_chain_base(&repo, &session_dir, None).unwrap();
+    let path_optional = setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &session_dir,
+        None,
+    )
+    .unwrap();
     let head_opt = tddy_workspace_bins::git_stub::command()
         .args(["rev-parse", "HEAD"])
         .current_dir(&path_optional)
@@ -155,6 +162,7 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let wt = setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -204,6 +212,7 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     setup_worktree_for_session_with_optional_chain_base(
+        &tddy_workspace_bins::git_stub::git_program(),
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -262,9 +271,15 @@ fn chain_pr_resume_uses_persisted_base() {
     write_changeset(&session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
-    let resolved = resolve_persisted_worktree_integration_base_for_session(&session_dir, &repo)
-        .expect("resume must resolve persisted integration base");
-    let default = resolve_default_integration_base_ref(&repo).unwrap();
+    let resolved = resolve_persisted_worktree_integration_base_for_session(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &session_dir,
+        &repo,
+    )
+    .expect("resume must resolve persisted integration base");
+    let default =
+        resolve_default_integration_base_ref(&tddy_workspace_bins::git_stub::git_program(), &repo)
+            .unwrap();
 
     // Then
     assert_ne!(

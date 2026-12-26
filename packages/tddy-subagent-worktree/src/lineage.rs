@@ -15,6 +15,7 @@ impl ConversationWorktree {
     pub async fn subagent_commits(&self) -> Result<Vec<String>, WorktreeError> {
         let range = format!("{}..{}", self.base(), self.branch());
         let listed = git(
+            &self.git,
             self.root(),
             [
                 "rev-list",
@@ -52,6 +53,7 @@ impl ConversationWorktree {
     /// The newest merge commit on the first-parent line of `range`, if there is one.
     async fn newest_merge_in(&self, range: &str) -> Result<Option<String>, WorktreeError> {
         let newest = git(
+            &self.git,
             self.root(),
             ["rev-list", "--first-parent", "--merges", "-n", "1", range],
             &[],

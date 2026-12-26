@@ -113,24 +113,26 @@ pub fn pull_base_into_node_branch(
         )
     })?;
 
-    let remote =
-        tddy_git::detect_default_remote_name(repo_root).unwrap_or_else(|| "origin".to_string());
+    let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+    let remote = tddy_git::detect_default_remote_name(&git, repo_root)
+        .unwrap_or_else(|| "origin".to_string());
     let base_branch = tddy_git::local_branch_name_for_remote(base_branch, &remote);
 
     // The pull runs in the node's own worktree. Checking the branch out anywhere else would move a
     // checkout the operator did not ask about.
-    let worktree = tddy_git::worktree_path_for_branch(repo_root, &branch).ok_or_else(|| {
-        format!(
-            "{OP}: branch '{branch}' has no worktree checked out, so there is nowhere to pull \
+    let worktree =
+        tddy_git::worktree_path_for_branch(&git, repo_root, &branch).ok_or_else(|| {
+            format!(
+                "{OP}: branch '{branch}' has no worktree checked out, so there is nowhere to pull \
                  '{base_branch}' into — start or resume the session that owns it first"
-        )
-    })?;
+            )
+        })?;
     // `worktree_path_for_branch` also answers with a worktree that merely *shares* the branch's tip
     // commit — a sibling node branched off this one and not yet committed resolves to exactly that.
     // Displaying such a worktree is harmless; merging into it would land this node's base on the
     // sibling's branch and then push this branch, which never moved, so git says "Everything
     // up-to-date" and the operator is told a pull happened that did not.
-    let checked_out = tddy_git::checked_out_branch_name(&worktree).map_err(|e| {
+    let checked_out = tddy_git::checked_out_branch_name(&git, &worktree).map_err(|e| {
         format!(
             "{OP}: could not read what '{}' has checked out: {e}",
             worktree.display()

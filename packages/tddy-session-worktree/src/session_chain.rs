@@ -5,6 +5,7 @@
 //! [`crate::setup_worktree_for_session_with_optional_chain_base`].
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::changeset::read_changeset;
 use crate::session_lifecycle::unified_session_dir_path;
@@ -21,11 +22,13 @@ const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_
 /// repository can be verified. Validates the ref, canonicalizes **`repo_path`** against
 /// **`child_project_repo`**, and returns the canonical remote-tracking ref string.
 pub fn resolve_chain_integration_base_ref_from_parent_session(
+    git: &GitProgram,
     sessions_root: &Path,
     parent_session_id: &str,
     child_project_repo: &Path,
 ) -> Result<String, WorkflowError> {
     resolve_chain_integration_base_ref_from_parent_session_on(
+        git,
         &tddy_fs::DiskFs,
         sessions_root,
         parent_session_id,
@@ -35,6 +38,7 @@ pub fn resolve_chain_integration_base_ref_from_parent_session(
 
 /// [`resolve_chain_integration_base_ref_from_parent_session`] through the filesystem port.
 pub fn resolve_chain_integration_base_ref_from_parent_session_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     sessions_root: &Path,
     parent_session_id: &str,
@@ -99,7 +103,7 @@ pub fn resolve_chain_integration_base_ref_from_parent_session_on(
     // `origin` only as the last-resort fallback. The parent's persisted branch name is local (no
     // remote prefix), so the remote-tracking ref the child bases off is `<remote>/<trimmed>`.
     let remote =
-        detect_default_remote_name(child_project_repo).unwrap_or_else(|| "origin".to_string());
+        detect_default_remote_name(git, child_project_repo).unwrap_or_else(|| "origin".to_string());
     let origin_ref = format!("{remote}/{trimmed}");
     validate_chain_pr_integration_base_ref(&origin_ref).map_err(WorkflowError::PlanDirInvalid)?;
 
@@ -205,6 +209,7 @@ pub fn work_item_for_spawn(
 /// cut the child's worktree from `origin/<default>` for a node whose non-merged parent owns no
 /// branch, and nothing would say so.
 pub fn resolve_chain_base_ref(
+    git: &GitProgram,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
     repo_root: &Path,
@@ -220,14 +225,14 @@ pub fn resolve_chain_base_ref(
         else {
             return Ok(None);
         };
-        let default_base = crate::resolve_default_integration_base_ref(repo_root)
+        let default_base = crate::resolve_default_integration_base_ref(git, repo_root)
             .map_err(|e| format!("could not resolve default branch for pr-stack node: {e}"))?;
         let base = stack
             .base_ref_for_spawn(&node_id, &default_base)
             .map_err(|e| e.to_string())?;
         return Ok(Some(base));
     }
-    resolve_chain_integration_base_ref_from_parent_session(sessions_base, sp, repo_root)
+    resolve_chain_integration_base_ref_from_parent_session(git, sessions_base, sp, repo_root)
         .map(Some)
         .map_err(|e| format!("could not resolve stack parent branch: {e}"))
 }
@@ -303,6 +308,7 @@ pub fn select_worktree_base_ref(
 /// Resolve the chain integration base for session spawn, honoring runtime `work_queue_parent` over a
 /// persisted `worktree_integration_base_ref` when both are present.
 pub fn resolve_chain_base_for_session_spawn(
+    git: &GitProgram,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
     repo_root: &Path,
@@ -312,6 +318,7 @@ pub fn resolve_chain_base_for_session_spawn(
 ) -> Result<Option<String>, String> {
     if let Some(sp) = work_queue_parent {
         return resolve_chain_base_ref(
+            git,
             sessions_base,
             Some(sp),
             repo_root,
@@ -349,6 +356,7 @@ pub fn spawn_chain_child_worktree(
 ///
 /// `sessions_root` and `parent_session_id` are retained for logging and future validation hooks.
 pub fn integrate_chain_base_into_session_worktree_bootstrap(
+    git: &GitProgram,
     sessions_root: &Path,
     parent_session_id: &str,
     child_session_dir: &Path,
@@ -367,6 +375,7 @@ pub fn integrate_chain_base_into_session_worktree_bootstrap(
         .map_err(WorkflowError::PlanDirInvalid)?;
 
     crate::setup_worktree_for_session_with_optional_chain_base(
+        git,
         child_project_repo,
         child_session_dir,
         Some(resolved_origin_ref),
@@ -387,6 +396,7 @@ mod tests {
     use crate::session_lifecycle::unified_session_dir_path;
     use std::fs;
     use tddy_workflow::ids::WorkflowState;
+    use tddy_workspace_bins::git_stub::git_program;
 
     fn tmp_sessions_parent_with_branch(
         label: &str,
@@ -426,8 +436,7 @@ mod tests {
     }
 
     fn git(repo: &Path, args: &[&str]) {
-        let o = tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        let o = tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(repo)
             .output()
@@ -468,6 +477,7 @@ mod tests {
 
         // When
         let got = resolve_chain_integration_base_ref_from_parent_session(
+            &git_program(),
             &sessions_home,
             &parent_id,
             &repo,
@@ -489,6 +499,7 @@ mod tests {
 
         // When
         let err = resolve_chain_integration_base_ref_from_parent_session(
+            &git_program(),
             &sessions_home,
             &parent_id,
             &repo,
@@ -529,7 +540,7 @@ mod tests {
         write_changeset(&child_session_dir, &cs).unwrap();
 
         // When / Then
-        integrate_chain_base_into_session_worktree_bootstrap(
+        integrate_chain_base_into_session_worktree_bootstrap(&git_program(),
             base.join("sessions-home").as_path(),
             "parent-sid",
             &child_session_dir,

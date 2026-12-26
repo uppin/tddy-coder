@@ -119,9 +119,14 @@ fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
         ))
     })?;
     disk_allows_a_worktree(free, LOW_FREE_SPACE_BYTES).map_err(&refused)?;
-    let created =
-        add_worktree_for_existing_branch(&repo_root, &worktree_name_for_branch(&branch), &branch)
-            .map_err(&refused)?;
+    let git = tddy_git_exec::resolved_git_program().map_err(|e| refused(e.to_string()))?;
+    let created = add_worktree_for_existing_branch(
+        &git,
+        &repo_root,
+        &worktree_name_for_branch(&branch),
+        &branch,
+    )
+    .map_err(&refused)?;
     Ok(json!({
         "item_id": env.item_id,
         "branch": branch,

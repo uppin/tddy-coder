@@ -280,6 +280,10 @@ reused), so the baseline stands at **597 `P` and 70 `T` rows**. Split PR 1 delet
 any. The proof
 split of this PR cuts `tddy-accounts` → `tddy-credential-sync`, which therefore has no row.
 
+`#flat-deps 2/15` (`#1372`) deleted 7 rows (`P415`, `P471`, `P495`, `P545`, `P551`, `P579`, `T64`): 592 → 586 `P` rows and
+69 → 68 `T` rows. It added the contract part `tddy-git-exec-contract`, and `tddy-git-exec`'s fan-in from other deep
+modules' production edges went 21 → 15.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

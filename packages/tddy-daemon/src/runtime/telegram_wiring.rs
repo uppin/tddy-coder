@@ -153,12 +153,28 @@ pub(super) fn build_telegram(
             }
         };
 
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(e) => {
+            log::warn!(
+                target: "tddy_daemon",
+                "telegram inbound session control disabled: {e}"
+            );
+            return TelegramWiring {
+                hooks: Some(hooks),
+                identity_check,
+                inbound: None,
+            };
+        }
+    };
+
     let workflow_spawn = Some(Arc::new(
         tddy_telegram_control::telegram_session_control::TelegramWorkflowSpawn {
             config: Arc::new(config.clone()),
             spawn_client: spawn_client_for_telegram(options),
             spawn_backend: options.spawn_backend.clone(),
             os_user: user.clone(),
+            git,
             tddy_data_dir: tddy_data_dir.to_path_buf(),
             projects_dir_override: None,
             telegram_hooks: Some(hooks.clone()),

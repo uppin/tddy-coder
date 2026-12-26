@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use bytes::Bytes;
 use tddy_rpc::Status;
@@ -367,22 +368,24 @@ pub fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
 /// (`tddy_daemon::context_files::context_globs_for_session_type`), so a Cursor session gets `.cursor/`
 /// and a Claude one does not, and neither gets this repo's `docs/` conventions.
 pub fn prepare_context_dir(
+    git: &GitProgram,
     worktree_path: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create(worktree_path, globs, guidance_files).map_err(|e| e.to_string())
+    SandboxContextDir::create(git, worktree_path, globs, guidance_files).map_err(|e| e.to_string())
 }
 
 /// Like [`prepare_context_dir`], but the prepended preamble names each entry in `replacements`
 /// next to the exec tools it replaces for this session.
 pub fn prepare_context_dir_with_subagent(
+    git: &GitProgram,
     worktree_path: &Path,
     replacements: &[tddy_sandbox::SubagentReplacement<'_>],
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> Result<SandboxContextDir, String> {
-    SandboxContextDir::create_with_subagent(worktree_path, replacements, globs, guidance_files)
+    SandboxContextDir::create_with_subagent(git, worktree_path, replacements, globs, guidance_files)
         .map_err(|e| e.to_string())
 }
 
@@ -422,6 +425,7 @@ mod tests {
     use super::*;
     use crate::jail_host_bridge::DaemonToolHandler;
     use std::process::{Command, Stdio};
+    use tddy_workspace_bins::git_stub::git_program;
 
     fn sandbox_runner_binary() -> PathBuf {
         std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
@@ -497,6 +501,7 @@ mod tests {
         dial_and_bridge(
             "dial-and-bridge-unit",
             tmp.path().join("worktree"),
+            git_program(),
             &mut handle,
             task_registry,
             stdout_tx,
@@ -534,6 +539,7 @@ mod tests {
     ) -> DaemonToolHandler {
         DaemonToolHandler {
             worktree,
+            git: git_program(),
             task_registry: tddy_task::TaskRegistry::default(),
             session_env: Arc::new(Vec::new()),
             session_dir,

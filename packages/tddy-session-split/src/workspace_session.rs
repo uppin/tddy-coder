@@ -232,7 +232,9 @@ pub async fn start_workspace_session_on(
                 let os_user = os_user.to_string();
                 tokio::task::spawn_blocking(move || {
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
+                    let git = tddy_git_exec::resolved_git_program()?;
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+                        &git,
                         &repo_root,
                         &session_dir_clone,
                         base_ref.as_deref(),

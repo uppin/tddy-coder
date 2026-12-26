@@ -95,7 +95,11 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
 "#;
     fs::write(session_dir.join("PRD.md"), prd).unwrap();
 
-    let result = setup_worktree_for_session(&repo, &session_dir);
+    let result = setup_worktree_for_session(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &session_dir,
+    );
     assert!(
         result.is_ok(),
         "setup_worktree_for_session should succeed: {:?}",
@@ -260,7 +264,11 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
     write_changeset(&session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
-    let result = setup_worktree_for_session(&repo, &session_dir);
+    let result = setup_worktree_for_session(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &session_dir,
+    );
     assert!(
         result.is_ok(),
         "setup_worktree_for_session should retry with a suffix when branch exists, got: {:?}",
@@ -329,7 +337,13 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
         .output()
         .unwrap();
 
-    let result = create_worktree(&repo, "feature-x", "feature/x", Some("origin/master"));
+    let result = create_worktree(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        "feature-x",
+        "feature/x",
+        Some("origin/master"),
+    );
     assert!(
         result.is_ok(),
         "create_worktree should succeed: {:?}",
@@ -424,7 +438,11 @@ fn worktree_uses_configured_project_base_ref() {
     write_changeset(&session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
-    let result = setup_worktree_for_session(&repo, &session_dir);
+    let result = setup_worktree_for_session(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &session_dir,
+    );
     assert!(
         result.is_ok(),
         "worktree setup must fetch and create from the project's integration base (origin/main); got {:?}",
@@ -504,7 +522,11 @@ fn first_free_suffixed_branch_name_starts_at_one_when_no_suffix_is_taken() {
     let repo = a_repo_holding_branches("first-free-suffix", &["feat/auth"]);
 
     // When
-    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(&repo, "feat/auth");
+    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        "feat/auth",
+    );
 
     // Then — the same name create_worktree_with_retry would reach first
     assert_eq!(suggestion, "feat/auth-1");
@@ -519,7 +541,11 @@ fn first_free_suffixed_branch_name_skips_suffixes_already_taken() {
     );
 
     // When
-    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(&repo, "feat/auth");
+    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        "feat/auth",
+    );
 
     // Then
     assert_eq!(suggestion, "feat/auth-3");
@@ -531,7 +557,11 @@ fn first_free_suffixed_branch_name_creates_no_branch_or_worktree() {
     let repo = a_repo_holding_branches("suffix-creates-nothing", &["feat/auth"]);
 
     // When
-    let _ = tddy_core::worktree::first_free_suffixed_branch_name(&repo, "feat/auth");
+    let _ = tddy_core::worktree::first_free_suffixed_branch_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        "feat/auth",
+    );
 
     // Then — the suggestion is only a name; claiming it is the caller's next request
     assert_eq!(

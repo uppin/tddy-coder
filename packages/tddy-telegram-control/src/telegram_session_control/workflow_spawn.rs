@@ -2,6 +2,7 @@
 //! configuration and inputs, and the branch-name helpers the start paths share.
 
 use super::*;
+use tddy_git_exec_contract::GitProgram;
 use tddy_session_lifecycle::connection_service::session_acting_identity::{
     ProjectGithub, SessionAccountAccess,
 };
@@ -27,6 +28,7 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 /// 3. When the child session directory and project repo exist on disk, apply the resolved ref through
 ///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
+    git: &GitProgram,
     sessions_root: &Path,
     parent_session_id: &str,
     child_session_dir: &Path,
@@ -56,6 +58,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     }
 
     let resolved = resolve_chain_integration_base_ref_from_parent_session(
+        git,
         sessions_root,
         parent_session_id,
         child_project_repo,
@@ -70,6 +73,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
 
     if child_session_dir.is_dir() && child_project_repo.exists() {
         integrate_chain_base_into_session_worktree_bootstrap(
+            git,
             sessions_root,
             parent_session_id,
             child_session_dir,
@@ -141,6 +145,8 @@ pub struct TelegramWorkflowSpawn {
     /// Chosen once at startup, beside `spawn_client`. Never re-derived from config.
     pub spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
     pub os_user: String,
+    /// The git that branch listings and chain bases are read with, resolved once by the wiring.
+    pub git: GitProgram,
     /// tddy home data directory (config is the single source of truth).
     pub tddy_data_dir: PathBuf,
     /// When set (e.g. integration tests), read `projects.yaml` from this directory instead of `~/.tddy/projects`.
@@ -451,13 +457,15 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 /// First free `<branch>-<n>` in `repo_root` — read-only (it creates no branch), and run off the
 /// reactor because it shells out to `git`.
 pub(super) async fn first_free_suffixed_branch_name_off_reactor(
+    git: &GitProgram,
     repo_root: &Path,
     branch: &str,
 ) -> anyhow::Result<String> {
+    let git = git.clone();
     let repo_root = repo_root.to_path_buf();
     let branch = branch.to_string();
     tokio::task::spawn_blocking(move || {
-        tddy_core::worktree::first_free_suffixed_branch_name(&repo_root, &branch)
+        tddy_core::worktree::first_free_suffixed_branch_name(&git, &repo_root, &branch)
     })
     .await
     .map_err(|e| anyhow::anyhow!("suggested branch name join: {e}"))

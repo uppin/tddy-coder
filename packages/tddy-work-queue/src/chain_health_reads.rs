@@ -80,9 +80,14 @@ async fn behind_of(
                 .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
-        tddy_session_worktree::base_sync::count_divergence(&repo_root, &base_sha, &head_sha)
-            .ok()
-            .map(|(behind, _ahead)| behind)
+        tddy_session_worktree::base_sync::count_divergence(
+            &tddy_git_exec::resolved_git_program().ok()?,
+            &repo_root,
+            &base_sha,
+            &head_sha,
+        )
+        .ok()
+        .map(|(behind, _ahead)| behind)
     })
     .await
     .ok()?

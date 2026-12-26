@@ -17,6 +17,7 @@
 | 2026-10-22 | 617 | `2026-10-22-telegram-satellite`: **−89**. `spawn_telegram_workflow` left for `telegram_session_control/workflow_launch.rs` (in-crate, split in four, to close its CRAP finding). Narrowed; still over 500 |
 | 2026-11-06 | 627 | `#agent-tools 18/19` (`telegram-spec-launch`): **+10** (617 → 627). The claude-only conflict pre-check and the per-agent model keyboards are gone (and with them the claude/cursor derivations); the agent keyboard, the generic model keyboard and `pending_session_agent` came in. Not split here — the sweep node (n20) owns the split. |
 | 2026-11-20 | 627 → 628 | **Regressed by 1** in #958 (`#session-liveness` 1/4): the branch-owner scan reads the held live set (`let live = …`). Not split: the file is stack-shared with n2–n4 of that stack |
+| 2026-12-25 | 634 | **worse** by 6 (628 → 634): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 
 ## What the tool found
 

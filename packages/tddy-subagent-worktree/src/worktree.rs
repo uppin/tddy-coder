@@ -1,9 +1,12 @@
 //! Creating, committing in, handing over and removing one conversation's worktree.
 
+mod apply;
+
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +28,7 @@ pub const SUBAGENT_WORKTREES_DIR: &str = "tmp/subagent-worktrees";
 /// name one `explore`.
 #[derive(Debug, Clone)]
 pub struct ConversationWorktrees {
+    git: GitProgram,
     session_worktree: PathBuf,
     session_id: String,
 }
@@ -32,6 +36,7 @@ pub struct ConversationWorktrees {
 /// One conversation's worktree, as found or created.
 #[derive(Debug, Clone)]
 pub struct ConversationWorktree {
+    pub(crate) git: GitProgram,
     root: PathBuf,
     caller: PathBuf,
     branch: String,
@@ -65,8 +70,13 @@ pub enum WorktreeError {
 }
 
 impl ConversationWorktrees {
-    pub fn new(session_worktree: impl Into<PathBuf>, session_id: impl Into<String>) -> Self {
+    pub fn new(
+        git: GitProgram,
+        session_worktree: impl Into<PathBuf>,
+        session_id: impl Into<String>,
+    ) -> Self {
         Self {
+            git,
             session_worktree: session_worktree.into(),
             session_id: session_id.into(),
         }
@@ -110,6 +120,7 @@ impl ConversationWorktrees {
         conversation: &ConversationId,
     ) -> Result<Option<String>, WorktreeError> {
         let (_, found) = git_raw(
+            &self.git,
             &self.session_worktree,
             [
                 "rev-parse",
@@ -134,6 +145,7 @@ impl ConversationWorktrees {
     ) -> Option<ConversationWorktree> {
         let root = self.path_of(conversation);
         root.exists().then(|| ConversationWorktree {
+            git: self.git.clone(),
             root,
             caller: self.session_worktree.clone(),
             branch: self.branch_of(conversation),
@@ -167,7 +179,7 @@ impl ConversationWorktrees {
         let caller = &self.session_worktree;
         let branch = self.branch_of(conversation);
         // A directory git still has registered, but that is gone, would refuse `worktree add`.
-        git(caller, ["worktree", "prune"], &[], None).await?;
+        git(&self.git, caller, ["worktree", "prune"], &[], None).await?;
         let branch_survived = self.branch_exists(&branch).await?;
         if let (Some(base), true) = (recorded, branch_survived) {
             return self.reattach(conversation, root, base).await;
@@ -175,10 +187,15 @@ impl ConversationWorktrees {
         self.clear_leftovers(&root, &branch, branch_survived)
             .await?;
         let fs = crate::port();
-        inherit::exclude_conversation_worktrees(&fs, &inherit::common_dir(caller).await?).await?;
-        let base = inherit::base_commit(&fs, caller).await?;
+        inherit::exclude_conversation_worktrees(
+            &fs,
+            &inherit::common_dir(&self.git, caller).await?,
+        )
+        .await?;
+        let base = inherit::base_commit(&self.git, &fs, caller).await?;
         let base_ref = self.base_ref_of(conversation);
         git(
+            &self.git,
             caller,
             [
                 OsStr::new("worktree"),
@@ -193,8 +210,16 @@ impl ConversationWorktrees {
             None,
         )
         .await?;
-        git(caller, ["update-ref", &base_ref, &base], &[], None).await?;
+        git(
+            &self.git,
+            caller,
+            ["update-ref", &base_ref, &base],
+            &[],
+            None,
+        )
+        .await?;
         Ok(ConversationWorktree {
+            git: self.git.clone(),
             root,
             caller: caller.clone(),
             branch,
@@ -205,6 +230,7 @@ impl ConversationWorktrees {
 
     async fn branch_exists(&self, branch: &str) -> Result<bool, WorktreeError> {
         let (_, found) = git_raw(
+            &self.git,
             &self.session_worktree,
             [
                 "rev-parse",
@@ -228,6 +254,7 @@ impl ConversationWorktrees {
     ) -> Result<ConversationWorktree, WorktreeError> {
         let branch = self.branch_of(conversation);
         git(
+            &self.git,
             &self.session_worktree,
             [
                 OsStr::new("worktree"),
@@ -241,6 +268,7 @@ impl ConversationWorktrees {
         )
         .await?;
         Ok(ConversationWorktree {
+            git: self.git.clone(),
             root,
             caller: self.session_worktree.clone(),
             branch,
@@ -261,6 +289,7 @@ impl ConversationWorktrees {
         let caller = &self.session_worktree;
         if root.exists() {
             git(
+                &self.git,
                 caller,
                 [
                     OsStr::new("worktree"),
@@ -274,7 +303,7 @@ impl ConversationWorktrees {
             .await?;
         }
         if branch_survived {
-            git(caller, ["branch", "-D", branch], &[], None).await?;
+            git(&self.git, caller, ["branch", "-D", branch], &[], None).await?;
         }
         Ok(())
     }
@@ -314,23 +343,45 @@ impl ConversationWorktree {
         &self,
         subject: &str,
     ) -> Result<WorktreeChange, WorktreeError> {
-        git(&self.root, ["add", "-A"], &[], None).await?;
-        let name_status = git(&self.root, ["diff", "--cached", "--name-status"], &[], None).await?;
+        git(&self.git, &self.root, ["add", "-A"], &[], None).await?;
+        let name_status = git(
+            &self.git,
+            &self.root,
+            ["diff", "--cached", "--name-status"],
+            &[],
+            None,
+        )
+        .await?;
         if name_status.trim().is_empty() {
             return Ok(WorktreeChange::default());
         }
-        let numstat = git(&self.root, ["diff", "--cached", "--numstat"], &[], None).await?;
+        let numstat = git(
+            &self.git,
+            &self.root,
+            ["diff", "--cached", "--numstat"],
+            &[],
+            None,
+        )
+        .await?;
         // The subagent's snapshot is not the developer's commit: their hooks and signing do not
         // apply (`crate::git` runs every call with hooks and signing off; `--no-verify` is the
         // explicit statement of it at the one call that commits).
         git(
+            &self.git,
             &self.root,
             ["commit", "-q", "--no-verify", "-m", subject],
             &[],
             None,
         )
         .await?;
-        let commit = git(&self.root, ["rev-parse", "--short", "HEAD"], &[], None).await?;
+        let commit = git(
+            &self.git,
+            &self.root,
+            ["rev-parse", "--short", "HEAD"],
+            &[],
+            None,
+        )
+        .await?;
         let (files, lines) = count_change(&name_status, &numstat);
         Ok(WorktreeChange {
             commit: Some(commit.trim().to_string()),
@@ -358,6 +409,7 @@ impl ConversationWorktree {
     pub async fn remove(self) -> Result<(), WorktreeError> {
         let _exclusive = serialise::exclusive(&self.root).await;
         git(
+            &self.git,
             &self.caller,
             [
                 OsStr::new("worktree"),
@@ -369,8 +421,16 @@ impl ConversationWorktree {
             None,
         )
         .await?;
-        git(&self.caller, ["branch", "-D", &self.branch], &[], None).await?;
         git(
+            &self.git,
+            &self.caller,
+            ["branch", "-D", &self.branch],
+            &[],
+            None,
+        )
+        .await?;
+        git(
+            &self.git,
             &self.caller,
             ["update-ref", "-d", &self.base_ref],
             &[],
@@ -378,65 +438,6 @@ impl ConversationWorktree {
         )
         .await?;
         Ok(())
-    }
-
-    /// Apply `patch` to the caller's files 3-way and return the paths left with conflict markers.
-    ///
-    /// `git apply --3way` implies `--index` and refuses a file whose working copy differs from the
-    /// index — exactly the caller's unstaged edits. So it runs against a scratch index in which
-    /// the touched paths are refreshed from the working tree: the caller's own index is never read
-    /// for its staging state and never written, and the pulled changes arrive unstaged.
-    pub(crate) async fn apply_3way(
-        &self,
-        fs: &tddy_fs::AsyncFs,
-        patch: &[u8],
-        touched: &[u8],
-    ) -> Result<Vec<String>, WorktreeError> {
-        let index = git(
-            &self.caller,
-            ["rev-parse", "--git-path", "index"],
-            &[],
-            None,
-        )
-        .await?;
-        let index = self.caller.join(index.trim());
-        let scratch = inherit::scratch_path(&index);
-        fs.copy(&index, &scratch)
-            .await
-            .map_err(|source| WorktreeError::Io {
-                context: format!("seeding the scratch index from {}", index.display()),
-                source,
-            })?;
-        let result = self.apply_with_index(patch, touched, &scratch).await;
-        if let Err(error) = fs.remove_file(&scratch).await {
-            log::debug!("scratch index {} not removed: {error}", scratch.display());
-        }
-        result
-    }
-
-    async fn apply_with_index(
-        &self,
-        patch: &[u8],
-        touched: &[u8],
-        scratch: &Path,
-    ) -> Result<Vec<String>, WorktreeError> {
-        let env = [("GIT_INDEX_FILE", scratch.as_os_str())];
-        git(
-            &self.caller,
-            ["update-index", "--add", "--remove", "-z", "--stdin"],
-            &env,
-            Some(touched),
-        )
-        .await?;
-        let (args, applied) = git_raw(&self.caller, ["apply", "--3way"], &env, Some(patch)).await?;
-        let conflicts = conflicted_paths(&applied.stderr);
-        if applied.success || !conflicts.is_empty() {
-            return Ok(conflicts);
-        }
-        Err(WorktreeError::Git {
-            args,
-            stderr: applied.stderr,
-        })
     }
 }
 

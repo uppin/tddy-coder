@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
@@ -135,8 +136,13 @@ selected_branch_to_work_on: origin/feature/oauth-test
     fs::write(&path, raw).unwrap();
 
     // When
-    let wt = setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-        .expect("setup must reuse pre-existing worktree at same tip as selected ref");
+    let wt = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("setup must reuse pre-existing worktree at same tip as selected ref");
 
     // Then
     assert_eq!(
@@ -233,8 +239,13 @@ selected_branch_to_work_on: origin/feature/oauth-chain
     fs::write(&path, raw).unwrap();
 
     // When
-    let wt = setup_worktree_for_session_with_optional_chain_base(&repo, &session_dir, None)
-        .expect("optional-chain setup must reuse pre-existing worktree");
+    let wt = setup_worktree_for_session_with_optional_chain_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        None,
+    )
+    .expect("optional-chain setup must reuse pre-existing worktree");
 
     // Then
     assert_eq!(

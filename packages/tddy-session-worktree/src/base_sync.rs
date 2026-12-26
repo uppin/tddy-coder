@@ -25,6 +25,7 @@
 //! would render "could not tell" as "clean" (PRD D27).
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::worktree::{detect_default_remote_name, local_branch_name_for_remote};
 
@@ -67,12 +68,13 @@ pub struct BranchBaseSync {
 /// Compare `branch` against `base_branch` in `repo_root` — [`resolve_base_sync_refs`] followed by
 /// [`compare_base_sync_refs`].
 pub fn branch_base_sync(
+    git: &GitProgram,
     repo_root: &Path,
     branch: &str,
     base_branch: &str,
 ) -> Result<BranchBaseSync, String> {
-    let refs = resolve_base_sync_refs(repo_root, branch, base_branch)?;
-    compare_base_sync_refs(repo_root, &refs)
+    let refs = resolve_base_sync_refs(git, repo_root, branch, base_branch)?;
+    compare_base_sync_refs(git, repo_root, &refs)
 }
 
 /// Resolve both sides of the comparison to a ref name and a commit.
@@ -87,6 +89,7 @@ pub fn branch_base_sync(
 /// `ProjectEntry.main_branch_ref`, which is usually already `origin/master`, and
 /// `refs/remotes/origin/origin/master` resolves to nothing at all.
 pub fn resolve_base_sync_refs(
+    git: &GitProgram,
     repo_root: &Path,
     branch: &str,
     base_branch: &str,
@@ -103,10 +106,11 @@ pub fn resolve_base_sync_refs(
         );
     }
 
-    let remote = detect_default_remote_name(repo_root).unwrap_or_else(|| "origin".to_string());
+    let remote = detect_default_remote_name(git, repo_root).unwrap_or_else(|| "origin".to_string());
     let base_branch = local_branch_name_for_remote(base_branch, &remote);
 
     let (base_ref, base_sha) = resolve_first(
+        git,
         repo_root,
         &[
             (
@@ -124,6 +128,7 @@ pub fn resolve_base_sync_refs(
     })?;
 
     let (head_ref, head_sha) = resolve_first(
+        git,
         repo_root,
         &[
             (branch.to_string(), format!("refs/heads/{branch}")),
@@ -154,21 +159,23 @@ pub fn resolve_base_sync_refs(
 /// The conflict probe is **skipped entirely when the branch is behind by nothing**: there is no
 /// commit to take, so there is nothing that could conflict — and the merge is the expensive half.
 pub fn compare_base_sync_refs(
+    git: &GitProgram,
     repo_root: &Path,
     refs: &BaseSyncRefs,
 ) -> Result<BranchBaseSync, String> {
-    let (behind_count, ahead_count) = count_divergence(repo_root, &refs.base_sha, &refs.head_sha)?;
+    let (behind_count, ahead_count) =
+        count_divergence(git, repo_root, &refs.base_sha, &refs.head_sha)?;
 
     let conflicted_paths = if behind_count == 0 {
         Vec::new()
     } else {
-        conflicting_paths(repo_root, &refs.base_sha, &refs.head_sha)?
+        conflicting_paths(git, repo_root, &refs.base_sha, &refs.head_sha)?
     };
 
     Ok(BranchBaseSync {
         base_branch: local_branch_name_for_remote(
             &refs.base_ref,
-            &detect_default_remote_name(repo_root).unwrap_or_else(|| "origin".to_string()),
+            &detect_default_remote_name(git, repo_root).unwrap_or_else(|| "origin".to_string()),
         )
         .to_string(),
         base_ref: refs.base_ref.clone(),
@@ -187,12 +194,17 @@ pub fn compare_base_sync_refs(
 /// perfectly in sync looks like, and reporting a failed count that way is the exact conflation this
 /// module exists to prevent.
 pub fn count_divergence(
+    git: &GitProgram,
     repo_root: &Path,
     base_sha: &str,
     head_sha: &str,
 ) -> Result<(u32, u32), String> {
     let range = format!("{base_sha}...{head_sha}");
-    let out = git(repo_root, &["rev-list", "--left-right", "--count", &range])?;
+    let out = run_git(
+        git,
+        repo_root,
+        &["rev-list", "--left-right", "--count", &range],
+    )?;
     if !out.status.success() {
         return Err(format!(
             "git rev-list --left-right --count {range}: {}",
@@ -224,11 +236,13 @@ pub fn count_divergence(
 /// fields after it are the conflicting paths, and an **empty field terminates that list** — what
 /// follows is git's informational message section, which is not a path.
 fn conflicting_paths(
+    git: &GitProgram,
     repo_root: &Path,
     base_sha: &str,
     head_sha: &str,
 ) -> Result<Vec<String>, String> {
-    let out = git(
+    let out = run_git(
+        git,
         repo_root,
         &[
             "merge-tree",
@@ -264,17 +278,22 @@ fn conflicting_paths(
 
 /// The first `(display name, full ref)` candidate that resolves to a commit, as
 /// `(display name, sha)`.
-fn resolve_first(repo_root: &Path, candidates: &[(String, String)]) -> Option<(String, String)> {
+fn resolve_first(
+    git: &GitProgram,
+    repo_root: &Path,
+    candidates: &[(String, String)],
+) -> Option<(String, String)> {
     candidates.iter().find_map(|(name, full_ref)| {
-        let sha = rev_parse_commit(repo_root, full_ref)?;
+        let sha = rev_parse_commit(git, repo_root, full_ref)?;
         Some((name.clone(), sha))
     })
 }
 
 /// The commit a ref points at, or `None` when the ref does not resolve — including when `repo_root`
 /// is not a repository at all.
-fn rev_parse_commit(repo_root: &Path, full_ref: &str) -> Option<String> {
-    let out = git(
+fn rev_parse_commit(git: &GitProgram, repo_root: &Path, full_ref: &str) -> Option<String> {
+    let out = run_git(
+        git,
         repo_root,
         &[
             "rev-parse",
@@ -291,9 +310,12 @@ fn rev_parse_commit(repo_root: &Path, full_ref: &str) -> Option<String> {
     (!sha.is_empty()).then_some(sha)
 }
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<std::process::Output, String> {
-    tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+fn run_git(
+    git: &GitProgram,
+    repo_root: &Path,
+    args: &[&str],
+) -> Result<std::process::Output, String> {
+    git.command()
         .current_dir(repo_root)
         .args(args)
         .output()

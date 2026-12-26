@@ -233,8 +233,9 @@ by side, while `#[serial]` and a `OnceLock` room only order or share within one 
 Tests never run the host's `git` — in cargo or in Bazel. Every git command runs through `tddy-git-stub`
 (`TDDY_GIT_BIN`, wired by `./test`, CI, and `tddy_rust_crate(git_stub = True)`). In test fixtures, spawn git through
 `tddy_workspace_bins::git_stub::command()` (re-exported as `tddy_testing_commons::git_stub::command()`), never
-`Command::new("git")`. Production code routes every spawn through `tddy_git_exec::git_command()` / `tokio_git_command()`
-and still runs `git` on `PATH` when `TDDY_GIT_BIN` is unset.
+`Command::new("git")`; code under test that takes a `GitProgram` is handed
+`tddy_workspace_bins::git_stub::git_program()`. Production code routes every spawn through `tddy-git-exec`'s resolution
+(directly, or through the `GitProgram` its caller resolved) and still runs `git` on `PATH` when `TDDY_GIT_BIN` is unset.
 
 Two narrow exceptions exist, both guarded by `packages/tddy-testing-commons/tests/host_git_marker_guard.rs`:
 - **A test bringing its own fake `git` script on `PATH`** uses `tddy_workspace_bins::git_stub::path_git_for_this_test()`.

@@ -256,6 +256,11 @@
       "class": "deep_module",
       "note": "Single resolution point for git executable (TDDY_GIT_BIN vs PATH). Corrected from library: it reads the environment and PATH and builds the git process that every caller runs, see \u00a7 Corrections"
     },
+    "tddy-git-exec-contract": {
+      "path": "packages/tddy-git-exec/contract",
+      "class": "contract",
+      "note": "Pure contract: the resolved git program as a value (part of tddy-git-exec)"
+    },
     "tddy-git-stub": {
       "path": "packages/tddy-git-stub",
       "class": "library_for_tests",

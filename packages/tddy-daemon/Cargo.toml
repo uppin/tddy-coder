@@ -21,6 +21,7 @@ name = "tddy-daemon"
 path = "src/main.rs"
 
 [dependencies]
+tddy-git-exec = { path = "../tddy-git-exec" }
 anyhow = "1"
 tempfile = "3"
 base64 = "0.22"

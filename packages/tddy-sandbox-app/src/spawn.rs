@@ -335,6 +335,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         params.agent.spec.agent.instructions.files.clone();
     let specialized_defs = params.specialized_defs;
     let replacement_pairs = specialized_agent_replacement_pairs(&specialized_defs);
+    let git = tddy_git_exec::resolved_git_program()?;
     let ctx: SandboxContextDir = tokio::task::spawn_blocking(move || {
         let replacement_refs: Vec<Vec<&str>> = replacement_pairs
             .iter()
@@ -350,6 +351,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
             .collect();
         let globs: Vec<&str> = context_globs.iter().map(String::as_str).collect();
         SandboxContextDir::create_with_subagent(
+            &git,
             &repo_for_context,
             &replacements,
             &globs,

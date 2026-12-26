@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::ToolHost;
@@ -172,7 +173,7 @@ impl AWorkspace {
     }
 
     async fn invoke(&self, request: InvokeRequest) -> InvokeResponse {
-        headless_backend_from_spec("claude", &self.tools_dir(), self.host())
+        headless_backend_from_spec(git_program(), "claude", &self.tools_dir(), self.host())
             .expect("the claude backend renders from its spec")
             .invoke(request)
             .await

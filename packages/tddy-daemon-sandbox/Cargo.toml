@@ -9,6 +9,7 @@ name = "tddy_daemon_sandbox"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"

@@ -12,6 +12,7 @@
 //! PRD: docs/ft/daemon/agent-context-sync.md § Acceptance Criteria.
 
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_sandbox::{
@@ -85,7 +86,7 @@ const CURSOR_GLOBS: &[&str] = &[
 fn a_context_dir_of(repo: &ATargetRepo, globs: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let dest = tempfile::tempdir().expect("tempdir");
     let path = dest.path().to_path_buf();
-    copy_context_from_repo(repo.path(), &path, globs, &guidance_files())
+    copy_context_from_repo(&git_program(), repo.path(), &path, globs, &guidance_files())
         .expect("copy_context_from_repo must succeed");
     (dest, path)
 }
@@ -283,8 +284,9 @@ fn nothing_in_the_built_context_dir_is_left_read_only() {
     let repo = a_target_repo();
 
     // When
-    let ctx = SandboxContextDir::create(repo.path(), CLAUDE_GLOBS, &guidance_files())
-        .expect("create must succeed");
+    let ctx =
+        SandboxContextDir::create(&git_program(), repo.path(), CLAUDE_GLOBS, &guidance_files())
+            .expect("create must succeed");
 
     // Then
     for entry in walkdir::WalkDir::new(ctx.path()).follow_links(false) {
@@ -316,8 +318,9 @@ fn claude_md_begins_with_the_managed_codebase_preamble_and_keeps_the_projects_co
     let repo = a_target_repo();
 
     // When
-    let ctx = SandboxContextDir::create(repo.path(), CLAUDE_GLOBS, &guidance_files())
-        .expect("create must succeed");
+    let ctx =
+        SandboxContextDir::create(&git_program(), repo.path(), CLAUDE_GLOBS, &guidance_files())
+            .expect("create must succeed");
     let claude_md = read(ctx.path(), "CLAUDE.md");
 
     // Then
@@ -341,8 +344,9 @@ fn agents_md_begins_with_the_managed_codebase_preamble_too() {
     let repo = a_target_repo();
 
     // When
-    let ctx = SandboxContextDir::create(repo.path(), CLAUDE_GLOBS, &guidance_files())
-        .expect("create must succeed");
+    let ctx =
+        SandboxContextDir::create(&git_program(), repo.path(), CLAUDE_GLOBS, &guidance_files())
+            .expect("create must succeed");
     let agents_md = read(ctx.path(), "AGENTS.md");
 
     // Then
@@ -367,8 +371,9 @@ fn a_repo_without_a_claude_md_still_gets_one_holding_the_preamble_alone() {
     std::fs::remove_file(repo.path().join("CLAUDE.md")).expect("remove");
 
     // When
-    let ctx = SandboxContextDir::create(repo.path(), CLAUDE_GLOBS, &guidance_files())
-        .expect("create must succeed");
+    let ctx =
+        SandboxContextDir::create(&git_program(), repo.path(), CLAUDE_GLOBS, &guidance_files())
+            .expect("create must succeed");
 
     // Then
     let claude_md = read(ctx.path(), "CLAUDE.md");

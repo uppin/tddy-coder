@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
@@ -127,9 +128,13 @@ fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
     a_start_on_the_selected_branch(&session_dir);
 
     // When the start's worktree is set up
-    let placed =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-            .expect("the start reuses the worktree the branch is checked out in");
+    let placed = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("the start reuses the worktree the branch is checked out in");
 
     // Then the session runs in the reused worktree, and claims none of it
     assert_eq!(
@@ -175,8 +180,13 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
     a_start_on_the_selected_branch(&session_dir);
 
     // When the start's worktree is set up with no chain base named
-    let placed = setup_worktree_for_session_with_optional_chain_base(&repo, &session_dir, None)
-        .expect("the start reuses the worktree the branch is checked out in");
+    let placed = setup_worktree_for_session_with_optional_chain_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        None,
+    )
+    .expect("the start reuses the worktree the branch is checked out in");
 
     // Then the session runs in the reused worktree, and claims none of it
     assert_eq!(
@@ -214,8 +224,13 @@ fn a_worktree_the_setup_cuts_is_recorded_as_the_sessions_own() {
     a_start_on_a_new_branch_from_base(&session_dir);
 
     // When the start's worktree is set up
-    let cut = setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-        .expect("the setup cuts the new branch's worktree");
+    let cut = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("the setup cuts the new branch's worktree");
 
     // Then the worktree the daemon cut is the session's own, as before
     let cs = read_changeset(&session_dir).expect("the changeset reads");

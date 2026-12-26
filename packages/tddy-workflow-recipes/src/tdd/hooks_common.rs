@@ -175,7 +175,13 @@ pub(crate) fn ensure_worktree_for_session(
     // resolve_chain_base_for_session_spawn would require a real sessions_base (two levels above
     // session_dir); the direct read is correct and avoids a misleading unused argument.
     let chain_base = cs.worktree_integration_base_ref.as_deref();
-    match setup_worktree_for_session_with_optional_chain_base(&repo_root, session_dir, chain_base) {
+    match setup_worktree_for_session_with_optional_chain_base(
+        &tddy_git_exec::resolved_git_program()
+            .map_err(|e| format!("worktree creation failed: {e}"))?,
+        &repo_root,
+        session_dir,
+        chain_base,
+    ) {
         Ok(worktree_path) => {
             context.set_sync("worktree_dir", worktree_path.clone());
             if let Some(tx) = event_tx {

@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::ToolHost;
@@ -191,6 +192,7 @@ impl ATddyHome {
     /// What `tddy-coder --agent <agent>` builds on this host, with nothing else asked.
     fn agent(&self, agent: &str) -> anyhow::Result<SharedBackend> {
         build_spec_backend(
+            git_program(),
             &self.tools_dir(),
             agent,
             self.host(),

@@ -11,6 +11,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+pub use tddy_git_exec_contract::GitProgram;
+
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -107,13 +109,18 @@ pub fn git_program() -> Result<PathBuf, GitProgramError> {
     resolve_git_program(std::env::var_os(GIT_BIN_ENV), start_dir())
 }
 
+/// [`git_program`] as the value a crate that spawns git takes from its caller.
+pub fn resolved_git_program() -> Result<GitProgram, GitProgramError> {
+    git_program().map(GitProgram::new)
+}
+
 /// A `std::process::Command` on [`git_program`].
 pub fn git_command() -> Result<std::process::Command, GitProgramError> {
-    git_program().map(std::process::Command::new)
+    resolved_git_program().map(|git| git.command())
 }
 
 /// A `tokio::process::Command` on [`git_program`].
 #[cfg(feature = "tokio")]
 pub fn tokio_git_command() -> Result<tokio::process::Command, GitProgramError> {
-    git_program().map(tokio::process::Command::new)
+    resolved_git_program().map(|git| git.tokio_command())
 }

@@ -28,7 +28,7 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/commit_flow.rs",
-        code: "tddy_git::remote_git_command(&self.repo_dir, &tddy_git::GitRemoteSshEnv::ambient())",
+        code: "let mut cmd = tddy_git::remote_git_command(",
         reason: "known debt (tddy-userd): PR-stack commit-flow remote git call runs in-process",
     },
     Allowed {
@@ -43,8 +43,7 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/git_ops.rs",
-        code:
-            "let mut cmd = tddy_git::remote_git_command(dir, &tddy_git::GitRemoteSshEnv::ambient())",
+        code: "let mut cmd = tddy_git::remote_git_command(",
         reason: "known debt (tddy-userd): PR-stack remote git operation runs in-process",
     },
     Allowed {

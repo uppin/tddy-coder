@@ -1,0 +1,11 @@
+[package]
+name = "tddy-git-exec-contract"
+version = "0.1.0"
+edition = "2021"
+description = "The resolved git program, as the value a caller hands to whoever spawns git"
+
+[features]
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { version = "1", features = ["process"], optional = true }

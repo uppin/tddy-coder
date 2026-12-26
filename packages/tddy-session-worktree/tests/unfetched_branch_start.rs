@@ -11,6 +11,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
@@ -192,9 +193,13 @@ fn starting_on_a_branch_the_host_never_fetched_checks_it_out() {
     let session_dir = a_session_resuming(&base, UNFETCHED_BRANCH);
 
     // When
-    let worktree =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-            .expect("a branch origin has must be fetched, not refused as an invalid reference");
+    let worktree = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("a branch origin has must be fetched, not refused as an invalid reference");
 
     // Then
     let branch = checked_out_branch(&worktree);
@@ -212,9 +217,13 @@ fn starting_on_an_unfetched_branch_by_its_remote_tracking_name_checks_it_out() {
     let session_dir = a_session_resuming(&base, &format!("origin/{UNFETCHED_BRANCH}"));
 
     // When
-    let worktree =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-            .expect("a branch origin has must be fetched");
+    let worktree = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("a branch origin has must be fetched");
 
     // Then
     let branch = checked_out_branch(&worktree);
@@ -230,7 +239,12 @@ fn starting_on_an_unfetched_branch_records_that_branch_on_the_changeset() {
     let session_dir = a_session_resuming(&base, UNFETCHED_BRANCH);
 
     // When
-    let _ = setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master");
+    let _ = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    );
 
     // Then
     let recorded = read_changeset(&session_dir).expect("changeset").branch;
@@ -248,6 +262,7 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
 
     // When
     let worktree = setup_worktree_for_session_with_optional_chain_base(
+        &git_program(),
         &repo,
         &session_dir,
         Some("origin/master"),
@@ -270,9 +285,13 @@ fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
     let session_dir = a_session_resuming(&base, UNFETCHED_BRANCH);
 
     // When
-    let worktree =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master")
-            .expect("a failed fetch must not stop a start whose branch resolves locally");
+    let worktree = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    )
+    .expect("a failed fetch must not stop a start whose branch resolves locally");
 
     // Then
     let branch = checked_out_branch(&worktree);
@@ -291,8 +310,12 @@ fn starting_on_a_branch_that_exists_nowhere_names_the_failed_fetch() {
     let session_dir = a_session_resuming(&base, ghost);
 
     // When
-    let started =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/master");
+    let started = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/master",
+    );
 
     // Then — the error names the branch, the remote and the fetch that failed
     let error = started.expect_err("a branch on neither the host nor the remote must fail");

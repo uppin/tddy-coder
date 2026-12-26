@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_actions::tool::ToolHost;
@@ -214,8 +215,13 @@ async fn tddy_coder_agent_cursor_drives_a_stub_whose_argv_equals_the_bespoke_bac
 ) {
     // Given
     let workspace = a_workspace(CodexRun::Succeeds);
-    let backend = headless_backend_from_spec("cursor", &workspace.tools_dir(), workspace.host())
-        .expect("the cursor backend renders from its spec");
+    let backend = headless_backend_from_spec(
+        git_program(),
+        "cursor",
+        &workspace.tools_dir(),
+        workspace.host(),
+    )
+    .expect("the cursor backend renders from its spec");
     let request = workspace.request(
         the_plan_goal(),
         "composer-2.5",
@@ -274,8 +280,13 @@ async fn tddy_coder_agent_codex_drives_a_stub_whose_argv_equals_the_bespoke_back
 ) {
     // Given
     let workspace = a_workspace(CodexRun::Succeeds);
-    let backend = headless_backend_from_spec("codex", &workspace.tools_dir(), workspace.host())
-        .expect("the codex backend renders from its spec");
+    let backend = headless_backend_from_spec(
+        git_program(),
+        "codex",
+        &workspace.tools_dir(),
+        workspace.host(),
+    )
+    .expect("the codex backend renders from its spec");
     let request = workspace.request(
         an_accept_edits_goal(),
         "gpt-5.3-codex",
@@ -323,8 +334,13 @@ async fn tddy_coder_agent_codex_drives_a_stub_whose_argv_equals_the_bespoke_back
 async fn a_codex_auth_error_still_carries_the_sign_in_remediation_through_the_spec() {
     // Given
     let workspace = a_workspace(CodexRun::IsNotSignedIn);
-    let backend = headless_backend_from_spec("codex", &workspace.tools_dir(), workspace.host())
-        .expect("the codex backend renders from its spec");
+    let backend = headless_backend_from_spec(
+        git_program(),
+        "codex",
+        &workspace.tools_dir(),
+        workspace.host(),
+    )
+    .expect("the codex backend renders from its spec");
 
     // When
     let failure = backend

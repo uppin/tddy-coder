@@ -6,6 +6,7 @@
 //! so every `tddy_core::worktree::…` path keeps resolving.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 pub use tddy_git::*;
 
@@ -14,11 +15,13 @@ use crate::changeset::{read_changeset, write_changeset, BranchWorktreeIntent};
 
 /// Create worktree for a session using an explicit integration base ref (e.g. `origin/main`).
 pub fn setup_worktree_for_session_with_integration_base(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_integration_base_impl(
+        git,
         repo_root,
         session_dir,
         integration_base_ref,
@@ -29,12 +32,14 @@ pub fn setup_worktree_for_session_with_integration_base(
 /// [`setup_worktree_for_session_with_integration_base`] with a settled ssh environment: its
 /// fetches run through that environment's agent instead of the daemon's own.
 pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_integration_base_impl(
+        git,
         repo_root,
         session_dir,
         integration_base_ref,
@@ -43,6 +48,7 @@ pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
 }
 
 fn setup_worktree_for_session_with_integration_base_impl(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
@@ -74,11 +80,12 @@ fn setup_worktree_for_session_with_integration_base_impl(
                         new_name,
                         start
                     );
-                    fetch_ref_for_workflow_with_ssh_env(repo_root, start, ssh_env)?;
+                    fetch_ref_for_workflow_with_ssh_env(git, repo_root, start, ssh_env)?;
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
+                        git,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -117,6 +124,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     // and the error names the fetch failure. The integration base itself is not
                     // fetched here: the worktree is created from the branch, not from the base.
                     fetch_selected_branch_before_checkout_with_ssh_env(
+                        git,
                         repo_root,
                         integration_base_ref,
                         &branch_name,
@@ -127,7 +135,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     // yet. That is not an error: `git worktree add` below creates the local tracking
                     // branch.
                     if let Some(existing) =
-                        try_find_existing_worktree_for_branch_ref(repo_root, &branch_name)?
+                        try_find_existing_worktree_for_branch_ref(git, repo_root, &branch_name)?
                     {
                         log::info!(
                             "setup_worktree_for_session_with_integration_base: reusing existing worktree {} for {} (no new git worktree add)",
@@ -146,8 +154,12 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
-                    let worktree_path =
-                        add_worktree_for_existing_branch(repo_root, &worktree_name, &branch_name)?;
+                    let worktree_path = add_worktree_for_existing_branch(
+                        git,
+                        repo_root,
+                        &worktree_name,
+                        &branch_name,
+                    )?;
                     cs.worktree = Some(worktree_path.to_string_lossy().to_string());
                     cs.branch = Some(branch_name.clone());
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
@@ -177,9 +189,9 @@ fn setup_worktree_for_session_with_integration_base_impl(
         .worktree_directory_basename()
         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
 
-    fetch_integration_base_with_ssh_env(repo_root, integration_base_ref, ssh_env)?;
+    fetch_integration_base_with_ssh_env(git, repo_root, integration_base_ref, ssh_env)?;
 
-    if let Some(existing) = try_find_existing_worktree_for_branch_ref(repo_root, &branch)? {
+    if let Some(existing) = try_find_existing_worktree_for_branch_ref(git, repo_root, &branch)? {
         log::info!(
             "setup_worktree_for_session_with_integration_base: reusing existing worktree {} for branch {} (no new git worktree add)",
             existing.display(),
@@ -195,6 +207,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
     }
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
+        git,
         repo_root,
         &worktree_name,
         &branch,
@@ -219,12 +232,22 @@ fn setup_worktree_for_session_with_integration_base_impl(
 /// When no project-specific ref is available, the ref is resolved with
 /// [`resolve_default_integration_base_ref`] (prefers `origin/master`, then `origin/main`, then
 /// `origin/HEAD`).
-pub fn setup_worktree_for_session(repo_root: &Path, session_dir: &Path) -> Result<PathBuf, String> {
-    setup_worktree_for_session_with_ssh_env(repo_root, session_dir, &GitRemoteSshEnv::ambient())
+pub fn setup_worktree_for_session(
+    git: &GitProgram,
+    repo_root: &Path,
+    session_dir: &Path,
+) -> Result<PathBuf, String> {
+    setup_worktree_for_session_with_ssh_env(
+        git,
+        repo_root,
+        session_dir,
+        &GitRemoteSshEnv::ambient(),
+    )
 }
 
 /// [`setup_worktree_for_session`] with a settled ssh environment.
 pub fn setup_worktree_for_session_with_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     ssh_env: &GitRemoteSshEnv,
@@ -234,8 +257,9 @@ pub fn setup_worktree_for_session_with_ssh_env(
         repo_root.display()
     );
     let integration_base_ref =
-        resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
+        resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
     setup_worktree_for_session_with_integration_base_impl(
+        git,
         repo_root,
         session_dir,
         &integration_base_ref,
@@ -254,11 +278,13 @@ pub fn setup_worktree_for_session_with_ssh_env(
 /// and leaves [`Changeset::worktree_integration_base_ref`] unset. When `Some`, validates and fetches
 /// the multi-segment ref, creates the worktree from that tip, and persists both fields.
 pub fn setup_worktree_for_session_with_optional_chain_base(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_optional_chain_base_impl(
+        git,
         repo_root,
         session_dir,
         optional_chain_base_ref,
@@ -269,12 +295,14 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
 /// [`setup_worktree_for_session_with_optional_chain_base`] with a settled ssh environment:
 /// its fetches run through that environment's agent instead of the daemon's own.
 pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
     ssh_env: &GitRemoteSshEnv,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_optional_chain_base_impl(
+        git,
         repo_root,
         session_dir,
         optional_chain_base_ref,
@@ -283,6 +311,7 @@ pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
 }
 
 fn setup_worktree_for_session_with_optional_chain_base_impl(
+    git: &GitProgram,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
@@ -299,7 +328,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
         match optional_chain_base_ref {
             None => {
                 let resolved =
-                    resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
+                    resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
                 log::debug!(
                     "setup_worktree_for_session_with_optional_chain_base: no chain base; resolved effective ref={}",
                     resolved
@@ -336,11 +365,12 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                         new_name,
                         start
                     );
-                    fetch_ref_for_workflow_with_ssh_env(repo_root, start, ssh_env)?;
+                    fetch_ref_for_workflow_with_ssh_env(git, repo_root, start, ssh_env)?;
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
+                        git,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -379,6 +409,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     // survive a failed fetch only when the branch resolves locally. The chain
                     // base is not fetched here — the worktree is created from the branch.
                     fetch_selected_branch_before_checkout_with_ssh_env(
+                        git,
                         repo_root,
                         &integration_base_ref,
                         &branch_name,
@@ -389,7 +420,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     // yet. That is not an error: `git worktree add` below creates the local tracking
                     // branch.
                     if let Some(existing) =
-                        try_find_existing_worktree_for_branch_ref(repo_root, &branch_name)?
+                        try_find_existing_worktree_for_branch_ref(git, repo_root, &branch_name)?
                     {
                         log::info!(
                             "setup_worktree_for_session_with_optional_chain_base: reusing existing worktree {} for {} (no new git worktree add)",
@@ -411,8 +442,12 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     let worktree_name = cs
                         .worktree_directory_basename()
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
-                    let worktree_path =
-                        add_worktree_for_existing_branch(repo_root, &worktree_name, &branch_name)?;
+                    let worktree_path = add_worktree_for_existing_branch(
+                        git,
+                        repo_root,
+                        &worktree_name,
+                        &branch_name,
+                    )?;
                     cs.worktree = Some(worktree_path.to_string_lossy().to_string());
                     cs.branch = Some(branch_name.clone());
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
@@ -446,12 +481,17 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
 
     if user_chain_ref.is_some() {
-        fetch_chain_pr_integration_base_with_ssh_env(repo_root, &integration_base_ref, ssh_env)?;
+        fetch_chain_pr_integration_base_with_ssh_env(
+            git,
+            repo_root,
+            &integration_base_ref,
+            ssh_env,
+        )?;
     } else {
-        fetch_integration_base_with_ssh_env(repo_root, &integration_base_ref, ssh_env)?;
+        fetch_integration_base_with_ssh_env(git, repo_root, &integration_base_ref, ssh_env)?;
     }
 
-    if let Some(existing) = try_find_existing_worktree_for_branch_ref(repo_root, &branch)? {
+    if let Some(existing) = try_find_existing_worktree_for_branch_ref(git, repo_root, &branch)? {
         log::info!(
             "setup_worktree_for_session_with_optional_chain_base: reusing existing worktree {} for branch {} (no new git worktree add)",
             existing.display(),
@@ -469,6 +509,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
     }
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
+        git,
         repo_root,
         &worktree_name,
         &branch,
@@ -496,10 +537,12 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
 /// Prefers persisted [`Changeset::effective_worktree_integration_base_ref`], then
 /// [`Changeset::worktree_integration_base_ref`], otherwise [`resolve_default_integration_base_ref`].
 pub fn resolve_persisted_worktree_integration_base_for_session(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
 ) -> Result<String, String> {
     resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+        git,
         session_dir,
         repo_root,
         &GitRemoteSshEnv::ambient(),
@@ -509,6 +552,7 @@ pub fn resolve_persisted_worktree_integration_base_for_session(
 /// [`resolve_persisted_worktree_integration_base_for_session`] with a settled ssh environment,
 /// used when it must fetch to resolve the default base.
 pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
     ssh_env: &GitRemoteSshEnv,
@@ -533,7 +577,7 @@ pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
         );
         return Ok(user.clone());
     }
-    let resolved = resolve_default_integration_base_ref_with_ssh_env(repo_root, ssh_env)?;
+    let resolved = resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
     log::debug!(
         "resolve_persisted_worktree_integration_base_for_session: no persisted base; resolved default={}",
         resolved
@@ -545,6 +589,7 @@ pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
 mod integration_base_red_tests {
     use super::*;
     use std::fs;
+    use tddy_workspace_bins::git_stub::git_program;
 
     /// `fetch_integration_base` runs `git fetch origin <branch>` for a valid remote-tracking ref.
     #[test]
@@ -554,58 +599,50 @@ mod integration_base_red_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
 
         assert!(
-            fetch_integration_base(&repo, "origin/main").is_ok(),
+            fetch_integration_base(&git_program(), &repo, "origin/main").is_ok(),
             "fetch_integration_base must succeed for a valid repo and ref"
         );
     }
@@ -618,51 +655,43 @@ mod integration_base_red_tests {
         fs::create_dir_all(&base).unwrap();
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["init"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.email", "t@t.com"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["config", "user.name", "T"])
             .current_dir(&repo)
             .output()
             .unwrap();
         fs::write(repo.join("f"), "x").unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["add", "f"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["commit", "-m", "c"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["branch", "-M", "main"])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["remote", "add", "origin", repo.to_str().unwrap()])
             .current_dir(&repo)
             .output()
             .unwrap();
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(["push", "-u", "origin", "main"])
             .current_dir(&repo)
             .output()
@@ -678,8 +707,12 @@ mod integration_base_red_tests {
         };
         crate::changeset::write_changeset(&session_dir, &cs).unwrap();
 
-        let r =
-            setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main");
+        let r = setup_worktree_for_session_with_integration_base(
+            &git_program(),
+            &repo,
+            &session_dir,
+            "origin/main",
+        );
         assert!(
             r.is_ok(),
             "GREEN: must create worktree from origin/main; got {:?}",
@@ -693,6 +726,7 @@ mod integration_base_red_tests {
 mod chain_pr_red_tests {
     use super::*;
     use std::fs;
+    use tddy_workspace_bins::git_stub::git_program;
 
     /// Lower-level RED: multi-segment `origin/feature/foo` must validate once rules land.
     #[test]
@@ -736,7 +770,11 @@ mod chain_pr_red_tests {
         };
         crate::changeset::write_changeset(&session_dir, &cs).unwrap();
 
-        let resolved = resolve_persisted_worktree_integration_base_for_session(&session_dir, &repo);
+        let resolved = resolve_persisted_worktree_integration_base_for_session(
+            &git_program(),
+            &session_dir,
+            &repo,
+        );
         assert!(
             resolved.is_ok(),
             "expected resolve to return persisted base; got {:?}",

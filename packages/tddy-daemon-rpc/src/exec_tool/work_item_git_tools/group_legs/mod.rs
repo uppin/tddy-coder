@@ -126,7 +126,8 @@ pub(super) async fn execute_group_session_tool(
 /// merely at the same commit: another session's worktree that happens to sit at the branch's tip
 /// is not the member's to reuse (and its holder is not the branch's). `None` when there is none.
 pub(super) fn the_branchs_worktree(repo_root: &Path, branch: &str) -> Option<std::path::PathBuf> {
-    let worktree = worktree_path_for_branch(repo_root, branch)?;
+    let git = tddy_git_exec::resolved_git_program().ok()?;
+    let worktree = worktree_path_for_branch(&git, repo_root, branch)?;
     (git_work::git(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
         .ok()
         .as_deref()

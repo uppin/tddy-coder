@@ -234,7 +234,11 @@ impl LocalExecTools {
             Ok(conversation) => conversation,
             Err(unsafe_id) => return refused(unsafe_id.to_string()),
         };
-        let worktrees = ConversationWorktrees::new(worktree_root, &req.session_id);
+        let git = match tddy_git_exec::resolved_git_program() {
+            Ok(git) => git,
+            Err(error) => return refused(error.to_string()),
+        };
+        let worktrees = ConversationWorktrees::new(git, worktree_root, &req.session_id);
         let run = run_in_conversation(
             &worktrees,
             &conversation,

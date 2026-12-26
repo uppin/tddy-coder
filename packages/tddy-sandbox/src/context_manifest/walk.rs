@@ -1,16 +1,20 @@
 //! The one traversal of a worktree that decides what its context holds — shared by the manifest and the reader.
 
+mod resolve;
+
 use crate::context_manifest::could_contain_matches;
 use crate::context_manifest::git_ignore::git_ignored;
-use crate::context_manifest::links::followed_preamble_target;
 use crate::context_manifest::links::is_preamble_path;
 use crate::context_manifest::links::is_withheld_from_links;
 use crate::context_manifest::links::names_a_link;
-use crate::context_manifest::links::{allow_listed_link, is_withheld_through_a_link, ContextLink};
+use crate::context_manifest::links::{is_withheld_through_a_link, ContextLink};
 use crate::context_manifest::matches_context_globs;
 use crate::context_manifest::normalize_context_path;
+use crate::context_manifest::walk::resolve::resolve_link;
+use crate::context_manifest::walk::resolve::resolve_preamble_link;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 /// One allow-listed path in a worktree: an ordinary file, or a symlink that travels as a link.
 pub(crate) struct ContextFile {
@@ -72,13 +76,14 @@ pub(crate) struct ContextFile {
 ///
 /// A dangling link is skipped: it has no bytes to sync and never had.
 pub(crate) fn walk_context_files(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<Vec<ContextFile>> {
     let root = fs.canonicalize(root)?;
-    Ok(context_tree(fs, &root, globs, guidance_files)?
+    Ok(context_tree(git, fs, &root, globs, guidance_files)?
         .files
         .into_values()
         .collect())
@@ -98,6 +103,7 @@ struct ContextTree {
 /// withholds; pull in what the surviving links reach; drop the pulled-in files git ignores or the
 /// predicate withholds.
 fn context_tree(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
@@ -126,6 +132,7 @@ fn context_tree(
         })
         .collect();
     let ignored = git_ignored(
+        git,
         root,
         found_links
             .iter()
@@ -158,6 +165,7 @@ fn context_tree(
     // A pulled-in file the globs also name is listed on the globs' authority, as it already is.
     pulled.retain(|rel_path, _| !listed.contains_key(rel_path));
     let ignored = git_ignored(
+        git,
         root,
         pulled
             .keys()
@@ -208,22 +216,24 @@ impl ContextReach {
 
 /// What the walk of `root` lists ([`ContextReach`]).
 pub fn context_reach(
+    git: &GitProgram,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<ContextReach> {
-    context_reach_on(&tddy_fs::DiskFs, root, globs, guidance_files)
+    context_reach_on(git, &tddy_fs::DiskFs, root, globs, guidance_files)
 }
 
 /// [`context_reach`] through the filesystem port.
 pub fn context_reach_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     globs: &[&str],
     guidance_files: &[std::path::PathBuf],
 ) -> anyhow::Result<ContextReach> {
     let root = fs.canonicalize(root)?;
-    let tree = context_tree(fs, &root, globs, guidance_files)?;
+    let tree = context_tree(git, fs, &root, globs, guidance_files)?;
     let files = tree
         .files
         .into_values()
@@ -409,92 +419,4 @@ pub fn root_relative(path: &Path, root: &Path) -> Option<String> {
         .collect::<Vec<_>>()
         .join("/");
     (!joined.is_empty()).then_some(joined)
-}
-
-/// Where the link at `entry` points, as `(canonical target, root-relative target)`, or `None` when
-/// it dangles or resolves outside `root`.
-///
-/// A missing target is the one error swallowed here: a link pointing at a file the project deleted
-/// has no bytes to sync and never had. Every other error — `EACCES`, `ELOOP`, `EIO` — is
-/// propagated, because treating it as "skip" would quietly drop a link the project still ships, and
-/// a dropped manifest entry is a *delete* in the agent's context directory: a transient error would
-/// withdraw guidance with nothing anywhere saying so.
-fn resolve_within_root(
-    fs: &dyn tddy_fs::Fs,
-    entry: &Path,
-    root: &Path,
-) -> anyhow::Result<Option<(PathBuf, String)>> {
-    let target = match fs.canonicalize(entry) {
-        Ok(target) => target,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            log::debug!("context_manifest: {entry:?} is a dangling symlink; skipping it");
-            return Ok(None);
-        }
-        Err(e) => {
-            log::error!("context_manifest: resolving the symlink {entry:?} failed: {e}");
-            return Err(
-                anyhow::Error::new(e).context(format!("failed to resolve the symlink {entry:?}"))
-            );
-        }
-    };
-    // `None` for a target outside the root, and for the root itself — a link to the whole checkout
-    // is not agent configuration.
-    let Some(target_rel) = root_relative(&target, root) else {
-        log::debug!("context_manifest: {entry:?} resolves outside {root:?}; skipping it");
-        return Ok(None);
-    };
-    Ok(Some((target, target_rel)))
-}
-
-/// The link at `entry` (spelled `link_rel`), as `(canonical target, the link)`, or `None` when it
-/// must not travel ([`resolve_within_root`], then [`allow_listed_link`]).
-fn resolve_link(
-    fs: &dyn tddy_fs::Fs,
-    entry: &Path,
-    link_rel: &str,
-    root: &Path,
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
-) -> anyhow::Result<Option<(PathBuf, ContextLink)>> {
-    let Some((target, target_rel)) = resolve_within_root(fs, entry, root)? else {
-        return Ok(None);
-    };
-    match allow_listed_link(link_rel, &target_rel, globs, guidance_files) {
-        Some(link) => Ok(Some((target, link))),
-        None => {
-            log::debug!(
-                "context_manifest: {link_rel} -> {target_rel} reaches a withheld path; skipping it"
-            );
-            Ok(None)
-        }
-    }
-}
-
-/// The canonical file a symlink at the preamble path `link_rel` is followed to, or `None` when it
-/// may not be ([`resolve_within_root`], then [`followed_preamble_target`]) or does not lead to a
-/// file — a `CLAUDE.md` that is a directory has no bytes to put the preamble in front of.
-fn resolve_preamble_link(
-    fs: &dyn tddy_fs::Fs,
-    entry: &Path,
-    link_rel: &str,
-    root: &Path,
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
-) -> anyhow::Result<Option<PathBuf>> {
-    let Some((target, target_rel)) = resolve_within_root(fs, entry, root)? else {
-        return Ok(None);
-    };
-    if followed_preamble_target(link_rel, &target_rel, globs, guidance_files).is_none() {
-        log::debug!(
-            "context_manifest: {link_rel} -> {target_rel} is not allow-listed or reaches a \
-             withheld path; skipping it"
-        );
-        return Ok(None);
-    }
-    // `metadata_follow`, as before: the question stays about the file itself.
-    if !matches!(fs.metadata_follow(&target), Ok(m) if m.kind == tddy_fs::FsKind::File) {
-        log::debug!("context_manifest: {link_rel} -> {target_rel} is not a file; skipping it");
-        return Ok(None);
-    }
-    Ok(Some(target))
 }

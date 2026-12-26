@@ -48,8 +48,10 @@ impl WorkQueueRpcHandler {
             )
         })?;
         let owner_repo = owner_repo_from_repo_root(&repo_root).unwrap_or_default();
-        let default_branch =
-            tddy_core::resolve_default_integration_base_ref(&repo_root).map_err(|e| {
+        let git =
+            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
+        let default_branch = tddy_core::resolve_default_integration_base_ref(&git, &repo_root)
+            .map_err(|e| {
                 Status::failed_precondition(format!("could not resolve default branch: {e}"))
             })?;
 

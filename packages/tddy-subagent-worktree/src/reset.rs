@@ -39,8 +39,15 @@ impl ConversationWorktree {
         let subagent_commits: Vec<&str> = subagent_commits.iter().map(String::as_str).collect();
         let (target, dropped) = self.resolve_reset(target, &subagent_commits).await?;
         let dropped_commits = self.short_hashes(&dropped).await?;
-        git(self.root(), ["reset", "-q", "--hard", &target], &[], None).await?;
-        git(self.root(), ["clean", "-q", "-fd"], &[], None).await?;
+        git(
+            &self.git,
+            self.root(),
+            ["reset", "-q", "--hard", &target],
+            &[],
+            None,
+        )
+        .await?;
+        git(&self.git, self.root(), ["clean", "-q", "-fd"], &[], None).await?;
         let to = self.short_hash(&target).await?;
         Ok(WorktreeReset {
             to,
@@ -76,6 +83,7 @@ impl ConversationWorktree {
     /// The full hash `abbreviation` names, which must name a commit.
     pub(crate) async fn resolve_commit(&self, abbreviation: &str) -> Result<String, WorktreeError> {
         let found = git(
+            &self.git,
             self.root(),
             [
                 "rev-parse",
@@ -107,6 +115,7 @@ impl ConversationWorktree {
             return Ok(Vec::new());
         }
         let shortened = git(
+            &self.git,
             self.root(),
             ["rev-list", "--no-walk=unsorted", "--abbrev-commit"]
                 .into_iter()

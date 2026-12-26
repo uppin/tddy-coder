@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
 use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
@@ -93,9 +94,13 @@ selected_branch_to_work_on: main
     }
     fs::write(&path, raw).unwrap();
 
-    let wt_first =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-            .expect("first worktree setup");
+    let wt_first = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("first worktree setup");
 
     // Simulate resume: strip worktree path from changeset
     let mut cs = read_changeset(&session_dir).unwrap();
@@ -104,11 +109,13 @@ selected_branch_to_work_on: main
     write_changeset(&session_dir, &cs).unwrap();
 
     // When
-    let wt_second =
-        setup_worktree_for_session_with_integration_base(&repo, &session_dir, "origin/main")
-            .expect(
-                "must reuse existing git worktree when the directory is already linked; got error",
-            );
+    let wt_second = setup_worktree_for_session_with_integration_base(
+        &git_program(),
+        &repo,
+        &session_dir,
+        "origin/main",
+    )
+    .expect("must reuse existing git worktree when the directory is already linked; got error");
 
     // Then
     assert_eq!(

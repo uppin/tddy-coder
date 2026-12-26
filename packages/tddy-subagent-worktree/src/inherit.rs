@@ -3,14 +3,25 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::git::{git, git_raw};
 use crate::worktree::{WorktreeError, SUBAGENT_WORKTREES_DIR};
 
 /// The repository's common dir, shared by the main checkout and every linked worktree — where
 /// `info/exclude` and the refs live.
-pub(crate) async fn common_dir(caller: &Path) -> Result<PathBuf, WorktreeError> {
-    let (_, output) = git_raw(caller, ["rev-parse", "--git-common-dir"], &[], None).await?;
+pub(crate) async fn common_dir(
+    program: &GitProgram,
+    caller: &Path,
+) -> Result<PathBuf, WorktreeError> {
+    let (_, output) = git_raw(
+        program,
+        caller,
+        ["rev-parse", "--git-common-dir"],
+        &[],
+        None,
+    )
+    .await?;
     if !output.success {
         return Err(WorktreeError::NotARepository(caller.to_path_buf()));
     }
@@ -55,10 +66,17 @@ pub(crate) async fn exclude_conversation_worktrees(
 /// on top of `HEAD` holding the caller's uncommitted state — staged, unstaged and untracked, not
 /// ignored. The caller's index, branch and files are never touched.
 pub(crate) async fn base_commit(
+    program: &GitProgram,
     fs: &tddy_fs::AsyncFs,
     caller: &Path,
 ) -> Result<String, WorktreeError> {
-    uncommitted_state_as_commit(fs, caller, "Uncommitted changes inherited from the caller").await
+    uncommitted_state_as_commit(
+        program,
+        fs,
+        caller,
+        "Uncommitted changes inherited from the caller",
+    )
+    .await
 }
 
 /// `dir`'s `HEAD` when `dir` is clean, else a commit on top of `HEAD`, with `subject`, holding its
@@ -66,18 +84,26 @@ pub(crate) async fn base_commit(
 /// Built through a scratch index seeded from `dir`'s own, so `dir`'s index, branch and files are
 /// never touched.
 pub(crate) async fn uncommitted_state_as_commit(
+    program: &GitProgram,
     fs: &tddy_fs::AsyncFs,
     dir: &Path,
     subject: &str,
 ) -> Result<String, WorktreeError> {
-    let head = git(dir, ["rev-parse", "HEAD"], &[], None)
+    let head = git(program, dir, ["rev-parse", "HEAD"], &[], None)
         .await?
         .trim()
         .to_string();
-    let index = git(dir, ["rev-parse", "--git-path", "index"], &[], None).await?;
+    let index = git(
+        program,
+        dir,
+        ["rev-parse", "--git-path", "index"],
+        &[],
+        None,
+    )
+    .await?;
     let index = dir.join(index.trim());
     let scratch = scratch_path(&index);
-    let result = snapshot_tree(fs, dir, &index, &scratch, &head, subject).await;
+    let result = snapshot_tree(program, fs, dir, &index, &scratch, &head, subject).await;
     // Best effort: a scratch file left behind is harmless, and must not mask the snapshot's result.
     if let Err(error) = fs.remove_file(&scratch).await {
         log::debug!("scratch index {} not removed: {error}", scratch.display());
@@ -86,6 +112,7 @@ pub(crate) async fn uncommitted_state_as_commit(
 }
 
 async fn snapshot_tree(
+    program: &GitProgram,
     fs: &tddy_fs::AsyncFs,
     dir: &Path,
     index: &Path,
@@ -103,14 +130,15 @@ async fn snapshot_tree(
     // The conversation worktrees are kept out by `info/exclude`, which `ensure` writes first. An
     // explicit `:(exclude)` pathspec for the same directory makes `git add` refuse once that
     // directory exists but is empty ("paths are ignored"), as it is after a worktree was deleted.
-    git(dir, ["add", "-A", "--", "."], &env, None).await?;
-    let tree = git(dir, ["write-tree"], &env, None).await?;
+    git(program, dir, ["add", "-A", "--", "."], &env, None).await?;
+    let tree = git(program, dir, ["write-tree"], &env, None).await?;
     let tree = tree.trim();
-    let head_tree = git(dir, ["rev-parse", "HEAD^{tree}"], &[], None).await?;
+    let head_tree = git(program, dir, ["rev-parse", "HEAD^{tree}"], &[], None).await?;
     if tree == head_tree.trim() {
         return Ok(head.to_string());
     }
     let commit = git(
+        program,
         dir,
         ["commit-tree", tree, "-p", head, "-m", subject],
         &[],

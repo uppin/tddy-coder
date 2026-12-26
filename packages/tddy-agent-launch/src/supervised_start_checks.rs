@@ -279,6 +279,7 @@ pub(crate) fn the_primary_checkout_of(
         service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
     let reused = tddy_core::worktree_path_for_branch(
+        &tddy_git_exec::resolved_git_program().ok()?,
         &repo_root,
         tddy_core::local_branch_name(selected_branch),
     )?;
@@ -305,6 +306,8 @@ pub(crate) async fn resolve_local_chain_base_ref(
         .map_err(tddy_rpc::Status::failed_precondition);
     }
     tddy_core::resolve_chain_base_ref_off_worker(
+        tddy_git_exec::resolved_git_program()
+            .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?,
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
         lookup.repo_root.to_path_buf(),

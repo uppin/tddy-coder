@@ -12526,7 +12526,7 @@ dependencies = [
  "serial_test",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
  "tddy-session-store",
@@ -12943,6 +12943,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec-contract",
  "tddy-github",
  "tddy-pty",
  "tddy-rpc",
@@ -12987,6 +12988,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
@@ -13176,6 +13178,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-github",
  "tddy-host-roster",
  "tddy-host-service",
@@ -13445,6 +13448,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-cgroups",
@@ -13481,6 +13485,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-coder",
+ "tddy-git-exec",
 ]
 
 [[package]]
@@ -13651,7 +13656,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-workspace-bins",
  "tokio",
@@ -13671,8 +13676,16 @@ dependencies = [
 name = "tddy-git-exec"
 version = "0.1.0"
 dependencies = [
+ "tddy-git-exec-contract",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-git-exec-contract"
+version = "0.1.0"
+dependencies = [
  "tokio",
 ]
 
@@ -14184,7 +14197,6 @@ dependencies = [
  "tddy-changeset",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
  "tddy-graph",
  "tddy-log",
  "tddy-session-store",
@@ -14192,6 +14204,7 @@ dependencies = [
  "tddy-toolcall",
  "tddy-workflow",
  "tddy-workflow-engine",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "uuid",
@@ -14391,7 +14404,7 @@ dependencies = [
  "sha2 0.10.9",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-workspace-bins",
  "tempfile",
  "walkdir",
@@ -14421,6 +14434,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec",
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-rpc",
@@ -15112,7 +15126,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-git",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-session-store",
  "tddy-workflow",
@@ -15185,7 +15199,7 @@ dependencies = [
  "serde_json",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-task",
  "tddy-tool-engine",
  "tddy-workspace-bins",
@@ -15300,6 +15314,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git-exec-contract",
  "tddy-github",
  "tddy-host-service",
  "tddy-projects",
@@ -15783,6 +15798,9 @@ dependencies = [
 [[package]]
 name = "tddy-workspace-bins"
 version = "0.1.0"
+dependencies = [
+ "tddy-git-exec-contract",
+]
 
 [[package]]
 name = "tddy-worktree-service"
@@ -15844,7 +15862,7 @@ dependencies = [
  "tddy-code-restructuring",
  "tddy-fs",
  "tddy-fs-testing",
- "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-lsp",
  "tddy-session-store",
  "tddy-task",

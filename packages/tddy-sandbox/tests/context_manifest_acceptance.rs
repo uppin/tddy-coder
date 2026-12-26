@@ -13,6 +13,7 @@
 //! PRD: docs/ft/daemon/agent-context-sync.md § Acceptance Criteria.
 
 use std::path::Path;
+use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use tddy_sandbox::{
@@ -86,8 +87,14 @@ impl ATargetRepo {
     }
 
     fn manifest_capped_at(&self, max_bytes: u64) -> ContextManifest {
-        ContextManifest::of_worktree(self.path(), CLAUDE_GLOBS, &guidance_files(), max_bytes)
-            .expect("manifest must build")
+        ContextManifest::of_worktree(
+            &git_program(),
+            self.path(),
+            CLAUDE_GLOBS,
+            &guidance_files(),
+            max_bytes,
+        )
+        .expect("manifest must build")
     }
 }
 

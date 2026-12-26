@@ -55,5 +55,13 @@ fn main() {
         }
     }
 
-    run_main(args, Arc::new(LiveKitParticipantHost));
+    let git = match tddy_git_exec::resolved_git_program() {
+        Ok(git) => git,
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    run_main(git, args, Arc::new(LiveKitParticipantHost));
 }

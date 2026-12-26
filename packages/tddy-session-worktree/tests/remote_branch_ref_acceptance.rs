@@ -14,6 +14,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_session_worktree::worktree::remote_branch_ref_sha;
 
@@ -70,7 +71,7 @@ fn resolves_the_commit_sha_of_a_branch_that_exists_on_the_remote() {
     let expected = git(&repo, &["rev-parse", "feature/pushed"]);
 
     // When
-    let sha = remote_branch_ref_sha(&repo, "feature/pushed");
+    let sha = remote_branch_ref_sha(&git_program(), &repo, "feature/pushed");
     let _ = fs::remove_dir_all(&base);
 
     // Then — the remote ref resolves to the commit the branch was pushed at
@@ -93,7 +94,7 @@ fn resolves_nothing_for_a_branch_that_exists_only_locally() {
     git(&repo, &["commit", "-m", "on the branch"]);
 
     // When
-    let sha = remote_branch_ref_sha(&repo, "feature/local");
+    let sha = remote_branch_ref_sha(&git_program(), &repo, "feature/local");
     let _ = fs::remove_dir_all(&base);
 
     // Then — a local branch is not a base a child worktree can be created from
@@ -111,7 +112,7 @@ fn resolves_nothing_for_a_branch_that_does_not_exist() {
     a_repo_with_origin(&repo);
 
     // When
-    let sha = remote_branch_ref_sha(&repo, "feature/never-created");
+    let sha = remote_branch_ref_sha(&git_program(), &repo, "feature/never-created");
     let _ = fs::remove_dir_all(&base);
 
     // Then
@@ -127,7 +128,7 @@ fn resolves_nothing_without_erroring_when_the_path_is_not_a_git_repository() {
     let base = scratch("not-a-repo");
 
     // When
-    let sha = remote_branch_ref_sha(&base, "master");
+    let sha = remote_branch_ref_sha(&git_program(), &base, "master");
     let _ = fs::remove_dir_all(&base);
 
     // Then — this read runs on a polled display path; it degrades, it never fails the caller

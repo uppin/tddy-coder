@@ -75,15 +75,19 @@ impl ConversationWorktree {
         // The tip itself when the worktree is clean; else its uncommitted state as a commit on top
         // of the tip that no branch points at yet.
         let fs = crate::port();
-        let ours =
-            inherit::uncommitted_state_as_commit(&fs, self.root(), OUTSIDE_A_TOOL_CALL_SUBJECT)
-                .await?;
-        let snapshot = inherit::base_commit(&fs, self.caller()).await?;
+        let ours = inherit::uncommitted_state_as_commit(
+            &self.git,
+            &fs,
+            self.root(),
+            OUTSIDE_A_TOOL_CALL_SUBJECT,
+        )
+        .await?;
+        let snapshot = inherit::base_commit(&self.git, &fs, self.caller()).await?;
         let taken = self.caller_state_taken_in().await?;
         // A snapshot's hash differs from call to call; its tree says whether the files did.
         if self.tree_of(&snapshot).await? == self.tree_of(&taken).await? {
             // `reset` without `--hard`: the branch takes the commit, the files stay as they are.
-            git(self.root(), ["reset", "-q", &ours], &[], None).await?;
+            git(&self.git, self.root(), ["reset", "-q", &ours], &[], None).await?;
             return Ok(SyncOutcome::Unchanged);
         }
         let tree = match self.merge_tree(&taken, &ours, &snapshot).await? {
@@ -104,6 +108,7 @@ impl ConversationWorktree {
     /// The tree `commit` records.
     async fn tree_of(&self, commit: &str) -> Result<String, WorktreeError> {
         let tree = git(
+            &self.git,
             self.root(),
             ["rev-parse", &format!("{commit}^{{tree}}")],
             &[],
@@ -122,6 +127,7 @@ impl ConversationWorktree {
         theirs: &str,
     ) -> Result<MergedTree, WorktreeError> {
         let (args, merged) = git_raw(
+            &self.git,
             self.root(),
             [
                 "merge-tree",
@@ -153,6 +159,7 @@ impl ConversationWorktree {
         theirs: &str,
     ) -> Result<String, WorktreeError> {
         let merge = git(
+            &self.git,
             self.root(),
             [
                 "commit-tree",
@@ -169,7 +176,14 @@ impl ConversationWorktree {
         )
         .await?;
         let merge = merge.trim().to_string();
-        git(self.root(), ["reset", "-q", "--hard", &merge], &[], None).await?;
+        git(
+            &self.git,
+            self.root(),
+            ["reset", "-q", "--hard", &merge],
+            &[],
+            None,
+        )
+        .await?;
         Ok(merge)
     }
 

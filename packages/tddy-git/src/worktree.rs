@@ -1,6 +1,7 @@
 //! Linked worktrees under `.worktrees/`: create, reuse, find, list and remove.
 
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::rev::{git_head_branch_name, git_rev_parse, git_rev_parse_abbrev_ref};
 
@@ -14,16 +15,18 @@ pub fn worktree_dir(repo_root: &Path) -> PathBuf {
 /// When `start_point` is `Some("origin/master")`, creates the branch from that ref.
 /// Otherwise uses HEAD.
 pub fn create_worktree(
+    git: &GitProgram,
     repo_root: &Path,
     name: &str,
     branch: &str,
     start_point: Option<&str>,
 ) -> Result<PathBuf, String> {
-    create_worktree_on(&tddy_fs::DiskFs, repo_root, name, branch, start_point)
+    create_worktree_on(git, &tddy_fs::DiskFs, repo_root, name, branch, start_point)
 }
 
 /// [`create_worktree`] through the filesystem port.
 pub fn create_worktree_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     repo_root: &Path,
     name: &str,
@@ -60,8 +63,8 @@ pub fn create_worktree_on(
         args.push(sp);
     }
 
-    let output = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let output = git
+        .command()
         .args(&args)
         .current_dir(repo_root)
         .output()
@@ -79,6 +82,7 @@ pub fn create_worktree_on(
 /// matches `git rev-parse <branch>` in `repo_root`, return that path for resume (changeset lost
 /// `worktree` but the directory remains registered with Git).
 fn try_reuse_linked_worktree_at_path(
+    git: &GitProgram,
     repo_root: &Path,
     worktree_path: &Path,
     branch: &str,
@@ -86,11 +90,11 @@ fn try_reuse_linked_worktree_at_path(
     if !worktree_path.exists() {
         return Ok(None);
     }
-    if !path_is_registered_worktree_of_repo(repo_root, worktree_path)? {
+    if !path_is_registered_worktree_of_repo(git, repo_root, worktree_path)? {
         return Ok(None);
     }
-    let expected = git_rev_parse(repo_root, branch)?;
-    let actual = git_rev_parse(worktree_path, "HEAD")?;
+    let expected = git_rev_parse(git, repo_root, branch)?;
+    let actual = git_rev_parse(git, worktree_path, "HEAD")?;
     if expected != actual {
         return Err(format!(
             "existing worktree at {} has HEAD {actual} but {branch} resolves to {expected}; \
@@ -106,14 +110,15 @@ fn try_reuse_linked_worktree_at_path(
 }
 
 fn path_is_registered_worktree_of_repo(
+    git: &GitProgram,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<bool, String> {
     let want = worktree_path
         .canonicalize()
         .map_err(|e| format!("canonicalize {}: {}", worktree_path.display(), e))?;
-    let out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let out = git
+        .command()
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()
@@ -138,9 +143,9 @@ fn path_is_registered_worktree_of_repo(
 }
 
 /// Lists absolute paths of all registered worktrees (including the primary checkout).
-fn registered_worktree_paths(repo_root: &Path) -> Result<Vec<PathBuf>, String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+fn registered_worktree_paths(git: &GitProgram, repo_root: &Path) -> Result<Vec<PathBuf>, String> {
+    let out = git
+        .command()
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()
@@ -225,16 +230,17 @@ pub fn home_checkout_session_id(path: &Path) -> Option<String> {
 /// Preference order within a tier: paths under **`.worktrees/`** first, then others, then
 /// lexicographic path order for stability.
 pub fn find_existing_worktree_for_branch_ref(
+    git: &GitProgram,
     repo_root: &Path,
     branch_ref: &str,
 ) -> Result<Option<PathBuf>, String> {
-    let target = git_rev_parse(repo_root, branch_ref)?;
-    let want_branch = git_rev_parse_abbrev_ref(repo_root, branch_ref).ok();
+    let target = git_rev_parse(git, repo_root, branch_ref)?;
+    let want_branch = git_rev_parse_abbrev_ref(git, repo_root, branch_ref).ok();
 
     let mut by_name: Vec<PathBuf> = Vec::new();
     let mut by_commit_linked: Vec<PathBuf> = Vec::new();
 
-    for p in registered_worktree_paths(repo_root)? {
+    for p in registered_worktree_paths(git, repo_root)? {
         if !p.exists() {
             continue;
         }
@@ -242,14 +248,14 @@ pub fn find_existing_worktree_for_branch_ref(
             continue;
         }
         if let Some(ref w) = want_branch {
-            if let Some(cur) = git_head_branch_name(&p)? {
+            if let Some(cur) = git_head_branch_name(git, &p)? {
                 if cur == *w {
                     by_name.push(p.canonicalize().unwrap_or(p));
                     continue;
                 }
             }
         }
-        let Ok(head) = git_rev_parse(&p, "HEAD") else {
+        let Ok(head) = git_rev_parse(git, &p, "HEAD") else {
             continue;
         };
         if head != target {
@@ -284,8 +290,12 @@ pub fn find_existing_worktree_for_branch_ref(
 /// resolve or has no worktree. Errors (I/O, worktree enumeration) collapse to `None` — callers that
 /// only want to display a worktree indicator do not need to distinguish "no worktree" from a
 /// transient git error.
-pub fn worktree_path_for_branch(repo_root: &Path, branch: &str) -> Option<PathBuf> {
-    try_find_existing_worktree_for_branch_ref(repo_root, branch)
+pub fn worktree_path_for_branch(
+    git: &GitProgram,
+    repo_root: &Path,
+    branch: &str,
+) -> Option<PathBuf> {
+    try_find_existing_worktree_for_branch_ref(git, repo_root, branch)
         .ok()
         .flatten()
 }
@@ -294,11 +304,12 @@ pub fn worktree_path_for_branch(repo_root: &Path, branch: &str) -> Option<PathBu
 /// resolve in `repo_root` (e.g. suggested branch not created yet). Propagates I/O and worktree
 /// enumeration errors.
 pub fn try_find_existing_worktree_for_branch_ref(
+    git: &GitProgram,
     repo_root: &Path,
     branch_ref: &str,
 ) -> Result<Option<PathBuf>, String> {
-    let verify = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let verify = git
+        .command()
         .args(["rev-parse", "--verify", branch_ref])
         .current_dir(repo_root)
         .output()
@@ -306,7 +317,7 @@ pub fn try_find_existing_worktree_for_branch_ref(
     if !verify.status.success() {
         return Ok(None);
     }
-    find_existing_worktree_for_branch_ref(repo_root, branch_ref)
+    find_existing_worktree_for_branch_ref(git, repo_root, branch_ref)
 }
 
 /// Add a linked worktree at `.worktrees/<name>` checked out to an **existing** local branch.
@@ -319,15 +330,17 @@ pub fn try_find_existing_worktree_for_branch_ref(
 ///
 /// When the path already exists, the error instructs the user to confirm reuse (PRD).
 pub fn add_worktree_for_existing_branch(
+    git: &GitProgram,
     repo_root: &Path,
     name: &str,
     branch: &str,
 ) -> Result<PathBuf, String> {
-    add_worktree_for_existing_branch_on(&tddy_fs::DiskFs, repo_root, name, branch)
+    add_worktree_for_existing_branch_on(git, &tddy_fs::DiskFs, repo_root, name, branch)
 }
 
 /// [`add_worktree_for_existing_branch`] through the filesystem port.
 pub fn add_worktree_for_existing_branch_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     repo_root: &Path,
     name: &str,
@@ -344,7 +357,7 @@ pub fn add_worktree_for_existing_branch_on(
         .map_err(|e| format!("create worktrees dir: {}", e))?;
     let worktree_path = worktrees.join(name);
     if fs.exists(&worktree_path) {
-        match try_reuse_linked_worktree_at_path(repo_root, &worktree_path, branch) {
+        match try_reuse_linked_worktree_at_path(git, repo_root, &worktree_path, branch) {
             Ok(Some(p)) => {
                 log::info!(
                     "add_worktree_for_existing_branch: reusing existing linked worktree at {}",
@@ -361,8 +374,8 @@ pub fn add_worktree_for_existing_branch_on(
         ));
     }
 
-    let try_direct = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let try_direct = git
+        .command()
         .args(["worktree", "add", worktree_path.to_str().unwrap(), branch])
         .current_dir(repo_root)
         .output()
@@ -391,8 +404,8 @@ pub fn add_worktree_for_existing_branch_on(
         branch
     );
 
-    let rev_out = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let rev_out = git
+        .command()
         .args(["rev-parse", "--verify", &format!("refs/heads/{branch}")])
         .current_dir(repo_root)
         .output()
@@ -406,8 +419,8 @@ pub fn add_worktree_for_existing_branch_on(
     }
     let rev = String::from_utf8_lossy(&rev_out.stdout).trim().to_string();
 
-    let detach = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let detach = git
+        .command()
         .args([
             "worktree",
             "add",
@@ -423,8 +436,8 @@ pub fn add_worktree_for_existing_branch_on(
         return Err(format!("git worktree add --detach failed: {}", e));
     }
 
-    let sw = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let sw = git
+        .command()
         .args(["switch", "--ignore-other-worktrees", branch])
         .current_dir(&worktree_path)
         .output()
@@ -445,12 +458,13 @@ const MAX_WORKTREE_RETRIES: u32 = 20;
 /// Try `create_worktree`; on "branch ... already exists" retry with `-1`, `-2`, etc.
 /// Returns `(worktree_path, actual_branch_name)`.
 pub fn create_worktree_with_retry(
+    git: &GitProgram,
     repo_root: &Path,
     name: &str,
     branch: &str,
     start_point: Option<&str>,
 ) -> Result<(PathBuf, String), String> {
-    match create_worktree(repo_root, name, branch, start_point) {
+    match create_worktree(git, repo_root, name, branch, start_point) {
         Ok(path) => return Ok((path, branch.to_string())),
         Err(e) if e.contains("already exists") => {
             log::debug!("worktree branch {branch:?} exists, retrying with suffix");
@@ -460,7 +474,13 @@ pub fn create_worktree_with_retry(
     for i in 1..=MAX_WORKTREE_RETRIES {
         let suffixed_branch = format!("{branch}-{i}");
         let suffixed_name = format!("{name}-{i}");
-        match create_worktree(repo_root, &suffixed_name, &suffixed_branch, start_point) {
+        match create_worktree(
+            git,
+            repo_root,
+            &suffixed_name,
+            &suffixed_branch,
+            start_point,
+        ) {
             Ok(path) => return Ok((path, suffixed_branch)),
             Err(e) if e.contains("already exists") => continue,
             Err(e) => return Err(e),
@@ -472,18 +492,23 @@ pub fn create_worktree_with_retry(
 }
 
 /// Remove an existing worktree. Uses `git worktree remove --force`.
-pub fn remove_worktree(repo_root: &Path, worktree_path: &Path) -> Result<(), String> {
-    remove_worktree_on(&tddy_fs::DiskFs, repo_root, worktree_path)
+pub fn remove_worktree(
+    git: &GitProgram,
+    repo_root: &Path,
+    worktree_path: &Path,
+) -> Result<(), String> {
+    remove_worktree_on(git, &tddy_fs::DiskFs, repo_root, worktree_path)
 }
 
 /// [`remove_worktree`] through the filesystem port.
 pub fn remove_worktree_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), String> {
-    let output = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+    let output = git
+        .command()
         .args([
             "worktree",
             "remove",
@@ -517,9 +542,9 @@ pub struct WorktreeInfo {
 }
 
 /// List worktrees under the repo. Returns the main worktree and any linked worktrees.
-pub fn list_worktrees(repo_root: &Path) -> Result<Vec<WorktreeInfo>, String> {
-    let output = tddy_git_exec::git_command()
-        .map_err(|e| e.to_string())?
+pub fn list_worktrees(git: &GitProgram, repo_root: &Path) -> Result<Vec<WorktreeInfo>, String> {
+    let output = git
+        .command()
         .args(["worktree", "list", "--porcelain"])
         .current_dir(repo_root)
         .output()

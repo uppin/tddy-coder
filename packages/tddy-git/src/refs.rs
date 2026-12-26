@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// The local branch name behind a branch reference offered by a remote-branch picker.
 ///
@@ -152,8 +153,8 @@ pub fn validate_chain_pr_integration_base_ref(s: &str) -> Result<(), String> {
 ///
 /// See docs/ft/daemon/session-branch-conflict.md.
 #[must_use]
-pub fn first_free_suffixed_branch_name(repo_root: &Path, branch: &str) -> String {
-    let taken = local_branch_names(repo_root);
+pub fn first_free_suffixed_branch_name(git: &GitProgram, repo_root: &Path, branch: &str) -> String {
+    let taken = local_branch_names(git, repo_root);
     let mut suffix = 1u32;
     loop {
         let candidate = format!("{branch}-{suffix}");
@@ -165,14 +166,12 @@ pub fn first_free_suffixed_branch_name(repo_root: &Path, branch: &str) -> String
 }
 
 /// Every local branch name in `repo_root`, or an empty set when its refs cannot be listed.
-fn local_branch_names(repo_root: &Path) -> HashSet<String> {
-    let Ok(out) = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.args(["for-each-ref", "--format=%(refname)", "refs/heads"])
-                .current_dir(repo_root)
-                .output()
-        })
+fn local_branch_names(git: &GitProgram, repo_root: &Path) -> HashSet<String> {
+    let Ok(out) = git
+        .command()
+        .args(["for-each-ref", "--format=%(refname)", "refs/heads"])
+        .current_dir(repo_root)
+        .output()
     else {
         return HashSet::new();
     };

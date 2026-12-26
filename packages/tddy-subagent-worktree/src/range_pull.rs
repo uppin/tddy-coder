@@ -119,14 +119,36 @@ impl ConversationWorktree {
     ) -> Result<(), WorktreeError> {
         let parent = format!("{full}^");
         let caller = self.caller();
-        let name_status = git(caller, ["diff", "--name-status", &parent, full], &[], None).await?;
+        let name_status = git(
+            &self.git,
+            caller,
+            ["diff", "--name-status", &parent, full],
+            &[],
+            None,
+        )
+        .await?;
         if name_status.trim().is_empty() {
             return Ok(());
         }
-        let numstat = git(caller, ["diff", "--numstat", &parent, full], &[], None).await?;
+        let numstat = git(
+            &self.git,
+            caller,
+            ["diff", "--numstat", &parent, full],
+            &[],
+            None,
+        )
+        .await?;
         let (files, lines) = count_change(&name_status, &numstat);
-        let patch = git(caller, ["diff", "--binary", &parent, full], &[], None).await?;
+        let patch = git(
+            &self.git,
+            caller,
+            ["diff", "--binary", &parent, full],
+            &[],
+            None,
+        )
+        .await?;
         let touched = git(
+            &self.git,
             caller,
             ["diff", "--name-only", "--no-renames", "-z", &parent, full],
             &[],

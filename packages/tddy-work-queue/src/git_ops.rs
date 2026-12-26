@@ -44,13 +44,16 @@ pub fn rebase_onto(
     old_base: &str,
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
-    let worktree = tddy_git::worktree_path_for_branch(repo_root, branch).ok_or_else(|| {
-        tddy_core::WorkflowError::WriteFailed(format!(
+    let git = tddy_git_exec::resolved_git_program()
+        .map_err(|e| tddy_core::WorkflowError::WriteFailed(e.to_string()))?;
+    let worktree =
+        tddy_git::worktree_path_for_branch(&git, repo_root, branch).ok_or_else(|| {
+            tddy_core::WorkflowError::WriteFailed(format!(
             "branch '{branch}' has no worktree checked out in {}, so there is nowhere to rebase it",
             repo_root.display()
         ))
-    })?;
-    let checked_out = tddy_git::checked_out_branch_name(&worktree)
+        })?;
+    let checked_out = tddy_git::checked_out_branch_name(&git, &worktree)
         .map_err(tddy_core::WorkflowError::WriteFailed)?;
     if checked_out.as_deref() != Some(branch) {
         return Err(tddy_core::WorkflowError::WriteFailed(format!(
@@ -153,8 +156,13 @@ pub fn fetch_ref(
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-    let mut cmd = tddy_git::remote_git_command(dir, &tddy_git::GitRemoteSshEnv::ambient())
-        .map_err(tddy_core::WorkflowError::WriteFailed)?;
+    let mut cmd = tddy_git::remote_git_command(
+        &tddy_git_exec::resolved_git_program()
+            .map_err(|e| tddy_core::WorkflowError::WriteFailed(e.to_string()))?,
+        dir,
+        &tddy_git::GitRemoteSshEnv::ambient(),
+    )
+    .map_err(tddy_core::WorkflowError::WriteFailed)?;
     cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
     match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
         Ok(out) if out.status.success() => Ok(()),

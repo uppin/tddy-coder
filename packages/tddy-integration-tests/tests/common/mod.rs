@@ -568,6 +568,7 @@ pub fn a_spec_backend(
         ]),
     });
     let backend = tddy_coder::headless_from_spec::headless_backend_from_spec(
+        tddy_workspace_bins::git_stub::git_program(),
         agent,
         &root.join("tools"),
         host,
@@ -624,6 +625,11 @@ pub fn a_spec_backend_over_a_missing_binary(
             ("TDDY_TOOLS_BINARY".to_string(), tools),
         ]),
     });
-    tddy_coder::headless_from_spec::headless_backend_from_spec(agent, &root.join("tools"), host)
-        .map_err(|e| format!("{e:#}"))
+    tddy_coder::headless_from_spec::headless_backend_from_spec(
+        tddy_workspace_bins::git_stub::git_program(),
+        agent,
+        &root.join("tools"),
+        host,
+    )
+    .map_err(|e| format!("{e:#}"))
 }

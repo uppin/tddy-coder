@@ -31,14 +31,18 @@ pub(crate) async fn open_conversation_worktree(
 ) -> Result<ConversationWorktree, Status> {
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|unsafe_id| Status::invalid_argument(unsafe_id.to_string()))?;
-    ConversationWorktrees::new(session_worktree, session_id)
-        .ensure(&conversation)
-        .await
-        .map_err(|e| {
-            Status::internal(format!(
-                "conversation '{conversation_id}' could not get its own worktree: {e}"
-            ))
-        })
+    ConversationWorktrees::new(
+        tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        session_worktree,
+        session_id,
+    )
+    .ensure(&conversation)
+    .await
+    .map_err(|e| {
+        Status::internal(format!(
+            "conversation '{conversation_id}' could not get its own worktree: {e}"
+        ))
+    })
 }
 
 /// The conversation worktree of `conversation_id` on the worktree of the session `session_id`, for

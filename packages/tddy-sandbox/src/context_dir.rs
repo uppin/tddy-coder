@@ -10,6 +10,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::context_manifest::links::create_context_link_on;
 use crate::context_manifest::links::prepare_context_write_on;
@@ -233,22 +234,32 @@ impl SandboxContextDir {
     /// `globs` is the session backend's allow-list, so a Cursor session gets `.cursor/` and a
     /// Claude one does not. Nothing else in the repository is copied.
     pub fn create(
+        git: &GitProgram,
         source_dir: &Path,
         globs: &[&str],
         guidance_files: &[PathBuf],
     ) -> anyhow::Result<Self> {
-        Self::create_with_subagent_on(&tddy_fs::DiskFs, source_dir, &[], globs, guidance_files)
+        Self::create_with_subagent_on(
+            git,
+            &tddy_fs::DiskFs,
+            source_dir,
+            &[],
+            globs,
+            guidance_files,
+        )
     }
 
     /// Like [`Self::create`], but the preamble names each entry in `replacements` next to the exec
     /// tools it replaces for this session (see [`managed_codebase_preamble`]).
     pub fn create_with_subagent(
+        git: &GitProgram,
         source_dir: &Path,
         replacements: &[SubagentReplacement<'_>],
         globs: &[&str],
         guidance_files: &[PathBuf],
     ) -> anyhow::Result<Self> {
         Self::create_with_subagent_on(
+            git,
             &tddy_fs::DiskFs,
             source_dir,
             replacements,
@@ -260,6 +271,7 @@ impl SandboxContextDir {
     /// [`SandboxContextDir::create_with_subagent`] through the filesystem port.
     #[allow(clippy::too_many_arguments)]
     pub fn create_with_subagent_on(
+        git: &GitProgram,
         fs: &dyn tddy_fs::Fs,
         source_dir: &Path,
         replacements: &[SubagentReplacement<'_>],
@@ -267,7 +279,7 @@ impl SandboxContextDir {
         guidance_files: &[PathBuf],
     ) -> anyhow::Result<Self> {
         let dir = tempfile::tempdir()?;
-        copy_context_from_repo_on(fs, source_dir, dir.path(), globs, guidance_files)?;
+        copy_context_from_repo_on(git, fs, source_dir, dir.path(), globs, guidance_files)?;
 
         let preamble = managed_codebase_preamble(replacements, guidance_files);
         for filename in guidance_files {
@@ -294,16 +306,18 @@ impl SandboxContextDir {
 /// runs, and freezing it at 0444 would buy nothing anyway: the agent is held out by the jail's
 /// read-only mount and by the native-tool disallowlist, neither of which reads the file mode.
 pub fn copy_context_from_repo(
+    git: &GitProgram,
     source: &Path,
     dest: &Path,
     globs: &[&str],
     guidance_files: &[PathBuf],
 ) -> anyhow::Result<()> {
-    copy_context_from_repo_on(&tddy_fs::DiskFs, source, dest, globs, guidance_files)
+    copy_context_from_repo_on(git, &tddy_fs::DiskFs, source, dest, globs, guidance_files)
 }
 
 /// [`copy_context_from_repo`] through the filesystem port.
 pub fn copy_context_from_repo_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     source: &Path,
     dest: &Path,
@@ -311,7 +325,7 @@ pub fn copy_context_from_repo_on(
     guidance_files: &[PathBuf],
 ) -> anyhow::Result<()> {
     fs.create_dir_all(dest)?;
-    for file in walk_context_files(fs, source, globs, guidance_files)? {
+    for file in walk_context_files(git, fs, source, globs, guidance_files)? {
         // Never through a link this loop already recreated ([`prepare_context_write`]).
         let target = prepare_context_write_on(fs, dest, &file.rel_path)?;
         // A link is recreated rather than copied through, as the syncer does, so the directory a
@@ -449,6 +463,7 @@ fn copy_tree_inner(
 mod tests {
     use super::*;
     use crate::spec::SandboxSpec;
+    use tddy_workspace_bins::git_stub::git_program;
 
     /// The guidance files a session's spec declares, as test data.
     fn guidance_files() -> Vec<PathBuf> {
@@ -476,8 +491,13 @@ mod tests {
         .unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(source_dir.path(), CLAUDE_GLOBS, &guidance_files())
-            .expect("create must succeed");
+        let ctx = SandboxContextDir::create(
+            &git_program(),
+            source_dir.path(),
+            CLAUDE_GLOBS,
+            &guidance_files(),
+        )
+        .expect("create must succeed");
         let claude_md =
             std::fs::read_to_string(ctx.path().join("CLAUDE.md")).expect("CLAUDE.md must exist");
 
@@ -658,6 +678,7 @@ mod tests {
 
         // When
         let ctx = SandboxContextDir::create_with_subagent(
+            &git_program(),
             source_dir.path(),
             &[SubagentReplacement {
                 name: "explorer",
@@ -687,8 +708,13 @@ mod tests {
         std::fs::write(source_dir.path().join("CLAUDE.md"), "# CLAUDE.md\n").unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(source_dir.path(), CLAUDE_GLOBS, &guidance_files())
-            .expect("create must succeed");
+        let ctx = SandboxContextDir::create(
+            &git_program(),
+            source_dir.path(),
+            CLAUDE_GLOBS,
+            &guidance_files(),
+        )
+        .expect("create must succeed");
         let claude_md = std::fs::read_to_string(ctx.path().join("CLAUDE.md")).unwrap();
 
         // Then
@@ -713,8 +739,13 @@ mod tests {
         .unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(source_dir.path(), CLAUDE_GLOBS, &guidance_files())
-            .expect("create must succeed");
+        let ctx = SandboxContextDir::create(
+            &git_program(),
+            source_dir.path(),
+            CLAUDE_GLOBS,
+            &guidance_files(),
+        )
+        .expect("create must succeed");
 
         // Then — guidance copied, codebase and node_modules omitted
         assert!(ctx.path().join("CLAUDE.md").exists());
@@ -763,8 +794,13 @@ mod tests {
         return;
 
         // When
-        let ctx = SandboxContextDir::create(source_dir.path(), CLAUDE_GLOBS, &guidance_files())
-            .expect("create must succeed");
+        let ctx = SandboxContextDir::create(
+            &git_program(),
+            source_dir.path(),
+            CLAUDE_GLOBS,
+            &guidance_files(),
+        )
+        .expect("create must succeed");
 
         // Then
         assert!(!ctx.path().join(".claude/leak").exists());

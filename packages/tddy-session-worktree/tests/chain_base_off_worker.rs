@@ -11,6 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
+use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{WorkItem, WorkQueue};
 use tddy_changeset::session_lifecycle::unified_session_dir_path;
@@ -147,6 +148,7 @@ async fn resolving_a_chain_base_off_the_worker_leaves_the_runtime_free_while_its
     // When it is resolved while another task on this single-threaded runtime wants to run
     let resolving = async {
         let resolved = resolve_chain_base_ref_off_worker(
+            git_program(),
             stack.sessions_base.clone(),
             Some(ORCHESTRATOR.to_string()),
             stack.repo.clone(),

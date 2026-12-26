@@ -68,6 +68,7 @@ impl ContextSource for LocalWorktreeSource {
             Status::internal(format!("failed to read local context manifest: {e}"))
         };
         let manifest = ContextManifest::of_worktree(
+            &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,
@@ -75,6 +76,7 @@ impl ContextSource for LocalWorktreeSource {
         )
         .map_err(|e| failed(format!("{e:#}")))?;
         let reach = context_reach(
+            &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
             &self.guidance_files,
