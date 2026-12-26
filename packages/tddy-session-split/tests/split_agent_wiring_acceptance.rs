@@ -286,7 +286,8 @@ fn context_globs_of(spec: &CodingAgentSpec) -> Vec<&str> {
 }
 
 fn a_codebase_with_no_guidance(root: &Path, spec: &CodingAgentSpec) -> LocalWorktreeSource {
-    LocalWorktreeSource::new(tddy_workspace_bins::git_stub::git_program(), 
+    LocalWorktreeSource::new(
+        tddy_workspace_bins::git_stub::git_program(),
         root.to_path_buf(),
         spec.agent.context_globs.clone(),
         spec.agent.instructions.files.clone(),

@@ -26,7 +26,12 @@ impl WorkingCopy {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let out = run_git(&tddy_workspace_bins::git_stub::git_program(), self.path(), args).expect("git must run");
+        let out = run_git(
+            &tddy_workspace_bins::git_stub::git_program(),
+            self.path(),
+            args,
+        )
+        .expect("git must run");
         assert!(
             out.status.success(),
             "`git {}` failed: {}",
@@ -79,7 +84,12 @@ impl WorkingCopy {
         self.with_a_committed_file("README.md", "their readme\n");
         self.git(&["checkout", "--quiet", "master"]);
         self.with_a_committed_file("README.md", "our readme\n");
-        let merge = run_git(&tddy_workspace_bins::git_stub::git_program(), self.path(), &["merge", "--no-edit", "theirs"]).unwrap();
+        let merge = run_git(
+            &tddy_workspace_bins::git_stub::git_program(),
+            self.path(),
+            &["merge", "--no-edit", "theirs"],
+        )
+        .unwrap();
         assert!(
             !merge.status.success(),
             "the fixture must leave a *conflicting* merge behind"
@@ -121,7 +131,11 @@ fn a_refused_commit_leaves_nothing_staged() {
     repo.with_a_pre_commit_hook_that_refuses();
 
     // When
-    let result = commit_all_tracked(&tddy_workspace_bins::git_stub::git_program(), repo.path(), "wip: save the operator's edit");
+    let result = commit_all_tracked(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "wip: save the operator's edit",
+    );
 
     // Then — the refusal leaves the working copy exactly as it was found
     assert_write_failed(result);
@@ -141,7 +155,11 @@ fn a_refused_commit_leaves_work_that_was_already_staged_staged() {
     repo.with_a_pre_commit_hook_that_refuses();
 
     // When
-    let result = commit_all_tracked(&tddy_workspace_bins::git_stub::git_program(), repo.path(), "wip: save the operator's edit");
+    let result = commit_all_tracked(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "wip: save the operator's edit",
+    );
 
     // Then — exactly what was staged before is staged after
     assert_write_failed(result);
@@ -160,7 +178,11 @@ fn an_abort_that_cannot_run_is_reported_rather_than_read_as_a_clean_worktree() {
     repo.with_the_index_locked_by_another_process();
 
     // When
-    let result = abort_in_progress(&tddy_workspace_bins::git_stub::git_program(), repo.path(), Sync::Merge);
+    let result = abort_in_progress(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        Sync::Merge,
+    );
 
     // Then — the worktree is still mid-merge, and the failure says so rather than being dropped
     let reason = assert_write_failed(result);
@@ -180,36 +202,45 @@ fn nothing_is_aborted_when_the_operation_never_started() {
     let repo = a_working_copy();
 
     // When
-    let result = abort_in_progress(&tddy_workspace_bins::git_stub::git_program(), repo.path(), Sync::Merge);
+    let result = abort_in_progress(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        Sync::Merge,
+    );
 
     // Then
     result.expect("an operation that never started leaves nothing to abort");
 }
 
 fn init_repo_with_commit(dir: &std::path::Path) -> String {
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["init", "--quiet", "-b", "master"])
         .current_dir(dir)
         .status()
         .expect("git init");
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["config", "user.email", "test@test.com"])
         .current_dir(dir)
         .status()
         .expect("git config email");
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["config", "user.name", "Test"])
         .current_dir(dir)
         .status()
         .expect("git config name");
     let f = dir.join("file.txt");
     std::fs::write(&f, "initial").expect("write file");
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(dir)
         .status()
         .expect("git add");
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "initial"])
         .current_dir(dir)
         .status()
@@ -233,26 +264,34 @@ fn merge_base_returns_common_ancestor_in_real_repo() {
     let base_sha = init_repo_with_commit(root);
 
     // Create a feature branch with one more commit
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["checkout", "-b", "feature"])
         .current_dir(root)
         .status()
         .expect("git checkout feature");
     std::fs::write(root.join("feature.txt"), "feature").unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "feature commit"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // When — merge_base(feature, master) should return the initial commit SHA
-    let got = merge_base(&tddy_workspace_bins::git_stub::git_program(), root, "feature", "master")
-        .expect("merge_base must succeed for branches sharing a common ancestor");
+    let got = merge_base(
+        &tddy_workspace_bins::git_stub::git_program(),
+        root,
+        "feature",
+        "master",
+    )
+    .expect("merge_base must succeed for branches sharing a common ancestor");
 
     assert_eq!(
         got.trim(),
@@ -271,7 +310,7 @@ fn rebase_onto_succeeds_for_clean_rebase() {
     // Record the initial commit as old_base
     let old_base_sha = {
         let out = tddy_workspace_bins::git_stub::git_program()
-        .command()
+            .command()
             .args(["rev-parse", "HEAD"])
             .current_dir(root)
             .output()
@@ -280,43 +319,55 @@ fn rebase_onto_succeeds_for_clean_rebase() {
     };
 
     // Create new_base branch (adds base.txt)
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["checkout", "-b", "new-base"])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("base.txt"), "base change").unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "new base change"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // Create feature branch off old_base (adds feature.txt — no conflict with base.txt)
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["checkout", "-b", "feature", &old_base_sha])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("feature.txt"), "feature change").unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "feature change"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // When — rebase feature onto new-base, replacing old_base as fork point
-    let result = rebase_onto(&tddy_workspace_bins::git_stub::git_program(), root, "new-base", &old_base_sha, "feature");
+    let result = rebase_onto(
+        &tddy_workspace_bins::git_stub::git_program(),
+        root,
+        "new-base",
+        &old_base_sha,
+        "feature",
+    );
 
     assert!(
         result.is_ok(),
@@ -334,7 +385,7 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
 
     let old_base_sha = {
         let out = tddy_workspace_bins::git_stub::git_program()
-        .command()
+            .command()
             .args(["rev-parse", "HEAD"])
             .current_dir(root)
             .output()
@@ -343,43 +394,55 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
     };
 
     // new-base changes file.txt (same file as feature will change → conflict)
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["checkout", "-b", "new-base"])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("file.txt"), "new base version").unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "new base version"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // feature branch also changes file.txt differently → guaranteed conflict
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["checkout", "-b", "feature", &old_base_sha])
         .current_dir(root)
         .status()
         .unwrap();
     std::fs::write(root.join("file.txt"), "feature version").unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["add", "."])
         .current_dir(root)
         .status()
         .unwrap();
-    &tddy_workspace_bins::git_stub::git_program().command()
+    &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["commit", "--quiet", "-m", "feature version"])
         .current_dir(root)
         .status()
         .unwrap();
 
     // When — rebase with conflict
-    let result = rebase_onto(&tddy_workspace_bins::git_stub::git_program(), root, "new-base", &old_base_sha, "feature");
+    let result = rebase_onto(
+        &tddy_workspace_bins::git_stub::git_program(),
+        root,
+        "new-base",
+        &old_base_sha,
+        "feature",
+    );
 
     // Then — must return Err
     assert!(
@@ -388,7 +451,8 @@ fn rebase_onto_returns_err_and_aborts_on_conflict() {
     );
 
     // …and no in-progress rebase must remain (git status clean enough to run git commands)
-    let _status_out = &tddy_workspace_bins::git_stub::git_program().command()
+    let _status_out = &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .args(["rebase", "--show-current-patch"])
         .current_dir(root)
         .output();

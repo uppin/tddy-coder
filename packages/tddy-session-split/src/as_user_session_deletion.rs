@@ -2,8 +2,8 @@
 //! supervised [`RemoteShell`] (`OsUserShell`) so git and `rm -rf` run as the user who owns the
 //! checkout, while the daemon removes its own session directory in-process.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::read_session_metadata;
@@ -119,7 +119,8 @@ pub async fn delete_session_directory_via_shell(
 
 /// Delete a session directory and its owned worktree as `os_user`: routes worktree git/rm through
 /// `OsUserShell` on a supervised cross-user host, keeping the in-process path otherwise.
-pub async fn delete_session_directory_as_user(git: &GitProgram, 
+pub async fn delete_session_directory_as_user(
+    git: &GitProgram,
     os_user: &str,
     sessions_base: &Path,
     session_id: &str,
@@ -137,7 +138,8 @@ pub async fn delete_session_directory_as_user(git: &GitProgram,
             )
             .await
         }
-        None => session_deletion::delete_session_directory(git, 
+        None => session_deletion::delete_session_directory(
+            git,
             sessions_base,
             session_id,
             projects_dir,

@@ -1,7 +1,7 @@
 //! Git merge-base and diff context for the **inspect** step (deterministic, same in all environments).
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 /// Max bytes of `git diff --stat` output embedded in agent prompts (memory / model limits).
 const MAX_DIFF_STAT_BYTES: usize = 48_000;
@@ -44,7 +44,8 @@ pub fn resolve_git_repo_root(start: &Path) -> Option<PathBuf> {
 }
 
 fn git_output(git: &GitProgram, repo: &Path, args: &[&str]) -> Result<String, String> {
-    let out = git.command()
+    let out = git
+        .command()
         .current_dir(repo)
         .args(args)
         .output()
@@ -60,9 +61,11 @@ fn git_output(git: &GitProgram, repo: &Path, args: &[&str]) -> Result<String, St
 }
 
 fn git_merge_base(git: &GitProgram, repo: &Path, other: &str) -> Option<String> {
-    let out = git.command().current_dir(repo)
-                .args(["merge-base", "HEAD", other])
-                .output()
+    let out = git
+        .command()
+        .current_dir(repo)
+        .args(["merge-base", "HEAD", other])
+        .output()
         .ok()?;
     if !out.status.success() {
         return None;
@@ -112,9 +115,11 @@ pub fn merge_base_commit_for_review(git: &GitProgram, repo: &Path) -> String {
 /// Diff stat and truncated diff for agent prompt context (read-only review scope).
 #[must_use]
 pub fn format_diff_context_for_prompt(git: &GitProgram, repo: &Path, merge_base: &str) -> String {
-    let stat = git.command().current_dir(repo)
-                .args(["diff", "--stat", &format!("{merge_base}..HEAD")])
-                .output();
+    let stat = git
+        .command()
+        .current_dir(repo)
+        .args(["diff", "--stat", &format!("{merge_base}..HEAD")])
+        .output();
     let stat_block = match stat {
         Ok(o) if o.status.success() => {
             let raw = String::from_utf8_lossy(&o.stdout);
@@ -136,9 +141,11 @@ pub fn format_diff_context_for_prompt(git: &GitProgram, repo: &Path, merge_base:
         Err(e) => format!("(git diff --stat failed: {e})"),
     };
 
-    let diff = git.command().current_dir(repo)
-                .args(["diff", &format!("{merge_base}..HEAD"), "--", "."])
-                .output();
+    let diff = git
+        .command()
+        .current_dir(repo)
+        .args(["diff", &format!("{merge_base}..HEAD"), "--", "."])
+        .output();
     let diff_block = match diff {
         Ok(o) if o.status.success() => {
             let s = String::from_utf8_lossy(&o.stdout);

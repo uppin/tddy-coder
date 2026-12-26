@@ -1,8 +1,8 @@
 //! The session inspector's Worktree-sync and PR-tab handlers (`#workqueue` 4/14): resolve the session,
 //! then hand its worktree to [`crate::worktree_sync`] or its branch to [`crate::pull_request_view`].
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::worktree::{
@@ -58,7 +58,8 @@ impl WorktreeServiceImpl {
             if let Ok(Some(remote)) = sync_remote_of(&self.git, &worktree) {
                 let github_user = (self.user_resolver)(&req.session_token)
                     .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
-                settle_the_remote_key(&self.git, 
+                settle_the_remote_key(
+                    &self.git,
                     gate.as_ref(),
                     &worktree,
                     &remote,

@@ -159,7 +159,8 @@ impl DaemonProjectHome {
         } else {
             match crate::resolved_git() {
                 Ok(git) => {
-                    execute_project_home_tool(&git, self, home, &req.tool_name, &req.args_json).await
+                    execute_project_home_tool(&git, self, home, &req.tool_name, &req.args_json)
+                        .await
                 }
                 Err(e) => tddy_tool_engine::ToolOutcome {
                     result_json: serde_json::json!({ "error": e.message() }).to_string(),

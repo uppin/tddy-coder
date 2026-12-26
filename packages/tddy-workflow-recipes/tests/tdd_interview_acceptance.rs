@@ -89,7 +89,8 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let plan_json = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task","todo_items":[{"id":"1","title":"Task","done":false}]}"##;
     backend.push_ok(plan_json);
 
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+    let recipe: Arc<dyn WorkflowRecipe> =
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let graph = Arc::new(build_tdd_workflow_graph(
         backend.clone(),
         recipe.clone(),

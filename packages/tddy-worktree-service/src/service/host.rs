@@ -1,6 +1,6 @@
-use tddy_git_exec_contract::GitProgram;
 use std::time::Duration;
 use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 

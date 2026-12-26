@@ -4,10 +4,10 @@ mod analyze;
 mod hooks;
 pub mod interview;
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 pub use hooks::BugfixWorkflowHooks;
 
@@ -79,9 +79,7 @@ impl WorkflowRecipe for BugfixRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(BugfixWorkflowHooks::new(
-            self.git.clone(),
-            event_tx))
+        Arc::new(BugfixWorkflowHooks::new(self.git.clone(), event_tx))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {
@@ -284,7 +282,9 @@ mod tests {
     #[test]
     fn bugfix_recipe_is_valid_plugin() {
         // Given
-        let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+        let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        ));
 
         // When / Then
         assert_eq!(r.name(), "bugfix");

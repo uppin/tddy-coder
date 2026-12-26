@@ -83,7 +83,8 @@ impl LaunchSessions {
             self.worktree_cut.clone(),
         )
         .await?;
-        let started = workspace_session::start_workspace_session(&self.git_program()?, 
+        let started = workspace_session::start_workspace_session(
+            &self.git_program()?,
             os_user,
             session_id,
             sessions_base.to_path_buf(),
@@ -133,19 +134,18 @@ impl LaunchSessions {
             Ok(git) => {
                 tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
                     &git,
-                        os_user,
-                        sessions_base,
-                        session_id,
-                        projects_dir.as_deref(),
-                        // A `workspace` session owns its worktree whatever agents the host has.
-                        None,
+                    os_user,
+                    sessions_base,
+                    session_id,
+                    projects_dir.as_deref(),
+                    // A `workspace` session owns its worktree whatever agents the host has.
+                    None,
                 )
                 .await
             }
             Err(e) => Err(e),
         };
-        if let Err(e) = deleted
-        {
+        if let Err(e) = deleted {
             log::warn!(
                 "StartSession: could not remove session {session_id} after its \
                                  jail could not be provisioned: {}",
@@ -162,7 +162,8 @@ impl LaunchSessions {
         session_id: String,
         placement: tddy_service::proto::session::AgentClonePlacement,
     ) -> Result<Response<StartSessionResponse>, Status> {
-        let started = workspace_session::start_agent_clone_session(&self.git_program()?, 
+        let started = workspace_session::start_agent_clone_session(
+            &self.git_program()?,
             os_user,
             &session_id,
             sessions_base.clone(),

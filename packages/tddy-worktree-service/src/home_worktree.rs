@@ -9,9 +9,9 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
-use tddy_git_exec_contract::GitProgram;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 /// Why a home worktree could not be created or brought current.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,13 +62,15 @@ pub fn session_home_worktrees_root(worktrees_root: &Path, project_id: &str) -> P
 
 /// Create the home worktree (detached at the fetched `main_branch_ref`) unless it already exists,
 /// and return its path. An existing home worktree is returned untouched.
-pub fn ensure_home_worktree(git: &GitProgram, 
+pub fn ensure_home_worktree(
+    git: &GitProgram,
     main_repo: &Path,
     worktrees_root: &Path,
     project_id: &str,
     main_branch_ref: &str,
 ) -> Result<PathBuf, HomeWorktreeError> {
-    ensure_home_worktree_on(git, 
+    ensure_home_worktree_on(
+        git,
         &tddy_fs::DiskFs,
         main_repo,
         worktrees_root,
@@ -78,14 +80,16 @@ pub fn ensure_home_worktree(git: &GitProgram,
 }
 
 /// [`ensure_home_worktree`] through the filesystem port.
-pub fn ensure_home_worktree_on(git: &GitProgram, 
+pub fn ensure_home_worktree_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     main_repo: &Path,
     worktrees_root: &Path,
     project_id: &str,
     main_branch_ref: &str,
 ) -> Result<PathBuf, HomeWorktreeError> {
-    ensure_detached_worktree_at(git, 
+    ensure_detached_worktree_at(
+        git,
         fs,
         main_repo,
         home_worktree_path(worktrees_root, project_id),
@@ -97,14 +101,16 @@ pub fn ensure_home_worktree_on(git: &GitProgram,
 /// fetched `main_branch_ref` — unless it already exists, and return its path. An existing one is
 /// returned untouched: it is this session's alone, and whatever state it is in is the session's
 /// own to have a refresh bring current.
-pub fn ensure_session_home_worktree(git: &GitProgram, 
+pub fn ensure_session_home_worktree(
+    git: &GitProgram,
     main_repo: &Path,
     worktrees_root: &Path,
     project_id: &str,
     session_id: &str,
     main_branch_ref: &str,
 ) -> Result<PathBuf, HomeWorktreeError> {
-    ensure_detached_worktree_at(git, 
+    ensure_detached_worktree_at(
+        git,
         &tddy_fs::DiskFs,
         main_repo,
         session_home_worktree_path(worktrees_root, project_id, session_id),
@@ -115,7 +121,8 @@ pub fn ensure_session_home_worktree(git: &GitProgram,
 /// Create a detached worktree at `home` from the fetched `main_branch_ref` unless it already
 /// exists, and return its path. An existing one is returned only when it is `main_repo`'s linked
 /// worktree; anything else at that path is `PathTaken`.
-fn ensure_detached_worktree_at(git: &GitProgram, 
+fn ensure_detached_worktree_at(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     main_repo: &Path,
     home: PathBuf,
@@ -135,7 +142,8 @@ fn ensure_detached_worktree_at(git: &GitProgram,
             .map_err(|e| HomeWorktreeError::Git(e.to_string()))?;
     }
     let home_arg = home.to_string_lossy().into_owned();
-    git_in(git, 
+    git_in(
+        git,
         main_repo,
         &["worktree", "add", "--detach", &home_arg, main_branch_ref],
     )?;
@@ -144,7 +152,8 @@ fn ensure_detached_worktree_at(git: &GitProgram,
 
 /// Fetch `main_branch_ref` and move the detached home worktree to it. Only ever a fast-forward:
 /// the home worktree has no commits of its own, so anything else is an error, not a reset.
-pub fn fast_forward_home_worktree(git: &GitProgram, 
+pub fn fast_forward_home_worktree(
+    git: &GitProgram,
     home: &Path,
     main_branch_ref: &str,
 ) -> Result<(), HomeWorktreeError> {
@@ -154,7 +163,8 @@ pub fn fast_forward_home_worktree(git: &GitProgram,
 }
 
 /// Whether `path` is one of `main_repo`'s linked worktrees.
-fn is_linked_worktree_of(git: &GitProgram, 
+fn is_linked_worktree_of(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     main_repo: &Path,
     path: &Path,
@@ -173,7 +183,11 @@ fn is_linked_worktree_of(git: &GitProgram,
 
 /// Fetch the branch `main_branch_ref` (`<remote>/<branch>`) names from its remote. A ref whose
 /// first segment is no remote of this repository (a local branch) has nothing to fetch.
-pub(crate) fn fetch_ref(git: &GitProgram, repo: &Path, main_branch_ref: &str) -> Result<(), HomeWorktreeError> {
+pub(crate) fn fetch_ref(
+    git: &GitProgram,
+    repo: &Path,
+    main_branch_ref: &str,
+) -> Result<(), HomeWorktreeError> {
     let Some((remote, branch)) = main_branch_ref.split_once('/') else {
         return Ok(());
     };
@@ -184,15 +198,27 @@ pub(crate) fn fetch_ref(git: &GitProgram, repo: &Path, main_branch_ref: &str) ->
     git_in(git, repo, &["fetch", "--quiet", remote, branch]).map(|_| ())
 }
 
-fn resolve_ref(git: &GitProgram, repo: &Path, main_branch_ref: &str) -> Result<(), HomeWorktreeError> {
+fn resolve_ref(
+    git: &GitProgram,
+    repo: &Path,
+    main_branch_ref: &str,
+) -> Result<(), HomeWorktreeError> {
     let spec = format!("{main_branch_ref}^{{commit}}");
     git_in(git, repo, &["rev-parse", "--verify", "--quiet", &spec])
         .map(|_| ())
         .map_err(|_| HomeWorktreeError::UnknownRef(main_branch_ref.to_string()))
 }
 
-pub(crate) fn git_in(git: &GitProgram, cwd: &Path, args: &[&str]) -> Result<String, HomeWorktreeError> {
-    let output = git.command().args(args).current_dir(cwd).output()
+pub(crate) fn git_in(
+    git: &GitProgram,
+    cwd: &Path,
+    args: &[&str],
+) -> Result<String, HomeWorktreeError> {
+    let output = git
+        .command()
+        .args(args)
+        .current_dir(cwd)
+        .output()
         .map_err(|e| HomeWorktreeError::Git(format!("git {}: {e}", args.join(" "))))?;
     if !output.status.success() {
         return Err(HomeWorktreeError::Git(format!(

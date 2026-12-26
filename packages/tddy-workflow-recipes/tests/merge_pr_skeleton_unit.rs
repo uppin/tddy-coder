@@ -53,7 +53,10 @@ fn merge_pr_hooks_before_task_ok_for_sync_main_no_worktree() {
 #[test]
 fn merge_pr_git_sync_errors_without_session_worktree() {
     // When
-    let r = git_ops::sync_feature_with_origin_main(&tddy_workspace_bins::git_stub::git_program(), &MergePrGitConfig::default());
+    let r = git_ops::sync_feature_with_origin_main(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &MergePrGitConfig::default(),
+    );
     let err = r.unwrap_err();
 
     // Then
@@ -73,7 +76,8 @@ fn merge_pr_git_clean_tempdir_has_no_unmerged_paths() {
     let tmp = tempfile::tempdir().expect("tempdir");
 
     // When / Then — must not error
-    git_ops::ensure_no_unmerged_paths(&tddy_workspace_bins::git_stub::git_program(), tmp.path()).expect("no unmerged paths in non-repo");
+    git_ops::ensure_no_unmerged_paths(&tddy_workspace_bins::git_stub::git_program(), tmp.path())
+        .expect("no unmerged paths in non-repo");
 }
 
 #[test]
@@ -102,7 +106,8 @@ fn merge_pr_git_sync_errors_when_path_not_a_git_repo() {
     };
 
     // When
-    let r = git_ops::sync_feature_with_origin_main(&tddy_workspace_bins::git_stub::git_program(), &cfg);
+    let r =
+        git_ops::sync_feature_with_origin_main(&tddy_workspace_bins::git_stub::git_program(), &cfg);
     let err = r.unwrap_err();
 
     // Then

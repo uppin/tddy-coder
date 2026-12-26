@@ -1,7 +1,7 @@
 //! Git operations for **merge-pr** (fetch `origin`, merge default branch into feature, push).
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::review::resolve_git_repo_root;
 
@@ -37,7 +37,8 @@ fn run_git(git: &GitProgram, repo: &Path, args: &[&str]) -> Result<std::process:
 }
 
 /// Fetch `origin`, merge **`origin/main`** (or configured remote/branch) into `HEAD`.
-pub fn sync_feature_with_origin_main(git: &GitProgram, 
+pub fn sync_feature_with_origin_main(
+    git: &GitProgram,
     config: &MergePrGitConfig,
 ) -> Result<MergePrSyncReport, String> {
     let Some(root) = config.session_worktree.as_ref() else {
@@ -104,7 +105,8 @@ pub fn sync_feature_with_origin_main(git: &GitProgram,
 
 /// Fail closed when the index still has unmerged paths.
 pub fn ensure_no_unmerged_paths(git: &GitProgram, repo_root: &Path) -> Result<(), String> {
-    let out = git.command()
+    let out = git
+        .command()
         .current_dir(repo_root)
         .args(["ls-files", "-u"])
         .output()

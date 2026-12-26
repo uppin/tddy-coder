@@ -81,7 +81,8 @@ fn a_cut_reports_its_commit_and_how_far_behind_its_upstream_it_is() {
     let (_dir, tracking, _untracked, cut_from) = a_repo_with_two_cuts();
 
     // When its cut base is read
-    let base = CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap();
+    let base =
+        CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap();
 
     // Then it names the commit it was cut from and is one behind
     assert_eq!(
@@ -99,7 +100,8 @@ fn a_branch_with_no_upstream_is_zero_behind() {
     let (_dir, _tracking, untracked, cut_from) = a_repo_with_two_cuts();
 
     // When its cut base is read
-    let base = CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &untracked).unwrap();
+    let base =
+        CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &untracked).unwrap();
 
     // Then it has no remote tip to be behind
     assert_eq!(
@@ -117,5 +119,8 @@ fn the_cut_names_its_branch() {
     let (_dir, tracking, _untracked, _cut_from) = a_repo_with_two_cuts();
 
     // When its branch is read, then it is `feature`
-    assert_eq!(branch_of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap(), "feature");
+    assert_eq!(
+        branch_of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap(),
+        "feature"
+    );
 }

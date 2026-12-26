@@ -1,10 +1,10 @@
 //! Hooks for the `tdd-small` workflow: merged red, single post-green submit, shared green/refactor/docs.
 
-use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
 use tddy_core::changeset::{
@@ -167,7 +167,8 @@ impl RunnerHooks for TddSmallWorkflowHooks {
 
             match task_id {
                 "red" => {
-                    hooks_common::ensure_worktree_for_session(&self.git, 
+                    hooks_common::ensure_worktree_for_session(
+                        &self.git,
                         &*self.fs,
                         &session_dir,
                         context,

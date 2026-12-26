@@ -1,7 +1,7 @@
 //! Taking a base branch's commits into a node's branch, inside that node's own worktree.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// How a node's branch takes its base's commits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -82,7 +82,8 @@ pub struct PullBaseReport {
 /// 6. A failed **push** is reported as `Ok` with `pushed = false` and a `push_error`, not as an
 ///    error (PRD D32). The local merge or rebase landed; rolling it back would be strictly worse
 ///    than saying so.
-pub fn pull_base_into_node_branch(git: &GitProgram, 
+pub fn pull_base_into_node_branch(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -227,7 +228,9 @@ pub fn pull_base_into_node_branch(git: &GitProgram,
     // A push that fails is reported, never rolled back: the merge or rebase is real local work, and
     // undoing it would be strictly worse than saying the remote does not have it yet.
     let push = match lease_sha {
-        Some(lease_sha) => git_ops::force_push_with_lease(git, &worktree, &remote, &branch, &lease_sha),
+        Some(lease_sha) => {
+            git_ops::force_push_with_lease(git, &worktree, &remote, &branch, &lease_sha)
+        }
         None => git_ops::push_branch(git, &worktree, &remote, &branch),
     };
     let push_error = push.err().map(|e| e.to_string());
@@ -243,7 +246,8 @@ pub fn pull_base_into_node_branch(git: &GitProgram,
 
 /// Commit the worktree's outstanding tracked changes and push them, so the pull starts from a clean
 /// tree without any of the operator's work having been stashed, discarded or merged into.
-fn commit_outstanding_work(git: &GitProgram, 
+fn commit_outstanding_work(
+    git: &GitProgram,
     op: &str,
     worktree: &Path,
     remote: &str,

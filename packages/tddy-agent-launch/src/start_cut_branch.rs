@@ -5,9 +5,9 @@
 //! branch goes with it: a branch left behind would outlive the start that was cancelled. A start on
 //! `work_on_selected_branch` cuts no branch, and a branch it works on is never deleted.
 
-use tddy_git_exec_contract::GitResolver;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_remote_shell::RemoteShell;
 
@@ -171,7 +171,8 @@ impl CutBranch {
                 ))
             }
         }
-        let out = git.command()
+        let out = git
+            .command()
             .current_dir(&self.repo_root)
             .args(["branch", "-D", &self.branch])
             .output()

@@ -79,16 +79,28 @@ impl EventCollector {
 /// Creates a Presenter with broadcast and an EventCollector for assertions.
 fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) {
     let (event_tx, event_rx) = broadcast::channel(256);
-    let presenter = Presenter::new("stub", "default", Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
-        .with_broadcast(event_tx);
+    let presenter = Presenter::new(
+        "stub",
+        "default",
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
     (presenter, collector)
 }
 
 fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) {
     let (event_tx, event_rx) = broadcast::channel(256);
-    let presenter = Presenter::new("stub", "default", Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program())), tddy_data_dir)
-        .with_broadcast(event_tx);
+    let presenter = Presenter::new(
+        "stub",
+        "default",
+        Arc::new(BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        )),
+        tddy_data_dir,
+    )
+    .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
     (presenter, collector)
 }

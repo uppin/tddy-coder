@@ -212,7 +212,8 @@ impl LaunchSessions {
         let session_tool_token = self.session_tool_token_for(&start.session_id, &req.session_token);
         let orchestrator = self.orchestrator_link_of(req);
         let reports_to = self.reports_to_of(orchestrator.as_ref(), &start.sessions_base);
-        crate::opencode_cli_spawn::start_cli_harness_session(&self.git_program()?, 
+        crate::opencode_cli_spawn::start_cli_harness_session(
+            &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
                 kind: session_agent.kind.clone(),
@@ -330,7 +331,8 @@ impl LaunchSessions {
         let agent_tool_socket = self.agent_tool_socket_of(child.os_user).await?;
         // A child runs on its vendor: the orchestrator's account is not inherited.
         let route_sources = tddy_core::provider_route::RouteSources::default();
-        crate::opencode_cli_spawn::start_cli_harness_session(&self.git_program()?, 
+        crate::opencode_cli_spawn::start_cli_harness_session(
+            &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
                 kind: session_agent.kind.clone(),

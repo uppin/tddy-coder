@@ -92,7 +92,9 @@ mod tests {
     fn tdd_small_graph_task_count_matches_full_topology() {
         // Given
         let backend = Arc::new(StubBackend::new());
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddSmallRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddSmallRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        ));
 
         // When
         let g =

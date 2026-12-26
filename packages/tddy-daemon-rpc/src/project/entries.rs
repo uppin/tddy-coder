@@ -4,8 +4,8 @@
 //! `merge_listed_projects_with_peers` from `connection_service.rs`, the other two from its
 //! `hooks_and_urls` module.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_host_service::multi_host::EligibleDaemonSource;
 use tddy_projects::project_storage;
@@ -40,13 +40,14 @@ pub(super) async fn merge_listed_projects_with_peers(
 /// Resolves the default remote name for a registered project, degrading to an empty string when the
 /// resolver itself errors (e.g. unreadable `projects.yaml`) so a list RPC never fails on a single
 /// bad row. On a supervised cross-user host the upstream probe runs through `os_user`'s shell.
-pub(super) async fn resolve_default_remote_or_empty(git: &GitProgram, 
+pub(super) async fn resolve_default_remote_or_empty(
+    git: &GitProgram,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
     os_user: &str,
 ) -> String {
-    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(git, 
+    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(git,
         projects_dir,
         project_id,
         repo_root,

@@ -297,8 +297,12 @@ async fn a_served_project_inner(
     let projects_dir_resolver: ProjectsDirResolver =
         Arc::new(move |os_user| (os_user == serving_os_user()).then(|| resolver_dir.clone()));
 
-    let mut remote_git =
-        RemoteGitServiceImpl::new(tddy_workspace_bins::git_stub::git_program(), user_resolver, projects_dir_resolver, Arc::new(config));
+    let mut remote_git = RemoteGitServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        user_resolver,
+        projects_dir_resolver,
+        Arc::new(config),
+    );
     if let Some(spawner) = pack_spawner {
         remote_git = remote_git.with_pack_spawner(spawner);
     }

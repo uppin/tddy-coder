@@ -11,9 +11,9 @@
 //! | Agent            | Matching session row: `agent` |
 //! | Model            | `changeset.models[tag]` for that row’s `tag` |
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use chrono::{DateTime, Utc};
 use tddy_core::{
@@ -406,7 +406,8 @@ pub fn holds_worktree(
 }
 
 /// Copies enrichment display strings into a proto `SessionEntry` (daemon list path).
-pub fn apply_session_list_status_to_proto(git: &GitProgram, 
+pub fn apply_session_list_status_to_proto(
+    git: &GitProgram,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
     entry: &mut ProtoSessionEntry,
@@ -431,7 +432,8 @@ pub fn apply_session_list_status_to_proto(git: &GitProgram,
     entry.branch = status.branch;
     entry.pending_elicitation =
         crate::pending_elicitation::pending_elicitation_for_session_dir(session_dir);
-    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session(git, 
+    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session(
+        git,
         &status.recipe,
         session_dir,
     )
@@ -661,7 +663,8 @@ state:
             work_queue_id: String::new(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -718,7 +721,8 @@ state:
         };
 
         // When
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -775,7 +779,8 @@ orchestrator_session_id: home-session-1
         };
 
         // When
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -811,7 +816,8 @@ orchestrator_session_id: home-session-1
             session_id: "cli-orch-1".to_string(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1244,7 +1250,8 @@ sessions:
             work_queue_id: String::new(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut proto,
@@ -1482,7 +1489,8 @@ orchestrator_session_id: orch-sess-proto-xyz
             session_id: "child-proto-sess-1".to_string(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1720,7 +1728,8 @@ recipe: plan-pr-stack
             session_id: "orch-proto-recipe-sess".to_string(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1788,7 +1797,8 @@ recipe: bugfix
             session_id: "ctx-docs-sess".to_string(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,
@@ -1910,7 +1920,8 @@ state:
                 session_id: ATTACH_SESSION_ID.to_string(),
                 ..Default::default()
             };
-            apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+            apply_session_list_status_to_proto(
+                &tddy_workspace_bins::git_stub::git_program(),
                 Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
                 self.path(),
                 &mut entry,
@@ -2291,7 +2302,8 @@ state:
         };
 
         // When
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut entry,
@@ -2315,7 +2327,8 @@ state:
         };
 
         // When
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             &session_dir,
             &mut entry,
@@ -2390,7 +2403,8 @@ recipe: pr-stack
             session_id: "orch-proto-stack-sess".to_string(),
             ..Default::default()
         };
-        apply_session_list_status_to_proto(&tddy_workspace_bins::git_stub::git_program(), 
+        apply_session_list_status_to_proto(
+            &tddy_workspace_bins::git_stub::git_program(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             session_dir,
             &mut proto,

@@ -21,7 +21,10 @@ fn spawn_stub_presenter(
     ViewConnectionFactory,
     Arc<AtomicBool>,
 ) {
-    spawn_stub_presenter_with_recipe(initial_prompt, Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())))
+    spawn_stub_presenter_with_recipe(
+        initial_prompt,
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+    )
 }
 
 fn spawn_stub_presenter_with_recipe(
@@ -319,8 +322,12 @@ async fn free_prompting_second_prompt_produces_new_response() {
 async fn bugfix_demo_asks_two_questions_after_first_prompt() {
     // Given a VirtualTui session running the BugfixRecipe
     let _ = env_logger::builder().is_test(true).try_init();
-    let (_handle, factory, shutdown) =
-        spawn_stub_presenter_with_recipe(None, Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program())));
+    let (_handle, factory, shutdown) = spawn_stub_presenter_with_recipe(
+        None,
+        Arc::new(BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        )),
+    );
     let session = start_virtual_tui_session(&*factory, false).expect("session");
     let tk = TuiTestkit::new(session, 80, 24);
     tk.wait_for_text("feature description", Duration::from_secs(5))

@@ -60,7 +60,10 @@ impl SessionRoomRegistry {
 
     /// The source that measures a checkout this daemon holds — what [`Self::open`] and
     /// [`Self::ensure_open`] measure a room's worktree with.
-    fn local_checkout(&self, hosting: &SessionRoomHosting<'_>) -> Result<Arc<dyn WorktreeSource>, Status> {
+    fn local_checkout(
+        &self,
+        hosting: &SessionRoomHosting<'_>,
+    ) -> Result<Arc<dyn WorktreeSource>, Status> {
         let worktree_root = hosting.worktree_root.ok_or_else(|| {
             Status::internal(format!(
                 "session {} has no checkout on this host, so it cannot be measured locally; open its room with a remote source instead",
@@ -219,7 +222,8 @@ impl SessionRoomRegistry {
                 self.open_staged(
                     hosting,
                     service,
-                    self.local_checkout(hosting).map_err(RoomOpenFailure::Elsewhere)?,
+                    self.local_checkout(hosting)
+                        .map_err(RoomOpenFailure::Elsewhere)?,
                 )
                 .await?
             }

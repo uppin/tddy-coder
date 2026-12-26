@@ -7,9 +7,9 @@
 //! Which of the two applies is decided from how the process was started, before any I/O, so the
 //! decision is testable and cannot change under a transient connection failure.
 
-use tddy_git_exec_contract::GitProgram;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use anyhow::Context;
 use tddy_supervisor::spawn_broker::SUPERVISOR_SOCKET_ENV;

@@ -12,10 +12,10 @@
 //! `impl AgentRoster` changes its `impl` header and nothing in the body, and the `self.clone()` it
 //! hands to a task is textually the same.
 
-use tddy_git_exec_contract::GitResolver;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitResolver;
 
 use crate::seed_codebase;
 use crate::seed_codebase::SeededAgentClones;

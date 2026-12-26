@@ -111,7 +111,12 @@ fn a_current_home_is_zero_behind() {
     let trunk = Trunk::new();
 
     // When its freshness is checked
-    let freshness = base_freshness(&tddy_workspace_bins::git_stub::git_program(), &trunk.home, "origin/main").expect("freshness");
+    let freshness = base_freshness(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &trunk.home,
+        "origin/main",
+    )
+    .expect("freshness");
 
     // Then it is neither ahead nor behind
     assert_eq!((freshness.ahead, freshness.behind), (0, 0));
@@ -126,7 +131,12 @@ fn freshness_reports_the_home_behind_after_the_remote_trunk_moves() {
     let tip = trunk.lands("two");
 
     // When its freshness is checked
-    let freshness = base_freshness(&tddy_workspace_bins::git_stub::git_program(), &trunk.home, "origin/main").expect("freshness");
+    let freshness = base_freshness(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &trunk.home,
+        "origin/main",
+    )
+    .expect("freshness");
 
     // Then the fetch saw both: the home is two behind the new tip
     assert_eq!(
@@ -146,7 +156,12 @@ fn refresh_fast_forwards_the_home_to_the_remote_tip() {
     let tip = trunk.lands("landed");
 
     // When the home is refreshed
-    let after = refresh_home(&tddy_workspace_bins::git_stub::git_program(), &trunk.home, "origin/main").expect("a fast-forward");
+    let after = refresh_home(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &trunk.home,
+        "origin/main",
+    )
+    .expect("a fast-forward");
 
     // Then it is at the tip
     assert_eq!((after.behind, trunk.home_head()), (0, tip));
@@ -164,7 +179,11 @@ fn refresh_refuses_a_diverged_home_and_leaves_it_untouched() {
     trunk.lands("landed");
 
     // When the home is refreshed
-    let refused = refresh_home(&tddy_workspace_bins::git_stub::git_program(), &trunk.home, "origin/main");
+    let refused = refresh_home(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &trunk.home,
+        "origin/main",
+    );
 
     // Then it is refused as diverged and the home is where it was
     assert!(

@@ -1,11 +1,11 @@
 //! The two places a context directory's bytes come from: the worktree beside it, or bytes already
 //! fetched from the host holding it.
 
-use tddy_git_exec_contract::GitProgram;
 use crate::context_files::{read_context_file_bytes, read_context_file_bytes_within};
 use crate::context_sync::ContextSource;
 use std::path::PathBuf;
 use std::sync::PoisonError;
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_sandbox::{context_reach_on, ContextEntry, ContextManifest, ContextReach};
 
@@ -94,7 +94,8 @@ impl ContextSource for LocalWorktreeSource {
 
     fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status> {
         match self.held_reach().as_ref() {
-            Some(reach) => read_context_file_bytes_within(&self.git, 
+            Some(reach) => read_context_file_bytes_within(
+                &self.git,
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -102,7 +103,8 @@ impl ContextSource for LocalWorktreeSource {
                 self.max_bytes,
                 reach,
             ),
-            None => read_context_file_bytes(&self.git, 
+            None => read_context_file_bytes(
+                &self.git,
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),

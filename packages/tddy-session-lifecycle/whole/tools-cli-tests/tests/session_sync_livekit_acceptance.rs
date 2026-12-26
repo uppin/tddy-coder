@@ -235,7 +235,9 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     // `SessionRoomService.OpenSessionRoom`, which the syncer's attach calls and the plugin serves;
     // this suite exercises none of the families served above the lifecycle crate, so the room is
     // given none of them.
-    let rooms = Arc::new(SessionRoomRegistry::new(tddy_workspace_bins::git_stub::git_program()));
+    let rooms = Arc::new(SessionRoomRegistry::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ));
     let integrations = IntegrationStatusBoard::new();
     let livekit_reach = LiveKitSessionReach::new(
         config.clone(),

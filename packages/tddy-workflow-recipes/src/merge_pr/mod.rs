@@ -8,10 +8,10 @@ pub mod github;
 
 pub use hooks::{merge_pr_github_tools_awareness_line, MergePrWorkflowHooks};
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::workflow::graph::{Graph, GraphBuilder};
@@ -91,9 +91,7 @@ impl WorkflowRecipe for MergePrRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(MergePrWorkflowHooks::new(
-            self.git.clone(),
-            event_tx))
+        Arc::new(MergePrWorkflowHooks::new(self.git.clone(), event_tx))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

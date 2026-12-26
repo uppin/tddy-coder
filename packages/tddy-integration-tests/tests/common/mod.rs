@@ -30,7 +30,9 @@ pub fn tdd_recipe() -> Arc<dyn WorkflowRecipe> {
 
 /// Bugfix workflow recipe for integration tests (same behavior as tddy-coder).
 pub fn bugfix_recipe() -> Arc<dyn WorkflowRecipe> {
-    Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()))
+    Arc::new(BugfixRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ))
 }
 
 /// Session artifact manifest paired with [`tdd_recipe`] (same [`TddRecipe`] instance semantics).

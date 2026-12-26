@@ -19,8 +19,8 @@
 //! (`JailedSession::session_env`), and a pointer copied into the jail would name a host socket the
 //! jail cannot reach.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_cli_sessions::cli_session_manager::ExitHook;
 use tddy_core::session_pointer::{

@@ -394,10 +394,21 @@ impl GitEnv {
             .ok_or_else(|| format!("node '{}' owns no branch yet", node.node_id))?;
         let worktree = self.worktree_for(node, &repo_root)?;
         self.refuse_dirty_or_running(node, &worktree)?;
-        let old_base = tddy_work_queue::git_ops::merge_base(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &worktree, branch, base_ref)
-            .unwrap_or_else(|_| base_ref.to_string());
-        tddy_work_queue::git_ops::rebase_onto(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &repo_root, base_ref, &old_base, branch)
-            .map_err(|e| format!("rebase of {branch} onto {base_branch} failed: {e}"))?;
+        let old_base = tddy_work_queue::git_ops::merge_base(
+            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &worktree,
+            branch,
+            base_ref,
+        )
+        .unwrap_or_else(|_| base_ref.to_string());
+        tddy_work_queue::git_ops::rebase_onto(
+            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &repo_root,
+            base_ref,
+            &old_base,
+            branch,
+        )
+        .map_err(|e| format!("rebase of {branch} onto {base_branch} failed: {e}"))?;
         let token =
             project_push_token(&project, &self.identity, &self.github_cli, &self.os_user).ok();
         let identity = PushIdentity {
@@ -414,7 +425,8 @@ impl GitEnv {
             is_active: false,
             codebase: None,
         };
-        tddy_worktree_service::session_git_ops::run_git_op(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, 
+        tddy_worktree_service::session_git_ops::run_git_op(
+            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
             &target,
             GitOp::Push {
                 force_with_lease: true,
@@ -491,7 +503,7 @@ pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData)
             )
             .ok()
         })
-    .or_else(|| project.main_branch_ref.clone());
+        .or_else(|| project.main_branch_ref.clone());
     match reference
         .as_deref()
         .map(str::trim)

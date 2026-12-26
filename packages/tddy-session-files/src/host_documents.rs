@@ -12,8 +12,8 @@
 //! Product contract: `docs/ft/coder/session-attachments.md` + the amendment
 //! `docs/ft/coder/session-attachments.md` § Start-session materialization.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Component, Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::read_session_metadata;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -317,7 +317,8 @@ pub struct ResolvedHostDocument {
 /// [`contained_in_scope_root`] — rather than a second copy inlined here, so a caller reaching for
 /// the crate's path gate gets the check this path runs. The one rule that cannot live in either is
 /// `SESSION_WORKTREE`'s git listing, which needs the root the resolver just resolved.
-pub fn resolve_host_document(git: &GitProgram, 
+pub fn resolve_host_document(
+    git: &GitProgram,
     os_user: &str,
     tddy_data_dir: &Path,
     staging_base_dir: &Path,
@@ -326,7 +327,8 @@ pub fn resolve_host_document(git: &GitProgram,
     project_id: &str,
     relative_path: &str,
 ) -> Result<ResolvedHostDocument, Status> {
-    resolve_host_document_on(git, 
+    resolve_host_document_on(
+        git,
         &tddy_fs::DiskFs,
         os_user,
         tddy_data_dir,
@@ -340,7 +342,8 @@ pub fn resolve_host_document(git: &GitProgram,
 
 /// [`resolve_host_document`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
-pub fn resolve_host_document_on(git: &GitProgram, 
+pub fn resolve_host_document_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     os_user: &str,
     tddy_data_dir: &Path,
@@ -421,7 +424,8 @@ pub fn resolve_host_document_on(git: &GitProgram,
 /// Resolves a `HostDocumentRef` and reads its bytes, capped at [`MAX_HOST_DOCUMENT_BYTES`] — the
 /// unary transport's message-size budget. A file over the cap is refused rather than truncated;
 /// `stream_read_host_document` is the path for anything larger.
-pub fn read_host_document_bytes(git: &GitProgram, 
+pub fn read_host_document_bytes(
+    git: &GitProgram,
     os_user: &str,
     tddy_data_dir: &Path,
     staging_base_dir: &Path,
@@ -430,7 +434,8 @@ pub fn read_host_document_bytes(git: &GitProgram,
     project_id: &str,
     relative_path: &str,
 ) -> Result<HostDocumentBytes, Status> {
-    read_host_document_bytes_on(git, 
+    read_host_document_bytes_on(
+        git,
         &tddy_fs::DiskFs,
         os_user,
         tddy_data_dir,
@@ -444,7 +449,8 @@ pub fn read_host_document_bytes(git: &GitProgram,
 
 /// [`read_host_document_bytes`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
-pub fn read_host_document_bytes_on(git: &GitProgram, 
+pub fn read_host_document_bytes_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     os_user: &str,
     tddy_data_dir: &Path,
@@ -454,7 +460,8 @@ pub fn read_host_document_bytes_on(git: &GitProgram,
     project_id: &str,
     relative_path: &str,
 ) -> Result<HostDocumentBytes, Status> {
-    let resolved = resolve_host_document_on(git, 
+    let resolved = resolve_host_document_on(
+        git,
         fs,
         os_user,
         tddy_data_dir,

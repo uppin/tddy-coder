@@ -16,7 +16,11 @@ use crate::git_progress::GitProgress;
 
 /// Serve requests until the request pipe closes, then return once every request still running has
 /// written its result.
-pub(super) fn serve(git: GitProgram, request_reader: super::PipeEnd, response_writer: super::PipeEnd) {
+pub(super) fn serve(
+    git: GitProgram,
+    request_reader: super::PipeEnd,
+    response_writer: super::PipeEnd,
+) {
     log::info!("spawn_worker: started, waiting for requests");
     let response_writer = Arc::new(Mutex::new(response_writer));
     let git = &git;

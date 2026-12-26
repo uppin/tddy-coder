@@ -4,10 +4,10 @@
 //! [`crate::service_util::create_session_worktree`]. A test installs a double to hold, observe or
 //! wrap a cut without a `.git/hooks/post-checkout` script.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
 
@@ -28,7 +28,8 @@ pub trait WorktreeCut: Send + Sync {
 
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
-pub async fn run_worktree_cut(git: &GitProgram, 
+pub async fn run_worktree_cut(
+    git: &GitProgram,
     port: Option<&Arc<dyn WorktreeCut>>,
     timeout: Duration,
     op_label: &'static str,
@@ -44,7 +45,8 @@ pub async fn run_worktree_cut(git: &GitProgram,
                 .await
         }
         None => {
-            crate::service_util::create_session_worktree(git, 
+            crate::service_util::create_session_worktree(
+                git,
                 timeout,
                 op_label,
                 repo_root,

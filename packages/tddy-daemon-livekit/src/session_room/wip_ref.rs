@@ -1,4 +1,3 @@
-use tddy_git_exec_contract::GitProgram;
 use crate::session_room::delta_store::ActivityDelta;
 use crate::session_room::git_diff::diff_between;
 use log::warn;
@@ -7,6 +6,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use tddy_daemon_kernel::config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_git_exec_contract::GitProgram;
 use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_stdout_with};
 
 /// The tree object of `worktree_root`'s whole working tree, staged into a temporary index.
@@ -23,7 +23,8 @@ pub fn write_wip_tree_within(git: &GitProgram, worktree_root: &Path, budget: Dur
 /// Empty when the tree could not be written, for every reason alike: this feeds a poll whose only
 /// recourse is the next tick, and a tick with no tree produces no delta rather than a wrong one.
 fn write_wip_tree_by(git: &GitProgram, worktree_root: &Path, deadline: Instant) -> String {
-    let git_dir = git_stdout(git, 
+    let git_dir = git_stdout(
+        git,
         worktree_root,
         &["rev-parse", "--absolute-git-dir"],
         deadline,
@@ -105,7 +106,8 @@ pub fn seed_scratch_index_on(
 /// The distinction is the whole safety property. A client that is handed an empty patch records the
 /// tick as applied and moves its sequence past it, so an empty patch standing in for a failure is a
 /// change the mirror will never learn about and never reconcile.
-pub fn tick_delta(git: &GitProgram, 
+pub fn tick_delta(
+    git: &GitProgram,
     worktree_root: &Path,
     prev: &WorktreeSnapshot,
     next: &WorktreeSnapshot,
@@ -166,7 +168,8 @@ pub fn wip_ref_name(session_id: &str) -> String {
 ///
 /// Returns the commit sha. The ref is deleted when the session's room closes — see
 /// [`delete_wip_ref`] — so its objects become unreachable and ordinary `git gc` reclaims them.
-pub fn publish_wip_ref(git: &GitProgram, 
+pub fn publish_wip_ref(
+    git: &GitProgram,
     worktree_root: &Path,
     session_id: &str,
     head_commit: &str,
@@ -204,7 +207,8 @@ pub fn publish_wip_ref(git: &GitProgram,
         ));
     }
 
-    git_output(git, 
+    git_output(
+        git,
         worktree_root,
         &["update-ref", &wip_ref_name(session_id), &commit],
         &[],
@@ -225,9 +229,14 @@ const WIP_COMMIT_IDENTITY_EMAIL: &str = "tddy-daemon@tddy.invalid";
 /// would be pinned in the project repository forever, which is a leak measured in whole worktrees.
 /// A ref that was never published deletes without complaint — `git update-ref -d` treats an absent
 /// ref as already gone — so closing a room that never got as far as publishing one is not an error.
-pub fn delete_wip_ref(git: &GitProgram, worktree_root: &Path, session_id: &str) -> Result<(), String> {
+pub fn delete_wip_ref(
+    git: &GitProgram,
+    worktree_root: &Path,
+    session_id: &str,
+) -> Result<(), String> {
     let deadline = Instant::now() + DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
-    git_output(git, 
+    git_output(
+        git,
         worktree_root,
         &["update-ref", "-d", &wip_ref_name(session_id)],
         &[],

@@ -110,7 +110,8 @@ fn resolves_under_the_owning_sessions_work_queue_files_directory() {
     std::fs::write(item_dir.join("spec.md"), b"# the spec\n").expect("file");
 
     // When
-    let resolved = resolve_host_document(&tddy_workspace_bins::git_stub::git_program(), 
+    let resolved = resolve_host_document(
+        &tddy_workspace_bins::git_stub::git_program(),
         std::env::var("USER").expect("USER").as_str(),
         data.path(),
         Path::new("/nonexistent-staging-base"),
@@ -141,7 +142,8 @@ fn a_file_outside_the_scope_root_is_refused_even_when_it_exists() {
     std::fs::write(session_dir.join("secrets").join("spec.md"), b"no").expect("file");
 
     // When
-    let err = resolve_host_document(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = resolve_host_document(
+        &tddy_workspace_bins::git_stub::git_program(),
         std::env::var("USER").expect("USER").as_str(),
         data.path(),
         Path::new("/nonexistent-staging-base"),

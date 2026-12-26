@@ -74,7 +74,8 @@ fn a_move_whose_rebase_conflicts_records_the_git_failure_on_the_node_and_leaves_
     let gh = a_stack_github();
 
     // When — the operator moves n3 under n2
-    let result = set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), 
+    let result = set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
         dir,
         repo.path(),
         "n3",

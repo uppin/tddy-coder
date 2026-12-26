@@ -187,8 +187,16 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
     let gh = FakeGithub::new();
 
     // When — the operator repoints n2 onto the default branch, which no parent owns
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n2", DEFAULT_BRANCH, Some(DEFAULT_BRANCH), &gh)
-        .expect("repointing a branchless node should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        DEFAULT_BRANCH,
+        Some(DEFAULT_BRANCH),
+        &gh,
+    )
+    .expect("repointing a branchless node should succeed");
 
     // Then — the stranded parent is gone, so n2's base collapses to the default branch
     assert_eq!(parents_of(dir, "n2"), Vec::<String>::new());
@@ -209,8 +217,16 @@ fn repointing_a_branchless_node_makes_no_github_call() {
     let gh = FakeGithub::new();
 
     // When
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n2", DEFAULT_BRANCH, Some(DEFAULT_BRANCH), &gh)
-        .expect("repointing a branchless node should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        DEFAULT_BRANCH,
+        Some(DEFAULT_BRANCH),
+        &gh,
+    )
+    .expect("repointing a branchless node should succeed");
 
     // Then — a node with no branch has no PR of its own, so there is nothing to look up and nothing to
     // re-target: dropping the dead parent is the whole repoint
@@ -234,8 +250,16 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
     let gh = FakeGithub::new();
 
     // When — the operator repoints onto the surviving predecessor's branch
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", DEFAULT_BRANCH, Some(LIVE_BASE_BRANCH), &gh)
-        .expect("repointing onto a surviving parent should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        DEFAULT_BRANCH,
+        Some(LIVE_BASE_BRANCH),
+        &gh,
+    )
+    .expect("repointing onto a surviving parent should succeed");
 
     // Then — retain is the rule: only the parent that owns the target survives
     assert_eq!(parents_of(dir, "n3"), vec!["n2".to_string()]);
@@ -259,8 +283,16 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
     let gh = FakeGithub::new();
 
     // When
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n4", DEFAULT_BRANCH, Some(LIVE_BASE_BRANCH), &gh)
-        .expect("repointing a multi-parent node should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n4",
+        DEFAULT_BRANCH,
+        Some(LIVE_BASE_BRANCH),
+        &gh,
+    )
+    .expect("repointing a multi-parent node should succeed");
 
     // Then — repointing is a decision to stack on one predecessor, so n3's healthy edge is dropped
     // too and the node comes out single-parent. This is the intended collapse, not a casualty of the
@@ -284,8 +316,16 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
     let gh = FakeGithub::new();
 
     // When
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n2", DEFAULT_BRANCH, Some(DEFAULT_BRANCH), &gh)
-        .expect("repointing should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        DEFAULT_BRANCH,
+        Some(DEFAULT_BRANCH),
+        &gh,
+    )
+    .expect("repointing should succeed");
 
     // Then — a stale "open" phase no longer protects a dead parent
     assert_eq!(parents_of(dir, "n2"), Vec::<String>::new());
@@ -307,8 +347,16 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
 
     // When — the operator names the default branch as the target (rather than the `None` mode, which
     // `work_queue_repoint_acceptance.rs` covers)
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n2", DEFAULT_BRANCH, Some(DEFAULT_BRANCH), &gh)
-        .expect("repointing should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        DEFAULT_BRANCH,
+        Some(DEFAULT_BRANCH),
+        &gh,
+    )
+    .expect("repointing should succeed");
 
     // Then — the PR on GitHub follows the new base, so it no longer diffs against a dead branch
     assert_eq!(gh.patched_bases(), vec![(42, DEFAULT_BRANCH.to_string())]);
@@ -330,8 +378,16 @@ fn repointing_without_a_target_drops_merged_parents_only() {
     let gh = FakeGithub::new();
 
     // When — no target is named, so the original rule applies
-    repoint_work_item(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n2", DEFAULT_BRANCH, None, &gh)
-        .expect("repointing should succeed");
+    repoint_work_item(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n2",
+        DEFAULT_BRANCH,
+        None,
+        &gh,
+    )
+    .expect("repointing should succeed");
 
     // Then — the merged parent is dropped and the open one is kept, exactly as before
     assert_eq!(parents_of(dir, "n2"), vec!["n3".to_string()]);

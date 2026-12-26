@@ -75,8 +75,12 @@ impl GithubSource {
 
     /// The project's integration base ref, as `origin/main`.
     pub(super) fn default_branch(&self) -> Result<String, String> {
-        effective_integration_base_ref_for_project(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &self.projects_dir, &self.project_id)
-            .map_err(|e| format!("could not resolve the project's default branch: {e:#}"))
+        effective_integration_base_ref_for_project(
+            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &self.projects_dir,
+            &self.project_id,
+        )
+        .map_err(|e| format!("could not resolve the project's default branch: {e:#}"))
     }
 }
 

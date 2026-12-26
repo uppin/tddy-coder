@@ -3,11 +3,11 @@
 //! Implements RunnerHooks for the graph-flow path. Writes artifacts from context
 //! in after_task, reads artifacts into context in before_task.
 
-use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
 use tddy_core::changeset::{
@@ -188,7 +188,8 @@ impl RunnerHooks for TddWorkflowHooks {
 
             match task_id {
                 "acceptance-tests" => {
-                    hooks_common::ensure_worktree_for_session(&self.git, 
+                    hooks_common::ensure_worktree_for_session(
+                        &self.git,
                         &*self.fs,
                         &session_dir,
                         context,

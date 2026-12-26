@@ -14,8 +14,8 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Orchestrator sessions.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_actions::tool::HomeSection;
 use tddy_core::session_lifecycle::unified_session_dir_path;

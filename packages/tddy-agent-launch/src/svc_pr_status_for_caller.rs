@@ -58,7 +58,11 @@ impl LaunchSessions {
         ) {
             tddy_core::WorkQueueParentRoute::NoParent => Ok(None),
             tddy_core::WorkQueueParentRoute::Local => {
-                crate::supervised_start_checks::resolve_local_chain_base_ref(&self.git_program()?, lookup).await
+                crate::supervised_start_checks::resolve_local_chain_base_ref(
+                    &self.git_program()?,
+                    lookup,
+                )
+                .await
             }
             tddy_core::WorkQueueParentRoute::OwnedByPeer { daemon_instance_id } => {
                 let base_ref = self

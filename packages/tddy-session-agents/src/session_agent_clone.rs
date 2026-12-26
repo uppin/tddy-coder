@@ -18,11 +18,11 @@
 //! that is reported as a divergence before it is repaired — a mirror that repairs itself without
 //! saying so hides a real fault (AC40).
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use prost::Message as _;
 use tddy_daemon_extensions::RoomTokenMinter;

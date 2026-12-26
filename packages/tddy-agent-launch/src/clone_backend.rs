@@ -1,10 +1,10 @@
 //! Running one clone on whichever backend the daemon is configured with, carrying the environment
 //! the clone was planned with.
 
-use tddy_git_exec_contract::GitResolver;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_service::proto::session::CloneProgress;
 use tddy_spawn::clone_run::CloneHandle;

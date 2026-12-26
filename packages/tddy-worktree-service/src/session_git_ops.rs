@@ -11,8 +11,8 @@
 //!
 //! PRD: docs/ft/daemon/project-concept.md § Git tools.
 
-use tddy_git_exec_contract::GitProgram;
 use std::fmt;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::session_target::SessionTarget;
 
@@ -228,7 +228,8 @@ mod tests {
     // ── push remote (`#orchestrators` 10/11) ──────────────────────────────────────────────────
 
     fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
-        let out = &tddy_workspace_bins::git_stub::git_program().command()
+        let out = &tddy_workspace_bins::git_stub::git_program()
+            .command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")
@@ -286,7 +287,8 @@ mod tests {
         };
 
         // When its branch is pushed
-        let pushed = run_git_op(&tddy_workspace_bins::git_stub::git_program(), 
+        let pushed = run_git_op(
+            &tddy_workspace_bins::git_stub::git_program(),
             &a_target_at(&worktree),
             GitOp::Push {
                 force_with_lease: false,
@@ -351,7 +353,8 @@ mod tests {
             ..PushIdentity::default()
         };
 
-        let pushed = run_git_op(&tddy_workspace_bins::git_stub::git_program(), 
+        let pushed = run_git_op(
+            &tddy_workspace_bins::git_stub::git_program(),
             &a_target_at(&worktree),
             GitOp::Push {
                 force_with_lease: false,

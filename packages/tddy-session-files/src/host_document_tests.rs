@@ -92,7 +92,8 @@ fn read_host_document_resolves_session_artifact_scope_under_the_callers_os_user(
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"plan")), None);
 
     // When
-    let doc = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let doc = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -115,7 +116,8 @@ fn read_host_document_resolves_session_upload_scope_with_upload_id_slash_file_na
     let (data, _session_dir) = a_session_with_artifacts(None, Some(("u1", "notes.txt", b"notes")));
 
     // When
-    let doc = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let doc = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -157,7 +159,8 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
     .unwrap();
 
     // When
-    let doc = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let doc = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -179,7 +182,8 @@ fn read_host_document_refuses_a_relative_path_with_dotdot_segments() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"x")), None);
 
     // When / Then
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -203,7 +207,8 @@ fn read_host_document_refuses_a_session_upload_path_that_names_no_drop() {
     let (data, _session_dir) = a_session_with_artifacts(None, Some(("u1", "notes.txt", b"notes")));
 
     // When — the file is addressed without its drop
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -231,7 +236,8 @@ fn read_host_document_refuses_an_absolute_relative_path() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("PRD.md", b"x")), None);
 
     // When / Then
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -254,7 +260,8 @@ fn read_host_document_refuses_a_file_over_the_cap_without_truncating() {
     );
 
     // When / Then
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -275,7 +282,8 @@ fn read_host_document_returns_bytes_verbatim_for_a_binary_file() {
     let (data, _session_dir) = a_session_with_artifacts(Some(("img.bin", &bin)), None);
 
     // When
-    let doc = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let doc = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -297,7 +305,8 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
     // Given — a git repo with a tracked file and a gitignored file
     let repo = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        &tddy_workspace_bins::git_stub::git_program().command()
+        &tddy_workspace_bins::git_stub::git_program()
+            .command()
             .args(args)
             .current_dir(repo.path())
             .env("GIT_AUTHOR_NAME", "T")
@@ -321,7 +330,8 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
     write_session_metadata(&session_dir, Some(repo.path().to_str().unwrap()));
 
     // When / Then — the gitignored file is not surfaced by the listing, so it is refused
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),
@@ -349,7 +359,8 @@ fn read_host_document_refuses_a_symlinked_file_escaping_the_scope_root() {
     std::os::unix::fs::symlink(&outside_file, artifacts.join("escape.md")).unwrap();
 
     // When / Then — the symlink resolves outside the artifacts root, so it is refused
-    let err = read_host_document_bytes(&tddy_workspace_bins::git_stub::git_program(), 
+    let err = read_host_document_bytes(
+        &tddy_workspace_bins::git_stub::git_program(),
         &caller(),
         data.path(),
         unused_staging_base(),

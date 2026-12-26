@@ -48,7 +48,9 @@ fn a_commit_flow_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
     let clone = repo.clone.clone();
 
     // When the commit flow fetches
-    let (fetched, took) = a_fetch_that_must_end(move || CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), clone).fetch());
+    let (fetched, took) = a_fetch_that_must_end(move || {
+        CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), clone).fetch()
+    });
 
     // Then it fails at the bound, saying the fetch was killed for not answering
     let refusal = fetched.expect_err("a fetch nobody answers must fail").0;
@@ -71,7 +73,14 @@ fn a_single_ref_fetch_from_a_remote_that_never_answers_fails_at_the_bound() {
     let clone = repo.clone.clone();
 
     // When one branch is fetched for a pull or rebase
-    let (fetched, _) = a_fetch_that_must_end(move || fetch_ref(&tddy_workspace_bins::git_stub::git_program(), &clone, "origin", "feat/one"));
+    let (fetched, _) = a_fetch_that_must_end(move || {
+        fetch_ref(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &clone,
+            "origin",
+            "feat/one",
+        )
+    });
 
     // Then it fails at the bound
     let refusal = format!("{}", fetched.expect_err("a fetch nobody answers must fail"));

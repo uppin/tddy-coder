@@ -5,9 +5,9 @@
 //! the host bridge a jail's relayed call arrives on (which has no token and is bound to its session
 //! by the runner instead).
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeSet;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use serde_json::{json, Value};
 use tddy_rpc::Status;
@@ -35,7 +35,8 @@ use tddy_subagent_worktree::{
 ///
 /// An id that could escape its directory or branch namespace is refused before anything is looked
 /// up.
-pub async fn run_conversation_worktree_op(git: &GitProgram, 
+pub async fn run_conversation_worktree_op(
+    git: &GitProgram,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,

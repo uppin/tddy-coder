@@ -6,10 +6,10 @@
 //! user, the project to *this* host's main repo, and — for anything that touches a path — gate on
 //! git's own `worktree list`, so filesystem access can never escape a real checkout.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
@@ -235,7 +235,8 @@ impl WorktreeService for WorktreeServiceImpl {
         let wt_blocking = worktree_path.clone();
         let git = self.git.clone();
         let removed = blocking_within(self.request_timeout(), "RemoveWorktree", move || {
-            Ok(worktrees::remove_worktree_under_repo(&git, 
+            Ok(worktrees::remove_worktree_under_repo(
+                &git,
                 &repo_blocking,
                 &wt_blocking,
             ))
@@ -282,7 +283,8 @@ impl WorktreeService for WorktreeServiceImpl {
         let wt_blocking = worktree_path.clone();
         let git = self.git.clone();
         let cleaned = blocking_within(self.request_timeout(), "CleanWorktree", move || {
-            Ok(worktrees::clean_worktree_under_repo(&git, 
+            Ok(worktrees::clean_worktree_under_repo(
+                &git,
                 &repo_blocking,
                 &wt_blocking,
             ))
@@ -342,19 +344,21 @@ impl WorktreeService for WorktreeServiceImpl {
             self.request_timeout(),
             "RestoreSessionWorktree",
             move || {
-                Ok(tddy_core::resolve_persisted_worktree_integration_base_for_session(
-                    &git,
-                    &session_dir_blocking,
-                    &repo_blocking,
-                )
-                .and_then(|base_ref| {
-                    tddy_core::setup_worktree_for_session_with_integration_base(
+                Ok(
+                    tddy_core::resolve_persisted_worktree_integration_base_for_session(
                         &git,
-                        &repo_blocking,
                         &session_dir_blocking,
-                        &base_ref,
+                        &repo_blocking,
                     )
-                }))
+                    .and_then(|base_ref| {
+                        tddy_core::setup_worktree_for_session_with_integration_base(
+                            &git,
+                            &repo_blocking,
+                            &session_dir_blocking,
+                            &base_ref,
+                        )
+                    }),
+                )
             },
         )
         .await?;
@@ -385,7 +389,8 @@ impl WorktreeService for WorktreeServiceImpl {
         let fs = Arc::clone(&self.fs);
         let git = self.git.clone();
         let entries = blocking_within(self.request_timeout(), "ListWorktreeDirectory", move || {
-            Ok(crate::worktree_files::list_worktree_directory_entries_on(&git, 
+            Ok(crate::worktree_files::list_worktree_directory_entries_on(
+                &git,
                 &*fs,
                 &worktree_root,
                 &rel_path,
@@ -416,7 +421,8 @@ impl WorktreeService for WorktreeServiceImpl {
         let fs = Arc::clone(&self.fs);
         let git = self.git.clone();
         let content = blocking_within(self.request_timeout(), "ReadWorktreeFile", move || {
-            Ok(crate::worktree_files::read_worktree_file_utf8_on(&git, 
+            Ok(crate::worktree_files::read_worktree_file_utf8_on(
+                &git,
                 &*fs,
                 &worktree_root,
                 &rel_path,
@@ -459,7 +465,8 @@ impl WorktreeService for WorktreeServiceImpl {
             self.request_timeout(),
             "StreamReadWorktreeFile",
             move || {
-                Ok(crate::worktree_files::read_worktree_file_bytes_on(&git, 
+                Ok(crate::worktree_files::read_worktree_file_bytes_on(
+                    &git,
                     &*fs,
                     &worktree_root,
                     &rel_path,
@@ -512,7 +519,8 @@ impl WorktreeService for WorktreeServiceImpl {
             self.request_timeout(),
             "StreamWorktreeStats: git worktree list + diff",
             move || {
-                Ok(worktrees::project_worktree_snapshot(&git, 
+                Ok(worktrees::project_worktree_snapshot(
+                    &git,
                     &repo,
                     &snapshot_calculator,
                     &snapshot_project,
@@ -649,7 +657,13 @@ impl WorktreeService for WorktreeServiceImpl {
         let listed = blocking_within(
             self.request_timeout(),
             "CalculateWorktreeSize: worktree membership check",
-            move || Ok(worktrees::worktree_path_is_listed(&git, &repo_check, &wt_check)),
+            move || {
+                Ok(worktrees::worktree_path_is_listed(
+                    &git,
+                    &repo_check,
+                    &wt_check,
+                ))
+            },
         )
         .await?;
         if !listed {

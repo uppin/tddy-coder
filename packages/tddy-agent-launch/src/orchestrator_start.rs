@@ -121,7 +121,8 @@ impl LaunchSessions {
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());
         if placed_on_the_shared_home {
             let trunk = main_branch_ref_of(&self.git_program()?, &projects_dir, &project)?;
-            let worktree = ensure_session_home_worktree(&self.git_program()?, 
+            let worktree = ensure_session_home_worktree(
+                &self.git_program()?,
                 &repo_root,
                 &worktrees_root,
                 &project.project_id,
@@ -172,7 +173,12 @@ impl LaunchSessions {
             .ok_or_else(|| {
                 Status::failed_precondition("the orchestrator has no worktree to resume in")
             })?;
-        crate::svc_ensure_project_home::fast_forward_home(&self.git_program()?, &projects_dir, &home, &project)
+        crate::svc_ensure_project_home::fast_forward_home(
+            &self.git_program()?,
+            &projects_dir,
+            &home,
+            &project,
+        )
     }
 
     /// The OS user the token's login maps to.

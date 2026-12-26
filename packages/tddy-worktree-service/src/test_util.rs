@@ -5,9 +5,9 @@
 //! one because `tddy-daemon` depends on this crate and not the other way round, and a test-only
 //! dependency back would make the graph cyclic for a `TEST_TOKEN`.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
@@ -52,11 +52,7 @@ pub fn test_user_resolver() -> SessionUserResolver {
 }
 
 /// A [`WorktreeServiceImpl`] rooted at `tddy_data_dir`, serving `os_user`.
-pub fn test_service(
-    git: GitProgram,
-    tddy_data_dir: PathBuf,
-    os_user: &str,
-) -> WorktreeServiceImpl {
+pub fn test_service(git: GitProgram, tddy_data_dir: PathBuf, os_user: &str) -> WorktreeServiceImpl {
     WorktreeServiceImpl::new(
         git,
         test_config_for_os_user(os_user),

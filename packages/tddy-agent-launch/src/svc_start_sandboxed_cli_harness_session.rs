@@ -162,7 +162,8 @@ impl LaunchSessions {
         let CliWorktree {
             path: worktree_path,
             ..
-        } = provision_cli_worktree(&self.git_program()?, 
+        } = provision_cli_worktree(
+            &self.git_program()?,
             &*self.fs,
             &CliWorktreeStart {
                 session_type: kind.name,
@@ -228,7 +229,8 @@ impl LaunchSessions {
             os_user,
         )?;
         let dirs = prepare_jail_dirs(&*self.fs, &session_dir)?;
-        prepare_jail_context_dir(&self.git_program()?, 
+        prepare_jail_context_dir(
+            &self.git_program()?,
             &tddy_session_files::context_files::context_globs(
                 self.coding_agents
                     .agents()

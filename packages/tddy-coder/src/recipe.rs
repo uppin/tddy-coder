@@ -2,8 +2,8 @@
 //!
 //! Delegates to [`tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name`] (single source of truth).
 
-use tddy_git_exec_contract::GitProgram;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::WorkflowRecipe;
 pub use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
@@ -41,8 +41,16 @@ mod tests {
 
     #[test]
     fn resolver_matches_exported_function() {
-        let a = resolve_workflow_recipe_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd");
-        let b = WorkflowRecipeResolver::from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "tdd").expect("tdd via resolver");
+        let a = resolve_workflow_recipe_from_cli_name(
+            &tddy_workspace_bins::git_stub::git_program(),
+            "tdd",
+        )
+        .expect("tdd");
+        let b = WorkflowRecipeResolver::from_cli_name(
+            &tddy_workspace_bins::git_stub::git_program(),
+            "tdd",
+        )
+        .expect("tdd via resolver");
         assert_eq!(a.name(), b.name());
     }
 }

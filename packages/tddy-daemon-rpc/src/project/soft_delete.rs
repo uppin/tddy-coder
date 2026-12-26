@@ -72,7 +72,11 @@ impl ProjectRpcHandler {
                 .await
             }
             Err(e) => {
-                log::warn!("list project {}: no default remote: {}", row.project_id, e.message());
+                log::warn!(
+                    "list project {}: no default remote: {}",
+                    row.project_id,
+                    e.message()
+                );
                 String::new()
             }
         };
