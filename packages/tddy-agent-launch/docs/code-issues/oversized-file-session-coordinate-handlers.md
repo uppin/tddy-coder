@@ -15,6 +15,7 @@
 | 2026-12-20 | 512 → 511 | First recorded by #1268's wrap gate. The file was already over budget at the merge-base (512); this PR shrank it by one line (5 added, 6 removed at the streamed-start spawn) and did not grow it. Every other `#start-tab` node (n3 #1275, n4 #1277, n5 #1279, n6 #1283, n7 #1280, n8 #1281) touches this file, so a split here would cascade conflicts through the stack; deferred to a follow-up branch after the stack lands |
 | 2026-12-20 | 511 → 523 | **Worse** by 12 in #1275 (`#start-tab` 3/8): `list_sessions_at_session_coordinate` answers local starts and `watch_sessions` passes `include_starts`. Still open, unclaimed; the same post-stack sweep owns the split |
 | 2026-12-21 | 523 → 530 | **Worse** by 7 in #1283 (`#start-tab` 6/8): `list_sessions_at_session_coordinate` passes `include_starts` to the peer ask and merges peers' starts beside this host's own. Still open, unclaimed; the same post-stack sweep owns the split |
+| 2026-12-26 | 531 | unchanged (531 → 531): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 
 ## What would close it
 

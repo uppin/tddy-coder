@@ -110,6 +110,7 @@ pub fn start_session_toolcall_listener(
                 Err(_) => break,
             };
             let service = ToolcallRpcService::with_transition_handler(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 tx.clone(),
                 Arc::clone(&session_dir),
                 Arc::clone(&repo_root),

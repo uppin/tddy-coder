@@ -25,7 +25,9 @@ use tddy_actions::testing::a_tool_host;
 use futures_util::StreamExt;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{load_agent_registry, CURSOR_SPEC_YAML};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -395,7 +397,7 @@ impl ACursorDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     pub async fn resume(&self, session_id: &str) {
@@ -414,11 +416,12 @@ impl ACursorDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }

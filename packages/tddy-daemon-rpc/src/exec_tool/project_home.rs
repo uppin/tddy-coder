@@ -294,7 +294,7 @@ impl ExecToolRpcHandler {
         let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
             Status::not_found(format!(
                 "session {session_id}: cannot read its record to tell which tools it is offered ({e})"
             ))

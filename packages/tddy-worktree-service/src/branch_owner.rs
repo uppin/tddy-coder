@@ -69,7 +69,7 @@ pub fn find_session_owning_branch(
         let session_dir = sessions_base
             .join(SESSIONS_SUBDIR)
             .join(&session.session_id);
-        let Ok(changeset) = tddy_core::read_changeset(&session_dir) else {
+        let Ok(changeset) = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir) else {
             continue;
         };
         if changeset.branch.as_deref() != Some(branch) {

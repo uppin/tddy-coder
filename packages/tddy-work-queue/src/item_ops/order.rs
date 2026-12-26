@@ -105,20 +105,21 @@ pub fn move_work_item(
         }
     };
 
-    let stack = tddy_core::changeset::read_session_stack(session_dir)
-        .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
-        .unwrap_or_default();
+    let stack =
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
+            .unwrap_or_default();
     if stack.node(node_id).is_none() {
         return Err(format!("{OP}: node '{node_id}' not found"));
     }
 
-    update_stack_atomic(session_dir, |stack| {
+    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), session_dir, |stack| {
         assign_missing_display_order(stack);
         swap_with_neighbour(stack, node_id, up);
     })
     .map_err(|e| format!("{OP}: failed to write stack: {e}"))?;
 
-    read_session_stack(session_dir)
+    read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
         .map_err(|e| format!("{OP}: failed to reload stack: {e}"))
         .map(Option::unwrap_or_default)
 }

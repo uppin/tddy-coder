@@ -19,6 +19,8 @@ pub const POPULATE_TASK_KIND: &str = "session_catalog_populate";
 /// Scans a session's action manifests and (via the injected provider) its build targets, then
 /// rebuilds the catalog at `pool` in one transaction.
 pub struct PopulateCatalogTask {
+    /// The filesystem the session and repository manifests are discovered through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub pool: SqlitePool,
     pub session_dir: PathBuf,
     pub repo_root: Option<PathBuf>,
@@ -39,7 +41,7 @@ impl TaskBody for PopulateCatalogTask {
 
         // 1. Action manifests, via the existing glob-based discovery.
         let manifests = list_action_summaries_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             Some(&self.session_dir),
             self.repo_root.as_deref(),
             &self.tddy_data_dir,

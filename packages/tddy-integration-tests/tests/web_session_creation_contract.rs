@@ -9,7 +9,7 @@ mod common;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_with_id_on;
 use tddy_core::session_metadata::SESSION_METADATA_FILENAME;
 use tddy_core::workflow::graph::ExecutionStatus;
@@ -82,7 +82,8 @@ async fn session_yaml_and_changeset_yaml_must_be_in_same_directory() {
     let daemon_session_dir =
         create_session_dir_with_id_on(&tddy_fs::DiskFs, &tddy_data_dir, &session_id)
             .expect("create daemon session dir");
-    tddy_core::write_initial_tool_session_metadata(
+    tddy_core::write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &daemon_session_dir,
         tddy_core::InitialToolSessionMetadataOpts {
             project_id: "proj-1".to_string(),
@@ -201,7 +202,8 @@ async fn changeset_yaml_must_be_written_on_prompt_submission_not_deferred_to_bef
         .expect("create session dir");
 
     // Simulate daemon writing .session.yaml (happens at process start, before any prompt)
-    tddy_core::write_initial_tool_session_metadata(
+    tddy_core::write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         tddy_core::InitialToolSessionMetadataOpts {
             project_id: "proj-1".to_string(),
@@ -230,7 +232,8 @@ async fn changeset_yaml_must_be_written_on_prompt_submission_not_deferred_to_bef
     };
 
     // When
-    write_changeset(&session_dir, &init_cs).expect("write changeset on first prompt");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs)
+        .expect("write changeset on first prompt");
 
     // CONTRACT: changeset.yaml must exist in the session directory immediately after the
     // prompt is received — before the workflow engine starts processing.
@@ -242,7 +245,8 @@ async fn changeset_yaml_must_be_written_on_prompt_submission_not_deferred_to_bef
         session_dir.display()
     );
 
-    let cs = read_changeset(&session_dir).expect("changeset.yaml should be readable");
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("changeset.yaml should be readable");
     assert_eq!(
         cs.initial_prompt.as_deref(),
         Some(initial_prompt),

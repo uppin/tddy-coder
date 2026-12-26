@@ -202,7 +202,7 @@ impl DaemonStackGitTools {
         // The caller's own type and model are the defaults; a caller held on another host has
         // no record here to read them from, so an unnamed model then stays the start's default.
         let caller_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let caller_meta = tddy_core::read_session_metadata(&caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

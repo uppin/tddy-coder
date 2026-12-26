@@ -11,17 +11,23 @@ use tddy_git_exec_contract::GitProgram;
 pub use tddy_git::*;
 
 use crate::branch_worktree_intent;
-use crate::changeset::{read_changeset, write_changeset, BranchWorktreeIntent};
+use crate::changeset::{read_changeset_on, write_changeset_on, BranchWorktreeIntent};
+pub use crate::persisted_integration_base::{
+    resolve_persisted_worktree_integration_base_for_session,
+    resolve_persisted_worktree_integration_base_for_session_with_ssh_env,
+};
 
 /// Create worktree for a session using an explicit integration base ref (e.g. `origin/main`).
 pub fn setup_worktree_for_session_with_integration_base(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_integration_base_impl(
         git,
+        fs,
         repo_root,
         session_dir,
         integration_base_ref,
@@ -33,6 +39,7 @@ pub fn setup_worktree_for_session_with_integration_base(
 /// fetches run through that environment's agent instead of the daemon's own.
 pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
@@ -40,6 +47,7 @@ pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_integration_base_impl(
         git,
+        fs,
         repo_root,
         session_dir,
         integration_base_ref,
@@ -49,6 +57,7 @@ pub fn setup_worktree_for_session_with_integration_base_and_ssh_env(
 
 fn setup_worktree_for_session_with_integration_base_impl(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     integration_base_ref: &str,
@@ -60,7 +69,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
         repo_root.display(),
         integration_base_ref
     );
-    let mut cs = read_changeset(session_dir).map_err(|e| e.to_string())?;
+    let mut cs = read_changeset_on(fs, session_dir).map_err(|e| e.to_string())?;
 
     branch_worktree_intent::validate_workflow_branch_intent(&cs)?;
 
@@ -86,7 +95,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
                         git,
-                        &tddy_fs::DiskFs,
+                        fs,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -95,7 +104,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     cs.worktree = Some(worktree_path.to_string_lossy().to_string());
                     cs.branch = Some(actual_branch);
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
-                    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                     log::debug!(
                         "setup_worktree_for_session_with_integration_base: worktree_path={}",
                         worktree_path.display()
@@ -149,7 +158,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                         // worktree the daemon cut).
                         cs.branch = Some(branch_name.clone());
                         cs.repo_path = Some(existing.to_string_lossy().to_string());
-                        write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                        write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                         return Ok(existing);
                     }
                     let worktree_name = cs
@@ -157,7 +166,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let worktree_path = add_worktree_for_existing_branch_on(
                         git,
-                        &tddy_fs::DiskFs,
+                        fs,
                         repo_root,
                         &worktree_name,
                         &branch_name,
@@ -165,7 +174,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
                     cs.worktree = Some(worktree_path.to_string_lossy().to_string());
                     cs.branch = Some(branch_name.clone());
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
-                    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                     log::debug!(
                         "setup_worktree_for_session_with_integration_base: worktree_path={}",
                         worktree_path.display()
@@ -204,13 +213,13 @@ fn setup_worktree_for_session_with_integration_base_impl(
         // reads `changeset.worktree` as exactly the worktree the daemon cut).
         cs.branch = Some(branch.clone());
         cs.repo_path = Some(existing.to_string_lossy().to_string());
-        write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+        write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
         return Ok(existing);
     }
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
         git,
-        &tddy_fs::DiskFs,
+        fs,
         repo_root,
         &worktree_name,
         &branch,
@@ -220,7 +229,7 @@ fn setup_worktree_for_session_with_integration_base_impl(
     cs.worktree = Some(worktree_path.to_string_lossy().to_string());
     cs.branch = Some(actual_branch);
     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
-    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
 
     log::debug!(
         "setup_worktree_for_session_with_integration_base: worktree_path={}",
@@ -237,11 +246,13 @@ fn setup_worktree_for_session_with_integration_base_impl(
 /// `origin/HEAD`).
 pub fn setup_worktree_for_session(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_ssh_env(
         git,
+        fs,
         repo_root,
         session_dir,
         &GitRemoteSshEnv::ambient(),
@@ -251,6 +262,7 @@ pub fn setup_worktree_for_session(
 /// [`setup_worktree_for_session`] with a settled ssh environment.
 pub fn setup_worktree_for_session_with_ssh_env(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     ssh_env: &GitRemoteSshEnv,
@@ -263,6 +275,7 @@ pub fn setup_worktree_for_session_with_ssh_env(
         resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
     setup_worktree_for_session_with_integration_base_impl(
         git,
+        fs,
         repo_root,
         session_dir,
         &integration_base_ref,
@@ -282,12 +295,14 @@ pub fn setup_worktree_for_session_with_ssh_env(
 /// the multi-segment ref, creates the worktree from that tip, and persists both fields.
 pub fn setup_worktree_for_session_with_optional_chain_base(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_optional_chain_base_impl(
         git,
+        fs,
         repo_root,
         session_dir,
         optional_chain_base_ref,
@@ -299,6 +314,7 @@ pub fn setup_worktree_for_session_with_optional_chain_base(
 /// its fetches run through that environment's agent instead of the daemon's own.
 pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
@@ -306,6 +322,7 @@ pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
 ) -> Result<PathBuf, String> {
     setup_worktree_for_session_with_optional_chain_base_impl(
         git,
+        fs,
         repo_root,
         session_dir,
         optional_chain_base_ref,
@@ -315,6 +332,7 @@ pub fn setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
 
 fn setup_worktree_for_session_with_optional_chain_base_impl(
     git: &GitProgram,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     session_dir: &Path,
     optional_chain_base_ref: Option<&str>,
@@ -348,7 +366,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
             }
         };
 
-    let mut cs = read_changeset(session_dir).map_err(|e| e.to_string())?;
+    let mut cs = read_changeset_on(fs, session_dir).map_err(|e| e.to_string())?;
 
     branch_worktree_intent::validate_workflow_branch_intent(&cs)?;
 
@@ -374,7 +392,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let (worktree_path, actual_branch) = create_worktree_with_retry(
                         git,
-                        &tddy_fs::DiskFs,
+                        fs,
                         repo_root,
                         &worktree_name,
                         &new_name,
@@ -385,7 +403,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.map(|s| s.to_string());
-                    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                     log::debug!(
                         "setup_worktree_for_session_with_optional_chain_base: worktree_path={} effective_base={}",
                         worktree_path.display(),
@@ -440,7 +458,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                         cs.effective_worktree_integration_base_ref =
                             Some(integration_base_ref.clone());
                         cs.worktree_integration_base_ref = user_chain_ref.map(|s| s.to_string());
-                        write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                        write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                         return Ok(existing);
                     }
                     let worktree_name = cs
@@ -448,7 +466,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                         .ok_or_else(|| "no worktree suggestion or name for worktree".to_string())?;
                     let worktree_path = add_worktree_for_existing_branch_on(
                         git,
-                        &tddy_fs::DiskFs,
+                        fs,
                         repo_root,
                         &worktree_name,
                         &branch_name,
@@ -458,7 +476,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
                     cs.repo_path = Some(worktree_path.to_string_lossy().to_string());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.map(|s| s.to_string());
-                    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+                    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
                     log::debug!(
                         "setup_worktree_for_session_with_optional_chain_base: worktree_path={} effective_base={}",
                         worktree_path.display(),
@@ -509,13 +527,13 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
         cs.repo_path = Some(existing.to_string_lossy().to_string());
         cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
         cs.worktree_integration_base_ref = user_chain_ref.map(|s| s.to_string());
-        write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+        write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
         return Ok(existing);
     }
 
     let (worktree_path, actual_branch) = create_worktree_with_retry(
         git,
-        &tddy_fs::DiskFs,
+        fs,
         repo_root,
         &worktree_name,
         &branch,
@@ -528,7 +546,7 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
     cs.worktree_integration_base_ref = user_chain_ref.map(|s| s.to_string());
 
-    write_changeset(session_dir, &cs).map_err(|e| e.to_string())?;
+    write_changeset_on(fs, session_dir, &cs).map_err(|e| e.to_string())?;
 
     log::debug!(
         "setup_worktree_for_session_with_optional_chain_base: worktree_path={} effective_base={}",
@@ -536,59 +554,6 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
         integration_base_ref
     );
     Ok(worktree_path)
-}
-
-/// Resolves which integration base ref resume / follow-up worktree operations must use for this session.
-///
-/// Prefers persisted [`Changeset::effective_worktree_integration_base_ref`], then
-/// [`Changeset::worktree_integration_base_ref`], otherwise [`resolve_default_integration_base_ref`].
-pub fn resolve_persisted_worktree_integration_base_for_session(
-    git: &GitProgram,
-    session_dir: &Path,
-    repo_root: &Path,
-) -> Result<String, String> {
-    resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
-        git,
-        session_dir,
-        repo_root,
-        &GitRemoteSshEnv::ambient(),
-    )
-}
-
-/// [`resolve_persisted_worktree_integration_base_for_session`] with a settled ssh environment,
-/// used when it must fetch to resolve the default base.
-pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
-    git: &GitProgram,
-    session_dir: &Path,
-    repo_root: &Path,
-    ssh_env: &GitRemoteSshEnv,
-) -> Result<String, String> {
-    log::info!(
-        "resolve_persisted_worktree_integration_base_for_session: session_dir={} repo={}",
-        session_dir.display(),
-        repo_root.display()
-    );
-    let cs = read_changeset(session_dir).map_err(|e| e.to_string())?;
-    if let Some(ref eff) = cs.effective_worktree_integration_base_ref {
-        log::debug!(
-            "resolve_persisted_worktree_integration_base_for_session: using persisted effective ref={}",
-            eff
-        );
-        return Ok(eff.clone());
-    }
-    if let Some(ref user) = cs.worktree_integration_base_ref {
-        log::debug!(
-            "resolve_persisted_worktree_integration_base_for_session: using persisted user chain ref={}",
-            user
-        );
-        return Ok(user.clone());
-    }
-    let resolved = resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
-    log::debug!(
-        "resolve_persisted_worktree_integration_base_for_session: no persisted base; resolved default={}",
-        resolved
-    );
-    Ok(resolved)
 }
 
 #[cfg(test)]
@@ -711,10 +676,11 @@ mod integration_base_red_tests {
             worktree_suggestion: Some("feature-x".to_string()),
             ..Default::default()
         };
-        crate::changeset::write_changeset(&session_dir, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
         let r = setup_worktree_for_session_with_integration_base(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             &repo,
             &session_dir,
             "origin/main",
@@ -774,10 +740,11 @@ mod chain_pr_red_tests {
             worktree_integration_base_ref: Some("origin/feature/pr-base".to_string()),
             ..Default::default()
         };
-        crate::changeset::write_changeset(&session_dir, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
         let resolved = resolve_persisted_worktree_integration_base_for_session(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &repo,
         );

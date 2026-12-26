@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_host_service::coder_workspaces::CoderCredentialSource;
 use tddy_remote_shell::RemoteShell;
 use tddy_rpc::{Code, Status};
@@ -61,11 +61,12 @@ impl TabTargetShell for SessionTargetShells {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let metadata = read_session_metadata(session_dir).map_err(|error| {
-            Status::failed_precondition(format!(
-                "the record of session {session} could not be read: {error}"
-            ))
-        })?;
+        let metadata =
+            read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|error| {
+                Status::failed_precondition(format!(
+                    "the record of session {session} could not be read: {error}"
+                ))
+            })?;
         let target = metadata.target.ok_or_else(|| {
             Status::failed_precondition(format!("session {session} records no target"))
         })?;

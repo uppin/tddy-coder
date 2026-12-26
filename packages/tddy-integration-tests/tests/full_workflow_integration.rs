@@ -13,7 +13,7 @@ use common::{
 };
 use rstest::rstest;
 use std::sync::Arc;
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::hooks::RunnerHooks;
 use tddy_core::workflow::ids::WorkflowState;
@@ -41,7 +41,7 @@ async fn full_workflow_chains_all_steps() {
         initial_prompt: Some("Build auth".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_OUTPUT);
@@ -96,7 +96,7 @@ async fn full_workflow_chains_all_steps() {
         "plan+at+red+green+evaluate+validate+refactor+update-docs (no demo), got {}",
         inv_count
     );
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_eq!(changeset.state.current, WorkflowState::new("DocsUpdated"));
 
     let _ = std::fs::remove_dir_all(&output_dir);
@@ -163,7 +163,7 @@ async fn full_workflow_with_stub_backend_reaches_green_complete() {
     let result = run_goal_until_done(&engine, "green", ctx).await.unwrap();
     assert!(!matches!(result.status, ExecutionStatus::Error(_)));
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert!(
         matches!(
             changeset.state.current.as_str(),
@@ -353,7 +353,10 @@ async fn full_workflow_includes_demo_and_evaluate() {
     assert!(!matches!(result.status, ExecutionStatus::Error(_)));
 
     assert_eq!(
-        read_changeset(&session_dir).unwrap().state.current,
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap()
+            .state
+            .current,
         WorkflowState::new("DocsUpdated")
     );
     assert_eq!(backend.invocations().len(), 9);
@@ -399,7 +402,10 @@ async fn full_workflow_skip_demo_goes_to_evaluate() {
     assert!(!matches!(result.status, ExecutionStatus::Error(_)));
 
     assert_eq!(
-        read_changeset(&session_dir).unwrap().state.current,
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap()
+            .state
+            .current,
         WorkflowState::new("DocsUpdated")
     );
     assert_eq!(backend.invocations().len(), 8);
@@ -522,7 +528,7 @@ async fn plain_full_workflow_uses_single_workflow_instance() {
         initial_prompt: Some("Build auth".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
     std::fs::write(
         session_dir.join("demo-plan.md"),
         "# Demo\n## Steps\n- Run CLI\n## Verification\nOK",
@@ -630,7 +636,10 @@ async fn full_workflow_chains_all_eight_steps_with_validate_and_refactor() {
     assert!(!matches!(result.status, ExecutionStatus::Error(_)));
 
     assert_eq!(
-        read_changeset(&session_dir).unwrap().state.current,
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap()
+            .state
+            .current,
         WorkflowState::new("DocsUpdated")
     );
     assert_eq!(backend.invocations().len(), 9);
@@ -778,7 +787,7 @@ async fn full_workflow_returns_elicitation_needed_after_plan() {
         initial_prompt: Some("Build auth".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_OUTPUT);
@@ -830,7 +839,7 @@ async fn full_workflow_resumes_after_elicitation_approval() {
         initial_prompt: Some("Build auth".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(PLAN_OUTPUT);
@@ -930,7 +939,10 @@ async fn full_workflow_skip_demo_includes_validate_and_refactor() {
     assert!(!matches!(result.status, ExecutionStatus::Error(_)));
 
     assert_eq!(
-        read_changeset(&session_dir).unwrap().state.current,
+        read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap()
+            .state
+            .current,
         WorkflowState::new("DocsUpdated")
     );
     assert_eq!(backend.invocations().len(), 8);

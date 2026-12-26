@@ -325,9 +325,10 @@ pub fn set_work_item_parents(
     use tddy_core::changeset::update_stack_atomic;
     const OP: &str = "set_work_item_parents";
 
-    let stack = tddy_core::changeset::read_session_stack(session_dir)
-        .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
-        .unwrap_or_default();
+    let stack =
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
+            .unwrap_or_default();
     if stack.node(node_id).is_none() {
         return Err(format!("{OP}: node '{node_id}' not found"));
     }
@@ -342,7 +343,7 @@ pub fn set_work_item_parents(
     }
     reject_if_cyclic(&candidate, OP)?;
 
-    update_stack_atomic(session_dir, |stack| {
+    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), session_dir, |stack| {
         assign_missing_display_order(stack);
         if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
             node.parents = parents.to_vec();
@@ -378,7 +379,7 @@ pub fn set_work_item_parents(
 /// skip the rebase, the force-push and the PR re-target — while reporting success.
 fn reload_moved_node(session_dir: &Path, node_id: &str) -> Result<WorkItem, String> {
     const OP: &str = "set_work_item_parents";
-    tddy_core::changeset::read_session_stack(session_dir)
+    tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
         .map_err(|e| format!("{OP}: failed to reload node: {e}"))?
         .unwrap_or_default()
         .node(node_id)

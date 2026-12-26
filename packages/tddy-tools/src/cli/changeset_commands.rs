@@ -7,7 +7,7 @@ use crate::cli::SetSessionContextArgs;
 use anyhow::{Context, Result};
 use log::info;
 use std::path::PathBuf;
-use tddy_core::{read_changeset, write_changeset, ChangesetWorkflow};
+use tddy_core::{read_changeset_on, write_changeset_on, ChangesetWorkflow};
 use tddy_workflow_recipes::{schema, schema_manifest};
 
 pub fn run_list_schemas(_args: ListSchemasArgs) -> Result<()> {
@@ -41,10 +41,10 @@ pub fn run_persist_changeset_workflow(args: PersistChangesetWorkflowArgs) -> Res
             unreachable!()
         }
     };
-    let mut cs = read_changeset(&args.session_dir)
+    let mut cs = read_changeset_on(&tddy_fs::DiskFs, &args.session_dir)
         .map_err(|e| anyhow::anyhow!("read changeset {}: {}", args.session_dir.display(), e))?;
     cs.workflow = Some(workflow);
-    write_changeset(&args.session_dir, &cs)
+    write_changeset_on(&tddy_fs::DiskFs, &args.session_dir, &cs)
         .map_err(|e| anyhow::anyhow!("write changeset {}: {}", args.session_dir.display(), e))?;
     Ok(())
 }
@@ -74,5 +74,10 @@ pub fn run_set_session_context(args: SetSessionContextArgs) -> Result<()> {
         anyhow::anyhow!("TDDY_WORKFLOW_SESSION_ID is required for set-session-context")
     })?;
     let workflow_dir = PathBuf::from(session_dir).join(".workflow");
-    tddy_core::session_context::apply_session_context_merge(&workflow_dir, &session_id, &patch)
+    tddy_core::session_context::apply_session_context_merge_on(
+        &tddy_fs::DiskFs,
+        &workflow_dir,
+        &session_id,
+        &patch,
+    )
 }

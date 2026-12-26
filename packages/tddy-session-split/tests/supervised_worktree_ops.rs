@@ -95,7 +95,7 @@ async fn create_session_worktree_via_shell_records_worktree_and_branch_in_change
         branch_suggestion: Some("feature/rpi5-session".to_string()),
         ..tddy_core::Changeset::default()
     };
-    tddy_core::write_changeset(&session_dir, &cs).expect("write changeset");
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
     let shell = FixedStatusShell { status: 0 };
 
     // When cutting the worktree through the shell
@@ -109,7 +109,8 @@ async fn create_session_worktree_via_shell_records_worktree_and_branch_in_change
 
     // Then the worktree path is returned and recorded in changeset.yaml
     let wt = result.expect("create_session_worktree_via_shell should succeed and persist worktree");
-    let updated = tddy_core::read_changeset(&session_dir).expect("read updated changeset");
+    let updated = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("read updated changeset");
     assert_eq!(
         updated.worktree.as_deref(),
         Some(wt.to_string_lossy().as_ref())

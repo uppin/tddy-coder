@@ -228,7 +228,10 @@ fn room_connector() -> Arc<dyn RoomConnector> {
 fn installed_languages() -> Result<index_client::ColdLanguages> {
     use tddy_zed_extensions::InstalledExtensions;
     let mut supports = tddy_code_restructuring::SupportRegistry::new();
-    let loaded = supports.register_installed(&tddy_zed_extensions::ExtensionsDir::resolve()?)?;
+    let loaded = supports.register_installed(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &tddy_zed_extensions::ExtensionsDir::resolve()?,
+    )?;
     for failure in &loaded.failures {
         eprintln!("restructure: {failure}");
     }
@@ -337,7 +340,9 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::Restructure(s)) => {
             index_client::run_restructure(s, installed_languages).await?
         }
-        Some(Subcommand::Extensions(s)) => tddy_zed_extensions::cli::run(s).await?,
+        Some(Subcommand::Extensions(s)) => {
+            tddy_zed_extensions::cli::run(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+        }
         None => {
             report_startup_refusal(log_dest, "Error: missing subcommand. Use --help for usage.");
             std::process::exit(2);

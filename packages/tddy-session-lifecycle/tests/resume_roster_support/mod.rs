@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use tddy_agent_launch::tab_target_shell::TabTargetShell;
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::tab_roster::{read_tab_roster, write_tab_roster, TabEntry, TabRoster};
+use tddy_core::tab_roster::{read_tab_roster_on, write_tab_roster_on, TabEntry, TabRoster};
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::tab_jails::TabJailSpawn;
@@ -234,7 +234,7 @@ fn a_recorded_stopped_session(sessions_base: &Path, worktree: &Path) {
         .without_pid()
         .build();
     metadata.model = Some("claude-opus-4-8".to_string());
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 fn a_session_host(
@@ -280,7 +280,8 @@ impl ResumeRosterDaemon {
 
     /// Record `tabs` as the session's roster, as an earlier run of the daemon left it.
     pub fn has_recorded_tabs(&self, tabs: Vec<TabEntry>) {
-        write_tab_roster(
+        write_tab_roster_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(),
             &TabRoster {
                 tabs,
@@ -292,7 +293,8 @@ impl ResumeRosterDaemon {
 
     /// The session's roster, as the file beside its `.session.yaml` holds it.
     pub fn roster(&self) -> TabRoster {
-        read_tab_roster(&self.session_dir()).expect("the session's tabs.yaml reads")
+        read_tab_roster_on(&tddy_fs::DiskFs, &self.session_dir())
+            .expect("the session's tabs.yaml reads")
     }
 
     /// The roster's entry for `terminal_id`.

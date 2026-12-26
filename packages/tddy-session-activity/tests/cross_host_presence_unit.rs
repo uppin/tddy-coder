@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
 use tddy_service::proto::activity::{
@@ -92,10 +92,12 @@ fn a_host_whose_child_is_orchestrated_on(
         orchestrator_daemon_instance_id: orchestrator_host.map(str::to_string),
         ..Default::default()
     };
-    tddy_core::write_changeset(&child_dir, &changeset).expect("the child's changeset");
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &child_dir, &changeset)
+        .expect("the child's changeset");
     tddy_session_activity::answer_wait::record_answer_wait(&child_dir, A_SHORT_WAIT)
         .expect("the wait the child's start recorded");
-    write_pending_question(
+    write_pending_question_on(
+        &tddy_fs::DiskFs,
         &child_dir,
         &PendingQuestion {
             kind: "permission".to_string(),
@@ -225,7 +227,8 @@ fn write_claude_cli_session(session_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 // ---------------------------------------------------------------------------

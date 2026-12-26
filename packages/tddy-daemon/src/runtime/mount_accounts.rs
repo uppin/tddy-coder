@@ -40,12 +40,15 @@ impl BuildContext {
             Arc::new(tddy_session_lifecycle::host_keypair::FileHostKeypair::new(
                 tddy_session_lifecycle::host_registry::host_registry_dir(tddy_data_dir),
             ));
-        let ss_svc =
-            tddy_screen_sharing::ScreenSharingServiceImpl::new(ss_user_resolver, ss_sessions_base)
-                .with_config(Arc::clone(config_arc))
-                .with_room_tokens(Arc::clone(room_tokens))
-                .with_host_scope(ss_host_targets, ss_host_keypair, Arc::clone(host_prompts))
-                .with_credential_vaults(self.identity.credential_vaults.clone());
+        let ss_svc = tddy_screen_sharing::ScreenSharingServiceImpl::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            ss_user_resolver,
+            ss_sessions_base,
+        )
+        .with_config(Arc::clone(config_arc))
+        .with_room_tokens(Arc::clone(room_tokens))
+        .with_host_scope(ss_host_targets, ss_host_keypair, Arc::clone(host_prompts))
+        .with_credential_vaults(self.identity.credential_vaults.clone());
         // The entry comes from `tddy-screen-sharing` rather than being assembled here: the
         // subsystem's whole contract with this wiring layer is the `ServiceEntry` it returns.
         self.identity

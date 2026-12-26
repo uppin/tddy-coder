@@ -100,7 +100,10 @@ async fn the_status_stream_sends_a_new_snapshot_when_its_queue_changes() {
     handler.pull_requests = Arc::new(ASite {
         inbox: Arc::new(GithubInbox::new(Arc::new(NeverAsked))),
     });
-    let queues = SessionWorkQueues::new(handler.sessions_base("u").unwrap().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        handler.sessions_base("u").unwrap().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues.create_for_session(OWNER, PROJECT, 0).unwrap();
     queues
         .update(OWNER, |queue| {

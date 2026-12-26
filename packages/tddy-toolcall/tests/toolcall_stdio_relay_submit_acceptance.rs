@@ -30,7 +30,8 @@ async fn submit_relays_over_the_stdio_rpc_transport_to_the_toolcall_listener() {
         std::env::temp_dir().join(format!("tddy-toolcall-stdio-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
     let (socket_path, _tool_rx) =
-        start_toolcall_listener(None, None, tddy_data_dir).expect("start toolcall listener");
+        start_toolcall_listener(tddy_fs_testing::disk_fs(), None, None, tddy_data_dir)
+            .expect("start toolcall listener");
 
     // When submitting a goal over the new stdio-RPC transport
     let request = json!({

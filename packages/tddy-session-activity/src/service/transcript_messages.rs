@@ -34,7 +34,7 @@ impl ActivityServiceImpl {
             return Ok(());
         };
 
-        let meta = tddy_core::read_session_metadata(session_dir)
+        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let own_conversation = meta
             .agent_conversations

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::workspace_tool_sandbox::RUNNER_PID_FILE;
@@ -213,8 +213,11 @@ fn a_sandboxed_codebase_request() -> StartSessionRequest {
 }
 
 fn metadata_of(sessions_base: &Path, session_id: &str) -> SessionMetadata {
-    read_session_metadata(&unified_session_dir_path(sessions_base, session_id))
-        .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
+    read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_base, session_id),
+    )
+    .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
 }
 
 fn checkout_session_of(sessions_base: &Path, agent_session_id: &str) -> String {
@@ -279,10 +282,10 @@ async fn a_jailed_codebase_session_started_by_an_orchestrator_records_it_in_its_
         .into_inner();
 
     // Then the agent half's changeset names the orchestrator and its host
-    let recorded = tddy_core::read_changeset(&unified_session_dir_path(
-        sessions_tmp.path(),
-        &started.session_id,
-    ))
+    let recorded = tddy_core::read_changeset_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_tmp.path(), &started.session_id),
+    )
     .expect("the agent half has a changeset");
     assert_eq!(
         (

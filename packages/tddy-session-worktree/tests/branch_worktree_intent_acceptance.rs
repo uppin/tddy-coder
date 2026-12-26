@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::{write_changeset, Changeset};
+use tddy_changeset::changeset::{write_changeset_on, Changeset};
 use tddy_session_worktree::worktree::{
     create_worktree_on, setup_worktree_for_session_with_integration_base,
 };
@@ -89,7 +89,7 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     init_repo_with_main(&repo);
     let _first = create_worktree_on(
         &git_program(),
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &repo,
         "dup",
         "feature/dup",
@@ -100,7 +100,7 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     // When
     let err = create_worktree_on(
         &git_program(),
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &repo,
         "dup",
         "feature/other",
@@ -133,7 +133,7 @@ fn create_new_branch_intent_uses_base_ref_and_new_branch_name() {
         worktree_suggestion: Some("intent-wt".into()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
     let workflow_yaml = r#"
 run_optional_step_x: false
 demo_options: []
@@ -155,6 +155,7 @@ new_branch_name: feature/custom-from-intent
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",
@@ -193,7 +194,7 @@ fn work_on_selected_branch_intent_checks_out_existing_branch_in_new_worktree() {
         worktree_suggestion: Some("main-wt".into()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
     let workflow_yaml = r#"
 run_optional_step_x: false
 demo_options: []
@@ -214,6 +215,7 @@ selected_branch_to_work_on: main
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",

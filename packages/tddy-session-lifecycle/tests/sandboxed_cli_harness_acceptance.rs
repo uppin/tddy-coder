@@ -23,7 +23,7 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -104,7 +104,7 @@ impl SandboxedHarnessDaemon {
             .expect("a sandboxed start on a provider account succeeds")
             .into_inner()
             .session_id;
-        let pid = read_session_metadata(&self.session_dir(&session_id))
+        let pid = read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(&session_id))
             .ok()
             .and_then(|meta| meta.pid);
         (session_id, JailGuard(pid))
@@ -121,7 +121,7 @@ impl SandboxedHarnessDaemon {
             .await
             .expect("a sandboxed session on a provider account resumes");
         JailGuard(
-            read_session_metadata(&self.session_dir(session_id))
+            read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
                 .ok()
                 .and_then(|meta| meta.pid),
         )
@@ -204,7 +204,8 @@ async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account()
         .await;
 
     // Then the session is recorded as a sandboxed OpenCode session
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(meta.session_type.as_deref(), Some("opencode-cli"));
     assert_eq!(meta.sandbox, Some(true));
 
@@ -254,7 +255,8 @@ async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
         .await;
 
     // Then the session is recorded as a sandboxed Muse session
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(meta.session_type.as_deref(), Some("muse-cli"));
     assert_eq!(meta.sandbox, Some(true));
 
@@ -289,7 +291,8 @@ async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the
     let _resumed_jail = daemon.resume(&session_id).await;
 
     // Then the relaunched jail continues Muse's session on the account's key
-    let meta = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.status, "active");
     let terminal = daemon

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata};
+use tddy_core::session_metadata::{read_session_metadata_on, write_session_metadata_on};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_github::GitHubUser;
@@ -200,7 +200,8 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
     let argv = extract_argv_line(&output);
 
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata(&session_dir).expect("read session metadata");
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read session metadata");
     let home_worktree = PathBuf::from(meta.repo_path.clone().expect("home worktree recorded"));
     let settings_path = session_dir.join("agy-settings.json");
     let expected_settings_flag = format!("--settings {}", settings_path.display());
@@ -296,10 +297,12 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
 
     // When stopping and resuming main via EnsureProjectHomeSession (start: None)
     manager.stop_session(&session_id).await;
-    let mut stopped_meta = read_session_metadata(&session_dir).expect("read metadata to stop");
+    let mut stopped_meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("read metadata to stop");
     stopped_meta.status = "inactive".to_string();
     stopped_meta.pid = None;
-    write_session_metadata(&session_dir, &stopped_meta).expect("write inactive metadata");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &stopped_meta)
+        .expect("write inactive metadata");
 
     let resumed = service
         .ensure_project_home_session(Request::direct(EnsureProjectHomeSessionRequest {

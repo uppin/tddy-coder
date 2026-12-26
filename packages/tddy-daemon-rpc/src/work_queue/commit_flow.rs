@@ -68,9 +68,10 @@ pub(crate) async fn flow_site(inputs: FlowInputs<'_>) -> Result<FlowSite, String
         inputs.sessions_base,
         inputs.queue_id,
     );
-    let repo_root = tddy_core::repo_root_for_session(&session_dir).ok_or_else(|| {
-        "the queue's owning session has no checkout to read commits in".to_string()
-    })?;
+    let repo_root =
+        tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir).ok_or_else(|| {
+            "the queue's owning session has no checkout to read commits in".to_string()
+        })?;
     Ok(FlowSite {
         items: commit_flow::item_branches(inputs.queue, &line),
         repo_root,

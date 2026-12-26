@@ -36,10 +36,13 @@ struct AQueue {
 
 fn a_queue_with_files() -> (AQueue, Arc<QueueOverStore>) {
     let data = tempfile::tempdir().expect("temp data dir");
-    SessionWorkQueues::new(data.path().join("sessions"))
-        .create_for_session(OWNER, PROJECT, 0)
-        .expect("the owner gets its queue");
-    WorkQueueStore::new(data.path())
+    SessionWorkQueues::with_fs(
+        data.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .create_for_session(OWNER, PROJECT, 0)
+    .expect("the owner gets its queue");
+    WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs::DiskFs))
         .update(PROJECT, OWNER, |queue| {
             *queue = WorkQueue {
                 version: 1,
@@ -103,7 +106,7 @@ impl WorkQueueHandler for QueueOverStore {
     ) -> Result<Response<GetWorkQueueResponse>, Status> {
         let req = request.into_inner();
         let stack = req.stack.expect("an address");
-        let record = WorkQueueStore::new(&self.data_dir)
+        let record = WorkQueueStore::with_fs(&self.data_dir, std::sync::Arc::new(tddy_fs::DiskFs))
             .read(&stack.project_id, &stack.queue_id)
             .map_err(|e| Status::not_found(e.to_string()))?;
         Ok(Response::new(GetWorkQueueResponse {
@@ -320,9 +323,12 @@ async fn a_start_with_no_work_queue_parent_gains_nothing() {
 async fn an_item_without_files_gains_nothing() {
     // Given — the item exists but carries no files
     let data = tempfile::tempdir().expect("temp data dir");
-    SessionWorkQueues::new(data.path().join("sessions"))
-        .create_for_session(OWNER, PROJECT, 0)
-        .expect("the owner gets its queue");
+    SessionWorkQueues::with_fs(
+        data.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .create_for_session(OWNER, PROJECT, 0)
+    .expect("the owner gets its queue");
     let handler = Arc::new(QueueOverStore {
         data_dir: data.path().to_path_buf(),
     });

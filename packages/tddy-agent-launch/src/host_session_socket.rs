@@ -313,9 +313,10 @@ fn session_probe(data_dir: &Path) -> SessionProbe {
         else {
             return false;
         };
-        tddy_core::read_session_metadata(&tddy_core::session_lifecycle::unified_session_dir_path(
-            &base, session_id,
-        ))
+        tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &tddy_core::session_lifecycle::unified_session_dir_path(&base, session_id),
+        )
         .is_ok()
     })
 }

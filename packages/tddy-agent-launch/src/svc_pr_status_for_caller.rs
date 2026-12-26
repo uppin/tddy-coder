@@ -115,12 +115,17 @@ impl LaunchSessions {
         let Some(sp) = work_queue_parent else {
             return Ok(());
         };
-        let Some((parent_dir, _stack, node_id)) =
-            tddy_core::work_item_for_spawn(sessions_base, sp, "", new_branch_name)
-        else {
+        let Some((parent_dir, _stack, node_id)) = tddy_core::work_item_for_spawn(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            sessions_base,
+            sp,
+            "",
+            new_branch_name,
+        ) else {
             return Ok(());
         };
         tddy_core::changeset::link_work_item_to_session(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &parent_dir,
             &node_id,
             child_session_id,
@@ -201,7 +206,7 @@ impl LaunchSessions {
         session_dir: &Path,
         recipe: &Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>,
     ) -> tddy_core::workflow::ids::GoalId {
-        let persisted = tddy_core::read_changeset(session_dir)
+        let persisted = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
             .ok()
             .map(|cs| cs.state.current.into_inner())
             .unwrap_or_default();

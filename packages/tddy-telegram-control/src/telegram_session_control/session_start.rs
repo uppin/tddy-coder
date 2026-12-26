@@ -252,7 +252,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 workflow,
                 ..Default::default()
             };
-            write_changeset(&session_dir, &cs)
+            write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
                 .map_err(|e| anyhow::anyhow!("write changeset: {e}"))?;
         }
         if let Some(session_type) = &session_type {

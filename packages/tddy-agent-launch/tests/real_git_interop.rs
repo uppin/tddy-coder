@@ -35,6 +35,7 @@ async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_compl
     let rig = a_clone_rig(sshd, PASSPHRASE).await;
     let data = tempfile::tempdir().unwrap();
     let (socket, _requests) = start_toolcall_listener_with_handlers(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         None,
         None,
         data.path().to_path_buf(),

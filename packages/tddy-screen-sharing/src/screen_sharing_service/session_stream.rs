@@ -35,8 +35,9 @@ impl ScreenSharingServiceImpl {
         let session_dir = self.resolve_session_dir(&req.session_token, &req.session_id)?;
         let store = self.require_target_store()?;
 
-        let metadata = tddy_core::session_metadata::read_session_metadata(&session_dir)
-            .map_err(|e| Status::internal(format!("failed to read session metadata: {}", e)))?;
+        let metadata =
+            tddy_core::session_metadata::read_session_metadata_on(&*self.fs, &session_dir)
+                .map_err(|e| Status::internal(format!("failed to read session metadata: {}", e)))?;
         let livekit_room = metadata.livekit_room.unwrap_or_default();
 
         let bridge_identity = format!("screenshare-{}-{}", req.session_id, req.target_id);

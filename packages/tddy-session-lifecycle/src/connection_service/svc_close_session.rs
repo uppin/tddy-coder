@@ -223,7 +223,7 @@ fn held_session(session_dir: &Path) -> Result<SessionMetadata, Status> {
             tddy_session_agents::peer_session_answer::SESSION_NOT_HELD_HERE,
         ));
     }
-    tddy_core::read_session_metadata(session_dir).map_err(|error| {
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|error| {
         Status::internal(format!(
             "the record of the session in {} cannot be read: {error}",
             session_dir.display()

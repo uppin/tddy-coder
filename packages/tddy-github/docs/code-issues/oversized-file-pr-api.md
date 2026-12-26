@@ -16,6 +16,7 @@
 | 2026-10-08 | 1,018 | 393 | 922 on `origin/master` → 1,018 production lines by the inline-test-block rule (the gate's naive count 315 → 393) after `#keyring` 9/9 (#516): +96, `RealGithubPrApi::asking`, `asking_the_session_host`, `with_api_base`, the per-call token resolution and the `TokenSource` enum. Deferred: the file is already the subject of this record |
 | 2026-11-22 | 954 | 416 | 1,017 → 954 production lines (inline-test-block rule; total 1,428 → 1,365) after `#workqueue` 2/14 (#1003): the `GithubPrInsightApi` reads now delegate their JSON parsing to `pr_json.rs` / `check_runs.rs` (−63); the gate's naive count rose 393 → 416 from the richer `CheckRun` / `CheckStatus` and the review/comment `id` fields in the DTO block. Better, not clean |
 | 2026-12-03 | 954 | 416 | #1107 (`#pr-groups` 1/5), unchanged by line: two visibility widenings (`api_base`, `require_token` → `pub(crate)`) so the new `stacks.rs` `GithubStackApi` impl can reach them — the stack read lives in its own module |
+| 2026-12-26 | 1,369 total | 420 | **worse** by 2 (1,367 → 1,369 total; 418 → 420 to the first `#[cfg(test)]`): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

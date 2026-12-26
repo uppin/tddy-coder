@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::write_session_metadata;
+use tddy_core::session_metadata::write_session_metadata_on;
 use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
@@ -126,7 +126,8 @@ fn write_session(data_dir: &Path, activity_status: Option<&str>) {
         .with_repo_path(format!("/home/{OS_USER}/{LABEL}"))
         .build();
     meta.activity_status = activity_status.map(str::to_string);
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 /// One transition as the bus received it: which way, for which session, and the status reported.

@@ -71,17 +71,18 @@ async fn a_world() -> World {
 fn records_session_type(host: &Host, session_id: &str, session_type: &str) {
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_type = Some(session_type.to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 /// `child`'s changeset names `orchestrator` as the session that started it, as a start records it.
 fn started_by(host: &Host, child: &str, orchestrator: &str) {
     let dir = tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), child);
-    let mut changeset = tddy_core::read_changeset(&dir).unwrap_or_default();
+    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
-    tddy_core::write_changeset(&dir, &changeset).expect("the child's changeset");
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset)
+        .expect("the child's changeset");
 }
 
 // ── what the sessions do ─────────────────────────────────────────────────────────────────────
@@ -690,8 +691,9 @@ async fn an_ordinary_session_is_not_offered_the_watch_tools() {
 /// The orchestrator's queue, holding `n1` then `n2`, and its address.
 fn a_queue_of(world: &World, owner: &str) -> tddy_service::proto::work_queue::WorkQueueAddress {
     use tddy_core::changeset::{WorkItem, WorkQueue};
-    let queues = tddy_core::session_work_queue::SessionWorkQueues::new(
+    let queues = tddy_core::session_work_queue::SessionWorkQueues::with_fs(
         world.a.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     queues
         .create_for_session(owner, THIS_PROJECT, 0)

@@ -23,7 +23,9 @@ use tddy_actions::testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{builtin_specs, load_agent_registry};
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -378,7 +380,7 @@ fn an_exited_host_session(sessions_base: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// [`an_exited_host_session`] whose `.session.yaml` also records the effort it was started at, as
@@ -460,8 +462,11 @@ async fn agent_launched(manager: &CliSessionManager, session_id: &str) {
 
 /// The checkout a started session runs in, as `.session.yaml` records it.
 fn worktree_of(sessions_base: &Path, session_id: &str) -> PathBuf {
-    let meta = read_session_metadata(&sessions_base.join("sessions").join(session_id))
-        .expect("the session records its metadata");
+    let meta = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_base.join("sessions").join(session_id),
+    )
+    .expect("the session records its metadata");
     std::fs::canonicalize(
         meta.repo_path
             .expect("a claude-cli session records its checkout"),
@@ -594,8 +599,11 @@ async fn the_mcp_config_allow_deny_flags_permission_prompt_and_preamble_equal_to
     // Then — argv, the launch's own environment, and the hooks settings, as `master` produced them
     let launch = stubs.last_launch();
     let worktree = worktree_of(sessions_tmp.path(), &session_id);
-    let meta = read_session_metadata(&sessions_tmp.path().join("sessions").join(&session_id))
-        .expect("the session records its metadata");
+    let meta = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_tmp.path().join("sessions").join(&session_id),
+    )
+    .expect("the session records its metadata");
     let normalize = Normalizer::new(vec![
         (session_id.clone(), "<SESSION_ID>"),
         (worktree.to_string_lossy().into_owned(), "<WORKTREE>"),

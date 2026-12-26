@@ -1,7 +1,7 @@
 //! Granular tests: workflow context merge and routing keys for branch/worktree intent (PRD).
 
 use tddy_changeset::changeset::{
-    merge_persisted_workflow_into_context, write_changeset, BranchWorktreeIntent, Changeset,
+    merge_persisted_workflow_into_context, write_changeset_on, BranchWorktreeIntent, Changeset,
     ChangesetWorkflow,
 };
 use tddy_testing_commons::fs::temp_session_dir;
@@ -25,11 +25,11 @@ fn merge_persisted_workflow_sets_branch_worktree_intent_context_key() {
         }),
         ..Default::default()
     };
-    write_changeset(&dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).unwrap();
     let ctx = Context::new();
 
     // When
-    merge_persisted_workflow_into_context(&dir, &ctx).unwrap();
+    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).unwrap();
 
     // Then
     assert!(

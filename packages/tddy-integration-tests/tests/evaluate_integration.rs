@@ -13,7 +13,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::hooks::RunnerHooks;
 use tddy_core::workflow::ids::WorkflowState;
@@ -107,7 +107,7 @@ async fn evaluate_workflow_transitions_to_evaluated_state() {
     let _ = engine.run_goal(&eval_gid, ctx).await.unwrap();
 
     // Then
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("Evaluated"),
@@ -589,7 +589,7 @@ async fn entering_evaluate_persists_evaluating_in_changeset_for_resume() {
         .expect("before_task evaluate");
 
     // Then
-    let cs = read_changeset(&session_dir).expect("read changeset");
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("read changeset");
     assert_eq!(
         cs.state.current,
         WorkflowState::new("Evaluating"),

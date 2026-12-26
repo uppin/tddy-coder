@@ -29,7 +29,8 @@ fn a_session_on(
     updated_at: &str,
 ) {
     let dir = a_session_dir(sessions_base, session_id);
-    tddy_core::write_changeset(
+    tddy_core::write_changeset_on(
+        &tddy_fs::DiskFs,
         &dir,
         &Changeset {
             branch: Some(branch.to_string()),
@@ -42,7 +43,7 @@ fn a_session_on(
         .with_status(if alive { "active" } else { "idle" });
     let mut metadata = builder.build();
     metadata.updated_at = updated_at.to_string();
-    write_session_yaml(&dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
 }
 
 /// A session listed on disk whose `changeset.yaml` is unreadable — it names no branch.
@@ -50,6 +51,7 @@ fn a_session_with_an_unreadable_changeset(sessions_base: &Path, session_id: &str
     let dir = a_session_dir(sessions_base, session_id);
     std::fs::write(dir.join("changeset.yaml"), "{{{ not yaml").unwrap();
     write_session_yaml(
+        &tddy_fs::DiskFs,
         &dir,
         &a_session_metadata().with_session_id(session_id).build(),
     );

@@ -62,7 +62,9 @@ fn a_move_whose_rebase_conflicts_records_the_git_failure_on_the_node_and_leaves_
     // Given — n3 owns a real branch that cannot be rebased onto n2's, and an open PR #42
     let repo = tempfile::tempdir().unwrap();
     a_repo_whose_branches_conflict(repo.path());
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,

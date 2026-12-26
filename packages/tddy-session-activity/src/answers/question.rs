@@ -21,8 +21,8 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use tddy_core::agent_activity::{append_agent_activity, AgentActivityRecord, STATUS_COMPLETED};
-use tddy_core::pending_question::{read_pending_question, PendingQuestion};
+use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
+use tddy_core::pending_question::{read_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_discovery::subagent::AnsweredBy;
 
@@ -160,7 +160,7 @@ pub fn answer_question(
 
     // 3 and 4. The child waits on exactly this question, which carries a request id, and it is a
     // question.
-    let question = read_pending_question(&session_dir)
+    let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
         .map_err(|e| AnswerRefusal::Io(format!("cannot read the pending question: {e}")))?
         .ok_or_else(|| AnswerRefusal::UnknownRequest {
             request_id: request_id.to_string(),
@@ -252,7 +252,7 @@ fn record_answer(
         activity_seq: 0,
         changed_paths: Vec::new(),
     };
-    if let Err(e) = append_agent_activity(session_dir, &record) {
+    if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &record) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "could not record the answer to question {}: {e}",

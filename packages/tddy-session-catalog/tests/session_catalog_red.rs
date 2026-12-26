@@ -191,7 +191,8 @@ async fn a_populated_session() -> PopulatedSession {
         ],
     });
     let registry = TaskRegistry::new();
-    let catalog = SessionCatalog::open_and_populate(
+    let catalog = SessionCatalog::open_and_populate_on(
+        tddy_fs_testing::disk_fs(),
         &session_dir,
         Some(&repo_root),
         &data_dir,

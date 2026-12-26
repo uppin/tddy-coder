@@ -88,25 +88,8 @@ impl InstalledExtension {
 
 /// Downloads `id` (at `version`, else the latest compatible) from `registry` and installs it:
 /// `GET {api}/extensions/{id}[/{version}]/download` with the R4 schema and WASM API range.
-pub async fn install_from_registry(
-    dir: &ExtensionsDir,
-    registry: &Registry,
-    id: &str,
-    version: Option<&str>,
-) -> Result<InstallOutcome, ExtensionError> {
-    install_from_registry_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        dir,
-        registry,
-        id,
-        version,
-    )
-    .await
-}
-
-/// [`install_from_registry`] through the filesystem port.
 pub async fn install_from_registry_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
     registry: &Registry,
     id: &str,
@@ -123,16 +106,8 @@ pub async fn install_from_registry_on(
 
 /// Copies the extension directory at `path` (a dev extension) in, under its manifest's id. Symlinks
 /// in the source are followed, so the copy holds the content they name.
-pub fn install_from_path(
-    dir: &ExtensionsDir,
-    path: &Path,
-) -> Result<InstallOutcome, ExtensionError> {
-    install_from_path_on(std::sync::Arc::new(tddy_fs::DiskFs), dir, path)
-}
-
-/// [`install_from_path`] through the filesystem port.
 pub fn install_from_path_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
     path: &Path,
 ) -> Result<InstallOutcome, ExtensionError> {
@@ -145,13 +120,8 @@ pub fn install_from_path_on(
 }
 
 /// Every installed extension, sorted by id.
-pub fn list(dir: &ExtensionsDir) -> Result<Vec<InstalledExtension>, ExtensionError> {
-    list_on(&tddy_fs::DiskFs, dir)
-}
-
-/// [`list`] through the filesystem port.
 pub fn list_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
 ) -> Result<Vec<InstalledExtension>, ExtensionError> {
     Index::load_on(fs, dir)?
@@ -163,13 +133,8 @@ pub fn list_on(
 
 /// Deletes `installed/<id>` and its index entry, returning the entry removed. An id with no index
 /// entry counts as not installed, even when a directory of that name is left behind.
-pub fn remove(dir: &ExtensionsDir, id: &str) -> Result<IndexEntry, ExtensionError> {
-    remove_on(&tddy_fs::DiskFs, dir, id)
-}
-
-/// [`remove`] through the filesystem port.
 pub fn remove_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     id: &str,
 ) -> Result<IndexEntry, ExtensionError> {
@@ -254,7 +219,7 @@ async fn fetch(id: &str, url: &Url) -> Result<Vec<u8>, ExtensionError> {
 /// The manifest at the top of a dev extension directory, read before anything is copied: its id
 /// names the install.
 fn read_source_manifest_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> Result<ExtensionManifest, ExtensionError> {
     let extension = path.display().to_string();
@@ -272,7 +237,7 @@ fn read_source_manifest_on(
 /// Checks the staged tree in R3's order and returns its manifest. Each refusal names the extension
 /// and the file, relative to the extension root.
 fn validate_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staged: &Path,
     requested: &str,
 ) -> Result<ExtensionManifest, ExtensionError> {
@@ -322,7 +287,10 @@ fn validate_on(
 
 /// The names of the directories under `root/languages/`, sorted; none when there is no
 /// `languages/`.
-fn language_dir_names_on(fs: &dyn tddy_fs::Fs, root: &Path) -> Result<Vec<String>, ExtensionError> {
+fn language_dir_names_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+) -> Result<Vec<String>, ExtensionError> {
     let languages = root.join("languages");
     // The port's `read_dir` hands back full paths, sorted; a directory that is not there holds
     // no languages.
@@ -336,7 +304,7 @@ fn language_dir_names_on(fs: &dyn tddy_fs::Fs, root: &Path) -> Result<Vec<String
         let meta = fs
             .metadata(&path)
             .map_err(|e| ExtensionError::io(&path, e))?;
-        if meta.kind == tddy_fs::FsKind::Dir {
+        if meta.kind == tddy_fs_contract::FsKind::Dir {
             let name = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -349,14 +317,14 @@ fn language_dir_names_on(fs: &dyn tddy_fs::Fs, root: &Path) -> Result<Vec<String
 }
 
 /// Whether `path` is a regular file, through a final symlink, through the port.
-fn is_a_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
-    matches!(fs.metadata_follow(path), Ok(meta) if meta.kind == tddy_fs::FsKind::File)
+fn is_a_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
+    matches!(fs.metadata_follow(path), Ok(meta) if meta.kind == tddy_fs_contract::FsKind::File)
 }
 
 /// Decides the staged install against the index (R5), then swaps it in. `installed/` and the index
 /// change only once the staged tree has been accepted.
 fn commit_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     staging: Staging,
     manifest: &ExtensionManifest,
@@ -395,7 +363,7 @@ fn commit_on(
 
 /// What an installed extension provides, read from its installed directory.
 fn describe_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     entry: IndexEntry,
 ) -> Result<InstalledExtension, ExtensionError> {
@@ -422,7 +390,7 @@ fn describe_on(
 
 /// The `name` in `root/file`, a `languages/<x>/config.toml`.
 fn read_language_name_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     file: &Path,
     extension: &str,

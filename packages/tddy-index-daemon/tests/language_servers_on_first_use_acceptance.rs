@@ -238,7 +238,10 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
         tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
-        .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
+        .with_installed_extensions(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &ExtensionsDir::under_data_dir(data),
+        )
         .expect("the extensions register");
     assert!(
         failures.is_empty(),

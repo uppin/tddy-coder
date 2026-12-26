@@ -29,16 +29,8 @@ pub enum SessionGithubSource {
 }
 
 /// Record `source` for the session in `session_dir`, replacing any earlier record.
-pub fn write_session_github_source(
-    session_dir: &Path,
-    source: SessionGithubSource,
-) -> Result<(), crate::WorkflowError> {
-    write_session_github_source_on(&tddy_fs::DiskFs, session_dir, source)
-}
-
-/// [`write_session_github_source`] through the filesystem port.
 pub fn write_session_github_source_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     source: SessionGithubSource,
 ) -> Result<(), crate::WorkflowError> {
@@ -55,15 +47,8 @@ pub fn write_session_github_source_on(
 }
 
 /// The source recorded for the session in `session_dir`; `None` when its start named none.
-pub fn read_session_github_source(
-    session_dir: &Path,
-) -> Result<Option<SessionGithubSource>, crate::WorkflowError> {
-    read_session_github_source_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_session_github_source`] through the filesystem port.
 pub fn read_session_github_source_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<Option<SessionGithubSource>, crate::WorkflowError> {
     let path = session_dir.join(SESSION_GITHUB_SOURCE_FILENAME);
@@ -92,8 +77,8 @@ mod tests {
         let session_dir = tempfile::tempdir().unwrap();
 
         // When its source is read
-        let source =
-            read_session_github_source(session_dir.path()).expect("an absent record reads");
+        let source = read_session_github_source_on(&tddy_fs_testing::DiskFs, session_dir.path())
+            .expect("an absent record reads");
 
         // Then there is none, and the host's project row decides
         assert_eq!(source, None);
@@ -103,11 +88,16 @@ mod tests {
     fn a_recorded_source_survives_a_write_and_a_read() {
         // Given a session started naming Local gh
         let session_dir = tempfile::tempdir().unwrap();
-        write_session_github_source(session_dir.path(), SessionGithubSource::LocalGh)
-            .expect("the source is recorded");
+        write_session_github_source_on(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path(),
+            SessionGithubSource::LocalGh,
+        )
+        .expect("the source is recorded");
 
         // When its source is read
-        let source = read_session_github_source(session_dir.path()).expect("the record reads");
+        let source = read_session_github_source_on(&tddy_fs_testing::DiskFs, session_dir.path())
+            .expect("the record reads");
 
         // Then it is Local gh
         assert_eq!(source, Some(SessionGithubSource::LocalGh));
@@ -117,8 +107,12 @@ mod tests {
     fn the_record_is_kept_beside_the_session_metadata_and_never_inside_it() {
         // Given a session started naming Local gh
         let session_dir = tempfile::tempdir().unwrap();
-        write_session_github_source(session_dir.path(), SessionGithubSource::LocalGh)
-            .expect("the source is recorded");
+        write_session_github_source_on(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path(),
+            SessionGithubSource::LocalGh,
+        )
+        .expect("the source is recorded");
 
         // When the session directory is listed
         let mut names: Vec<String> = std::fs::read_dir(session_dir.path())

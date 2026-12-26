@@ -123,13 +123,8 @@ pub use crate::activity_notice::{
 /// Creates the session directory and log file if absent. The write is a single append so
 /// partial rows are not possible. Callers **must not** treat a failure here as fatal — log it
 /// and continue.
-pub fn append_agent_activity(session_dir: &Path, record: &AgentActivityRecord) -> io::Result<()> {
-    append_agent_activity_on(&tddy_fs::DiskFs, session_dir, record)
-}
-
-/// [`append_agent_activity`] through the filesystem port.
 pub fn append_agent_activity_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     record: &AgentActivityRecord,
 ) -> io::Result<()> {
@@ -273,13 +268,8 @@ fn lexically_normalized(path: &Path) -> PathBuf {
 ///
 /// Returns an empty `Vec` when the file does not exist (no activity recorded yet). Malformed
 /// lines are skipped with a warning; valid lines after them are still returned.
-pub fn read_agent_activity(session_dir: &Path) -> io::Result<Vec<AgentActivityRecord>> {
-    read_agent_activity_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_agent_activity`] through the filesystem port.
 pub fn read_agent_activity_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> io::Result<Vec<AgentActivityRecord>> {
     let mut records = read_all_agent_activity_on(fs, session_dir)?;
@@ -291,13 +281,8 @@ pub fn read_agent_activity_on(
 /// [`read_agent_activity`] without the cap: every call of the session, coalesced by `call_id`, in
 /// first-seen order. For a reader that pages through the whole history rather than showing its tail
 /// (`ReadSessionActivity`).
-pub fn read_all_agent_activity(session_dir: &Path) -> io::Result<Vec<AgentActivityRecord>> {
-    read_all_agent_activity_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_all_agent_activity`] through the filesystem port.
 pub fn read_all_agent_activity_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> io::Result<Vec<AgentActivityRecord>> {
     Ok(read_all_sequenced_agent_activity_on(fs, session_dir)?
@@ -326,13 +311,8 @@ pub struct SequencedActivity {
 /// result, error, completion, provenance, attribution — but not what it leaves unset. A
 /// `PostToolUse` row carries no start time and may carry no input, so the call keeps its
 /// `PreToolUse` row's.
-pub fn read_all_sequenced_agent_activity(session_dir: &Path) -> io::Result<Vec<SequencedActivity>> {
-    read_all_sequenced_agent_activity_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_all_sequenced_agent_activity`] through the filesystem port.
 pub fn read_all_sequenced_agent_activity_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> io::Result<Vec<SequencedActivity>> {
     let path = session_dir.join(AGENT_ACTIVITY_FILENAME);
@@ -451,8 +431,8 @@ mod agent_activity_unit_tests {
         };
 
         // When
-        append_agent_activity(&session_dir, &record).unwrap();
-        let records = read_agent_activity(&session_dir).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(records.len(), 1, "must return exactly one call");
@@ -485,8 +465,8 @@ mod agent_activity_unit_tests {
         };
 
         // When
-        append_agent_activity(&session_dir, &record).unwrap();
-        let records = read_agent_activity(&session_dir).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(records.len(), 1);
@@ -523,8 +503,8 @@ mod agent_activity_unit_tests {
         };
 
         // When
-        append_agent_activity(&session_dir, &record).unwrap();
-        let records = read_agent_activity(&session_dir).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(records.len(), 1);
@@ -544,7 +524,7 @@ mod agent_activity_unit_tests {
         std::fs::create_dir_all(&session_dir).unwrap();
 
         // When
-        let records = read_agent_activity(&session_dir).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert!(
@@ -572,7 +552,7 @@ mod agent_activity_unit_tests {
         }
 
         // When
-        let records = read_agent_activity(&session_dir).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(
@@ -613,9 +593,9 @@ mod agent_activity_unit_tests {
         };
 
         // When
-        append_agent_activity(&session_dir, &running).unwrap();
-        append_agent_activity(&session_dir, &completed).unwrap();
-        let records = read_agent_activity(&session_dir).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &running).unwrap();
+        append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &completed).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then — the two rows collapse to one record in its terminal state
         assert_eq!(
@@ -642,11 +622,11 @@ mod agent_activity_unit_tests {
         for i in 0..total {
             let mut record = a_completed_record(&format!("call-{}", i), "Grep");
             record.started_unix_ms = 1_700_000_000_000 + i as u64;
-            append_agent_activity(&session_dir, &record).unwrap();
+            append_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir, &record).unwrap();
         }
 
         // When
-        let records = read_agent_activity(&session_dir).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
 
         // Then
         assert_eq!(

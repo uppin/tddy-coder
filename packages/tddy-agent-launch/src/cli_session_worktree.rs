@@ -261,16 +261,18 @@ async fn cut_session_home_worktree(
     };
     // The cut is recorded the way `setup_worktree_for_session` records one — its worktree and
     // checkout, no branch of its own: the home worktree is detached.
-    let mut changeset = tddy_core::read_changeset(start.session_dir)
+    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, start.session_dir)
         .map_err(|e| Status::internal(format!("reading the start's changeset failed: {e}")))?;
     let recorded = worktree.to_string_lossy().into_owned();
     changeset.worktree = Some(recorded.clone());
     changeset.repo_path = Some(recorded.clone());
-    tddy_core::write_changeset(start.session_dir, &changeset).map_err(|e| {
-        Status::internal(format!(
-            "recording the home worktree in the changeset failed: {e}"
-        ))
-    })?;
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, start.session_dir, &changeset).map_err(
+        |e| {
+            Status::internal(format!(
+                "recording the home worktree in the changeset failed: {e}"
+            ))
+        },
+    )?;
     // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
     // cut at, and the commit it was cut from.
     let base = match &supervised_shell {
@@ -500,7 +502,7 @@ pub(crate) async fn remote_worktree_through(
     // The branch the start resolved, read from its changeset as the local cut reads it: an
     // omitted intent generated a name there, while the request fields this start carries may
     // name none. The requested field answers only when the changeset names none.
-    let workflow = tddy_core::read_changeset(start.session_dir)
+    let workflow = tddy_core::read_changeset_on(&tddy_fs::DiskFs, start.session_dir)
         .ok()
         .and_then(|cs| cs.workflow);
     let resolved_name = |from_changeset: Option<String>, requested: &str| {
@@ -577,10 +579,10 @@ pub(crate) async fn remote_worktree_through(
 /// Only the branch: the changeset's `worktree` and `repo_path` name a checkout on this host, and a
 /// target's is not one.
 fn record_the_cut_branch(session_dir: &Path, branch: &str) -> Result<(), Status> {
-    let mut changeset = tddy_core::read_changeset(session_dir)
+    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|e| Status::internal(format!("reading the session's changeset failed: {e}")))?;
     changeset.branch = Some(branch.to_string());
-    tddy_core::write_changeset(session_dir, &changeset).map_err(|e| {
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &changeset).map_err(|e| {
         Status::internal(format!(
             "recording the branch {branch} in the session's changeset failed: {e}"
         ))
@@ -686,8 +688,12 @@ mod remote_cut_tests {
     /// (`write_initial_changeset`), which the cut records its branch in.
     fn a_session_dir_with_its_changeset() -> tempfile::TempDir {
         let session_dir = tempfile::tempdir().expect("session dir");
-        tddy_core::write_changeset(session_dir.path(), &tddy_core::Changeset::default())
-            .expect("the start's changeset is written");
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
+            session_dir.path(),
+            &tddy_core::Changeset::default(),
+        )
+        .expect("the start's changeset is written");
         session_dir
     }
 
@@ -795,7 +801,8 @@ mod remote_cut_tests {
         let session_dir = tempfile::tempdir().expect("session dir");
         let sessions_base = tempfile::tempdir().expect("sessions base");
         let tddy_data = tempfile::tempdir().expect("tddy data");
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             session_dir.path(),
             &tddy_core::Changeset {
                 workflow: Some(tddy_core::ChangesetWorkflow {
@@ -853,7 +860,7 @@ mod remote_cut_tests {
         // And the changeset records it, as a local cut records the branch it made: the session is
         // listed with it, and `GetSessionStart` keeps it after the start succeeds (findings:
         // docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 3)
-        let recorded = tddy_core::read_changeset(session_dir.path())
+        let recorded = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir.path())
             .expect("the changeset reads")
             .branch;
         assert_eq!(recorded.as_deref(), Some("claude-cli/01a1b2c3"));
@@ -868,7 +875,8 @@ mod remote_cut_tests {
         let session_dir = tempfile::tempdir().expect("session dir");
         let sessions_base = tempfile::tempdir().expect("sessions base");
         let tddy_data = tempfile::tempdir().expect("tddy data");
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             session_dir.path(),
             &tddy_core::Changeset {
                 workflow: Some(tddy_core::ChangesetWorkflow {

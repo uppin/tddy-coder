@@ -20,9 +20,12 @@ const OWNER: &str = "queue-owner-land";
 
 fn a_host_owning_a_queue() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &Arc::new(InProcessPeers::default()));
-    SessionWorkQueues::new(host.sessions.path().join("sessions"))
-        .create_for_session(OWNER, THIS_PROJECT, 0)
-        .expect("the owner gets its queue");
+    SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .create_for_session(OWNER, THIS_PROJECT, 0)
+    .expect("the owner gets its queue");
     let address = WorkQueueAddress {
         project_id: THIS_PROJECT.to_string(),
         queue_id: OWNER.to_string(),

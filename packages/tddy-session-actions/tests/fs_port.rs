@@ -1,11 +1,11 @@
 //! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
 
-use tddy_fs::Fs;
+use tddy_fs_testing::Fs;
 
 #[test]
 fn the_channel_manifest_is_built_through_the_fs_port() {
     // Given — a session directory that exists only in memory.
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let session_dir = std::path::Path::new("/sessions/s-1");
 
     // When — the manifest is built with session defaults through the port.
@@ -39,12 +39,12 @@ fn the_channel_manifest_is_built_through_the_fs_port() {
         fs.metadata(&session_dir.join("capture"))
             .expect("capture")
             .kind,
-        tddy_fs::FsKind::Dir,
+        tddy_fs_testing::FsKind::Dir,
         "the capture dir is created through the port"
     );
     assert_eq!(
         fs.metadata(&session_dir.join("logs")).expect("logs").kind,
-        tddy_fs::FsKind::Dir,
+        tddy_fs_testing::FsKind::Dir,
         "the logs dir is created through the port"
     );
 }
@@ -52,7 +52,7 @@ fn the_channel_manifest_is_built_through_the_fs_port() {
 #[test]
 fn caller_capture_overrides_win_byte_for_byte_through_the_fs_port() {
     // Given — a session directory that exists only in memory.
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let session_dir = std::path::Path::new("/sessions/s-1");
 
     // When — the caller overrides both capture paths.

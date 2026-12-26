@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_extensions::{OperatorSessionStart, OperatorStartOutcome, SessionStarter};
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -252,7 +252,7 @@ async fn start_claude_project_then_branch_routes_to_model_keyboard() {
     // Then — the changeset keeps session_type=claude-cli and has the branch intent written.
     let session_dir = unified_session_dir_path(sessions_tmp.path(), &session_id);
     let snap = read_changeset_routing_snapshot(&session_dir).unwrap();
-    let cs = read_changeset(&session_dir).unwrap();
+    let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(
         (
             snap.session_type.as_deref(),

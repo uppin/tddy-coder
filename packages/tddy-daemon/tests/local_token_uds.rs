@@ -677,7 +677,8 @@ fn a_session_under(data_dir: &Path, session_id: &str) {
         session_id,
     );
     std::fs::create_dir_all(&session_dir).expect("create the session dir");
-    tddy_core::write_initial_tool_session_metadata(
+    tddy_core::write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         tddy_core::InitialToolSessionMetadataOpts {
             project_id: "project-over-the-socket".to_string(),

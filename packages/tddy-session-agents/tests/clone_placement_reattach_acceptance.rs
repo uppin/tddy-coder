@@ -258,7 +258,8 @@ fn a_daemon_with_a_session() -> ADaemonWithASession {
     let session_dir = sessions.path().join(SESSION);
     std::fs::create_dir_all(&session_dir).expect("session dir");
     let metadata = a_session_metadata().with_session_id(SESSION).build();
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("session metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("session metadata");
 
     let clones = Arc::new(SessionAgentCloneStore::new());
     let rosters = Arc::new(SessionAgentRosterStore::new(

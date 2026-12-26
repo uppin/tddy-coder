@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -89,7 +89,7 @@ fn write_claude_cli_session(
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// Build a `DaemonSessionHost` wired with:

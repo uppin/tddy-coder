@@ -63,17 +63,12 @@ impl std::error::Error for WorkQueueFileError {}
 /// The items' files of every session's queue on one host, addressed by session id.
 pub struct SessionWorkQueueFiles {
     sessions_dir: PathBuf,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionWorkQueueFiles {
-    /// `sessions_dir` is `<data>/sessions`.
-    pub fn new(sessions_dir: impl Into<PathBuf>) -> Self {
-        Self::with_fs(sessions_dir, Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`SessionWorkQueueFiles::new`] with the filesystem port the files run through.
-    pub fn with_fs(sessions_dir: impl Into<PathBuf>, fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    /// `sessions_dir` is `<data>/sessions`; the files run through `fs`.
+    pub fn with_fs(sessions_dir: impl Into<PathBuf>, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             sessions_dir: sessions_dir.into(),
             fs,

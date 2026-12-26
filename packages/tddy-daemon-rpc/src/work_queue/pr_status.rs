@@ -26,7 +26,7 @@ impl WorkQueueRpcHandler {
                 let session_dir = self
                     .session_dir_for_target(sessions_base, target)
                     .map_err(|status| status.message().to_string())?;
-                let metadata = tddy_core::read_session_metadata(&session_dir)
+                let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
                     .map_err(|e| format!("the session's project cannot be read: {e}"))?;
                 (session_id.clone(), metadata.project_id)
             }

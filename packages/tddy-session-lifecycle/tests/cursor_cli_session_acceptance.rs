@@ -5,7 +5,7 @@ mod cursor_cli_support;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service::proto::session::{
@@ -207,7 +207,8 @@ async fn cursor_cli_start_with_empty_branch_name_uses_default_branch() {
     let session_id = resp.into_inner().session_id;
     let short_id = &session_id[..8.min(session_id.len())];
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let cs = tddy_core::read_changeset(&session_dir).expect("changeset must exist");
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must exist");
     let branch = cs
         .workflow
         .and_then(|w| w.new_branch_name)
@@ -231,7 +232,8 @@ async fn cursor_cli_session_metadata_fields_persisted() {
 
     let session_id = resp.into_inner().session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata(&session_dir).expect(".session.yaml must exist");
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
 
     assert_eq!(meta.session_type.as_deref(), Some("cursor-cli"));
     assert_eq!(meta.model.as_deref(), Some(TEST_MODEL));
@@ -264,8 +266,11 @@ async fn a_started_cursor_cli_session_records_started_without_waiting_for_a_hook
 
     // Then its first `.session.yaml` already reads `Started`
     let session_id = resp.into_inner().session_id;
-    let meta =
-        read_session_metadata(&sessions_tmp.path().join("sessions").join(&session_id)).unwrap();
+    let meta = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_tmp.path().join("sessions").join(&session_id),
+    )
+    .unwrap();
     assert_eq!(meta.activity_status.as_deref(), Some("Started"));
 }
 
@@ -284,8 +289,11 @@ async fn cursor_cli_session_writes_hooks_json() {
         .expect("StartSession must succeed");
 
     let session_id = resp.into_inner().session_id;
-    let meta =
-        read_session_metadata(&sessions_tmp.path().join("sessions").join(&session_id)).unwrap();
+    let meta = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_tmp.path().join("sessions").join(&session_id),
+    )
+    .unwrap();
     let worktree = PathBuf::from(meta.repo_path.unwrap());
     let hooks_path = worktree.join(".cursor/hooks.json");
     assert!(hooks_path.exists(), "hooks.json must be written");
@@ -379,7 +387,7 @@ async fn cursor_cli_session_enrichment_reads_from_metadata() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(&session_dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
 
     let (_cfg_dir, config, stub) = write_config_with_stub_cursor_agent();
     let sessions_base = sessions_tmp.path().join("testuser");
@@ -475,7 +483,8 @@ async fn cursor_cli_peer_spawn_reuses_the_orchestrator_worktree_when_repo_path_i
     // Then — the session runs on the orchestrator's worktree, not a fresh one
     let session_id = resp.into_inner().session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata(&session_dir).expect(".session.yaml must exist");
+    let meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
     let recorded_worktree =
         std::fs::canonicalize(meta.repo_path.as_deref().expect("repo_path must be set")).unwrap();
     assert_eq!(
@@ -485,7 +494,8 @@ async fn cursor_cli_peer_spawn_reuses_the_orchestrator_worktree_when_repo_path_i
     );
 
     // And — the orchestrator link is recorded on the changeset
-    let cs = tddy_core::read_changeset(&session_dir).expect("changeset must exist");
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must exist");
     assert_eq!(
         cs.orchestrator_session_id.as_deref(),
         Some(orchestrator_session_id),
@@ -518,7 +528,8 @@ fn an_orchestrator_session(
 ) {
     let session_dir = sessions_base.join("sessions").join(session_id);
     std::fs::create_dir_all(&session_dir).expect("create the orchestrator's session dir");
-    tddy_core::changeset::write_changeset(
+    tddy_core::changeset::write_changeset_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_core::changeset::Changeset {
             branch: Some("main".to_string()),
@@ -560,7 +571,8 @@ async fn cursor_cli_peer_spawn_records_the_orchestrator_link_even_without_repo_p
     // Then — the orchestrator link is recorded even though repo_path was empty
     let session_id = resp.into_inner().session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let cs = tddy_core::read_changeset(&session_dir).expect("changeset must exist");
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must exist");
     assert_eq!(
         cs.orchestrator_session_id.as_deref(),
         Some(orchestrator_session_id),
@@ -686,7 +698,7 @@ impl ACursorCliDaemon {
 
     /// The checkout the started session recorded for itself in `.session.yaml`.
     fn worktree_of(&self, session_id: &str) -> PathBuf {
-        let meta = read_session_metadata(&self.session_dir(session_id))
+        let meta = read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect(".session.yaml must exist for a started session");
         PathBuf::from(
             meta.repo_path
@@ -816,12 +828,15 @@ async fn a_cursor_cli_child_records_its_branch_on_the_planned_node_it_materializ
 
     // Then — the node owns the branch the child created: without this the node owns no branch on any
     // host, and `WorkQueue::base_ref_for_spawn` refuses every descendant of it forever
-    let child_branch =
-        tddy_core::read_changeset(&sessions.path().join("sessions").join(&started.session_id))
-            .expect("a started session writes a changeset")
-            .branch
-            .expect("a started session records the branch it created");
+    let child_branch = tddy_core::read_changeset_on(
+        &tddy_fs::DiskFs,
+        &sessions.path().join("sessions").join(&started.session_id),
+    )
+    .expect("a started session writes a changeset")
+    .branch
+    .expect("a started session records the branch it created");
     let orchestrator_stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &sessions
             .path()
             .join("sessions")
@@ -846,5 +861,10 @@ fn write_stacked_changeset(
         Option<tddy_core::changeset::WorkQueue>,
     ),
 ) {
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(dir, changeset, stack);
+    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+        changeset,
+        stack,
+    );
 }

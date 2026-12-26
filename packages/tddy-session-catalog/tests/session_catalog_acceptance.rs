@@ -95,7 +95,8 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
     let registry = TaskRegistry::new();
 
     // When — the worktree-open populate flow runs, then the catalog is queried.
-    let catalog = SessionCatalog::open_and_populate(
+    let catalog = SessionCatalog::open_and_populate_on(
+        tddy_fs_testing::disk_fs(),
         &session_dir,
         Some(&repo_root),
         &tddy_data_dir,

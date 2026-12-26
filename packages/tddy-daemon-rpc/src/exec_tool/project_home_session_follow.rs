@@ -26,12 +26,18 @@ pub(super) async fn session_activity(
 ) -> anyhow::Result<SessionActivity> {
     let session_dir = session_dir(sessions_base, target);
     tokio::task::spawn_blocking(move || {
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| anyhow::anyhow!("reading the session's record failed: {e}"))?;
         Ok(SessionActivity {
             display_name: metadata.display_name,
-            records: tddy_core::agent_activity::read_all_sequenced_agent_activity(&session_dir)?,
-            pending_question: tddy_core::pending_question::read_pending_question(&session_dir)?,
+            records: tddy_core::agent_activity::read_all_sequenced_agent_activity_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+            )?,
+            pending_question: tddy_core::pending_question::read_pending_question_on(
+                &tddy_fs::DiskFs,
+                &session_dir,
+            )?,
         })
     })
     .await

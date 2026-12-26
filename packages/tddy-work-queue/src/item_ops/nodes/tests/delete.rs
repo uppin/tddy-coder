@@ -10,7 +10,7 @@ use crate::item_ops::test_support::a_stack_session_dir;
 #[test]
 fn deleting_a_middle_node_reparents_its_children_onto_that_nodes_parents() {
     // Given — a chain n1 → n2 → n3 where n2 turned out to be unnecessary
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -34,7 +34,7 @@ fn deleting_a_middle_node_reparents_its_children_onto_that_nodes_parents() {
 #[test]
 fn deleting_a_root_node_leaves_its_children_as_roots() {
     // Given — n1 is a root and n2 sits on it
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -52,7 +52,7 @@ fn deleting_a_root_node_leaves_its_children_as_roots() {
 #[test]
 fn a_child_that_already_lists_the_inherited_parent_does_not_gain_a_duplicate() {
     // Given — a diamond: n3 depends on both n1 and n2, and n2 itself depends on n1
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -73,7 +73,7 @@ fn a_child_that_already_lists_the_inherited_parent_does_not_gain_a_duplicate() {
 #[test]
 fn no_reference_to_the_deleted_node_survives_in_any_nodes_parents() {
     // Given — two separate children both depend on n2
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -103,7 +103,7 @@ fn no_reference_to_the_deleted_node_survives_in_any_nodes_parents() {
 #[test]
 fn deleting_a_node_whose_pr_is_open_is_rejected_and_the_stack_on_disk_is_unchanged() {
     // Given — n1's PR is open on GitHub
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -124,7 +124,7 @@ fn deleting_a_node_whose_pr_is_open_is_rejected_and_the_stack_on_disk_is_unchang
 #[case::errored("error")]
 fn deleting_a_node_whose_pr_is_no_longer_open_is_allowed(#[case] phase: &str) {
     // Given — a node whose PR has already left the open state
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(dir, vec![a_started_node("n1", "feature/n1", phase, vec![])]);
 
@@ -138,7 +138,7 @@ fn deleting_a_node_whose_pr_is_no_longer_open_is_allowed(#[case] phase: &str) {
 #[test]
 fn deleting_a_started_node_reports_its_orphaned_branch_and_session_id() {
     // Given — n1 owns a branch and a child session, and its PR is already merged
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -159,7 +159,7 @@ fn deleting_a_started_node_reports_its_orphaned_branch_and_session_id() {
 #[test]
 fn deleting_an_unknown_node_id_is_rejected() {
     // Given
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     write_stack(dir, vec![a_node("n1", "one", vec![])]);
 
@@ -174,7 +174,7 @@ fn deleting_an_unknown_node_id_is_rejected() {
 #[test]
 fn deleting_a_group_member_removes_it_from_its_group_and_deleting_the_group_detaches_the_rest() {
     // Given — a group n3 holding n1 and n2 (`#pr-groups` 1/5)
-    let tmp = a_stack_session_dir();
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
     let dir = tmp.path();
     let member = |id: &str| tddy_core::changeset::WorkItem {
         member_of: Some("n3".to_string()),

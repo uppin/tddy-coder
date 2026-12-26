@@ -135,7 +135,7 @@ impl ShutdownTerminations {
 /// record names a tmux session, as [`StopTarget::resolve`] reads it. Either way the agent
 /// outlives the daemon, so a shutdown never terminates it.
 fn session_runs_in_tmux(session_dir: &Path) -> bool {
-    tddy_core::read_session_metadata(session_dir)
+    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map(|metadata| metadata.tmux_session.is_some())
         .unwrap_or(false)
 }

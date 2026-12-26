@@ -445,9 +445,12 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
 /// The worktree `session_dir`'s `.session.yaml` records, or `None` while it records none — a session
 /// whose worktree does not exist yet has no index to follow.
 fn session_worktree(session_dir: &Path) -> Result<Option<std::path::PathBuf>, Status> {
-    let metadata = tddy_core::read_session_metadata(session_dir).map_err(|err| {
-        Status::failed_precondition(format!("the session's .session.yaml cannot be read: {err}"))
-    })?;
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|err| {
+            Status::failed_precondition(format!(
+                "the session's .session.yaml cannot be read: {err}"
+            ))
+        })?;
     Ok(metadata.repo_path.map(std::path::PathBuf::from))
 }
 

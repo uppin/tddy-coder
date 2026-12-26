@@ -18,6 +18,7 @@
 | 2026-11-06 | 627 | `#agent-tools 18/19` (`telegram-spec-launch`): **+10** (617 → 627). The claude-only conflict pre-check and the per-agent model keyboards are gone (and with them the claude/cursor derivations); the agent keyboard, the generic model keyboard and `pending_session_agent` came in. Not split here — the sweep node (n20) owns the split. |
 | 2026-11-20 | 627 → 628 | **Regressed by 1** in #958 (`#session-liveness` 1/4): the branch-owner scan reads the held live set (`let live = …`). Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-25 | 634 | **worse** by 6 (628 → 634): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
+| 2026-12-26 | 637 | **worse** by 3 (634 → 637): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

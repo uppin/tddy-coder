@@ -36,8 +36,9 @@ extern "C" fn on_signal(_: i32) {
 #[test]
 fn a_signal_storm_does_not_abort_a_process_holding_the_grammar_engine() {
     // Given the process's engine (creating it starts wasmtime's trap handling)
-    let _grammars = tddy_zed_extensions::grammar::GrammarStore::new(Arc::new(tddy_fs::DiskFs))
-        .expect("a grammar store");
+    let _grammars =
+        tddy_zed_extensions::grammar::GrammarStore::new(Arc::new(tddy_fs_testing::DiskFs))
+            .expect("a grammar store");
     // and a handler for SIGUSR1, which this thread leaves to the others
     unsafe { signal(SIGUSR1, on_signal) };
     let blocked: u32 = 1 << (SIGUSR1 - 1);

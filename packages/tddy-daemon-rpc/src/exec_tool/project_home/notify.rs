@@ -19,7 +19,7 @@ impl ProjectHomeNotifyPort for DaemonProjectHome {
         notice: OperatorNotice,
     ) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &home.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| format!("cannot read session {}'s record ({e})", home.session_id))?;
         // Whether the session's agent declares `operator_notify` is the activity service's to say:
         // it refuses a notification from a session whose agent does not, before the token.

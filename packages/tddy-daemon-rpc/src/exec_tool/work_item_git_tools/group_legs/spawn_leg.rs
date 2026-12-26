@@ -167,7 +167,7 @@ impl DaemonStackGitTools {
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_meta = tddy_core::read_session_metadata(&caller_dir).ok();
+        let caller_meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &caller_dir).ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

@@ -112,7 +112,7 @@ impl SessionNotificationSubscriber for AutomationTrigger {
             &sessions_base,
             &notification.session_id,
         );
-        let project_id = match tddy_core::read_session_metadata(&session_dir) {
+        let project_id = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(metadata) => metadata.project_id,
             Err(e) => {
                 log::debug!(
@@ -214,7 +214,7 @@ impl AutomationDelivery {
         let sessions_base = self.sessions_base_of(scope)?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let agent = launch
@@ -258,7 +258,7 @@ impl AutomationPorts for AutomationDelivery {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = match tddy_core::read_session_metadata(&session_dir) {
+        let metadata = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(metadata) => metadata,
             Err(e) => {
                 log::debug!(
@@ -275,8 +275,11 @@ impl AutomationPorts for AutomationDelivery {
             ActivityPhase::Active => TargetState::Busy,
             ActivityPhase::Gone => TargetState::Stopped,
             ActivityPhase::Idle => {
-                let waits = tddy_core::pending_question::read_pending_question(&session_dir)
-                    .is_ok_and(|pending| pending.is_some());
+                let waits = tddy_core::pending_question::read_pending_question_on(
+                    &tddy_fs::DiskFs,
+                    &session_dir,
+                )
+                .is_ok_and(|pending| pending.is_some());
                 if waits {
                     TargetState::Busy
                 } else {

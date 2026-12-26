@@ -65,10 +65,11 @@ impl Host {
     /// Make `session_id` a claude-cli session whose hooks authenticate with [`HOOK_TOKEN`].
     fn make_claude_cli(&self, session_id: &str) {
         let dir = unified_session_dir_path(self.sessions.path(), session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_type = Some("claude-cli".to_string());
         meta.hook_token = Some(HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 }
 

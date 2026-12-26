@@ -270,7 +270,8 @@ impl HarnessTmuxDaemon {
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
         let dir = self.sessions_base.join("sessions").join(session_id);
-        tddy_core::read_session_metadata(&dir).expect("the session's .session.yaml is readable")
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
+            .expect("the session's .session.yaml is readable")
     }
 
     fn tmux_session_of(&self, session_id: &str) -> String {
@@ -454,7 +455,7 @@ fn record_the_warp_token_the_first_run_printed(
     let dir = daemon.sessions_base.join("sessions").join(session_id);
     let mut meta = daemon.metadata_of(session_id);
     meta.harness_resume_token = harness.resume_value.map(str::to_string);
-    tddy_core::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 #[tokio::test]

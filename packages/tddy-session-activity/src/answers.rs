@@ -24,10 +24,12 @@
 
 use std::path::Path;
 
-use tddy_core::agent_activity::{append_agent_activity, AgentActivityRecord, STATUS_COMPLETED};
-use tddy_core::pending_question::{clear_pending_question, read_pending_question, PendingQuestion};
+use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
+use tddy_core::pending_question::{
+    clear_pending_question_on, read_pending_question_on, PendingQuestion,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::{read_changeset, WorkflowError};
+use tddy_core::{read_changeset_on, WorkflowError};
 use tddy_discovery::subagent::{
     answered_output, permission_tool_call_id, request_input_json, AnsweredBy, PermissionAnswer,
     PermissionAnswering, PermissionChoice, PermissionRequestView, PermissionToolCall,
@@ -257,7 +259,7 @@ pub fn answer_permission(
     }
 
     // 3 and 4. The child waits on exactly this question, and it is a permission.
-    let question = read_pending_question(&session_dir)
+    let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
         .map_err(|e| AnswerRefusal::Io(format!("cannot read the pending question: {e}")))?
         .filter(|question| question.request_id == request_id)
         .ok_or_else(|| AnswerRefusal::UnknownRequest {
@@ -326,13 +328,13 @@ pub fn answer_permission(
 /// A failure to read or clear is logged, never returned: the answer is already delivered.
 pub fn clear_answered_pending_question(session_dir: &Path, request_id: &str) {
     let still_pending = matches!(
-        read_pending_question(session_dir),
+        read_pending_question_on(&tddy_fs::DiskFs, session_dir),
         Ok(Some(current)) if current.request_id == request_id
     );
     if !still_pending {
         return;
     }
-    if let Err(e) = clear_pending_question(session_dir) {
+    if let Err(e) = clear_pending_question_on(&tddy_fs::DiskFs, session_dir) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "answered request {request_id}, but could not clear its pending question: {e}"
@@ -349,7 +351,7 @@ pub(crate) fn require_orchestrator(
     target: &str,
     session_dir: &Path,
 ) -> Result<(), AnswerRefusal> {
-    let changeset = match read_changeset(session_dir) {
+    let changeset = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
         Ok(changeset) => Some(changeset),
         Err(WorkflowError::ChangesetMissing(_)) => None,
         Err(e) => return Err(AnswerRefusal::Io(format!("cannot read the changeset: {e}"))),
@@ -426,7 +428,7 @@ fn record_answer(
         activity_seq: 0,
         changed_paths: Vec::new(),
     };
-    if let Err(e) = append_agent_activity(session_dir, &record) {
+    if let Err(e) = append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &record) {
         log::warn!(
             target: "tddy_session_activity::answers",
             "could not record the answer to permission request {}: {e}",

@@ -201,7 +201,8 @@ impl DaemonSessionHost {
                 continue;
             }
             let session_dir = unified_session_dir_path(&ctx.sessions_base, session_id);
-            let Ok(metadata) = tddy_core::read_session_metadata(&session_dir) else {
+            let Ok(metadata) = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            else {
                 // A live session whose record cannot be read names no checkout either way.
                 continue;
             };

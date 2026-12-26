@@ -39,12 +39,10 @@ pub struct Index {
 
 impl Index {
     /// Reads `dir.index()`; a directory with no index yet is an empty index.
-    pub fn load(dir: &ExtensionsDir) -> Result<Self, ExtensionError> {
-        Self::load_on(&tddy_fs::DiskFs, dir)
-    }
-
-    /// [`Index::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, dir: &ExtensionsDir) -> Result<Self, ExtensionError> {
+    pub fn load_on(
+        fs: &dyn tddy_fs_contract::Fs,
+        dir: &ExtensionsDir,
+    ) -> Result<Self, ExtensionError> {
         let path = dir.index();
         match fs.read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text).map_err(|e| ExtensionError::Io {
@@ -57,13 +55,12 @@ impl Index {
     }
 
     /// Writes `dir.index()` atomically: a temp file beside it, synced, then renamed over it —
-    /// what [`tddy_fs::Fs::write_atomic`] does, missing parents created.
-    pub fn save(&self, dir: &ExtensionsDir) -> Result<(), ExtensionError> {
-        self.save_on(&tddy_fs::DiskFs, dir)
-    }
-
-    /// [`Index::save`] through the filesystem port.
-    pub fn save_on(&self, fs: &dyn tddy_fs::Fs, dir: &ExtensionsDir) -> Result<(), ExtensionError> {
+    /// what [`tddy_fs_contract::Fs::write_atomic`] does, missing parents created.
+    pub fn save_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        dir: &ExtensionsDir,
+    ) -> Result<(), ExtensionError> {
         let path = dir.index();
         let json = serde_json::to_string_pretty(self).map_err(|e| ExtensionError::Io {
             path: path.clone(),
@@ -77,17 +74,8 @@ impl Index {
 /// `extensions enable-wasm <id>` / `disable-wasm <id>` (R1): sets the installed extension `id`'s
 /// [`IndexEntry::wasm_enabled`] to `enabled` and saves the index; the entry as saved. An `id` the
 /// index does not hold is [`ExtensionError::NotInstalled`] and nothing is written.
-pub fn set_wasm_enabled(
-    dir: &ExtensionsDir,
-    id: &str,
-    enabled: bool,
-) -> Result<IndexEntry, ExtensionError> {
-    set_wasm_enabled_on(&tddy_fs::DiskFs, dir, id, enabled)
-}
-
-/// [`set_wasm_enabled`] through the filesystem port.
 pub fn set_wasm_enabled_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     id: &str,
     enabled: bool,

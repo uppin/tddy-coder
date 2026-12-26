@@ -47,11 +47,11 @@ pub trait WorkQueueHome {
 
 impl WorkQueueHome for Path {
     fn read_stack(&self) -> Result<Option<WorkQueue>, WorkflowError> {
-        tddy_core::changeset::read_session_stack(self)
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), self)
     }
 
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError> {
-        tddy_core::changeset::update_stack_atomic(self, f)
+        tddy_core::changeset::update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), self, f)
     }
 }
 
@@ -268,7 +268,8 @@ mod test_support {
 
     /// The session at `dir` is a pr-stack orchestrator whose project holds `nodes`.
     pub(super) fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
-        tddy_core::changeset::write_changeset(
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs::DiskFs,
             dir,
             &Changeset {
                 recipe: Some("pr-stack".to_string()),
@@ -277,6 +278,7 @@ mod test_support {
         )
         .unwrap();
         tddy_changeset::work_queue_fixtures::seed_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             dir,
             WorkQueue {
                 version: 1,
@@ -287,7 +289,10 @@ mod test_support {
     }
 
     pub(super) fn stack_on_disk(dir: &Path) -> WorkQueue {
-        tddy_changeset::work_queue_fixtures::stack_on_disk(dir)
+        tddy_changeset::work_queue_fixtures::stack_on_disk(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir,
+        )
     }
 
     pub(super) fn node_ids(dir: &Path) -> Vec<String> {

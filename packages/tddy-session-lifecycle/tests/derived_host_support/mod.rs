@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::host_private_key::HostUserFiles;
 use tddy_host_service::HostServiceImpl;
@@ -198,9 +198,12 @@ impl ADaemonReachingAnSshHost {
 
     /// The target `session_id` recorded in its `.session.yaml`.
     pub fn recorded_target_of(&self, session_id: &str) -> Option<tddy_core::SessionTarget> {
-        read_session_metadata(&self.sessions_base.join("sessions").join(session_id))
-            .expect(".session.yaml is written")
-            .target
+        read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.sessions_base.join("sessions").join(session_id),
+        )
+        .expect(".session.yaml is written")
+        .target
     }
 
     /// Stop `session_id` as an operator does: signal it, and wait for its terminal to end.

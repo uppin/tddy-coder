@@ -27,7 +27,9 @@ use futures_util::StreamExt;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
@@ -440,7 +442,7 @@ impl AHarnessDaemon {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &meta).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     }
 
     /// Resume `session_id`, and guard the jail its resume relaunched.
@@ -467,11 +469,12 @@ impl AHarnessDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session records metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session records metadata")
     }
 
     pub fn pid_of(&self, session_id: &str) -> Option<u32> {
-        read_session_metadata(&self.session_dir(session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .ok()
             .and_then(|meta| meta.pid)
     }

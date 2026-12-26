@@ -19,7 +19,7 @@ use tddy_cli_sessions::tmux::{
     AgentTmuxStart,
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::tab_roster::{read_tab_roster, LaunchNode, TabEntry};
+use tddy_core::tab_roster::{read_tab_roster_on, LaunchNode, TabEntry};
 use tddy_remote_shell::RemoteShell;
 use tddy_rpc::Status;
 use tddy_session_split::service_util::supervised_shell_for_user;
@@ -434,7 +434,7 @@ impl CliManagerTerminalRoster {
         let read = self
             .session_dir(session_id)
             .map_err(|refusal| anyhow::anyhow!(refusal.message().to_string()))
-            .and_then(|dir| read_tab_roster(&dir));
+            .and_then(|dir| read_tab_roster_on(&tddy_fs::DiskFs, &dir));
         match read {
             Ok(roster) => roster
                 .tabs
@@ -458,7 +458,7 @@ impl CliManagerTerminalRoster {
         session_id: &str,
     ) -> Result<HashMap<String, Vec<WireLaunchNode>>, Status> {
         let dir = self.session_dir(session_id)?;
-        let roster = read_tab_roster(&dir)
+        let roster = read_tab_roster_on(&tddy_fs::DiskFs, &dir)
             .map_err(|e| Status::internal(format!("failed to read the tab roster: {e:#}")))?;
         Ok(roster
             .tabs

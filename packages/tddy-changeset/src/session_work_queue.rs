@@ -89,17 +89,12 @@ impl std::error::Error for SessionWorkQueueError {}
 /// Every session's queue on one host, addressed by session id.
 pub struct SessionWorkQueues {
     sessions_dir: PathBuf,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionWorkQueues {
-    /// `sessions_dir` is `<data>/sessions`.
-    pub fn new(sessions_dir: impl Into<PathBuf>) -> Self {
-        Self::with_fs(sessions_dir, Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`SessionWorkQueues::new`] with the filesystem port the records run through.
-    pub fn with_fs(sessions_dir: impl Into<PathBuf>, fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    /// `sessions_dir` is `<data>/sessions`; the records run through `fs`.
+    pub fn with_fs(sessions_dir: impl Into<PathBuf>, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             sessions_dir: sessions_dir.into(),
             fs,
@@ -235,13 +230,8 @@ pub fn starts_with_work_queue(with_work_queue: bool, session_role: Option<&str>)
 
 /// Delete the pre-queue project stack records (`<projects_dir>/*/stacks/`, records and `.op.json`
 /// journals). Returns how many project `stacks` directories were removed; idempotent.
-pub fn drop_old_project_stack_records(projects_dir: &Path) -> std::io::Result<usize> {
-    drop_old_project_stack_records_on(&tddy_fs::DiskFs, projects_dir)
-}
-
-/// [`drop_old_project_stack_records`] through the filesystem port.
 pub fn drop_old_project_stack_records_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
 ) -> std::io::Result<usize> {
     let entries = match fs.read_dir(projects_dir) {
@@ -254,7 +244,7 @@ pub fn drop_old_project_stack_records_on(
         let stacks = entry_path.join("stacks");
         if matches!(
             fs.metadata_follow(&stacks).map(|m| m.kind),
-            Ok(tddy_fs::FsKind::Dir)
+            Ok(tddy_fs_contract::FsKind::Dir)
         ) {
             match fs.remove_dir_all(&stacks) {
                 Ok(()) => dropped += 1,
@@ -266,7 +256,7 @@ pub fn drop_old_project_stack_records_on(
 }
 
 fn read_record(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> Result<Option<SessionWorkQueueRecord>, SessionWorkQueueError> {
     let text = match fs.read_to_string(path) {
@@ -288,7 +278,7 @@ fn read_record(
 }
 
 fn write_record(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     record: &SessionWorkQueueRecord,
 ) -> Result<(), SessionWorkQueueError> {

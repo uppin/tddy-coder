@@ -11,6 +11,9 @@
 //! rename, so two writers to the same queue both land and a reader never sees a half-written record.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+
+use tddy_fs_contract::Fs;
 
 use crate::changeset::WorkQueue;
 use crate::session_work_queue::{SessionWorkQueueError, SessionWorkQueueRecord, SessionWorkQueues};
@@ -75,16 +78,18 @@ pub enum WorkQueueStoreError {
 
 /// The work queues of every session on this host, by queue id, under one sessions base
 /// (`<base>/sessions/<id>/work-queue.yaml`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct WorkQueueStore {
     sessions_base: PathBuf,
+    fs: Arc<dyn Fs>,
 }
 
 impl WorkQueueStore {
     /// A store over `sessions_base` — the directory holding `sessions/` and `projects/`.
-    pub fn new(sessions_base: impl Into<PathBuf>) -> Self {
+    pub fn with_fs(sessions_base: impl Into<PathBuf>, fs: Arc<dyn Fs>) -> Self {
         Self {
             sessions_base: sessions_base.into(),
+            fs,
         }
     }
 
@@ -94,7 +99,7 @@ impl WorkQueueStore {
     }
 
     fn queues(&self) -> SessionWorkQueues {
-        SessionWorkQueues::new(self.sessions_base.join("sessions"))
+        SessionWorkQueues::with_fs(self.sessions_base.join("sessions"), Arc::clone(&self.fs))
     }
 
     /// The queue `queue_id` owns, when it belongs to `project_id`.

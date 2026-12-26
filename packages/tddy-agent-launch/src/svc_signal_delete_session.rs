@@ -1,5 +1,5 @@
 use tddy_cli_sessions::tmux::agent_tmux_session_name;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::{Response, Status};
@@ -602,7 +602,7 @@ pub(crate) async fn remove_recorded_session_pointer(
     session_dir: &Path,
     os_user: &str,
 ) {
-    let Ok(metadata) = read_session_metadata(session_dir) else {
+    let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
         return;
     };
     crate::cli_session_pointer::remove_session_pointer(
@@ -629,7 +629,7 @@ fn ends_the_agent(signal: i32) -> bool {
 /// Whether the session in `session_dir` ran its agent in tmux on a target: its record names
 /// both a tmux session and a target. Its agent is ended on that target, never by a local task.
 fn is_target_tmux_run(session_dir: &Path) -> bool {
-    read_session_metadata(session_dir)
+    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map(|metadata| metadata.tmux_session.is_some() && metadata.target.is_some())
         .unwrap_or(false)
 }
@@ -642,7 +642,7 @@ fn closed_on_its_target(session_dir: &Path) -> bool {
 }
 
 fn target_tmux_run_of(session_dir: &Path) -> Option<tddy_core::SessionTarget> {
-    let metadata = read_session_metadata(session_dir).ok()?;
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?;
     metadata.tmux_session?;
     metadata.target
 }
@@ -655,7 +655,7 @@ pub(crate) fn target_worktree_of(session_dir: &Path) -> Option<(tddy_core::Sessi
     if tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded(session_dir) {
         return None;
     }
-    let metadata = read_session_metadata(session_dir).ok()?;
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?;
     Some((metadata.target?, metadata.repo_path?))
 }
 
@@ -666,7 +666,7 @@ pub(crate) async fn remove_recorded_session_pointer_through(
     session_dir: &Path,
     ssh: &Path,
 ) {
-    let Ok(metadata) = read_session_metadata(session_dir) else {
+    let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
         return;
     };
     crate::cli_session_pointer::remove_session_pointer(
@@ -698,7 +698,7 @@ async fn kill_recorded_tmux_session(
         // Nothing of this session is on this daemon: the directory check in the delete refuses it.
         return Ok(());
     }
-    let (name, recorded) = match read_session_metadata(session_dir) {
+    let (name, recorded) = match read_session_metadata_on(&tddy_fs::DiskFs, session_dir) {
         Ok(metadata) => match metadata.tmux_session {
             Some(name) => (name, true),
             None => return Ok(()),

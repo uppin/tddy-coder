@@ -1,7 +1,7 @@
 use crate::svc_ensure_project_available_for_start::StartHandles;
 use std::path::Path;
 
-use tddy_core::{write_session_github_source, SessionGithubSource};
+use tddy_core::{write_session_github_source_on, SessionGithubSource};
 
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_session_split::service_util;
@@ -52,7 +52,7 @@ pub(crate) fn record_requested_github_source(
     };
     fs.create_dir_all(session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {e}")))?;
-    write_session_github_source(session_dir, source)
+    write_session_github_source_on(&tddy_fs::DiskFs, session_dir, source)
         .map_err(|e| Status::internal(format!("failed to record the session's GitHub source: {e}")))
 }
 

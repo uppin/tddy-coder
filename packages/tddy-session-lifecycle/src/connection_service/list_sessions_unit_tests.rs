@@ -6,7 +6,7 @@
 use super::*;
 use std::fs;
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::{write_session_metadata, SessionMetadata};
+use tddy_core::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_service::proto::session::ListSessionsRequest;
 
@@ -97,7 +97,7 @@ async fn list_sessions_unit_returns_new_metadata_fields() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
     let service = make_unit_service(temp.path().to_path_buf());
     let result = service
@@ -131,7 +131,7 @@ async fn list_sessions_lists_the_name_a_session_was_given() {
          display_name: Fix the login flow\n"
     ))
     .unwrap();
-    write_session_metadata(&session_dir, &metadata).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
     // When
     let sessions = make_unit_service(temp.path().to_path_buf())

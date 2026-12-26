@@ -7,12 +7,12 @@
 //!
 //! Feature: docs/ft/daemon/github-identity.md
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_toolcall::toolcall::{
     request_github_token_from_session, GithubCredentialHandler, ToolcallRpcService,
     GITHUB_SOURCE_ENV,
@@ -52,6 +52,7 @@ fn a_session_host_that_counts_its_askers(dir: &Path) -> (PathBuf, Arc<AtomicUsiz
         let (tx, _rx) = std::sync::mpsc::sync_channel(1);
         while let Ok((stream, _)) = listener.accept().await {
             let service = ToolcallRpcService::new(
+                tddy_fs_testing::disk_fs(),
                 tx.clone(),
                 Arc::new(None),
                 Arc::new(None),
@@ -76,17 +77,15 @@ fn a_session_host_that_counts_its_askers(dir: &Path) -> (PathBuf, Arc<AtomicUsiz
 fn a_gh_on_path_logged_in_to_github_com(dir: &Path, token: &str) -> PathBuf {
     let record = dir.join("gh.env");
     let path = dir.join("gh");
-    std::fs::write(
+    write_executable_script(
         &path,
-        format!(
+        &format!(
             "#!/bin/sh\nenv > \"{record}\"\n\
              if [ \"$*\" = \"auth token --hostname github.com\" ]; then printf '%s\\n' '{token}'; exit 0; fi\n\
              printf 'no oauth token found for %s\\n' \"$4\" >&2\nexit 1\n",
             record = record.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     std::env::set_var(
         "PATH",
         format!(
@@ -110,7 +109,7 @@ async fn a_session_told_local_gh_never_asks_its_session_host() {
     std::env::set_var(GITHUB_SOURCE_ENV, "local-gh:github.com");
 
     // When the session asks for its token
-    let token = request_github_token_from_session().await;
+    let token = request_github_token_from_session(&tddy_fs_testing::DiskFs).await;
 
     // Then it is gh's, and the session host was never asked
     assert_eq!(token, Ok("gho_ada_from_the_hosts_gh".to_string()));
@@ -128,7 +127,7 @@ async fn a_malformed_github_source_is_an_error_and_not_a_reason_to_ask_the_host(
     std::env::set_var(GITHUB_SOURCE_ENV, "github.com");
 
     // When the session asks for its token
-    let token = request_github_token_from_session().await;
+    let token = request_github_token_from_session(&tddy_fs_testing::DiskFs).await;
 
     // Then it is refused, naming the value, and the host was not asked instead
     let refusal = token.expect_err("a malformed source is not a source");
@@ -151,7 +150,7 @@ async fn the_gh_a_session_runs_for_its_token_inherits_none_of_its_github_token_v
     std::env::set_var(GITHUB_SOURCE_ENV, "local-gh:github.com");
 
     // When it asks gh for its token
-    request_github_token_from_session()
+    request_github_token_from_session(&tddy_fs_testing::DiskFs)
         .await
         .expect("gh answers");
 

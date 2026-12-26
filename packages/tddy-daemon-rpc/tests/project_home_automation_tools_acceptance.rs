@@ -68,9 +68,9 @@ async fn a_world() -> World {
 fn records_role(host: &Host, session_id: &str, role: &str) {
     let dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_role = Some(role.to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 fn result_of(answer: &ExecuteToolResponse) -> Value {

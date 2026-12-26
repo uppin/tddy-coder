@@ -159,9 +159,12 @@ impl ARunningServerDaemon {
 
     /// The activity status the session's metadata records.
     fn activity_status_of_the_cursor_session(&self) -> Option<String> {
-        tddy_core::read_session_metadata(&self.data_dir.join("sessions").join(A_CURSOR_SESSION))
-            .expect("the session metadata reads back")
-            .activity_status
+        tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.data_dir.join("sessions").join(A_CURSOR_SESSION),
+        )
+        .expect("the session metadata reads back")
+        .activity_status
     }
 }
 

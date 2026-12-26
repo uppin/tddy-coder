@@ -7,9 +7,9 @@
 //!
 //! Feature: docs/ft/daemon/github-identity.md
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
+use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_toolcall::toolcall::{request_github_token_from, SessionTokenSource};
 
 /// A `gh` logged in to `hostname`, answering `auth token --hostname <hostname>` with `token`.
@@ -33,8 +33,9 @@ fn a_logged_out_gh(dir: &Path) -> PathBuf {
 
 fn a_gh_script(dir: &Path, body: &str) -> PathBuf {
     let path = dir.join("gh");
-    std::fs::write(&path, format!("#!/bin/sh\n{body}")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Written by a child process: this process never holds a write fd a sibling test's fork could
+    // inherit, which is what makes Linux answer the exec with "Text file busy".
+    write_executable_script(&path, &format!("#!/bin/sh\n{body}"));
     path
 }
 

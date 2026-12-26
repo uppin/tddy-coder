@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{
     resolve_default_integration_base_ref, resolve_persisted_worktree_integration_base_for_session,
@@ -100,7 +100,7 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
     let cs = session_with_suggestions("Chain Default", "feature/chain-def", "feature-chain-def");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] x\n").unwrap();
 
     let expected_base =
@@ -109,6 +109,7 @@ fn chain_pr_worktree_defaults_unchanged_when_base_not_selected() {
 
     let path_optional = setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         None,
@@ -158,11 +159,12 @@ fn chain_pr_worktree_branches_from_selected_origin_ref() {
     let cs = session_with_suggestions("Chain Child", "feature/chain-child", "feature-chain-child");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let wt = setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -208,11 +210,12 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
     let cs = session_with_suggestions("Persist", "feature/persist", "feature-persist");
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     setup_worktree_for_session_with_optional_chain_base(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
         Some("origin/feature/pr-base"),
@@ -228,7 +231,7 @@ fn chain_pr_changeset_persists_worktree_base_choice() {
         yaml
     );
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert!(
         cs_after.worktree.is_some() && cs_after.branch.is_some(),
         "worktree setup must populate changeset worktree and branch"
@@ -268,11 +271,12 @@ fn chain_pr_resume_uses_persisted_base() {
     cs.worktree_integration_base_ref = Some("origin/feature/pr-base".to_string());
 
     // When
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n").unwrap();
 
     let resolved = resolve_persisted_worktree_integration_base_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &session_dir,
         &repo,
     )

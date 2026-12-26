@@ -31,7 +31,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_projects::project_storage::{self, ProjectData};
@@ -354,7 +354,7 @@ impl LaunchSessions {
         progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);
-        let metadata = read_session_metadata(&session_dir)
+        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("home session metadata: {e}")))?;
         let home = metadata.repo_path.map(PathBuf::from).ok_or_else(|| {
             Status::failed_precondition("the home session has no worktree to resume in")

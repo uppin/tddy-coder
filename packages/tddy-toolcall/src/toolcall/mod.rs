@@ -12,6 +12,7 @@ mod client_wire;
 mod conversation_wire;
 mod github_token_client;
 mod listener;
+mod log_file;
 pub mod lsp;
 pub mod restructure;
 pub mod ssh_key;
@@ -31,10 +32,11 @@ pub use github_token_client::{
     request_github_token_from_session, SessionTokenSource, GITHUB_SOURCE_ENV,
 };
 pub use listener::{
-    set_toolcall_log_dir, start_toolcall_listener,
-    start_toolcall_listener_with_conversation_handler, start_toolcall_listener_with_handlers,
-    ConversationSpawnHandler, GithubCredentialHandler, ListenerHandlers, ToolcallRpcService,
+    start_toolcall_listener, start_toolcall_listener_with_conversation_handler,
+    start_toolcall_listener_with_handlers, ConversationSpawnHandler, GithubCredentialHandler,
+    ListenerHandlers, ToolcallRpcService,
 };
+pub use log_file::set_toolcall_log_dir;
 pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
 pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
 pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};

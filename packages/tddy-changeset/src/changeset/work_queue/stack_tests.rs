@@ -296,7 +296,7 @@ fn a_plain_node(node_id: &str) -> WorkItem {
 #[test]
 fn update_stack_atomic_reads_and_writes_back() {
     // Given
-    let host = a_stack_host();
+    let host = a_stack_host(tddy_fs_testing::disk_fs());
     let dir = host.orchestrator(
         "orch",
         WorkQueue {
@@ -307,34 +307,39 @@ fn update_stack_atomic_reads_and_writes_back() {
     );
 
     // When
-    update_stack_atomic(&dir, |stack| {
+    update_stack_atomic(tddy_fs_testing::disk_fs(), &dir, |stack| {
         stack.version = 42;
     })
     .unwrap();
 
     // Then
-    assert_eq!(stack_on_disk(&dir).version, 42);
+    assert_eq!(stack_on_disk(tddy_fs_testing::disk_fs(), &dir).version, 42);
 }
 
 #[test]
 fn updating_a_session_that_owns_no_queue_is_refused_and_creates_none() {
     // Given
-    let host = a_stack_host();
+    let host = a_stack_host(tddy_fs_testing::disk_fs());
     let dir = host.session("orch", Changeset::default());
 
     // When
-    let written = update_stack_atomic(&dir, |stack| stack.nodes.push(a_plain_node("n1")));
+    let written = update_stack_atomic(tddy_fs_testing::disk_fs(), &dir, |stack| {
+        stack.nodes.push(a_plain_node("n1"))
+    });
 
     // Then
     assert!(written.is_err(), "no write creates a queue");
-    assert_eq!(read_session_stack(&dir).unwrap(), None);
-    assert_eq!(queue_id_of(&dir), None);
+    assert_eq!(
+        read_session_stack(tddy_fs_testing::disk_fs(), &dir).unwrap(),
+        None
+    );
+    assert_eq!(queue_id_of(tddy_fs_testing::disk_fs(), &dir), None);
 }
 
 #[test]
 fn a_session_that_owns_a_queue_reads_it_from_its_own_directory() {
     // Given
-    let host = a_stack_host();
+    let host = a_stack_host(tddy_fs_testing::disk_fs());
     let dir = host.orchestrator(
         "orch",
         WorkQueue {
@@ -351,7 +356,10 @@ fn a_session_that_owns_a_queue_reads_it_from_its_own_directory() {
         .unwrap();
 
     // Then
-    assert_eq!(queue_id_of(&dir).as_deref(), Some("orch"));
+    assert_eq!(
+        queue_id_of(tddy_fs_testing::disk_fs(), &dir).as_deref(),
+        Some("orch")
+    );
     assert_eq!(
         (record.owner_session_id(), record.stack.nodes.len()),
         ("orch", 1)
@@ -361,7 +369,7 @@ fn a_session_that_owns_a_queue_reads_it_from_its_own_directory() {
 #[test]
 fn link_work_item_to_session_sets_fields() {
     // Given
-    let host = a_stack_host();
+    let host = a_stack_host(tddy_fs_testing::disk_fs());
     let dir = host.orchestrator(
         "orch",
         WorkQueue {
@@ -372,10 +380,17 @@ fn link_work_item_to_session_sets_fields() {
     );
 
     // When
-    link_work_item_to_session(&dir, "n1", "sess-abc", Some("feature/n1".to_string())).unwrap();
+    link_work_item_to_session(
+        tddy_fs_testing::disk_fs(),
+        &dir,
+        "n1",
+        "sess-abc",
+        Some("feature/n1".to_string()),
+    )
+    .unwrap();
 
     // Then
-    let stack = stack_on_disk(&dir);
+    let stack = stack_on_disk(tddy_fs_testing::disk_fs(), &dir);
     let n1 = stack.node("n1").unwrap();
     assert_eq!(n1.session_id.as_deref(), Some("sess-abc"));
     assert_eq!(n1.branch.as_deref(), Some("feature/n1"));
@@ -385,7 +400,7 @@ fn link_work_item_to_session_sets_fields() {
 fn sync_stack_node_from_child_propagates_state_and_pr_status() {
     use tddy_workflow::ids::WorkflowState;
     // Given — an orchestrator whose node n1 names a child session in the same host
-    let host = a_stack_host();
+    let host = a_stack_host(tddy_fs_testing::disk_fs());
     let child_id = "child-session-1";
     let mut child_cs = Changeset::default();
     child_cs.state.current = WorkflowState::new("GreenImplementing");
@@ -412,10 +427,10 @@ fn sync_stack_node_from_child_propagates_state_and_pr_status() {
     );
 
     // When
-    sync_stack_node_from_child(&orch_dir, host.base(), "n1").unwrap();
+    sync_stack_node_from_child(tddy_fs_testing::disk_fs(), &orch_dir, host.base(), "n1").unwrap();
 
     // Then
-    let stack = stack_on_disk(&orch_dir);
+    let stack = stack_on_disk(tddy_fs_testing::disk_fs(), &orch_dir);
     let n1 = stack.node("n1").unwrap();
     assert_eq!(
         n1.child_state,

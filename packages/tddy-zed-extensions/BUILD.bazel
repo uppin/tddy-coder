@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-zed-extensions",
     deps = [
         "//packages/tddy-code-restructuring",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-lsp",
         "//packages/tddy-session-store",

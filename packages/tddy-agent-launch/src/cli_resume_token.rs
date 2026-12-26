@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
 use tddy_core::adapters::ResumeTokenAdapter;
-use tddy_core::{read_session_metadata, write_session_metadata};
+use tddy_core::{read_session_metadata_on, write_session_metadata_on};
 use tddy_rpc::Status;
 use tddy_task::TerminalCapture;
 use tokio::sync::oneshot;
@@ -90,9 +90,9 @@ fn record_from_capture(
 
 /// Writes `token` as the session's resume token, every other field of its metadata as it was read.
 fn record_resume_token(session_dir: &Path, token: &str) -> Result<(), tddy_core::WorkflowError> {
-    let mut metadata = read_session_metadata(session_dir)?;
+    let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)?;
     metadata.harness_resume_token = Some(token.to_string());
-    write_session_metadata(session_dir, &metadata)
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata)
 }
 
 /// The resume token `session_dir`'s session has recorded, once the recorder of its previous run (if
@@ -103,7 +103,7 @@ pub(crate) async fn settled_resume_token(
     session_dir: &Path,
 ) -> Result<Option<String>, Status> {
     cli_manager.exit_hook_settled(session_id).await;
-    read_session_metadata(session_dir)
+    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map(|metadata| metadata.harness_resume_token)
         .map_err(|e| Status::internal(format!("failed to read session metadata: {e}")))
 }

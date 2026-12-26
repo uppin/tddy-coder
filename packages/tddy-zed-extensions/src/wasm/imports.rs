@@ -35,7 +35,7 @@ pub struct HostState {
     /// The extension's id, for traps.
     pub(crate) extension: String,
     /// The port the worktree's file reads and `PATH` lookups go through.
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The server whose command, options or configuration is being computed: what a refusing
     /// import names. `None` between calls.
     pub(crate) server: Option<String>,
@@ -49,7 +49,7 @@ impl HostState {
     pub(crate) fn new(
         extension: &str,
         settings: ExtensionSettings,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             extension: extension.to_string(),
@@ -192,7 +192,7 @@ impl bindings::HostWorktree for HostState {
 
 /// The text of `path` under `root`, when it stays inside `root` once symlinks and `..` are
 /// resolved.
-fn read_inside(fs: &dyn tddy_fs::Fs, root: &Path, path: &str) -> Result<String, String> {
+fn read_inside(fs: &dyn tddy_fs_contract::Fs, root: &Path, path: &str) -> Result<String, String> {
     let root = fs.canonicalize(root).map_err(|error| {
         format!(
             "the worktree root {} is unreadable: {error}",
@@ -209,10 +209,10 @@ fn read_inside(fs: &dyn tddy_fs::Fs, root: &Path, path: &str) -> Result<String, 
         .map_err(|error| format!("{path}: {error}"))
 }
 
-fn is_executable_file(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+fn is_executable_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
     matches!(
         fs.metadata_follow(path),
-        Ok(meta) if meta.kind == tddy_fs::FsKind::File
+        Ok(meta) if meta.kind == tddy_fs_contract::FsKind::File
             && meta.mode.is_some_and(|mode| mode & 0o111 != 0)
     )
 }
@@ -444,7 +444,7 @@ mod tests {
         HostState::new(
             "an-extension",
             ExtensionSettings::default(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
     }
 
@@ -536,7 +536,7 @@ mod tests {
         let mut state = HostState::new(
             "an-extension",
             settings,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
 
         // When the extension asks for elixir-ls, for no key, and for another category

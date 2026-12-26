@@ -689,7 +689,9 @@ mod tests {
         assert!(outcome.is_error, "reading a missing file must be an error");
 
         // Then the coalesced call is in the error state.
-        let records = tddy_core::agent_activity::read_agent_activity(&session_dir).unwrap();
+        let records =
+            tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &session_dir)
+                .unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].status, tddy_core::agent_activity::STATUS_ERROR);
     }

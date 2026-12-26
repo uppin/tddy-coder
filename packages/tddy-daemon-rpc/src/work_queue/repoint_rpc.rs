@@ -42,11 +42,12 @@ impl WorkQueueRpcHandler {
 
         // A repoint rebases a local branch and re-targets a PR base, so it needs the real checkout:
         // an unknown one is a precondition failure, not a repoint attempted in the session directory.
-        let repo_root = tddy_core::repo_root_for_session(&session_dir).ok_or_else(|| {
-            Status::failed_precondition(
+        let repo_root = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+            .ok_or_else(|| {
+                Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-        })?;
+            })?;
         let owner_repo = owner_repo_from_repo_root(&repo_root).unwrap_or_default();
         let git =
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
@@ -76,9 +77,12 @@ impl WorkQueueRpcHandler {
 
         // The named target must be a branch this node can be based onto: the repoint retains only
         // the parents that own it, so an unvalidated target is a silent plan rewrite.
-        let stack = tddy_core::changeset::read_session_stack(&session_dir)
-            .map_err(|e| Status::internal(e.to_string()))?
-            .unwrap_or_default();
+        let stack = tddy_core::changeset::read_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?
+        .unwrap_or_default();
         let parent_branches: Vec<String> = stack
             .node(&node_id)
             .map(|node| {
@@ -106,7 +110,7 @@ impl WorkQueueRpcHandler {
             .node(&node_id)
             .is_some_and(|node| node.branch.is_some());
         let token = token_for_repoint(node_owns_branch, || {
-            let project_id = tddy_core::read_session_metadata(&session_dir)
+            let project_id = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
                 .map_err(|e| format!("the orchestrator's session metadata could not be read: {e}"))?
                 .project_id;
             let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
@@ -117,12 +121,14 @@ impl WorkQueueRpcHandler {
                     format!("the orchestrator's project '{project_id}' is not registered")
                 })?;
             // The session's own source (its sidecar), else this host's row of its project.
-            let local_gh = match tddy_core::read_session_github_source(&session_dir)
-                .map_err(|e| format!("the orchestrator's GitHub source could not be read: {e}"))?
-            {
-                Some(source) => source == tddy_core::SessionGithubSource::LocalGh,
-                None => project.local_gh,
-            };
+            let local_gh =
+                match tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir)
+                    .map_err(|e| {
+                        format!("the orchestrator's GitHub source could not be read: {e}")
+                    })? {
+                    Some(source) => source == tddy_core::SessionGithubSource::LocalGh,
+                    None => project.local_gh,
+                };
             if local_gh {
                 return local_gh_github_token(&self.github_cli, os_user, &project.git_url);
             }

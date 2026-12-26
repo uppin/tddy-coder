@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-toolcall/src/toolcall/listener.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-23 — `/pr-wrap` step 3.5 file-length gate on #522 (`#carve` 12/14), production lines counted to the first `#[cfg(test)]`
-**Metrics:** **868 production lines** (2026-12-10; 671 at detection) · budget 500 · **1.74× over**
-**Thresholds breached:** length 868 > 500
+**Metrics:** **869 production lines** (2026-12-26; 671 at detection) · budget 500 · **1.74× over**
+**Thresholds breached:** length 869 > 500
 **Restructure:** not designed
 **Status:** Open — regressed 2026-10-26 (766 → 879 in #758, `#start-parity` 9/9, the universal-start verbs; deferred by developer instruction) — **unclaimed**
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/toolcall/listener.rs` by `#carve` 12/14 (PR #522), with `git mv`
@@ -21,13 +21,14 @@
 | 2026-11-22 | 881 → 833 | **better, not clean** in #1002 (`#workqueue` 1/14): the `ChildSpawnHandler` trait, the `SpawnChild` dispatch arm and handler, and the `with_child_spawn_handler` builder deleted with the spawn-child seam |
 | 2026-12-10 | 828 → 868 | #1191 (`#key-unlock` 4/7): the `ssh-key` verb beside `github-token` — the `ListenerHandlers.ssh_key` field, the `SshKey` dispatch arm, `handle_ssh_key`, and the `with_ssh_key_handler` builder (+40, measured to the first `#[cfg(test)]` on this branch). Still over budget; the split stays deferred — a dependent of this PR (n5, the daemon's own git) acts on the same listener, so a restructure here would cascade through its diff |
 | 2026-12-26 | 875 | **worse** by 7 (868 → 875): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
+| 2026-12-26 | 869 | **better, not clean** by `#flat-deps` 9/15 (#1379): 875 → 869. Passing the `Fs` port took the file to 890, so the toolcall debug log moved to `toolcall/log_file.rs` |
 
 ## What would close it — candidate seams (not proven)
 
 | Seam | Items | Out |
 |---|---|---|
-| A | listener start-up: the spawn-handler traits, the toolcall log, both `start_toolcall_listener` variants, `start_toolcall_listener_with_conversation_handler`, `accept_loop` (L23–205) | ~185 |
+| A | listener start-up: the spawn-handler traits, both `start_toolcall_listener` variants, `start_toolcall_listener_with_conversation_handler`, `accept_loop` (L23–205) | ~185 |
 | B | `impl ToolcallRpcService`, split by RPC family: submit/ask/approve, actions, build (L206–627) | ~420 |
 | C | `handle_build_request` (L628–671) | ~45 |
 
-Seam A alone brings it to about 490 lines. Prove the seams with `restructure check --deep` before applying them.
+The toolcall debug log is already out (`toolcall/log_file.rs`). Seam A alone no longer brings it under budget; it needs seam B too. Prove the seams with `restructure check --deep` before applying them.

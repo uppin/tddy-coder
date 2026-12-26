@@ -10,8 +10,8 @@
 
 use pretty_assertions::assert_eq;
 use tddy_changeset::agent_activity::{
-    append_agent_activity, read_agent_activity, read_all_agent_activity, AgentActivityRecord,
-    STATUS_COMPLETED, STATUS_RUNNING,
+    append_agent_activity_on, read_agent_activity_on, read_all_agent_activity_on,
+    AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 
 const STARTED: u64 = 1_795_326_833_114;
@@ -48,8 +48,18 @@ fn the_completed_row(call_id: &str) -> AgentActivityRecord {
 
 fn a_session_with_one_finished_call() -> tempfile::TempDir {
     let session_dir = tempfile::tempdir().unwrap();
-    append_agent_activity(session_dir.path(), &the_running_row("toolu_01")).unwrap();
-    append_agent_activity(session_dir.path(), &the_completed_row("toolu_01")).unwrap();
+    append_agent_activity_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &the_running_row("toolu_01"),
+    )
+    .unwrap();
+    append_agent_activity_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &the_completed_row("toolu_01"),
+    )
+    .unwrap();
     session_dir
 }
 
@@ -66,7 +76,7 @@ fn a_finished_call_read_whole_keeps_its_start_time() {
     let session_dir = a_session_with_one_finished_call();
 
     // When every call is read, coalesced
-    let records = read_all_agent_activity(session_dir.path()).unwrap();
+    let records = read_all_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path()).unwrap();
 
     // Then the call is completed, and still says when it started
     assert_eq!(
@@ -81,7 +91,7 @@ fn a_finished_call_read_capped_keeps_its_start_time() {
     let session_dir = a_session_with_one_finished_call();
 
     // When the capped tail is read, as the Agent Activity pane reads it
-    let records = read_agent_activity(session_dir.path()).unwrap();
+    let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, session_dir.path()).unwrap();
 
     // Then the call still says when it started
     assert_eq!(

@@ -98,8 +98,9 @@ impl World {
         meta.status = "inactive".to_string();
         meta.repo_path = Some(worktree.to_string_lossy().into_owned());
         meta.hook_token = Some("a-hook-token".to_string());
-        tddy_core::write_session_metadata(&session_dir, &meta).unwrap();
-        tddy_core::write_changeset(
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &tddy_core::Changeset {
                 orchestrator_session_id: Some(orchestrator.to_string()),

@@ -1,6 +1,8 @@
 //! Unit tests for merge-pr git helpers, GitHub merge entry point, and hooks.
 
-use tddy_core::changeset::{write_changeset, BranchWorktreeIntent, Changeset, ChangesetWorkflow};
+use tddy_core::changeset::{
+    write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetWorkflow,
+};
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::hooks::RunnerHooks;
 use tddy_workflow_recipes::merge_pr::git_ops::{self, MergePrGitConfig};
@@ -168,7 +170,7 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
         }),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
     let h = MergePrWorkflowHooks::new(None);
     let ctx = Context::new();
     ctx.set_sync("output_dir", clone.clone());

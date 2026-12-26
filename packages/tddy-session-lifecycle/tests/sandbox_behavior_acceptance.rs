@@ -462,7 +462,7 @@ async fn sandboxed_session_child_is_alive_after_demo_tui_start() {
         .into_inner()
         .session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let pid = tddy_core::session_metadata::read_session_metadata(&session_dir)
+    let pid = tddy_core::session_metadata::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
         .expect("metadata")
         .pid
         .expect("pid");

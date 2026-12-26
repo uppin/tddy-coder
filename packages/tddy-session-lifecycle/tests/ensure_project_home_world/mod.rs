@@ -12,7 +12,9 @@ use crate::project_home_support::{
     a_home_daemon_without_stored_main_branch, a_repo_with_origin_main, ensure_main, git,
     HomeDaemon, PROJECT_ID,
 };
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on, SessionMetadata,
+};
 use tddy_projects::project_storage;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionResponse, SessionEntry, StartSessionRequest,
@@ -79,12 +81,13 @@ impl World {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> SessionMetadata {
-        read_session_metadata(&self.session_dir(session_id)).expect("the session has metadata")
+        read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
+            .expect("the session has metadata")
     }
 
     /// Overwrite `session_id`'s metadata with `metadata`.
     pub fn rewrite_metadata_of(&self, session_id: &str, metadata: &SessionMetadata) {
-        write_session_metadata(&self.session_dir(session_id), metadata)
+        write_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id), metadata)
             .expect("the session's metadata is written");
     }
 

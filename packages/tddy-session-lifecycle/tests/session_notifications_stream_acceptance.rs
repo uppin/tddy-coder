@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{
@@ -117,7 +117,7 @@ fn write_claude_cli_session(sessions_base: &Path, session_id: &str, repo_path: &
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
 }
 
 /// A daemon serving two operators, plus a third GitHub identity mapped to no OS user at all.

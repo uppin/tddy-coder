@@ -8,7 +8,7 @@ use tddy_changeset::session_display_name::{
     normalize_display_name, rename_session, DisplayNameError, RenameSessionError,
     DISPLAY_NAME_MAX_CHARS,
 };
-use tddy_changeset::{read_session_metadata, write_session_metadata, SessionMetadata};
+use tddy_changeset::{read_session_metadata_on, write_session_metadata_on, SessionMetadata};
 
 const UPDATED_AT: &str = "2026-11-10T12:00:00Z";
 
@@ -28,12 +28,14 @@ repo_path: /worktrees/proj-a/feature-login
 
 fn a_recorded_session() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    write_session_metadata(dir.path(), &a_session()).unwrap();
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &a_session()).unwrap();
     dir
 }
 
 fn recorded_name(dir: &tempfile::TempDir) -> Option<String> {
-    read_session_metadata(dir.path()).unwrap().display_name
+    read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path())
+        .unwrap()
+        .display_name
 }
 
 // ── the rules a requested name is held to ────────────────────────────────────────────────────
@@ -112,14 +114,19 @@ fn a_name_is_one_line() {
 fn renaming_records_the_name_and_changes_nothing_else() {
     // Given a recorded session
     let dir = a_recorded_session();
-    let before = read_session_metadata(dir.path()).unwrap();
+    let before = read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
 
     // When it is renamed
-    let recorded = rename_session(dir.path(), "  Fix the login flow ").unwrap();
+    let recorded = rename_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        "  Fix the login flow ",
+    )
+    .unwrap();
 
     // Then the trimmed name is recorded and answered, and every other field — `updated_at`
     // included, since naming a session is not activity in it — is as it was
-    let after = read_session_metadata(dir.path()).unwrap();
+    let after = read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
     assert_eq!(recorded.as_deref(), Some("Fix the login flow"));
     assert_eq!(after.display_name.as_deref(), Some("Fix the login flow"));
     assert_eq!(
@@ -136,10 +143,10 @@ fn renaming_records_the_name_and_changes_nothing_else() {
 fn renaming_to_nothing_clears_the_name_and_writes_no_key() {
     // Given a named session
     let dir = a_recorded_session();
-    rename_session(dir.path(), "Fix the login flow").unwrap();
+    rename_session(&tddy_fs_testing::DiskFs, dir.path(), "Fix the login flow").unwrap();
 
     // When it is renamed to blank
-    let recorded = rename_session(dir.path(), "   ").unwrap();
+    let recorded = rename_session(&tddy_fs_testing::DiskFs, dir.path(), "   ").unwrap();
 
     // Then it has no name, and its record reads as one never named
     let yaml = std::fs::read_to_string(dir.path().join(".session.yaml")).unwrap();
@@ -151,10 +158,14 @@ fn renaming_to_nothing_clears_the_name_and_writes_no_key() {
 fn a_refused_name_leaves_the_recorded_one() {
     // Given a named session
     let dir = a_recorded_session();
-    rename_session(dir.path(), "Fix the login flow").unwrap();
+    rename_session(&tddy_fs_testing::DiskFs, dir.path(), "Fix the login flow").unwrap();
 
     // When it is renamed to a name over the limit
-    let refused = rename_session(dir.path(), &"x".repeat(DISPLAY_NAME_MAX_CHARS + 1));
+    let refused = rename_session(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        &"x".repeat(DISPLAY_NAME_MAX_CHARS + 1),
+    );
 
     // Then the rename is refused as invalid, and the old name stands
     assert!(
@@ -177,7 +188,7 @@ fn renaming_a_directory_with_no_record_is_refused_as_unreadable() {
     // When / Then
     assert!(
         matches!(
-            rename_session(dir.path(), "Fix the login flow"),
+            rename_session(&tddy_fs_testing::DiskFs, dir.path(), "Fix the login flow"),
             Err(RenameSessionError::Unreadable(_))
         ),
         "a missing record is reported as unreadable"

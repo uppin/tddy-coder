@@ -245,6 +245,7 @@ impl World {
         let session_dir = unified_session_dir_path(self.data_dir.path(), session_id);
         std::fs::create_dir_all(&session_dir).unwrap();
         write_session_yaml(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata()
                 .with_session_id(session_id)
@@ -303,6 +304,7 @@ impl World {
         let session_dir = unified_session_dir_path(self.data_dir.path(), session_id);
         std::fs::create_dir_all(&session_dir).unwrap();
         write_session_yaml(
+            &tddy_fs::DiskFs,
             &session_dir,
             &a_session_metadata()
                 .with_session_id(session_id)
@@ -561,6 +563,7 @@ async fn a_deleted_session_is_no_longer_answered() {
     let session_dir = unified_session_dir_path(world.data_dir.path(), &response.session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     write_session_yaml(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(&response.session_id)
@@ -603,6 +606,7 @@ async fn tools_token_request_to_a_coder_started_with(
     );
     let data = tempfile::tempdir().unwrap();
     let (listener_socket, _requests) = tddy_core::toolcall::start_toolcall_listener_with_handlers(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         None,
         None,
         data.path().to_path_buf(),

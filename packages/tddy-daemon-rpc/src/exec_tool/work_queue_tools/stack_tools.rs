@@ -207,7 +207,7 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> DaemonStackTools {
         DaemonStackTools {
-            store: WorkQueueStore::new(sessions_base),
+            store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,
             daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(

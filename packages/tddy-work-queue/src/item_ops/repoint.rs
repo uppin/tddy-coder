@@ -48,7 +48,7 @@ pub fn repoint_work_item(
 ) -> Result<WorkItem, String> {
     use tddy_core::changeset::{read_session_stack, update_stack_atomic};
 
-    let stack = read_session_stack(session_dir)
+    let stack = read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
         .map_err(|e| format!("repoint_work_item: failed to read changeset: {e}"))?
         .unwrap_or_default();
     let node = stack
@@ -77,7 +77,7 @@ pub fn repoint_work_item(
             None => !stack.node(parent_id).is_some_and(|p| p.is_skipped()),
         };
 
-    update_stack_atomic(session_dir, |stack| {
+    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), session_dir, |stack| {
         assign_missing_display_order(stack);
         let retained: Vec<String> = stack
             .node(node_id)
@@ -109,9 +109,10 @@ pub fn repoint_work_item(
         )?;
     }
 
-    let final_stack = tddy_core::changeset::read_session_stack(session_dir)
-        .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
-        .unwrap_or_default();
+    let final_stack =
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
+            .unwrap_or_default();
     final_stack
         .node(node_id)
         .cloned()
@@ -151,9 +152,10 @@ pub(super) fn realign_node_to_effective_base(
 
     // Effective base after the parent change: strip the `origin/` prefix so it names a branch usable
     // both as a rebase target and a GitHub PR base.
-    let updated = tddy_core::changeset::read_session_stack(session_dir)
-        .map_err(|e| format!("{op}: failed to re-read changeset: {e}"))?
-        .unwrap_or_default();
+    let updated =
+        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+            .map_err(|e| format!("{op}: failed to re-read changeset: {e}"))?
+            .unwrap_or_default();
     let base_ref = updated
         .effective_base_refs(node_id, default_branch)
         .into_iter()
@@ -215,15 +217,19 @@ fn record_rebase_error(
     node_id: &str,
     err_msg: &str,
 ) -> Result<(), String> {
-    tddy_core::changeset::update_stack_atomic(session_dir, |stack| {
-        assign_missing_display_order(stack);
-        if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
-            node.pr_status = Some(tddy_core::changeset::GithubPrStatus {
-                phase: "error".to_string(),
-                url: None,
-                error: Some(err_msg.to_string()),
-            });
-        }
-    })
+    tddy_core::changeset::update_stack_atomic(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        session_dir,
+        |stack| {
+            assign_missing_display_order(stack);
+            if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
+                node.pr_status = Some(tddy_core::changeset::GithubPrStatus {
+                    phase: "error".to_string(),
+                    url: None,
+                    error: Some(err_msg.to_string()),
+                });
+            }
+        },
+    )
     .map_err(|e| format!("{op}: failed to record error: {e}"))
 }

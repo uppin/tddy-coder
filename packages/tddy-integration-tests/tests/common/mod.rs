@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use tddy_core::backend::InvokeRequest;
-use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
+use tddy_core::changeset::{write_changeset_on, Changeset, ChangesetState};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::{ExecutionResult, ExecutionStatus};
 use tddy_core::workflow::ids::WorkflowState;
@@ -336,7 +336,7 @@ pub async fn run_plan_with_conversation_output(
         initial_prompt: Some(input.to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let context = ctx_plan(
         input,
@@ -380,7 +380,7 @@ pub fn write_changeset_for_session(session_dir: &std::path::Path, session_id: &s
         worktree_suggestion: Some("feature-test".to_string()),
         ..Changeset::default()
     };
-    write_changeset(session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs).expect("write changeset");
 }
 
 /// Write a minimal changeset.yaml with custom state.
@@ -406,7 +406,7 @@ pub fn write_changeset_with_state(session_dir: &std::path::Path, state: &str, se
         worktree_suggestion: Some("feature-test".to_string()),
         ..Changeset::default()
     };
-    write_changeset(session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs).expect("write changeset");
 }
 
 /// Write a minimal evaluation-report.md to session_dir (for validate goal prerequisite).

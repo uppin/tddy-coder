@@ -40,7 +40,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         session_dir: &Path,
         repo_path: &Path,
     ) -> anyhow::Result<()> {
-        let Some(parent_id) = read_session_metadata(session_dir)
+        let Some(parent_id) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .ok()
             .and_then(|meta| meta.previous_session_id)
         else {
@@ -103,7 +103,7 @@ fn project_for_workflow_spawn(
 
 /// The integration base the operator set on the session's changeset, if any.
 fn explicit_integration_base_ref(session_dir: &Path) -> Option<String> {
-    read_changeset(session_dir)
+    read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .ok()
         .and_then(|cs| cs.worktree_integration_base_ref)
         .map(|s| s.trim().to_string())

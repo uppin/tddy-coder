@@ -180,12 +180,13 @@ pub(crate) fn code_action_kinds(
 pub(crate) type Served = (ExtensionLanguage, ServerChoice, Vec<String>);
 
 /// Each of `languages` — an installed extension's, beside its manifest — with what serves it, from
-/// the settings under `dir`, read once ([`ExtensionSettings::load`]).
+/// the settings under `dir`, read once ([`ExtensionSettings::load_on`]).
 pub(crate) fn served(
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
     languages: Vec<(ExtensionManifest, ExtensionLanguage)>,
 ) -> Result<Vec<Served>, ExtensionError> {
-    let settings = ExtensionSettings::load(dir)?;
+    let settings = ExtensionSettings::load_on(fs, dir)?;
     let settings_file = ExtensionSettings::file(dir);
     Ok(languages
         .into_iter()

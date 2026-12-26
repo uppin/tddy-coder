@@ -63,12 +63,16 @@ pub enum RenameSessionError {
 /// Record `raw`, normalised, as the name of the session in `session_dir`, or clear its name when
 /// `raw` is empty; the name as recorded. Every other field of the record is left as it was —
 /// `updated_at` included, since naming a session is not activity in it.
-pub fn rename_session(session_dir: &Path, raw: &str) -> Result<Option<String>, RenameSessionError> {
+pub fn rename_session(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    raw: &str,
+) -> Result<Option<String>, RenameSessionError> {
     let display_name = normalize_display_name(raw)?;
-    let mut metadata = crate::session_metadata::read_session_metadata(session_dir)
+    let mut metadata = crate::session_metadata::read_session_metadata_on(fs, session_dir)
         .map_err(RenameSessionError::Unreadable)?;
     metadata.display_name = display_name.clone();
-    crate::session_metadata::write_session_metadata(session_dir, &metadata)
+    crate::session_metadata::write_session_metadata_on(fs, session_dir, &metadata)
         .map_err(RenameSessionError::Unwritable)?;
     Ok(display_name)
 }

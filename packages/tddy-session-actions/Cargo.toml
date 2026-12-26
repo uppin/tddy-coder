@@ -15,7 +15,7 @@ thiserror = "2"
 libc = "0.2"
 tddy-changeset = { path = "../tddy-changeset" }
 # `#fs-port`: job layout, job records and channel manifests go through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-session-store = { path = "../tddy-session-store" }
 # The task registry an action job is tracked in. Depends on no crate above this one.
 tddy-task = { path = "../tddy-task" }

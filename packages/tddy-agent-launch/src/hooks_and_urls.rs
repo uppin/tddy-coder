@@ -122,7 +122,7 @@ pub fn claude_cli_participant_metadata(
 /// on, so losing it silently is the failure this function exists to prevent.
 #[must_use]
 pub fn spawned_branch_of_session(session_dir: &Path, requested_branch: &str) -> String {
-    match tddy_core::read_changeset(session_dir) {
+    match tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir) {
         Ok(cs) => cs
             .branch
             .map(|b| b.trim().to_string())

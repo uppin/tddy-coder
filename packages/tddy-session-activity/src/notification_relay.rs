@@ -421,8 +421,11 @@ impl NotificationRelay {
             }
         }
         let found = self.ports.sessions_base_for(os_user).and_then(|base| {
-            let changeset =
-                tddy_core::read_changeset(&unified_session_dir_path(&base, session_id)).ok()?;
+            let changeset = tddy_core::read_changeset_on(
+                &tddy_fs::DiskFs,
+                &unified_session_dir_path(&base, session_id),
+            )
+            .ok()?;
             let host = changeset
                 .orchestrator_daemon_instance_id?
                 .trim()

@@ -28,13 +28,17 @@ pub trait SessionSource: Send + Sync {
 
 /// The production source: `.session.yaml` under each OS user's sessions base.
 pub struct SessionsDirSource {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: Option<PathBuf>,
 }
 
 impl SessionsDirSource {
     #[must_use]
-    pub fn new(tddy_data_dir: Option<PathBuf>) -> Self {
-        Self { tddy_data_dir }
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tddy_data_dir: Option<PathBuf>,
+    ) -> Self {
+        Self { fs, tddy_data_dir }
     }
 }
 
@@ -45,7 +49,7 @@ impl SessionSource for SessionsDirSource {
             self.tddy_data_dir.as_deref(),
         )?;
         let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(&base, session_id);
-        let metadata = match tddy_core::read_session_metadata(&session_dir) {
+        let metadata = match tddy_core::read_session_metadata_on(&*self.fs, &session_dir) {
             Ok(metadata) => metadata,
             Err(e) => {
                 log::debug!(

@@ -26,7 +26,7 @@ mod start_steps;
 use std::sync::Arc;
 
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::{write_session_metadata, SessionMetadata};
+use tddy_core::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::session::start_phase::Step as StartStep;
@@ -523,7 +523,7 @@ pub(crate) async fn start_cli_harness_session(
             session_id, project_id, kind.name,
         )
     };
-    write_session_metadata(&session_dir, &meta)
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     // Armed only once the metadata is on disk: the recorder adds its token to it.
     token_arm.arm();

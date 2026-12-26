@@ -6,7 +6,7 @@
 //! stores and the listing that has to speak for them.
 
 use tddy_core::agent_activity::{
-    append_agent_activity, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+    append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
@@ -79,7 +79,7 @@ impl SessionFixture {
         if let Some(hook_word) = &self.hook_word {
             metadata = metadata.with_activity_status(hook_word);
         }
-        write_session_yaml(&self.session_dir, &metadata.build());
+        write_session_yaml(&tddy_fs::DiskFs, &self.session_dir, &metadata.build());
         self.session_dir
     }
 }
@@ -181,7 +181,12 @@ async fn a_claude_cli_session_mid_read_is_executing_tool_naming_the_file_it_is_r
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().to_path_buf();
     let session_dir = a_claude_cli_session(&sessions_base, "peer-reading-1").build();
-    append_agent_activity(&session_dir, &a_read_of_main("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_read_of_main("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;
@@ -204,7 +209,7 @@ async fn a_session_whose_turn_has_finished_is_idle_and_still_shows_the_call_it_f
     let mut finished = a_read_of_main("call-1", STATUS_COMPLETED);
     finished.completed_unix_ms = RECORDED_AT as u64 + 1_000;
     finished.result = serde_json::json!("fn main() {}");
-    append_agent_activity(&session_dir, &finished).unwrap();
+    append_agent_activity_on(&tddy_fs::DiskFs, &session_dir, &finished).unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;
@@ -224,7 +229,12 @@ async fn a_stopped_session_is_idle_even_with_a_tool_call_left_in_flight() {
     let session_dir = a_claude_cli_session(&sessions_base, "peer-abandoned-1")
         .whose_hooks_said("Done")
         .build();
-    append_agent_activity(&session_dir, &a_read_of_main("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_read_of_main("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;
@@ -285,7 +295,12 @@ async fn a_workspace_session_is_unspecified_even_with_a_transcript_on_disk() {
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().to_path_buf();
     let session_dir = a_workspace_session(&sessions_base, "clone-holder-1").build();
-    append_agent_activity(&session_dir, &a_read_of_main("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_read_of_main("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;
@@ -303,7 +318,12 @@ async fn one_sessions_tool_call_never_appears_on_another_sessions_row() {
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().to_path_buf();
     let busy_dir = a_claude_cli_session(&sessions_base, "peer-busy-1").build();
-    append_agent_activity(&busy_dir, &a_read_of_main("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &busy_dir,
+        &a_read_of_main("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
     a_claude_cli_session(&sessions_base, "peer-idle-1")
         .whose_hooks_said("Done")
         .build();
@@ -331,7 +351,7 @@ async fn an_oversized_multi_line_summary_reaches_the_wire_cut_to_one_line_of_120
     let mut verbose = a_read_of_main("call-1", STATUS_RUNNING);
     verbose.tool_name = "Bash".to_string();
     verbose.input = serde_json::json!({ "command": "true", "description": paragraph });
-    append_agent_activity(&session_dir, &verbose).unwrap();
+    append_agent_activity_on(&tddy_fs::DiskFs, &session_dir, &verbose).unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;
@@ -379,7 +399,12 @@ async fn the_inferred_status_does_not_disturb_the_hook_word_the_entry_already_ca
     let session_dir = a_claude_cli_session(&sessions_base, "peer-both-1")
         .whose_hooks_said("ExecutingTool")
         .build();
-    append_agent_activity(&session_dir, &a_read_of_main("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_read_of_main("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
 
     // When
     let sessions = listed_sessions(sessions_base).await;

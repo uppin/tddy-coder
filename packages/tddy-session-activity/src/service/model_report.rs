@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_coding_agent_specs::ModelReportSource;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
 use tddy_service::proto::activity::ReportSessionStatusRequest;
 use tddy_usage::{account_on, read_usage_context_on, UsageContext};
@@ -25,7 +25,7 @@ impl ActivityServiceImpl {
         session_dir: &Path,
         req: &ReportSessionStatusRequest,
     ) -> Result<(), Status> {
-        let meta = tddy_core::read_session_metadata(session_dir)
+        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
         let Some(spec) = self.agents.for_session_type(session_type) else {
@@ -104,7 +104,7 @@ async fn transcript_model(
 /// Write `model` into the session's record when it differs from the one there. The record is read
 /// again here, after any await above, so a status or rotation written meanwhile is kept.
 fn record_model(session_dir: &Path, model: String) -> Result<(), Status> {
-    let meta = tddy_core::read_session_metadata(session_dir)
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
         .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
     if meta.model.as_deref() == Some(model.as_str()) {
         return Ok(());
@@ -118,6 +118,6 @@ fn record_model(session_dir: &Path, model: String) -> Result<(), Status> {
         model: Some(model),
         ..meta
     };
-    write_session_metadata(session_dir, &updated)
+    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to record the reported model: {e}")))
 }

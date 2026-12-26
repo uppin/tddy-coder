@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_core::agent_activity::{read_agent_activity, AgentActivityRecord};
+use tddy_core::agent_activity::{read_agent_activity_on, AgentActivityRecord};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_rpc::Request;
@@ -67,8 +67,12 @@ fn a_session_checked_out_at(worktree: &Path) -> ReportingSession {
     let session_id = "1780828020298-stamping".to_string();
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(&session_dir, &a_claude_cli_session(&session_id, worktree))
-        .expect("write session metadata");
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_claude_cli_session(&session_id, worktree),
+    )
+    .expect("write session metadata");
 
     ReportingSession {
         service: test_service(sessions.path().to_path_buf()),
@@ -144,7 +148,8 @@ async fn a_recorded_call(
         .await
         .expect("ReportAgentActivity must accept a hook event");
 
-    let mut rows = read_agent_activity(&session.session_dir).expect("read agent activity");
+    let mut rows = read_agent_activity_on(&tddy_fs::DiskFs, &session.session_dir)
+        .expect("read agent activity");
     assert_eq!(rows.len(), 1, "one reported call must persist one row");
     rows.remove(0)
 }

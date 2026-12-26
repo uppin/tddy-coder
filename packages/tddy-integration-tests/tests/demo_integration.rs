@@ -8,7 +8,7 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::hooks::RunnerHooks;
@@ -182,7 +182,7 @@ async fn demo_sets_state_to_demo_complete() {
         r.status
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("DemoComplete"),
@@ -336,7 +336,8 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
     cs.state.session_id = Some("hook-test-agent-session".to_string());
 
     // When
-    write_changeset(&session_dir, &cs).expect("write changeset for resolve_agent_session_id");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+        .expect("write changeset for resolve_agent_session_id");
 
     let hooks = TddWorkflowHooks::new(common::tdd_recipe(), common::tdd_manifest());
     let ctx = Context::new();
@@ -416,7 +417,7 @@ async fn demo_after_cli_resume_passes_persisted_session_for_agent_resume() {
     cs.state.session_id = Some("persisted-agent-thread-for-resume".to_string());
 
     // When
-    write_changeset(&session_dir, &cs).expect("write changeset");
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
 
     let backend = Arc::new(MockBackend::new());
     backend.push_ok(DEMO_OUTPUT);

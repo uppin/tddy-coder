@@ -178,6 +178,7 @@ pub(crate) fn ensure_worktree_for_session(
     match setup_worktree_for_session_with_optional_chain_base(
         &tddy_git_exec::resolved_git_program()
             .map_err(|e| format!("worktree creation failed: {e}"))?,
+        &tddy_fs::DiskFs,
         &repo_root,
         session_dir,
         chain_base,

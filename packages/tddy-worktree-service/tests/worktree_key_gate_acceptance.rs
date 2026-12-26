@@ -183,7 +183,7 @@ fn a_session_record(data_dir: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::session_metadata::write_session_metadata(&session_dir, &meta)
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }
 

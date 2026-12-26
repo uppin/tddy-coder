@@ -26,7 +26,7 @@ pub(crate) fn write_split_agent_metadata(
             "claude-cli",
         )
     };
-    tddy_core::write_session_metadata(&session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     Ok(())
 }

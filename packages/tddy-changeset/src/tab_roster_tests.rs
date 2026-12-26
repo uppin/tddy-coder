@@ -25,8 +25,9 @@ fn a_session_dir_whose_roster_reads(yaml: &str) -> tempfile::TempDir {
 
 /// Read the roster and write it straight back, as every recording daemon does.
 fn rewrite_the_roster(session_dir: &Path) {
-    let roster = read_tab_roster(session_dir).expect("the roster reads");
-    write_tab_roster(session_dir, &roster).expect("the roster writes");
+    let roster =
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir).expect("the roster reads");
+    write_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir, &roster).expect("the roster writes");
 }
 
 fn a_roster_of_a_tmux_main_and_a_shell() -> TabRoster {
@@ -52,8 +53,10 @@ fn a_written_roster_reads_back_as_the_same_roster() {
     let roster = a_roster_of_a_tmux_main_and_a_shell();
 
     // When it is written and read back
-    write_tab_roster(session_dir.path(), &roster).expect("the roster writes");
-    let read = read_tab_roster(session_dir.path()).expect("the roster reads");
+    write_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir.path(), &roster)
+        .expect("the roster writes");
+    let read =
+        read_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir.path()).expect("the roster reads");
 
     // Then it is the roster that was written
     assert_eq!(read, roster);
@@ -65,8 +68,12 @@ fn a_roster_is_written_to_the_tabs_file_beside_the_session_record() {
     let session_dir = tempfile::tempdir().unwrap();
 
     // When it is written
-    write_tab_roster(session_dir.path(), &a_roster_of_a_tmux_main_and_a_shell())
-        .expect("the roster writes");
+    write_tab_roster_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &a_roster_of_a_tmux_main_and_a_shell(),
+    )
+    .expect("the roster writes");
 
     // Then the tabs file holds each tab's launch chain, outermost first
     assert_eq!(
@@ -132,7 +139,8 @@ fn a_session_without_a_roster_file_reads_as_an_empty_roster() {
     let session_dir = tempfile::tempdir().unwrap();
 
     // When its roster is read
-    let roster = read_tab_roster(session_dir.path()).expect("an absent roster reads");
+    let roster = read_tab_roster_on(&tddy_fs_testing::DiskFs, session_dir.path())
+        .expect("an absent roster reads");
 
     // Then it holds no tabs
     assert_eq!(roster, TabRoster::default());

@@ -13,7 +13,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::changeset::read_changeset;
+use tddy_core::changeset::read_changeset_on;
 use tddy_core::{CodingBackend, GoalId, MockBackend, SharedBackend, WorkflowEngine};
 
 use common::{
@@ -171,7 +171,7 @@ async fn validate_transitions_to_complete_state() {
         r.status
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert!(
         changeset.state.current == WorkflowState::new("ValidateComplete")
             || changeset.state.current == WorkflowState::new("RefactorComplete"),
@@ -537,7 +537,7 @@ async fn validate_transitions_to_validate_complete() {
     let ctx = ctx_validate(session_dir.clone());
     let _ = run_goal_until_done(&engine, "validate", ctx).await.unwrap();
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert!(
         changeset.state.current == WorkflowState::new("ValidateComplete")
             || changeset.state.current == WorkflowState::new("RefactorComplete")

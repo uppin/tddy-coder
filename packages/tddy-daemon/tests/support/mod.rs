@@ -139,7 +139,8 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
         .join(tddy_core::output::SESSIONS_SUBDIR)
         .join(THE_SESSION);
     std::fs::create_dir_all(&session_dir).expect("the session's directory");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_session_metadata()
             .with_session_id(THE_SESSION)
@@ -175,7 +176,8 @@ impl AProjectWithASession {
     /// created.
     #[allow(dead_code)] // code_index_watch_acceptance only
     pub fn whose_session_has_no_worktree_yet(self) -> Self {
-        tddy_core::write_session_metadata(
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &self.session_dir,
             &a_session_metadata()
                 .with_session_id(THE_SESSION)

@@ -45,14 +45,10 @@ pub struct InstalledLanguages {
 /// [`GrammarLoadError`] in [`InstalledLanguages::failures`] and its languages claim nothing; it
 /// never fails the other extensions (R8). An extension whose manifest or language config cannot
 /// be read is that [`ExtensionError`].
-pub fn load_installed(dir: &ExtensionsDir) -> Result<InstalledLanguages, ExtensionError> {
-    load_installed_on(std::sync::Arc::new(tddy_fs::DiskFs), dir)
-}
-
-/// [`load_installed`] through the filesystem port. The port is held by the grammar store the
+///
 /// loaded supports share, so it arrives owned.
 pub fn load_installed_on(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     dir: &ExtensionsDir,
 ) -> Result<InstalledLanguages, ExtensionError> {
     let mut languages = Vec::new();
@@ -82,7 +78,7 @@ pub fn load_installed_on(
 /// The `extension.toml` of the extension installed at `extension_dir`, named in every refusal by
 /// its directory — the id it was installed under.
 fn read_installed_manifest_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     extension_dir: &Path,
 ) -> Result<ExtensionManifest, ExtensionError> {
     let manifest_file = extension_dir.join("extension.toml");
@@ -114,7 +110,7 @@ fn read_installed_manifest_on(
 /// language alone: a sibling on the same grammar still loads.
 fn supports_of(
     languages: Vec<crate::server::Served>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     store: Arc<Mutex<GrammarStore>>,
 ) -> InstalledLanguages {
     let mut supports = Vec::new();
@@ -154,7 +150,7 @@ fn supports_of(
 /// `installed/<id>/` for every extension, sorted by id, without the dot-directories a failed
 /// install leaves. No `installed/` is no extensions.
 fn installed_extension_dirs_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &ExtensionsDir,
 ) -> Result<Vec<PathBuf>, ExtensionError> {
     let installed = dir.installed();
@@ -172,7 +168,7 @@ fn installed_extension_dirs_on(
             .unwrap_or(false);
         let is_dir = matches!(
             fs.metadata_follow(&path),
-            Ok(meta) if meta.kind == tddy_fs::FsKind::Dir
+            Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Dir
         );
         if !hidden && is_dir {
             dirs.push(path);
@@ -189,9 +185,10 @@ pub trait InstalledExtensions {
     /// of those that did not, for the front end to show once.
     fn with_installed_extensions(
         &mut self,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         dir: &ExtensionsDir,
     ) -> Result<Vec<GrammarLoadError>, ExtensionError> {
-        self.register_installed(dir)
+        self.register_installed(fs, dir)
             .map(|installed| installed.failures)
     }
 
@@ -199,6 +196,7 @@ pub trait InstalledExtensions {
     /// front end that also verifies them keeps these clones, sharing the registry's grammar store.
     fn register_installed(
         &mut self,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         dir: &ExtensionsDir,
     ) -> Result<InstalledLanguages, ExtensionError>;
 }
@@ -206,9 +204,10 @@ pub trait InstalledExtensions {
 impl InstalledExtensions for SupportRegistry {
     fn register_installed(
         &mut self,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         dir: &ExtensionsDir,
     ) -> Result<InstalledLanguages, ExtensionError> {
-        let installed = load_installed(dir)?;
+        let installed = load_installed_on(fs, dir)?;
         for support in &installed.supports {
             self.register(Box::new(support.clone()));
         }
@@ -230,7 +229,7 @@ pub struct ExtensionSupport {
     /// The process's one store, shared by every extension language.
     store: Arc<Mutex<GrammarStore>>,
     /// The port the outline's files are read through.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// What serves the language (`#reshape` extension-language-server, R1–R3):
     /// [`ServerChoice::Undeclared`] until [`ExtensionSupport::with_server`] says otherwise.
     server: ServerChoice,
@@ -245,7 +244,7 @@ impl ExtensionSupport {
     pub fn new(
         language: ExtensionLanguage,
         store: Arc<Mutex<GrammarStore>>,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Self, GrammarLoadError> {
         let failed = |reason: String| GrammarLoadError {
             extension: language.extension.clone(),
@@ -406,7 +405,7 @@ pub struct OutlineBackend {
     outline: Option<Arc<Query>>,
     store: Arc<Mutex<GrammarStore>>,
     /// The port the anchored files' text is read through.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The tree item anchors' files are relative to, given by
     /// [`LanguageSupport::backend`] — never the process directory.
     root: PathBuf,
@@ -486,7 +485,7 @@ impl ItemResolver for OutlineBackend {
     /// R4: `[<file relative to the root>]` — no module system is known, so the file is the prefix.
     fn module_of(
         &mut self,
-        _fs: &dyn tddy_fs::Fs,
+        _fs: &dyn tddy_fs_contract::Fs,
         _root: &Path,
         file: &str,
     ) -> tddy_code_restructuring::Result<Vec<String>> {
@@ -626,7 +625,8 @@ mod tests {
         let (_data, dir) = an_extension_whose_two_languages_share_a_grammar();
 
         // When its languages are loaded
-        let languages = load_installed(&dir).expect("one broken outline fails no run");
+        let languages = load_installed_on(tddy_fs_testing::disk_fs(), &dir)
+            .expect("one broken outline fails no run");
 
         // Then the broken one is reported, and the other still loads on the same grammar
         let loaded: Vec<String> = languages

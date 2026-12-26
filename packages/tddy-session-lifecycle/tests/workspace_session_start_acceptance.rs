@@ -117,8 +117,8 @@ fn a_workspace_request() -> StartSessionRequest {
 fn worktree_path_of(sessions_base: &Path, session_id: &str) -> PathBuf {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata(&session_dir).expect("session metadata must be readable");
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata must be readable");
     PathBuf::from(
         metadata
             .repo_path
@@ -180,8 +180,8 @@ fn an_agent_on_another_daemon() -> SplitAgentPlacement {
 fn paired_agent_of(sessions_base: &Path, session_id: &str) -> (Option<String>, Option<String>) {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata(&session_dir).expect("session metadata must be readable");
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata must be readable");
     (metadata.agent_daemon_instance_id, metadata.agent_session_id)
 }
 

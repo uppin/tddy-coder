@@ -110,7 +110,7 @@ impl DaemonProjectHome {
         target: &SessionTarget,
     ) -> Result<TurnInputSlot, String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let agent = self
@@ -138,7 +138,8 @@ impl DaemonProjectHome {
     fn refuse_while_waiting_on_an_answer(&self, target: &SessionTarget) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
         let pending =
-            tddy_core::pending_question::read_pending_question(&session_dir).map_err(|e| {
+            tddy_core::pending_question::read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+                .map_err(|e| {
                 format!(
                     "cannot read session {}'s pending question: {e}",
                     target.session_id

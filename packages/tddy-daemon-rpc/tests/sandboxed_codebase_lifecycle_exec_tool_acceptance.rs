@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -216,8 +216,11 @@ fn a_sandboxed_codebase_request() -> StartSessionRequest {
 }
 
 fn metadata_of(sessions_base: &Path, session_id: &str) -> SessionMetadata {
-    read_session_metadata(&unified_session_dir_path(sessions_base, session_id))
-        .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
+    read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_base, session_id),
+    )
+    .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
 }
 
 fn checkout_session_of(sessions_base: &Path, agent_session_id: &str) -> String {

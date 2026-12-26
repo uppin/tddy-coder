@@ -119,6 +119,7 @@ fn a_session_with_workflow_files(sessions_base: &std::path::Path, session_id: &s
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("the session directory could not be created");
     write_session_yaml(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_session_metadata().with_session_id(session_id).build(),
     );

@@ -5,7 +5,7 @@ use pretty_assertions::assert_eq;
 use tddy_coder::session_participant::pending_question::{
     pending_question_for_mode, record_pending_question, spawn_pending_question_recorder,
 };
-use tddy_core::pending_question::{read_pending_question, PendingQuestion};
+use tddy_core::pending_question::{read_pending_question_on, PendingQuestion};
 use tddy_core::{
     AppMode, ClarificationQuestion, ModeChangedDetails, PresenterEvent, QuestionOption,
 };
@@ -98,7 +98,7 @@ fn the_question_is_recorded_while_asked_and_cleared_after() {
 
     // Then it is recorded
     assert_eq!(
-        read_pending_question(session_dir.path())
+        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path())
             .unwrap()
             .map(|q| q.question),
         Some("Which packages does this touch?".to_string())
@@ -108,7 +108,10 @@ fn the_question_is_recorded_while_asked_and_cleared_after() {
     record_pending_question(session_dir.path(), &AppMode::Running).unwrap();
 
     // Then it is cleared
-    assert_eq!(read_pending_question(session_dir.path()).unwrap(), None);
+    assert_eq!(
+        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path()).unwrap(),
+        None
+    );
 }
 
 fn mode_changed(mode: AppMode) -> PresenterEvent {
@@ -138,7 +141,10 @@ async fn the_recorder_follows_the_presenters_mode_until_its_events_end() {
     recorder.await.unwrap();
 
     // Then the question was cleared once the workflow ran on, and the recorder stopped
-    assert_eq!(read_pending_question(session_dir.path()).unwrap(), None);
+    assert_eq!(
+        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path()).unwrap(),
+        None
+    );
 }
 
 #[tokio::test]
@@ -159,7 +165,7 @@ async fn the_recorder_keeps_the_question_while_it_is_asked() {
 
     // Then
     assert_eq!(
-        read_pending_question(session_dir.path())
+        read_pending_question_on(&tddy_fs::DiskFs, session_dir.path())
             .unwrap()
             .map(|q| q.question),
         Some("Name the branch".to_string())

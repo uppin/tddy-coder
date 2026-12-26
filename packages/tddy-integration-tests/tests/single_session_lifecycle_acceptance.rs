@@ -73,7 +73,7 @@ async fn plan_task_reuses_session_dir_when_present() {
     };
 
     // When
-    let _ = tddy_core::changeset::write_changeset(&session_dir, &init_cs);
+    let _ = tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let storage_dir = std::env::temp_dir().join(format!(
         "tddy-plan-task-reuse-engine-{}",
@@ -287,7 +287,8 @@ async fn workflow_runner_avoids_new_session_dir_fallback_after_successful_plan()
     };
 
     // When
-    tddy_core::changeset::write_changeset(&session_path, &init_cs).expect("write changeset");
+    tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, &session_path, &init_cs)
+        .expect("write changeset");
 
     let mut ctx = HashMap::new();
     ctx.insert(

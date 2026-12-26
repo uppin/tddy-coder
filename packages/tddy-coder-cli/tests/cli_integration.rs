@@ -642,7 +642,7 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     // Given
     use std::collections::HashMap;
     use std::sync::Arc;
-    use tddy_core::changeset::read_changeset;
+    use tddy_core::changeset::read_changeset_on;
     use tddy_core::workflow::graph::ExecutionStatus;
     use tddy_core::{
         GoalId, MockBackend, SharedBackend, WorkflowEngine, WorkflowRecipe, WorkflowState,
@@ -730,7 +730,7 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
         "should run acceptance-tests, red, green, evaluate, validate, refactor, update-docs"
     );
 
-    let changeset = read_changeset(&session_dir).expect("changeset");
+    let changeset = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset");
     assert_eq!(
         changeset.state.current,
         WorkflowState::new("DocsUpdated"),
@@ -834,7 +834,8 @@ fn plan_goal_without_output_dir_creates_session_under_tddy_sessions_dir() {
         ".session.yaml should be in session dir: {}",
         session_dir.display()
     );
-    let md = tddy_core::read_session_metadata(&session_dir).expect("parse .session.yaml");
+    let md = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("parse .session.yaml");
     assert_eq!(md.session_id, uuid_part);
     assert_eq!(md.status, "active");
     // `tool` is argv[0] as the process actually observed it — under `cargo_bin_cmd!` that's the

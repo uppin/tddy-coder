@@ -8,7 +8,7 @@ use pretty_assertions::assert_eq;
 use tddy_agent_launch::current_conversation_id;
 use tddy_coding_agent_specs::embedded_spec;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, write_session_metadata};
+use tddy_core::session_metadata::{read_session_metadata_on, write_session_metadata_on};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -60,7 +60,8 @@ async fn antigravity_session_start_hook_records_conversation_id_and_model_for_re
         .with_session_type("antigravity-cli")
         .with_hook_token(TEST_HOOK_TOKEN)
         .build();
-    write_session_metadata(&session_dir, &initial_meta).expect("write initial session metadata");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &initial_meta)
+        .expect("write initial session metadata");
     let service = minimal_service(sessions_base);
     let spec = embedded_spec("antigravity").expect("antigravity.yaml is built in");
 
@@ -89,7 +90,8 @@ async fn antigravity_session_start_hook_records_conversation_id_and_model_for_re
     assert!(response.into_inner().ok);
 
     // Then the persisted metadata exposes conversationId for resume and records the model
-    let persisted = read_session_metadata(&session_dir).expect("read persisted session metadata");
+    let persisted = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("read persisted session metadata");
     assert_eq!(
         current_conversation_id(&persisted, &spec),
         Some("conv-agy-77")

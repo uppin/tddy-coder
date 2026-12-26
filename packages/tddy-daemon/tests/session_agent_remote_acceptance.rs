@@ -214,7 +214,7 @@ impl Fleet {
     /// The roster daemon A persisted for one of its own sessions.
     fn roster_of(&self, session_id: &str) -> Vec<tddy_core::SessionAgentRecord> {
         let session_dir = unified_session_dir_path(self.sessions_a.path(), session_id);
-        tddy_core::read_session_metadata(&session_dir)
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .expect("the started session has metadata on A")
             .agents
     }
@@ -561,7 +561,8 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
     let session_id = LiveKitTestkit::unique_room("1780828020298-remote-roster");
     let session_dir = unified_session_dir_path(sessions_a.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &a_managed_session(&session_id, project.path()),
     )

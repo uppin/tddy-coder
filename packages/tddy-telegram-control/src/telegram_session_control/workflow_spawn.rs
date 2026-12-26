@@ -57,8 +57,9 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
         }
     }
 
-    let resolved = resolve_chain_integration_base_ref_from_parent_session(
+    let resolved = resolve_chain_integration_base_ref_from_parent_session_on(
         git,
+        &tddy_fs::DiskFs,
         sessions_root,
         parent_session_id,
         child_project_repo,
@@ -74,6 +75,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     if child_session_dir.is_dir() && child_project_repo.exists() {
         integrate_chain_base_into_session_worktree_bootstrap(
             git,
+            &tddy_fs::DiskFs,
             sessions_root,
             parent_session_id,
             child_session_dir,

@@ -39,7 +39,7 @@ impl WorktreeServiceImpl {
                 ..Default::default()
             }));
         }
-        let worktree = tddy_core::read_session_metadata(&session_dir)
+        let worktree = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?
             .repo_path
             .map(PathBuf::from)
@@ -107,9 +107,9 @@ impl WorktreeServiceImpl {
             .pull_requests
             .get()
             .ok_or_else(|| Status::failed_precondition("this daemon reads no pull requests"))?;
-        let metadata = tddy_core::read_session_metadata(&session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?;
-        let branch = tddy_core::read_changeset(&session_dir)
+        let branch = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("session changeset: {e}")))?
             .branch
             .ok_or_else(|| Status::failed_precondition("the session records no branch"))?;

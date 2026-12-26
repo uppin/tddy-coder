@@ -320,7 +320,7 @@ impl TmuxAgentDaemon {
     }
 
     pub fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -338,8 +338,8 @@ impl TmuxAgentDaemon {
         change: impl FnOnce(&mut tddy_core::tab_roster::LaunchNode) -> T,
     ) -> T {
         let dir = self.session_dir(session_id);
-        let mut roster =
-            tddy_core::tab_roster::read_tab_roster(&dir).expect("the session's tabs.yaml reads");
+        let mut roster = tddy_core::tab_roster::read_tab_roster_on(&tddy_fs::DiskFs, &dir)
+            .expect("the session's tabs.yaml reads");
         let node = roster
             .tabs
             .iter_mut()
@@ -351,7 +351,8 @@ impl TmuxAgentDaemon {
             })
             .expect("a tmux-run session's roster records its main's tmux node");
         let answer = change(node);
-        tddy_core::tab_roster::write_tab_roster(&dir, &roster).expect("tabs.yaml is rewritten");
+        tddy_core::tab_roster::write_tab_roster_on(&tddy_fs::DiskFs, &dir, &roster)
+            .expect("tabs.yaml is rewritten");
         answer
     }
 

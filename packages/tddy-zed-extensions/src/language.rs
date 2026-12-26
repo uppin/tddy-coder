@@ -45,16 +45,8 @@ impl ExtensionLanguage {
     /// A language directory without a `config.toml` is
     /// [`ExtensionError::LanguageConfigMissing`]; an unparsable one is
     /// [`ExtensionError::ManifestUnparsable`] naming that file.
-    pub fn load_all(
-        extension_dir: &Path,
-        manifest: &ExtensionManifest,
-    ) -> Result<Vec<ExtensionLanguage>, ExtensionError> {
-        Self::load_all_on(&tddy_fs::DiskFs, extension_dir, manifest)
-    }
-
-    /// [`ExtensionLanguage::load_all`] through the filesystem port.
     pub fn load_all_on(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         extension_dir: &Path,
         manifest: &ExtensionManifest,
     ) -> Result<Vec<ExtensionLanguage>, ExtensionError> {
@@ -88,7 +80,7 @@ impl ExtensionLanguage {
 /// The language directories, relative to the extension root: the manifest's `languages`, else every
 /// directory under `languages/` (none when there is no such directory).
 fn language_dirs_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     extension_dir: &Path,
     manifest: &ExtensionManifest,
 ) -> Result<Vec<PathBuf>, ExtensionError> {
@@ -106,7 +98,7 @@ fn language_dirs_on(
         let meta = fs
             .metadata(&path)
             .map_err(|error| ExtensionError::io(&languages, error))?;
-        if meta.kind == tddy_fs::FsKind::Dir {
+        if meta.kind == tddy_fs_contract::FsKind::Dir {
             let name = path
                 .file_name()
                 .map(|name| name.to_os_string())
@@ -121,7 +113,7 @@ fn language_dirs_on(
 /// The language the directory `relative` (to `extension_dir`) holds: its `config.toml` and, if it
 /// has one, its `outline.scm`.
 fn read_language_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     extension_dir: &Path,
     relative: &Path,
     extension: &str,
@@ -227,8 +219,12 @@ mod tests {
         ]);
 
         // When its languages are loaded
-        let languages =
-            ExtensionLanguage::load_all(dir.path(), &a_manifest(MANIFEST)).expect("they load");
+        let languages = ExtensionLanguage::load_all_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_manifest(MANIFEST),
+        )
+        .expect("they load");
 
         // Then both are read, sorted by name, each with its suffixes and its outline if it has one
         assert_eq!(
@@ -274,7 +270,9 @@ mod tests {
         let manifest = a_manifest(&format!("{MANIFEST}languages = [\"languages/kept\"]\n"));
 
         // When its languages are loaded
-        let languages = ExtensionLanguage::load_all(dir.path(), &manifest).expect("they load");
+        let languages =
+            ExtensionLanguage::load_all_on(&tddy_fs_testing::DiskFs, dir.path(), &manifest)
+                .expect("they load");
 
         // Then only the listed one is
         assert_eq!(
@@ -292,7 +290,11 @@ mod tests {
         let dir = an_extension_dir_holding(&[("languages/bare/outline.scm", "(item) @item")]);
 
         // When its languages are loaded
-        let refused = ExtensionLanguage::load_all(dir.path(), &a_manifest(MANIFEST));
+        let refused = ExtensionLanguage::load_all_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_manifest(MANIFEST),
+        );
 
         // Then the missing config is named, relative to the extension root
         assert_eq!(

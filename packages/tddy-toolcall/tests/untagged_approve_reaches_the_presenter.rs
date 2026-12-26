@@ -25,7 +25,8 @@ async fn an_untagged_approve_is_decided_by_the_presenter() {
     ));
     std::fs::create_dir_all(&tddy_data_dir).unwrap();
     let (socket_path, tool_rx) =
-        start_toolcall_listener(None, None, tddy_data_dir).expect("start toolcall listener");
+        start_toolcall_listener(tddy_fs_testing::disk_fs(), None, None, tddy_data_dir)
+            .expect("start toolcall listener");
     let (asked_tx, asked_rx) = std::sync::mpsc::channel::<(String, Value)>();
     std::thread::spawn(move || {
         for request in tool_rx.iter() {

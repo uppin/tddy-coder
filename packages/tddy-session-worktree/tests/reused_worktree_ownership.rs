@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_changeset::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_session_worktree::worktree::{
     setup_worktree_for_session_with_integration_base,
     setup_worktree_for_session_with_optional_chain_base,
@@ -79,7 +79,8 @@ fn an_existing_worktree_holding_uncommitted_work(repo: &Path, worktree: &Path) {
 /// A start on `work_on_selected_branch`, its changeset as the start wrote it before its worktree
 /// was set up.
 fn a_start_on_the_selected_branch(session_dir: &Path) {
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs_testing::DiskFs,
         session_dir,
         &Changeset {
             name: Some("OAuth sign-in".into()),
@@ -97,7 +98,8 @@ fn a_start_on_the_selected_branch(session_dir: &Path) {
 }
 
 fn a_start_on_a_new_branch_from_base(session_dir: &Path) {
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs_testing::DiskFs,
         session_dir,
         &Changeset {
             name: Some("OAuth sign-in".into()),
@@ -130,6 +132,7 @@ fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
     // When the start's worktree is set up
     let placed = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",
@@ -142,7 +145,8 @@ fn a_start_reusing_an_existing_worktree_records_no_worktree_of_its_own() {
         existing.canonicalize().expect("the fixture resolves"),
         "the session is placed in the worktree the branch is checked out in"
     );
-    let cs = read_changeset(&session_dir).expect("the changeset reads");
+    let cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).expect("the changeset reads");
     assert_eq!(
         cs.worktree, None,
         "a reused worktree is never recorded as the session's own — a teardown that trusts the \
@@ -182,6 +186,7 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
     // When the start's worktree is set up with no chain base named
     let placed = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         None,
@@ -194,7 +199,8 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
         existing.canonicalize().expect("the fixture resolves"),
         "the chain-base entrypoint places the session in the worktree the branch is checked out in"
     );
-    let cs = read_changeset(&session_dir).expect("the changeset reads");
+    let cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).expect("the changeset reads");
     assert_eq!(
         cs.worktree, None,
         "a reused worktree is never recorded as the session's own"
@@ -226,6 +232,7 @@ fn a_worktree_the_setup_cuts_is_recorded_as_the_sessions_own() {
     // When the start's worktree is set up
     let cut = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",
@@ -233,7 +240,8 @@ fn a_worktree_the_setup_cuts_is_recorded_as_the_sessions_own() {
     .expect("the setup cuts the new branch's worktree");
 
     // Then the worktree the daemon cut is the session's own, as before
-    let cs = read_changeset(&session_dir).expect("the changeset reads");
+    let cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).expect("the changeset reads");
     assert_eq!(
         cs.worktree.as_deref(),
         Some(cut.to_string_lossy().as_ref()),
