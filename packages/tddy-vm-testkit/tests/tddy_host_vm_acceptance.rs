@@ -105,7 +105,9 @@ async fn bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd() 
                 livekit: Some(a_livekit_common_room()),
             },
             disk_size: "40G".to_string(),
-            memory: "4096M".to_string(),
+            // `./release` builds with Bazel in the guest: its server and the largest compile
+            // need more than 4 GB together.
+            memory: "8192M".to_string(),
             cpus: 2,
             ssh_host_port: 2241,
             timeout: BAKE_TIMEOUT,

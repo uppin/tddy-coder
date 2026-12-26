@@ -555,6 +555,10 @@ expensive bake happens **once**, and many cheap VMs are created from its output.
 rest of the lifecycle. Both new methods require `session_token`, like every other method on
 this service.
 
+**Give the bake at least `8192M`** (`BuildTddyHostImage`'s `run.memory`): `./release` builds with Bazel in
+the guest, and a release build held 4.15 GB of anonymous memory at its peak with 2 CPUs, more than a
+4 GB guest has. The RPC does not enforce a minimum.
+
 **No `tddy-web` changes in this changeset** — the RPC surface only. The `/vms` page continues
 to work against the unchanged methods.
 
@@ -686,7 +690,7 @@ pkill -f qemu-system-; rm -f /tmp/tddy-vm-monitor-*.sock
 
 The full `BuildTddyHostImage` path. Budget several hours: it installs a 9p-capable kernel,
 installs Nix, and runs a cold `./release` for the whole workspace — including `libwebrtc` —
-inside a 2-vCPU guest.
+inside a guest with 2 vCPUs and 8 GB.
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
