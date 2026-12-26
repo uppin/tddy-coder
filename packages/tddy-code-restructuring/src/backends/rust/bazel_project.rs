@@ -19,6 +19,13 @@ use crate::RustBuild;
 /// rules_rust's generator of a rust-analyzer project, which prints it as discovery messages.
 const DISCOVER: &str = "@rules_rust//tools/rust_analyzer:discover_bazel_rust_project";
 
+/// What rust-analyzer is told `cargo` is in a Bazel workspace: a program that does not exist.
+///
+/// Given a project description it still runs `cargo metadata` on the standard library's sources, and
+/// finds a rustup `cargo` even when none is on its `PATH`. Unable to, it reads the library's layout
+/// itself.
+const NO_CARGO: &str = "cargo-is-not-run-in-a-bazel-workspace";
+
 /// The description of a Bazel workspace, made by the workspace's own rules_rust.
 #[derive(Debug, Clone, Default)]
 pub struct BazelProject {
@@ -55,6 +62,10 @@ impl RootSettingsSource for BazelProject {
             .command(&SpawnRecorder::discard(), fs, root, &arguments)
             .map(Some)
             .map_err(|error| error.to_string())
+    }
+
+    fn environment(&self) -> Vec<(String, String)> {
+        vec![("CARGO".to_string(), NO_CARGO.to_string())]
     }
 
     fn settings(&self, mut options: Value, output: &str) -> Result<Value, String> {

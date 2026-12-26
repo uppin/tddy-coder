@@ -27,6 +27,11 @@ pub trait RootSettingsSource: Send + Sync {
     /// The command to run for a server at `root`, `None` where the launch's own settings are right.
     fn command(&self, root: &Path) -> Result<Option<std::process::Command>, String>;
 
+    /// Variables the server is started with at a root this source describes, over the launch's own.
+    fn environment(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     /// `options`, the launch's own, made into the root's from what the command wrote to stdout.
     fn settings(&self, options: Value, output: &str) -> Result<Value, String>;
 
@@ -87,6 +92,10 @@ impl LaunchSpec {
         self.initialization_options = source
             .settings(self.initialization_options, &output)
             .map_err(refused)?;
+        for (name, value) in source.environment() {
+            self.env.retain(|(held, _)| *held != name);
+            self.env.push((name, value));
+        }
         Ok(self)
     }
 }
@@ -182,6 +191,10 @@ mod tests {
             Ok(options)
         }
 
+        fn environment(&self) -> Vec<(String, String)> {
+            vec![("DESCRIBED".to_string(), "yes".to_string())]
+        }
+
         fn describe(&self) -> String {
             self.0.to_string()
         }
@@ -208,6 +221,10 @@ mod tests {
         assert_eq!(
             settled.initialization_options,
             json!({"kept": true, "made": root})
+        );
+        assert_eq!(
+            settled.env,
+            [("DESCRIBED".to_string(), "yes".to_string())]
         );
     }
 
