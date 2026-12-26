@@ -7,7 +7,7 @@
 ## The gap
 
 The restructure engine asks a loading server nothing that needs types (`REQUESTS_THAT_NEED_TYPES` in
-`packages/tddy-code-restructuring/src/backends/rust/readiness.rs`). The other callers of the same warm server send
+`packages/tddy-code-restructuring/src/backends/rust/loading.rs`). The other callers of the same warm server send
 their request as it arrives, and a loading server answers from what it has read so far:
 
 | Caller | Where | Requests |

@@ -33,7 +33,7 @@ code path rather than a second one.
 | `lib.rs` | `serves_workspace(root, supports)`: whether a root gets an index — a Rust workspace, or a tree holding a file an installed language with a server claims; `languages_served_at(root, supports)`: the languages a root's warm starts servers for; the `SupportRegistry` re-export and `host_supports` |
 | `plan_flush.rs` | The per-root plan stores (`SharedPlanStore`, `PlanStores`) and their debounced write-back: a changed plan waits `PLAN_FLUSH_DEBOUNCE` (1 s), checked every `PLAN_FLUSH_TICK` (250 ms), and `flush_eventually` writes it back without queueing behind a run that holds its store, stopping once the index is gone. Its log lines keep the target `tddy_index_daemon::index` so existing filters match |
 | `graph.rs` | `GraphLoad`: the root's progress publisher, a `watch<RootProgress>` folded by an unthrottled `ServerChatter` for the server's whole life — see [Root progress](#root-progress). `state_of_quiescence` |
-| `warm.rs` | `Warm`: start the servers of the root's languages (`languages_served_at`), then forward the root's progress until its graph is loaded |
+| `warm.rs` | `Warm`: start the servers of the root's languages (`languages_served_at`), forward the root's progress until its graph is loaded, then search its symbols |
 | `watch_root.rs` | `WatchRoot`, and what it shares with `Warm`: `RootSignals` (a `watch<()>` fired when a root is served or fails to start, plus the per-root start-failure record), `next_change` / `Gone` (the one wait on "progress changed, server gone, or caller gone"), and `reported` (a `RootProgress` as the wire's `IndexProgress`) |
 | `plan_upkeep.rs` | Keeping the root's loaded plans current when the tree changes behind the daemon: the Rust files `tree_changes` reports changed are passed to `PlanStore::reresolve_files`, which skips the files the daemon's own runs wrote. A deleted file is not passed on |
 | `tree_changes.rs` | The per-root snapshot of the source tree (`*.rs`, `Cargo.toml`, `Cargo.lock`) and the `workspace/didChangeWatchedFiles` notification built from its difference |
@@ -163,12 +163,21 @@ every change after, until the caller leaves:
 - a held root forwards every change of its `RootProgress`, deduplicated; the progress sender dropping is
   the server going away, after which the root reports `IDLE` (or `FAILED`) again.
 
-**`Warm` is "start the servers, then follow the root until loaded".** It starts the servers
-`languages_served_at(root, supports)` names and forwards the root's progress through the same `next_change` wait until `loaded`, which it sends with
-`ready: true`; a server that goes away mid-load ends it `UNAVAILABLE`, and a start that fails is refused
-with the reason (and recorded for `WatchRoot`). A root holding nothing this host serves is refused
-`FAILED_PRECONDITION` and starts nothing. Idempotent: a loaded root answers `ready` at once. Three
-things end it — the graph loading, the server going away, the caller hanging up.
+**`Warm` is "start the servers, follow the root until loaded, then search its symbols".** It starts the
+servers `languages_served_at(root, supports)` names and forwards the root's progress through the same
+`next_change` wait until `loaded`. For a Rust root it then asks rust-analyzer for the symbols of the
+workspace (the empty query) and of its dependencies (`*`), and sends `ready: true` only once both are
+answered. rust-analyzer is started with cache priming off, so it computes each crate on first use, and
+these searches do that before the first reference search does. Each is bounded by the client's request
+limit (600 s); the warm itself has none.
+
+A warm that cannot finish says why. A server that goes away mid-load ends it `UNAVAILABLE` with how the
+server ended (`LspClient::how_it_ended`). A search that is not answered ends it with the failure's own
+status, naming the search. A start that fails is refused with the reason (and recorded for
+`WatchRoot`), and a root holding nothing this host serves is refused `FAILED_PRECONDITION` and starts
+nothing. Idempotent: a loaded root is searched again, which the server answers from what it holds. A
+caller that hangs up ends the task; a search already sent is left to finish on the server, where it
+goes on warming the root.
 
 The printed progress of the single-shot console is throttled to one line per token every two seconds;
 the streams are structured events, so their chatter is unthrottled — a client that wanted the 50% it

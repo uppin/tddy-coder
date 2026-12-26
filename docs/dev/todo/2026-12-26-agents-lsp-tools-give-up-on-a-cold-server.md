@@ -11,7 +11,7 @@ rust-analyzer of their own (`tddy-lsp-executor`). Each request is given the clie
 stopped (`register_code_intelligence` in `packages/tddy-daemon/src/runtime/mount_host.rs`, and the sandbox app's
 `main.rs`). A server that has just started cannot answer a reference search on a large workspace inside 10 s.
 
-Measured on this repository (2760 crates in the project, a developer host at load 13-22, 2026-12-26), from starting
+Measured on this repository (2760 crates in the project, a developer host at load 3-22, 2026-12-26), from starting
 the server:
 
 | | cache priming on | cache priming off (as started now) |
