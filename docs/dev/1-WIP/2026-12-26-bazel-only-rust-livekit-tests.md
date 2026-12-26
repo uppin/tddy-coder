@@ -6,6 +6,7 @@
 **Complexity**: 4 — five crates, a real server, a CI check to swap
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 13/16
+**PR:** [#1410](https://github.com/uppin/tddy-coder/pull/1410)
 
 ## Initial Discovery
 
@@ -67,9 +68,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- the `livekit` capability: `--config=livekit`, its tag and its server environment
-- `Rust LiveKit e2e tests` running on Bazel
-- `scripts/bazel-livekit.sh`: start or reuse the server, run the set, stop what it started
+- `scripts/bazel-livekit.sh [<label>…]`: usage, exit statuses; body to implement
 
 ## Green wave
 
@@ -154,14 +153,18 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-livekit.test.ts`
+### Written and failing
 
-- a running server is reused and left running
-- a server the script started is stopped, also when a test fails
-- every LiveKit test gets the server's address
-- a run without a server address fails and says how to get one
-- no LiveKit suite is excluded from Bazel
-- the Rust LiveKit e2e tests check runs scripts/bazel-livekit.sh and no cargo
+Every test below was run and fails because this PR's implementation is missing.
+
+- `scripts/bazel-livekit.test.ts`
+  - line 39: uses a running server and leaves it running
+  - line 59: starts a server when none is named, and stops it afterwards
+  - line 76: stops the server it started when a test fails, and returns the failure
+  - line 91: are not left out of Bazel
+  - line 105: are all 37 of them `livekit` tests
+  - line 115: runs scripts/bazel-livekit.sh and no cargo
+
 
 ## Technical Debt & Production Readiness
 
@@ -185,10 +188,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
