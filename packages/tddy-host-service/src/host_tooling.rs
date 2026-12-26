@@ -412,18 +412,9 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // `start_output_as_user` deliberately anchors a relative program to the daemon's own
         // toolchain root and never consults `PATH` (see `spawner::resolve_tool_path`), so a bare
         // "git" would exec `<daemon-cwd>/git` and every host would report a probe failure.
-        let git_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            &tddy_fs::DiskFs,
-            "git",
-        );
-        let gh_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            &tddy_fs::DiskFs,
-            "gh",
-        );
-        let coder_program = tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
-            &tddy_fs::DiskFs,
-            "coder",
-        );
+        use tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path as find_program;
+        let find = |name| find_program(&tddy_fs::DiskFs, name);
+        let (git_program, gh_program, coder_program) = (find("git"), find("gh"), find("coder"));
 
         // One deadline for the whole probe, with every command started before any is collected.
         // They are independent reads of the same account, so running them in series would make the

@@ -272,8 +272,7 @@ impl CliSessionManager {
             &spec.argv,
             env,
             Some(spec.worktree_path.clone()),
-            tddy_pty::DEFAULT_TERM_ROWS,
-            tddy_pty::DEFAULT_TERM_COLS,
+            (tddy_pty::DEFAULT_TERM_ROWS, tddy_pty::DEFAULT_TERM_COLS),
         )
         .await?;
         let pid = spawned.pid;

@@ -26,7 +26,6 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -42,6 +41,11 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
 
 #[cfg(unix)]
+mod relay_socket;
+#[cfg(unix)]
+use relay_socket::bind_private_relay_socket;
+
+#[cfg(unix)]
 use tddy_daemon_kernel::privilege_drop::resolve_target_account;
 
 /// The shell of the daemon host, and the program the supervisor is asked to run.
@@ -52,9 +56,6 @@ const RELAY_ACCEPT_DEADLINE: Duration = Duration::from_secs(15);
 
 /// How often a relayed command's exit is asked of the supervisor while it is still running.
 const RELAY_EXIT_POLL: Duration = Duration::from_millis(100);
-
-/// The longest socket path both Linux (108) and macOS (104) accept, with room for the NUL.
-const MAX_SOCKET_PATH: usize = 100;
 
 /// Commands on the daemon host, run as `os_user` through `backend`.
 #[derive(Debug, Clone)]
@@ -404,55 +405,6 @@ struct RelayedChild {
     pid: u32,
     stream: tokio::net::UnixStream,
     stderr: tokio::net::UnixStream,
-}
-
-/// A listening socket only this process may hand the supervisor, removed with itself.
-#[cfg(unix)]
-struct RelaySocket {
-    listener: tokio::net::UnixListener,
-    path: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-}
-
-#[cfg(unix)]
-impl Drop for RelaySocket {
-    fn drop(&mut self) {
-        // The socket is bound on the real disk by `tokio` below, so the port handed to the shell
-        // must be the disk the socket is bound on — never a memory one.
-        let _ = self.fs.remove_file(&self.path);
-    }
-}
-
-/// Bind a private relay socket for the supervisor to connect to: in a directory this process
-/// owns, owner-only, as `coding_agent_relay` binds the daemon's coding-agent relays. The daemon's
-/// own relay directory is what its wiring passes there; until the key loader is wired through it,
-/// one is made under the temp directory.
-///
-/// TODO(agent-key-loader): take the directory from the daemon's wiring (the
-/// `RelayEndpoint::socket_dir` the coding-agent relays are given) rather than a per-process temp
-/// one.
-#[cfg(unix)]
-fn bind_private_relay_socket(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> io::Result<RelaySocket> {
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let dir = std::env::temp_dir().join(format!("tddy-relay-{}", std::process::id()));
-    fs.create_dir_all_with_mode(&dir, 0o700)?;
-    let path = dir.join(format!(
-        "r{}-{}.sock",
-        std::process::id(),
-        SEQUENCE.fetch_add(1, Ordering::Relaxed)
-    ));
-    if path.as_os_str().len() > MAX_SOCKET_PATH {
-        return Err(io::Error::other(
-            "the relay socket path is longer than a unix socket path may be",
-        ));
-    }
-    Ok(RelaySocket {
-        listener: tokio::net::UnixListener::bind(&path)?,
-        path,
-        fs: std::sync::Arc::clone(fs),
-    })
 }
 
 /// A transport that observes nothing: what a plain [`RemoteShell::exec`] observes with.

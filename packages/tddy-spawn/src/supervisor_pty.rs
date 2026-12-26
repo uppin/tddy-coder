@@ -33,6 +33,7 @@ pub struct SupervisedPtySpawn {
 
 /// Request `tddy-supervisor` at `supervisor_socket` to spawn `argv` in a fresh PTY as `os_user`,
 /// receiving the PTY master descriptor back over a private caller-owned Unix socket via `SCM_RIGHTS`.
+/// The terminal opens at `(rows, cols)`.
 pub async fn spawn_pty_via_supervisor(
     fs: &dyn tddy_fs_contract::Fs,
     supervisor_socket: &Path,
@@ -40,8 +41,7 @@ pub async fn spawn_pty_via_supervisor(
     argv: &[String],
     env: BTreeMap<String, String>,
     working_dir: Option<PathBuf>,
-    rows: u16,
-    cols: u16,
+    (rows, cols): (u16, u16),
 ) -> anyhow::Result<SupervisedPtySpawn> {
     let pty_dir = std::env::temp_dir().join(format!(
         "tddy-pty-{}-{}",
