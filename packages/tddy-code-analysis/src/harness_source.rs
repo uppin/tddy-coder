@@ -4,8 +4,11 @@
 //! binaries, instrumented, and nothing else from the build; this is the seam where cargo or Bazel makes them.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
-use crate::Result;
+use crate::{AnalysisError, Result};
+
+pub(crate) mod cargo;
 
 /// Where a crate's instrumented test harnesses come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +57,54 @@ pub fn harnesses_from_query(
     // TODO(coverage-bazel): implement
     let _ = (package, execution_root, printed);
     todo!("read the harness paths")
+}
+
+/// One instrumented libtest harness, whoever built it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TestHarness {
+    /// The binary to enumerate with `--list` and run per test.
+    pub(crate) executable: PathBuf,
+    /// The test target's source file, used as each artifact's `spec` so tests
+    /// sharing a name across suites keep distinct ids.
+    pub(crate) spec: String,
+}
+
+pub(crate) fn list_tests(manifest_dir: &Path, binary: &Path) -> Result<Vec<String>> {
+    let output = Command::new(binary)
+        .current_dir(manifest_dir)
+        // The harness is instrumented, so merely listing its tests writes a
+        // profile. Without a destination LLVM drops `default_*.profraw` into
+        // the current directory — which is the package being analyzed.
+        .env(
+            "LLVM_PROFILE_FILE",
+            cargo::instrumented_build_dir(&cargo::crate_name_for(manifest_dir)).join("list-%p.profraw"),
+        )
+        .arg("--list")
+        .output()
+        .map_err(|e| AnalysisError::Cargo(e.to_string()))?;
+    if !output.status.success() {
+        return Err(AnalysisError::Cargo(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.strip_suffix(": test").map(str::trim))
+        .map(str::to_string)
+        .collect())
+}
+
+pub(crate) fn run_single_test(binary: &Path, test_name: &str, profile_file: &str) -> Result<String> {
+    let output = Command::new(binary)
+        .env("LLVM_PROFILE_FILE", profile_file)
+        .args(["--exact", test_name, "--nocapture"])
+        .output()
+        .map_err(|e| AnalysisError::Cargo(e.to_string()))?;
+    Ok(if output.status.success() {
+        "passed".to_string()
+    } else {
+        "failed".to_string()
+    })
 }
 
 #[cfg(test)]
