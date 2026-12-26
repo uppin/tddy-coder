@@ -1,7 +1,8 @@
 name: Bazel
 
 # Builds the Bazel targets a PR reaches, plus every target that depends on them, and runs the
-# hermetic tests among them — through scripts/bazel-acceptance.sh, the runner developers use.
+# tests among them — the hermetic ones, then the host-tools, host-root and cgroups ones — through
+# scripts/bazel-acceptance.sh, the runner developers use. qemu and seatbelt tests are not run here.
 #
 #   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
 #   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
@@ -17,7 +18,7 @@ name: Bazel
 #
 # Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
 # GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
-# jobs install only what Bazel does not deliver.
+# jobs install only what Bazel does not deliver, and what the capability tests run.
 #
 # A Bazel cache (the repository cache's downloads) is written by `master` only: on a push to master,
 # `Bazel cache` fetches everything every target needs, trims the repository cache to what that
@@ -201,13 +202,21 @@ jobs:
       # no host pkg-config. No WebKitGTK or GTK stack either: under Bazel tddy-desktop is macOS-only
       # (#1348), and the ci config skips its Linux-incompatible targets (.bazelrc). What is left:
       # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
-      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts.
+      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts; tmux, OpenSSH and
+      # ripgrep, which the host-tools tests run (scripts/bazel-capabilities.sh names them).
       - &host-packages
-        name: Install pkg-config and zsh
+        name: Install pkg-config, zsh, tmux, OpenSSH and ripgrep
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
+          sudo apt-get install -y -q --no-install-recommends \
+            pkg-config zsh tmux openssh-client openssh-server ripgrep
+
+      # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
+      # without this they skip themselves and report as passed. It would also make Bazel switch its own
+      # actions to linux-sandbox, which .bazelrc's ci config does not let it.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - *bazelisk
       - *cache-key
@@ -231,11 +240,17 @@ jobs:
 
       # `df` on both sides of the build shows the disk headroom it left: two runs with a disk cache died
       # with No space left on device.
+      # The cgroups tests make scopes under their own cgroup, which they inherit from the Bazel server:
+      # a server already running in the runner's cgroup is stopped, and the runner starts one inside a
+      # unit whose cgroup subtree is delegated to this user.
       - name: Build and test the shard
         if: steps.shard.outputs.targets != '0'
         run: |
           df -h /
-          scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-shard.txt"
+          scripts/bazel-run.sh shutdown
+          sudo systemd-run --pipe --wait --collect --quiet --same-dir \
+            -p Delegate=yes -p User="$(id -un)" -p LimitNOFILE=65536 -p TasksMax=infinity --setenv=HOME="$HOME" -- \
+            "$PWD/scripts/bazel-acceptance.sh" --capabilities host-tools,host-root,cgroups "$RUNNER_TEMP/bazel-shard.txt"
 
       # The three steps below run after a red build too, but only when this shard got as far as its
       # share: a skipped `shard` step leaves no `targets`, which is not `'0'`.
