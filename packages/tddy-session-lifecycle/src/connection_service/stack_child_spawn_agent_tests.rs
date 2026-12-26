@@ -137,7 +137,7 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
                     tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
                         .expect("the built-in coding agents load"),
                     Arc::new(
-                        a_tool_host()
+                        a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                             .with_home(stubs.clone())
                             .with_path([stubs.clone()])
                             .build(),

@@ -8,7 +8,7 @@
 mod common;
 
 use std::sync::Arc;
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
 
@@ -25,7 +25,8 @@ fn create_session_dir_creates_uuid_directory_under_sessions_subdir() {
     std::fs::create_dir_all(&tmp).unwrap();
 
     // When
-    let session_dir = create_session_dir_in(&tmp).expect("create_session_dir_in should succeed");
+    let session_dir = create_session_dir_in_on(&tddy_fs::DiskFs, &tmp)
+        .expect("create_session_dir_in should succeed");
 
     // Then
     let sessions_parent = tmp.join("sessions");
@@ -68,8 +69,10 @@ fn create_session_dir_returns_a_different_uuid_on_each_call() {
     std::fs::create_dir_all(&tmp).unwrap();
 
     // When
-    let dir1 = create_session_dir_in(&tmp).expect("first create_session_dir_in call");
-    let dir2 = create_session_dir_in(&tmp).expect("second create_session_dir_in call");
+    let dir1 =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &tmp).expect("first create_session_dir_in call");
+    let dir2 = create_session_dir_in_on(&tddy_fs::DiskFs, &tmp)
+        .expect("second create_session_dir_in call");
 
     // Then
 
@@ -109,7 +112,8 @@ async fn plan_goal_keeps_the_pre_created_session_dir() {
     );
 
     // Entry layer creates `{session_base}/sessions/{uuid}/` before plan; workflow must not allocate.
-    let session_dir = create_session_dir_in(&base).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let session_id = session_dir
         .file_name()
         .and_then(|n| n.to_str())

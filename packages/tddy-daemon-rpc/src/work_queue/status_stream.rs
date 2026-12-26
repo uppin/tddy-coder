@@ -104,14 +104,23 @@ impl WorkQueueRpcHandler {
                     let line =
                         line_edges_through_inbox(&site.inbox, &site.repo, &record.stack, trunk)
                             .await;
-                    let health = queue_chain_health(
-                        &site.inbox,
-                        &site.repo,
-                        &record.stack,
-                        &line,
-                        repo_root.clone(),
-                    )
-                    .await;
+                    let health = match crate::resolved_git() {
+                        Ok(git) => {
+                            queue_chain_health(
+                                &git,
+                                &site.inbox,
+                                &site.repo,
+                                &record.stack,
+                                &line,
+                                repo_root.clone(),
+                            )
+                            .await
+                        }
+                        Err(e) => {
+                            log::warn!("work-queue status: no chain health: {}", e.message());
+                            Default::default()
+                        }
+                    };
                     for item in &mut view.items {
                         if let Some(h) = health.iter().find(|h| h.item_id == item.item_id) {
                             item.leaks = leak_views(&h.leaks);

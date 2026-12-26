@@ -7,6 +7,9 @@
 //! transport plumbing via `test.EchoService` rather than full PTY/session-control business logic
 //! (already covered by `tddy-sandbox-darwin`'s Seatbelt-confined acceptance tests).
 //!
+//! The runner serves with `tddy-stdio`; this end speaks through `tddy-stdio-testing`, which is held
+//! to the same wire, because this crate may not depend on `tddy-stdio`.
+//!
 //! See docs/ft/coder/1-WIP/PRD-2026-07-01-stdio-transport-for-grpc-binaries.md (Milestone 3).
 
 #![cfg(unix)]
@@ -16,11 +19,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use prost::Message;
-use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
+use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tddy_service::proto::sandbox::{
     session_frame, EchoRequest, EchoResponse, HostPoll, SessionFrame, SubscribeTerminal,
 };
-use tddy_stdio::spawn_child_endpoint;
+use tddy_stdio_testing::spawn_child_endpoint;
 use tokio::process::Command;
 use tokio::time::timeout;
 
@@ -50,6 +53,15 @@ fn sandbox_runner_exe_path() -> PathBuf {
     std::env::var_os("CARGO_BIN_EXE_tddy-sandbox-runner")
         .map(PathBuf::from)
         .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-sandbox-runner"))
+}
+
+/// A work directory short enough that the tool-IPC socket under it fits `AF_UNIX`'s 104 bytes on
+/// macOS: under Bazel the temp directory `TMPDIR` names is longer than that on its own.
+fn a_short_work_dir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("tddy-sc-")
+        .tempdir_in("/tmp")
+        .expect("create sandbox-runner work dir")
 }
 
 /// Minimum required args for `tddy-sandbox-runner` to reach the point of serving `SandboxService`,
@@ -96,19 +108,18 @@ fn sandbox_runner_stdio_command(work_dir: &std::path::Path) -> Command {
 async fn echoes_a_message_over_sandbox_service_served_over_stdio() {
     // Given `tddy-sandbox-runner --stdio` spawned as a child, driven entirely over its
     // stdin/stdout instead of a `--grpc-uds`/`--grpc-listen-port` socket
-    let work_dir = std::env::temp_dir().join(format!(
-        "tddy-sandbox-runner-stdio-e2e-{}",
-        uuid::Uuid::new_v4()
-    ));
-    std::fs::create_dir_all(&work_dir).expect("create sandbox-runner work dir");
+    let work_dir = a_short_work_dir();
     let runner = sandbox_runner_exe_path();
     assert!(
         runner.exists(),
         "build tddy-sandbox-runner first (./dev cargo build -p tddy-sandbox-runner)"
     );
-    let endpoint = spawn_child_endpoint(sandbox_runner_stdio_command(&work_dir), NoCallbackService)
-        .await
-        .expect("spawn tddy-sandbox-runner --stdio");
+    let endpoint = spawn_child_endpoint(
+        sandbox_runner_stdio_command(work_dir.path()),
+        NoCallbackService,
+    )
+    .await
+    .expect("spawn tddy-sandbox-runner --stdio");
 
     // When calling SandboxService's unary Echo method over that stdio channel
     let request = EchoRequest {
@@ -141,14 +152,13 @@ async fn streams_pty_output_over_session_channel_served_over_stdio() {
     // test, which only needs to prove PTY output flows over the stdio-served SessionChannel (the
     // relay logic itself is already covered end-to-end by tddy-sandbox-darwin's Seatbelt-confined
     // acceptance tests, unchanged by this milestone).
-    //
-    // Short prefix: the tool-IPC socket path derived from this dir must fit within AF_UNIX's
-    // SUN_LEN (104 bytes on macOS) — see docs/dev/1-WIP/CS-2026-07-01-stdio-transport-for-grpc-binaries.md.
-    let work_dir = std::env::temp_dir().join(format!("tddy-sc-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&work_dir).expect("create sandbox-runner work dir");
-    let endpoint = spawn_child_endpoint(sandbox_runner_stdio_command(&work_dir), NoCallbackService)
-        .await
-        .expect("spawn tddy-sandbox-runner --stdio");
+    let work_dir = a_short_work_dir();
+    let endpoint = spawn_child_endpoint(
+        sandbox_runner_stdio_command(work_dir.path()),
+        NoCallbackService,
+    )
+    .await
+    .expect("spawn tddy-sandbox-runner --stdio");
     let (mut sender, mut responses) = endpoint
         .client
         .start_bidi_stream("sandbox.SandboxService", "SessionChannel")

@@ -85,4 +85,4 @@ test  //packages/tddy-sandbox-app:tddy-sandbox-app-unit
 test  //packages/tddy-sandbox-app:test-agent_from_spec_acceptance
 test  //packages/tddy-sandbox-app:test-fs_port
 test  //packages/tddy-sandbox-app:test-unbundle_tools_dependency_dropped
-excluded packages/tddy-sandbox-app/tests/sandboxed_codebase_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox-app.md
+nonhermetic-test seatbelt //packages/tddy-sandbox-app:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance

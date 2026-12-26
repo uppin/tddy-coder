@@ -372,7 +372,7 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
         signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
     let host = host.with_coding_agents(
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs,
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", &claude.binary())],
         ),
     );
@@ -586,7 +586,7 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     let (host, credentials) =
         signing_test_host_as(sessions.path().to_path_buf(), &current_os_user());
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs,
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("claude", &claude.binary())],
     );
     let daemon = TestDaemon::from_host(host.with_coding_agents(agents));

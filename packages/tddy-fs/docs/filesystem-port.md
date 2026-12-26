@@ -90,6 +90,11 @@ test per crate in each crate's `tests/fs_port.rs`. A socket file in a directory 
 endpoint, not a manifest — consumers matching on `FsKind` handle `Socket` beside files and
 symlinks (for example the session listing skips it the way it skips unreadable entries).
 
+`tddy-actions`, `tddy-build`, `tddy-credential-sync`, `tddy-git`, `tddy-lsp`, `tddy-metrics-store`,
+`tddy-sandbox-cgroups`, `tddy-semantic-index` and `tddy-session-store` depend on the contract only.
+They have no `DiskFs` convenience form: every function that touches disk takes the port, and so
+does `tddy-bsp`, which builds on them.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and

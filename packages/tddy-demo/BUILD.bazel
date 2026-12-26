@@ -5,6 +5,8 @@ tddy_rust_crate(
     lib = False,
     bins = {"tddy-demo": "src/main.rs"},
     deps = [
+        "//packages/tddy-stdio",
+        "//packages/tddy-core",
         "//packages/tddy-coder",
         "//packages/tddy-git-exec",
     ],

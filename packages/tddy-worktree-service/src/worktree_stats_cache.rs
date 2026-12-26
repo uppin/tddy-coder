@@ -4,6 +4,7 @@ use crate::worktrees::git_worktree_list_stdout;
 use crate::worktrees::parse_git_worktree_list;
 use crate::worktrees::WorktreeListRow;
 use crate::worktrees::WorktreeStatSnapshot;
+use tddy_git_exec_contract::GitProgram;
 
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
@@ -13,13 +14,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 pub(crate) fn build_worktree_stat_snapshots(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     rows: &[WorktreeListRow],
 ) -> Vec<WorktreeStatSnapshot> {
     let mut snapshots = Vec::with_capacity(rows.len());
     for row in rows {
         let disk_bytes = directory_size_bytes_best_effort(fs, &row.path);
-        let numstat = git_diff_numstat(&row.path);
+        let numstat = git_diff_numstat(git, &row.path);
         let updated_at_unix_ms = chrono::Utc::now().timestamp_millis();
         snapshots.push(WorktreeStatSnapshot {
             path: row.path.clone(),
@@ -86,7 +88,7 @@ impl WorktreeStatsCache {
     }
 
     /// Background / explicit refresh: runs `git worktree list` and per-worktree diff/size once per call, persists.
-    pub fn refresh_stats_for_project(&self, project_id: &str, main_repo: &Path) {
+    pub fn refresh_stats_for_project(&self, git: &GitProgram, project_id: &str, main_repo: &Path) {
         debug!(
             "refresh_stats_for_project: project_id={} main_repo={:?}",
             project_id, main_repo
@@ -96,7 +98,7 @@ impl WorktreeStatsCache {
             warn!("refresh_stats_for_project: create_dir_all {:?}: {}", dir, e);
         }
 
-        let list_out = git_worktree_list_stdout(main_repo);
+        let list_out = git_worktree_list_stdout(git, main_repo);
 
         let rows = parse_git_worktree_list(&list_out);
         info!(
@@ -105,7 +107,7 @@ impl WorktreeStatsCache {
             project_id
         );
 
-        let snapshots = build_worktree_stat_snapshots(&*self.fs, &rows);
+        let snapshots = build_worktree_stat_snapshots(git, &*self.fs, &rows);
 
         self.test_git_diff_invocations
             .fetch_add(1, Ordering::SeqCst);

@@ -943,8 +943,8 @@ mode) — bottom-up, one branch at a time. Never `git rebase --update-refs` from
 
 **Each `/green` worktree is temporary.** Remove it once that node's loop is finished — `/green` pushed,
 `/validate-changes` clean, `/pr-wrap` done — unless the user asked to keep it. Verify nothing is
-unpushed first, then `git worktree remove --force <path> && git worktree prune`. **Never delete the
-branch.**
+unpushed first, then `git worktree remove --force <path> && git worktree prune`, and
+`scripts/bazel-cache-gc.sh release <path>` for its Bazel output base. **Never delete the branch.**
 
 Landing: each registered stack with **`/merge-pr-stack`** — the whole-stack comment sweep first, then
 the local-gated fix pass, then the CI gate, then **`gh stack merge`** (bottom-up, atomic; GitHub retargets

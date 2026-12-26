@@ -24,6 +24,7 @@ const PASSPHRASE: &str = "correct horse battery staple";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let _real_git = tddy_workspace_bins::git_stub::real_git_interop(
         "an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_completes",
     );
@@ -61,6 +62,7 @@ async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_compl
 #[tokio::test(flavor = "multi_thread")]
 async fn a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode()
 {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let _real_git = tddy_workspace_bins::git_stub::real_git_interop(
         "a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_cloned_in_batch_mode",
     );

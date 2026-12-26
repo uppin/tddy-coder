@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkQueue;
 use tddy_github::pr_api::{PrDetail, PrState};
@@ -46,6 +47,7 @@ async fn live_pr_commits(
 /// The behind count of `item` against its line `parent`, from remote tips; `None` when the parent is
 /// merged, planned (no live PR / no branch) or a tip cannot be read.
 async fn behind_of(
+    git: &GitProgram,
     inbox: &GithubInbox,
     repo: &RepoSlug,
     repo_root: Option<&PathBuf>,
@@ -64,30 +66,24 @@ async fn behind_of(
         }
     }
     let item_branch = item_branch.to_string();
+    let git = git.clone();
     tokio::task::spawn_blocking(move || {
         let tip = |branch: &str| -> Option<String> {
-            let out = tddy_git_exec::git_command()
-                .map_err(std::io::Error::from)
-                .and_then(|mut git| {
-                    git.current_dir(&repo_root)
-                        .args(["rev-parse", "--verify", "--quiet"])
-                        .arg(format!("origin/{branch}^{{commit}}"))
-                        .output()
-                })
+            let out = git
+                .command()
+                .current_dir(&repo_root)
+                .args(["rev-parse", "--verify", "--quiet"])
+                .arg(format!("origin/{branch}^{{commit}}"))
+                .output()
                 .ok()?;
             out.status
                 .success()
                 .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
-        tddy_session_worktree::base_sync::count_divergence(
-            &tddy_git_exec::resolved_git_program().ok()?,
-            &repo_root,
-            &base_sha,
-            &head_sha,
-        )
-        .ok()
-        .map(|(behind, _ahead)| behind)
+        tddy_session_worktree::base_sync::count_divergence(&git, &repo_root, &base_sha, &head_sha)
+            .ok()
+            .map(|(behind, _ahead)| behind)
     })
     .await
     .ok()?
@@ -122,6 +118,7 @@ async fn live_ancestors(
 
 /// Every branch-owning item's chain health. `line` is the queue's line edges (inbox, else planned).
 pub async fn queue_chain_health(
+    git: &GitProgram,
     inbox: &GithubInbox,
     repo: &RepoSlug,
     queue: &WorkQueue,
@@ -130,7 +127,7 @@ pub async fn queue_chain_health(
 ) -> Vec<ItemChainHealth> {
     if let Some(root) = &repo_root {
         // Remote tips only; a failed fetch leaves the last known tips, which is a reading, not a guess.
-        let flow = shared_for(root);
+        let flow = shared_for(git, root);
         let _ = tokio::task::spawn_blocking(move || flow.fetch()).await;
     }
     let items = item_branches(queue, line);
@@ -151,6 +148,7 @@ pub async fn queue_chain_health(
             LineEndpoint::Trunk(b) | LineEndpoint::External(b) => Some(b.as_str()),
         };
         let behind = behind_of(
+            git,
             inbox,
             repo,
             repo_root.as_ref(),

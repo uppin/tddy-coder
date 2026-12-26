@@ -14,7 +14,7 @@ testing = []
 
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 bytes = "1"
 log = "0.4"

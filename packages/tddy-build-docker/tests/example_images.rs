@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_build::discovery::discover_build_manifests;
+use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
@@ -57,7 +57,7 @@ fn copy_dir(src: &std::path::Path, dst: &std::path::Path) {
 }
 
 fn load(root: &std::path::Path) -> BuildGraph {
-    let manifests = discover_build_manifests(root)
+    let manifests = discover_build_manifests_on(&tddy_fs_testing::DiskFs, root)
         .expect("discover")
         .into_iter()
         .map(|(_, m)| m)
@@ -112,7 +112,7 @@ async fn docker_images_build_and_cache_when_daemon_available() {
 
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     let graph = load(dir.path());
 

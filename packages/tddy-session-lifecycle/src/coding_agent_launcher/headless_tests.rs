@@ -103,7 +103,7 @@ fn the_coding_agents() -> Arc<HostCodingAgents> {
             .to_string_lossy()
             .into_owned()
     };
-    let host = a_tool_host()
+    let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
         .with_envs(BTreeMap::from([
             ("TDDY_CLAUDE_BINARY".to_string(), stub("claude")),
             ("TDDY_CURSOR_AGENT".to_string(), stub("agent")),

@@ -7,6 +7,7 @@
 
 use std::path::Path;
 use std::process::Output;
+use tddy_git_exec_contract::GitProgram;
 
 /// How a branch relates to its upstream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,9 +90,13 @@ const PUBLISH_REMOTE: &str = "origin";
 /// The remote the sync actions contact for `worktree`'s branch: the one its upstream tracks
 /// (`branch.<branch>.remote`), or the publish remote when the branch is unpublished. `None` when
 /// the upstream is the repository itself (`.`) — a remote no key is needed for.
-pub(crate) fn sync_remote_of(worktree: &Path) -> Result<Option<String>, WorktreeSyncError> {
-    let branch = current_branch(worktree)?;
+pub(crate) fn sync_remote_of(
+    git: &GitProgram,
+    worktree: &Path,
+) -> Result<Option<String>, WorktreeSyncError> {
+    let branch = current_branch(git, worktree)?;
     match git_stdout(
+        git,
         worktree,
         &["config", "--get", &format!("branch.{branch}.remote")],
     ) {
@@ -101,9 +106,12 @@ pub(crate) fn sync_remote_of(worktree: &Path) -> Result<Option<String>, Worktree
     }
 }
 
-pub(crate) fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, WorktreeSyncError> {
-    tddy_git_exec::git_command()
-        .map_err(|e| WorktreeSyncError(format!("git {args:?} could not run: {e}")))?
+pub(crate) fn run_git(
+    git: &GitProgram,
+    worktree: &Path,
+    args: &[&str],
+) -> Result<Output, WorktreeSyncError> {
+    git.command()
         .args(args)
         .current_dir(worktree)
         // A credential prompt would hang a daemon thread; a missing credential is an error instead.
@@ -112,8 +120,12 @@ pub(crate) fn run_git(worktree: &Path, args: &[&str]) -> Result<Output, Worktree
         .map_err(|e| WorktreeSyncError(format!("git {args:?} could not run: {e}")))
 }
 
-pub(crate) fn git_stdout(worktree: &Path, args: &[&str]) -> Result<String, WorktreeSyncError> {
-    let out = run_git(worktree, args)?;
+pub(crate) fn git_stdout(
+    git: &GitProgram,
+    worktree: &Path,
+    args: &[&str],
+) -> Result<String, WorktreeSyncError> {
+    let out = run_git(git, worktree, args)?;
     if !out.status.success() {
         return Err(failed(args, &out));
     }
@@ -129,12 +141,13 @@ fn failed(args: &[&str], out: &Output) -> WorktreeSyncError {
 
 /// `git merge-base --is-ancestor <ancestor> <descendant>`: exit 0 yes, 1 no, anything else an error.
 fn is_ancestor(
+    git: &GitProgram,
     worktree: &Path,
     ancestor: &str,
     descendant: &str,
 ) -> Result<bool, WorktreeSyncError> {
     let args = ["merge-base", "--is-ancestor", ancestor, descendant];
-    let out = run_git(worktree, &args)?;
+    let out = run_git(git, worktree, &args)?;
     match out.status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -142,15 +155,20 @@ fn is_ancestor(
     }
 }
 
-fn current_branch(worktree: &Path) -> Result<String, WorktreeSyncError> {
-    git_stdout(worktree, &["symbolic-ref", "--short", "HEAD"])
+fn current_branch(git: &GitProgram, worktree: &Path) -> Result<String, WorktreeSyncError> {
+    git_stdout(git, worktree, &["symbolic-ref", "--short", "HEAD"])
         .map(|name| name.trim().to_string())
         .map_err(|e| WorktreeSyncError(format!("the worktree is not on a branch: {e}")))
 }
 
 /// The branch's upstream (`origin/<branch>`), `None` when it has none.
-fn upstream_of(worktree: &Path, branch: &str) -> Result<Option<String>, WorktreeSyncError> {
+fn upstream_of(
+    git: &GitProgram,
+    worktree: &Path,
+    branch: &str,
+) -> Result<Option<String>, WorktreeSyncError> {
     let has_upstream = run_git(
+        git,
         worktree,
         &["config", "--get", &format!("branch.{branch}.merge")],
     )?
@@ -160,6 +178,7 @@ fn upstream_of(worktree: &Path, branch: &str) -> Result<Option<String>, Worktree
         return Ok(None);
     }
     git_stdout(
+        git,
         worktree,
         &[
             "rev-parse",
@@ -171,8 +190,16 @@ fn upstream_of(worktree: &Path, branch: &str) -> Result<Option<String>, Worktree
     .map(|name| Some(name.trim().to_string()))
 }
 
-fn commits(worktree: &Path, range: &str) -> Result<Vec<CommitLine>, WorktreeSyncError> {
-    let listing = git_stdout(worktree, &["log", "--reverse", "--format=%H%x1f%s", range])?;
+fn commits(
+    git: &GitProgram,
+    worktree: &Path,
+    range: &str,
+) -> Result<Vec<CommitLine>, WorktreeSyncError> {
+    let listing = git_stdout(
+        git,
+        worktree,
+        &["log", "--reverse", "--format=%H%x1f%s", range],
+    )?;
     Ok(listing
         .lines()
         .filter_map(|line| line.split_once('\u{1f}'))
@@ -183,26 +210,31 @@ fn commits(worktree: &Path, range: &str) -> Result<Vec<CommitLine>, WorktreeSync
         .collect())
 }
 
-fn dirty_files(worktree: &Path) -> Result<Vec<DirtyFile>, WorktreeSyncError> {
-    let status = git_stdout(worktree, &crate::worktree_loss::PORCELAIN_STATUS_ARGS)?;
+fn dirty_files(git: &GitProgram, worktree: &Path) -> Result<Vec<DirtyFile>, WorktreeSyncError> {
+    let status = git_stdout(git, worktree, &crate::worktree_loss::PORCELAIN_STATUS_ARGS)?;
     crate::worktree_loss::parse_porcelain_status(&status)
 }
 
 /// Fetch the remote `branch` tracks, as git records it (`branch.<branch>.remote`), rather than parsed
 /// out of the upstream's name: a remote's name may contain `/`, and a local upstream's remote is `.`.
-fn fetch_upstream(worktree: &Path, branch: &str) -> Result<(), WorktreeSyncError> {
+fn fetch_upstream(
+    git: &GitProgram,
+    worktree: &Path,
+    branch: &str,
+) -> Result<(), WorktreeSyncError> {
     let remote = git_stdout(
+        git,
         worktree,
         &["config", "--get", &format!("branch.{branch}.remote")],
     )?;
-    git_stdout(worktree, &["fetch", "--quiet", remote.trim()]).map(|_| ())
+    git_stdout(git, worktree, &["fetch", "--quiet", remote.trim()]).map(|_| ())
 }
 
 /// Read `worktree`'s sync state after fetching its upstream (remote-tracking refs only).
-pub fn read_sync_state(worktree: &Path) -> Result<SyncState, WorktreeSyncError> {
-    let branch = current_branch(worktree)?;
-    let upstream = upstream_of(worktree, &branch)?;
-    let dirty_files = dirty_files(worktree)?;
+pub fn read_sync_state(git: &GitProgram, worktree: &Path) -> Result<SyncState, WorktreeSyncError> {
+    let branch = current_branch(git, worktree)?;
+    let upstream = upstream_of(git, worktree, &branch)?;
+    let dirty_files = dirty_files(git, worktree)?;
     let Some(upstream) = upstream else {
         return Ok(SyncState {
             branch,
@@ -213,9 +245,9 @@ pub fn read_sync_state(worktree: &Path) -> Result<SyncState, WorktreeSyncError> 
             dirty_files,
         });
     };
-    fetch_upstream(worktree, &branch)?;
-    let local_is_contained = is_ancestor(worktree, "HEAD", &upstream)?;
-    let upstream_is_contained = is_ancestor(worktree, &upstream, "HEAD")?;
+    fetch_upstream(git, worktree, &branch)?;
+    let local_is_contained = is_ancestor(git, worktree, "HEAD", &upstream)?;
+    let upstream_is_contained = is_ancestor(git, worktree, &upstream, "HEAD")?;
     let status = match (local_is_contained, upstream_is_contained) {
         (true, true) => SyncStatus::InSync,
         (true, false) => SyncStatus::Unpulled,
@@ -223,8 +255,8 @@ pub fn read_sync_state(worktree: &Path) -> Result<SyncState, WorktreeSyncError> 
         (false, false) => SyncStatus::Diverged,
     };
     Ok(SyncState {
-        unpushed: commits(worktree, &format!("{upstream}..HEAD"))?,
-        unpulled: commits(worktree, &format!("HEAD..{upstream}"))?,
+        unpushed: commits(git, worktree, &format!("{upstream}..HEAD"))?,
+        unpulled: commits(git, worktree, &format!("HEAD..{upstream}"))?,
         branch,
         upstream: Some(upstream),
         status,
@@ -233,24 +265,31 @@ pub fn read_sync_state(worktree: &Path) -> Result<SyncState, WorktreeSyncError> 
 }
 
 /// Fast-forward `worktree`'s branch to its upstream; refused when it cannot fast-forward.
-pub fn pull_fast_forward(worktree: &Path) -> Result<SyncState, WorktreeSyncError> {
-    let state = read_sync_state(worktree)?;
+pub fn pull_fast_forward(
+    git: &GitProgram,
+    worktree: &Path,
+) -> Result<SyncState, WorktreeSyncError> {
+    let state = read_sync_state(git, worktree)?;
     let Some(upstream) = state.upstream.as_deref() else {
         return Err(WorktreeSyncError(format!(
             "branch {} has no upstream to pull",
             state.branch
         )));
     };
-    git_stdout(worktree, &["merge", "--ff-only", upstream])?;
-    read_sync_state(worktree)
+    git_stdout(git, worktree, &["merge", "--ff-only", upstream])?;
+    read_sync_state(git, worktree)
 }
 
 /// Push `worktree`'s branch (setting its upstream when unpublished); never forces.
-pub fn push_branch(worktree: &Path) -> Result<SyncState, WorktreeSyncError> {
-    let state = read_sync_state(worktree)?;
+pub fn push_branch(git: &GitProgram, worktree: &Path) -> Result<SyncState, WorktreeSyncError> {
+    let state = read_sync_state(git, worktree)?;
     match state.upstream {
-        None => git_stdout(worktree, &["push", "-u", PUBLISH_REMOTE, &state.branch])?,
-        Some(_) => git_stdout(worktree, &["push"])?,
+        None => git_stdout(
+            git,
+            worktree,
+            &["push", "-u", PUBLISH_REMOTE, &state.branch],
+        )?,
+        Some(_) => git_stdout(git, worktree, &["push"])?,
     };
-    read_sync_state(worktree)
+    read_sync_state(git, worktree)
 }

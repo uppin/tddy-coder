@@ -1,7 +1,6 @@
-//! Acceptance: sandboxed `claude-cli` sessions (`StartSession.sandbox = true`).
-//!
-//! macOS-only integration tests use Seatbelt + `tddy-tools sandbox-runner`.
-//! Non-darwin platforms get `failed_precondition` without fallback.
+//! Acceptance: sandboxed `claude-cli` sessions (`StartSession.sandbox = true`) in a real jail:
+//! Seatbelt on macOS, cgroups and namespaces on Linux. A host with no jail backend is
+//! `sandbox_start_refusal_acceptance`'s.
 //!
 //! Several imports and helpers here are consumed only by the `#[cfg(target_os = "macos")]`
 //! Seatbelt tests, so they read as unused when building for other targets. Relax those lints
@@ -15,8 +14,6 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use tddy_core::session_metadata::read_session_metadata;
 use tddy_daemon_kernel::config::DaemonConfig;
-#[cfg(not(target_os = "macos"))]
-use tddy_rpc::Code;
 use tddy_rpc::Request;
 use tddy_sandbox_fixtures::process_is_alive;
 use tddy_service::proto::session::{
@@ -30,9 +27,13 @@ use tddy_terminal_rpc::proto::terminal_session::{
 };
 use tddy_testing_commons::a_stub_http_endpoint_answering_ok;
 
-const VALID_TOKEN: &str = "valid-token";
-const TEST_MODEL: &str = "claude-opus-4-8";
-const TEST_PROJECT_ID: &str = "sandbox-test-project";
+mod sandboxed_claude_support;
+
+use sandboxed_claude_support::{
+    a_service_with_coding_agents, a_stub_bin_with_tddy_tools, create_test_repo_with_origin,
+    register_project, sandbox_start_request, write_config, write_daemon_config,
+    write_echo_argv_script, TEST_MODEL, VALID_TOKEN,
+};
 
 /// The warm-up budget a loopback stub deserves. The production default is two minutes, sized for a
 /// GPU host bringing a model up from cold; an in-repo stub either answers immediately or is not
@@ -46,40 +47,10 @@ agent_warmup:
   request_timeout_secs: 5
 "#;
 
-type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
-type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-
-fn write_config() -> (tempfile::TempDir, DaemonConfig) {
-    write_daemon_config("")
-}
-
 /// The config the specialized-agent tests run with: the same stub binary as everywhere else, plus
 /// [`AGENT_WARMUP_FOR_A_LOOPBACK_STUB`].
 fn write_config_with_fast_agent_warmup() -> (tempfile::TempDir, DaemonConfig) {
     write_daemon_config(AGENT_WARMUP_FOR_A_LOOPBACK_STUB)
-}
-
-fn write_daemon_config(extra_sections: &str) -> (tempfile::TempDir, DaemonConfig) {
-    let dir = tempfile::tempdir().unwrap();
-    let yaml = format!(
-        r#"
-allowed_tools:
-  - path: /bin/true
-    label: true
-{extra_sections}"#
-    );
-    let config_path = dir.path().join("daemon.yaml");
-    std::fs::write(&config_path, yaml).unwrap();
-    std::fs::write(
-        std::path::Path::new(&(config_path))
-            .parent()
-            .expect("a config directory")
-            .join("users.yaml"),
-        "- github_user: \"testuser\"\n  os_user: \"testuser\"\n",
-    )
-    .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
-    (dir, config)
 }
 
 /// Write a `fastcontext` def under `<tddyhome>/agents` whose endpoint is `base_url`. A user def
@@ -97,148 +68,6 @@ fn an_agent_def_pointing_fastcontext_at(tddy_data_dir: &std::path::Path, base_ur
     .unwrap();
 }
 
-fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {
-    let tddy_data_dir = sessions_base.clone();
-    let sessions_base_resolver: SessionsBaseResolver =
-        Arc::new(move |_| Some(sessions_base.clone()));
-    let user_resolver: UserResolver = Arc::new(|token| {
-        if token == VALID_TOKEN {
-            Some("testuser".to_string())
-        } else {
-            None
-        }
-    });
-    DaemonSessionHost::new(
-        config.clone(),
-        sessions_base_resolver,
-        tddy_data_dir,
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
-        tddy_agent_launch::host_coding_agents::no_coding_agents(),
-    )
-}
-
-/// `<sessions_base>/stub-bin` holding a stub `claude` and a link to the built `tddy-tools`: what
-/// the `claude` tool definition resolves against on a host whose coding agents are installed.
-#[cfg(not(target_os = "macos"))]
-fn a_stub_bin_with_claude_and_tddy_tools(sessions_base: &std::path::Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let stub_bin = a_stub_bin_with_tddy_tools(sessions_base);
-    let claude = stub_bin.join("claude");
-    std::fs::write(&claude, "#!/bin/sh\nexit 0\n").unwrap();
-    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
-    stub_bin
-}
-
-/// `<sessions_base>/stub-bin` holding a link to the built `tddy-tools`: the `PATH` a sandboxed
-/// `claude-cli` start resolves the jail's `tddy-tools` on, while `claude` itself is the configured
-/// the stub passed to [`a_service_with_coding_agents`].
-fn a_stub_bin_with_tddy_tools(sessions_base: &std::path::Path) -> PathBuf {
-    let stub_bin = sessions_base.join("stub-bin");
-    std::fs::create_dir_all(&stub_bin).unwrap();
-    let stub_bin = std::fs::canonicalize(stub_bin).unwrap();
-    let tddy_tools = tddy_workspace_bins::bin_exe("tddy-tools");
-    std::os::unix::fs::symlink(tddy_tools, stub_bin.join("tddy-tools")).unwrap();
-    stub_bin
-}
-
-/// [`minimal_service`] with the daemon's coding agents installed, as the runtime installs them: a
-/// sandboxed `claude-cli` session is launched from the `claude` tool definition, resolved on a
-/// `PATH` of `stub_bin` alone. A sandboxed launch reaches the jail over the sandbox RPC bridge,
-/// which the daemon runtime installs at mount.
-fn a_service_with_coding_agents(
-    config: DaemonConfig,
-    sessions_base: PathBuf,
-    stub_bin: PathBuf,
-    stub: &std::path::Path,
-) -> Arc<DaemonSessionHost> {
-    // The stub stands for `claude` on the declared `PATH`.
-    let _ = std::os::unix::fs::symlink(stub, stub_bin.join("claude"));
-    let registry = tddy_coding_agent_specs::load_agent_registry(&sessions_base.join("tools"))
-        .expect("the agent registry loads");
-    let host = Arc::new(
-        minimal_service(config, sessions_base).with_coding_agents(Arc::new(
-            tddy_agent_launch::spec_launch::HostCodingAgents::new(
-                registry,
-                Arc::new(APathHost(vec![stub_bin])),
-            ),
-        )),
-    );
-    host.install_sandbox_rpc_bridge();
-    host
-}
-
-/// A tool host with a declared `PATH` over the real filesystem: nothing of the real machine's
-/// `PATH` or `TDDY_*_BINARY` variables reaches resolution.
-struct APathHost(Vec<PathBuf>);
-
-impl tddy_actions::tool::ToolHost for APathHost {
-    fn env_var(&self, _name: &str) -> Option<String> {
-        None
-    }
-
-    fn path_dirs(&self) -> Vec<PathBuf> {
-        self.0.clone()
-    }
-
-    fn is_executable_file(&self, path: &std::path::Path) -> bool {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-    }
-
-    fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-        std::fs::canonicalize(path)
-    }
-}
-
-fn create_test_repo_with_origin(dir: &std::path::Path) {
-    let run = |args: &[&str], envs: &[(&str, &str)]| {
-        let mut cmd = tddy_workspace_bins::git_stub::command();
-        cmd.args(args).current_dir(dir);
-        for (k, v) in envs {
-            cmd.env(k, v);
-        }
-        cmd.output().expect("git command failed");
-    };
-    let author_env = &[
-        ("GIT_AUTHOR_NAME", "Test"),
-        ("GIT_AUTHOR_EMAIL", "t@t.com"),
-        ("GIT_COMMITTER_NAME", "Test"),
-        ("GIT_COMMITTER_EMAIL", "t@t.com"),
-    ];
-    run(&["init", "-b", "main"], &[]);
-    run(&["config", "user.email", "t@t.com"], &[]);
-    run(&["config", "user.name", "Test"], &[]);
-    run(&["commit", "--allow-empty", "-m", "init"], author_env);
-    run(&["remote", "add", "origin", dir.to_str().unwrap()], &[]);
-    run(&["push", "-u", "origin", "main"], &[]);
-}
-
-fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path) {
-    std::fs::create_dir_all(projects_dir).unwrap();
-    let yaml = format!(
-        "projects:\n  - project_id: {}\n    name: sandbox-test\n    git_url: \"\"\n    main_repo_path: {}\n",
-        TEST_PROJECT_ID,
-        repo_path.to_str().unwrap()
-    );
-    std::fs::write(projects_dir.join("projects.yaml"), yaml).unwrap();
-}
-
-fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
-    let script_path = dir.join("stub_claude.sh");
-    std::fs::write(&script_path, "#!/bin/sh\necho \"ARGV: $@\"\ncat\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    script_path
-}
-
 /// Like [`write_echo_argv_script`], but also echoes `TDDY_SUBAGENT` so a test can confirm the
 /// specialized-agent env overlay actually reached the spawned process inside the jail.
 fn write_echo_argv_and_subagent_env_script(dir: &std::path::Path) -> std::path::PathBuf {
@@ -254,65 +83,6 @@ fn write_echo_argv_and_subagent_env_script(dir: &std::path::Path) -> std::path::
         std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
     script_path
-}
-
-fn sandbox_start_request() -> StartSessionRequest {
-    StartSessionRequest {
-        session_token: VALID_TOKEN.to_string(),
-        tool_path: String::new(),
-        project_id: TEST_PROJECT_ID.to_string(),
-        agent: String::new(),
-        daemon_instance_id: String::new(),
-        recipe: String::new(),
-        session_type: "claude-cli".to_string(),
-        model: TEST_MODEL.to_string(),
-        branch_worktree_intent: String::new(),
-        new_branch_name: String::new(),
-        selected_integration_base_ref: String::new(),
-        selected_branch_to_work_on: String::new(),
-        initial_prompt: String::new(),
-        permission_mode: String::new(),
-        work_queue_parent: String::new(),
-        sandbox: true,
-        managed_codebase: false,
-        specialized_agents: vec![],
-        ..Default::default()
-    }
-}
-
-/// **start_session_sandbox_unsupported_on_non_darwin**: requesting a sandboxed claude-cli session
-/// on non-macOS hosts returns `failed_precondition` — no silent fallback to unsandboxed spawn.
-#[cfg(not(target_os = "macos"))]
-#[tokio::test]
-async fn start_session_sandbox_unsupported_on_non_darwin() {
-    // Given
-    let repo_dir = tempfile::tempdir().unwrap();
-    create_test_repo_with_origin(repo_dir.path());
-    let sessions_tmp = tempfile::tempdir().unwrap();
-    register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
-    let stub_bin = a_stub_bin_with_claude_and_tddy_tools(sessions_tmp.path());
-    let (_cfg_dir, config) = write_config();
-    let stub = stub_bin.join("claude");
-    let service =
-        a_service_with_coding_agents(config, sessions_tmp.path().to_path_buf(), stub_bin, &stub);
-
-    // When
-    let err = service
-        .start_session(Request::direct(sandbox_start_request()))
-        .await
-        .expect_err("sandbox StartSession must fail on non-darwin");
-
-    // Then
-    assert_eq!(
-        err.code,
-        Code::FailedPrecondition,
-        "unsupported sandbox must map to failed_precondition"
-    );
-    assert!(
-        err.message.contains("sandbox unsupported"),
-        "error must explain sandbox is unavailable: {}",
-        err.message
-    );
 }
 
 /// **sandboxed_claude_cli_start_persists_metadata_and_empty_livekit**: `StartSession(sandbox=true)`
@@ -356,9 +126,6 @@ async fn sandboxed_claude_cli_start_persists_metadata_and_empty_livekit() {
 /// `StartSession(sandbox=true)` runs the runner under the rootless cgroups backend, returns empty
 /// LiveKit fields, and persists `sandbox: true` metadata. Requires a host with unprivileged user
 /// namespaces (the Linux analogue of the macOS Seatbelt tests above).
-///
-/// NOTE for green: once Linux is supported, `start_session_sandbox_unsupported_on_non_darwin` must
-/// be re-gated to exclude linux (e.g. `cfg(not(any(target_os = "macos", target_os = "linux")))`).
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
@@ -376,12 +143,9 @@ async fn sandboxed_claude_cli_starts_on_linux_with_the_cgroups_backend() {
     register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
     let stub = write_echo_argv_script(repo_dir.path());
     let (_cfg_dir, config) = write_config();
-    let service = minimal_service(config, sessions_tmp.path().to_path_buf()).with_coding_agents(
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs,
-            &[("claude", &stub)],
-        ),
-    );
+    let stub_bin = a_stub_bin_with_tddy_tools(sessions_tmp.path());
+    let service =
+        a_service_with_coding_agents(config, sessions_tmp.path().to_path_buf(), stub_bin, &stub);
 
     // When
     let resp = service
@@ -522,6 +286,7 @@ async fn sandboxed_claude_cli_terminal_io_round_trips() {
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn sandboxed_claude_cli_tool_exec_via_ipc_reads_host_worktree() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing());
     // Given
     let repo_dir = tempfile::tempdir().unwrap();
     create_test_repo_with_origin(repo_dir.path());

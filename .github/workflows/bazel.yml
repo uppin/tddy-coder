@@ -1,38 +1,51 @@
 name: Bazel
 
-# Builds the Bazel targets a PR reaches, plus every target that depends on them, and runs the
-# hermetic tests among them — through scripts/bazel-acceptance.sh, the runner developers use.
+# Builds every Bazel target and runs the tests among them — the hermetic ones, then the host-tools,
+# host-root and cgroups ones — through scripts/bazel-acceptance.sh, the runner developers use. qemu and
+# seatbelt tests are not run here.
+#
+# Runs on every push to master, and on a pull request only when someone comments `#forcebazel` on it
+# (forcebazel.yml), which dispatches this workflow on the PR's head branch. It is not started by pull
+# requests themselves (operator decision, 2026-12-26): beside the cargo checks it jammed CI.
+#
+#   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
+#   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
+#                         reports one case per Rust test on the job and in its bazel-report artifact
+#                         (scripts/bazel-junit.ts)
+#   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
+#                         master ships (scripts/bazel-release-check.sh)
+#   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
+#   Bazel result          on a dispatch off the default branch: posts that outcome on the commit as the
+#                         status `Bazel`, which is how a #forcebazel run shows on its pull request, and
+#                         each shard's as `Bazel / tests shard i/N`
 #
 # Not a required check: cargo stays the build of record, a red run blocks no merge, and the
-# snapshot release (snapshot.yml) waits only on CI and Web. Like ci.yml, the `gate` job skips a
-# draft until it is marked ready for review or carries a `#forcebuild` comment (build-gate.yml,
-# forcebuild.yml). See docs/dev/guides/ci.md § Bazel check.
+# snapshot release (snapshot.yml) waits only on CI and Web. See docs/dev/guides/ci.md § Bazel check.
 #
 # Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
 # GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
-# job installs only what Bazel does not deliver.
+# jobs install only what Bazel does not deliver, and what the capability tests run.
 #
-# A Bazel cache (the repository cache's downloads) is written by `master` only: a push to master
-# builds every target, trims the repository cache to what that run read or wrote, refuses it above
-# BAZEL_CACHE_MAX_GB, and saves it; pull requests and dispatches restore the newest entry of their
-# os/arch and never save. There is no disk cache in CI (`common:ci --disk_cache=`): it holds a second
-# copy of every output, and with it the full selection filled the runner's disk. After a save,
-# `Bazel cache retention` — the only job holding `actions: write` — deletes the older entries, so
-# one entry per os/arch remains. See
+# A Bazel cache (the repository cache's downloads) is written by `master` only: on a push to master,
+# `Bazel cache` fetches everything every target needs, trims the repository cache to what that
+# fetch read or wrote, refuses it above BAZEL_CACHE_MAX_GB, and saves it; every job of every run
+# restores the newest entry of its os/arch, and no other job saves. There is no disk cache in CI
+# (`common:ci --disk_cache=`): it holds a second copy of every output, and with it the full selection
+# filled the runner's disk. After a save, `Bazel cache retention` — the only job holding
+# `actions: write` — deletes the older entries, so one entry per os/arch remains. See
 # docs/dev/guides/ci.md § Caching and the 10 GB budget.
+#
+# The steps the jobs share are written once, as YAML anchors, so the cache key cannot drift between
+# them.
 
 on:
   # Every target, and the only runs that save the cache.
   push:
     branches: [master]
-  pull_request:
-    # The defaults plus `ready_for_review`, which is when a draft first builds.
-    types: [opened, synchronize, reopened, ready_for_review]
-  # A dispatch (and #forcebuild) builds every target.
+  # A dispatch, which is also what a `#forcebazel` comment sends, builds every target.
   workflow_dispatch:
 
-# One run per PR; a new push cancels the one in flight. `ref_name`, not `ref`: a `#forcebuild`
-# dispatch runs on refs/heads/<branch> while the PR's own runs report `head_ref` = <branch>.
+# One run per branch: a second `#forcebazel` on a PR replaces the run in flight.
 #
 # A master push is never cancelled: each one is the run that saves the cache, and cancelling it for
 # the next push would leave a busy master never saving. Master runs queue instead.
@@ -48,25 +61,19 @@ jobs:
   gate:
     uses: ./.github/workflows/build-gate.yml
 
-  bazel:
-    name: Bazel
+  # Which targets this run is about. Every job below works from this one list.
+  bazel-select:
+    name: Bazel selection
     needs: gate
     # `mode` is `full` unless the PR's cumulative diff is web-only or docs-only, which reach no
     # Bazel target.
     if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
     # Ubuntu 24.04 x86_64 (operator decision 2026-12-25), pinned so an image move to a newer
-    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain and sysroot (#1369); the
-    # image has no zsh, so a step below adds it.
+    # Ubuntu is a reviewed change. Bazel brings its own C/C++ toolchain and sysroot (#1369).
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    env:
-      # The trimmed repository cache above this is not saved: an entry this size already pushes the
-      # repository's 10 GB toward evicting the cargo keys.
-      BAZEL_CACHE_MAX_GB: "4"
-    # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
+    timeout-minutes: 60
     outputs:
-      saved: ${{ steps.save.outcome == 'success' && 'true' || 'false' }}
-      prefix: ${{ steps.key.outputs.prefix }}
+      mode: ${{ steps.select.outputs.mode }}
     steps:
       # The full history: the selection diffs from the merge-base with origin/master to the PR
       # head. With fetch-depth 0 the checkout fetches every branch, so origin/master exists — the
@@ -75,30 +82,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A full Bazel build fills the default runner disk. Before setup-bun, which installs into the
-      # tool cache this removes.
-      - name: Reclaim runner disk
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          df -h /
+      # bun runs the Bazel check's scripts; no nix shell, as in the build gate.
+      - &setup-bun
+        uses: oven-sh/setup-bun@v2
 
-      # bun runs scripts/bazel-affected.ts; no nix shell, as in the build gate.
-      - uses: oven-sh/setup-bun@v2
-
-      # No C toolchain and no -dev packages here: Bazel delivers clang, libclang, fontconfig and the
-      # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
-      # no host pkg-config. No WebKitGTK or GTK stack either: under Bazel tddy-desktop is macOS-only
-      # (#1348), and the ci config skips its Linux-incompatible targets (.bazelrc). What is left:
-      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
-      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts.
-      - name: Install pkg-config and zsh
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends pkg-config zsh
-
-      - name: Bazel is the image's bazelisk
+      - &bazelisk
+        name: Bazel is the image's bazelisk
         run: |
           set -euo pipefail
           clean_path=/usr/local/bin:/usr/bin
@@ -112,21 +101,24 @@ jobs:
 
       # The runner image (ImageOS, e.g. ubuntu24) is part of the cache key: it provides what the
       # build still takes from the host (pkg-config, the shell and coreutils actions run). WebKitGTK
-      # is not among them: tddy-desktop is macOS-only under Bazel (#1348). The C/C++ toolchain needs no
-      # segment of its own: MODULE.bazel pins it by checksum (#1369) and is hashed into the key, and
-      # Bazel's action keys cover the toolchain's files.
-      - name: Cache key
+      # is not among them: tddy-desktop builds against a pinned sysroot of its own
+      # (bazel/linux-desktop-packages.json). The C/C++ toolchain needs no segment of its own:
+      # MODULE.bazel pins it by checksum (#1369) and is hashed into the key, and Bazel's action keys
+      # cover the toolchain's files.
+      - &cache-key
+        name: Cache key
         id: key
         run: |
           set -euo pipefail
           echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
           echo "prefix=bazel-v1-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-" >> "$GITHUB_OUTPUT"
 
-      # Every run restores: the same Bazel inputs first, then any entry of this os/arch/image (the
+      # Every job restores: the same Bazel inputs first, then any entry of this os/arch/image (the
       # second restore key is the `prefix` output spelled out, which the retention job trims). The
       # repository cache is keyed by checksum, so an older entry is a partial hit, never a wrong one. A
-      # pull_request run reads master's entries; only a master push saves (below).
-      - name: Restore the Bazel cache
+      # pull_request run reads master's entries; only a master push saves (`Bazel cache`).
+      - &cache-restore
+        name: Restore the Bazel cache
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bazel-repository-cache
@@ -135,31 +127,19 @@ jobs:
             bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-
             bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-
 
-      # Everything Bazel reads or writes from here on is newer than this marker; the prune before
-      # the save deletes what is older. After the restore, whose files keep their saved mtimes.
-      - name: Mark the start of the build
-        run: touch "$RUNNER_TEMP/bazel-cache-marker"
-
       # The workspace .bazelrc try-imports the untracked user.bazelrc; this turns on its `ci` config.
-      - name: Turn on the ci Bazel config
+      - &ci-config
+        name: Turn on the ci Bazel config
         run: echo 'common --config=ci' > user.bazelrc
 
-      # Bazel the way scripts/bazel-acceptance.sh runs it: an empty environment, a PATH with no nix
-      # directory, the committed .bazelversion and no ~/.bazelrc.
       - name: Query the workspace
         run: |
           set -euo pipefail
-          clean_path=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
-          bazel="$(PATH="$clean_path" command -v bazel || PATH="$clean_path" command -v bazelisk)"
-          env -i \
-            HOME="$HOME" \
-            USER="${USER:-$(id -un)}" \
-            TMPDIR="${TMPDIR:-/tmp}" \
-            PATH="$clean_path" \
-            USE_BAZEL_VERSION="$(tr -d '[:space:]' < .bazelversion)" \
-            "$bazel" --nohome_rc query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
+          scripts/bazel-run.sh query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
           echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
 
+      # Pushes and dispatches build everything. The pull_request half has no trigger while the check runs
+      # on request only; it stays for the day Bazel is the build of record and runs on every PR again.
       # A pull_request's checkout is the merge commit; the diff runs from the merge-base with
       # origin/master to the PR head — cumulative, so a stacked PR builds its parents' changes too.
       - name: Select affected targets
@@ -177,60 +157,335 @@ jobs:
               --query "$RUNNER_TEMP/bazel-query.jsonl" --out "$RUNNER_TEMP/bazel-affected.txt" >> "$GITHUB_OUTPUT"
           fi
 
-      # `df` on both sides of the build shows the disk headroom it left: two runs with a disk cache died
-      # with No space left on device.
-      - name: Build and test the selection
+      - name: Hand the selection to the jobs that build it
         if: steps.select.outputs.mode != 'none'
-        run: |
-          df -h /
-          scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-affected.txt"
-
-      - name: Disk after the build
-        if: ${{ !cancelled() && steps.select.outputs.mode != 'none' }}
-        run: df -h /
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-selection
+          path: ${{ runner.temp }}/bazel-affected.txt
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own list
+          retention-days: 14
 
       - name: No Bazel target affected
         if: steps.select.outputs.mode == 'none'
         run: echo "::notice::no Bazel target affected"
 
+  # The selection, split: a package's targets stay on one shard, so a shard compiles what its own
+  # packages need. A full run took 62 to 75 minutes as one job (2026-12-26); four shards is the first
+  # count, to be measured on the first full run (docs/dev/guides/ci.md § Bazel check).
+  bazel-shard:
+    name: Bazel shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: bazel-select
+    if: needs.bazel-select.outputs.mode != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false # a red shard must not hide the others' results
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+
+      # A full Bazel build fills the default runner disk. Before setup-bun, which installs into the
+      # tool cache this removes.
+      - &reclaim-disk
+        name: Reclaim runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - *setup-bun
+
+      # No C toolchain and no -dev packages here: Bazel delivers clang, libclang, fontconfig and the
+      # PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot (#1369), and webrtc-sys runs with
+      # no host pkg-config. No WebKitGTK or GTK stack either: tddy-desktop builds against its own sysroot
+      # (bazel/linux_desktop_sysroot.bzl). What is left:
+      # pkg-config, for the -sys build scripts #1369 did not repoint that still probe the host, and
+      # zsh, the login shell tddy-agent-launch's Coder back-channel test starts; tmux, OpenSSH and
+      # ripgrep, which the host-tools tests run (scripts/bazel-capabilities.sh names them).
+      - &host-packages
+        name: Install pkg-config, zsh, tmux, OpenSSH and ripgrep
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            pkg-config zsh tmux openssh-client openssh-server ripgrep
+
+      # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
+      # without this they skip themselves, which the runner reports as a failure. It would also make
+      # Bazel switch its own actions to linux-sandbox, which .bazelrc's ci config does not let it.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - *bazelisk
+      - *cache-key
+      - *cache-restore
+      - *ci-config
+
+      - &selection
+        name: Fetch the selection
+        uses: actions/download-artifact@v7
+        with:
+          name: bazel-selection
+          path: ${{ runner.temp }}/selection
+
+      - name: Take this shard's share
+        id: shard
+        run: |
+          set -euo pipefail
+          bun scripts/bazel-shards.ts --selection "$RUNNER_TEMP/selection/bazel-affected.txt" \
+            --shard "${{ matrix.shard }}" --of "${{ strategy.job-total }}" \
+            --out "$RUNNER_TEMP/bazel-shard.txt" >> "$GITHUB_OUTPUT"
+
+      # `df` on both sides of the build shows the disk headroom it left: two runs with a disk cache died
+      # with No space left on device.
+      # The cgroups tests make scopes under their own cgroup, which they inherit from the Bazel server:
+      # a server already running in the runner's cgroup is stopped, and the runner starts one inside a
+      # unit whose cgroup subtree is delegated to this user.
+      - name: Build and test the shard
+        if: steps.shard.outputs.targets != '0'
+        run: |
+          df -h /
+          scripts/bazel-run.sh shutdown
+          sudo systemd-run --pipe --wait --collect --quiet --same-dir \
+            -p Delegate=yes -p User="$(id -un)" -p LimitNOFILE=65536 -p TasksMax=infinity --setenv=HOME="$HOME" -- \
+            "$PWD/scripts/bazel-acceptance.sh" --capabilities host-tools,host-root,cgroups "$RUNNER_TEMP/bazel-shard.txt"
+
+      # The three steps below run after a red build too, but only when this shard got as far as its
+      # share: a skipped `shard` step leaves no `targets`, which is not `'0'`.
+      - name: Disk after the build
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        run: df -h /
+
+      # Bazel's own test.xml has one case per target; this one names the Rust tests.
+      - name: Convert the test logs to JUnit
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        run: >-
+          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
+
+      # The counts and the failed tests, which scripts/ci-status.sh and `Bazel result` read.
+      - name: Keep the shard's report
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/bazel-report/shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own report
+          retention-days: 14
+
+      # Annotations and a summary on this job, not a check run: GitHub files a check run made with the
+      # workflow token under whichever workflow's suite it picks, and showed these as `Storybook`'s.
+      # No `require_tests`: a shard may hold libraries and binaries only.
+      - name: Annotate the failed tests
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: junit.xml
+          annotate_only: true
+          detailed_summary: true
+          fail_on_failure: true
+
+  # What master ships is built with `-c opt`, where debug assertions are off: code that only breaks
+  # there fails here, on the PR. The script first proves on //tools/release-canary that it can see it.
+  bazel-release-check:
+    name: Bazel release build
+    needs: bazel-select
+    if: needs.bazel-select.outputs.mode != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - *checkout
+      - *reclaim-disk
+      - *host-packages
+      - *bazelisk
+      - *cache-key
+      - *cache-restore
+      - *ci-config
+      - *selection
+
+      - name: Build the selection as master ships it
+        run: |
+          df -h /
+          scripts/bazel-release-check.sh "$RUNNER_TEMP/selection/bazel-affected.txt"
+
+      - name: Disk after the build
+        if: ${{ !cancelled() }}
+        run: df -h /
+
+  # The one job that saves the Bazel cache. It builds nothing: `--nobuild` loads and analyses every
+  # target, which fetches every download the shards and the release build read. A shard reads only
+  # its own share, so a shard's cache, trimmed, would drop what the others need.
+  bazel-cache:
+    name: Bazel cache
+    needs: gate
+    if: needs.gate.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # The trimmed repository cache above this is not saved: an entry this size already pushes the
+      # repository's 10 GB toward evicting the cargo keys.
+      BAZEL_CACHE_MAX_GB: "4"
+    # For the retention job: whether this run saved an entry, and the os/arch/image prefix to trim.
+    outputs:
+      saved: ${{ steps.save.outcome == 'success' && 'true' || 'false' }}
+      prefix: ${{ steps.key.outputs.prefix }}
+    steps:
+      - *checkout
+      - *reclaim-disk
+      - *setup-bun
+      - *bazelisk
+      - *cache-key
+      - *cache-restore
+
+      # Everything Bazel reads or writes from here on is newer than this marker; the prune before
+      # the save deletes what is older. After the restore, whose files keep their saved mtimes.
+      - name: Mark the start of the fetch
+        run: touch "$RUNNER_TEMP/bazel-cache-marker"
+
+      - *ci-config
+
+      - name: Fetch what every target needs
+        run: scripts/bazel-run.sh build --nobuild --keep_going //...
+
       # Trim the repository cache (downloads, keyed by checksum) to this run's working set and check the
       # ceiling; `save=false` above it. Bazel touches a download on every cache hit, so what this run
-      # did not read is older than the marker (skill lesson 83).
+      # did not read is older than the marker (skill lesson 83). After a failed fetch the working set
+      # is incomplete, so nothing is saved and the previous entry stays.
       - name: Trim the Bazel repository cache
         id: prune
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: >-
           bun scripts/bazel-cache.ts prune ~/.cache/bazel-repository-cache
           --marker "$RUNNER_TEMP/bazel-cache-marker" --max-gb "$BAZEL_CACHE_MAX_GB"
 
       - name: Save the Bazel cache
         id: save
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.prune.outputs.save == 'true' }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.prune.outputs.save == 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/bazel-repository-cache
           key: bazel-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.image }}-${{ hashFiles('MODULE.bazel', '.bazelversion', '.bazelrc', 'Cargo.lock') }}-${{ github.run_id }}
+
+  # The check named `Bazel`. It runs also after a failure or a cancellation, so that neither leaves it
+  # skipped, which GitHub counts as passing. A job that was skipped had nothing to do: no target was
+  # affected, or the change reaches no Rust. It is itself skipped only when the build gate said no (a
+  # draft), as the whole check was before it had shards.
+  bazel:
+    name: Bazel
+    needs: [gate, bazel-select, bazel-shard, bazel-release-check]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fail if any job this check stands for failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needed jobs: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ] && [ "$result" != skipped ]; then
+              echo "::error::a job behind Bazel ended '$result', not 'success' or 'skipped'"
+              exit 1
+            fi
+          done
+
+  # A dispatched run's checks are not listed on its pull request, so its outcome is posted on the
+  # commit as the status `Bazel` (forcebazel.yml posts it `pending`). The run reports itself: nothing
+  # outside it is told that it ended. It runs after a failure or a cancellation too.
+  report:
+    name: Bazel result
+    needs: [bazel]
+    if: >-
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the runs of the same commit, and this run's jobs
+      statuses: write # the `Bazel` statuses
+    steps:
+      # A status of the steps' own: they run in a cancelled run too.
+      - name: Fetch the shards' reports
+        if: always()
+        uses: actions/download-artifact@v7
+        with:
+          pattern: bazel-report-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+
+      - name: Post the result on the commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          CONCLUSION: ${{ needs.bazel.result }}
+          REPORTS: ${{ runner.temp }}/reports
+        run: |
+          set -euo pipefail
+          # A second request cancels the first run, whose end must not overwrite the second one's status.
+          newest=$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?event=workflow_dispatch&head_sha=$SHA&per_page=1" \
+                     --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest replaced run $RUN_ID on $SHA: it reports."
+            exit 0
+          fi
+          post() { # context, state, description, url
+            gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
+              -f context="$1" -f state="$2" -f description="$3" -f target_url="$4"
+            echo "$1 on $SHA: $2 ($3)"
+          }
+          # Only a success is posted as one: a `skipped` check ran nothing.
+          state=failure
+          if [ "$CONCLUSION" = success ]; then state=success; fi
+          post Bazel "$state" "Bazel run: $CONCLUSION" "$RUN_URL"
+
+          # One status a shard. A commit status cannot be filed under another workflow.
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("Bazel shard ")) | [.name, .conclusion // "unfinished", .html_url] | @tsv' |
+          while IFS=$'\t' read -r name conclusion url; do
+            share="${name#Bazel shard }" # 1/4
+            report="$REPORTS/shard-${share%/*}.txt"
+            counts=""
+            if [ -f "$report" ]; then counts="$(head -n 1 "$report")"; fi
+            case "$conclusion" in
+              success)
+                # A shard that ran no test is not posted as passed, nor as anything.
+                case "$counts" in "" | "0 tests run,"*) ;; *) post "Bazel / tests shard $share" success "$counts" "$url" ;; esac ;;
+              skipped) ;;
+              failure) post "Bazel / tests shard $share" failure "${counts:-failed with no test report}" "$url" ;;
+              *) post "Bazel / tests shard $share" error "the shard was $conclusion" "$url" ;;
+            esac
+          done
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,
   # so one entry per os/arch remains. Its own job so that no step running the tree's build holds
   # `actions: write`.
   bazel-cache-retention:
     name: Bazel cache retention
-    needs: bazel
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.bazel.outputs.saved == 'true' }}
+    needs: bazel-cache
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.bazel-cache.outputs.saved == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write # gh cache delete
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
 
-      - uses: oven-sh/setup-bun@v2
+      - *setup-bun
 
       - name: Delete superseded Bazel cache entries
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PREFIX: ${{ needs.bazel.outputs.prefix }}
+          PREFIX: ${{ needs.bazel-cache.outputs.prefix }}
         run: bun scripts/bazel-cache.ts retention --prefix "$PREFIX"

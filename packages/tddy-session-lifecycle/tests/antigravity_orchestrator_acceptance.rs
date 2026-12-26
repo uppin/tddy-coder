@@ -152,7 +152,7 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == a_caller_token()).then(|| resolved_user.clone()));
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs,
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("antigravity", stub.as_path())],
     );
     let service = Arc::new(

@@ -7,22 +7,28 @@
 //! network namespace where loopback TCP cannot.
 #![cfg(target_os = "linux")]
 
+mod setup_report;
+
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use nix::mount::MsFlags;
 use nix::sched::{unshare, CloneFlags};
-use tddy_fs::Fs as _;
+use nix::sys::statvfs::FsFlags;
 use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
+
+use setup_report::{SetupReport, SetupStep, SetupWriter};
 
 /// Map a plan's read grants to read-only bind-mount operations applied inside the rootless jail.
 ///
 /// Each [`tddy_sandbox::ReadSpec`] becomes a `(source, target, flags)` tuple: an `MS_BIND` mount
 /// remounted `MS_RDONLY` (plus `MS_NOEXEC` for non-exec reads). Pure (no syscalls) so the mapping
-/// is unit-testable without mounting — the actual `mount(2)` calls happen in `enter_rootless_jail`.
+/// is unit-testable without mounting — the actual `mount(2)` calls happen in `apply_bind_mounts`,
+/// after the spawn has added the restrictions of the host's own mounts
+/// (`keeping_host_restrictions`).
 ///
 /// Two kinds produce no mount at all. A [`ReadKind::Regex`] grant names a pattern rather than a
 /// path, and there is nothing to bind. A [`ReadKind::Metadata`] grant asks for the `lstat` needed
@@ -30,7 +36,7 @@ use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
 /// distinction, and binding the directory anyway would grant the whole subtree read-only — strictly
 /// more than was asked for, and the very leak the kind exists to avoid. This jail needs no such
 /// mount today: it still shares the host's filesystem root (see the `FIXME(fs-confinement)` on
-/// [`spawn_plan`]), so a confined process already resolves host paths through their real ancestors.
+/// [`spawn_plan_on`]), so a confined process already resolves host paths through their real ancestors.
 ///
 /// TODO(fs-confinement): once the jail gets a minimal root via `pivot_root`, metadata grants need
 /// their own answer there — an empty placeholder directory at each granted path, so the path
@@ -87,13 +93,10 @@ pub(crate) fn stdio_mode_of(plan: &SandboxPlan) -> bool {
 ///
 /// FIXME(fs-confinement): the declared reads become read-only bind mounts, but the jail still shares
 /// the host filesystem root — full minimal-root `pivot_root` write-confinement is a follow-up.
-pub fn spawn_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
-    spawn_plan_on(&tddy_fs::DiskFs, plan)
-}
-
-/// [`spawn_plan`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn spawn_plan_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
 ) -> Result<SandboxHandle, SandboxError> {
     plan.spec.validate()?;
@@ -110,16 +113,10 @@ pub fn spawn_plan_on(
         return Err(userns_unsupported_error());
     }
 
-    tddy_sandbox::materialize_copies_on(&tddy_fs::DiskFs, &plan.copies)
+    tddy_sandbox::materialize_copies_on(fs.as_ref(), &plan.copies).map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_symlinks_on(fs.as_ref(), &plan.symlinks).map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_secrets_on(fs.as_ref(), &plan.env.secrets, &plan.spec.scratch_dir)
         .map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_symlinks_on(&tddy_fs::DiskFs, &plan.symlinks)
-        .map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_secrets_on(
-        &tddy_fs::DiskFs,
-        &plan.env.secrets,
-        &plan.spec.scratch_dir,
-    )
-    .map_err(SandboxError::Io)?;
 
     let grpc_socket = arg_value(&plan.spec.command, "--grpc-uds")
         .map(PathBuf::from)
@@ -131,7 +128,7 @@ pub fn spawn_plan_on(
     // Derive (and, once per daemon, prepare) the delegated cgroup base before spawning, so the
     // daemon is relocated into its supervisor leaf before it forks the child. Fails fast when no
     // writable cgroup v2 subtree is available — never a silent degrade to an unconfined process.
-    let base = detect_and_prepare_base(fs, &plan.cgroup)?;
+    let base = detect_and_prepare_base(fs.as_ref(), &plan.cgroup)?;
     let scope = scope_dir_in(&base, &session_name_from(&plan.spec), next_seq());
     fs.create_dir_all(&scope)
         .map_err(|e| cgroup_unsupported_error(&scope, &e))?;
@@ -140,7 +137,7 @@ pub fn spawn_plan_on(
     let gid = nix::unistd::getegid().as_raw();
     let uid_map = format!("0 {uid} 1\n");
     let gid_map = format!("0 {gid} 1\n");
-    let bind_mounts = plan_to_bind_mounts(&plan);
+    let bind_mounts = keeping_host_restrictions(plan_to_bind_mounts(&plan))?;
 
     // `--stdio` dedicates the sandboxed process's stdin/stdout to RPC framing (see
     // `tddy_core::stdio_safety`, `tddy-stdio`) instead of the `--grpc-uds`/`--grpc-listen-port`
@@ -162,20 +159,21 @@ pub fn spawn_plan_on(
     }
 
     // SAFETY: runs in the forked child before `execve`; only namespace setup + RO bind mounts.
+    let jail_fs = Arc::clone(&fs);
+    let report = SetupReport::new().map_err(|e| SandboxError::Io(e.to_string()))?;
+    let writer = report.writer();
+    let jail_mounts = bind_mounts.clone();
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(&uid_map, &gid_map)?;
-            apply_bind_mounts(&bind_mounts)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map, writer)?;
+            apply_bind_mounts(&jail_mounts, writer)?;
             Ok(())
         });
     }
 
-    let mut child = cmd.spawn().map_err(|e| {
-        SandboxError::Io(format!(
-            "spawn sandbox runner in cgroups jail failed: {e} \
-             (the host may forbid unprivileged user namespaces)"
-        ))
-    })?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SandboxError::Io(report.failure(&e, &plan.spec.command[0], &bind_mounts)))?;
 
     if let Some(stdin_bytes) = &plan.stdin {
         if let Some(mut stdin) = child.stdin.take() {
@@ -186,7 +184,7 @@ pub fn spawn_plan_on(
         }
     }
 
-    if let Err(e) = move_pid_into_scope(fs, &scope, child.id()) {
+    if let Err(e) = move_pid_into_scope(fs.as_ref(), &scope, child.id()) {
         let _ = child.kill();
         return Err(cgroup_unsupported_error(&scope, &e));
     }
@@ -197,7 +195,7 @@ pub fn spawn_plan_on(
         } else {
             limits
         };
-    if let Err(e) = write_cgroup_limits(fs, &scope, &limits) {
+    if let Err(e) = write_cgroup_limits(fs.as_ref(), &scope, &limits) {
         log::warn!(
             target: "tddy_sandbox_cgroups",
             "some cgroup limits could not be applied in {}: {e}",
@@ -213,30 +211,80 @@ pub fn spawn_plan_on(
     ))
 }
 
-/// Apply each `(source, target, flags)` as a read-only bind mount in the child's mount namespace.
-/// Missing sources are skipped so an absent optional toolchain dir never aborts the spawn.
-fn apply_bind_mounts(mounts: &[(PathBuf, PathBuf, MsFlags)]) -> std::io::Result<()> {
+/// `mounts`, each asking also for the restrictions the host's mount of its source carries. A mount
+/// copied into a user namespace has its `ro`, `nosuid`, `nodev` and `noexec` locked, and the kernel
+/// refuses (`EPERM`) a remount that drops one.
+///
+/// Read here, before the jail mounts anything: inside the jail a source may already sit under an
+/// earlier read-only grant, and that restriction is not locked — a writable mount beneath the grant
+/// has to shed it. A missing source is left as it is, since the child skips it.
+fn keeping_host_restrictions(
+    mounts: Vec<(PathBuf, PathBuf, MsFlags)>,
+) -> Result<Vec<(PathBuf, PathBuf, MsFlags)>, SandboxError> {
+    mounts
+        .into_iter()
+        .map(|(source, target, wanted)| {
+            if !source.exists() {
+                return Ok((source, target, wanted));
+            }
+            let carried = nix::sys::statfs::statfs(source.as_path()).map_err(|e| {
+                SandboxError::Io(format!(
+                    "reading the mount flags of {}: {e}",
+                    source.display()
+                ))
+            })?;
+            let flags = with_restrictions(wanted, carried.flags());
+            Ok((source, target, flags))
+        })
+        .collect()
+}
+
+/// `wanted` plus each restriction in `carried`. Access-time settings are locked too, but the kernel
+/// keeps them when a remount names none, so none is named here.
+///
+/// So a grant cannot give back what the host's mount forbids: an executable read of a `noexec` mount
+/// is mounted, and executing from it is refused as it is outside the jail; a writable mount of a
+/// read-only filesystem stays read-only.
+fn with_restrictions(wanted: MsFlags, carried: FsFlags) -> MsFlags {
+    [
+        (FsFlags::ST_RDONLY, MsFlags::MS_RDONLY),
+        (FsFlags::ST_NOSUID, MsFlags::MS_NOSUID),
+        (FsFlags::ST_NODEV, MsFlags::MS_NODEV),
+        (FsFlags::ST_NOEXEC, MsFlags::MS_NOEXEC),
+    ]
+    .into_iter()
+    .filter(|(restriction, _)| carried.contains(*restriction))
+    .fold(wanted, |flags, (_, kept)| flags | kept)
+}
+
+/// Apply each `(source, target, flags)` as a bind mount in the child's mount namespace, then remount
+/// it with `flags`. Missing sources are skipped so an absent optional toolchain dir never aborts the
+/// spawn.
+fn apply_bind_mounts(
+    mounts: &[(PathBuf, PathBuf, MsFlags)],
+    report: SetupWriter,
+) -> std::io::Result<()> {
     let errno = |e: nix::Error| std::io::Error::from_raw_os_error(e as i32);
-    for (src, target, flags) in mounts {
+    for (index, (src, target, flags)) in (0u16..).zip(mounts) {
         if !src.exists() || !target.exists() {
             continue;
         }
-        nix::mount::mount(
+        let bound = nix::mount::mount(
             Some(src.as_path()),
             target.as_path(),
             None::<&str>,
             MsFlags::MS_BIND | MsFlags::MS_REC,
             None::<&str>,
-        )
-        .map_err(errno)?;
-        nix::mount::mount(
+        );
+        report.step(SetupStep::Bind(index), bound.map_err(errno))?;
+        let remounted = nix::mount::mount(
             None::<&str>,
             target.as_path(),
             None::<&str>,
             MsFlags::MS_BIND | MsFlags::MS_REMOUNT | *flags,
             None::<&str>,
-        )
-        .map_err(errno)?;
+        );
+        report.step(SetupStep::Remount(index), remounted.map_err(errno))?;
     }
     Ok(())
 }
@@ -274,12 +322,12 @@ pub struct CgroupLimits {
 /// FIXME(fs-confinement): this first cut isolates network + resources + uids but does not yet
 /// `pivot_root` into a minimal read-only root; full filesystem write-confinement via bind mounts is
 /// a follow-up. The network namespace (the egress guarantee) and cgroup limits are in place.
-pub fn spawn(spec: SandboxSpec) -> Result<SandboxHandle, SandboxError> {
-    spawn_on(&tddy_fs::DiskFs, spec)
-}
-
-/// [`spawn`] through the filesystem port.
-pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle, SandboxError> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn spawn_on(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    spec: SandboxSpec,
+) -> Result<SandboxHandle, SandboxError> {
     spec.validate()?;
     for dir in [&spec.project_root, &spec.scratch_dir, &spec.egress_dir] {
         fs.create_dir_all(dir)
@@ -300,7 +348,7 @@ pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle
     // cgroup scope created before spawn so limits apply from the start. A host without a writable
     // cgroup v2 subtree fails fast (no silent degrade to an unlimited process). The delegated base
     // is prepared (and the daemon relocated) before the child is forked.
-    let base = detect_and_prepare_base(fs, &tddy_sandbox::CgroupConfig::default())?;
+    let base = detect_and_prepare_base(fs.as_ref(), &tddy_sandbox::CgroupConfig::default())?;
     let scope = scope_dir_in(&base, &session_name_from(&spec), next_seq());
     fs.create_dir_all(&scope)
         .map_err(|e| cgroup_unsupported_error(&scope, &e))?;
@@ -317,30 +365,29 @@ pub fn spawn_on(fs: &dyn tddy_fs::Fs, spec: SandboxSpec) -> Result<SandboxHandle
 
     // SAFETY: the closure runs in the forked child before `execve`. It performs only namespace
     // setup syscalls and small `/proc` writes; no shared state is mutated.
+    let jail_fs = Arc::clone(&fs);
+    let report = SetupReport::new().map_err(|e| SandboxError::Io(e.to_string()))?;
+    let writer = report.writer();
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(&uid_map, &gid_map)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map, writer)?;
             Ok(())
         });
     }
 
-    let mut child = cmd.spawn().map_err(|e| {
-        // A failure here is almost always the userns/namespace setup being denied.
-        SandboxError::Io(format!(
-            "spawn sandbox runner in cgroups jail failed: {e} \
-             (the host may forbid unprivileged user namespaces)"
-        ))
-    })?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SandboxError::Io(report.failure(&e, &spec.command[0], &[])))?;
 
     // Move the jailed process into its scope so the limits bind it. A failure here means it would
     // run uncgrouped — kill it and fail rather than continue unconfined.
-    if let Err(e) = move_pid_into_scope(fs, &scope, child.id()) {
+    if let Err(e) = move_pid_into_scope(fs.as_ref(), &scope, child.id()) {
         let _ = child.kill();
         return Err(cgroup_unsupported_error(&scope, &e));
     }
     // Per-controller limit writes are best-effort: the process is already confined to the scope,
     // and a missing controller (e.g. cpu not delegated) shouldn't tear down an otherwise valid jail.
-    if let Err(e) = write_cgroup_limits(fs, &scope, &default_limits()) {
+    if let Err(e) = write_cgroup_limits(fs.as_ref(), &scope, &default_limits()) {
         log::warn!(
             target: "tddy_sandbox_cgroups",
             "some cgroup limits could not be applied in {}: {e}",
@@ -562,7 +609,7 @@ pub fn scope_dir_in(base: &Path, session_name: &str, seq: u64) -> PathBuf {
 /// Seam: create `base/<leaf>` and move the daemon's own thread group into it by writing `self_pid`
 /// (the TGID) to `base/<leaf>/cgroup.procs`, satisfying cgroup v2's no-internal-processes rule.
 pub fn relocate_self_into_leaf(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     self_pid: u32,
     leaf: &str,
@@ -577,7 +624,7 @@ pub fn relocate_self_into_leaf(
 
 /// Seam: enable the given controllers in `base/cgroup.subtree_control`.
 pub fn enable_controllers(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     controllers: &[String],
 ) -> std::io::Result<()> {
@@ -588,7 +635,11 @@ pub fn enable_controllers(
 }
 
 /// Seam: move `pid` into `scope` by writing it to `scope/cgroup.procs`.
-pub fn move_pid_into_scope(fs: &dyn tddy_fs::Fs, scope: &Path, pid: u32) -> std::io::Result<()> {
+pub fn move_pid_into_scope(
+    fs: &dyn tddy_fs_contract::Fs,
+    scope: &Path,
+    pid: u32,
+) -> std::io::Result<()> {
     fs.write(&scope.join("cgroup.procs"), pid.to_string().as_bytes())
 }
 
@@ -596,7 +647,7 @@ pub fn move_pid_into_scope(fs: &dyn tddy_fs::Fs, scope: &Path, pid: u32) -> std:
 /// delegated base, relocate self into the supervisor leaf, and enable controllers. Caches the base
 /// or the error so every later spawn is fail-fast and never re-degrades.
 fn detect_and_prepare_base(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     cfg: &tddy_sandbox::CgroupConfig,
 ) -> Result<PathBuf, SandboxError> {
     static PREPARED_BASE: OnceLock<Result<PathBuf, String>> = OnceLock::new();
@@ -669,30 +720,39 @@ fn next_seq() -> u64 {
 /// Child-side jail setup (runs in the forked child before `execve`): user namespace with the
 /// caller mapped to root-in-ns, then a private mount namespace and a network namespace with only
 /// loopback up. Returns an `io::Error` so a failure aborts the spawn.
-fn enter_rootless_jail(uid_map: &str, gid_map: &str) -> std::io::Result<()> {
+fn enter_rootless_jail(
+    fs: &dyn tddy_fs_contract::Fs,
+    uid_map: &str,
+    gid_map: &str,
+    report: SetupWriter,
+) -> std::io::Result<()> {
     let errno = |e: nix::Error| std::io::Error::from_raw_os_error(e as i32);
 
-    unshare(CloneFlags::CLONE_NEWUSER).map_err(errno)?;
-    // Writing one's own uid/gid maps is a process act on `/proc/self`: through the port on
-    // the real disk, as the direct calls this replaces did.
-    tddy_fs::DiskFs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes())?;
+    let entered = unshare(CloneFlags::CLONE_NEWUSER).map_err(errno);
+    report.step(SetupStep::UserNamespace, entered)?;
+    // Writing one's own uid/gid maps is a process act on `/proc/self`, made through the port
+    // the spawn was given.
+    let mapped = fs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes());
+    report.step(SetupStep::IdMaps, mapped)?;
     // setgroups must be denied before writing gid_map for an unprivileged single-id mapping.
-    let _ = tddy_fs::DiskFs.write(Path::new("/proc/self/setgroups"), b"deny");
-    tddy_fs::DiskFs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes())?;
+    let _ = fs.write(Path::new("/proc/self/setgroups"), b"deny");
+    let mapped = fs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes());
+    report.step(SetupStep::IdMaps, mapped)?;
 
-    unshare(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWNET).map_err(errno)?;
+    let unshared = unshare(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWNET).map_err(errno);
+    report.step(SetupStep::Namespaces, unshared)?;
 
     // Don't leak mount changes back to the host.
-    nix::mount::mount(
+    let privatised = nix::mount::mount(
         None::<&str>,
         "/",
         None::<&str>,
         nix::mount::MsFlags::MS_REC | nix::mount::MsFlags::MS_PRIVATE,
         None::<&str>,
-    )
-    .map_err(errno)?;
+    );
+    report.step(SetupStep::PrivateRoot, privatised.map_err(errno))?;
 
-    bring_loopback_up()?;
+    report.step(SetupStep::Loopback, bring_loopback_up())?;
     Ok(())
 }
 
@@ -758,7 +818,7 @@ pub fn detect_allow_read_paths() -> Vec<PathBuf> {
 /// Write cgroup v2 limit files (`memory.max`, `cpu.max`, `pids.max`) into the delegated scope dir.
 /// Only fields that are `Some` are written.
 pub fn write_cgroup_limits(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     scope_dir: &Path,
     limits: &CgroupLimits,
 ) -> std::io::Result<()> {
@@ -871,6 +931,47 @@ mod tests {
             !stdio_mode,
             "an argv token must no longer switch the transport"
         );
+    }
+
+    #[test]
+    fn a_remount_keeps_every_restriction_the_host_mount_carries() {
+        // Given a read grant on a mount like Ubuntu's `/run`
+        let wanted = MsFlags::MS_BIND | MsFlags::MS_RDONLY;
+        let carried = FsFlags::ST_NOSUID | FsFlags::ST_NODEV | FsFlags::ST_NOEXEC;
+
+        // When
+        let flags = with_restrictions(wanted, carried);
+
+        // Then
+        assert_eq!(
+            flags,
+            MsFlags::MS_BIND
+                | MsFlags::MS_RDONLY
+                | MsFlags::MS_NOSUID
+                | MsFlags::MS_NODEV
+                | MsFlags::MS_NOEXEC
+        );
+    }
+
+    #[test]
+    fn a_remount_of_an_unrestricted_mount_asks_only_for_what_the_plan_does() {
+        // Given
+        let wanted = MsFlags::MS_BIND | MsFlags::MS_RDONLY;
+
+        // When
+        let flags = with_restrictions(wanted, FsFlags::empty());
+
+        // Then
+        assert_eq!(flags, wanted);
+    }
+
+    #[test]
+    fn a_writable_mount_of_a_read_only_filesystem_stays_read_only() {
+        // When
+        let flags = with_restrictions(MsFlags::MS_BIND, FsFlags::ST_RDONLY);
+
+        // Then
+        assert!(flags.contains(MsFlags::MS_RDONLY));
     }
 
     #[test]

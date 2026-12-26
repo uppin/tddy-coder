@@ -11,8 +11,8 @@ use log::debug;
 use serde::Serialize;
 
 use super::{
-    derive_repo_key, invoke_action_core, list_action_summaries, repo_actions_root, ActionSummary,
-    DiscoveryQuery, SessionActionsError,
+    derive_repo_key, invoke_action_core, list_action_summaries_on, repo_actions_root,
+    ActionSummary, DiscoveryQuery, SessionActionsError,
 };
 use crate::{read_changeset, WorkflowError};
 
@@ -33,7 +33,8 @@ pub fn list_actions_in_session_dir(
 ) -> Result<ListActionsResponse, SessionActionsError> {
     let repo_root = load_repo_root(session_dir)?;
     let tddy_data_dir = resolve_tddy_data_dir();
-    let result = list_action_summaries(
+    let result = list_action_summaries_on(
+        &tddy_fs::DiskFs,
         Some(session_dir),
         repo_root.as_deref(),
         &tddy_data_dir,
@@ -72,6 +73,7 @@ pub fn invoke_action_in_session_dir_on(
     });
 
     invoke_action_core(
+        &tddy_fs::DiskFs,
         Some(session_dir),
         store_root.as_deref(),
         repo_root.as_deref(),

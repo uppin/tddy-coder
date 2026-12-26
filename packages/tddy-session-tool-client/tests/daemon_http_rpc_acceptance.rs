@@ -105,6 +105,7 @@ fn envelope(flags: u8, payload: &[u8]) -> Vec<u8> {
 
 #[tokio::test]
 async fn a_unary_call_posts_the_request_bytes_to_the_service_method_and_returns_the_answer() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let (base_url, received) =
         a_daemon_answering("200 OK", "application/proto", vec![1, 2, 3]).await;
@@ -133,6 +134,7 @@ async fn a_unary_call_posts_the_request_bytes_to_the_service_method_and_returns_
 
 #[tokio::test]
 async fn a_server_stream_yields_each_enveloped_message_until_end_of_stream() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let mut body = envelope(0, &[1]);
     body.extend(envelope(0, &[2, 2]));
@@ -168,6 +170,7 @@ async fn a_server_stream_yields_each_enveloped_message_until_end_of_stream() {
 
 #[tokio::test]
 async fn a_connect_error_answer_is_the_status_it_names() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let (base_url, _) = a_daemon_answering(
         "404 Not Found",
@@ -194,6 +197,7 @@ async fn a_connect_error_answer_is_the_status_it_names() {
 
 #[tokio::test]
 async fn an_error_at_the_end_of_a_stream_is_delivered_as_its_last_item() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let mut body = envelope(0, &[1]);
     body.extend(envelope(

@@ -35,3 +35,8 @@ pub use exec_tool::ExecToolRpcHandler;
 pub use families::RpcHandlers;
 pub use project::ProjectRpcHandler;
 pub use work_queue::WorkQueueRpcHandler;
+
+/// The git this daemon runs, or why it cannot be resolved, as the RPC families report it.
+pub(crate) fn resolved_git() -> Result<tddy_git_exec_contract::GitProgram, tddy_rpc::Status> {
+    tddy_git_exec::resolved_git_program().map_err(|e| tddy_rpc::Status::internal(e.to_string()))
+}

@@ -1,17 +1,23 @@
 # Bazel build of the Rust crates
 
-**Status:** 🚧 Partial — `tddy-fs`, the seven wave-1 leaf crates and seven domain libraries (`tddy-log`, `tddy-graph`, `tddy-workflow`, `tddy-agent-skills`, `tddy-credentials`, `tddy-code-analysis`, `tddy-usage`), and six process crates (`tddy-task`, `tddy-metrics`, `tddy-sandbox`, `tddy-subagent-worktree`, `tddy-acp-stub`, `tddy-git-clone`), and nine runtime crates (`tddy-actions`, `tddy-credential-sync`, `tddy-lsp`, `tddy-metrics-store`, `tddy-process-capture`, `tddy-pty`, `tddy-remote-shell`, `tddy-sandbox-cgroups`, `tddy-semantic-index`), `tddy-rpc` (its `build.rs` runs with a prebuilt protoc from `toolchains_protoc`), and `tddy-code-restructuring`, `tddy-git`, `tddy-session-store` on Bazel, and `tddy-changeset`, `tddy-session-catalog`, `tddy-session-actions` and `tddy-session-worktree` (`tddy-zed-extensions` came later, with its cmake), and the transport crates `tddy-connectrpc`, `tddy-daemon-extensions`, `tddy-room-client`, `tddy-stdio`, `tddy-tauri-rpc` and `tddy-toolcall`, and `tddy-agent-backend`, `tddy-coding-agent-specs` and `tddy-workflow-engine`, and `tddy-core`, `tddy-presenter`, `tddy-tui`, `tddy-ssh-key` and `tddy-sandbox-recipes`, and the test support crates `tddy-testing-commons` and `tddy-sandbox-fixtures`, and the protobuf-codegen roots `tddy-supervisor`, `tddy-build` and `tddy-service`, and the service-client crates built on them (`tddy-accounts`, `tddy-build-docker`, `tddy-build-rust`, `tddy-build-typescript`, `tddy-github`, `tddy-projects`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-tui-testkit`, `tddy-github-inbox`, `tddy-session-tool-client`, `tddy-discovery`, `tddy-work-queue`), and the daemon crates (`tddy-acp`, `tddy-coding-subagent`, `tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`, `tddy-host-service`, `tddy-tool-engine`), and `tddy-workflow-recipes` (its build script is replaced by a test that checks the committed `generated/` files), and the sandbox crates (`tddy-model-registry`, `tddy-sandbox-runner` with its binary, `tddy-screen-sharing`, `tddy-sandbox-darwin`, `tddy-sandbox-testkit`), and the VM and QEMU crates (`tddy-build-qemu`, `tddy-build-buildroot`, `tddy-sandbox-qemu`, `tddy-vm`, `tddy-vm-build`, `tddy-vm-testkit`), and the session crates (`tddy-daemon-sandbox`, `tddy-session-files`, `tddy-integration-tests`, `tddy-bsp`, `tddy-demo-runner`, `tddy-session-activity`, `tddy-session-agents`), and the coder crates (`tddy-coder`, `tddy-agent-launch`, `tddy-cli-sessions`, `tddy-session-driver` with its binary, `tddy-session-split`, `tddy-host-roster`, `tddy-demo`, `tddy-demo-vm-service`), and the crates behind a hermetic cmake (`tddy-zed-extensions`, whose `tree-sitter` wasm build runs `cmake` from `rules_foreign_cc`; `tddy-index-daemon`, `tddy-lsp-executor`, `tddy-tools`, `tddy-sandbox-app`), and the tests that start workspace binaries (`test_bins`); every crate of the workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), and what is still off is the backlog the TODOs in `docs/dev/todo/` name by cause (`tddy-desktop` on Linux — `2026-12-25-bazel-linux-webkitgtk-hermetic.md` — and the tests recorded per crate)
+**Status:** 🚧 Partial — `tddy-fs`, the seven wave-1 leaf crates and seven domain libraries (`tddy-log`, `tddy-graph`, `tddy-workflow`, `tddy-agent-skills`, `tddy-credentials`, `tddy-code-analysis`, `tddy-usage`), and six process crates (`tddy-task`, `tddy-metrics`, `tddy-sandbox`, `tddy-subagent-worktree`, `tddy-acp-stub`, `tddy-git-clone`), and nine runtime crates (`tddy-actions`, `tddy-credential-sync`, `tddy-lsp`, `tddy-metrics-store`, `tddy-process-capture`, `tddy-pty`, `tddy-remote-shell`, `tddy-sandbox-cgroups`, `tddy-semantic-index`), `tddy-rpc` (its `build.rs` runs with a prebuilt protoc from `toolchains_protoc`), and `tddy-code-restructuring`, `tddy-git`, `tddy-session-store` on Bazel, and `tddy-changeset`, `tddy-session-catalog`, `tddy-session-actions` and `tddy-session-worktree` (`tddy-zed-extensions` came later, with its cmake), and the transport crates `tddy-connectrpc`, `tddy-daemon-extensions`, `tddy-room-client`, `tddy-stdio`, `tddy-tauri-rpc` and `tddy-toolcall`, and `tddy-agent-backend`, `tddy-coding-agent-specs` and `tddy-workflow-engine`, and `tddy-core`, `tddy-presenter`, `tddy-tui`, `tddy-ssh-key` and `tddy-sandbox-recipes`, and the test support crates `tddy-testing-commons` and `tddy-sandbox-fixtures`, and the protobuf-codegen roots `tddy-supervisor`, `tddy-build` and `tddy-service`, and the service-client crates built on them (`tddy-accounts`, `tddy-build-docker`, `tddy-build-rust`, `tddy-build-typescript`, `tddy-github`, `tddy-projects`, `tddy-remote-git-repo`, `tddy-session-sync`, `tddy-tui-testkit`, `tddy-github-inbox`, `tddy-session-tool-client`, `tddy-discovery`, `tddy-work-queue`), and the daemon crates (`tddy-acp`, `tddy-coding-subagent`, `tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-terminal-rpc`, `tddy-worktree-service`, `tddy-app-debug`, `tddy-host-service`, `tddy-tool-engine`), and `tddy-workflow-recipes` (its build script is replaced by a test that checks the committed `generated/` files), and the sandbox crates (`tddy-model-registry`, `tddy-sandbox-runner` with its binary, `tddy-screen-sharing`, `tddy-sandbox-darwin`, `tddy-sandbox-testkit`), and the VM and QEMU crates (`tddy-build-qemu`, `tddy-build-buildroot`, `tddy-sandbox-qemu`, `tddy-vm`, `tddy-vm-build`, `tddy-vm-testkit`), and the session crates (`tddy-daemon-sandbox`, `tddy-session-files`, `tddy-integration-tests`, `tddy-bsp`, `tddy-demo-runner`, `tddy-session-activity`, `tddy-session-agents`), and the coder crates (`tddy-coder`, `tddy-agent-launch`, `tddy-cli-sessions`, `tddy-session-driver` with its binary, `tddy-session-split`, `tddy-host-roster`, `tddy-demo`, `tddy-demo-vm-service`), and the crates behind a hermetic cmake (`tddy-zed-extensions`, whose `tree-sitter` wasm build runs `cmake` from `rules_foreign_cc`; `tddy-index-daemon`, `tddy-lsp-executor`, `tddy-tools`, `tddy-sandbox-app`), and the tests that start workspace binaries (`test_bins`); every crate of the workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), and what is still off is the backlog the TODOs in `docs/dev/todo/` name by cause (the tests recorded per crate)
 
-A second build of the Rust workspace, beside nix + cargo, for developer hosts. cargo stays the build
-CI runs and developers rely on; Bazel builds the same crates **without nix**, with every worktree on
-a host sharing one download cache and one action cache, so its cost and caching can be judged on real
-crates. No product feature changes, and `tddy-build` (the product's own build engine,
+A build of the Rust workspace **without nix**, beside nix + cargo. Bazel builds the shipped command-line
+binaries; cargo still builds the desktop application and runs the tests, the lint and the dev launchers. Every worktree on a host shares one download cache
+and one action cache. No product feature changes, and `tddy-build` (the product's own build engine,
 [tddy-build.md](tddy-build.md)) is unrelated.
 
 ## What a developer gets
 
+- `./release` builds the shipped binaries with Bazel and leaves them in `target/release` under their Cargo names,
+  on a host with neither nix nor bun. So do the `Rust build` jobs of CI and the fixtures of the web test shards.
+  `bazel/binaries.tsv` is the one list of which target builds which binary.
 - `scripts/bazel-acceptance.sh --all` builds every crate on Bazel and runs its tests, outside nix,
   and exits 0 only when all pass.
+- The `Bazel` check builds and tests every target, in shards, names each failing Rust test as the cargo checks do,
+  and also builds the libraries and binaries with `-c opt`, the configuration master ships, so that code which breaks
+  only in a release build fails it. It runs on `master`, and on a pull request when a `#forcebazel` comment asks
+  ([ci.md § Bazel check](../../dev/guides/ci.md#bazel-check)).
 - A crate on Bazel builds as a library (and its binaries), with its in-crate tests and each
   `tests/*.rs` file as test targets — the same tests cargo runs, unchanged.
 - A test that reads the workspace as cargo sees it (an architecture test over sibling crates' manifests and
@@ -51,9 +57,13 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (whose Linux `xcap`/PipeWire/SPA
   dependencies are delivered hermetically by `//bazel:linux_sysroot` and `//bazel:libclang`).
 - `tddy-session-lifecycle` (51 workspace dependencies) builds and tests on Bazel, with its `tddy-tools`/`tddy-coder`
-  wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part; tests that run the host's `tmux`,
-  `ssh` or `ssh-keygen` are built by the acceptance run and run with `bazel test --config=host-tools`, and the tests
-  of `tddy-tool-engine` and `tddy-worktree-service` that waited for it are back on Bazel.
+  wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part.
+- A test that needs something Bazel cannot deliver carries a capability: `host-tools` (the host's `tmux`, OpenSSH,
+  `rg`), `host-root` (real root-owned ancestors), `cgroups` (a delegated cgroup v2 subtree and unprivileged user
+  namespaces), `seatbelt` (macOS) or `qemu`. `scripts/bazel-acceptance.sh --capabilities <tag,…>` runs the named
+  sets after the hermetic tests, and fails before Bazel starts when a tool one needs is missing; a set not named
+  is built and not run. A test of a named set that skips itself (`SKIP: <why>`), or a target of one that leaves no
+  log, fails the run, which names it. The `Bazel` PR check names `host-tools`, `host-root` and `cgroups`.
 - The end-to-end suites build and test on Bazel too: all 24 of `tddy-e2e`'s (the PTY, gRPC and stdio workflows against
   staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
   templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-container
@@ -62,23 +72,24 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   and unit target, 138 of its 144 integration suites hermetically, its two `:api` contracts (`//packages/tddy-daemon-rpc/api`,
   `//packages/tddy-session-tool-client/api`) and a `packages/tddy-daemon-rpc/whole/wiring-tests` part holding the two
   suites that drive `tddy-session-tool-client`'s implementation. Three suites that run the host's OpenSSH tools or
-  ripgrep run with `bazel test --config=host-tools`; its three macOS Seatbelt suites stay with cargo.
+  ripgrep are `host-tools` tests; its three macOS Seatbelt suites are `seatbelt` tests.
 - `tddy-telegram-control` (the daemon's Telegram control plane, 12 workspace dependencies) builds and tests on Bazel:
   its library, unit target and all 26 integration suites hermetically, with no host tool and no exclusion, plus two
   `:api` contracts (`//packages/tddy-telegram/api`, `//packages/tddy-telegram-control/api`) holding only pure traits,
   value types and constants.
 - `tddy-daemon` (the multi-user daemon's composition root: 45 workspace dependencies) builds and tests on Bazel:
   its library, `bin-tddy-daemon`, unit target and 41 integration suites hermetically, with no host tool. Its seven
-  suites that start a LiveKit server container stay with cargo. Every Rust crate but Tauri Desktop's is now on Bazel.
-- `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on macOS, in dev mode:
-  its library, binary, unit target and four integration suites. It is the last workspace crate to get a `BUILD.bazel`.
-  On Linux its targets are incompatible (no WebKitGTK 4.1 for the hermetic toolchain's sysroot) and cargo builds it;
-  `tauri build` packaging stays on cargo everywhere.
-- No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
+  suites that start a LiveKit server container stay with cargo.
+- `tddy-desktop` (Tauri Desktop, `packages/tddy-desktop/src-tauri`) builds and tests on Bazel on macOS and Linux, in dev
+  mode: its library, binary, unit target and four integration suites. It is the last workspace crate to get a
+  `BUILD.bazel`, so every Rust crate is on Bazel. On Linux it builds against a sysroot of its own, pinned Ubuntu 22.04
+  packages with WebKitGTK 4.1, so building and testing it need no GTK or WebKit package on the host. `tauri build`
+  packaging stays on cargo everywhere.
+- No `bazel-*` symlinks appear in the checkout.
 
 ## What stays out
 
-`tddy-desktop` on Linux (no WebKitGTK 4.1 for the hermetic sysroot), Tauri packaging (`tauri build`), and tests needing external binaries (such as live `rust-analyzer`
+Tauri packaging (`tauri build`), and tests needing external binaries (such as live `rust-analyzer`
 in `tddy-code-restructuring`'s 58 remaining integration suites), containers, Linux-sandbox-incompatible
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
@@ -88,6 +99,6 @@ crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md
 - Every `bazel/acceptance/<node>.txt` list passes with `scripts/bazel-acceptance.sh` on a host with
   no nix on `PATH`.
 - Every test left out of Bazel is named, with its reason, in a `docs/dev/todo/` file.
-- cargo, nix, `./test` and CI are unchanged by the Bazel files.
+- `./test`, the lint and the Rust test jobs still build with cargo.
 
 Technical reference: [docs/dev/guides/bazel.md](../../dev/guides/bazel.md).

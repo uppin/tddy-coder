@@ -235,7 +235,9 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     // `SessionRoomService.OpenSessionRoom`, which the syncer's attach calls and the plugin serves;
     // this suite exercises none of the families served above the lifecycle crate, so the room is
     // given none of them.
-    let rooms = Arc::new(SessionRoomRegistry::new());
+    let rooms = Arc::new(SessionRoomRegistry::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ));
     let integrations = IntegrationStatusBoard::new();
     let livekit_reach = LiveKitSessionReach::new(
         config.clone(),
@@ -254,7 +256,9 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(tddy_session_lifecycle::claude_cli_session::CliSessionManager::new()),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions::testing::a_tool_host_with_envs,
+                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                    tddy_fs::DiskFs,
+                )),
                 &[("claude", agent_binary.as_path())],
             ),
         )
@@ -679,6 +683,7 @@ async fn a_git_remote_in_the_lobby(
     let projects_dir_resolver: ProjectsDirResolver =
         Arc::new(move |os_user| (os_user == serving_os_user()).then(|| projects_dir.clone()));
     let service = tddy_service::RemoteGitServiceServer::new(RemoteGitServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
         user_resolver,
         projects_dir_resolver,
         Arc::new(config.clone()),

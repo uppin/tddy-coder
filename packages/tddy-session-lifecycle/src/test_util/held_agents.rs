@@ -247,6 +247,5 @@ impl HeldMain {
 
 /// Whether `pid` names a process that is not a zombie.
 fn process_exists(pid: u32) -> bool {
-    tddy_cli_sessions::process_start::process_start(pid).is_some()
-        && unsafe { libc::kill(pid as libc::pid_t, 0) } == 0
+    tddy_cli_sessions::process_start::live_process_start(pid).is_some()
 }

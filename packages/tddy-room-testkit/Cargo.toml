@@ -20,6 +20,8 @@ tddy-service = { path = "../tddy-service" }
 tddy-rpc = { path = "../tddy-rpc" }
 
 [dev-dependencies]
+# `#fs-port`: the disk adapter the tests hand to the build.
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 async-trait = "0.1"
 pretty_assertions = { workspace = true }
 tempfile = "3"

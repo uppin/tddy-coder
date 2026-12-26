@@ -120,9 +120,9 @@ const OWNER_ONLY_FILE: u32 = 0o600;
 /// reads them is spawned.
 pub(crate) fn write_rendered_files(files: &[(PathBuf, Vec<u8>)]) -> Result<(), BackendError> {
     for (path, contents) in files {
-        crate::atomic_file::write_atomic_with_mode(path, contents, OWNER_ONLY_FILE).map_err(
-            |e| BackendError::InvocationFailed(format!("could not write {}: {e}", path.display())),
-        )?;
+        tddy_fs::write_atomic_with_mode(path, contents, OWNER_ONLY_FILE).map_err(|e| {
+            BackendError::InvocationFailed(format!("could not write {}: {e}", path.display()))
+        })?;
     }
     Ok(())
 }

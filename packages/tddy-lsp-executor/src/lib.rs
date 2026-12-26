@@ -77,7 +77,7 @@ impl TddyLspExecutor {
 
     /// The allowed language for a target id, resolved from its `BUILD.yaml` `config.type`.
     fn language_for_target(&self, repo_dir: &Path, target: &str) -> Option<LanguageId> {
-        let list = build_list_json(repo_dir, &BuildListQuery::default()).ok()?;
+        let list = build_list_json(&tddy_fs::DiskFs, repo_dir, &BuildListQuery::default()).ok()?;
         let targets = list.get("targets")?.as_array()?;
         let type_name = targets
             .iter()
@@ -89,7 +89,7 @@ impl TddyLspExecutor {
     /// The first allowed language found among the repo's build targets, if any. Backs both
     /// `is_available` and workspace-level diagnostics.
     fn first_available_language(&self, repo_dir: &Path) -> Option<LanguageId> {
-        let list = build_list_json(repo_dir, &BuildListQuery::default()).ok()?;
+        let list = build_list_json(&tddy_fs::DiskFs, repo_dir, &BuildListQuery::default()).ok()?;
         let targets = list.get("targets")?.as_array()?;
         targets.iter().find_map(|t| {
             t.get("type")

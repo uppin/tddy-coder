@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use tddy_fs::{Fs, MemFs};
+use tddy_fs_testing::{Fs, MemFs};
 use tddy_session_store::output::{
     create_session_dir_with_id_on, read_session_file_on, write_session_file_on,
 };

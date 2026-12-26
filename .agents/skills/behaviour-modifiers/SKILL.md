@@ -1,7 +1,7 @@
 ---
 name: behaviour-modifiers
 description: >-
-  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#glm` / `#cursor-subagent` (the same offload to the Cursor agent CLI on `glm-5p3-flash`), `#composer` (that offload on the newest Composer model — the only way Composer is used), `#sccache` (compile through the shared local sccache hosted in the main checkout) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
+  The one registry of agent behaviour modifiers — the `#tags` a developer writes in an invocation to change how a command or skill behaves: `#muse` (offload the implementation stages to Muse Code's headless `muse exec` CLI, e.g. for `/yolo-streak`'s subagents), `#glm` / `#cursor-subagent` (the same offload to the Cursor agent CLI on `glm-5p3-flash`), `#composer` (that offload on the newest Composer model — the only way Composer is used), `#sccache` (compile through the shared local sccache hosted in the main checkout) and `#automerge` (merge intent for `/green-yolo`). Defines where a modifier comes from, which modifiers imply others, how an orchestrator passes them to its subagents, and how they differ from the bot control tokens posted to GitHub (`#automerge` as a PR comment, `#forcemerge`, `#forcebuild` / `#forcebazel`). Use when an invocation or the user's words carry a `#tag`, when briefing a subagent, or when asked what a tag does.
 ---
 
 # Behaviour modifiers — the `#tags` that change how a flow runs
@@ -70,10 +70,10 @@ export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G
 
 ## Not modifiers — bot control tokens
 
-`#automerge` *as a PR comment*, `#forcemerge` and `#forcebuild` are **tokens read from a PR
-comment** by the merge bot or CI ([docs/dev/guides/ci.md](../../../docs/dev/guides/ci.md)). They act
-on GitHub, not on the agent, and are posted only where a command says so. Writing `#forcebuild` in an
-invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
+`#automerge` *as a PR comment*, `#forcemerge`, `#forcebuild` and `#forcebazel` (one Bazel run on the PR's
+head) are **tokens read from a PR comment** by the merge bot or CI ([docs/dev/guides/ci.md](../../../docs/dev/guides/ci.md)). They act
+on GitHub, not on the agent, and are posted only where a command says so. Writing `#forcebuild` or
+`#forcebazel` in an invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
 the modifier is the developer's merge intent, and `/green-yolo` Phase D decides whether the comment
 follows.
 

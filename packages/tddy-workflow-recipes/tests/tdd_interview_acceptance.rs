@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tddy_core::backend::MockBackend;
 use tddy_core::changeset::{write_changeset, Changeset};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::runner::FlowRunner;
 use tddy_core::workflow::session::{FileSessionStorage, Session, SessionStorage};
@@ -16,7 +16,7 @@ use tddy_workflow_recipes::TddRecipe;
 #[test]
 fn tdd_recipe_start_goal_is_interview() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let ids: Vec<String> = recipe
         .goal_ids()
         .into_iter()
@@ -52,7 +52,7 @@ fn tdd_recipe_start_goal_is_interview() {
 #[test]
 fn tdd_interview_goal_hints_and_submit_policy() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let gid = GoalId::new("interview");
 
     // When
@@ -89,7 +89,8 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let plan_json = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task","todo_items":[{"id":"1","title":"Task","done":false}]}"##;
     backend.push_ok(plan_json);
 
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> =
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let graph = Arc::new(build_tdd_workflow_graph(
         backend.clone(),
         recipe.clone(),
@@ -112,7 +113,8 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).expect("repo root");
     let session_base = dir.join("session_base");
-    let session_dir = create_session_dir_in(&session_base).expect("session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &session_base).expect("session dir");
     let init_cs = Changeset {
         initial_prompt: Some("feature blurb SKIP_QUESTIONS".to_string()),
         ..Changeset::default()

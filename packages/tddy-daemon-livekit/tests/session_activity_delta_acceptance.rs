@@ -115,7 +115,11 @@ fn writes_a_wip_tree_without_touching_the_agents_own_index() {
     let index_before = git(repo.path(), &["diff", "--cached", "--name-only"]);
 
     // When the poll loop writes a WIP tree
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // Then a tree exists, and the agent's staging area is exactly as it was — rewriting it
     // mid-session is the one thing this measurement must never do.
@@ -135,7 +139,11 @@ fn a_wip_tree_includes_a_file_git_has_never_been_told_about() {
     std::fs::write(repo.path().join("brand-new.txt"), "hello\n").expect("write");
 
     // When
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // Then it is in the tree. `git diff HEAD` would not have seen it at all, which is the blind
     // spot this measurement exists to close.
@@ -155,13 +163,27 @@ fn a_tick_delta_carries_a_newly_written_untracked_file() {
     // Given a tick before and after the agent writes a new file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("brand-new.txt"), "hello\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let patch = diff_between(repo.path(), &before, &after, EVERY_PATH)
-        .expect("git must diff two trees it just wrote");
+    let patch = diff_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+        EVERY_PATH,
+    )
+    .expect("git must diff two trees it just wrote");
 
     // Then applying it reproduces the file
     let mirror = a_worktree_with_patch_applied(repo.path(), &head, &patch);
@@ -176,13 +198,27 @@ fn a_tick_delta_carries_a_deletion() {
     // Given a tick before and after the agent deletes a tracked file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::remove_file(repo.path().join("README.md")).expect("delete");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let patch = diff_between(repo.path(), &before, &after, EVERY_PATH)
-        .expect("git must diff two trees it just wrote");
+    let patch = diff_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+        EVERY_PATH,
+    )
+    .expect("git must diff two trees it just wrote");
 
     // Then the file is gone from the mirror. A file-by-file pull could not express this at all.
     let mirror = a_worktree_with_patch_applied(repo.path(), &head, &patch);
@@ -197,14 +233,28 @@ fn a_tick_delta_carries_binary_content_byte_for_byte() {
     // Given a file that is not valid UTF-8 — the case ReadWorktreeFile cannot express
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     let bytes: Vec<u8> = vec![0x89, 0x50, 0x4E, 0x47, 0x00, 0x80, 0xFF, 0xFE, 0x0D, 0x0A];
     std::fs::write(repo.path().join("logo.png"), &bytes).expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let patch = diff_between(repo.path(), &before, &after, EVERY_PATH)
-        .expect("git must diff two trees it just wrote");
+    let patch = diff_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+        EVERY_PATH,
+    )
+    .expect("git must diff two trees it just wrote");
 
     // Then
     let mirror = a_worktree_with_patch_applied(repo.path(), &head, &patch);
@@ -231,13 +281,27 @@ fn a_tick_delta_carries_a_mode_change() {
     git(repo.path(), &["add", "run.sh"]);
     git(repo.path(), &["commit", "-m", "add script"]);
     let head = git(repo.path(), &["rev-parse", "HEAD"]).trim().to_string();
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let patch = diff_between(repo.path(), &before, &after, EVERY_PATH)
-        .expect("git must diff two trees it just wrote");
+    let patch = diff_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+        EVERY_PATH,
+    )
+    .expect("git must diff two trees it just wrote");
 
     // Then the mirror's file is executable **on disk**, which is the half a mirror exists to
     // reproduce — `git apply` updates the working tree, so asserting on the mirror's index would
@@ -259,12 +323,26 @@ fn an_idle_tick_produces_an_empty_patch() {
     // Given two ticks with nothing between them
     let repo = tempfile::tempdir().expect("tempdir");
     a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let patch = diff_between(repo.path(), &before, &after, EVERY_PATH)
-        .expect("git must diff two trees it just wrote");
+    let patch = diff_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+        EVERY_PATH,
+    )
+    .expect("git must diff two trees it just wrote");
 
     // Then — AC7: nothing changed is an empty patch, not an absent one.
     assert_eq!(patch, Vec::<u8>::new());
@@ -277,10 +355,21 @@ fn publishes_the_uncommitted_state_as_a_ref_an_ordinary_git_fetch_can_reach() {
     let head = a_session_worktree(repo.path());
     std::fs::write(repo.path().join("one.txt"), "1\n").expect("write");
     std::fs::write(repo.path().join("two.txt"), "2\n").expect("write");
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When the tick publishes it
-    let commit = publish_wip_ref(repo.path(), "sess-1", &head, &tree).expect("must publish");
+    let commit = publish_wip_ref(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "sess-1",
+        &head,
+        &tree,
+    )
+    .expect("must publish");
 
     // Then a clone reaches the whole uncommitted state by fetching that ref — no patch, no
     // whole-worktree diff, and git moves only the objects the clone is missing.
@@ -320,10 +409,21 @@ fn parents_the_published_commit_on_the_head_it_was_taken_from() {
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // When
-    let commit = publish_wip_ref(repo.path(), "sess-1", &head, &tree).expect("must publish");
+    let commit = publish_wip_ref(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "sess-1",
+        &head,
+        &tree,
+    )
+    .expect("must publish");
 
     // Then its parent is the commit the work sits on, so "which commit does this apply to" is
     // answered by the object graph rather than by a field anyone has to keep in step.
@@ -339,8 +439,19 @@ fn keeps_the_wip_ref_out_of_the_branch_listing_an_agent_sees() {
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
-    publish_wip_ref(repo.path(), "sess-1", &head, &tree).expect("must publish");
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
+    publish_wip_ref(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "sess-1",
+        &head,
+        &tree,
+    )
+    .expect("must publish");
 
     // When the agent lists branches
     let branches = git(repo.path(), &["branch", "--list"]);
@@ -359,11 +470,27 @@ fn drops_the_wip_ref_when_the_session_ends_so_its_objects_stop_being_pinned() {
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
-    publish_wip_ref(repo.path(), "sess-1", &head, &tree).expect("must publish");
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
+    publish_wip_ref(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "sess-1",
+        &head,
+        &tree,
+    )
+    .expect("must publish");
 
     // When the session ends
-    delete_wip_ref(repo.path(), "sess-1").expect("must delete");
+    delete_wip_ref(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        "sess-1",
+    )
+    .expect("must delete");
 
     // Then nothing pins those objects any more. Left behind, every deleted session would hold a
     // whole worktree's worth of blobs in the project repository forever.
@@ -382,7 +509,11 @@ fn writes_a_wip_tree_that_is_a_real_object_holding_the_dirty_file() {
     std::fs::write(repo.path().join("dirty.txt"), "x\n").expect("write");
 
     // When a tree is written for it
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     // Then git itself calls it a tree and it holds the dirty file. Comparing the sha against
     // another call of the same function would assert nothing — and would pass on the empty string
@@ -403,7 +534,7 @@ fn a_snapshot_does_not_write_a_tree_because_measuring_is_not_a_side_effect() {
     let objects_before = loose_object_count(repo.path());
 
     // When the poll loop measures it
-    let snapshot = snapshot_worktree(repo.path());
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), repo.path());
 
     // Then no tree was written and no object was created. `git add -A` materialises blobs and
     // trees in the project's SHARED object database; doing that on every poll of every room would
@@ -421,18 +552,32 @@ fn scopes_a_calls_delta_to_the_files_that_call_touched() {
     // Given one poll window in which two calls each edited their own file
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("alpha.txt"), "from call a\n").expect("write");
     std::fs::write(repo.path().join("beta.txt"), "from call b\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store.attribute("call-a", 1, &paths(&["alpha.txt"]));
@@ -466,21 +611,35 @@ fn scopes_a_rename_by_either_the_name_it_left_or_the_name_it_took() {
     git(repo.path(), &["add", "before.txt"]);
     git(repo.path(), &["commit", "-m", "add the file"]);
     let head_with_file = git(repo.path(), &["rev-parse", "HEAD"]).trim().to_string();
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::rename(
         repo.path().join("before.txt"),
         repo.path().join("after.txt"),
     )
     .expect("rename");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head_with_file.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     // The call declared only the name it wrote to; git may describe the change under either.
@@ -511,18 +670,32 @@ fn scopes_a_calls_delta_to_a_file_whose_name_contains_a_space() {
     // keeps the tab matches no declared path at all
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("sp ace.txt"), "spaced\n").expect("write");
     std::fs::write(repo.path().join("plain.txt"), "plain\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store.attribute("call-spaced", 1, &paths(&["sp ace.txt"]));
@@ -552,18 +725,32 @@ fn serves_a_change_no_call_declared_as_the_ticks_residual() {
     // undeclared one being what a `Bash` running a formatter produces
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("declared.txt"), "an Edit said so\n").expect("write");
     std::fs::write(repo.path().join("undeclared.txt"), "a formatter did this\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store.attribute("call-a", 1, &paths(&["declared.txt"]));
@@ -588,18 +775,32 @@ fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
     // Given a window with one declared and one undeclared change
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("declared.txt"), "one\n").expect("write");
     std::fs::write(repo.path().join("undeclared.txt"), "two\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store.attribute("call-a", 1, &paths(&["declared.txt"]));
@@ -619,8 +820,13 @@ fn every_call_scope_plus_the_residual_reconstructs_the_whole_tick() {
 
     // Then they cover exactly what the tick touched. Scoping partitions a tick; it never drops
     // part of one.
-    let mut whole = changed_paths_between(repo.path(), &before, &after)
-        .expect("git must list the paths between two trees it just wrote");
+    let mut whole = changed_paths_between(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        &before,
+        &after,
+    )
+    .expect("git must list the paths between two trees it just wrote");
     whole.sort();
     assert_eq!(union, whole);
 }
@@ -630,17 +836,31 @@ fn gives_a_call_that_declared_nothing_an_empty_delta_rather_than_its_neighbours_
     // Given a window where one call declared a path and another (a Bash) declared none
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
     std::fs::write(repo.path().join("declared.txt"), "one\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(
+        &tddy_workspace_bins::git_stub::git_program(),
+        repo.path(),
+        A_GENEROUS_BUDGET,
+    );
 
     let mut store = a_store();
     store.record(ActivityDelta {
         seq: 1,
         prev_seq: 0,
         base_commit: head.clone(),
-        patch: diff_between(repo.path(), &before, &after, EVERY_PATH)
-            .expect("git must diff two trees it just wrote"),
+        patch: diff_between(
+            &tddy_workspace_bins::git_stub::git_program(),
+            repo.path(),
+            &before,
+            &after,
+            EVERY_PATH,
+        )
+        .expect("git must diff two trees it just wrote"),
         scoped_paths: Vec::new(),
     });
     store.attribute("call-a", 1, &paths(&["declared.txt"]));

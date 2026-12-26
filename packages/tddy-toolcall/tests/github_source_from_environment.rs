@@ -59,13 +59,13 @@ fn a_session_host_that_counts_its_askers(dir: &Path) -> (PathBuf, Arc<AtomicUsiz
             )
             .with_github_credential_handler(Some(Arc::clone(&handler)));
             let (reader, writer) = stream.into_split();
-            let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                reader,
-                writer,
-                service,
+            let connection = tddy_stdio_testing::framing().open(
+                Box::new(reader),
+                Box::new(writer),
+                std::sync::Arc::new(service),
                 tddy_rpc::RequestTransport::UnixSocket,
             );
-            tokio::spawn(endpoint.run());
+            tokio::spawn(connection.run);
         }
     });
     (socket, asked)
@@ -100,6 +100,7 @@ fn a_gh_on_path_logged_in_to_github_com(dir: &Path, token: &str) -> PathBuf {
 
 #[tokio::test]
 async fn a_session_told_local_gh_never_asks_its_session_host() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let _environment = ENVIRONMENT.lock().await;
     // Given a session host that would answer, and gh logged in on this host
     let dir = tempfile::tempdir().unwrap();
@@ -119,6 +120,7 @@ async fn a_session_told_local_gh_never_asks_its_session_host() {
 
 #[tokio::test]
 async fn a_malformed_github_source_is_an_error_and_not_a_reason_to_ask_the_host() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let _environment = ENVIRONMENT.lock().await;
     // Given a session host that would answer
     let dir = tempfile::tempdir().unwrap();
@@ -141,6 +143,7 @@ async fn a_malformed_github_source_is_an_error_and_not_a_reason_to_ask_the_host(
 
 #[tokio::test]
 async fn the_gh_a_session_runs_for_its_token_inherits_none_of_its_github_token_variables() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     let _environment = ENVIRONMENT.lock().await;
     // Given a session process that inherited every GitHub token variable gh honours
     let dir = tempfile::tempdir().unwrap();

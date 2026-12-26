@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::hooks::RunnerHooks;
@@ -49,7 +49,8 @@ async fn workflow_engine_session_id_is_uuid_v7_with_precreated_session_tree() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let pre_session = create_session_dir_in(&base).expect("pre-create session dir");
+    let pre_session =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let sid = pre_session
         .file_name()
         .and_then(|n| n.to_str())
@@ -108,7 +109,8 @@ async fn plan_task_allocated_session_dir_basename_is_uuid_v7() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
 
-    let pre_session = create_session_dir_in(&base).expect("pre-create session dir");
+    let pre_session =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let sid = pre_session
         .file_name()
         .and_then(|n| n.to_str())
@@ -184,7 +186,11 @@ async fn before_acceptance_tests_hook_sets_uuid_v7_session_id_in_context() {
     common::write_changeset_with_state(&session_dir, "Planned", "sess-at-v7");
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Summary\nx").expect("PRD");
 
-    let hooks = TddWorkflowHooks::new(tdd_recipe(), tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        tdd_recipe(),
+        tdd_manifest(),
+    );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", output_dir.clone());
@@ -214,7 +220,11 @@ async fn before_red_hook_sets_uuid_v7_session_id_in_context() {
         .expect("acceptance-tests.md");
     common::write_changeset_with_state(&session_dir, "AcceptanceTestsReady", "sess-red-v7");
 
-    let hooks = TddWorkflowHooks::new(tdd_recipe(), tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        tdd_recipe(),
+        tdd_manifest(),
+    );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", session_dir.clone());
