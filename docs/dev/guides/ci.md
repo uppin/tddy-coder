@@ -353,7 +353,8 @@ them — still builds, in the default configuration and as master ships it, and 
   `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
   `systemd-run -p Delegate=yes` unit, after shutting down any running Bazel server, so the tests get a cgroup
   subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
-  otherwise move every action and hermetic test to `linux-sandbox`.
+  otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
+  fails the run, which names it: the runner reads the targets' logs.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
