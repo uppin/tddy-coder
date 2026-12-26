@@ -195,7 +195,7 @@ images/01-base/<supplied>.qcow2   the ONLY full image — sealed copy of the pri
 images/02-prepared-base/          ← one flat dir; links within it are bare basenames
   tddy-nix-base.qcow2             delta: Nix + flakes, tddy + alice accounts
     ↑ relative basename backing
-  tddy-builder.qcow2              delta: + 9p kernel, + warmed dev shell
+  tddy-builder.qcow2              delta: + 9p kernel, + pkg-config, bazelisk
   tddy-test-host.qcow2            delta: + tddy-clients group, stock kernel
 ```
 
@@ -247,7 +247,11 @@ honoured, `EBUSY` on a populated scope, `pids.max` refusing a fork, and a root s
 with an already-dropped daemon.
 
 **Running it.** `#[ignore]` + env-gated, so `./test` is unaffected. `./run-vm-testkit`
-warms the cache; `./run-vm-testkit --status` reports what is cached.
+warms the cache; `./run-vm-testkit --status` reports what is cached. `./vm-tests` runs every
+VM suite, with Bazel, through `scripts/bazel-vm-tests.sh` (see
+[ci.md § VM tests](../../dev/guides/ci.md#vm-tests-separate-workflow)). The test kit finds the
+repository through `TDDY_VM_REPO_ROOT`, which that script sets: Bazel compiles in a path that
+is gone when a test runs.
 
 ## QEMU sandbox backend (`tddy-sandbox-qemu`) (Added: 2026-07-01)
 
@@ -666,11 +670,11 @@ real guest. Needs a cloud-init-capable qcow2 **matching the host architecture**:
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test vm_boot_control_acceptance -- --ignored --test-threads=1
+  ./dev scripts/bazel-vm-tests.sh vm_boot_control_acceptance
 ```
 
-`--test-threads=1` is not optional: the tests use fixed host ports (2231–2236), and
-`#[serial]` only orders tests within one binary. If a run is interrupted, clear any orphans
+The script runs one test and one target at a time, which is not optional: the tests use
+fixed host ports (2231–2236), and `#[serial]` only orders tests within one binary. If a run is interrupted, clear any orphans
 before the next one — a leaked QEMU still holding a forwarded port makes the next run fail
 for an unrelated reason:
 
@@ -686,11 +690,11 @@ inside a 2-vCPU guest.
 
 ```bash
 TDDY_CLOUDINIT_BASE_IMAGE=/path/to/debian-12-genericcloud-<arch>.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --nocapture \
-  bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd
+  ./dev scripts/bazel-vm-tests.sh tddy_host_vm_acceptance \
+  --filter bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd
 ```
 
-`--nocapture` matters — it is the only way to watch the streamed serial console, which is
+The script streams the output (`--nocapture`), which matters — it is the only way to watch the streamed serial console, which is
 where a stalled `apt`, a failed Nix install, or a wedged `./release` becomes visible. The
 guest's full transcript is also written to `<output-dir>/<name>-boot.log`.
 
@@ -704,7 +708,7 @@ The two follow-on tests reuse that output instead of re-baking, and run in about
 
 ```bash
 TDDY_TDDY_HOST_PREPARED_BASE=<tddy-data-dir>/images/02-prepared-base/debian-12-tddy.qcow2 \
-  ./dev cargo test -p tddy-vm-testkit --test tddy_host_vm_acceptance -- --ignored --test-threads=1
+  ./dev scripts/bazel-vm-tests.sh tddy_host_vm_acceptance
 ```
 
 **When the bake is first run, check that** the LiveKit `api_secret` does not appear in

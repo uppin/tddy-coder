@@ -508,7 +508,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 
 | Excluded | Why |
 |----------|-----|
-| VM-backed tests (`./vm-tests`) | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Two of them run in the separate VM workflow below |
+| VM-backed tests (`./vm-tests`) | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Three of the ten suites run, in part or whole, in the separate VM workflow below |
 | cgroups sandbox tests | Need root and a writable cgroup root; the backend reports itself available on any Linux, then EPERMs at spawn |
 | One `tddy-sandbox-recipes` path test | Asserts a macOS-only path layout |
 | `sandbox_runner_stdio_acceptance::echoes_a_message_over_sandbox_service_served_over_stdio` | Fails unprivileged with "tool ipc server exited before bind" even with the runner binary staged; survived two retries. Only this one test is skipped — the other two in the binary pass. Tracked in `docs/dev/todo/`; the intended fix is a VM-backed job, not a permanent exclusion |
@@ -541,13 +541,17 @@ dependency edge instead of a poll, but GitHub always takes a `workflow_run`
 workflow from the **default branch**: the file could not be changed and tested
 from a PR, and its runs do not appear in the PR's checks.
 
-They run on pull requests **and on pushes to `master`**. The master half is not
-redundant: `master` is the only ref that writes the cargo cache, so without it
-the `vm` cache is never populated and every PR compiles `tddy-vm` from scratch.
+They run on pull requests **and on pushes to `master`**.
 
-Scope is three checks out of the ten suites in `./vm-tests`: two that a bare
-cloud image can reach, and one that bakes the full chain. Both are legs of one matrix job, so they share the KVM
-handling and the false-green guard:
+Every leg runs `scripts/bazel-vm-tests.sh` (below), so Bazel builds what it tests:
+the job sets up Bazel with `.github/actions/bazel-setup` (the repository cache
+`bazel.yml` saves on master is restored, never saved; there are no build outputs to
+restore, so each leg compiles its test targets), and takes qemu, `xorriso` and ssh
+from the nix dev shell the script runs in.
+
+Three legs boot guests, out of the ten suites in `./vm-tests`: two that a bare
+cloud image can reach, and one that bakes the full chain. A fourth boots none. All
+four are legs of one matrix job, so they share the KVM handling:
 
 | Check | Runs | Proves |
 |-------|------|--------|
@@ -555,7 +559,33 @@ handling and the false-green guard:
 | `Cloudinit VM boot` | one test of `cloud_init_acceptance`, `a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh` | That a bake produces a *usable* layer: cloud-init bakes a prepared base, a VM is created from it, boots, and answers `id -un` over SSH as the account the bake provisioned |
 | `Cloudinit + nix + tddy` | all of `tddy_image_chain_acceptance` (1 test) | Cloud-init layers all the way to a serving daemon: bake `tddy-nix-base`, bake the test host on it, install the binaries with the real `./install --systemd --headless`, then assert the supervisor is `active` as `root`, the daemon dropped to `tddy`, and the daemon **answers HTTP on its own web port** — a process in the table proves it started, only a response proves it serves |
 
-None of the three bakes an image chain by hand, and none needs a pre-baked one.
+| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing. The Bazel check builds these targets and does not run them |
+
+None of the three guest legs bakes an image chain by hand, and none needs a pre-baked one.
+
+### Running the suites with Bazel
+
+`scripts/bazel-vm-tests.sh` is the one way they are run: by this workflow, by
+`./vm-tests` and by `./run-vm-testkit`.
+
+```bash
+scripts/bazel-vm-tests.sh --list
+./dev scripts/bazel-vm-tests.sh vm_boot_control_acceptance [--expect 6] [--filter <test name>]
+./dev scripts/bazel-vm-tests.sh --all        # every suite with ignored tests
+./dev scripts/bazel-vm-tests.sh --qemu-img   # the tests that boot nothing
+```
+
+A suite is a `nonhermetic-test-*` target of an acceptance list whose source has
+`#[ignore]`d tests. The script runs the targets one at a time (`--local_test_jobs=1`
+and `--test-threads=1`: the guests bind fixed host ports), streams their output,
+never takes a cached result, and hands the tests the caller's `PATH`,
+`TDDY_VM_REPO_ROOT` (a test compiled by Bazel cannot find the repository from its
+own manifest path) and `TDDY_CLOUDINIT_BASE_IMAGE`. A target gets 90 minutes, and
+10 hours for the three suites that build inside a guest.
+
+It fails a run in which no test passed, a target passed none, fewer targets reported
+than were asked for, Bazel reported a cached result, a test printed that it is
+skipping, or the number passed is not `--expect`'s.
 
 ### Where the deployed binaries come from
 
@@ -616,8 +646,8 @@ GitHub runner is `root:kvm 0660`, visible but not openable. That fallback is
 correct but roughly an order of magnitude slower, which would blow the suite's
 180-second boot budget. The workflow installs a udev rule making the node `0666`
 and then **fails fast** if a read-write open still does not succeed, so a runner
-without virtualisation reports that in seconds instead of timing out at 90
-minutes.
+without virtualisation reports that in seconds instead of running out the leg's
+timeout.
 
 **A missing image used to pass.** Every one of these tests opened with
 `let Some(base_image) = configured_base_image() else { eprintln!(...); return; }`,
@@ -627,14 +657,14 @@ produces, which is when a green result misleads most. They now call
 `require_base_image()` (`tddy-vm-testkit/src/env_file.rs`), which panics naming
 the variable, so an unconfigured prerequisite is a red test.
 
-Reporting a *deliberate* absence stays where it belongs: `./vm-tests` checks the
-variable once, up front, and says so in one line rather than each test deciding
-for itself.
+Reporting a *deliberate* absence stays where it belongs: `scripts/bazel-vm-tests.sh`
+checks the variable once, up front, and says so in one line rather than each test
+deciding for itself.
 
-The workflow still asserts the path exists before running, and afterwards greps
-for `test result: ok. <n> passed` — `n` being the leg's own `expected_passing`, 6
-or 1 — plus the old skip wording, kept as a regression guard against the pattern
-coming back. A false green is worse than a red one.
+Each leg also passes its `expected_passing` to the script as `--expect` (6, 1, 1,
+and 81 then 1 for the `qemu-img` leg), so a filter that matches nothing, a suite
+that lost tests or a test added to the `qemu-img` set turns the leg red until the
+number is brought up to date. A false green is worse than a red one.
 
 ### What it would take to run the rest
 
@@ -643,7 +673,7 @@ coming back. A false green is worse than a red one.
 | `tddy_host_vm_acceptance` (the bake) | Several hours even accelerated: installs a 9p kernel, installs Nix, and runs a cold `./release` of the whole workspace including `libwebrtc` inside a 2-vCPU guest. Per `docs/ft/vm/tddy-vm.md`, it has never been run end to end. Its output is a multi-GB qcow2 chain that does not fit the 10 GB Actions cache, so it would need external blob storage (ghcr.io via ORAS, or Releases) |
 | `vm_cgroups_acceptance`, and the follow-on `tddy_host_vm_acceptance` tests | Consume a baked prepared-base. `vm_cgroups_acceptance` shares its chain with the `Cloudinit + nix + tddy` leg, so what blocks it now is only its extra per-test guest boots, not the bake |
 | `cloud_init_acceptance` (the two tests CI does not run) | Nothing structural — each bakes from the bare cloud image like the one that does run. They are left out because a second and third bake buys inspection of an artifact the `Cloudinit VM boot` check already boots |
-| `vm_library_acceptance`, the two `tddy-vm-build` CLI suites | Not yet triaged for whether they transitively need a baked base |
+| the two `tddy-vm-build` CLI suites | Not yet triaged for whether they transitively need a baked base |
 
 ## The shared LiveKit server
 

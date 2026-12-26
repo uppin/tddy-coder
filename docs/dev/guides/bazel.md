@@ -267,6 +267,9 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
   from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
   `./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit`.
+  The targets whose tests are `#[ignore]`d boot guests (or build an image with Docker) and need a cloud
+  image; run them, and the qemu set as a whole, with `scripts/bazel-vm-tests.sh`
+  ([ci.md § VM tests](ci.md#vm-tests-separate-workflow)).
 - **`--config=host-root`** (`nonhermetic_tag = "host-root"`): `tddy-supervisor` tests that verify
   real OS ancestor ownership all the way up to root-owned `/`. Bazel's `linux-sandbox` enters an
   unprivileged user namespace that maps only the caller's uid, leaving host uid 0 unmapped as
