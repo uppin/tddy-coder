@@ -131,7 +131,7 @@ pub type AccountIdentityProbe = Arc<dyn Fn(&str) -> Result<LinkedIdentity, Strin
 
 /// The production probe: `GET /user` at GitHub's own API root, asked with the account's token.
 fn default_account_identity_probe(token: &str) -> Result<LinkedIdentity, String> {
-    fetch_authenticated_user(GITHUB_API_BASE, token).map(|user| LinkedIdentity {
+    fetch_authenticated_user(&tddy_fs::DiskFs, GITHUB_API_BASE, token).map(|user| LinkedIdentity {
         subject_id: user.id.to_string(),
         login: user.login,
     })

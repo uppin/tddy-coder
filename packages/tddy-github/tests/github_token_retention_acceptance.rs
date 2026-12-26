@@ -61,7 +61,7 @@ async fn a_service_whose_open_vault_can_no_longer_be_written() -> (
 ) {
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     let service =
@@ -175,7 +175,7 @@ async fn retains_a_real_logins_access_token_under_its_github_login() {
     // Given — a login through a provider whose token is a usable GitHub credential
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     let service =
@@ -257,7 +257,7 @@ async fn retains_no_github_token_for_a_stub_login() {
         .authorize_url()
         .expect("the stub issues an authorize URL");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         storage.path(),
     ));
     let service = a_signed_service(stub).with_credential_vaults(Arc::clone(&vaults));
@@ -287,7 +287,7 @@ async fn keeps_the_github_token_out_of_everything_the_client_receives() {
     // Given
     let storage = tempfile::tempdir().expect("a temporary directory");
     let service = a_signed_service(ProviderWithARealCredential).with_credential_vaults(Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path()),
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path()),
     ));
 
     // When
