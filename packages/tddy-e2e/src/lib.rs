@@ -369,7 +369,8 @@ fn spawn_presenter_stub_workflow(
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
         .with_recipe_resolver(Arc::new(|name: &str| {
-            resolve_workflow_recipe_from_cli_name(name.trim())
+            let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+            resolve_workflow_recipe_from_cli_name(&git, name.trim())
         }));
     let output_dir = std::env::temp_dir().join(format!("tddy-e2e-vt-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();

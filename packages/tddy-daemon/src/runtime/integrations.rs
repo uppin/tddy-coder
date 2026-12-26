@@ -1,6 +1,7 @@
 //! The registries, plugins and optional integrations `build` assembles once the identity is known:
 //! the common room handle, the shared session managers, LiveKit's ports, Telegram and relay mode.
 
+use tddy_git_exec_contract::GitProgram;
 use super::identity::Keys;
 use super::telegram_wiring::build_telegram;
 use super::*;
@@ -29,6 +30,7 @@ pub(super) struct Registries {
 
 impl Registries {
     pub(super) fn open(
+        git: &GitProgram,
         config: &DaemonConfig,
         user_resolver: &SessionUserResolver,
         tddy_data_dir: &std::path::Path,

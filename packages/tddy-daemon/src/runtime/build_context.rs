@@ -1,6 +1,7 @@
 //! The state `runtime::build` threads through its stages: the identity it resolved, the registries
 //! and plugins it assembled, and the tasks it hands back unstarted.
 
+use tddy_git_exec_contract::GitProgram;
 use super::identity::Identity;
 use super::integrations::{Plugins, Registries, RelayIdle, Telegram};
 use super::*;
@@ -16,6 +17,8 @@ pub(super) type CredentialSyncRoom = (
 // TODO(restructure-engine): hand-written (D1) — the context struct that lets `build`'s groups
 // extract into methods that stay within the five-parameter limit.
 pub(super) struct BuildContext {
+    /// The git this daemon runs, resolved once by `runtime::build`.
+    pub(super) git: GitProgram,
     pub(super) config: DaemonConfig,
     pub(super) options: RuntimeOptions,
     pub(super) identity: Identity,
@@ -88,6 +91,7 @@ impl BuildContext {
         identity: Identity,
         index_supports: Arc<tddy_daemon_rpc::code_navigation::SupportRegistry>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
+        git: GitProgram,
     ) -> Self {
         // One metrics registry per runtime (never global), built exactly when the config asks
         // for the private listener that serves it, or when the metrics store needs one to
@@ -101,6 +105,7 @@ impl BuildContext {
             metrics.clone().map(|metrics| metrics as _),
         );
         let registries = Registries::open(
+            &git,
             &config,
             &identity.user_resolver,
             &identity.keys.tddy_data_dir,
@@ -145,6 +150,7 @@ impl BuildContext {
             agent_tool_sockets.install_metrics(metrics.clone());
         }
         Self {
+            git,
             config,
             options,
             identity,

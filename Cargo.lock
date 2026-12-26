@@ -13184,6 +13184,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-git-exec",
+ "tddy-git-exec-contract",
  "tddy-github",
  "tddy-host-roster",
  "tddy-host-service",
