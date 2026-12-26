@@ -384,6 +384,7 @@ impl AMirroredSession {
                 &credentials,
                 attached,
                 Arc::new(LocalRepoRemote(repo_path)),
+                tddy_fs_testing::disk_fs(),
             )
             .await
             {
