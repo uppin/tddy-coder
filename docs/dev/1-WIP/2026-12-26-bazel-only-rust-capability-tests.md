@@ -60,7 +60,7 @@ This PR does not touch:
 **Unit:** stack `capability-tests` — position 1 of 2 (**2/16** · 13/16)
 **Base:** `master`
 **Snapshot mode:** full — the worktree builds Rust
-**Why a stack root:** it needs no other node; 13/16 livekit-tests build on it.
+**Why a stack root:** it needs no other node; 13/16 livekit-tests (#1410) build on it.
 
 ## Dependencies
 
@@ -78,8 +78,8 @@ The first push of this PR carries the surface below and the failing tests under 
 
 **Wave:** 1 of 4
 **Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
-**Concurrent with:** 1/16 release-build (#1398), 3/16 desktop-linux, 4/16 rust-analyzer-tests, 5/16 excluded-tests, 6/16 rust-lint, 7/16 bazel-test-shards, 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
-**Blocks:** 13/16 livekit-tests: `--capabilities livekit` is one more set
+**Concurrent with:** 1/16 release-build (#1398), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests (#1404), 5/16 excluded-tests (#1401), 6/16 rust-lint (#1402), 7/16 bazel-test-shards (#1403), 8/16 restructure-bazel (#1405), 9/16 coverage-bazel (#1406), 10/16 vm-tests (#1407)
+**Blocks:** 13/16 livekit-tests (#1410): `--capabilities livekit` is one more set
 
 The streak's dependency edges (all of them behaviour needs):
 
