@@ -1,4 +1,4 @@
-# build(bazel): build tddy-telegram-control with Bazel (#bazel-rust-3 8/10)
+# build(bazel): build tddy-telegram-control with Bazel (#bazel-rust-3 8/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/telegram-control.txt
 build //packages/tddy-telegram-control:tddy-telegram-control
 test  //packages/tddy-telegram-control:tddy-telegram-control-unit
