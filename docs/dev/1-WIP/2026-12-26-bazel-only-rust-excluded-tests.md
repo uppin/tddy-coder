@@ -85,44 +85,60 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Prerequisites
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-subagent-worktree.md](../todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-subagent-worktree.md` (deleted)
 
 All seven files run.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-session-worktree.md](../todo/2026-12-22-bazel-tests-tddy-session-worktree.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-session-worktree.md` (deleted)
 
 Both remaining files run.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-integration-tests.md](../todo/2026-12-22-bazel-tests-tddy-integration-tests.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-integration-tests.md` (deleted)
 
 All three files run.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-session-activity.md](../todo/2026-12-22-bazel-tests-tddy-session-activity.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-session-activity.md` (deleted)
 
 The assertion no longer depends on key order.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-sandbox.md](../todo/2026-12-22-bazel-tests-tddy-sandbox.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-sandbox.md` (deleted)
 
 The file runs.
 
 ### ⚠ DURING — [2026-12-14-ci-did-not-run-start-session-args-parity.md](../todo/2026-12-14-ci-did-not-run-start-session-args-parity.md)
 
-This node puts that suite in Bazel's run; check that entry's own closing condition at wrap.
+This node puts that suite in Bazel's run. The entry asks why the cargo leg did not run it on #1238, which this node does not answer: it stays open.
 
 ### ⚠ DURING — [2026-12-22-bazel-tests-tddy-tool-engine.md](../todo/2026-12-22-bazel-tests-tddy-tool-engine.md)
 
-Three of its six files are this node's, the other three are capability-tests'. Remove this node's rows; whichever of the two lands second deletes the file.
+Three of its six files are this node's, the other three are capability-tests'. This node's rows are removed; whichever of the two lands second deletes the file.
+
+### ⚠ NARROWED — [2026-12-22-bazel-tests-tddy-sandbox-darwin.md](../todo/2026-12-22-bazel-tests-tddy-sandbox-darwin.md)
+
+The file runs on Linux. It was first seen failing on macOS, where the fixed test has not been run.
+
+## What the run found
+
+- Only 9 of the 17 files were left out of Bazel. The other 8 (six in `tddy-subagent-worktree`,
+  `unified_chain_base_resolution`, `context_manifest_acceptance`) already had a target and a `test` line in another
+  list; only their `excluded` line and TODO row were stale.
+- No helper bypassed `tddy-git-exec` any more, and the stub refused nothing: `tddy-git-stub` is unchanged.
+- The three integration files failed 18, 13 and 17 times in 20: fixed `/tmp` fixture paths, deleted by a concurrent run.
+- The demo-TUI runner test started a runfiles-relative binary from the context dir. No jail is involved: it runs the
+  runner in-process.
+- `run_in_conversation_acceptance` in its own crate adds two deep-to-deep test edges, which
+  `//tools/flat-dependencies:guard_test` refuses. It is now in `tddy-subagent-worktree/whole/wiring-tests`.
 
 ## Scope
 
-- [ ] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
-- [ ] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
-- [ ] Declare the binaries the two sandbox files start.
-- [ ] Compare parsed JSON values in the session-activity test and drop the skip.
-- [ ] Run each with `--runs_per_test=20` before removing its `excluded` line.
-- [ ] Delete the TODO files this closes.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
+- [x] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
+- [x] Declare the binaries the two sandbox files start.
+- [x] Compare parsed JSON values in the session-activity test and drop the skip.
+- [x] Run each with `--runs_per_test=20` before removing its `excluded` line.
+- [x] Delete the TODO files this closes.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -147,12 +163,12 @@ Each of the 17 files is a hermetic target. `excluded` lines remain only for Live
 
 ## Implementation Milestones
 
-1. [ ] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
-2. [ ] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
-3. [ ] Declare the binaries the two sandbox files start.
-4. [ ] Compare parsed JSON values in the session-activity test and drop the skip.
-5. [ ] Run each with `--runs_per_test=20` before removing its `excluded` line.
-6. [ ] Delete the TODO files this closes.
+1. [x] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
+2. [x] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
+3. [x] Declare the binaries the two sandbox files start.
+4. [x] Compare parsed JSON values in the session-activity test and drop the skip.
+5. [x] Run each with `--runs_per_test=20` before removing its `excluded` line.
+6. [x] Delete the TODO files this closes.
 
 ## Testing Plan
 
@@ -175,11 +191,22 @@ Every test below was run and fails because this PR's implementation is missing.
 
 ## Technical Debt & Production Readiness
 
-None recorded yet.
+In `2026-12-22-bazel-tests-tddy-sandbox-darwin.md`: the runner behaviour test is unconfirmed on macOS, and its failures
+print nothing because the in-process runner replaces the panic hook.
 
 ## Decisions & Trade-offs
 
-- Fixtures are exported, not copied: a copy would drift from the web test that owns it.
+- Fixtures are exported, not copied: a copy would drift from the web test that owns it. Each goes to the one test that
+  reads it (`per_test_data`).
+- `work_queue_vocabulary` also gets `//:workspace-cargo-files` and a new `//:js-package-manifests`: the runfiles hold
+  only declared files, so without them its "must be absent" half would pass whatever the checkout holds. Checked: with a
+  temporary `packages/tddy-prstack-web/package.json` it fails.
+- `run_in_conversation_acceptance` moved to a new tests-only part, `tddy-subagent-worktree/whole/wiring-tests`, the
+  place `docs/dev/guides/flat-dependencies.md` names. Alternatives: `MAY_STAY` rows (they only shrink), or
+  `tddy-integration-tests` (also tests-only, already over the size limit). The crate drops its `tddy-tool-engine` and
+  `tddy-task` dev-dependencies; `Cargo.lock` was edited by hand.
+- No test is tagged `cgroups` or `host-tools`: none starts a jail or needs a host tool.
+- `sandbox-darwin`'s TODO is narrowed, not deleted: macOS is unverified.
 
 ## Refactoring Needed
 
@@ -187,7 +214,14 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+Local, Linux, 2026-12-26, master merged in. No cargo.
+
+- The 18 targets this node enables or re-lists (17 files and the session-activity unit tests): each 20 of 20 with `--runs_per_test=20`.
+- Hermetic tests of the eight touched packages and the new part: 216 of 216.
+- Workspace-wide guards (git-exec, testing-commons, flat-dependencies and its cuts, placement tests): pass.
+- Clippy (`-Dwarnings`) and rustfmt aspects on the touched crates: clean.
+- `bazel query 'kind("rust_test", //packages/...)'`: loads, 1798 targets.
+- CI script tests under Bun: 415 of 417; the two failures are `vite-prebundle.test.ts`, which needs `node_modules`.
 
 ## TODO
 
@@ -199,11 +233,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
