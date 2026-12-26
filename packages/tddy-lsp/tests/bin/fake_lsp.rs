@@ -55,6 +55,12 @@
 //!   ready" need no sleeps. The load runs on a thread of its own, so every request is answered while
 //!   it waits — as `--answers-in-its-workspace` says when combined with it. Wins over
 //!   `--loads-crate-graph`.
+//! - `--outlines-nothing-while-loading` — with `--loads-crate-graph-on-signal`, answer
+//!   `textDocument/documentSymbol` with `null` until the signal file exists, the way rust-analyzer
+//!   does for a file it has not loaded yet.
+//! - `--outlines-nothing` — answer `textDocument/documentSymbol` with an empty list, the way a
+//!   server does for a file that declares nothing. With `--outlines-nothing-while-loading` it is
+//!   what the server says once loaded.
 //! - `--requests-configuration <section>` — on `initialized`, ask the client `workspace/configuration`
 //!   for one item, `{ section: <section> }`, the way a server that reads its settings from the
 //!   client does. `tddy/configurationAnswers` replays what the client answered, held until the
@@ -153,6 +159,14 @@ fn main() {
         .and_then(|at| args.get(at + 1))
         .map(std::path::PathBuf::from);
     NEVER_QUIESCENT.store(never_quiescent, std::sync::atomic::Ordering::SeqCst);
+    OUTLINES_NOTHING.store(
+        args.iter().any(|a| a == "--outlines-nothing"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    OUTLINES_NOTHING_WHILE_LOADING.store(
+        args.iter().any(|a| a == "--outlines-nothing-while-loading"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
     HOVER_NEVER_ANSWERS.store(
         args.iter().any(|a| a == "--hover-never-answers"),
         std::sync::atomic::Ordering::SeqCst,
@@ -260,6 +274,23 @@ static ANSWERS_IN_ITS_WORKSPACE: std::sync::atomic::AtomicBool =
 /// Set by `--loads-crate-graph-on-signal <path>`: the file whose appearance ends the crate-graph load.
 static LOADS_CRATE_GRAPH_ON_SIGNAL: std::sync::Mutex<Option<std::path::PathBuf>> =
     std::sync::Mutex::new(None);
+
+/// Set by `--outlines-nothing`: every outline is empty.
+static OUTLINES_NOTHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--outlines-nothing-while-loading`: no outline until the signal file exists.
+static OUTLINES_NOTHING_WHILE_LOADING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Whether this server, asked for an outline now, has none to give because it has not loaded yet.
+fn has_not_loaded_the_file_yet() -> bool {
+    OUTLINES_NOTHING_WHILE_LOADING.load(std::sync::atomic::Ordering::SeqCst)
+        && LOADS_CRATE_GRAPH_ON_SIGNAL
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|signal| !signal.exists())
+}
 
 /// Set by `--narrates-while-loading`: a busy server reports a new build script on a timer.
 static NARRATES_WHILE_LOADING: std::sync::atomic::AtomicBool =
@@ -1038,6 +1069,12 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             } else {
                 reply(id, hover_result())
             }
+        }
+        "textDocument/documentSymbol" if has_not_loaded_the_file_yet() => reply(id, Value::Null),
+        "textDocument/documentSymbol"
+            if OUTLINES_NOTHING.load(std::sync::atomic::Ordering::SeqCst) =>
+        {
+            reply(id, json!([]))
         }
         "textDocument/documentSymbol" => reply(id, document_symbol_result()),
         "textDocument/diagnostic" => reply(id, pull_diagnostic_result(&notified_uri(message))),

@@ -47,3 +47,4 @@ test  //packages/tddy-code-restructuring:test-reparent_module_beyond_the_basics_
 test  //packages/tddy-code-restructuring:test-reparent_module_through_the_old_parents_import_acceptance
 test  //packages/tddy-code-restructuring:test-repoint_call_acceptance
 test  //packages/tddy-code-restructuring:test-repoint_facade_imports_live_acceptance
+test  //packages/tddy-code-restructuring:test-loading_server_acceptance
