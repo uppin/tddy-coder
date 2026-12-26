@@ -1,0 +1,6 @@
+# Bazel does not build this JavaScript package; it only hands files to the Rust tests that read them.
+# `tddy-tool-engine`'s `work_queue_vocabulary` asserts that this package exists beside the crates.
+exports_files(
+    ["package.json"],
+    visibility = ["//packages/tddy-tool-engine:__pkg__"],
+)

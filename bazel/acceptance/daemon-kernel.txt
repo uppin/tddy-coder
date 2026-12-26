@@ -235,6 +235,6 @@ test  //packages/tddy-service:test-unbundle_service_split
 excluded packages/tddy-tool-engine/tests/grep_context_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/remote_shell_exec_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
 excluded packages/tddy-tool-engine/tests/search_window_engine.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
-excluded packages/tddy-tool-engine/tests/start_session_args_parity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
-excluded packages/tddy-tool-engine/tests/work_queue_vocabulary.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
-excluded packages/tddy-tool-engine/tests/worktree_tools_parity.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-tool-engine.md
+test  //packages/tddy-tool-engine:test-start_session_args_parity
+test  //packages/tddy-tool-engine:test-work_queue_vocabulary
+test  //packages/tddy-tool-engine:test-worktree_tools_parity
