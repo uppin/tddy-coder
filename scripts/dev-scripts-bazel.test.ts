@@ -2,10 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -24,7 +26,7 @@ const codeOf = (path: string) => readFileSync(join(ROOT, path), "utf8").replace(
 const A_CARGO_BUILD = /\bcargo\s+(build|run|test|nextest)\b/;
 
 describe("developer scripts", () => {
-  test.each(["test", "verify", "web-dev", "desktop-dev", "run-index-daemon", "snapshot-mode"])(
+  test.each(["test", "verify", "web-dev", "desktop-dev", "run-index-daemon", "snapshot-mode", "claude-sandbox"])(
     "./%s builds nothing with cargo",
     (script) => {
       expect(codeOf(script)).not.toMatch(A_CARGO_BUILD);
@@ -35,7 +37,7 @@ describe("developer scripts", () => {
     expect(codeOf(script)).toContain("scripts/bazel-test.sh");
   });
 
-  test.each(["web-dev", "desktop-dev", "run-index-daemon"])(
+  test.each(["web-dev", "desktop-dev", "run-index-daemon", "claude-sandbox"])(
     "./%s stages the binaries it starts through scripts/bazel-bins.sh",
     (script) => {
       expect(codeOf(script)).toContain("scripts/bazel-bins.sh");
@@ -93,6 +95,20 @@ class ACheckout {
     this.stub("nix", 'while [ $# -gt 0 ]; do if [ "$1" = "-c" ]; then shift; exec "$@"; fi; shift; done');
     this.stub("curl", "echo 200");
     for (const name of ["docker", "bun", "cargo"]) this.stub(name, `echo stub-${name} "$@"`);
+  }
+
+  /**
+   * A copy of a launcher that finds its checkout by following its own links: a link would lead it
+   * back to the real one.
+   */
+  copy(script: string) {
+    copyFileSync(join(ROOT, script), join(this.root, script));
+  }
+
+  /** The path of a stand-in on this checkout's PATH. */
+  standIn(name: string, body = `echo stub-${name} "$@"`) {
+    this.stub(name, body);
+    return join(this.stubs, name);
   }
 
   private stub(name: string, body: string) {
@@ -222,6 +238,73 @@ describe("./desktop-dev", () => {
     expect(rowsOfSet("dev").filter(({ name }) => !wt.has(`target/debug/${name}`))).toEqual([]);
     expect(wt.read("users.yaml")).toContain(`os_user: "${THE_USER}"`);
   }, SCRIPT_TIMEOUT);
+});
+
+const SANDBOX = ["tddy-sandbox-app", "tddy-tools", "tddy-sandbox-runner"];
+
+/** A Bazel that builds the sandbox app, which says how it was started, and its two siblings. */
+function aBazelThatBuildsTheSandbox(): FakeBazel {
+  const rows = rowsOfSet("release").filter(({ name }) => SANDBOX.includes(name));
+  const pathOf = (name: string) => `bazel-out/k8-fastbuild/bin/${name}`;
+  return aFakeBazel({
+    prints: { cquery: rows.map(({ name, label }) => `@@${label}\t${pathOf(name)}\n`).join("") },
+    built: Object.fromEntries(rows.map(({ name }) => [pathOf(name), '#!/bin/sh\necho started "$0" "$@"\n'])),
+  });
+}
+
+describe("./claude-sandbox", () => {
+  test.each([
+    { profile: "debug", flags: [], bazelFlag: false },
+    { profile: "release", flags: ["--release"], bazelFlag: true },
+  ])("builds its three binaries with Bazel into target/$profile and starts the app", ({ profile, flags, bazelFlag }) => {
+    // Given
+    const wt = aCheckout();
+    wt.copy("claude-sandbox");
+    const bazel = aBazelThatBuildsTheSandbox();
+
+    // When
+    const run = wt.run("claude-sandbox", ["--claude-binary", wt.standIn("claude"), ...flags], bazel);
+
+    // Then
+    expect(run.output).toContain(`started ${realpathSync(wt.root)}/target/${profile}/tddy-sandbox-app --repo`);
+    expect(bazel.callsOf("build")).toHaveLength(1);
+    expect(bazel.callsOf("build")[0].includes("opt")).toBe(bazelFlag);
+    expect(SANDBOX.filter((name) => !wt.has(`target/${profile}/${name}`))).toEqual([]);
+  }, SCRIPT_TIMEOUT);
+});
+
+/** The files that tell their reader how to build a binary that is missing. */
+const FILES_WITH_BUILD_HINTS = [
+  "packages/tddy-web/cypress.config.ts",
+  "packages/tddy-livekit-rpc-web/cypress.config.ts",
+  "packages/tddy-web/cypress/scripts/run-auth-e2e.mjs",
+  "packages/tddy-web/playwright/concurrent-sessions.pw.ts",
+  "packages/tddy-web/cypress/e2e/terminal.cy.ts",
+  "packages/tddy-web/cypress/e2e/terminal-rendering.cy.ts",
+  "packages/tddy-web/cypress/e2e/terminal-large-segmented-echo.cy.ts",
+  "packages/tddy-web/cypress/e2e/app-routing-daemon.cy.ts",
+];
+
+describe("the hint for a missing binary", () => {
+  test.each(FILES_WITH_BUILD_HINTS)("in %s names no cargo command", (file) => {
+    expect(readFileSync(join(ROOT, file), "utf8")).not.toMatch(/\bcargo (build|run)\b/);
+  });
+
+  test.each(FILES_WITH_BUILD_HINTS)("in %s names only binaries scripts/bazel-bins.sh can build", (file) => {
+    // Given
+    const table = readFileSync(join(ROOT, "bazel", "binaries.tsv"), "utf8");
+    const buildable = [...table.matchAll(/^([^#\t\n]+)\t/gm)].map(([, name]) => name);
+
+    // When
+    const hinted = readFileSync(join(ROOT, file), "utf8")
+      .split("\n")
+      .filter((line) => line.includes("scripts/bazel-bins.sh"))
+      .flatMap((line) => [...line.matchAll(/--bin ([\w/-]+)/g)].map(([, name]) => name));
+
+    // Then
+    expect(hinted.length).toBeGreaterThan(0);
+    expect(hinted.filter((name) => !buildable.includes(name))).toEqual([]);
+  });
 });
 
 describe("snapshot mode", () => {
