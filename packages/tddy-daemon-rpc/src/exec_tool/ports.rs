@@ -370,7 +370,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             &as_exec_tool,
         )?;
         let result_json =
-            run_conversation_worktree_op(&worktree_root, &req.session_id, &req.conversation_id, op)
+            run_conversation_worktree_op(&crate::resolved_git()?, &worktree_root, &req.session_id, &req.conversation_id, op)
                 .await?;
         Ok(Response::new(ConversationWorktreeResponse { result_json }))
     }

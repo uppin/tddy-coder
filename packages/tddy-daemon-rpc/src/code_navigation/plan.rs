@@ -6,6 +6,7 @@
 //! file itself, read through the same listed-file gate `WorktreeService` applies, and the store's
 //! stale reasons are folded in.
 
+use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
 use std::time::Duration;
 
@@ -38,9 +39,10 @@ pub(super) struct PlanRow {
 ///
 /// Ids the file does not carry are the ones the store assigns on load (`op-<n>`), so rows and the
 /// store's events and stale list name an operation alike.
-pub(super) async fn read_plan_rows(root: &Path, rel_path: &str) -> Result<Vec<PlanRow>, Status> {
+pub(super) async fn read_plan_rows(git: &GitProgram, root: &Path, rel_path: &str) -> Result<Vec<PlanRow>, Status> {
     let (root, rel_path) = (root.to_path_buf(), rel_path.to_string());
-    let content = tokio::task::spawn_blocking(move || read_worktree_file_utf8(&root, &rel_path))
+    let git = git.clone();
+    let content = tokio::task::spawn_blocking(move || read_worktree_file_utf8(&git, &root, &rel_path))
         .await
         .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
     if content.truncated {

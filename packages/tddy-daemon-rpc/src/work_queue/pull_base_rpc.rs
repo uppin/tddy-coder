@@ -60,8 +60,10 @@ impl WorkQueueRpcHandler {
         let commit_message = req.commit_message.clone();
         let session_dir_for_op = session_dir.clone();
         let repo_root_for_op = repo_root.clone();
+        let git = crate::resolved_git()?;
         let report = tokio::task::spawn_blocking(move || {
             tddy_work_queue::item_ops::pull_base_into_node_branch(
+                &git,
                 &session_dir_for_op,
                 &repo_root_for_op,
                 &node_id,

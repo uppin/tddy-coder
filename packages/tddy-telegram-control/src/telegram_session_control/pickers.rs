@@ -102,13 +102,13 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         };
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
         let default_ref =
-            effective_integration_base_ref_for_project(&projects_dir, &project.project_id)?;
+            effective_integration_base_ref_for_project(&deps.git, &projects_dir, &project.project_id)?;
         let repo_path = Path::new(&project.main_repo_path);
         if !repo_path.exists() {
             anyhow::bail!("project main repo path does not exist");
         }
         let remote =
-            effective_remote_name_for_project(&projects_dir, &project.project_id, repo_path)?;
+            effective_remote_name_for_project(&deps.git, &projects_dir, &project.project_id, repo_path)?;
         let page_peek = match list_recent_remote_branches_skip(
             &deps.git,
             repo_path,
@@ -292,7 +292,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let intent = cs.workflow.as_ref().and_then(|w| w.branch_worktree_intent);
         let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
         let remote =
-            effective_remote_name_for_project(&projects_dir, &project.project_id, repo_path)?;
+            effective_remote_name_for_project(&deps.git, &projects_dir, &project.project_id, repo_path)?;
         // Read the routing snapshot before modifying cs — the pending session's agent decides
         // whether its new branch is named here (`branch_name_required`) or by the start.
         let pre_snap = read_changeset_routing_snapshot(&session_dir).unwrap_or_default();
@@ -314,7 +314,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             }
             if intent == Some(BranchWorktreeIntent::NewBranchFromBase) {
                 let default_ref =
-                    effective_integration_base_ref_for_project(&projects_dir, &project.project_id)?;
+                    effective_integration_base_ref_for_project(&deps.git, &projects_dir, &project.project_id)?;
                 let wf = cs.workflow.get_or_insert_with(Default::default);
                 wf.selected_integration_base_ref = Some(default_ref);
                 wf.selected_branch_to_work_on = None;

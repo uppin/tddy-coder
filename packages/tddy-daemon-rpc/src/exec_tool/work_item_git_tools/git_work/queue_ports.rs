@@ -96,7 +96,7 @@ pub(crate) async fn fetch_the_queue_remote(
     let Some(gate) = env.git_key_gate.as_ref() else {
         return git(repo_root, &["fetch", "--quiet", remote]).map(drop);
     };
-    settle_the_remote_key(
+    settle_the_remote_key(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, 
         gate.as_ref(),
         repo_root,
         remote,
@@ -196,12 +196,12 @@ impl QueueGit for DaemonQueueWorld<'_> {
         // The fork point is read, never invented: rebasing from a guessed base replays the wrong
         // commits.
         let old_base =
-            tddy_work_queue::git_ops::merge_base(&worktree, branch, &base_ref).map_err(|e| {
+            tddy_work_queue::git_ops::merge_base(&tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?, &worktree, branch, &base_ref).map_err(|e| {
                 failed(format!(
                     "the fork point of {branch} on {onto} is unknown: {e}"
                 ))
             })?;
-        tddy_work_queue::git_ops::rebase_onto(&self.repo_root, &base_ref, &old_base, branch)
+        tddy_work_queue::git_ops::rebase_onto(&tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?, &self.repo_root, &base_ref, &old_base, branch)
             .map_err(|e| failed(format!("rebase of {branch} onto {onto} failed: {e}")))
     }
 
@@ -236,7 +236,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
             is_active: false,
             codebase: None,
         };
-        tddy_worktree_service::session_git_ops::run_git_op(
+        tddy_worktree_service::session_git_ops::run_git_op(&tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?, 
             &target,
             GitOp::Push {
                 force_with_lease: true,

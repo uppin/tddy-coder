@@ -157,7 +157,18 @@ impl DaemonProjectHome {
         } else if is_project_home_terminal_tool(&req.tool_name) {
             execute_project_home_terminal_tool(self, home, &req.tool_name, &req.args_json).await
         } else {
-            execute_project_home_tool(self, home, &req.tool_name, &req.args_json).await
+            match crate::resolved_git() {
+                Ok(git) => {
+                    execute_project_home_tool(&git, self, home, &req.tool_name, &req.args_json).await
+                }
+                Err(e) => tddy_tool_engine::ToolOutcome {
+                    result_json: serde_json::json!({ "error": e.message() }).to_string(),
+                    is_error: true,
+                    error_message: e.message().to_string(),
+                    job_id: String::new(),
+                    job_running: false,
+                },
+            }
         };
         ExecuteToolResponse {
             result_json: outcome.result_json,

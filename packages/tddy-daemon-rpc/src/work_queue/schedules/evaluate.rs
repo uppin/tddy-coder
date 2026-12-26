@@ -190,10 +190,13 @@ impl ScheduleCtx<'_> {
         })
         .await;
         let wanted: Vec<String> = queue.schedules.iter().map(|s| s.item_id.clone()).collect();
-        let inboxes: Result<HashMap<String, Result<Vec<InboxEntry>, String>>, String> = match &flow
+        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string());
+        let inboxes: Result<HashMap<String, Result<Vec<InboxEntry>, String>>, String> = match flow
+            .as_ref()
+            .and_then(|flow| Ok((flow, git.as_ref()?)))
         {
-            Ok(flow) => {
-                read_flow(flow, move |f, items| {
+            Ok((flow, git)) => {
+                read_flow(git, flow, move |f, items| {
                     Ok(wanted
                         .into_iter()
                         .map(|id| {
@@ -322,7 +325,7 @@ impl ScheduleCtx<'_> {
         let worktree = if merge {
             WorktreeVerdict::Clean
         } else {
-            worktree_of(item, self.sessions_base)?
+            worktree_of(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, item, self.sessions_base)?
         };
         Ok(ScheduleSnapshot {
             base_is_trunk: matches!(base, LineEndpoint::Trunk(_)),

@@ -7,6 +7,7 @@
 //! another session of the queue's project), or one inside the project's main repository. The
 //! browser's uploads ride the staged path in the RPC instead — no agent stages bytes.
 
+use tddy_git_exec_contract::GitProgram;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
@@ -29,7 +30,7 @@ pub(super) struct FileEnv {
 
 /// Run one file op against `env`'s queue. The queue id is the owner session's, which is what roots
 /// the artifact arm and names the files' directory.
-pub(super) async fn run(env: &OpEnv, files: &FileEnv, op: WorkQueueOp) -> Result<Value, String> {
+pub(super) async fn run(git: &GitProgram, env: &OpEnv, files: &FileEnv, op: WorkQueueOp) -> Result<Value, String> {
     let queue_id = env.queue_id.clone().ok_or_else(|| {
         "the work item's files are addressed by the queue they belong to: name queue_id".to_string()
     })?;
@@ -53,7 +54,7 @@ pub(super) async fn run(env: &OpEnv, files: &FileEnv, op: WorkQueueOp) -> Result
             source,
         } => {
             let (bytes, size_bytes) =
-                read_source(env, files, &queue_id, &source).map_err(|e| format!("attach: {e}"))?;
+                read_source(git, env, files, &queue_id, &source).map_err(|e| format!("attach: {e}"))?;
             if size_bytes > files.max_attachment_bytes {
                 return Err(format!(
                     "attach: '{basename}' is {size_bytes} bytes; a work item file is at most {}",
@@ -136,7 +137,7 @@ fn files_answer(stack: &tddy_core::changeset::WorkQueue, item_id: &str) -> Resul
 
 /// The bytes one source names, resolved through the host-document gates on this host — the owner
 /// host, wherever the agent sits.
-fn read_source(
+fn read_source(git: &GitProgram, 
     env: &OpEnv,
     files: &FileEnv,
     queue_id: &str,
@@ -174,7 +175,7 @@ fn read_source(
             relative_path.clone(),
         ),
     };
-    let resolved = resolve_host_document(
+    let resolved = resolve_host_document(git, 
         &files.os_user,
         &files.tddy_data_dir,
         &files.staging_base_dir,

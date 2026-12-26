@@ -60,13 +60,22 @@ impl ProjectRpcHandler {
         caller: &ProjectCaller,
         row: &ProjectData,
     ) -> ProjectEntry {
-        let default_remote = entries::resolve_default_remote_or_empty(
-            &caller.projects_dir,
-            &row.project_id,
-            &PathBuf::from(&row.main_repo_path),
-            &caller.os_user,
-        )
-        .await;
+        let default_remote = match crate::resolved_git() {
+            Ok(git) => {
+                entries::resolve_default_remote_or_empty(
+                    &git,
+                    &caller.projects_dir,
+                    &row.project_id,
+                    &PathBuf::from(&row.main_repo_path),
+                    &caller.os_user,
+                )
+                .await
+            }
+            Err(e) => {
+                log::warn!("list project {}: no default remote: {}", row.project_id, e.message());
+                String::new()
+            }
+        };
         entries::project_entry_from(row, caller.local_id.clone(), default_remote)
     }
 

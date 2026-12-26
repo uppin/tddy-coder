@@ -280,7 +280,7 @@ impl WorkQueueRpcHandler {
         let ref_daemon = read.ref_daemon.trim();
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
-            let resolved = tddy_session_files::host_documents::resolve_host_document(
+            let resolved = tddy_session_files::host_documents::resolve_host_document(&crate::resolved_git()?, 
                 &call.os_user,
                 &self.tddy_data_dir,
                 &self.staging_base_dir,
