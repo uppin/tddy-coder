@@ -301,6 +301,9 @@ fn default_log_config_respects_log_level_override() {
     assert_eq!(config.default.level, log::LevelFilter::Trace);
 }
 
+/// `serial_test` reports its lock at `debug` through the same global logger, from the threads that
+/// are waiting for the test holding it, so its records are muted: the logger under test then receives
+/// only what that test logs.
 fn log_config_with_default_output(output_yaml: &str) -> LogConfig {
     let yaml = format!(
         r#"
@@ -308,6 +311,12 @@ loggers:
   default:
     output: {output_yaml}
     format: "{{timestamp}} [{{level}}] [{{target}}] {{message}}"
+  muted:
+    output: mute
+policies:
+  - selector:
+      target: "serial_test::*"
+    logger: muted
 default:
   level: debug
   logger: default

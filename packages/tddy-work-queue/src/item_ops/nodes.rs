@@ -10,7 +10,7 @@ use super::order::assign_missing_display_order;
 use super::repoint::{realign_node_to_effective_base, NodeBranch};
 use super::{
     append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
-    WorkQueueHome,
+    SessionWorkQueue, WorkQueueHome,
 };
 
 /// Input for [`add_work_item`]. A struct rather than positional params since several
@@ -317,17 +317,18 @@ fn remove_node_reparenting_children(
 /// [`repoint_work_item`]: super::repoint_work_item
 pub fn set_work_item_parents(
     git: &GitProgram,
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     node_id: &str,
     parents: &[String],
     default_branch: &str,
     gh: &dyn tddy_github::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
+    let session_dir = session.session_dir;
     use tddy_core::changeset::update_stack_atomic;
     const OP: &str = "set_work_item_parents";
 
-    let stack = tddy_core::changeset::read_session_stack(session_dir)
+    let stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
         .unwrap_or_default();
     if stack.node(node_id).is_none() {
@@ -344,7 +345,7 @@ pub fn set_work_item_parents(
     }
     reject_if_cyclic(&candidate, OP)?;
 
-    update_stack_atomic(session_dir, |stack| {
+    update_stack_atomic(session.fs.clone(), session_dir, |stack| {
         assign_missing_display_order(stack);
         if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
             node.parents = parents.to_vec();
@@ -352,7 +353,7 @@ pub fn set_work_item_parents(
     })
     .map_err(|e| format!("{OP}: failed to write stack: {e}"))?;
 
-    let moved = reload_moved_node(session_dir, node_id)?;
+    let moved = reload_moved_node(session, node_id)?;
 
     // A node that owns no branch is a plan-only move: there is nothing to rebase and no pull request
     // of its own to re-target, so the persisted parent change is the whole effect.
@@ -360,7 +361,7 @@ pub fn set_work_item_parents(
         realign_node_to_effective_base(
             git,
             OP,
-            session_dir,
+            session,
             repo_root,
             NodeBranch {
                 node_id,
@@ -381,9 +382,9 @@ pub fn set_work_item_parents(
 /// or the web's start-session path through `link_work_item_to_session`) can bind a branch to
 /// this node in between. Gating on the snapshot's value would persist the new parents and silently
 /// skip the rebase, the force-push and the PR re-target — while reporting success.
-fn reload_moved_node(session_dir: &Path, node_id: &str) -> Result<WorkItem, String> {
+fn reload_moved_node(session: &SessionWorkQueue<'_>, node_id: &str) -> Result<WorkItem, String> {
     const OP: &str = "set_work_item_parents";
-    tddy_core::changeset::read_session_stack(session_dir)
+    tddy_core::changeset::read_session_stack(session.fs.clone(), session.session_dir)
         .map_err(|e| format!("{OP}: failed to reload node: {e}"))?
         .unwrap_or_default()
         .node(node_id)

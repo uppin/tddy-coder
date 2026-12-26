@@ -138,7 +138,8 @@ fn a_session_with_a_git_worktree() -> ACloneSession {
     }))
     .expect("metadata");
     metadata.repo_path = Some(worktree.display().to_string());
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("write metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("write metadata");
     let launcher = Arc::new(RecordingLauncher {
         launches: Mutex::new(Vec::new()),
     });

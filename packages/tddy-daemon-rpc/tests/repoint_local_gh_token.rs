@@ -17,7 +17,7 @@ use std::sync::Arc;
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::a_session_metadata;
-use tddy_core::{write_session_github_source, SessionGithubSource};
+use tddy_core::{write_session_github_source_on, SessionGithubSource};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::GithubCli;
@@ -84,7 +84,8 @@ fn a_repoint_of_a_started_node_in_a_project(local_gh: bool) -> World {
 
     let dir = world.session_dir();
     fs::create_dir_all(&dir).unwrap();
-    tddy_core::write_session_metadata(
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
         &dir,
         &a_session_metadata()
             .with_session_id(ORCHESTRATOR)
@@ -93,6 +94,7 @@ fn a_repoint_of_a_started_node_in_a_project(local_gh: bool) -> World {
     )
     .unwrap();
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &dir,
         Changeset {
             recipe: Some("pr-stack".to_string()),
@@ -150,7 +152,7 @@ impl World {
 
     /// The session started with `source` recorded, as a start that named one does.
     fn started_with(&self, source: SessionGithubSource) -> &Self {
-        write_session_github_source(&self.session_dir(), source).unwrap();
+        write_session_github_source_on(&tddy_fs::DiskFs, &self.session_dir(), source).unwrap();
         self
     }
 

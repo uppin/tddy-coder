@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_core::agent_activity::{
-    append_agent_activity, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+    append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 use tddy_core::session_activity::SessionActivityStatus;
 use tddy_daemon_kernel::AgentActivityHub;
@@ -345,7 +345,12 @@ fn the_store_seeds_from_the_durable_activity_log_when_there_is_no_acp_transcript
     // Given a daemon-hosted session, which writes only agent-activity.jsonl
     let temp = tempfile::tempdir().unwrap();
     let session_dir = a_session_dir(temp.path(), "activity-only-1");
-    append_agent_activity(&session_dir, &a_read_record("call-1", STATUS_RUNNING)).unwrap();
+    append_agent_activity_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_read_record("call-1", STATUS_RUNNING),
+    )
+    .unwrap();
     let store = SessionAgentInferenceStore::new();
 
     // When

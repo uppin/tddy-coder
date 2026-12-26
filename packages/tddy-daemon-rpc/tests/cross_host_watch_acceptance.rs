@@ -122,11 +122,11 @@ fn session_dir(host: &Host, session_id: &str) -> PathBuf {
 
 fn records_a_running_claude_session(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.pid = Some(std::process::id());
     meta.activity_status = Some("Running".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 /// `started`'s changeset names `orchestrator` — on `orchestrator_host`, or this host for `None` —
@@ -138,10 +138,10 @@ fn records_its_orchestrator(
     orchestrator_host: Option<&str>,
 ) {
     let dir = session_dir(host, started);
-    let mut changeset = tddy_core::read_changeset(&dir).unwrap_or_default();
+    let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &dir).unwrap_or_default();
     changeset.orchestrator_session_id = Some(orchestrator.to_string());
     changeset.orchestrator_daemon_instance_id = orchestrator_host.map(str::to_string);
-    tddy_core::write_changeset(&dir, &changeset).unwrap();
+    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &changeset).unwrap();
 }
 
 // ── what the sessions call, each on its own host ─────────────────────────────────────────────
@@ -736,8 +736,12 @@ async fn a_remote_childs_event_wakes_its_idle_orchestrator() {
     // Given the orchestrator idles in its main terminal, watching its sessions with a wake
     let world = a_world().await;
     let agent = RecordingAgent::on_the_main_terminal_of(&world.a, &world.orchestrator).await;
-    tddy_core::update_activity_status(&session_dir(&world.a, &world.orchestrator), "Done")
-        .expect("the status is recorded");
+    tddy_core::update_activity_status_on(
+        &tddy_fs::DiskFs,
+        &session_dir(&world.a, &world.orchestrator),
+        "Done",
+    )
+    .expect("the status is recorded");
     world
         .the_orchestrator_watches_its_sessions(&["question"], true)
         .await;

@@ -13,3 +13,4 @@
 | Run | Lines | Note |
 |---|---|---|
 | 2026-12-08 | 509 → 509 | #1174 (`#bounds` n15): the `project_home/daemon_home.rs` move re-pointed a caller here; no line added or removed. First record for this file |
+| 2026-12-26 | 512 | **worse** by 3 (509 → 512): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |

@@ -60,7 +60,10 @@ async fn a_daemon_with_an_attached_page(page: APage) -> ADaemon {
             Some(data_dir.clone()),
             users.clone(),
         )),
-        sessions: Arc::new(SessionsDirSource::new(Some(data_dir.clone()))),
+        sessions: Arc::new(SessionsDirSource::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            Some(data_dir.clone()),
+        )),
         callers: Arc::new(TokenCallerResolver::new(
             host.session_tokens()
                 .expect("the signing host holds the daemon's session tokens"),
@@ -192,7 +195,8 @@ fn seed_session(sessions_base: &Path, session_id: &str, project_id: &str) {
         .with_project_id(project_id)
         .with_repo_path("/tmp/tddy-coder")
         .build();
-    tddy_core::write_session_metadata(&session_dir, &metadata).expect("session metadata");
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+        .expect("session metadata");
 }
 
 impl ADaemon {

@@ -325,19 +325,20 @@ impl ProjectNotificationLog {
             anyhow::anyhow!("no sessions directory for OS user {}", notification.os_user)
         })?;
         let session_dir = unified_session_dir_path(&sessions_base, &notification.session_id);
-        let metadata = tddy_core::read_session_metadata(&session_dir).map_err(|e| {
-            anyhow::anyhow!(
-                "session {} has no readable record: {e}",
-                notification.session_id
-            )
-        })?;
+        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| {
+                anyhow::anyhow!(
+                    "session {} has no readable record: {e}",
+                    notification.session_id
+                )
+            })?;
         if metadata.project_id.is_empty() {
             return Ok(None);
         }
         // No changeset at all: a session nobody started. One that exists but cannot be read is a
         // delivery error — recording it as "no orchestrator" would silently drop it from its
         // orchestrator's `started_by_me` view.
-        let orchestrator = match tddy_core::read_changeset(&session_dir) {
+        let orchestrator = match tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(changeset) => changeset.orchestrator_session_id,
             Err(WorkflowError::ChangesetMissing(_)) => None,
             Err(e) => {

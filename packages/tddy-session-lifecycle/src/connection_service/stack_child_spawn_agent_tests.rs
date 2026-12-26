@@ -186,6 +186,7 @@ impl AnOrchestrator {
         )
         .expect("write orchestrator metadata");
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &dir,
             Changeset {
                 ..Changeset::default()
@@ -224,7 +225,7 @@ impl AnOrchestrator {
 
     /// The session type a spawned child's `.session.yaml` records.
     fn session_type_of(&self, session_id: &str) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the child records its metadata")
             .session_type
     }

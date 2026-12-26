@@ -150,6 +150,7 @@ impl Orchestrator {
         )
         .expect("write orchestrator metadata");
         tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &dir,
             Changeset {
                 ..Changeset::default()
@@ -537,9 +538,12 @@ async fn a_conversation_of_any_session_type_is_started_through_the_universal_sta
     .await;
     assert_eq!(done["state"], "succeeded", "{done}");
     let child = done["session_id"].as_str().expect("the started session");
-    let metadata = tddy_core::read_session_metadata(&orchestrator.session_dir(child)).unwrap();
+    let metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &orchestrator.session_dir(child))
+            .unwrap();
     assert_eq!(metadata.session_type.as_deref(), Some("workspace"));
-    let changeset = tddy_core::read_changeset(&orchestrator.session_dir(child)).unwrap();
+    let changeset =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &orchestrator.session_dir(child)).unwrap();
     assert_eq!(changeset.branch.as_deref(), Some("conversation/universal"));
     assert_eq!(
         changeset.orchestrator_session_id.as_deref(),

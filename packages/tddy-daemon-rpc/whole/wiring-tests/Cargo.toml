@@ -23,6 +23,7 @@ tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-rpc = { path = "../.." }
 tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs = { path = "../../../tddy-fs" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }

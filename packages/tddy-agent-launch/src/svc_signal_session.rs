@@ -1,6 +1,6 @@
 use crate::launch_ports::LaunchSessions;
 use std::path::Path;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_rpc::Status;
 
 /// The pid of the main agent `cli` or `sandboxes` hold for `session_id`: its main terminal's
@@ -31,7 +31,8 @@ pub async fn signal_held_session(
     session_id: &str,
     signal: i32,
 ) -> Result<String, Status> {
-    read_session_metadata(session_dir).map_err(|_| Status::not_found("session not found"))?;
+    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        .map_err(|_| Status::not_found("session not found"))?;
     // A tool session's `tddy-coder` is held by its spawn backend as a process tab: it is signalled
     // through that tab, never through the pid the session's record names.
     if cli.process_tab(session_id).await.is_some() {

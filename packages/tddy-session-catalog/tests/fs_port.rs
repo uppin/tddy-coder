@@ -1,11 +1,11 @@
 //! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
 
-use tddy_fs::Fs;
+use tddy_fs_testing::Fs;
 
 #[test]
 fn the_registry_key_is_the_canonical_session_dir_through_the_fs_port() {
     // Given — a session directory that exists only in memory.
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let session_dir = std::path::Path::new("/sessions/abc");
     fs.create_dir_all(session_dir).expect("the session dir");
 

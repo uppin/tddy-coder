@@ -252,9 +252,10 @@ impl AStubDaemon {
             &self._dir.path().join("tddy"),
             &started.session_id,
         );
-        let mut meta = tddy_core::read_session_metadata(&dir).expect("session metadata");
+        let mut meta =
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta)
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
             .expect("the home role is recorded");
         started.session_id
     }

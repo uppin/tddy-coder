@@ -3,7 +3,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_core::agent_activity::{
-    append_agent_activity, read_all_sequenced_agent_activity, AgentActivityRecord,
+    append_agent_activity_on, read_all_sequenced_agent_activity_on, AgentActivityRecord,
     SequencedActivity,
 };
 use tddy_tool_engine::session_follow::{
@@ -192,12 +192,12 @@ impl ASessionLog {
 
     /// The hooks record `row`.
     fn records(&self, row: &AgentActivityRecord) -> &Self {
-        append_agent_activity(self.0.path(), row).unwrap();
+        append_agent_activity_on(&tddy_fs::DiskFs, self.0.path(), row).unwrap();
         self
     }
 
     fn calls(&self) -> Vec<SequencedActivity> {
-        read_all_sequenced_agent_activity(self.0.path()).unwrap()
+        read_all_sequenced_agent_activity_on(&tddy_fs::DiskFs, self.0.path()).unwrap()
     }
 }
 

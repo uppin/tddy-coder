@@ -17,7 +17,7 @@ use std::time::Duration;
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     session_target, DeleteSessionRequest, ListSessionsRequest, ResumeSessionRequest,
@@ -216,7 +216,7 @@ impl ADaemonWithATarget {
             .await
             .inspect(|session_id| {
                 let _started_anyway = AJailGuard(
-                    read_session_metadata(&self.session_dir(session_id))
+                    read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
                         .ok()
                         .and_then(|metadata| metadata.pid),
                 );
@@ -362,8 +362,8 @@ async fn a_started_target_session_records_its_target() {
 
     // Then the record names the target and its worktree there — and no ssh exec host, which is the
     // other mode
-    let metadata =
-        read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml is written");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect(".session.yaml is written");
     let worktree_on_the_target = daemon
         .target
         .worktree_of(&session_id)
@@ -628,7 +628,8 @@ async fn a_resume_restores_the_roster_of_a_target_session_by_each_tabs_own_chain
     let first = daemon.the_agent_on_the_target(&session_id).await;
     daemon.stop(&session_id).await;
     the_agent_has_ended(&first).await;
-    tddy_core::tab_roster::write_tab_roster(
+    tddy_core::tab_roster::write_tab_roster_on(
+        &tddy_fs::DiskFs,
         &daemon.session_dir(&session_id),
         &tddy_core::tab_roster::TabRoster {
             tabs: vec![
@@ -682,7 +683,7 @@ async fn a_target_session_starts_when_the_daemon_host_has_no_agent() {
 
     // And the session records the target it runs on
     assert_eq!(
-        read_session_metadata(&daemon.session_dir(&session_id))
+        read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
             .expect(".session.yaml is written")
             .target,
         Some(tddy_core::SessionTarget::ssh(TARGET_ALIAS))
@@ -782,7 +783,8 @@ async fn a_tmux_run_on_the_target_runs_the_agent_in_tmux_there_and_records_its_t
     let agent = daemon.the_agent_on_the_target(&session_id).await;
 
     // Then its agent runs in the session's tmux session there, which the session records
-    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(
         (
             agent.is_alive(),
@@ -810,7 +812,8 @@ async fn a_target_start_with_no_tmux_choice_runs_its_agent_in_tmux() {
 
     // Then its agent runs in the session's tmux session there — the target default — which the
     // session records
-    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(
         (
             agent.is_alive(),
@@ -1065,8 +1068,8 @@ async fn a_workspace_session_on_a_target_cuts_its_worktree_there() {
         .expect("a workspace start on a reachable target succeeds");
 
     // Then the record names the target and the worktree cut on it, and the target holds it
-    let metadata =
-        read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml is written");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect(".session.yaml is written");
     let worktree_on_the_target = daemon.target.worktree_of(&session_id);
     assert_eq!(
         (
@@ -1128,8 +1131,8 @@ async fn a_home_directory_workspace_on_a_target_runs_in_the_target_users_home() 
         .expect("a home-directory workspace start on a reachable target succeeds");
 
     // Then the session runs in the target login's home — the stand-in machine's `$HOME` is its root
-    let metadata =
-        read_session_metadata(&daemon.session_dir(&session_id)).expect(".session.yaml is written");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect(".session.yaml is written");
     assert_eq!(
         (metadata.target.clone(), metadata.repo_path.clone()),
         (

@@ -137,8 +137,12 @@ async fn an_open_conversation(scenario: serde_json::Value) -> OpenConversation {
     std::fs::create_dir_all(&worktree).expect("worktree");
     let session_dir = unified_session_dir_path(sessions.path(), SESSION_ID);
     std::fs::create_dir_all(&session_dir).expect("session dir");
-    tddy_core::write_session_metadata(&session_dir, &a_session_metadata(&worktree))
-        .expect("write session metadata");
+    tddy_core::write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &a_session_metadata(&worktree),
+    )
+    .expect("write session metadata");
     let launcher_dir = sessions.path().join("launcher");
     std::fs::create_dir_all(&launcher_dir).expect("launcher dir");
     std::fs::write(launcher_dir.join("scenario.json"), scenario.to_string())

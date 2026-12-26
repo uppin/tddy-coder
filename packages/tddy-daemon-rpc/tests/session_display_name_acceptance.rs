@@ -51,7 +51,7 @@ impl Host {
 
     /// The name `session_id`'s `.session.yaml` records.
     fn recorded_name_of(&self, session_id: &str) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .unwrap()
             .display_name
     }

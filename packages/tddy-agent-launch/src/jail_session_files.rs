@@ -148,7 +148,7 @@ pub(super) fn write_jail_session_metadata(
             record.session_type,
         )
     };
-    tddy_core::write_session_metadata(session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     Ok(())
 }
@@ -193,7 +193,8 @@ mod tests {
         write_jail_session_metadata(&jail, record).expect("the metadata writes");
 
         // Then it already reads `Started`
-        let meta = tddy_core::read_session_metadata(&session_dir).expect("it reads back");
+        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+            .expect("it reads back");
         assert_eq!(meta.activity_status.as_deref(), Some("Started"));
     }
 }

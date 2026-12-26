@@ -45,7 +45,10 @@ impl BuildContext {
                 Some(tddy_data_dir.clone()),
                 users.clone(),
             )),
-            sessions: Arc::new(SessionsDirSource::new(Some(tddy_data_dir.clone()))),
+            sessions: Arc::new(SessionsDirSource::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                Some(tddy_data_dir.clone()),
+            )),
             callers: Arc::new(TokenCallerResolver::new(
                 mount.session_tokens.clone(),
                 users,

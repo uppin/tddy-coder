@@ -160,7 +160,8 @@ impl Harness {
         );
         meta.repo_path = Some(worktree.path().display().to_string());
         meta.sandbox = Some(false);
-        tddy_core::write_session_metadata(&session_dir, &meta).expect("write session metadata");
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+            .expect("write session metadata");
 
         let tools = LocalExecTools::new(
             TaskRegistry::new(),

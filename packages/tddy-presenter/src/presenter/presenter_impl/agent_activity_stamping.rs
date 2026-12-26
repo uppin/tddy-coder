@@ -18,7 +18,7 @@ use std::sync::mpsc;
 use pretty_assertions::assert_eq;
 
 use super::Presenter;
-use crate::agent_activity::{read_agent_activity, AgentActivityRecord, STATUS_COMPLETED};
+use crate::agent_activity::{read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
 use crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe;
 use crate::presenter::WorkflowEvent;
 use crate::workflow::recipe::WorkflowRecipe;
@@ -129,7 +129,8 @@ fn the_agent_makes(presenter: &mut Presenter, events: Vec<WorkflowEvent>) {
 /// The single call recorded in this session's `agent-activity.jsonl`, running and terminal rows
 /// already coalesced by the read side.
 fn the_recorded_call(session_dir: &Path) -> AgentActivityRecord {
-    let records = read_agent_activity(session_dir).expect("must read the activity log");
+    let records =
+        read_agent_activity_on(&tddy_fs::DiskFs, session_dir).expect("must read the activity log");
     assert_eq!(records.len(), 1, "expected exactly one recorded call");
     records.into_iter().next().expect("the one recorded call")
 }

@@ -356,7 +356,8 @@ fn a_session_recording_an_ssh_worktree(worktree: &Path) -> tempfile::TempDir {
     let sessions = tempfile::tempdir().unwrap();
     let session_dir = sessions.path().join("s1");
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_core::session_metadata::write_initial_tool_session_metadata(
+    tddy_core::session_metadata::write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         tddy_core::session_metadata::InitialToolSessionMetadataOpts {
             project_id: "p1".to_string(),
@@ -365,9 +366,9 @@ fn a_session_recording_an_ssh_worktree(worktree: &Path) -> tempfile::TempDir {
         },
     )
     .unwrap();
-    let mut metadata = tddy_core::read_session_metadata(&session_dir).unwrap();
+    let mut metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     metadata.ssh_config_host = Some(SSH_TARGET.to_string());
-    tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
     sessions
 }
 

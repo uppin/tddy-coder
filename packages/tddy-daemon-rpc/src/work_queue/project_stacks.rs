@@ -113,7 +113,10 @@ pub(crate) fn store_status(error: WorkQueueStoreError) -> Status {
 /// queue. Nothing here creates one — a queue exists only because its session was started with one —
 /// so a session owning none is refused with the hint naming how a queue comes to exist.
 pub(crate) fn require_a_stack(session_dir: &Path) -> Result<(), Status> {
-    match tddy_core::changeset::read_session_stack(session_dir) {
+    match tddy_core::changeset::read_session_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        session_dir,
+    ) {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(Status::failed_precondition(format!(
             "session {} has no work queue — {}",
@@ -196,7 +199,7 @@ impl WorkQueueRpcHandler {
     }
 
     pub(crate) fn stack_store(&self, sessions_base: &Path) -> WorkQueueStore {
-        WorkQueueStore::new(sessions_base)
+        WorkQueueStore::with_fs(sessions_base, std::sync::Arc::new(tddy_fs::DiskFs))
     }
 
     /// Forward `req` to the daemon its target's address names, when the target is an address
@@ -263,6 +266,7 @@ impl WorkQueueRpcHandler {
                 )
             }
             WorkQueueTarget::Session(_) => Ok(tddy_core::repo_root_for_session(
+                &tddy_fs::DiskFs,
                 &self.session_dir_for_target(sessions_base, target)?,
             )),
         }

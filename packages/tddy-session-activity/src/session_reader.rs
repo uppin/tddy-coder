@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::{read_session_metadata, SessionMetadata};
+use tddy_core::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 
 /// How live a listed session is (`#live-truth` 3/5,
@@ -127,10 +127,11 @@ pub fn list_sessions_in_dir_on(
         if !fs.exists(&metadata_path) {
             continue;
         }
-        let metadata: SessionMetadata = match read_session_metadata(&session_dir) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
+        let metadata: SessionMetadata =
+            match read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
         let is_active = live.contains(&metadata.session_id);
         let liveness = liveness_of(fs, &session_dir, &metadata.session_id, live);
         let reads_host_paths = tddy_core::reads_host_paths(&metadata);
@@ -229,7 +230,7 @@ mod tests {
     use std::fs;
     use tddy_core::output::SESSIONS_SUBDIR;
     use tddy_core::testing::a_session_metadata;
-    use tddy_core::{write_session_metadata, SessionMetadata};
+    use tddy_core::{write_session_metadata_on, SessionMetadata};
     use tddy_daemon_kernel::live_sessions::LiveSessions;
 
     /// Records `session_id` under `sessions_base`, with `pid` as its recorded pid.
@@ -241,7 +242,7 @@ mod tests {
             Some(pid) => builder.with_pid(pid).build(),
             None => builder.without_pid().build(),
         };
-        write_session_metadata(&dir, &metadata).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
     }
 
     fn is_active_in(entries: &[SessionEntry], session_id: &str) -> bool {
@@ -325,7 +326,7 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        write_session_metadata(&session_dir, &metadata).unwrap();
+        write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
         let entries = list_sessions_in_dir(temp.path(), &LiveSessions::none()).unwrap();
         assert_eq!(entries.len(), 1);

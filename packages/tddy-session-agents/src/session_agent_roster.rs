@@ -345,7 +345,7 @@ impl SessionRoster {
 /// roster is a legitimate answer, so returning one here would tell an in-jail `tddy-tools` that
 /// every agent it was seeded with had been detached.
 fn load_roster(session_id: &str, session_dir: &Path) -> Result<SessionRoster, Status> {
-    let meta = tddy_core::read_session_metadata(session_dir).map_err(|e| {
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()
@@ -369,15 +369,16 @@ fn persist_roster(
     agents: &[SessionAgentRecord],
     rev: u64,
 ) -> Result<(), Status> {
-    let mut meta = tddy_core::read_session_metadata(session_dir).map_err(|e| {
-        Status::internal(format!(
-            "could not read {} to record the roster: {e}",
-            session_dir.display()
-        ))
-    })?;
+    let mut meta =
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
+            Status::internal(format!(
+                "could not read {} to record the roster: {e}",
+                session_dir.display()
+            ))
+        })?;
     meta.agents = agents.to_vec();
     meta.agents_rev = rev;
-    tddy_core::write_session_metadata(session_dir, &meta).map_err(|e| {
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).map_err(|e| {
         Status::internal(format!(
             "could not record the roster in {}: {e}",
             session_dir.display()
@@ -453,7 +454,7 @@ mod tests {
     use tddy_service::proto::types::SessionAgentStatus;
 
     use tddy_core::session_metadata::{
-        write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
+        write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
     };
 
     /// A session directory with a readable `.session.yaml` and no roster. The session id is the
@@ -463,7 +464,8 @@ mod tests {
         let session_id = "1780828020298-store".to_string();
         let dir = parent.path().join(&session_id);
         std::fs::create_dir_all(&dir).expect("create session dir");
-        write_initial_tool_session_metadata(
+        write_initial_tool_session_metadata_on(
+            &tddy_fs::DiskFs,
             &dir,
             InitialToolSessionMetadataOpts {
                 project_id: "project-under-store".to_string(),

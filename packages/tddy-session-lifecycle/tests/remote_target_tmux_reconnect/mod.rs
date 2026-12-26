@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{ListSessionsRequest, SessionService as SessionServiceTrait};
 use tddy_terminal_rpc::proto::terminal_session::StreamReplayMode;
@@ -90,7 +90,8 @@ async fn a_target_start_records_its_owner_subject() {
         .expect("a tmux start on a target succeeds");
 
     // Then the record names who reached the target, for a caller-less re-attach (D3)
-    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     assert_eq!(
         metadata.owner_subject.as_deref(),
         Some(current_os_user().as_str())
@@ -253,7 +254,8 @@ async fn a_reattached_target_main_restarts_its_hook_log_follower() {
 
     // When a hook line is appended on the target after the re-attach — the follower was kept
     // with the tmux session, not with the client, so nothing needs restarting for it to be read
-    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     let token = metadata
         .hook_token
         .expect("the start recorded a hook token");
@@ -264,7 +266,7 @@ async fn a_reattached_target_main_restarts_its_hook_log_follower() {
 
     // Then the follower reads it: the session's activity moves on
     eventually_awaiting("the hook to be read after re-attach", OBSERVE, || async {
-        let status = read_session_metadata(&daemon.session_dir(&session_id))
+        let status = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
             .ok()
             .and_then(|metadata| metadata.activity_status);
         match status.as_deref() {
@@ -610,10 +612,15 @@ async fn daemon_start_leaves_a_pre_subject_target_session_for_resume() {
     daemon.the_agent_on_the_target(&session_id).await;
     daemon.the_main_client_drops(&session_id).await;
     let session_dir = daemon.session_dir(&session_id);
-    let mut metadata = read_session_metadata(&session_dir).expect("metadata reads");
+    let mut metadata =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("metadata reads");
     metadata.owner_subject = None;
-    tddy_core::session_metadata::write_session_metadata(&session_dir, &metadata)
-        .expect("metadata writes");
+    tddy_core::session_metadata::write_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &metadata,
+    )
+    .expect("metadata writes");
     let (fresh, _fresh_manager) = daemon.a_fresh_daemon();
 
     // When the fresh daemon re-attaches at startup
@@ -648,7 +655,8 @@ async fn daemon_start_never_attaches_a_persons_tmux_on_the_target() {
     daemon.the_agent_on_the_target(&session_id).await;
     daemon.stop(&session_id).await;
     let os_user = current_os_user();
-    tddy_core::tab_roster::write_tab_roster(
+    tddy_core::tab_roster::write_tab_roster_on(
+        &tddy_fs::DiskFs,
         &daemon.session_dir(&session_id),
         &TabRoster {
             tabs: vec![TabEntry::new(
@@ -742,7 +750,8 @@ async fn daemon_start_restarts_the_hook_log_follower_of_a_reattached_target_main
     );
 
     // When a hook line is appended on the target after the startup re-attach
-    let metadata = read_session_metadata(&daemon.session_dir(&session_id)).expect("metadata");
+    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+        .expect("metadata");
     let token = metadata
         .hook_token
         .expect("the start recorded a hook token");
@@ -756,9 +765,10 @@ async fn daemon_start_restarts_the_hook_log_follower_of_a_reattached_target_main
         "the hook to be read after startup re-attach",
         OBSERVE,
         || async {
-            let status = read_session_metadata(&daemon.session_dir(&session_id))
-                .ok()
-                .and_then(|metadata| metadata.activity_status);
+            let status =
+                read_session_metadata_on(&tddy_fs::DiskFs, &daemon.session_dir(&session_id))
+                    .ok()
+                    .and_then(|metadata| metadata.activity_status);
             match status.as_deref() {
                 Some("Running") => Ok(()),
                 other => Err(format!("the session's activity so far: {other:?}")),

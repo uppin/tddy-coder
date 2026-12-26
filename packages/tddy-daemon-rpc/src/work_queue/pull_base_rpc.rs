@@ -47,11 +47,12 @@ impl WorkQueueRpcHandler {
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
         require_a_stack(&session_dir)?;
 
-        let repo_root = tddy_core::repo_root_for_session(&session_dir).ok_or_else(|| {
-            Status::failed_precondition(
+        let repo_root = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+            .ok_or_else(|| {
+                Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-        })?;
+            })?;
 
         let strategy = tddy_work_queue::item_ops::BaseSyncStrategy::from_wire(&req.strategy);
         let node_id = req.item_id.trim().to_string();
@@ -64,7 +65,10 @@ impl WorkQueueRpcHandler {
         let report = tokio::task::spawn_blocking(move || {
             tddy_work_queue::item_ops::pull_base_into_node_branch(
                 &git,
-                &session_dir_for_op,
+                &tddy_work_queue::item_ops::SessionWorkQueue {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    session_dir: &session_dir_for_op,
+                },
                 &repo_root_for_op,
                 &tddy_work_queue::item_ops::PullBaseRequest {
                     node_id: &node_id,
@@ -80,11 +84,14 @@ impl WorkQueueRpcHandler {
         .map_err(Status::failed_precondition)?;
 
         // The branch the pull just moved, re-read from disk.
-        let branch = tddy_core::changeset::read_session_stack(&session_dir)
-            .ok()
-            .flatten()
-            .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
-            .unwrap_or_default();
+        let branch = tddy_core::changeset::read_session_stack(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            &session_dir,
+        )
+        .ok()
+        .flatten()
+        .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
+        .unwrap_or_default();
 
         // A sessions-directory walk, two worktree probes and a `git merge-tree` — all blocking, so
         // they go to the blocking pool together rather than tying up a runtime thread for the length

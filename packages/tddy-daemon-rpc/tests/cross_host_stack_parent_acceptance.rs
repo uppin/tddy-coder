@@ -330,7 +330,12 @@ fn a_session(
     (changeset, stack): (Changeset, Option<WorkQueue>),
 ) {
     let dir = unified_session_dir_path(data_dir, session_id);
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(&dir, changeset, stack);
+    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &dir,
+        changeset,
+        stack,
+    );
 }
 
 /// A repository with a real `origin/master` and `branch` pushed to it: the base resolver fetches the

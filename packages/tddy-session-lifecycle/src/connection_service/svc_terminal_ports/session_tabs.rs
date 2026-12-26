@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 use tddy_cli_sessions::cli_session_manager::MAIN_TERMINAL_ID;
 use tddy_cli_sessions::tmux::tmux_session_lives;
 use tddy_core::tab_roster::{
-    read_tab_roster, LaunchNode, AGENT_KIND, HARNESS_PROPERTY, SESSION_PROPERTY, TMUX_ATTACH_KIND,
+    read_tab_roster_on, LaunchNode, AGENT_KIND, HARNESS_PROPERTY, SESSION_PROPERTY,
+    TMUX_ATTACH_KIND,
 };
 
 use super::DaemonSessionHost;
@@ -36,7 +37,7 @@ impl DaemonSessionHost {
     ) -> Result<Vec<SessionTab>, String> {
         let mut tabs: BTreeMap<String, SessionTab> = BTreeMap::new();
         let dir = self.session_dir_of(session_id)?;
-        let recorded = read_tab_roster(&dir).map_err(|error| {
+        let recorded = read_tab_roster_on(&tddy_fs::DiskFs, &dir).map_err(|error| {
             format!(
                 "the tab roster of session {session_id} cannot be read, so not every tab of it can \
                  be ended: {error:#}"

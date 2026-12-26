@@ -17,7 +17,7 @@ use tddy_lsp::LaunchSpec;
 use tddy_zed_extensions::server::client_capabilities;
 use tddy_zed_extensions::wasm::{download_refusal, WasmExtension, CALL_DEADLINE};
 use tddy_zed_extensions::{
-    choose_server, install_from_path, set_wasm_enabled, ExtensionError, ExtensionSettings,
+    choose_server, install_from_path_on, set_wasm_enabled_on, ExtensionError, ExtensionSettings,
     ExtensionsDir, Index, InstallOutcome, ServerChoice, WasmCommandError, WasmHost,
 };
 use wasm_support::{
@@ -66,7 +66,7 @@ async fn an_opted_in_extension_starts_the_server_its_wasm_names() {
     // worktree whose PATH holds fake-ls
     let installed = AnInstalledWasmExtension::built_from_its_source();
     let worktree = AWorktree::with_fake_ls_on_its_path();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a host");
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a host");
 
     // When the language's server is chosen
     let chosen = the_choice_through_the_wasm(
@@ -104,7 +104,7 @@ async fn an_opted_in_extension_starts_the_server_its_wasm_names() {
 fn an_extension_not_opted_in_never_loads_its_wasm() {
     // Given the fixture installed with an extension.wasm no compiler would accept
     let installed = AnInstalledWasmExtension::with_an_unloadable_wasm();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a host");
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a host");
     let load_with = |wasm_enabled: bool| {
         host.load_opted_in(
             &the_index_entry(wasm_enabled),
@@ -129,7 +129,7 @@ fn a_configured_binary_path_wins_over_the_wasm() {
     // binary path
     let installed = AnInstalledWasmExtension::built_from_its_source();
     let worktree = AWorktree::with_fake_ls_on_its_path();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs))
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .expect("a host")
         .with_deadline(A_SHORT_DEADLINE);
     let configured = ServerChoice::Configured {
@@ -150,7 +150,7 @@ fn a_download_call_refuses_the_run_with_the_install_hint() {
     // with no binary path
     let installed = AnInstalledWasmExtension::built_from_its_source();
     let worktree = AWorktree::with_fake_ls_on_its_path();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a host");
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a host");
 
     // When the language's server is chosen
     let refused = the_choice_through_the_wasm(
@@ -174,7 +174,7 @@ fn a_download_call_refuses_the_run_with_the_install_hint() {
 fn an_unsupported_api_version_is_refused_with_the_range() {
     // Given the fixture's manifest claiming zed_extension_api 0.5.0, and no extension.wasm at all
     let installed = AnInstalledWasmExtension::without_its_wasm();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).expect("a host");
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).expect("a host");
 
     // When it is loaded
     let refused = host
@@ -201,7 +201,7 @@ fn a_looping_call_is_stopped_after_the_deadline() {
     // path, and a host with a short deadline
     let installed = AnInstalledWasmExtension::built_from_its_source();
     let worktree = AWorktree::with_fake_ls_on_its_path();
-    let host = WasmHost::new(std::sync::Arc::new(tddy_fs::DiskFs))
+    let host = WasmHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
         .expect("a host")
         .with_deadline(A_SHORT_DEADLINE);
     let mut wasm = a_loaded_fixture_wasm(&host, &installed);
@@ -239,7 +239,7 @@ fn enable_and_disable_wasm_flip_the_index_entry() {
     let installed = AnInstalledWasmExtension::built_from_its_source();
     installed.write_index_with_wasm_enabled(false);
     let recorded = || {
-        Index::load(&installed.extensions)
+        Index::load_on(&tddy_fs_testing::DiskFs, &installed.extensions)
             .expect("the index loads")
             .extensions
             .get(WASM_FIXTURE)
@@ -247,13 +247,28 @@ fn enable_and_disable_wasm_flip_the_index_entry() {
     };
 
     // When it is opted in, then out, and an extension that is not installed is opted in
-    let enabled =
-        set_wasm_enabled(&installed.extensions, WASM_FIXTURE, true).map(|entry| entry.wasm_enabled);
+    let enabled = set_wasm_enabled_on(
+        &tddy_fs_testing::DiskFs,
+        &installed.extensions,
+        WASM_FIXTURE,
+        true,
+    )
+    .map(|entry| entry.wasm_enabled);
     let after_enable = recorded();
-    let disabled = set_wasm_enabled(&installed.extensions, WASM_FIXTURE, false)
-        .map(|entry| entry.wasm_enabled);
+    let disabled = set_wasm_enabled_on(
+        &tddy_fs_testing::DiskFs,
+        &installed.extensions,
+        WASM_FIXTURE,
+        false,
+    )
+    .map(|entry| entry.wasm_enabled);
     let after_disable = recorded();
-    let unknown = set_wasm_enabled(&installed.extensions, "not-installed", true);
+    let unknown = set_wasm_enabled_on(
+        &tddy_fs_testing::DiskFs,
+        &installed.extensions,
+        "not-installed",
+        true,
+    );
 
     // Then the entry follows each command, and the unknown id is refused by name
     assert_eq!(
@@ -276,18 +291,22 @@ fn a_new_version_of_an_opted_in_extension_stays_opted_in() {
     let data = tempfile::TempDir::new().expect("temp data dir");
     let extensions = ExtensionsDir::under_data_dir(data.path());
     let first = the_fixture_source_at_version("0.1.0");
-    let fresh = install_from_path(&extensions, first.path()).map(|outcome| match outcome {
-        InstallOutcome::Installed(entry) => entry.wasm_enabled,
-        other => panic!("a first install is Installed, got {other:?}"),
-    });
-    set_wasm_enabled(&extensions, WASM_FIXTURE, true).expect("opt the fixture in");
+    let fresh = install_from_path_on(tddy_fs_testing::disk_fs(), &extensions, first.path()).map(
+        |outcome| match outcome {
+            InstallOutcome::Installed(entry) => entry.wasm_enabled,
+            other => panic!("a first install is Installed, got {other:?}"),
+        },
+    );
+    set_wasm_enabled_on(&tddy_fs_testing::DiskFs, &extensions, WASM_FIXTURE, true)
+        .expect("opt the fixture in");
 
     // When a new version of it is installed over it
     let second = the_fixture_source_at_version("0.2.0");
-    let replaced = install_from_path(&extensions, second.path()).map(|outcome| match outcome {
-        InstallOutcome::Replaced { entry, .. } => entry.wasm_enabled,
-        other => panic!("a new version is Replaced, got {other:?}"),
-    });
+    let replaced = install_from_path_on(tddy_fs_testing::disk_fs(), &extensions, second.path())
+        .map(|outcome| match outcome {
+            InstallOutcome::Replaced { entry, .. } => entry.wasm_enabled,
+            other => panic!("a new version is Replaced, got {other:?}"),
+        });
 
     // Then a fresh install is not opted in (R1), and the new version keeps the user's opt-in
     assert_eq!((fresh, replaced), (Ok(false), Ok(true)));

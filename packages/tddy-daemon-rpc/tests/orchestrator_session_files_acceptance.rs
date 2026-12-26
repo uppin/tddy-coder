@@ -90,9 +90,11 @@ impl Project {
 
     fn give_role(&self, session_id: &str, role: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).expect("session metadata");
+        let mut meta =
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).expect("session metadata");
         meta.session_role = Some(role.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).expect("write metadata");
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .expect("write metadata");
     }
 
     async fn call(

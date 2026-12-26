@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
+use tddy_fs_contract::Fs;
 use tddy_github::pr_api::{CheckRun, CheckStatus, PrState};
 use tddy_github_inbox::{GithubInbox, InboxError, RepoSlug};
 use tddy_service::proto::work_queue::{
@@ -45,6 +46,7 @@ pub async fn pr_status_view_through_inbox(
 /// `assess::assemble_views`, reading each item's PR through the inbox instead of a synchronous
 /// `GithubPrApi` lookup.
 pub async fn assemble_views_through_inbox(
+    fs: &dyn Fs,
     parent_dir: &Path,
     sessions_root: &Path,
     queue: &WorkQueue,
@@ -55,7 +57,8 @@ pub async fn assemble_views_through_inbox(
     // filesystem-only) view assembly consumes them.
     let mut open_prs: HashMap<String, (u64, String)> = HashMap::new();
     for item in &queue.nodes {
-        let Some(branch) = resolve_stack_node_branch(sessions_root, item).filter(|b| !b.is_empty())
+        let Some(branch) =
+            resolve_stack_node_branch(fs, sessions_root, item).filter(|b| !b.is_empty())
         else {
             continue;
         };
@@ -77,7 +80,7 @@ pub async fn assemble_views_through_inbox(
             open_prs.insert(branch, (pr.number, pr.base_branch));
         }
     }
-    assess::assemble_views_with(parent_dir, sessions_root, queue, |branch| {
+    assess::assemble_views_with(fs, parent_dir, sessions_root, queue, |branch| {
         Ok(open_prs.get(branch).cloned())
     })
 }

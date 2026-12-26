@@ -17,8 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_coding_agent_specs::Capability;
-use tddy_core::pending_question::read_pending_question;
-use tddy_core::read_changeset;
+use tddy_core::pending_question::read_pending_question_on;
+use tddy_core::read_changeset_on;
 use tddy_discovery::subagent::PermissionAnswer;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
 use tddy_service::proto::activity::{
@@ -81,7 +81,7 @@ impl ActivityServiceImpl {
         }
 
         // 2. The question is the one asked for.
-        let question = read_pending_question(&session_dir)
+        let question = read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
             .map_err(|e| Status::internal(format!("cannot read the pending question: {e}")))?
             .filter(|question| !req.request_id.is_empty() && question.request_id == req.request_id)
             .ok_or_else(|| {
@@ -118,7 +118,7 @@ impl ActivityServiceImpl {
     /// Whether the session's orchestrator is served by the daemon it runs on: this one, asked from
     /// its own terminals, or another host, asked over the peer query (`#home-inbox` 10/11).
     async fn orchestrator_is_present(&self, session_dir: &Path) -> bool {
-        let changeset = match read_changeset(session_dir) {
+        let changeset = match read_changeset_on(&tddy_fs::DiskFs, session_dir) {
             Ok(changeset) => changeset,
             Err(e) => {
                 log::debug!(

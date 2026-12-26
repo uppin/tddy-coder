@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::acp::{acp_agent_message, content_block, session_update, AcpAgentMessage};
@@ -358,7 +358,7 @@ impl ACursorHost {
 
     /// The call ids of the session's activity log, each call once, in order.
     fn logged_call_ids(&self) -> Vec<String> {
-        tddy_core::agent_activity::read_agent_activity(&self.session_dir())
+        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, &self.session_dir())
             .expect("the activity log reads")
             .into_iter()
             .map(|record| record.call_id)
@@ -490,7 +490,8 @@ fn write_session(data_dir: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).expect("the session's .session.yaml");
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+        .expect("the session's .session.yaml");
 }
 
 #[tokio::test]

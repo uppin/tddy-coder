@@ -82,7 +82,7 @@ fn write_session_metadata(session_dir: &std::path::Path, repo_path: Option<&str>
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(session_dir, &meta).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta).unwrap();
 }
 
 /// AC(hd-1) — SESSION_ARTIFACT resolves under the caller's os_user data root.

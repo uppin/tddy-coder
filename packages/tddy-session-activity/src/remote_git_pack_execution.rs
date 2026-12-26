@@ -91,7 +91,7 @@ mod tests {
 
     use std::path::Path;
 
-    use tddy_core::{write_session_metadata, SessionMetadata};
+    use tddy_core::{write_session_metadata_on, SessionMetadata};
     use tddy_projects::project_storage::{write_projects, ProjectData};
     use tddy_worktree_service::remote_git_service::{PackExecution, PackExecutionContext};
 
@@ -107,7 +107,8 @@ mod tests {
     ) {
         let session_dir = sessions_base.join("sessions").join(session_id);
         std::fs::create_dir_all(&session_dir).expect("session dir");
-        write_session_metadata(
+        write_session_metadata_on(
+            &tddy_fs::DiskFs,
             &session_dir,
             &SessionMetadata {
                 owner_subject: None,

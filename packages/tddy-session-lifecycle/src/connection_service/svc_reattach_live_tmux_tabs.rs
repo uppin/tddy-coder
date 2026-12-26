@@ -12,10 +12,10 @@ use tddy_agent_launch::claude_cli_tmux::agent_tmux_session_is_alive;
 use tddy_agent_launch::tab_target_shell::TabTargetShell;
 use tddy_cli_sessions::tmux::{agent_tmux_session_name, tmux_session_alive};
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::tab_roster::{
-    read_tab_roster, TabEntry, AGENT_KIND, HARNESS_PROPERTY, OS_USER_PROPERTY, SESSION_PROPERTY,
+    read_tab_roster_on, TabEntry, AGENT_KIND, HARNESS_PROPERTY, OS_USER_PROPERTY, SESSION_PROPERTY,
     TARGET_KIND, TMUX_KIND,
 };
 
@@ -162,7 +162,7 @@ impl Reattach<'_> {
             report.leave(session_id, MAIN_TERMINAL_ID, &skip.to_string());
             return;
         }
-        let roster = match read_tab_roster(&session_dir) {
+        let roster = match read_tab_roster_on(&tddy_fs::DiskFs, &session_dir) {
             Ok(roster) => roster,
             Err(error) => {
                 log::warn!("the tab roster of session {session_id} is not re-attached: {error:#}");
@@ -171,7 +171,7 @@ impl Reattach<'_> {
         };
         // A target session's main may record its tmux node without a `target` node (its
         // `.session.yaml` is the target record): its main is a target chain either way.
-        let session_is_target = read_session_metadata(&session_dir)
+        let session_is_target = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .ok()
             .is_some_and(|metadata| metadata.target.is_some());
         let mut main_in_roster = false;
@@ -236,7 +236,7 @@ impl Reattach<'_> {
     ) {
         // A target main records no roster entry: its `.session.yaml` (`target` + `tmux_session`)
         // is the record, re-attached on its target as its owner subject (`#target-reconnect` 3/3).
-        let target_tmux = read_session_metadata(session_dir)
+        let target_tmux = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .ok()
             .and_then(|metadata| {
                 (metadata.target.is_some())
@@ -249,7 +249,7 @@ impl Reattach<'_> {
             return;
         }
         // A host session's tmux runs here, never in a tmux server of its target.
-        let ran_in_tmux = read_session_metadata(session_dir)
+        let ran_in_tmux = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
             .ok()
             .is_some_and(|metadata| metadata.tmux_session.is_some() && metadata.target.is_none());
         if !ran_in_tmux {
@@ -342,7 +342,7 @@ impl Reattach<'_> {
         if let Some(why) = why_tmux_session_is_not_alive(os_user, name).await {
             return report.leave(session_id, terminal_id, &why);
         }
-        let Some(worktree) = tddy_core::repo_root_for_session(session_dir) else {
+        let Some(worktree) = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, session_dir) else {
             return report.leave(session_id, terminal_id, "the session records no worktree");
         };
         match manager

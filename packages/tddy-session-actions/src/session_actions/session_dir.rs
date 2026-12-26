@@ -14,7 +14,7 @@ use super::{
     derive_repo_key, invoke_action_core, list_action_summaries_on, repo_actions_root,
     ActionSummary, DiscoveryQuery, SessionActionsError,
 };
-use crate::{read_changeset, WorkflowError};
+use crate::{read_changeset_on, WorkflowError};
 
 /// The `list-actions` JSON response: a page of summaries plus the paging coordinates it answers.
 #[derive(Debug, Serialize)]
@@ -28,13 +28,14 @@ pub struct ListActionsResponse {
 
 /// List the actions discoverable from `session_dir`, paged by `query`.
 pub fn list_actions_in_session_dir(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     query: &DiscoveryQuery,
 ) -> Result<ListActionsResponse, SessionActionsError> {
-    let repo_root = load_repo_root(session_dir)?;
+    let repo_root = load_repo_root(fs, session_dir)?;
     let tddy_data_dir = resolve_tddy_data_dir();
     let result = list_action_summaries_on(
-        &tddy_fs::DiskFs,
+        fs,
         Some(session_dir),
         repo_root.as_deref(),
         &tddy_data_dir,
@@ -49,22 +50,13 @@ pub fn list_actions_in_session_dir(
 }
 
 /// Invoke `action_id` with `data_json` against the actions discoverable from `session_dir`.
-pub fn invoke_action_in_session_dir(
-    session_dir: &Path,
-    action_id: &str,
-    data_json: &str,
-) -> Result<serde_json::Value, SessionActionsError> {
-    invoke_action_in_session_dir_on(&tddy_fs::DiskFs, session_dir, action_id, data_json)
-}
-
-/// [`invoke_action_in_session_dir`] through the filesystem port.
 pub fn invoke_action_in_session_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     action_id: &str,
     data_json: &str,
 ) -> Result<serde_json::Value, SessionActionsError> {
-    let repo_root = load_repo_root(session_dir)?;
+    let repo_root = load_repo_root(fs, session_dir)?;
     let tddy_data_dir = resolve_tddy_data_dir();
     let store_root = repo_root.as_ref().map(|r| {
         let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
@@ -73,7 +65,7 @@ pub fn invoke_action_in_session_dir_on(
     });
 
     invoke_action_core(
-        &tddy_fs::DiskFs,
+        fs,
         Some(session_dir),
         store_root.as_deref(),
         repo_root.as_deref(),
@@ -90,8 +82,11 @@ fn resolve_tddy_data_dir() -> PathBuf {
     })
 }
 
-fn load_repo_root(session_dir: &Path) -> Result<Option<PathBuf>, SessionActionsError> {
-    match read_changeset(session_dir) {
+fn load_repo_root(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Result<Option<PathBuf>, SessionActionsError> {
+    match read_changeset_on(fs, session_dir) {
         Ok(cs) => {
             let p = cs
                 .repo_path
