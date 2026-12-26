@@ -37,12 +37,7 @@ fn recipe_arc_for_args(git: &GitProgram, args: &Args) -> anyhow::Result<Arc<dyn 
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(
-        git,
-        name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    )
-    .map_err(|e| anyhow::anyhow!(e))
+    crate::recipe::disk_recipe(git, name).map_err(|e| anyhow::anyhow!(e))
 }
 
 fn validate_recipe_cli(git: &GitProgram, args: &Args) -> anyhow::Result<()> {
@@ -50,13 +45,9 @@ fn validate_recipe_cli(git: &GitProgram, args: &Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(
-        git,
-        name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    )
-    .map(|_| ())
-    .map_err(|e| anyhow::anyhow!(e))
+    crate::recipe::disk_recipe(git, name)
+        .map(|_| ())
+        .map_err(|e| anyhow::anyhow!(e))
 }
 
 fn apply_recipe_from_changeset_if_needed(args: &mut Args) -> anyhow::Result<()> {
@@ -1691,13 +1682,7 @@ fn run_daemon(
         .with_intent_sender(intent_tx)
         .with_recipe_resolver({
             let recipe_git = git.clone();
-            Arc::new(move |name: &str| {
-                crate::resolve_workflow_recipe_from_cli_name(
-                    &recipe_git,
-                    name.trim(),
-                    std::sync::Arc::new(tddy_fs::DiskFs),
-                )
-            })
+            Arc::new(move |name: &str| crate::recipe::disk_recipe(&recipe_git, name))
         });
         let (agent_working_dir, session_artifact_dir, session_dir) = livekit_daemon_workflow_paths(
             &tddy_data_dir,
@@ -2293,11 +2278,7 @@ fn clear_goal_when_not_in_recipe_goal_ids(git: &GitProgram, args: &mut Args) {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(
-        git,
-        recipe_name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    ) else {
+    let Ok(recipe) = crate::recipe::disk_recipe(git, recipe_name) else {
         return;
     };
     let Some(ref g) = args.goal else {
@@ -2337,12 +2318,7 @@ fn apply_agent_from_changeset_if_needed(git: &GitProgram, args: &mut Args) -> an
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let recipe = crate::resolve_workflow_recipe_from_cli_name(
-        git,
-        recipe_name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    )
-    .map_err(|e| anyhow::anyhow!(e))?;
+    let recipe = crate::recipe::disk_recipe(git, recipe_name).map_err(|e| anyhow::anyhow!(e))?;
     let start_goal_id = recipe.start_goal();
     if let Some(agent) = tddy_core::resolve_agent_from_changeset(&cs, start_goal_id.as_str()) {
         args.agent = Some(agent);
@@ -3133,13 +3109,7 @@ fn run_full_workflow_tui(
     .with_intent_sender(intent_tx.clone())
     .with_recipe_resolver({
         let recipe_git = git.clone();
-        Arc::new(move |name: &str| {
-            crate::resolve_workflow_recipe_from_cli_name(
-                &recipe_git,
-                name.trim(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
-            )
-        })
+        Arc::new(move |name: &str| crate::recipe::disk_recipe(&recipe_git, name))
     });
     // Persist + broadcast the agent's own tool calls for this session (served live by the coder
     // participant's `StreamSessionActivity`).

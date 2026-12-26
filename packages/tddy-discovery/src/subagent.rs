@@ -22,6 +22,7 @@ use crate::openai::{
 };
 
 mod grep_context;
+mod local_scan;
 mod permission;
 mod repeated_calls;
 mod replacement;
@@ -35,6 +36,7 @@ mod worktree_reset;
 mod worktree_sync;
 mod yield_condition;
 
+use local_scan::scan_local;
 use transcript::Transcript;
 
 pub use grep_context::{ContextLine, GrepContext, GREP_CONTEXT_LINE_CEILING};
@@ -759,10 +761,6 @@ fn window_content(content: &str, offset: Option<u64>, limit: Option<u64>) -> ser
     })
 }
 
-/// Scan `path` — a file, a directory walked recursively, or the working directory when no path
-/// was named — for `re`, as the raw rg-shaped match events [`grep_file`] pushes. The same scan
-/// `grep_limited`'s Local arm runs; [`grep_context::with_local_windows`] decorates its
-/// output when the call asked for context.
 /// The longest leading run of `pattern`'s components that names a place rather than a
 /// pattern: where a port-driven glob walk starts.
 fn static_prefix(pattern: &str) -> std::path::PathBuf {
@@ -778,69 +776,6 @@ fn static_prefix(pattern: &str) -> std::path::PathBuf {
         prefix.push(".");
     }
     prefix
-}
-
-fn scan_local(
-    fs: &dyn tddy_fs_contract::Fs,
-    re: &Regex,
-    path: Option<&str>,
-) -> Vec<serde_json::Value> {
-    let mut matches: Vec<serde_json::Value> = Vec::new();
-    let search_path = path.unwrap_or(".");
-    let is_file = fs
-        .metadata_follow(std::path::Path::new(search_path))
-        .map(|m| m.kind == tddy_fs_contract::FsKind::File)
-        .unwrap_or(false);
-    if is_file {
-        grep_file(fs, re, search_path, &mut matches);
-    } else {
-        grep_dir(fs, re, search_path, &mut matches);
-    }
-    matches
-}
-
-fn grep_file(
-    fs: &dyn tddy_fs_contract::Fs,
-    re: &Regex,
-    path: &str,
-    matches: &mut Vec<serde_json::Value>,
-) {
-    let Ok(content) = fs.read_to_string(std::path::Path::new(path)) else {
-        return;
-    };
-    for (i, line) in content.lines().enumerate() {
-        if re.is_match(line) {
-            matches.push(serde_json::json!({
-                "type": "match",
-                "data": {
-                    "path": { "text": path },
-                    "line_number": i + 1,
-                    "lines": { "text": line }
-                }
-            }));
-        }
-    }
-}
-
-fn grep_dir(
-    fs: &dyn tddy_fs_contract::Fs,
-    re: &Regex,
-    dir: &str,
-    matches: &mut Vec<serde_json::Value>,
-) {
-    let Ok(entries) = fs.read_dir(std::path::Path::new(dir)) else {
-        return;
-    };
-    for path in entries {
-        let Some(path_str) = path.to_str() else {
-            continue;
-        };
-        match fs.metadata(&path).map(|m| m.kind) {
-            Ok(tddy_fs_contract::FsKind::File) => grep_file(fs, re, path_str, matches),
-            Ok(tddy_fs_contract::FsKind::Dir) => grep_dir(fs, re, path_str, matches),
-            _ => continue,
-        }
-    }
 }
 
 /// Canonical exec-tool names a subagent can declare as replaced (mirrors
