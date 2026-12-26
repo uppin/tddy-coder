@@ -88,27 +88,39 @@ impl WorkspaceIndex {
             _ => changes,
         };
         if !changes.is_empty() {
-            // After the server knows, so what the store asks it reads the tree as it now is.
-            let loaded = self.plans_of(root).await;
-            reresolve_loaded_plans(loaded, root, &service.client, &changes).await?;
-            log::info!(
-                target: "tddy_index_daemon::index",
-                "told the server for {} of {} file change(s) on disk since its last request",
-                root.display(),
-                changes.len()
-            );
-            log::debug!(
-                target: "tddy_index_daemon::index",
-                "changes told for {}: {}",
-                root.display(),
-                described(&changes)
-            );
+            self.reresolve_plans_over(root, &service.client, &changes)
+                .await?;
         }
         log::debug!(
             target: "tddy_index_daemon::index",
             "serving {} from the warm index", root.display()
         );
         Ok(Arc::clone(&service.client))
+    }
+
+    /// Re-resolve `root`'s loaded plans against `changes`, once its server knows of them, so what
+    /// the store asks it reads the tree as it now is.
+    async fn reresolve_plans_over(
+        &self,
+        root: &Path,
+        client: &Arc<LspClient>,
+        changes: &[(PathBuf, FileChange)],
+    ) -> Result<(), Status> {
+        let loaded = self.plans_of(root).await;
+        reresolve_loaded_plans(loaded, root, client, changes).await?;
+        log::info!(
+            target: "tddy_index_daemon::index",
+            "told the server for {} of {} file change(s) on disk since its last request",
+            root.display(),
+            changes.len()
+        );
+        log::debug!(
+            target: "tddy_index_daemon::index",
+            "changes told for {}: {}",
+            root.display(),
+            described(changes)
+        );
+        Ok(())
     }
 
     /// Drop a Bazel root's Rust server when a file its project was made from has changed since the
