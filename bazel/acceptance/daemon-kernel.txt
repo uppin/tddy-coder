@@ -143,9 +143,9 @@ test  //packages/tddy-worktree-service:test-worktrees_acceptance
 test  //packages/tddy-worktree-service:test-worktrees_rpc
 excluded packages/tddy-worktree-service/tests/real_git_interop.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
 excluded packages/tddy-worktree-service/tests/remote_git_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/remote_git_ssh_serve_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/target_worktree_actions_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
-excluded packages/tddy-worktree-service/tests/target_worktree_stats_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-worktree-service.md
+test  //packages/tddy-worktree-service:test-remote_git_ssh_serve_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
+nonhermetic-test host-tools //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
 build //packages/tddy-app-debug:tddy-app-debug
 test  //packages/tddy-app-debug:tddy-app-debug-unit
 test  //packages/tddy-app-debug:test-audit
