@@ -4,8 +4,8 @@
 //! and so the fallback `remove_dir_all` checks its result honestly instead of logging success on
 //! failure.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage;
 use tddy_worktree_service::worktrees;
@@ -58,7 +58,8 @@ pub(crate) fn remove_managed_worktree_dir(
     }
 }
 
-pub(super) fn remove_session_worktree(git: &GitProgram, 
+pub(super) fn remove_session_worktree(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     projects_dir: Option<&Path>,
     session_id: &str,
@@ -120,7 +121,8 @@ pub(super) fn remove_session_worktree(git: &GitProgram,
                 match remove_managed_worktree_dir(fs, &worktree, session_id) {
                     FallbackRemovalOutcome::Removed | FallbackRemovalOutcome::AlreadyGone => {
                         tddy_worktree_service::bazel_cache::release_on_this_host(&worktree);
-                        prune_worktree_registration(git,
+                        prune_worktree_registration(
+                            git,
                             projects_dir,
                             metadata.as_ref(),
                             &worktree,
@@ -143,7 +145,8 @@ pub(super) fn remove_session_worktree(git: &GitProgram,
 }
 
 /// Drop the project repository's registration of a checkout that no longer exists.
-pub(super) fn prune_worktree_registration(git: &GitProgram, 
+pub(super) fn prune_worktree_registration(
+    git: &GitProgram,
     projects_dir: Option<&Path>,
     metadata: Option<&tddy_core::SessionMetadata>,
     worktree: &Path,
@@ -157,9 +160,12 @@ pub(super) fn prune_worktree_registration(git: &GitProgram,
     let Ok(Some(project)) = project_storage::find_project(projects_dir, project_id) else {
         return;
     };
-    match git.command().current_dir(&project.main_repo_path)
-                .args(["worktree", "prune"])
-                .output() {
+    match git
+        .command()
+        .current_dir(&project.main_repo_path)
+        .args(["worktree", "prune"])
+        .output()
+    {
         Ok(out) if out.status.success() => log::info!(
             "delete_session_directory: pruned the registration of {:?} for {}",
             worktree,

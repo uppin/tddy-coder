@@ -6,8 +6,8 @@
 //! since — not what had landed at the last fetch. A refresh is only ever a fast-forward; a home with
 //! commits of its own is refused, never reset.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// Where a home worktree stands against its trunk's remote tip, just fetched.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -48,13 +48,21 @@ impl std::fmt::Display for RefreshRefusal {
 }
 
 /// Fetch `trunk_ref`'s branch and report where `home` stands against it.
-pub fn base_freshness(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
+pub fn base_freshness(
+    git: &GitProgram,
+    home: &Path,
+    trunk_ref: &str,
+) -> Result<BaseFreshness, String> {
     crate::home_worktree::fetch_ref(git, home, trunk_ref).map_err(|e| e.to_string())?;
     standing(git, home, trunk_ref)
 }
 
 /// Fetch `trunk_ref`'s branch and fast-forward `home` to it, reporting where it then stands.
-pub fn refresh_home(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, RefreshRefusal> {
+pub fn refresh_home(
+    git: &GitProgram,
+    home: &Path,
+    trunk_ref: &str,
+) -> Result<BaseFreshness, RefreshRefusal> {
     crate::home_worktree::fetch_ref(git, home, trunk_ref)
         .map_err(|e| RefreshRefusal::Git(e.to_string()))?;
     let at = standing(git, home, trunk_ref).map_err(RefreshRefusal::Git)?;
@@ -72,7 +80,8 @@ pub fn refresh_home(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<Ba
 fn standing(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshness, String> {
     use crate::home_worktree::git_in;
     let rev = |spec: &str| {
-        git_in(git, 
+        git_in(
+            git,
             home,
             &[
                 "rev-parse",
@@ -85,7 +94,8 @@ fn standing(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshn
     };
     let home_commit = rev("HEAD")?;
     let remote_tip = rev(trunk_ref)?;
-    let counts = git_in(git, 
+    let counts = git_in(
+        git,
         home,
         &[
             "rev-list",

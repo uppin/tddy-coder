@@ -447,7 +447,8 @@ impl<'a> Pull<'a> {
     }
 
     fn run(self) -> Result<PullBaseReport, String> {
-        pull_base_into_node_branch(&tddy_workspace_bins::git_stub::git_program(), 
+        pull_base_into_node_branch(
+            &tddy_workspace_bins::git_stub::git_program(),
             &self.repo.session_dir(),
             &self.repo.repo_root(),
             self.node_id,

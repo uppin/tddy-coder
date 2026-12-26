@@ -212,7 +212,8 @@ impl AttachmentState<'_> {
         let ref_daemon = host_doc.daemon_instance_id.trim();
 
         let bytes = if ref_daemon.is_empty() || ref_daemon == local_instance_id {
-            crate::host_documents::read_host_document_bytes_on(&(self.git)().map_err(|e| Status::internal(e.to_string()))?, 
+            crate::host_documents::read_host_document_bytes_on(
+                &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                 self.fs,
                 os_user,
                 self.tddy_data_dir,
@@ -225,7 +226,8 @@ impl AttachmentState<'_> {
         } else {
             let route = self.peer_routing.classify_daemon_route(ref_daemon)?;
             match route {
-                PeerRoute::Local => crate::host_documents::read_host_document_bytes_on(&(self.git)().map_err(|e| Status::internal(e.to_string()))?, 
+                PeerRoute::Local => crate::host_documents::read_host_document_bytes_on(
+                    &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                     self.fs,
                     os_user,
                     self.tddy_data_dir,

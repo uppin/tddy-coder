@@ -1,5 +1,5 @@
-use tddy_git_exec_contract::GitProgram;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
@@ -193,17 +193,20 @@ pub(crate) fn classify_start_placement(
     Ok(placement)
 }
 
-pub(crate) fn managed_recipe_for(git: &GitProgram, 
+pub(crate) fn managed_recipe_for(
+    git: &GitProgram,
     req: &StartSessionRequest,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe + 'static>>, Status> {
-    let managed_recipe: Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>> =
-        if req.managed_codebase && !req.recipe.trim().is_empty() {
-            Some(
-                tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, req.recipe.trim())
-                    .map_err(Status::invalid_argument)?,
-            )
-        } else {
-            None
-        };
+    let managed_recipe: Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>> = if req
+        .managed_codebase
+        && !req.recipe.trim().is_empty()
+    {
+        Some(
+            tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, req.recipe.trim())
+                .map_err(Status::invalid_argument)?,
+        )
+    } else {
+        None
+    };
     Ok(managed_recipe)
 }

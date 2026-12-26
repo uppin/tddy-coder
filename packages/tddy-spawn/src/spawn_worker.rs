@@ -5,9 +5,9 @@
 //! We fork this worker before tokio starts, so the forking thread is the only one it inherits and
 //! nothing it needs from tokio can be held by a thread that did not survive the fork.
 
-use tddy_git_exec_contract::GitProgram;
 use std::os::unix::io::FromRawFd;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// One end of a pipe between the daemon and its spawn worker: an owned fd the worker protocol
 /// reads lines from and writes lines to.
@@ -245,9 +245,7 @@ pub enum WorkerResponse {
 /// Fork the spawn worker before tokio starts. Returns (SpawnClient, worker_pid).
 /// On non-Unix, returns None and spawns will use spawn_as_user directly (may deadlock).
 #[cfg(unix)]
-pub fn fork_spawn_worker(
-    git: GitProgram,
-) -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
+pub fn fork_spawn_worker(git: GitProgram) -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
     use std::os::unix::io::RawFd;
 
     let mut request_pipe: [RawFd; 2] = [0; 2];
@@ -302,9 +300,7 @@ pub fn fork_spawn_worker(
 }
 
 #[cfg(not(unix))]
-pub fn fork_spawn_worker(
-    _git: GitProgram,
-) -> anyhow::Result<Option<(SpawnClient, i32)>> {
+pub fn fork_spawn_worker(_git: GitProgram) -> anyhow::Result<Option<(SpawnClient, i32)>> {
     Ok(None)
 }
 

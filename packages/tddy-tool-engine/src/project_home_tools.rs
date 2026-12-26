@@ -37,10 +37,10 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use tddy_git_exec_contract::GitProgram;
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use tddy_git_exec_contract::GitProgram;
 use tddy_worktree_service::session_git_ops::PushIdentity;
 use tddy_worktree_service::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
@@ -160,9 +160,9 @@ pub trait ProjectHomePort: Send + Sync {
         tddy_worktree_service::session_git_ops::GitOpOutcome,
         tddy_worktree_service::session_git_ops::GitOpError,
     > {
-        let git = self.git_program().map_err(|e| {
-            tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string())
-        })?;
+        let git = self
+            .git_program()
+            .map_err(|e| tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string()))?;
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
         })
@@ -231,7 +231,8 @@ use tddy_worktree_service::session_target::resolve_session_target;
 /// A target or path refusal, and a failure of the port, come back as an `is_error` outcome whose
 /// message names what was refused. The role refusal is not here: it is the daemon's, and happens
 /// before this is called.
-pub async fn execute_project_home_tool(git: &GitProgram, 
+pub async fn execute_project_home_tool(
+    git: &GitProgram,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     tool_name: &str,

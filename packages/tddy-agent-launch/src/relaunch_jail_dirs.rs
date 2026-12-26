@@ -37,7 +37,8 @@ pub(super) fn prepare_relaunch_dirs(
     ))
 }
 
-pub(super) fn refresh_relaunch_context_dir(git: &GitProgram, 
+pub(super) fn refresh_relaunch_context_dir(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],

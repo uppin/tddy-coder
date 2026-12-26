@@ -10,9 +10,9 @@
 //! untracked-but-not-ignored files — so `.git` and every git-ignored path (a local `.env`) stay
 //! hidden, as they do in `ReadSessionWorktree`. Agent homes and granted paths are read as-is.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::ToolOutcome;
 
@@ -394,7 +394,8 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
         let git = |args: &[&str]| {
-            assert!(&tddy_workspace_bins::git_stub::git_program().command()
+            assert!(&tddy_workspace_bins::git_stub::git_program()
+                .command()
                 .args(args)
                 .current_dir(&root)
                 .output()
@@ -406,7 +407,10 @@ mod tests {
         std::fs::write(root.join(".git/info/exclude"), ".env\n").unwrap();
         std::fs::write(root.join(".env"), "TOKEN=1\n").unwrap();
         std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
-        let reach = world.reach().with_worktrees(tddy_workspace_bins::git_stub::git_program(), vec![root.clone()]);
+        let reach = world.reach().with_worktrees(
+            tddy_workspace_bins::git_stub::git_program(),
+            vec![root.clone()],
+        );
         let read = |path: PathBuf| {
             let reach = reach.clone();
             async move {

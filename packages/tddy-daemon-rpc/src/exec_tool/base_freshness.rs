@@ -34,7 +34,8 @@ impl DaemonBaseFreshness {
             .map_err(|e| format!("session {}'s record cannot be read: {e}", caller.session_id))?
             .repo_path
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
-        let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, 
+        let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
             &self.projects_dir,
             &caller.project_id,
         )
@@ -47,9 +48,15 @@ impl DaemonBaseFreshness {
 impl BaseFreshnessPort for DaemonBaseFreshness {
     async fn check_base_freshness(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {
         let (home, trunk) = self.home_and_trunk(caller)?;
-        tokio::task::spawn_blocking(move || base_freshness(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &home, &trunk))
-            .await
-            .map_err(|e| e.to_string())?
+        tokio::task::spawn_blocking(move || {
+            base_freshness(
+                &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                &home,
+                &trunk,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 
     async fn refresh_home(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {

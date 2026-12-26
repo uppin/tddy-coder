@@ -1,9 +1,9 @@
 //! The facts a schedule is judged on, each read from the surface that owns it.
 
-use tddy_git_exec_contract::GitProgram;
 use super::*;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_github::pr_api::{CheckStatus, PrDetail, PrState};
@@ -110,7 +110,8 @@ pub(super) fn checks_of(runs: &[tddy_github::pr_api::CheckRun]) -> ChecksVerdict
     checks_verdict(&outcomes)
 }
 
-pub(super) fn worktree_of(git: &GitProgram, 
+pub(super) fn worktree_of(
+    git: &GitProgram,
     item: &WorkItem,
     sessions_base: &Path,
 ) -> Result<WorktreeVerdict, String> {

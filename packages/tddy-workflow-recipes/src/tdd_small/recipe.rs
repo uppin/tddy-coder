@@ -1,9 +1,9 @@
 //! `TddSmallRecipe` — [`WorkflowRecipe`] + [`SessionArtifactManifest`] for `tdd-small`.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::workflow::graph::Graph;
@@ -59,8 +59,9 @@ impl WorkflowRecipe for TddSmallRecipe {
         let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(TddSmallWorkflowHooks::with_event_tx_optional(
             self.git.clone(),
-            
-            recipe, manifest, event_tx,
+            recipe,
+            manifest,
+            event_tx,
         ))
     }
 

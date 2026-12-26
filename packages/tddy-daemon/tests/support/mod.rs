@@ -75,7 +75,11 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
     require_git(&tddy_workspace_bins::git_stub::git_program());
     let os_user = current_os_user();
     let data_dir = TempDir::new().expect("a data directory");
-    let worktree_service = test_service(tddy_workspace_bins::git_stub::git_program(), data_dir.path().to_path_buf(), &os_user);
+    let worktree_service = test_service(
+        tddy_workspace_bins::git_stub::git_program(),
+        data_dir.path().to_path_buf(),
+        &os_user,
+    );
     let projects_dir =
         projects_path_for_user(&os_user, Some(data_dir.path())).expect("a projects directory");
 

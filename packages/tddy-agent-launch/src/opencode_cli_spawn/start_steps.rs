@@ -7,8 +7,8 @@
 //! crate (`#[path]` test modules, "plan is malformed") would hit it too. See
 //! `docs/dev/todo/2026-11-21-restructure-ignores-path-attribute-modules.md`.
 
-use tddy_git_exec_contract::GitProgram;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::session::StartSessionResponse;
@@ -35,7 +35,8 @@ pub(super) fn log_hooks_on_the_target(
 /// host when the agent runs as another OS user — once the worktree is ready for the session's own
 /// hooks file. Shared by the start and the resume.
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn place_slot_files_and_pointer(git: &GitProgram, 
+pub(super) async fn place_slot_files_and_pointer(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     worktree_path: &std::path::Path,
@@ -58,7 +59,8 @@ pub(super) async fn place_slot_files_and_pointer(git: &GitProgram,
             crate::agent_session_home::AgentSessionHome::Daemon(_) => PointerHost::of(remote_host),
         },
     };
-    crate::session_hooks_worktree::prepare_worktree_for_session_hooks(git, 
+    crate::session_hooks_worktree::prepare_worktree_for_session_hooks(
+        git,
         fs,
         spec,
         worktree_path,

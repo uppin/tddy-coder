@@ -40,11 +40,16 @@ impl DaemonSessionHost {
             crate::connection_service::peer_session_answer::resolve_worktree_root_in_session_dir(
                 &bound.session_dir,
             )?;
-        let git = tddy_git_exec::resolved_git_program()
-            .map_err(|e| Status::internal(e.to_string()))?;
-        let result_json =
-            run_conversation_worktree_op(&git, &worktree_root, &req.session_id, &req.conversation_id, op)
-                .await?;
+        let git =
+            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
+        let result_json = run_conversation_worktree_op(
+            &git,
+            &worktree_root,
+            &req.session_id,
+            &req.conversation_id,
+            op,
+        )
+        .await?;
         Ok(ConversationWorktreeResponse { result_json }.encode_to_vec())
     }
 }

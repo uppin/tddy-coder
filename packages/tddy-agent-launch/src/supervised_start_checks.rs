@@ -7,8 +7,8 @@
 //!   `primary_checkout_holder_via_shell`): finds any reused branch worktree via
 //!   `git worktree list --porcelain` and canonicalizes paths through the user's shell.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
@@ -256,7 +256,8 @@ impl SessionListing for DiskSessionListing {
 
 /// The project primary checkout an agent session's start would work in (in-process path).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn the_primary_checkout_of(git: &GitProgram, 
+pub(crate) fn the_primary_checkout_of(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     tddy_data_dir: &Path,
     os_user: &str,
@@ -291,7 +292,8 @@ pub(crate) fn the_primary_checkout_of(git: &GitProgram,
 
 /// Local chain-base resolution: runs through the user's supervised shell when present, otherwise
 /// off the async worker in-process.
-pub(crate) async fn resolve_local_chain_base_ref(git: &GitProgram, 
+pub(crate) async fn resolve_local_chain_base_ref(
+    git: &GitProgram,
     lookup: &crate::work_queue_parent::WorkItemBaseLookup<'_>,
 ) -> Result<Option<String>, tddy_rpc::Status> {
     if let Some(shell) = service_util::supervised_shell_for_user(lookup.os_user) {
@@ -321,7 +323,8 @@ pub(crate) async fn resolve_local_chain_base_ref(git: &GitProgram,
 /// Resolve the branch name recorded for a freshly cut CLI session worktree, detecting the
 /// project's effective remote through `os_user`'s supervised shell when present.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn resolved_spawned_branch(git: &GitProgram, 
+pub(crate) async fn resolved_spawned_branch(
+    git: &GitProgram,
     session_dir: &Path,
     branch_worktree_intent: &str,
     new_branch_name: &str,
@@ -332,7 +335,8 @@ pub(crate) async fn resolved_spawned_branch(git: &GitProgram,
     os_user: &str,
 ) -> Result<String, tddy_rpc::Status> {
     let remote =
-        tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(git, 
+        tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(
+            git,
             projects_dir,
             project_id,
             repo_root,

@@ -108,8 +108,11 @@ fn merge_pr_fails_on_unresolved_conflicts() {
     );
 
     // When
-    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr")
-        .expect("merge-pr must register before conflict integration asserts");
+    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        "merge-pr",
+    )
+    .expect("merge-pr must register before conflict integration asserts");
 
     // Then
     assert_eq!(recipe.start_goal().as_str(), TASK_ANALYZE);
@@ -135,8 +138,11 @@ fn merge_pr_skips_github_when_no_token() {
     git(&["push", "origin", "feature"], &work);
 
     // When
-    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr")
-        .expect("merge-pr must resolve for push-only degraded contract");
+    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        "merge-pr",
+    )
+    .expect("merge-pr must resolve for push-only degraded contract");
 
     // Then
     assert_eq!(recipe.name(), "merge-pr");
@@ -150,8 +156,11 @@ fn merge_pr_merges_pr_when_token_present() {
     let work = init_origin_and_clone_push(tmp.path());
 
     // When
-    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(&tddy_workspace_bins::git_stub::git_program(), "merge-pr")
-        .expect("merge-pr must resolve before GitHub merge contract tests");
+    let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        "merge-pr",
+    )
+    .expect("merge-pr must resolve before GitHub merge contract tests");
 
     // Then
     assert!(

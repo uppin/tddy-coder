@@ -71,7 +71,13 @@ impl ProjectRpcHandler {
                             .iter()
                             .map(|(key, value)| (key.as_str(), value.as_str()))
                             .collect();
-                        spawner::clone_as_user_with_env(&tddy_git_exec::resolved_git_program()?, &os_user, &git_url, &destination, &env)
+                        spawner::clone_as_user_with_env(
+                            &tddy_git_exec::resolved_git_program()?,
+                            &os_user,
+                            &git_url,
+                            &destination,
+                            &env,
+                        )
                     }
                 })
                 .await
@@ -104,7 +110,8 @@ impl ProjectRpcHandler {
         let mut entries: Vec<ConnProjectEntry> = Vec::with_capacity(projects.len());
         for p in projects {
             let repo_root = PathBuf::from(&p.main_repo_path);
-            let default_remote = entries::resolve_default_remote_or_empty(&crate::resolved_git()?, 
+            let default_remote = entries::resolve_default_remote_or_empty(
+                &crate::resolved_git()?,
                 &projects_dir,
                 &p.project_id,
                 &repo_root,
@@ -232,7 +239,8 @@ impl ProjectRpcHandler {
             lifecycle: Default::default(),
         };
         let repo_root = PathBuf::from(&project.main_repo_path);
-        let default_remote = entries::resolve_default_remote_or_empty(&crate::resolved_git()?, 
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &crate::resolved_git()?,
             &projects_dir,
             &project.project_id,
             &repo_root,
@@ -317,7 +325,8 @@ impl ProjectRpcHandler {
             stored.main_branch_ref.as_deref().unwrap_or_default()
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
-        let default_remote = entries::resolve_default_remote_or_empty(&crate::resolved_git()?, 
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &crate::resolved_git()?,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -420,7 +429,8 @@ impl ProjectRpcHandler {
             stored.accounts.len()
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
-        let default_remote = entries::resolve_default_remote_or_empty(&crate::resolved_git()?, 
+        let default_remote = entries::resolve_default_remote_or_empty(
+            &crate::resolved_git()?,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -463,7 +473,8 @@ impl ProjectRpcHandler {
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::not_found("project not found"))?;
         let timeout = self.config.spawn_worker_request_timeout();
-        let (branches, remote) = as_user_project_git::list_project_branches_as_user(&crate::resolved_git()?, 
+        let (branches, remote) = as_user_project_git::list_project_branches_as_user(
+            &crate::resolved_git()?,
             os_user,
             timeout,
             &projects_dir,

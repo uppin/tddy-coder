@@ -1,8 +1,8 @@
 //! Hooks for [`super::ReviewRecipe`] — branch-diff context, elicitation relay (grill-me family).
 
-use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::sync::mpsc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::AgentOutputSink;
 use tddy_core::presenter::WorkflowEvent;

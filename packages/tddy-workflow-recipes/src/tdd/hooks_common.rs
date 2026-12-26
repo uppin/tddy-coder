@@ -1,11 +1,11 @@
 //! Shared helpers for [`super::hooks::TddWorkflowHooks`] and [`crate::tdd_small::hooks::TddSmallWorkflowHooks`]
 //! to avoid behavioral drift between classic TDD and `tdd-small`.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::{
     get_session_for_tag, read_changeset_on, resolve_model, update_state, write_changeset_on,
@@ -136,7 +136,8 @@ pub(crate) fn before_plan(
 
 /// Ensure worktree exists (shared by classic `acceptance-tests` and `tdd-small` merged `red`).
 /// `log_label` prefixes stub-backend and error logs for traceability.
-pub(crate) fn ensure_worktree_for_session(git: &GitProgram, 
+pub(crate) fn ensure_worktree_for_session(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     session_dir: &Path,
     context: &Context,

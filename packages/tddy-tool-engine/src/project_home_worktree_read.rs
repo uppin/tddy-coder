@@ -5,7 +5,6 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use tddy_git_exec_contract::GitProgram;
 use crate::project_home_diff::worktree_diff;
 use crate::project_home_tools::resolve_target;
 use crate::project_home_tools::ProjectHomePort;
@@ -15,6 +14,7 @@ use crate::ToolOutcome;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Component, Path};
+use tddy_git_exec_contract::GitProgram;
 use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::worktree_files::{
     list_worktree_directory_entries, read_worktree_file_utf8,
@@ -33,7 +33,8 @@ fn parse_target_args(tool_name: &str, args: Value) -> Result<TargetArgs, ToolOut
         .map_err(|e| ToolOutcome::err(format!("{tool_name}: invalid arguments: {e}")))
 }
 
-pub(crate) async fn read_session_worktree(git: &GitProgram, 
+pub(crate) async fn read_session_worktree(
+    git: &GitProgram,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,
@@ -114,7 +115,8 @@ fn contained_rel_path(worktree: &Path, path: &str) -> Result<String, String> {
     Ok(rel)
 }
 
-pub(crate) async fn diff_session_worktree(git: &GitProgram, 
+pub(crate) async fn diff_session_worktree(
+    git: &GitProgram,
     port: &dyn ProjectHomePort,
     home: &HomeCaller,
     args: Value,

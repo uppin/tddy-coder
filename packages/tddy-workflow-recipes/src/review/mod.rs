@@ -20,10 +20,10 @@ pub(crate) const TASK_INSPECT: &str = "inspect";
 /// Graph task id: structured `tddy-tools submit --goal branch-review` step.
 pub(crate) const TASK_BRANCH_REVIEW: &str = "branch-review";
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
 use tddy_core::workflow::graph::{Graph, GraphBuilder};
@@ -83,9 +83,7 @@ impl WorkflowRecipe for ReviewRecipe {
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         log::debug!("ReviewRecipe::create_hooks");
-        Arc::new(ReviewWorkflowHooks::new(
-            self.git.clone(),
-            event_tx))
+        Arc::new(ReviewWorkflowHooks::new(self.git.clone(), event_tx))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

@@ -15,10 +15,10 @@
 //! The daemon wraps this entry in its own routing layer
 //! (`tddy-daemon`'s `PeerRoutedSessionFiles`), which is where forwarding lives.
 
-use tddy_git_exec_contract::GitResolver;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitResolver;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
@@ -198,7 +198,8 @@ impl SessionFilesServiceImpl {
         // as if that were what was asked for.
         let scope =
             HostDocumentScope::try_from(req.scope).unwrap_or(HostDocumentScope::Unspecified);
-        crate::host_documents::resolve_host_document_on(&(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?, 
+        crate::host_documents::resolve_host_document_on(
+            &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
             &os_user,
             &self.ports.tddy_data_dir,
@@ -316,7 +317,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
             "StreamContextManifest",
             self.ports.context_read_deadline,
             move || {
-                crate::context_files::context_manifest(&git, 
+                crate::context_files::context_manifest(
+                    &git,
                     &scope.worktree_root,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
                     &scope.guidance_files,
@@ -347,7 +349,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
             "StreamReadContextFile",
             self.ports.context_read_deadline,
             move || {
-                crate::context_files::read_context_file_bytes_on(&git, 
+                crate::context_files::read_context_file_bytes_on(
+                    &git,
                     &*fs,
                     &scope.worktree_root,
                     &rel_path,
@@ -385,7 +388,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
             "StreamReadContextFileBatch",
             self.ports.context_read_deadline,
             move || {
-                crate::context_files::read_context_files_bytes_on(&git, 
+                crate::context_files::read_context_files_bytes_on(
+                    &git,
                     &*fs,
                     &scope.worktree_root,
                     &rel_paths,
@@ -537,7 +541,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
         let os_user = self.os_user(&req.session_token)?;
         let scope =
             HostDocumentScope::try_from(req.scope).unwrap_or(HostDocumentScope::Unspecified);
-        let doc = crate::host_documents::read_host_document_bytes_on(&(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?, 
+        let doc = crate::host_documents::read_host_document_bytes_on(
+            &(self.ports.git)().map_err(|e| Status::internal(e.to_string()))?,
             &*self.ports.fs,
             &os_user,
             &self.ports.tddy_data_dir,

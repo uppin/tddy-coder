@@ -5,9 +5,9 @@
 //! Kept in its own module so `service_util.rs` stays unchanged and every caller (`tddy-daemon-rpc`,
 //! `tddy-agent-launch`) shares one implementation.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_remote_shell::RemoteShell;
@@ -53,7 +53,8 @@ pub async fn effective_remote_name_for_project_via_shell(
 
 /// Resolve the effective remote name for `project_id` as `os_user`: uses `OsUserShell` on a
 /// supervised cross-user host, otherwise [`project_storage::effective_remote_name_for_project`].
-pub async fn effective_remote_name_for_project_as_user(git: &GitProgram, 
+pub async fn effective_remote_name_for_project_as_user(
+    git: &GitProgram,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
@@ -64,9 +65,12 @@ pub async fn effective_remote_name_for_project_as_user(git: &GitProgram,
             effective_remote_name_for_project_via_shell(&shell, projects_dir, project_id, repo_root)
                 .await
         }
-        None => {
-            project_storage::effective_remote_name_for_project(git, projects_dir, project_id, repo_root)
-        }
+        None => project_storage::effective_remote_name_for_project(
+            git,
+            projects_dir,
+            project_id,
+            repo_root,
+        ),
     }
 }
 
@@ -99,7 +103,8 @@ pub async fn list_project_branches_via_shell(
 ///
 /// Uses `OsUserShell` under [`await_supervised_with_timeout`] on a supervised cross-user host;
 /// keeps the in-process blocking path otherwise.
-pub async fn list_project_branches_as_user(git: &GitProgram, 
+pub async fn list_project_branches_as_user(
+    git: &GitProgram,
     os_user: &str,
     timeout: Duration,
     projects_dir: &Path,
@@ -132,7 +137,8 @@ pub async fn list_project_branches_as_user(git: &GitProgram,
             "project main repo path does not exist",
         ));
     }
-    let remote = project_storage::effective_remote_name_for_project(git, 
+    let remote = project_storage::effective_remote_name_for_project(
+        git,
         projects_dir,
         &project.project_id,
         &repo_root,

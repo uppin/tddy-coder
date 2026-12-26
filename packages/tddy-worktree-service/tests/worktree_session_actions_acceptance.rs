@@ -62,7 +62,8 @@ fn clean_worktree_removes_untracked_and_ignored_files_but_keeps_tracked() {
     std::fs::write(&ignored, "obj\n").unwrap();
 
     // When the worktree is cleared
-    let result = clean_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &wt);
+    let result =
+        clean_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &wt);
 
     // Then the clear succeeds and only the tracked file survives
     assert!(result.is_ok(), "clean should succeed: {:?}", result);
@@ -84,7 +85,11 @@ fn clean_worktree_refuses_the_primary_worktree() {
     std::fs::write(&untracked, "keep me\n").unwrap();
 
     // When clearing the primary worktree is attempted
-    let result = clean_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo_canon, &repo_canon);
+    let result = clean_worktree_under_repo(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo_canon,
+        &repo_canon,
+    );
 
     // Then it is refused and the primary's untracked file is untouched
     assert_eq!(result, Err(CleanWorktreeError::CannotCleanPrimary));
@@ -100,7 +105,11 @@ fn clean_worktree_rejects_path_not_in_worktree_list() {
     std::fs::create_dir_all(&stranger).unwrap();
 
     // When clearing that path is attempted
-    let result = clean_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &stranger);
+    let result = clean_worktree_under_repo(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &stranger,
+    );
 
     // Then it is rejected as not listed
     assert_eq!(result, Err(CleanWorktreeError::NotListed));

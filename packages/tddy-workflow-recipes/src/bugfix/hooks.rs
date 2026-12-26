@@ -1,9 +1,9 @@
 //! Hooks for the bug-fix workflow (interview → analyze → reproduce with agent output + questions).
 
-use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
+use tddy_git_exec_contract::GitProgram;
 
 use super::analyze::{
     apply_analyze_submit_to_changeset, reproduce_system_prompt, seed_bugfix_changeset_if_missing,
@@ -200,7 +200,8 @@ impl RunnerHooks for BugfixWorkflowHooks {
                     merge_analyze_summary_into_prompt(&*self.fs, context, session_dir.as_path());
                     // Align with TDD `acceptance-tests`: create session worktree after triage names exist
                     // in `changeset.yaml` (from `analyze` submit), so reproduce runs against isolated tree.
-                    hooks_common::ensure_worktree_for_session(&self.git, 
+                    hooks_common::ensure_worktree_for_session(
+                        &self.git,
                         &*self.fs,
                         session_dir.as_path(),
                         context,

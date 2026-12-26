@@ -446,7 +446,12 @@ impl tddy_worktree_service::session_git_ops::SessionGitOpRunner for RecordingGit
         ) {
             self.pushes.lock().unwrap().push(push_identity.clone());
         }
-        tddy_worktree_service::session_git_ops::run_git_op(&tddy_workspace_bins::git_stub::git_program(), target, op, push_identity)
+        tddy_worktree_service::session_git_ops::run_git_op(
+            &tddy_workspace_bins::git_stub::git_program(),
+            target,
+            op,
+            push_identity,
+        )
     }
 }
 

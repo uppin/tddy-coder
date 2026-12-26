@@ -1,12 +1,12 @@
 //! Where a session room's picture of its checkout comes from: the measurement result, the
 //! [`WorktreeSource`] port, and the local checkout measured through it.
 
-use tddy_git_exec_contract::GitProgram;
 use crate::checkout_probe::{probe_checkout, CheckoutProbe};
 use log::warn;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_git_exec_contract::GitProgram;
 use tddy_worktree_service::worktree_measurement::snapshot_worktree_within;
 
 /// One measurement of the hosted checkout, and what the session shares alongside it.

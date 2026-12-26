@@ -357,11 +357,22 @@ impl ProjectHomePort for DaemonProjectHome {
         let wanted = path.map(PathBuf::from);
         let targets = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<PathBuf>> {
             match wanted {
-                None => Ok(list_worktree_diff_rows(&tddy_git_exec::resolved_git_program()?, &main_repo)
-                    .into_iter()
-                    .map(|row| row.path)
-                    .collect()),
-                Some(path) if worktree_path_is_listed(&tddy_git_exec::resolved_git_program()?, &main_repo, &path) => Ok(vec![path]),
+                None => Ok(list_worktree_diff_rows(
+                    &tddy_git_exec::resolved_git_program()?,
+                    &main_repo,
+                )
+                .into_iter()
+                .map(|row| row.path)
+                .collect()),
+                Some(path)
+                    if worktree_path_is_listed(
+                        &tddy_git_exec::resolved_git_program()?,
+                        &main_repo,
+                        &path,
+                    ) =>
+                {
+                    Ok(vec![path])
+                }
                 Some(path) => anyhow::bail!(
                     "worktree path {} is not in git worktree list",
                     path.display()

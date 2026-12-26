@@ -1,11 +1,11 @@
 //! The state `runtime::build` threads through its stages: the identity it resolved, the registries
 //! and plugins it assembled, and the tasks it hands back unstarted.
 
-use tddy_git_exec_contract::GitProgram;
 use super::identity::Identity;
 use super::integrations::{Plugins, Registries, RelayIdle, Telegram};
 use super::*;
 use tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry;
+use tddy_git_exec_contract::GitProgram;
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 
 /// The registry and room slot `#keyring` 6/9's sync engine is built over.

@@ -1,5 +1,5 @@
-use tddy_git_exec_contract::GitProgram;
 use tddy_daemon_kernel::trim_to_option;
+use tddy_git_exec_contract::GitProgram;
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -461,7 +461,8 @@ pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
 /// daemon's own environment carries no agent above all under a supervisor, so inheriting it
 /// offered ssh only the encrypted key file it cannot unlock — the clone had settled the key
 /// into the agent, and the fetch that followed it never reached that agent.
-pub async fn create_session_worktree(git: &GitProgram, 
+pub async fn create_session_worktree(
+    git: &GitProgram,
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
@@ -563,7 +564,8 @@ pub async fn await_supervised_with_timeout<T>(
 /// (`<remote>/<branch>`) — falling back to main-worktree detection then `origin` — runs
 /// `git push -u <remote> <branch>` from the worktree, and records `Changeset.remote_pushed = true`.
 /// A push failure fails the session start — no silent fallback.
-pub async fn push_new_branch_to_origin_if_requested(git: &GitProgram, 
+pub async fn push_new_branch_to_origin_if_requested(
+    git: &GitProgram,
     create_remote_branch: bool,
     intent: BranchWorktreeIntent,
     session_dir: &Path,

@@ -3,8 +3,8 @@
 //! Every command runs with `GIT_TERMINAL_PROMPT=0`: a daemon has no terminal to answer a
 //! credential prompt, so a push that needs one fails instead of waiting for it.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use super::{GitOp, GitOpError, GitOpOutcome, PushIdentity, ResetMode};
 

@@ -1,8 +1,8 @@
 //! What a context read may reach in a worktree: glob-named paths and the targets of allow-listed links.
 
-use tddy_git_exec_contract::GitProgram;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_sandbox::{
     context_reach_on, is_withheld_through_a_link, matches_context_globs, root_relative,

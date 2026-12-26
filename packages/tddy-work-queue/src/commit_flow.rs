@@ -10,11 +10,11 @@
 //! listed first; `prediction` = `git merge-tree --write-tree` of the commit onto `origin/<item>` with the
 //! commit's parent as merge base.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::lineage::LineEndpoint;
 
@@ -299,7 +299,11 @@ impl CommitFlow {
     }
 
     fn git_output(&self, args: &[&str]) -> Result<std::process::Output, CommitFlowError> {
-        self.git.command().args(args).current_dir(&self.repo_dir).output()
+        self.git
+            .command()
+            .args(args)
+            .current_dir(&self.repo_dir)
+            .output()
             .map_err(|e| CommitFlowError(format!("git {}: {e}", args.join(" "))))
     }
 }
@@ -405,10 +409,7 @@ impl CommitFlow {
 }
 
 /// The one [`CommitFlow`] of a clone, so its cache outlives a request.
-pub fn shared_for(
-    git: &GitProgram,
-    repo_dir: &std::path::Path,
-) -> std::sync::Arc<CommitFlow> {
+pub fn shared_for(git: &GitProgram, repo_dir: &std::path::Path) -> std::sync::Arc<CommitFlow> {
     use std::sync::{Arc, OnceLock};
     static FLOWS: OnceLock<Mutex<HashMap<PathBuf, Arc<CommitFlow>>>> = OnceLock::new();
     let mut flows = FLOWS

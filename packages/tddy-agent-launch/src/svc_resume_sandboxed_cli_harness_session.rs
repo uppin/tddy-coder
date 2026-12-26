@@ -3,11 +3,11 @@
 //! its worktree's session with `--continue`), on the provider route its start recorded and re-resolved
 //! from the owner's vault as it stands now. A sandboxed session never resumes on the host's PTY.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{write_session_metadata, SessionAgentRecord, SessionMetadata};
@@ -57,7 +57,8 @@ struct CliHarnessRelaunch<'a> {
 }
 
 /// The workflow recipe the session's record names, resolved; `None` for an unmanaged session.
-fn recorded_managed_recipe(git: &GitProgram, 
+fn recorded_managed_recipe(
+    git: &GitProgram,
     metadata: &SessionMetadata,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>>, Status> {
     let Some(name) = metadata
@@ -201,7 +202,8 @@ impl LaunchSessions {
 
         let (sandbox_root, egress_dir, scratch_dir, scratch_tmp, context_dir) =
             prepare_relaunch_dirs(&*self.fs, session_dir)?;
-        refresh_relaunch_context_dir(&self.git_program()?, 
+        refresh_relaunch_context_dir(
+            &self.git_program()?,
             &*self.fs,
             worktree_path,
             agents,
@@ -349,7 +351,9 @@ mod legacy_stack_recipe_tests {
             let metadata = a_session_recorded_with_recipe(recipe);
 
             // When
-            let resolved = recorded_managed_recipe(&tddy_workspace_bins::git_stub::git_program(), &metadata).map(|_| ());
+            let resolved =
+                recorded_managed_recipe(&tddy_workspace_bins::git_stub::git_program(), &metadata)
+                    .map(|_| ());
 
             // Then
             let refusal = resolved

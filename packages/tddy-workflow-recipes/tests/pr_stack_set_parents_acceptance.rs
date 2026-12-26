@@ -62,8 +62,16 @@ fn setting_parents_on_a_plan_only_node_rewrites_the_dag_without_calling_github()
     let gh = a_stack_github();
 
     // When — the operator moves it under n2 instead
-    set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &parents(&["n2"]), DEFAULT_BRANCH, &gh)
-        .expect("moving a plan-only node should succeed");
+    set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &parents(&["n2"]),
+        DEFAULT_BRANCH,
+        &gh,
+    )
+    .expect("moving a plan-only node should succeed");
 
     // Then — the plan changed and nothing was asked of GitHub
     assert_eq!(parents_of(dir, "n3"), parents(&["n2"]));
@@ -87,8 +95,16 @@ fn setting_parents_on_a_branch_owning_node_patches_its_open_prs_base_to_the_new_
     let gh = a_stack_github();
 
     // When — the operator moves it under n2
-    set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &parents(&["n2"]), DEFAULT_BRANCH, &gh)
-        .expect("moving a branch-owning node should succeed");
+    set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &parents(&["n2"]),
+        DEFAULT_BRANCH,
+        &gh,
+    )
+    .expect("moving a branch-owning node should succeed");
 
     // Then — the PR now targets n2's branch
     assert_eq!(parents_of(dir, "n3"), parents(&["n2"]));
@@ -114,8 +130,16 @@ fn emptying_a_nodes_parents_makes_it_base_off_the_stack_bottom() {
     let gh = a_stack_github();
 
     // When — the operator detaches it entirely
-    set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &[], DEFAULT_BRANCH, &gh)
-        .expect("detaching a node should succeed");
+    set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &[],
+        DEFAULT_BRANCH,
+        &gh,
+    )
+    .expect("detaching a node should succeed");
 
     // Then — it is a root, and its PR targets the stack's default branch
     assert_eq!(parents_of(dir, "n3"), Vec::<String>::new());
@@ -140,7 +164,15 @@ fn naming_an_unknown_parent_is_rejected_and_the_dag_on_disk_is_unchanged() {
     let gh = a_stack_github();
 
     // When
-    let result = set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &parents(&["n9"]), DEFAULT_BRANCH, &gh);
+    let result = set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &parents(&["n9"]),
+        DEFAULT_BRANCH,
+        &gh,
+    );
 
     // Then — refused by name, and n3 still stacks where it did
     assert_rejected(result).with_reason_containing("n9");
@@ -163,7 +195,15 @@ fn naming_the_node_itself_as_its_own_parent_is_rejected() {
     let gh = a_stack_github();
 
     // When
-    let result = set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &parents(&["n3"]), DEFAULT_BRANCH, &gh);
+    let result = set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &parents(&["n3"]),
+        DEFAULT_BRANCH,
+        &gh,
+    );
 
     // Then
     assert_rejected(result).with_reason_containing("n3");
@@ -187,7 +227,15 @@ fn a_parent_change_that_would_close_a_cycle_is_rejected_and_the_dag_on_disk_is_u
     let gh = a_stack_github();
 
     // When — the operator tries to stack the chain's root on its own descendant
-    let result = set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n1", &parents(&["n3"]), DEFAULT_BRANCH, &gh);
+    let result = set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n1",
+        &parents(&["n3"]),
+        DEFAULT_BRANCH,
+        &gh,
+    );
 
     // Then
     assert_rejected(result).with_reason_containing("cycle");
@@ -210,8 +258,15 @@ fn a_repeated_parent_id_is_rejected() {
     let gh = a_stack_github();
 
     // When
-    let result =
-        set_work_item_parents(&tddy_workspace_bins::git_stub::git_program(), dir, dir, "n3", &parents(&["n1", "n1"]), DEFAULT_BRANCH, &gh);
+    let result = set_work_item_parents(
+        &tddy_workspace_bins::git_stub::git_program(),
+        dir,
+        dir,
+        "n3",
+        &parents(&["n1", "n1"]),
+        DEFAULT_BRANCH,
+        &gh,
+    );
 
     // Then — a repeated edge is a caller mistake, not a two-parent diamond
     assert_rejected(result).with_reason_containing("n1");

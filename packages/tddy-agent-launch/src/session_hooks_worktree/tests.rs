@@ -23,7 +23,8 @@ fn the_claude_spec() -> CodingAgentSpec {
 /// A git checkout, standing for the project-home worktree.
 fn a_checkout() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temporary worktree");
-    let status = &tddy_workspace_bins::git_stub::git_program().command()
+    let status = &tddy_workspace_bins::git_stub::git_program()
+        .command()
         .arg("-C")
         .arg(dir.path())
         .args(["init", "--quiet"])
@@ -90,7 +91,8 @@ async fn the_daemons_shared_hooks_another_session_left_are_removed_before_the_la
     the_daemon_wrote_shared_hooks_for(worktree.path(), AN_ORCHESTRATOR, serde_json::json!({}));
 
     // When the home session's launch prepares it
-    prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &the_claude_spec(),
         worktree.path(),
@@ -126,7 +128,8 @@ async fn the_operators_own_settings_in_the_shared_file_are_kept() {
     );
 
     // When a launch prepares the worktree
-    prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &the_claude_spec(),
         worktree.path(),
@@ -153,7 +156,8 @@ async fn a_launch_with_no_session_hooks_file_leaves_the_worktree_alone() {
     the_daemon_wrote_shared_hooks_for(worktree.path(), AN_ORCHESTRATOR, serde_json::json!({}));
 
     // When it prepares the worktree
-    prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &the_claude_spec(),
         worktree.path(),
@@ -177,7 +181,8 @@ async fn on_a_target_the_shared_hooks_are_released_and_the_hooks_directory_exclu
     the_daemon_wrote_shared_hooks_for(worktree.path(), AN_ORCHESTRATOR, serde_json::json!({}));
 
     // When a launch prepares it through the target's shell
-    prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &the_claude_spec(),
         worktree.path(),
@@ -202,7 +207,8 @@ async fn on_a_target_with_no_shared_file_only_the_exclude_is_added() {
 
     // When a launch prepares it, twice
     for _ in 0..2 {
-        prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+        prepare_worktree_for_session_hooks(
+            &tddy_workspace_bins::git_stub::git_program(),
             &tddy_fs::DiskFs,
             &the_claude_spec(),
             worktree.path(),
@@ -242,7 +248,8 @@ async fn antigravity_hooks_worktree_prep_excludes_tddy_agy_directory() {
     };
 
     // When a launch prepares the worktree for session hooks
-    prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &spec,
         worktree.path(),
@@ -281,7 +288,8 @@ async fn a_supervised_users_worktree_is_excluded_through_the_users_shell() {
     let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-3");
 
     // When a launch prepares it for the session's hooks
-    let prepared = prepare_worktree_for_session_hooks(&tddy_workspace_bins::git_stub::git_program(), 
+    let prepared = prepare_worktree_for_session_hooks(
+        &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &the_claude_spec(),
         worktree,

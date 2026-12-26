@@ -1,7 +1,7 @@
 //! Git worktree listing, stats cache, path policy, and removal helpers (Worktrees manager PRD).
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Component, Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
@@ -196,9 +196,12 @@ pub fn validate_worktree_path_within_repo_root(
 }
 
 pub(crate) fn git_worktree_list_stdout(git: &GitProgram, main_repo: &Path) -> String {
-    match git.command().current_dir(main_repo)
-                .args(["worktree", "list"])
-                .output() {
+    match git
+        .command()
+        .current_dir(main_repo)
+        .args(["worktree", "list"])
+        .output()
+    {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
         Ok(o) => {
             warn!(
@@ -247,7 +250,8 @@ pub fn worktree_path_is_listed(git: &GitProgram, repo_root: &Path, worktree_path
 /// Remove a secondary worktree via `git worktree remove` as the project OS user.
 /// The path must appear in `git worktree list` for `repo_root` and must not be the primary
 /// (first-listed) worktree. Worktrees may live outside the main repo directory (sibling paths).
-pub fn remove_worktree_under_repo(git: &GitProgram, 
+pub fn remove_worktree_under_repo(
+    git: &GitProgram,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -255,9 +259,11 @@ pub fn remove_worktree_under_repo(git: &GitProgram,
         "remove_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = git.command().current_dir(repo_root)
-                .args(["worktree", "list"])
-                .output()
+    let out = git
+        .command()
+        .current_dir(repo_root)
+        .args(["worktree", "list"])
+        .output()
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -289,9 +295,11 @@ pub fn remove_worktree_under_repo(git: &GitProgram,
     // untracked files" is the usual one — and a `status()` child inherits the daemon's own stderr,
     // which puts that message somewhere nothing collects it and, under the TUI, straight through the
     // display. Captured, it becomes the reason the caller's error carries.
-    let out = git.command().current_dir(repo_root)
-                .args(["worktree", "remove", wt_str])
-                .output()
+    let out = git
+        .command()
+        .current_dir(repo_root)
+        .args(["worktree", "remove", wt_str])
+        .output()
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
 
     if !out.status.success() {
@@ -314,7 +322,8 @@ pub fn remove_worktree_under_repo(git: &GitProgram,
 /// before leaves nothing to do, and one whose directory was deleted outside git leaves only its
 /// registration, which the prune clears. `git worktree remove` runs only while the directory is
 /// there, since git refuses a path it does not list.
-pub fn force_remove_worktree_under_repo(git: &GitProgram, 
+pub fn force_remove_worktree_under_repo(
+    git: &GitProgram,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), RemoveWorktreeError> {
@@ -356,7 +365,8 @@ pub fn path_is_present_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<bool, Rem
 
 /// The post-condition of a removal: `worktree_path` is neither on disk nor among `repo_root`'s
 /// worktrees.
-fn worktree_is_gone_from(git: &GitProgram, 
+fn worktree_is_gone_from(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     repo_root: &Path,
     worktree_path: &Path,
@@ -367,9 +377,11 @@ fn worktree_is_gone_from(git: &GitProgram,
             worktree_path.display()
         )));
     }
-    let out = git.command().current_dir(repo_root)
-                .args(["worktree", "list", "--porcelain"])
-                .output()
+    let out = git
+        .command()
+        .current_dir(repo_root)
+        .args(["worktree", "list", "--porcelain"])
+        .output()
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(RemoveWorktreeError::GitFailed {
@@ -396,8 +408,16 @@ fn worktree_is_gone_from(git: &GitProgram,
 }
 
 /// `git <args>` in `repo_root`, its stderr the error's message when it fails.
-fn run_worktree_command(git: &GitProgram, repo_root: &Path, args: &[&str]) -> Result<(), RemoveWorktreeError> {
-    let out = git.command().current_dir(repo_root).args(args).output()
+fn run_worktree_command(
+    git: &GitProgram,
+    repo_root: &Path,
+    args: &[&str],
+) -> Result<(), RemoveWorktreeError> {
+    let out = git
+        .command()
+        .current_dir(repo_root)
+        .args(args)
+        .output()
         .map_err(|e| RemoveWorktreeError::Io(e.to_string()))?;
     if out.status.success() {
         return Ok(());
@@ -415,7 +435,8 @@ fn run_worktree_command(git: &GitProgram, repo_root: &Path, args: &[&str]) -> Re
 /// Clear a secondary worktree in place with `git clean -fdx` (drops untracked + ignored files,
 /// e.g. build output, to reclaim disk without removing the worktree). The path must appear in
 /// `git worktree list` for `repo_root` and must not be the primary (first-listed) worktree.
-pub fn clean_worktree_under_repo(git: &GitProgram, 
+pub fn clean_worktree_under_repo(
+    git: &GitProgram,
     repo_root: &Path,
     worktree_path: &Path,
 ) -> Result<(), CleanWorktreeError> {
@@ -423,9 +444,11 @@ pub fn clean_worktree_under_repo(git: &GitProgram,
         "clean_worktree_under_repo: repo_root={:?} worktree_path={:?}",
         repo_root, worktree_path
     );
-    let out = git.command().current_dir(repo_root)
-                .args(["worktree", "list"])
-                .output()
+    let out = git
+        .command()
+        .current_dir(repo_root)
+        .args(["worktree", "list"])
+        .output()
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
     if !out.status.success() {
         return Err(CleanWorktreeError::GitFailed {
@@ -449,9 +472,11 @@ pub fn clean_worktree_under_repo(git: &GitProgram,
         }
     }
 
-    let status = git.command().current_dir(worktree_path)
-                .args(["clean", "-fdx"])
-                .status()
+    let status = git
+        .command()
+        .current_dir(worktree_path)
+        .args(["clean", "-fdx"])
+        .status()
         .map_err(|e| CleanWorktreeError::Io(e.to_string()))?;
 
     if !status.success() {
@@ -548,7 +573,7 @@ mod tests {
     /// `git -C <dir> <args>`, which must succeed.
     fn git(dir: &Path, args: &[&str]) {
         let out = tddy_workspace_bins::git_stub::git_program()
-        .command()
+            .command()
             .arg("-C")
             .arg(dir)
             .args(args)
@@ -589,7 +614,11 @@ mod tests {
         set_mode(&repo.join(".worktrees"), 0o000);
 
         // When
-        let removed = force_remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree);
+        let removed = force_remove_worktree_under_repo(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &repo,
+            &worktree,
+        );
         set_mode(&repo.join(".worktrees"), 0o755);
 
         // Then
@@ -625,14 +654,22 @@ mod tests {
         fs::write(worktree.join("notes.md"), "dirty\n").unwrap();
 
         // When
-        let removed = force_remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree);
+        let removed = force_remove_worktree_under_repo(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &repo,
+            &worktree,
+        );
 
         // Then
         assert_eq!(
             (
                 removed.map_err(|error| error.to_string()),
                 worktree.exists(),
-                worktree_path_is_listed(&tddy_workspace_bins::git_stub::git_program(), &repo, &worktree),
+                worktree_path_is_listed(
+                    &tddy_workspace_bins::git_stub::git_program(),
+                    &repo,
+                    &worktree
+                ),
             ),
             (Ok(()), false, false)
         );

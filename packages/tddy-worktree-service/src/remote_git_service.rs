@@ -24,10 +24,10 @@ mod child_relay;
 mod pumps;
 mod request;
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 

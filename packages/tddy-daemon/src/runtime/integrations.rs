@@ -1,7 +1,6 @@
 //! The registries, plugins and optional integrations `build` assembles once the identity is known:
 //! the common room handle, the shared session managers, LiveKit's ports, Telegram and relay mode.
 
-use tddy_git_exec_contract::GitProgram;
 use super::identity::Keys;
 use super::telegram_wiring::build_telegram;
 use super::*;
@@ -9,6 +8,7 @@ use tddy_daemon_kernel::SessionUserResolver;
 use tddy_daemon_livekit::common_room_supervisor::SupervisedCommonRoom;
 use tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry;
 use tddy_daemon_livekit::session_room::SessionRoomRegistry;
+use tddy_git_exec_contract::GitProgram;
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 
@@ -73,7 +73,9 @@ impl Registries {
                 tddy_daemon_livekit::session_room::SessionRoomRegistry::new(git.clone())
                     .with_metrics(metrics, open_rooms),
             ),
-            None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(git.clone())),
+            None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
+                git.clone(),
+            )),
         };
         // The owning daemons admitted to those rooms: the host records the first admit, the admission
         // service served on the common room refreshes it, and the delete paths revoke against the same

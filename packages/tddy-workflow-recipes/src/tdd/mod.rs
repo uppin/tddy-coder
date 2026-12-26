@@ -21,10 +21,10 @@ pub(crate) mod refactor;
 pub(crate) mod update_docs;
 mod validate_subagents;
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::SessionArtifactManifest;
 use tddy_core::backend::CodingBackend;
@@ -167,8 +167,9 @@ impl WorkflowRecipe for TddRecipe {
         let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(hooks::TddWorkflowHooks::with_event_tx_optional(
             self.git.clone(),
-            
-            recipe, manifest, event_tx,
+            recipe,
+            manifest,
+            event_tx,
         ))
     }
 

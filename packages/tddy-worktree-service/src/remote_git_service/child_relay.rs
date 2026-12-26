@@ -1,4 +1,3 @@
-use tddy_git_exec_contract::GitProgram;
 use crate::remote_git_service::pumps::pump_output;
 use crate::remote_git_service::pumps::supervise_child;
 use crate::remote_git_service::pumps::supervise_streamed;
@@ -12,6 +11,7 @@ use crate::remote_git_service::GIT_FRAME_CHANNEL_CAPACITY;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_service::proto::remote_git::GitServerFrame;
 use tokio::io::AsyncWriteExt;

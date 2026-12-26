@@ -12,11 +12,11 @@ pub use tddy_daemon_kernel::spawn_as_user::{
     run_output_as_user, start_output_as_user, CaptureAsUser, SpawnedAsUser,
 };
 
-use tddy_git_exec_contract::GitProgram;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use uuid::Uuid;
 
@@ -692,7 +692,12 @@ pub fn clone_as_user_with_env(
 }
 
 #[cfg(not(unix))]
-pub fn clone_as_user(_git: &GitProgram, _os_user: &str, _git_url: &str, _destination: &Path) -> anyhow::Result<()> {
+pub fn clone_as_user(
+    _git: &GitProgram,
+    _os_user: &str,
+    _git_url: &str,
+    _destination: &Path,
+) -> anyhow::Result<()> {
     anyhow::bail!("clone_as_user is only supported on Unix")
 }
 

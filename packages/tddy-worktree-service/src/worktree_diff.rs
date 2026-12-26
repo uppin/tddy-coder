@@ -1,10 +1,10 @@
-use tddy_git_exec_contract::GitProgram;
 use crate::worktree_sizes::{WorktreeSizeCalculator, WorktreeSizeState};
 use crate::worktrees::git_worktree_list_stdout;
 use crate::worktrees::parse_git_worktree_list;
 use log::info;
 use std::path::Path;
 use std::path::PathBuf;
+use tddy_git_exec_contract::GitProgram;
 
 /// One `git diff --numstat HEAD` run: the paths it named, in git's order, and the totals over them.
 ///
@@ -26,9 +26,12 @@ pub struct WorktreeNumstat {
 /// A repository git cannot read reports as no changes: this feeds a status display and a room
 /// summary, neither of which has anywhere to put an error.
 pub fn git_diff_numstat(git: &GitProgram, cwd: &Path) -> WorktreeNumstat {
-    let out = match git.command().current_dir(cwd)
-                .args(["diff", "--numstat", "HEAD"])
-                .output() {
+    let out = match git
+        .command()
+        .current_dir(cwd)
+        .args(["diff", "--numstat", "HEAD"])
+        .output()
+    {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
         _ => return WorktreeNumstat::default(),
     };
@@ -117,7 +120,8 @@ pub struct WorktreeSnapshotRow {
 /// The snapshot of `main_repo`'s worktrees that `StreamWorktreeStats` opens with and the project-home
 /// `ListWorktrees` tool reads: every worktree with its diff summary, and the size state `calculator`
 /// holds for it now. Starts no size walk; that is the caller's to ask for.
-pub fn project_worktree_snapshot(git: &GitProgram, 
+pub fn project_worktree_snapshot(
+    git: &GitProgram,
     main_repo: &Path,
     calculator: &WorktreeSizeCalculator,
     project_id: &str,

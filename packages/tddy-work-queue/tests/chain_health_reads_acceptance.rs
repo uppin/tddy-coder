@@ -179,7 +179,15 @@ async fn an_item_behind_its_parent_with_the_parents_commit_in_its_pr_is_flagged_
     let line = line_edges_through_inbox(&inbox, &repo, &queue, "main").await;
 
     // When
-    let health = queue_chain_health(&tddy_workspace_bins::git_stub::git_program(), &inbox, &repo, &queue, &line, Some(clone)).await;
+    let health = queue_chain_health(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &inbox,
+        &repo,
+        &queue,
+        &line,
+        Some(clone),
+    )
+    .await;
 
     // Then
     let of = |id: &str| health.iter().find(|h| h.item_id == id).unwrap().clone();
@@ -221,7 +229,15 @@ async fn without_a_checkout_the_line_is_unknown_rather_than_guessed() {
     let line = line_edges_through_inbox(&inbox, &repo, &queue, "main").await;
 
     // When
-    let health = queue_chain_health(&tddy_workspace_bins::git_stub::git_program(), &inbox, &repo, &queue, &line, None).await;
+    let health = queue_chain_health(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &inbox,
+        &repo,
+        &queue,
+        &line,
+        None,
+    )
+    .await;
 
     // Then
     assert_eq!(

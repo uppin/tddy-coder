@@ -17,7 +17,11 @@ fn queue_fetches_run_ssh_in_batch_mode() {
     let (repo, report) = AQueueClone::whose_origin_reports_its_ssh_command();
 
     // When the commit flow fetches
-    let fetched = CommitFlow::new(tddy_workspace_bins::git_stub::git_program(), repo.clone.clone()).fetch();
+    let fetched = CommitFlow::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        repo.clone.clone(),
+    )
+    .fetch();
 
     // Then ssh would have run in batch mode, unable to prompt
     let ssh = fs::read_to_string(&report).unwrap_or_else(|e| {

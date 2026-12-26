@@ -83,7 +83,11 @@ fn stats_cache_persists_and_is_served_without_re_diff_on_each_list_call() {
     let (_guard, main_repo, _wt) = init_repo_with_secondary_worktree();
 
     // When
-    cache.refresh_stats_for_project(&tddy_workspace_bins::git_stub::git_program(), project_id, &main_repo);
+    cache.refresh_stats_for_project(
+        &tddy_workspace_bins::git_stub::git_program(),
+        project_id,
+        &main_repo,
+    );
     let after_refresh = cache.test_git_diff_invocations.load(Ordering::SeqCst);
     assert_eq!(after_refresh, 1);
 
@@ -109,7 +113,11 @@ fn remove_worktree_drops_listing_and_repeat_fails() {
     );
 
     // When
-    let res = remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &wt_path);
+    let res = remove_worktree_under_repo(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &wt_path,
+    );
 
     // Then
     assert!(res.is_ok(), "remove worktree should succeed: {:?}", res);
@@ -120,7 +128,11 @@ fn remove_worktree_drops_listing_and_repeat_fails() {
     );
 
     // When
-    let second = remove_worktree_under_repo(&tddy_workspace_bins::git_stub::git_program(), &repo, &wt_path);
+    let second = remove_worktree_under_repo(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &repo,
+        &wt_path,
+    );
 
     // Then
     assert!(

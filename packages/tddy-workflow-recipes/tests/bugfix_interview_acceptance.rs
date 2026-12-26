@@ -83,7 +83,9 @@ fn bugfix_graph_orders_interview_before_analyze() {
 #[test]
 fn bugfix_interview_goal_opted_out_of_structured_submit() {
     // Given
-    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(tddy_workspace_bins::git_stub::git_program()));
+    let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ));
     let gid = GoalId::new("interview");
 
     // Then

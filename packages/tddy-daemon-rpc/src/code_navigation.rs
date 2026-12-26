@@ -335,7 +335,12 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
                 None,
             )
             .await?;
-        let rows = plan::read_plan_rows(&crate::resolved_git()?, Path::new(&forward.workspace_root), &forward.file).await?;
+        let rows = plan::read_plan_rows(
+            &crate::resolved_git()?,
+            Path::new(&forward.workspace_root),
+            &forward.file,
+        )
+        .await?;
         let snapshot = plan::open_snapshot(
             &mut forward.client,
             &forward.workspace_root,
@@ -362,7 +367,12 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
                 None,
             )
             .await?;
-        let rows = plan::read_plan_rows(&crate::resolved_git()?, Path::new(&forward.workspace_root), &forward.file).await?;
+        let rows = plan::read_plan_rows(
+            &crate::resolved_git()?,
+            Path::new(&forward.workspace_root),
+            &forward.file,
+        )
+        .await?;
         let last = plan::open_snapshot(
             &mut forward.client,
             &forward.workspace_root,
@@ -398,7 +408,12 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
                 None,
             )
             .await?;
-        let rows = plan::read_plan_rows(&crate::resolved_git()?, Path::new(&forward.workspace_root), &forward.file).await?;
+        let rows = plan::read_plan_rows(
+            &crate::resolved_git()?,
+            Path::new(&forward.workspace_root),
+            &forward.file,
+        )
+        .await?;
         let events = forward
             .client
             .apply(index::ApplyRequest {

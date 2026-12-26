@@ -1,9 +1,9 @@
 //! Workflow hooks for **merge-pr** (`analyze` → `sync-main` → `finalize` → `end`).
 
-use tddy_git_exec_contract::GitProgram;
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::AgentOutputSink;
 use tddy_core::changeset::{read_changeset_on, BranchWorktreeIntent};
@@ -71,7 +71,8 @@ impl RunnerHooks for MergePrWorkflowHooks {
 
         if task_id == TASK_SYNC_MAIN {
             if let Some(ref session_dir) = context.get_sync::<PathBuf>("session_dir") {
-                hooks_common::ensure_worktree_for_session(&self.git, 
+                hooks_common::ensure_worktree_for_session(
+                    &self.git,
                     &*self.fs,
                     session_dir.as_path(),
                     context,

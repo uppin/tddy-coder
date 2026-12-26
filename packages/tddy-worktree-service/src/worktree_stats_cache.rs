@@ -1,10 +1,10 @@
-use tddy_git_exec_contract::GitProgram;
 use crate::worktree_sizes::directory_size_bytes_best_effort;
 use crate::worktrees::git_diff_numstat;
 use crate::worktrees::git_worktree_list_stdout;
 use crate::worktrees::parse_git_worktree_list;
 use crate::worktrees::WorktreeListRow;
 use crate::worktrees::WorktreeStatSnapshot;
+use tddy_git_exec_contract::GitProgram;
 
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-pub(crate) fn build_worktree_stat_snapshots(git: &GitProgram, 
+pub(crate) fn build_worktree_stat_snapshots(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     rows: &[WorktreeListRow],
 ) -> Vec<WorktreeStatSnapshot> {

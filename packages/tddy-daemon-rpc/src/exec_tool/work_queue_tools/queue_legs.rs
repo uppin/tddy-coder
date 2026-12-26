@@ -179,14 +179,22 @@ impl DaemonStackTools {
         match op {
             WorkQueueOp::Inbox { item_id } => {
                 flow::check_item(&queue, &site, &item_id)?;
-                let entries =
-                    flow::read_flow(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &site, move |f, items| f.inbox(items, &item_id)).await?;
+                let entries = flow::read_flow(
+                    &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                    &site,
+                    move |f, items| f.inbox(items, &item_id),
+                )
+                .await?;
                 Ok(flow::json::inbox(entries, &reason))
             }
             WorkQueueOp::Outbox { item_id } => {
                 flow::check_item(&queue, &site, &item_id)?;
-                let entries =
-                    flow::read_flow(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &site, move |f, items| f.outbox(items, &item_id)).await?;
+                let entries = flow::read_flow(
+                    &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                    &site,
+                    move |f, items| f.outbox(items, &item_id),
+                )
+                .await?;
                 Ok(flow::json::outbox(entries, &reason))
             }
             _ => Err("not a commit flow operation".to_string()),

@@ -2,11 +2,15 @@
 
 use tddy_git_exec_contract::GitProgram;
 
-fn run_git(git: &GitProgram, 
+fn run_git(
+    git: &GitProgram,
     repo: &std::path::Path,
     args: &[&str],
 ) -> Result<std::process::Output, tddy_core::WorkflowError> {
-    git.command().current_dir(repo).args(args).output()
+    git.command()
+        .current_dir(repo)
+        .args(args)
+        .output()
         .map_err(|e| {
             tddy_core::WorkflowError::WriteFailed(format!(
                 "git {} in {}: {e}",
@@ -19,7 +23,8 @@ fn run_git(git: &GitProgram,
 /// Whether `branch` exists as a local ref in `repo`. Returns `false` when `repo` isn't a git
 /// repository, so remote-only branches (and non-repo scratch dirs) short-circuit git ops cleanly.
 pub fn local_branch_exists(git: &GitProgram, repo: &std::path::Path, branch: &str) -> bool {
-    run_git(git, 
+    run_git(
+        git,
         repo,
         &[
             "rev-parse",
@@ -38,7 +43,8 @@ pub fn local_branch_exists(git: &GitProgram, repo: &std::path::Path, branch: &st
 /// checkout is never switched. A worktree with uncommitted changes is refused naming them, before
 /// anything is rebased. Aborts the rebase on conflict and returns `Err`.
 #[allow(dead_code)]
-pub fn rebase_onto(git: &GitProgram, 
+pub fn rebase_onto(
+    git: &GitProgram,
     repo_root: &std::path::Path,
     new_base: &str,
     old_base: &str,
@@ -69,7 +75,11 @@ pub fn rebase_onto(git: &GitProgram,
         )));
     }
 
-    let rebase = run_git(git, &worktree, &["rebase", "--onto", new_base, old_base, branch])?;
+    let rebase = run_git(
+        git,
+        &worktree,
+        &["rebase", "--onto", new_base, old_base, branch],
+    )?;
     if !rebase.status.success() {
         // Abort so the worktree is left clean
         let _ = run_git(git, &worktree, &["rebase", "--abort"]);
@@ -88,14 +98,16 @@ pub fn rebase_onto(git: &GitProgram,
 /// clone whose default remote is `upstream` would otherwise take its lease against one remote and
 /// push to another.
 #[allow(dead_code)]
-pub fn force_push_with_lease(git: &GitProgram, 
+pub fn force_push_with_lease(
+    git: &GitProgram,
     repo_root: &std::path::Path,
     remote: &str,
     branch: &str,
     expected_sha: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
     let lease_spec = format!("{branch}:{expected_sha}");
-    let out = run_git(git, 
+    let out = run_git(
+        git,
         repo_root,
         &[
             "push",
@@ -115,7 +127,8 @@ pub fn force_push_with_lease(git: &GitProgram,
 
 /// Compute `git merge-base a b`, returning the common ancestor SHA.
 #[allow(dead_code)]
-pub fn merge_base(git: &GitProgram, 
+pub fn merge_base(
+    git: &GitProgram,
     repo_root: &std::path::Path,
     a: &str,
     b: &str,
@@ -148,18 +161,15 @@ pub enum SyncOutcome {
 /// `refs/remotes/<remote>/<the node's own branch>`, which is the ref a subsequent
 /// `--force-with-lease` is taken against — so a wholesale fetch would quietly refresh the lease and
 /// turn "somebody else pushed while you were rebasing" from a refused push into a clobbering one.
-pub fn fetch_ref(git: &GitProgram, 
+pub fn fetch_ref(
+    git: &GitProgram,
     dir: &std::path::Path,
     remote: &str,
     branch: &str,
 ) -> Result<(), tddy_core::WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-    let mut cmd = tddy_git::remote_git_command(
-        git,
-        dir,
-        &tddy_git::GitRemoteSshEnv::ambient(),
-    )
-    .map_err(tddy_core::WorkflowError::WriteFailed)?;
+    let mut cmd = tddy_git::remote_git_command(git, dir, &tddy_git::GitRemoteSshEnv::ambient())
+        .map_err(tddy_core::WorkflowError::WriteFailed)?;
     cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
     match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
         Ok(out) if out.status.success() => Ok(()),
@@ -177,7 +187,10 @@ pub fn fetch_ref(git: &GitProgram,
 /// merge or a rebase can lose: git refuses loudly rather than clobbering one. Counting it as
 /// dirtiness would leave the pull permanently blocked in any worktree an agent has ever written a
 /// scratch file into, which is most of them.
-pub fn worktree_is_clean(git: &GitProgram, dir: &std::path::Path) -> Result<Vec<String>, tddy_core::WorkflowError> {
+pub fn worktree_is_clean(
+    git: &GitProgram,
+    dir: &std::path::Path,
+) -> Result<Vec<String>, tddy_core::WorkflowError> {
     let out = run_git(git, dir, &["status", "--porcelain", "--untracked-files=no"])?;
     if !out.status.success() {
         return Err(tddy_core::WorkflowError::WriteFailed(format!(
@@ -216,7 +229,8 @@ fn porcelain_path(line: &str) -> Option<String> {
 /// not leave that wholesale staging behind: the index is recorded as a tree beforehand and read back
 /// afterwards, which restores exactly what was staged when this was called and touches no file in the
 /// working tree.
-pub fn commit_all_tracked(git: &GitProgram, 
+pub fn commit_all_tracked(
+    git: &GitProgram,
     dir: &std::path::Path,
     message: &str,
 ) -> Result<String, tddy_core::WorkflowError> {
@@ -264,7 +278,11 @@ fn index_tree(git: &GitProgram, dir: &std::path::Path) -> Result<String, tddy_co
 }
 
 /// Set the index of `dir` back to `tree`, leaving every file in the working tree untouched.
-fn restore_index(git: &GitProgram, dir: &std::path::Path, tree: &str) -> Result<(), tddy_core::WorkflowError> {
+fn restore_index(
+    git: &GitProgram,
+    dir: &std::path::Path,
+    tree: &str,
+) -> Result<(), tddy_core::WorkflowError> {
     let out = run_git(git, dir, &["read-tree", tree])?;
     if !out.status.success() {
         return Err(tddy_core::WorkflowError::WriteFailed(format!(
@@ -282,7 +300,8 @@ fn restore_index(git: &GitProgram, dir: &std::path::Path, tree: &str) -> Result<
 /// of `work_item_resolve_conflicts`, which deliberately leaves them for an agent that is about to be asked
 /// to resolve them; here the caller is a dashboard button that may be pressed while an agent is
 /// mid-turn in this very worktree, with nobody in scope to resolve anything.
-pub fn merge_ref_into_worktree(git: &GitProgram, 
+pub fn merge_ref_into_worktree(
+    git: &GitProgram,
     dir: &std::path::Path,
     base_ref: &str,
 ) -> Result<SyncOutcome, tddy_core::WorkflowError> {
@@ -312,7 +331,8 @@ pub fn merge_ref_into_worktree(git: &GitProgram,
 ///
 /// The abort matters more here than for a merge: a rebase that is left half-finished strands the
 /// worktree on a detached `HEAD`, which is a state nothing else in the stack knows how to recover.
-pub fn rebase_branch_onto_ref(git: &GitProgram, 
+pub fn rebase_branch_onto_ref(
+    git: &GitProgram,
     dir: &std::path::Path,
     base_ref: &str,
 ) -> Result<SyncOutcome, tddy_core::WorkflowError> {
@@ -339,7 +359,8 @@ pub fn rebase_branch_onto_ref(git: &GitProgram,
 }
 
 /// Push `branch` to `remote` without rewriting anything on it.
-pub fn push_branch(git: &GitProgram, 
+pub fn push_branch(
+    git: &GitProgram,
     dir: &std::path::Path,
     remote: &str,
     branch: &str,
@@ -355,7 +376,10 @@ pub fn push_branch(git: &GitProgram,
 }
 
 /// The commit `HEAD` points at in `dir`.
-pub fn head_sha(git: &GitProgram, dir: &std::path::Path) -> Result<String, tddy_core::WorkflowError> {
+pub fn head_sha(
+    git: &GitProgram,
+    dir: &std::path::Path,
+) -> Result<String, tddy_core::WorkflowError> {
     let out = run_git(git, dir, &["rev-parse", "HEAD"])?;
     if !out.status.success() {
         return Err(tddy_core::WorkflowError::WriteFailed(format!(
@@ -426,7 +450,8 @@ fn git_path(git: &GitProgram, dir: &std::path::Path, name: &str) -> Option<std::
 /// concurrent agent working in this very worktree is the case this exists for. Reporting a clean
 /// worktree then would be a lie about the one state the operator most needs to know about, so the
 /// failure is raised and names the worktree.
-fn abort_in_progress(git: &GitProgram, 
+fn abort_in_progress(
+    git: &GitProgram,
     dir: &std::path::Path,
     operation: Sync,
 ) -> Result<(), tddy_core::WorkflowError> {
@@ -448,7 +473,10 @@ fn abort_in_progress(git: &GitProgram,
 }
 
 /// The paths a merge or rebase left unmerged in the index, sorted and deduplicated.
-fn unmerged_paths(git: &GitProgram, dir: &std::path::Path) -> Result<Vec<String>, tddy_core::WorkflowError> {
+fn unmerged_paths(
+    git: &GitProgram,
+    dir: &std::path::Path,
+) -> Result<Vec<String>, tddy_core::WorkflowError> {
     let out = run_git(git, dir, &["diff", "--name-only", "--diff-filter=U"])?;
     let mut paths: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()

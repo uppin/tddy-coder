@@ -12,8 +12,8 @@
 //! `impl SplitSessions` changes its `impl` header and nothing in the body. This follows
 //! [`AgentRoster`](super::agent_host_callbacks::AgentRoster) exactly.
 
-use tddy_git_exec_contract::GitResolver;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_daemon_extensions::{
     ReachableSessions, RemoteSnapshotSource, SplitRoomHosting, WorktreeSnapshot,

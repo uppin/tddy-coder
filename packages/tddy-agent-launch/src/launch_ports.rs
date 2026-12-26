@@ -15,9 +15,9 @@
 //! follows [`AgentRoster`](tddy_session_agents::agent_host_callbacks::AgentRoster) and
 //! [`SplitSessions`](tddy_session_split::split_ports::SplitSessions) exactly.
 
-use tddy_git_exec_contract::{GitProgram, GitResolver};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::{GitProgram, GitResolver};
 
 use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, SessionRooms};
 use tddy_daemon_kernel::config::DaemonConfig;

@@ -6,9 +6,9 @@
 //! `SessionEntry.repo_path`) instead of the session metadata directory, and generalized beyond a
 //! fixed allowlist.
 
-use tddy_git_exec_contract::GitProgram;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
 
@@ -47,7 +47,8 @@ pub struct WorktreeFileContent {
 /// indistinguishable from a correctly synced one.
 ///
 /// Product contract: `docs/ft/daemon/session-worktree-sync.md` AC15-AC20.
-pub fn read_worktree_file_bytes(git: &GitProgram, 
+pub fn read_worktree_file_bytes(
+    git: &GitProgram,
     worktree_root: &Path,
     rel_path: &str,
     max_bytes: u64,
@@ -56,7 +57,8 @@ pub fn read_worktree_file_bytes(git: &GitProgram,
 }
 
 /// [`read_worktree_file_bytes`] through the filesystem port.
-pub fn read_worktree_file_bytes_on(git: &GitProgram, 
+pub fn read_worktree_file_bytes_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -120,7 +122,8 @@ pub fn read_worktree_file_bytes_on(git: &GitProgram,
 /// (each group alphabetical). Excludes `.git` and any `.gitignore`'d path (via git's index +
 /// untracked-but-not-ignored view). `rel_path` is relative to the worktree root (empty = root);
 /// traversal (`..`), absolute paths, and any resolution outside the worktree root are rejected.
-pub fn list_worktree_directory_entries(git: &GitProgram, 
+pub fn list_worktree_directory_entries(
+    git: &GitProgram,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<Vec<WorktreeEntry>, Status> {
@@ -128,7 +131,8 @@ pub fn list_worktree_directory_entries(git: &GitProgram,
 }
 
 /// [`list_worktree_directory_entries`] through the filesystem port.
-pub fn list_worktree_directory_entries_on(git: &GitProgram, 
+pub fn list_worktree_directory_entries_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -188,7 +192,8 @@ pub fn list_worktree_directory_entries_on(git: &GitProgram,
 /// Reads a worktree file as UTF-8, capped at [`MAX_WORKTREE_FILE_BYTES`]. Applies the same unsafe
 /// path rejection as [`list_worktree_directory_entries`], and refuses any path not surfaced by the
 /// listing (so `.git` and `.gitignore`'d files cannot be read).
-pub fn read_worktree_file_utf8(git: &GitProgram, 
+pub fn read_worktree_file_utf8(
+    git: &GitProgram,
     worktree_root: &Path,
     rel_path: &str,
 ) -> Result<WorktreeFileContent, Status> {
@@ -196,7 +201,8 @@ pub fn read_worktree_file_utf8(git: &GitProgram,
 }
 
 /// [`read_worktree_file_utf8`] through the filesystem port.
-pub fn read_worktree_file_utf8_on(git: &GitProgram, 
+pub fn read_worktree_file_utf8_on(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -250,7 +256,8 @@ pub fn read_worktree_file_utf8_on(git: &GitProgram,
 /// - a path that resolves outside the root is `PERMISSION_DENIED` even when git lists it, because
 ///   a tracked symlink is a listed path whose *target* is somebody else's file;
 /// - a path the filesystem does not hold is `NOT_FOUND`.
-fn resolve_listed_worktree_file(git: &GitProgram, 
+fn resolve_listed_worktree_file(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_root: &Path,
     rel_path: &str,
@@ -457,7 +464,12 @@ pub fn git_listed_files(git: &GitProgram, worktree_root: &Path) -> Result<Vec<St
         args.push("--exclude-from".into());
         args.push(exclude.into_os_string());
     }
-    let out = git.command().arg("-C").arg(worktree_root).args(&args).output()
+    let out = git
+        .command()
+        .arg("-C")
+        .arg(worktree_root)
+        .args(&args)
+        .output()
         .map_err(|e| {
             log::error!("git_listed_files: spawn git ls-files failed: {}", e);
             Status::internal(format!("failed to run git ls-files: {}", e))
@@ -481,10 +493,12 @@ pub fn git_listed_files(git: &GitProgram, worktree_root: &Path) -> Result<Vec<St
 /// this is the per-worktree private exclude (`<repo>/.git/worktrees/<id>/info/exclude`); for a main
 /// repo it is the common `.git/info/exclude`.
 fn worktree_private_exclude_file(git: &GitProgram, worktree_root: &Path) -> Option<PathBuf> {
-    let out = git.command().arg("-C")
-                .arg(worktree_root)
-                .args(["rev-parse", "--absolute-git-dir"])
-                .output()
+    let out = git
+        .command()
+        .arg("-C")
+        .arg(worktree_root)
+        .args(["rev-parse", "--absolute-git-dir"])
+        .output()
         .ok()?;
     if !out.status.success() {
         return None;
@@ -507,7 +521,8 @@ mod tests {
     const LIB_RS: &str = "pub fn lib() {}\n";
 
     fn run_git(cwd: &Path, args: &[&str]) {
-        let status = &tddy_workspace_bins::git_stub::git_program().command()
+        let status = &tddy_workspace_bins::git_stub::git_program()
+            .command()
             .current_dir(cwd)
             .args(args)
             .status()
@@ -567,7 +582,12 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "").unwrap();
+        let entries = list_worktree_directory_entries(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "",
+        )
+        .unwrap();
 
         // Then — the source dir precedes the root file; .git, .env, ignored.txt and node_modules
         // are all absent.
@@ -580,7 +600,12 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let entries = list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "src").unwrap();
+        let entries = list_worktree_directory_entries(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "src",
+        )
+        .unwrap();
 
         // Then
         assert_eq!(
@@ -595,7 +620,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "../secrets").is_err());
+        assert!(list_worktree_directory_entries(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "../secrets"
+        )
+        .is_err());
     }
 
     #[test]
@@ -604,7 +634,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(list_worktree_directory_entries(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "/etc").is_err());
+        assert!(list_worktree_directory_entries(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "/etc"
+        )
+        .is_err());
     }
 
     #[test]
@@ -613,7 +648,12 @@ mod tests {
         let wt = a_worktree();
 
         // When
-        let content = read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "README.md").unwrap();
+        let content = read_worktree_file_utf8(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "README.md",
+        )
+        .unwrap();
 
         // Then
         assert_eq!(
@@ -632,7 +672,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), ".env").is_err());
+        assert!(read_worktree_file_utf8(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            ".env"
+        )
+        .is_err());
     }
 
     #[test]
@@ -641,7 +686,12 @@ mod tests {
         let wt = a_worktree();
 
         // When / Then
-        assert!(read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "../../etc/passwd").is_err());
+        assert!(read_worktree_file_utf8(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "../../etc/passwd"
+        )
+        .is_err());
     }
 
     #[test]
@@ -652,7 +702,12 @@ mod tests {
         std::fs::write(wt.path().join("big.txt"), &big).unwrap();
 
         // When
-        let content = read_worktree_file_utf8(&tddy_workspace_bins::git_stub::git_program(), wt.path(), "big.txt").unwrap();
+        let content = read_worktree_file_utf8(
+            &tddy_workspace_bins::git_stub::git_program(),
+            wt.path(),
+            "big.txt",
+        )
+        .unwrap();
 
         // Then
         assert_eq!(

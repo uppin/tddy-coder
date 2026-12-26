@@ -1,12 +1,12 @@
 //! The daemon side of the worker: requests matched to their answers by id, events delivered before
 //! results, and the in-process loop a test drives over pipes.
 
-use tddy_git_exec_contract::GitProgram;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Instant;
+use tddy_git_exec_contract::GitProgram;
 
 use super::wire::{RequestId, WorkerEnvelope, WorkerLine};
 use super::{CloneRequest, SpawnRequest, SpawnResult, WorkerEvent, WorkerRequest, WorkerResponse};

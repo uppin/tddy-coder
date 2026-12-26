@@ -5,8 +5,8 @@
 //! A destination therefore either does not exist or holds a complete clone — never a half-written
 //! one that a later start's "already present" check would mistake for a project.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use crate::git_progress::GitProgress;
 #[cfg(unix)]
@@ -133,7 +133,15 @@ pub fn clone_with_progress(
         destination.display()
     );
     let partial = partial_sibling(destination)?;
-    let outcome = run_into(git, os_user, git_url, &partial, env, on_started, on_progress);
+    let outcome = run_into(
+        git,
+        os_user,
+        git_url,
+        &partial,
+        env,
+        on_started,
+        on_progress,
+    );
     match outcome {
         Ok(()) => fs.rename(&partial, destination).map_err(|e| {
             remove_partial(fs, &partial);

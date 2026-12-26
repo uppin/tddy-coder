@@ -1,5 +1,5 @@
 //! Spawn guard over `tddy-tool-engine` production code: every in-process `Command::new` /
-//! `CommandBuilder::new` / `.spawn_command` / `git_command` site must be explicitly accounted for
+//! `CommandBuilder::new` / `.spawn_command` / `git_command` / `GitProgram` command site must be explicitly accounted for
 //! here so no new daemon-side spawn against a user's workspace slips in unnoticed on supervised
 //! hosts.
 
@@ -7,11 +7,13 @@ use std::path::Path;
 
 use tddy_fs_testing::{production_code_in, ProductionLine};
 
-const LOCAL_PROCESS: [&str; 4] = [
+const LOCAL_PROCESS: [&str; 6] = [
     "Command::new(",
     "CommandBuilder::new(",
     ".spawn_command(",
     "git_command(",
+    ".command()",
+    ".tokio_command()",
 ];
 
 struct Allowed {
@@ -30,7 +32,7 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/project_home_diff.rs",
-        code: "let output = tddy_git_exec::tokio_git_command()",
+        code: ".tokio_command()",
         reason: "known debt (tddy-userd): project-home diff reads git in-process",
     },
     Allowed {

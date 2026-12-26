@@ -10,8 +10,8 @@
 //! had exited (reported 2026-11-21). Claude Code merges hooks from every settings source, so those
 //! entries are released before the agent starts, or each hook would also fire as they say.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_coding_agent_specs::slots::hooks::{adapter, LegacyRelease};
 use tddy_coding_agent_specs::slots::RenderedSlots;
@@ -27,7 +27,8 @@ use crate::cli_session_pointer::{inside_a_git_checkout, PointerHost};
 /// hooks file is under `.tddy/hooks/` or `.tddy/agy/` that directory is git-excluded, and the
 /// adapter's legacy shared file, if it names one, has the daemon's entries released. On this host,
 /// `as_user` (the session's user's shell on a supervised host) does it as that user.
-pub(crate) async fn prepare_worktree_for_session_hooks(git: &GitProgram, 
+pub(crate) async fn prepare_worktree_for_session_hooks(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     spec: &CodingAgentSpec,
     worktree: &Path,
@@ -91,7 +92,8 @@ fn exclude_patterns(worktree: &Path, slots: &RenderedSlots) -> Vec<String> {
         .collect()
 }
 
-fn prepare_locally(git: &GitProgram, 
+fn prepare_locally(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree: &Path,
     patterns: &[String],
@@ -100,12 +102,8 @@ fn prepare_locally(git: &GitProgram,
 ) -> Result<(), Status> {
     if inside_a_git_checkout(git, worktree)? {
         for pattern in patterns {
-            tddy_core::turn_files::exclude_from_git(
-                git,
-                worktree,
-                pattern,
-            )
-            .map_err(|e| Status::internal(e.to_string()))?;
+            tddy_core::turn_files::exclude_from_git(git, worktree, pattern)
+                .map_err(|e| Status::internal(e.to_string()))?;
         }
     }
     let Some(legacy) = legacy else {

@@ -67,9 +67,9 @@ pub(crate) fn worktree_leg(
     let Ok(git) = tddy_git_exec::resolved_git_program() else {
         return BranchWorktree::default();
     };
-    let Some(path) = repo_root.and_then(|root| {
-        tddy_core::worktree::worktree_path_for_branch(&git, root, branch)
-    }) else {
+    let Some(path) = repo_root
+        .and_then(|root| tddy_core::worktree::worktree_path_for_branch(&git, root, branch))
+    else {
         return BranchWorktree::default();
     };
     let dirty_paths = worktree_dirty_paths(&git, &path);
@@ -86,7 +86,10 @@ pub(crate) fn worktree_leg(
 ///
 /// Untracked files are deliberately excluded: git refuses loudly rather than clobbering one, and
 /// counting them would leave the pull control permanently blocked in any worktree an agent works in.
-fn worktree_dirty_paths(git: &tddy_git_exec_contract::GitProgram, worktree: &std::path::Path) -> Vec<String> {
+fn worktree_dirty_paths(
+    git: &tddy_git_exec_contract::GitProgram,
+    worktree: &std::path::Path,
+) -> Vec<String> {
     tddy_work_queue::git_ops::worktree_is_clean(git, worktree).unwrap_or_else(|e| {
         log::warn!(
             "QueryBranch: could not read the state of the worktree at {}: {e}",

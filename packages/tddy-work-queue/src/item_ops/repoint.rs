@@ -1,7 +1,7 @@
 //! Repointing a node onto a new base, and realigning its branch and PR with its recorded parents.
 
-use tddy_git_exec_contract::GitProgram;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkItem;
 
@@ -39,7 +39,8 @@ use super::order::assign_missing_display_order;
 /// updated node returned, with no rebase, no force-push and no PR re-target. There is nothing to
 /// rebase and no PR of its own to re-target — and an unstarted node is precisely the one this
 /// recovery exists for.
-pub fn repoint_work_item(git: &GitProgram, 
+pub fn repoint_work_item(
+    git: &GitProgram,
     session_dir: &Path,
     repo_root: &Path,
     node_id: &str,
@@ -99,7 +100,8 @@ pub fn repoint_work_item(git: &GitProgram,
     // A node that owns no branch is a plan-only repoint: the persisted parent change above is the
     // whole effect, since there is nothing to rebase and no pull request of its own to re-target.
     if let Some(branch) = node.branch.as_deref() {
-        realign_node_to_effective_base(git, 
+        realign_node_to_effective_base(
+            git,
             "repoint_work_item",
             session_dir,
             repo_root,
@@ -139,7 +141,8 @@ pub fn repoint_work_item(git: &GitProgram,
 /// failure of something they did not ask for.
 ///
 /// [`set_work_item_parents`]: super::set_work_item_parents
-pub(super) fn realign_node_to_effective_base(git: &GitProgram, 
+pub(super) fn realign_node_to_effective_base(
+    git: &GitProgram,
     op: &str,
     session_dir: &Path,
     repo_root: &Path,
@@ -176,7 +179,8 @@ pub(super) fn realign_node_to_effective_base(git: &GitProgram,
                 "{op}: rebase of {branch} onto {effective_base} failed: {err_msg}"
             ));
         }
-        let expected_sha = git.command()
+        let expected_sha = git
+            .command()
             .current_dir(repo_root)
             .args(["rev-parse", branch])
             .output()
