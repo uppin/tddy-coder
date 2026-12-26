@@ -102,6 +102,15 @@ that had a `<fn>_on` form keeps that name; one that had none takes the port as a
 `git`, where it takes one). `tddy-app-debug`'s `SessionsDirSource` and `tddy-screen-sharing`'s
 `ScreenSharingServiceImpl`, which pass the port on to them, take `Arc<dyn Fs>` from the wiring.
 
+`tddy-workflow-recipes`, `tddy-discovery` and `tddy-coding-subagent` depend on the contract only
+too, their tests on `tddy-fs-testing`, and have no `DiskFs` convenience form: the `<fn>_on` names
+are the only ones. What does I/O from a struct takes `Arc<dyn Fs>` in its constructor — the
+disk-reading recipes (`TddRecipe::new(fs)` and likewise `TddSmallRecipe`, `BugfixRecipe`,
+`GrillMeRecipe`, `MergePrRecipe`; `resolve_workflow_recipe_from_cli_name(name, fs)`), their hooks
+and `PlanTask`, `SpecializedAgentBackend::from_def(def, fs)`, `CodebaseAccess::local(fs)`,
+`CodingAgentSession::start*`, `UsageReading` and `DeferredTurn`. `tddy-demo-vm-service` takes the
+port it reads `demo-plan.md` through from its host (`DemoVmState::fs`).
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and
