@@ -30,7 +30,11 @@ tddy_rust_crate(
     excluded_tests = [
         "tests/real_git_interop.rs",
         "tests/remote_git_livekit_acceptance.rs",
-        "tests/remote_git_ssh_serve_acceptance.rs",
+    ],
+    # These start the host's `tmux` (the stand-in target machine of `tddy-testing-commons`):
+    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
         "tests/target_worktree_actions_acceptance.rs",
         "tests/target_worktree_stats_acceptance.rs",
     ],
