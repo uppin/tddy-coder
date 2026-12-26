@@ -195,10 +195,7 @@ async fn a_shell_tool_on_an_ssh_checkout_runs_through_the_remote_shell_port() {
         "cd '/home/dev/repo/.worktrees/sess' && echo hi",
         tddy_remote_shell::ExecOutput::succeeded("hi\n"),
     );
-    let shell = RemoteShell::over(
-        Arc::new(port.clone()),
-        "/home/dev/repo/.worktrees/sess",
-    );
+    let shell = RemoteShell::over(Arc::new(port.clone()), "/home/dev/repo/.worktrees/sess");
     let registry = registry();
 
     // When
