@@ -4,6 +4,8 @@
 # <label><TAB><text the finding holds>
 # A warning in a library:
 //tools/lint-canary:library	unused import
+# A warning only clippy raises, which rustc alone accepts:
+//tools/lint-canary:clippy-lint	length comparison to zero
 # A warning in an integration test:
 //tools/lint-canary:integration-test	unused variable: `unused_in_a_test`
 # A warning in code only the host's platform compiles (`cfg(target_os = …)`):

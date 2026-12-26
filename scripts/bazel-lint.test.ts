@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
+import { git } from "./real-git";
 
 /**
  * `scripts/bazel-lint.sh` is the `Bazel lint` check: clippy and rustfmt over every Rust target, after
@@ -30,9 +32,15 @@ const CANARY_FINDINGS: Record<string, string> = Object.fromEntries([
   [CANARY_SOURCE, findingOf("Diff in")],
 ]);
 
-/** A library and a build script, whose binary is `manual`: what `bazel query` finds. */
+/** A library and a build script, whose binary is `manual`, and a target this host cannot build. */
 const A_LIBRARY = "//packages/tddy-core:tddy-core";
 const A_MANUAL_TARGET = "//packages/tddy-rpc:tddy-rpc-build-script_";
+const AN_INCOMPATIBLE_TARGET = "//packages/tddy-desktop/src-tauri:tddy-desktop";
+
+/** A target as `cquery` reports it to the lint. */
+const buildable = (label: string) => `@@${label} False`;
+const incompatible = (label: string) => `@@${label} True`;
+const THE_WORKSPACE = [buildable(A_LIBRARY), buildable(A_MANUAL_TARGET), incompatible(AN_INCOMPATIBLE_TARGET)];
 
 /** A test file of a workspace member, one of the roots the run over everything hands to rustfmt. */
 const A_TEST_ROOT = join(
@@ -45,16 +53,36 @@ const A_TEST_ROOT = join(
 const aBazelRejecting = (...violations: string[]) =>
   aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE, ...violations] });
 
-function aBazelAnswering({ failing, says = {} }: { failing: string[]; says?: Record<string, string> }) {
+function aBazelAnswering({
+  failing,
+  says = {},
+  finds = THE_WORKSPACE,
+  sources = [],
+  exits = {},
+}: {
+  failing: string[];
+  says?: Record<string, string>;
+  finds?: string[];
+  sources?: string[];
+  exits?: Record<string, number>;
+}) {
   return aFakeBazel({
     failing,
+    exits,
     says: { ...CANARY_FINDINGS, ...says },
-    prints: { query: `${A_LIBRARY}\n${A_MANUAL_TARGET}\n` },
+    prints: {
+      cquery: finds.map((target) => `${target}\n`).join(""),
+      query: sources.map((source) => `${source}\n`).join(""),
+    },
   });
 }
 
 function lint(bazel: FakeBazel, ...args: string[]) {
-  const run = spawnSync("bash", [SCRIPT, ...args], {
+  return runLint(SCRIPT, bazel, args);
+}
+
+function runLint(script: string, bazel: FakeBazel, args: string[]) {
+  const run = spawnSync("bash", [script, ...args], {
     cwd: ROOT,
     env: { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env },
     encoding: "utf8",
@@ -66,7 +94,7 @@ function lint(bazel: FakeBazel, ...args: string[]) {
 const workspaceBuilds = (bazel: FakeBazel) => bazel.callsOf("build").filter((call) => call.includes(A_LIBRARY));
 
 /** The query expression that chose what was linted. */
-const queried = (bazel: FakeBazel) => bazel.callsOf("query")[0]?.[1] ?? "";
+const queried = (bazel: FakeBazel) => bazel.callsOf("cquery")[0]?.[1] ?? "";
 
 describe("bazel-lint.sh", () => {
   test("lints and format-checks every Rust rule of the workspace in one build when none is named", () => {
@@ -105,6 +133,85 @@ describe("bazel-lint.sh", () => {
     // Then
     expect(result.status).toBe(0);
     expect(queried(bazel)).toContain("set(//packages/tddy-core/...)");
+  });
+
+  test("names the targets this host cannot build and lints the others", () => {
+    // Given
+    const bazel = aBazelRejecting();
+
+    // When
+    const result = lint(bazel);
+
+    // Then
+    expect(result.stdout).toContain(AN_INCOMPATIBLE_TARGET);
+    expect(workspaceBuilds(bazel)).toEqual([expect.not.arrayContaining([AN_INCOMPATIBLE_TARGET])]);
+  });
+
+  // Bazel skips an incompatible target named on the command line and reports success.
+  test("fails when this host can build none of the targets asked for", () => {
+    // Given
+    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], finds: [incompatible(AN_INCOMPATIBLE_TARGET)] });
+
+    // When
+    const result = lint(bazel, "//packages/tddy-desktop/...");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("nothing was linted");
+  });
+
+  test("fails when what was asked for holds no Rust target", () => {
+    // Given
+    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], finds: [] });
+
+    // When
+    const result = lint(bazel, "//bazel:all");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("no Rust target in: //bazel:all");
+  });
+
+  test("fails when Bazel cannot list the targets, an unknown label for one", () => {
+    // Given
+    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], exits: { cquery: 7 } });
+
+    // When
+    const result = lint(bazel, "//packages/nothing:at-all");
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("could not list the Rust targets of: //packages/nothing:at-all");
+  });
+
+  test("fails when Bazel dies during the lint, whatever it had linted", () => {
+    // Given: the canaries are rejected, then the build ends with Bazel's status for a crash
+    const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], exits: { build: 37 } });
+
+    // When
+    const result = lint(bazel);
+
+    // Then
+    expect(result.status).toBe(1);
+  });
+
+  test("a canary list that names no canary fails the run", () => {
+    // Given: the script in a tree whose canaries.txt has lost its entries
+    const tree = mkdtempSync(join(tmpdir(), "bazel-lint-"));
+    for (const file of ["scripts/bazel-lint.sh", "scripts/bazel-run.sh", ".bazelversion"]) {
+      mkdirSync(dirname(join(tree, file)), { recursive: true });
+      copyFileSync(join(ROOT, file), join(tree, file));
+    }
+    mkdirSync(join(tree, "tools/lint-canary"), { recursive: true });
+    writeFileSync(join(tree, "tools/lint-canary/canaries.txt"), "# nothing left\n");
+    const bazel = aBazelRejecting();
+
+    // When
+    const result = runLint(join(tree, "scripts/bazel-lint.sh"), bazel, ["//packages/tddy-core/..."]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("names no canary");
   });
 
   test("a finding fails the run", () => {
@@ -176,6 +283,23 @@ describe("bazel-lint.sh", () => {
     expect(result.status).toBe(1);
   });
 
+  test("hands rustfmt every test, example, bench and build script the repository holds", () => {
+    // Given
+    const bazel = aBazelRejecting();
+    const members = (Bun.TOML.parse(read("Cargo.toml")) as { workspace: { members: string[] } }).workspace.members;
+    const isRootOfAMember = (path: string) =>
+      members.some((member) => path.startsWith(`${member}/`) && /^((tests|examples|benches)\/[^/]+|build)\.rs$/.test(path.slice(member.length + 1)));
+    const roots = git(["ls-files"], ROOT).split("\n").filter(isRootOfAMember);
+    expect(roots.length).toBeGreaterThan(0);
+
+    // When
+    lint(bazel);
+
+    // Then
+    const formatted = new Set(bazel.callsOf("run").flat());
+    expect(roots.filter((path) => !formatted.has(join(ROOT, path)))).toEqual([]);
+  });
+
   test("hands rustfmt the roots in command lines short enough for bazel run to start", () => {
     // Given: `bazel run` passes a command line to the shell as one argument, of 128 KiB at most
     const bazel = aBazelRejecting();
@@ -199,16 +323,31 @@ describe("bazel-lint.sh", () => {
     expect(result.stdout).toContain(`did not see ${uncoveredFiles().length} Rust file(s)`);
   });
 
-  test("--fix-format rewrites the sources with the toolchain's rustfmt", () => {
+  // Not the patterns asked for, which over tools/ would reach the canaries, and not what a target holds as data.
+  test("--fix-format rewrites the sources of the targets it listed, with the toolchain's rustfmt", () => {
     // Given
-    const bazel = aBazelRejecting();
+    const bazel = aBazelAnswering({
+      failing: [...LABELS, CANARY_SOURCE],
+      sources: ["//packages/tddy-core:src/lib.rs", "//:build.rs"],
+    });
 
     // When
-    const result = lint(bazel, "--fix-format");
+    const result = lint(bazel, "--fix-format", "//tools/...");
 
     // Then
     expect(result.status).toBe(0);
-    expect(bazel.callsOf("run").flat()).toContain("@rules_rust//:rustfmt");
+    expect(bazel.callsOf("query")[0]?.[1]).toStartWith('kind("source file", labels(srcs, kind(');
+    expect(bazel.callsOf("run")).toEqual([
+      [
+        "run",
+        "@rules_rust//tools/upstream_wrapper:rustfmt",
+        "--",
+        "--edition",
+        "2021",
+        join(ROOT, "packages/tddy-core/src/lib.rs"),
+        join(ROOT, "build.rs"),
+      ],
+    ]);
   });
 });
 
@@ -263,6 +402,51 @@ describe("the files clippy cannot see", () => {
 
   test("are found in a BUILD.bazel's excluded tests", () => {
     expect(uncoveredFiles()).toContain("packages/tddy-vm-testkit/tests/vm_library_acceptance.rs");
+  });
+});
+
+describe("the canaries", () => {
+  test("are each listed with the finding they must be rejected for", () => {
+    // Given
+    const declared = [...read("tools/lint-canary/BUILD.bazel").matchAll(/\("([a-z-]+)", "[a-z_]+\.rs"\)|name = "([a-z-]+)",\n/g)]
+      .map((found) => `//tools/lint-canary:${found[1] ?? found[2]}`);
+
+    // Then
+    expect([...LABELS].sort()).toEqual(declared.sort());
+  });
+});
+
+describe("what would leave a target unlinted", () => {
+  const bazelFiles = () =>
+    git(["ls-files", "*BUILD.bazel", "*.bzl"], ROOT)
+      .split("\n")
+      .filter((path) => path !== "");
+
+  // rules_rust's clippy and rustfmt aspects skip a target with one of these tags, and say nothing.
+  test("no target is tagged to be skipped by the lint aspects", () => {
+    // Given
+    const skippingTag = /["']no[-_]?(clippy|lint|rustfmt|format)["']/i;
+
+    // Then
+    expect(bazelFiles().filter((path) => skippingTag.test(read(path)))).toEqual([]);
+  });
+
+  test("a binary whose own file holds tests has a target that compiles them", () => {
+    // Given
+    const untested: string[] = [];
+    for (const file of bazelFiles().filter((path) => path.endsWith("BUILD.bazel"))) {
+      const build = read(file);
+      const named = /bin_unit_tests *= *\[([^\]]*)\]/.exec(build)?.[1] ?? "";
+      for (const [, bins] of build.matchAll(/\bbins *= *\{([^}]*)\}/g)) {
+        for (const [, name, source] of bins.matchAll(/"([^"]+)": *"([^"]+)"/g)) {
+          const holdsTests = /^\s*#\[cfg\((all\()?test\b/m.test(read(join(dirname(file), source)));
+          if (holdsTests && !named.includes(`"${name}"`)) untested.push(`${dirname(file)}: ${name}`);
+        }
+      }
+    }
+
+    // Then
+    expect(untested).toEqual([]);
   });
 });
 

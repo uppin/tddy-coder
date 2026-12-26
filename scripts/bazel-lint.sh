@@ -9,8 +9,10 @@
 # Before the real run each target of tools/lint-canary/canaries.txt is linted alone and must be
 # rejected for its one violation and nothing else: a lint that accepts a known violation would accept a
 # real one. Then one `bazel build --config=lint --config=format` covers every Rust rule that
-# `bazel query` finds in what was asked for, the canaries apart. Never a wildcard build: that skips
-# `manual` targets, and the build scripts are `manual`.
+# `bazel cquery` finds in what was asked for, the canaries apart. Never a wildcard build: that skips
+# `manual` targets, and the build scripts are `manual`. A target this host cannot build
+# (`target_compatible_with`) is named and left out: Bazel would skip it and report success, so a run
+# that can build none of its targets fails.
 #
 # A run over everything also format-checks, as `cargo fmt` would, the test, example, bench and build
 # script roots of every workspace member: rustfmt follows their modules, so a file that no Bazel target
@@ -23,11 +25,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CANARIES="$ROOT/tools/lint-canary/canaries.txt"
 CANARY_SOURCE="$ROOT/tools/lint-canary/unformatted.rs"
+# What `cquery` prints for each configured target: its label, and whether this host cannot build it.
+LABEL_AND_INCOMPATIBLE='str(target.label) + " " + str("IncompatiblePlatformProvider" in providers(target))'
 # Bazel's exit status for "a target did not build". Any other failure says nothing about a canary.
 BUILD_FAILED=1
-# What rustfmt_aspect's targets hold, for --fix-format: every Rust target but the canaries.
-EVERY_FORMATTED_TARGET=(//packages/...:all //tools/flat-dependencies:all //tools/release-canary:all)
-
 # The rules the two aspects read. A `cargo_build_script`'s runfiles wrapper is not one.
 RUST_RULES='rust_(library|binary|test|proc_macro|shared_library|static_library) rule'
 
@@ -43,13 +44,21 @@ toolchain_rustfmt() {
   run_bazel run @rules_rust//tools/upstream_wrapper:rustfmt -- --edition 2021 "$@"
 }
 
-# Over every root, a batch at a time: `bazel run` hands its command line to `bash -c` as one string,
-# which the kernel caps at 128 KiB ("Argument list too long"). Every batch runs, so all findings show.
-ROOTS_PER_RUN=200
-rustfmt_roots() {
-  local first status=0
-  for ((first = 0; first < ${#roots[@]}; first += ROOTS_PER_RUN)); do
-    toolchain_rustfmt "$@" "${roots[@]:first:ROOTS_PER_RUN}" || status=1
+# `bazel run` hands its command line to `bash -c` as one string, which the kernel caps at 128 KiB
+# ("Argument list too long"), so thousands of files or labels go a batch at a time.
+ITEMS_PER_RUN=200
+
+# `in_batches <command>... :: <item>...` runs the command on every batch, so all findings show.
+in_batches() {
+  local command=() items first status=0
+  while [[ "$1" != :: ]]; do
+    command+=("$1")
+    shift
+  done
+  shift
+  items=("$@")
+  for ((first = 0; first < ${#items[@]}; first += ITEMS_PER_RUN)); do
+    "${command[@]}" "${items[@]:first:ITEMS_PER_RUN}" || status=1
   done
   return "$status"
 }
@@ -71,15 +80,17 @@ expect_rejection() {
 }
 
 check_canaries() {
-  local label expected output status
+  local label expected output status checked=0
   while IFS=$'\t' read -r label expected || [[ -n "$label" ]]; do
     [[ "$label" == //* ]] || continue
     [[ -n "$expected" ]] || die "$CANARIES names no finding for $label"
     status=0
     output="$(run_bazel build --config=lint --config=format --keep_going --color=no "$label" </dev/null 2>&1)" || status=$?
     expect_rejection "$label" "$(without_colour <<<"$output")" "$status" "$expected"
+    checked=$((checked + 1))
     echo "bazel-lint: rejected, as it must be: $label"
   done <"$CANARIES"
+  [[ $checked -gt 0 ]] || die "$CANARIES names no canary, so nothing shows that the lint can fail"
 }
 
 # The second way formatting is checked has its own canary: the same file, handed to rustfmt.
@@ -115,6 +126,7 @@ roots_outside_the_library() {
 uncovered_files() {
   local member file build excluded
   for member in $(members); do
+    [[ -f "$ROOT/$member/BUILD.bazel" ]] || die "$member has no BUILD.bazel, so nothing in it is linted"
     build="$(sed 's/#.*//' "$ROOT/$member/BUILD.bazel")"
     excluded="$(awk '/excluded_tests *=/ { open = 1 } open { print } open && /\]/ { open = 0 }' <<<"$build")"
     for file in $(roots_of "$member"); do
@@ -149,9 +161,6 @@ everything=false
 if [[ ${#targets[@]} -eq 0 ]]; then
   everything=true
   targets=(//...)
-  formatted=("${EVERY_FORMATTED_TARGET[@]}")
-else
-  formatted=("${targets[@]}")
 fi
 
 roots=()
@@ -165,31 +174,55 @@ if [[ "$everything" == true ]]; then
   check_rustfmt_canary
 fi
 
+canaries="$(awk -F'\t' '/^\/\// { print $1 }' "$CANARIES" | tr '\n' ' ')"
+asked_for="kind(\"$RUST_RULES\", set(${targets[*]})) except set($canaries)"
+listing="$(run_bazel cquery "$asked_for" \
+  --config=lint --config=format --color=no --output=starlark --starlark:expr="$LABEL_AND_INCOMPATIBLE")" ||
+  die "Bazel could not list the Rust targets of: ${targets[*]}"
+
+# `found` is every Rust rule, `linted` what this host can build (a label listed once per configuration).
+found=()
+linted=()
+skipped=()
+while read -r label incompatible; do
+  [[ -n "$label" ]] || continue
+  found+=("$label")
+  if [[ "$incompatible" == False ]]; then linted+=("$label"); else skipped+=("$label"); fi
+done < <(sed 's/^@@//' <<<"$listing" | sort -k1,1 -k2,2 | awk '!seen[$1]++')
+
+[[ ${#found[@]} -gt 0 ]] || die "no Rust target in: ${targets[*]}"
+if [[ ${#skipped[@]} -gt 0 ]]; then
+  echo "bazel-lint: this host cannot build ${#skipped[@]} Rust target(s), so they are not linted:"
+  printf '  %s\n' "${skipped[@]}"
+fi
+[[ ${#linted[@]} -gt 0 ]] || die "nothing was linted: this host can build no Rust target of: ${targets[*]}"
+
+# Only the `srcs` of the targets listed, which is what the check reads. Not rules_rust's rustfmt runner:
+# it also rewrites the Rust files a target merely holds as data, test fixtures among them.
 if [[ "$fix_format" == true ]]; then
-  run_bazel run @rules_rust//:rustfmt -- "${formatted[@]}"
+  labels="$(run_bazel query "kind(\"source file\", labels(srcs, $asked_for))" --output=label)" ||
+    die "Bazel could not list the sources of: ${targets[*]}"
+  sources=()
+  while IFS= read -r label; do
+    [[ "$label" == //*.rs ]] || continue
+    file="${label#//}"
+    file="${file/:/\/}"
+    sources+=("$ROOT/${file#/}")
+  done <<<"$labels"
+  [[ ${#sources[@]} -gt 0 ]] || die "no Rust source to rewrite in: ${targets[*]}"
   if [[ "$everything" == true ]]; then
-    rustfmt_roots
+    sources+=("${roots[@]}")
   fi
+  in_batches toolchain_rustfmt :: "${sources[@]}" || die "rustfmt could not rewrite"
 fi
 
-canaries="$(awk -F'\t' '/^\/\// { print $1 }' "$CANARIES" | tr '\n' ' ')"
-found="$(run_bazel query "kind(\"$RUST_RULES\", set(${targets[*]})) except set($canaries)" --output=label)"
-linted=()
-while IFS= read -r label; do
-  [[ -z "$label" ]] || linted+=("$label")
-done <<<"$found"
-[[ ${#linted[@]} -gt 0 ]] || die "no Rust target in: ${targets[*]}"
 echo "bazel-lint: linting ${#linted[@]} Rust target(s)"
-
 status=0
-# Named one by one, a target this host cannot build (tddy-desktop off macOS) fails the analysis unless
-# skipped; Bazel names each one it skips.
-run_bazel build --config=lint --config=format --keep_going --skip_incompatible_explicit_targets \
-  -- "${linted[@]}" || status=1
+run_bazel build --config=lint --config=format --keep_going -- "${linted[@]}" || status=1
 if [[ "$everything" == true ]]; then
-  rustfmt_roots --check || status=1
-  uncovered="$(uncovered_files | grep -c . || true)"
-  echo "bazel-lint: clippy did not see $uncovered Rust file(s) that no Bazel target declares (--list-uncovered names them)"
+  in_batches toolchain_rustfmt --check :: "${roots[@]}" || status=1
+  unseen="$(uncovered_files)"
+  echo "bazel-lint: clippy did not see $(grep -c . <<<"$unseen" || true) Rust file(s) that no Bazel target declares (--list-uncovered names them)"
 fi
 
 if [[ $status -ne 0 ]]; then
