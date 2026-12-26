@@ -116,10 +116,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -149,6 +149,28 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-worktree-service.txt` (
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **Seam follows n12**: the `DiskFs` convenience wrappers of the four crates are deleted and their `_on` forms stay;
+  a function without an `_on` form gains an `fs` parameter; a long-lived value holds `Arc<dyn Fs>`. No new contract
+  part or `:api` was needed. Callers that still hold a `tddy-fs` row pass `tddy_fs::DiskFs` until their own node.
+- **None of `P475`, `P523`, `P559`, `P575` is an own-program row**: all four are cut here.
+- **`test_util` modules keep their signatures where they can**: `tddy-host-service` and `tddy-worktree-service` compile
+  theirs into the library, so they write the test config into `tddy_fs_mem::MemFs` (a library, not test support) at
+  the same temporary paths. `test_service` / `test_service_owned` take the `fs`.
+- **`git_argv` of the remote-git service no longer builds the child's environment**: it computes the argv and the
+  target user only, which is all its callers read.
+- **`ModelRegistryStore::fs()`** (crate-visible) hands the store's filesystem to `EngineToolDispatcher`, so the tool
+  engine reads through the same port as the store. `execute_project_home_tool` takes `fs` as a parameter rather than a
+  new port method.
+- **Acceptance list**: the line `test //packages/tddy-worktree-service:test-real_git_interop` is removed. The file is in
+  that BUILD's `excluded_tests`, so no such Bazel target exists (the baseline run failed on it with "no such target").
+  The test stays in the source tree and runs under cargo on CI.
+- **Off-Bazel crates** (`tddy-daemon`, `tddy-daemon-rpc`, `tddy-session-lifecycle`, `tddy-telegram-control`,
+  `tddy-e2e`, `tddy-livekit-compat-tests`): call sites threaded and type-checked through temporary BUILD files that are
+  not committed. Four test files could not be type-checked that way (`tddy-telegram-control`:
+  `session_chaining_phase2_acceptance`, `telegram_chain_workflow_dispatch_acceptance`; `tddy-daemon`:
+  `relay_runtime_acceptance`, `removed_agent_config_acceptance` — runfiles paths and `CARGO_BIN_EXE`); none of them
+  calls a changed item. Their tests run first on CI; `tddy-desktop` names none of the changed crates.
+- **`Cargo.lock`**: only the dependency lists of the four crates changed; no `cargo` command was run.
 
 ## TODO
 
@@ -157,6 +179,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-worktree-service.txt` (
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge (checked off by the [G] agent of n13)
 - [ ] Validate changes
 - [ ] Wrap docs

@@ -309,6 +309,7 @@ async fn another_users_watch_of_the_session_is_refused_and_shows_no_progress() {
             tddy_workspace_bins::git_stub::git_program(),
             others_sessions.path().to_path_buf(),
             "another-user",
+            tddy_fs_testing::disk_fs(),
         ),
         Some(host.registry()),
     );
