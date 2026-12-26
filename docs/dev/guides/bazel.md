@@ -121,7 +121,8 @@ scripts/bazel-acceptance.sh --all                            # every list: nothi
 ```
 
 A list holds `build <label>`, `test <label>`, `qemu-test <label>`,
-`nonhermetic-test <tag> <label>` and `excluded <test file> <todo file>` lines. The runner checks
+`nonhermetic-test <tag> <label>`, `macos-build <label>` / `macos-test <label>` (built or run on macOS, only named
+elsewhere: the target is incompatible with the host's platform) and `excluded <test file> <todo file>` lines. The runner checks
 every `excluded` test is named by its TODO, then runs `bazel build` and `bazel test` under `env -i`
 with a `PATH` holding no nix directory, refusing a `bazel` that resolves under `/nix`. Exit 0 only
 when every list passes.
@@ -283,9 +284,21 @@ The full contract:
 The aim is that all of the repository's code ends up on Bazel: everything below is a backlog to burn down, not a
 resting state, and each TODO says what it would take.
 
-What is left of the Rust workspace after `#bazel-rust-2` reaches the native SDKs or Tauri: `tddy-livekit` and `tddy-livekit-testkit` moved in `#bazel-rust-3` 1/10
-(the prebuilt libwebrtc, below), and `2026-12-22-bazel-rust-3-native-sdks.md` has the order and what releases each of the others,
-`2026-12-22-bazel-livekit-webrtc.md` and `2026-12-22-bazel-tauri-desktop.md` the causes.
+Every crate of the Rust workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being
+`tddy-desktop` (`packages/tddy-desktop/src-tauri`). What is still out is listed per crate in `docs/dev/todo/`:
+excluded tests (LiveKit-container suites and the like) and one platform.
+
+**`tddy-desktop` builds on Bazel on macOS only, in dev mode.** On Linux every target but its Cargo file group is
+`target_compatible_with` `@platforms//:incompatible`: wry links `webkit2gtk-4.1`, `libsoup-3.0` and
+`javascriptcoregtk-4.1`, which do not exist for the Debian Bullseye sysroot of the hermetic Linux toolchain, and linking
+the host's copies mixes host glibc into the link. A Linux `bazel build //...` skips the targets; cargo builds the app
+there (`docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md` has the evidence and what would close it). Its
+acceptance list uses `macos-build` / `macos-test` lines, which `scripts/bazel-acceptance.sh` builds or runs on macOS
+and only names elsewhere. Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
+Cargo-shaped copy of the manifest under `OUT_DIR` when `OUT_DIR` has no `build` ancestor (`src/build_staging.rs`) and
+copies its outputs back, and `tddy_rust_crate(build_script_link_crates = […])` hands it the `DEP_TAURI_DEV` and plugin
+permission files that cargo gives a direct dependent of a `links` crate. `tauri build` packaging, signing and the
+embedded `tddy-web/dist` stay on cargo (`./release --desktop`).
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
 (`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;
