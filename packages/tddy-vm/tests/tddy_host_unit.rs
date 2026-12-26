@@ -7,8 +7,10 @@
 use pretty_assertions::assert_eq;
 use tddy_vm::cloud_init::reset_cloud_init_and_reboot;
 use tddy_vm::tddy_host::{
-    daemon_config_yaml, ninep_capable_kernel_command, tddy_host_user_data, LiveKitCommonRoom,
-    TddyHostSpec, GUEST_CHECKOUT_DIR, GUEST_SOURCE_MOUNT, TDDY_SOURCE_MOUNT_TAG,
+    daemon_config_yaml, ninep_capable_kernel_command, release_prerequisites_command,
+    tddy_host_user_data, LiveKitCommonRoom, TddyHostSpec, GUEST_BAZELISK_PATH,
+    GUEST_BAZELISK_SHA256_AMD64, GUEST_BAZELISK_SHA256_ARM64, GUEST_BAZELISK_VERSION,
+    GUEST_BAZEL_CONFIG_COMMAND, GUEST_CHECKOUT_DIR, GUEST_SOURCE_MOUNT, TDDY_SOURCE_MOUNT_TAG,
 };
 
 fn a_tddy_host_spec() -> TddyHostSpec {
@@ -408,4 +410,178 @@ fn installs_the_host_packages_the_build_needs_before_nix_is_available() {
         "packages: {:?}",
         user_data.packages
     );
+}
+
+/// `./release` builds with Bazel, which it looks for on a PATH with no nix directory, so the
+/// recipe has to put a launcher there itself before that step.
+#[test]
+fn installs_the_pinned_bazelisk_before_running_release() {
+    // Given a tddy host spec
+    let spec = a_tddy_host_spec();
+
+    // When the ordering of the launcher install and the release build is compared
+    let launcher = runcmd_index(&spec, "bazelisk-linux-");
+    let release = runcmd_index(&spec, "./release");
+
+    // Then the launcher is in place first, and it is the pinned release
+    assert!(
+        launcher < release,
+        "bazelisk must be installed before ./release runs (bazelisk at {launcher}, release at \
+         {release})"
+    );
+    assert_eq!(
+        runcmd_containing(&spec, "bazelisk-linux-"),
+        release_prerequisites_command()
+    );
+    assert!(
+        release_prerequisites_command().contains(&format!(
+            "bazelisk/releases/download/{GUEST_BAZELISK_VERSION}/bazelisk-linux-"
+        )),
+        "the download must name the pinned version: {}",
+        release_prerequisites_command()
+    );
+    assert_eq!(GUEST_BAZELISK_PATH, "/usr/local/bin/bazelisk");
+}
+
+#[test]
+fn pins_a_distinct_bazelisk_checksum_for_each_guest_architecture() {
+    // Given the launcher install step
+    let command = release_prerequisites_command();
+
+    // Then each architecture a guest runs on is verified against its own SHA-256
+    for (arch, sha256) in [
+        ("amd64", GUEST_BAZELISK_SHA256_AMD64),
+        ("arm64", GUEST_BAZELISK_SHA256_ARM64),
+    ] {
+        assert!(
+            sha256.len() == 64 && sha256.chars().all(|c| c.is_ascii_hexdigit()),
+            "{arch}: not a SHA-256: {sha256}"
+        );
+        assert!(
+            command.contains(&format!("{arch}) arch={arch} sum={sha256} ;;")),
+            "{arch} must be checked against its own pin: {command}"
+        );
+    }
+    assert_ne!(GUEST_BAZELISK_SHA256_AMD64, GUEST_BAZELISK_SHA256_ARM64);
+    assert!(
+        command.contains("sha256sum --check"),
+        "the download must be verified: {command}"
+    );
+}
+
+#[test]
+fn installs_pkg_config_for_the_release_build() {
+    // Given a tddy host spec
+    let spec = a_tddy_host_spec();
+
+    // When the user-data is rendered
+    let user_data = tddy_host_user_data(&spec);
+
+    // Then pkg-config is among the packages, as it is in the CI jobs that build with Bazel
+    assert!(
+        user_data.packages.contains(&"pkg-config".to_string()),
+        "packages: {:?}",
+        user_data.packages
+    );
+}
+
+#[test]
+fn builds_the_release_without_the_nix_profile() {
+    // Given a tddy host spec
+    let spec = a_tddy_host_spec();
+
+    // When the release step is rendered
+    let release = runcmd_containing(&spec, "./release");
+
+    // Then it depends on nothing Nix installed
+    assert!(
+        !release.contains("nix") && !release.contains("./dev"),
+        "./release needs no nix shell: {release}"
+    );
+}
+
+#[test]
+fn turns_on_the_ci_bazel_config_in_the_guest_before_release() {
+    // Given a tddy host spec
+    let spec = a_tddy_host_spec();
+
+    // When the release step is rendered
+    let release = runcmd_containing(&spec, "./release");
+
+    // Then the guest builds without a disk cache and with download retries
+    let config = release.find(GUEST_BAZEL_CONFIG_COMMAND);
+    assert!(
+        config.is_some() && config < release.find("./release"),
+        "the guest's user.bazelrc must be written before ./release: {release}"
+    );
+}
+
+/// `user.bazelrc` holds settings of the host it sits on, such as a downloader rewrite onto a
+/// proxy on the host's loopback, none of which exists in a guest.
+#[test]
+fn keeps_the_hosts_bazel_settings_out_of_the_guest_checkout() {
+    // Given a tddy host spec
+    let spec = a_tddy_host_spec();
+
+    // When the copy step is rendered
+    let copy = runcmd_containing(&spec, "rsync");
+
+    // Then the host's file is not copied
+    assert!(copy.contains("--exclude=/user.bazelrc"), "copy: {copy}");
+}
+
+/// Runs the launcher install step in a shell whose `dpkg`, `curl`, `install` and `apt-get` are
+/// stand-ins, followed by a marker for the step after it, as cloud-init would run the two.
+#[cfg(target_os = "linux")]
+fn run_launcher_install(command: &str) -> std::process::Output {
+    let command = command.replace(GUEST_BAZELISK_PATH, "/nonexistent/bazelisk");
+    let script = format!(
+        "set -e\n\
+         dpkg() {{ echo amd64; }}\n\
+         apt-get() {{ :; }}\n\
+         curl() {{ while [ \"$1\" != -o ]; do shift; done; echo downloaded > \"$2\"; }}\n\
+         install() {{ echo launcher-installed; }}\n\
+         {command}\n\
+         echo next-step-reached\n"
+    );
+    std::process::Command::new("bash")
+        .arg("-c")
+        .arg(script)
+        .output()
+        .expect("bash must be available")
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn installs_a_download_whose_checksum_matches_the_pin() {
+    // Given an install step pinned to exactly what the download yields
+    let command = release_prerequisites_command().replace(
+        GUEST_BAZELISK_SHA256_AMD64,
+        "$(echo downloaded | sha256sum | cut -c1-64)",
+    );
+
+    // When it runs
+    let output = run_launcher_install(&command);
+
+    // Then the launcher is installed and provisioning goes on
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("launcher-installed"), "{stdout}");
+    assert!(stdout.contains("next-step-reached"), "{stdout}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn fails_the_bake_when_the_bazelisk_checksum_differs() {
+    // Given the install step as the recipe renders it, and a download that is not the pinned one
+    let command = release_prerequisites_command();
+
+    // When it runs
+    let output = run_launcher_install(&command);
+
+    // Then nothing is installed and the script stops there
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!output.status.success(), "{output:?}");
+    assert!(!stdout.contains("launcher-installed"), "{stdout}");
+    assert!(!stdout.contains("next-step-reached"), "{stdout}");
 }
