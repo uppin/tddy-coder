@@ -46,7 +46,7 @@ use tddy_github::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
 };
-use tddy_projects::project_storage::{read_projects, write_projects};
+use tddy_projects::project_storage::{read_projects_on, write_projects_on};
 use tddy_rpc::RpcResult;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::exec_tools::{
@@ -224,7 +224,7 @@ impl Host {
     /// The project's row names the GitHub repository and acts as the host's `gh` login.
     fn project_is_on_github_acting_as_the_hosts_gh(&self) {
         let projects_dir = self.sessions.path().join("projects");
-        let rows = read_projects(&projects_dir)
+        let rows = read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
             .unwrap()
             .into_iter()
             .map(|mut row| {
@@ -235,7 +235,7 @@ impl Host {
                 row
             })
             .collect::<Vec<_>>();
-        write_projects(&projects_dir, &rows).unwrap();
+        write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
     }
 
     /// A work queue of the project held by this host, owned by `owner` (a session of it), with

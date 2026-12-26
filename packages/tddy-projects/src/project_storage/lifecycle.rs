@@ -1,6 +1,6 @@
-use crate::project_storage::find_project;
-use crate::project_storage::read_projects;
-use crate::project_storage::write_projects;
+use crate::project_storage::find_project_on;
+use crate::project_storage::read_projects_on;
+use crate::project_storage::write_projects_on;
 use crate::project_storage::ProjectData;
 use crate::project_storage::ProjectLifecycle;
 use std::path::Path;
@@ -26,18 +26,19 @@ pub fn validate_project_name(name: &str) -> Result<&str, String> {
 /// Apply `change` to `project_id`'s row and write the registry when it reports a change. `None`
 /// when the project is not registered here (nothing is written); otherwise the row as stored.
 pub(super) fn update_project_row(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     change: impl FnOnce(&mut ProjectData) -> bool,
 ) -> anyhow::Result<Option<ProjectData>> {
-    let mut projects = read_projects(projects_dir)?;
+    let mut projects = read_projects_on(fs, projects_dir)?;
     let Some(project) = projects.iter_mut().find(|p| p.project_id == project_id) else {
         return Ok(None);
     };
     let changed = change(project);
     let row = project.clone();
     if changed {
-        write_projects(projects_dir, &projects)?;
+        write_projects_on(fs, projects_dir, &projects)?;
     }
     Ok(Some(row))
 }
@@ -49,6 +50,7 @@ pub(super) fn update_project_row(
 /// host; `main_repo_path` is this host's own checkout path, so only the host applying the change
 /// writes it.
 pub fn update_project(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     name: Option<&str>,
@@ -61,7 +63,7 @@ pub fn update_project(
         git_url.map(|_| "set").unwrap_or("-"),
         main_repo_path.map(|_| "set").unwrap_or("-")
     );
-    update_project_row(projects_dir, project_id, |p| {
+    update_project_row(fs, projects_dir, project_id, |p| {
         let mut changed = false;
         if let Some(name) = name {
             changed |= p.name != name;
@@ -83,13 +85,14 @@ pub fn update_project(
 /// nothing the project owns on disk is touched. An already deleted project keeps its first
 /// tombstone. `None` when it is not registered here.
 pub fn mark_project_deleted(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     deleted_at: &str,
     deleted_by: &str,
 ) -> anyhow::Result<Option<ProjectData>> {
     log::info!("mark_project_deleted: project_id={project_id} deleted_by={deleted_by}");
-    update_project_row(projects_dir, project_id, |p| {
+    update_project_row(fs, projects_dir, project_id, |p| {
         if p.is_deleted() {
             return false;
         }
@@ -102,12 +105,13 @@ pub fn mark_project_deleted(
 /// Clear `project_id`'s tombstone, recording `restored_at`. A live project is left as it is.
 /// `None` when it is not registered here.
 pub fn mark_project_restored(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     restored_at: &str,
 ) -> anyhow::Result<Option<ProjectData>> {
     log::info!("mark_project_restored: project_id={project_id}");
-    update_project_row(projects_dir, project_id, |p| {
+    update_project_row(fs, projects_dir, project_id, |p| {
         if !p.is_deleted() {
             return false;
         }
@@ -123,12 +127,13 @@ pub fn mark_project_restored(
 /// as [`ProjectLifecycle::newest`] decides. `true` when the row changed; an unregistered project
 /// changes nothing.
 pub fn adopt_project_lifecycle(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     winner: &ProjectLifecycle,
 ) -> anyhow::Result<bool> {
     let mut adopted = false;
-    update_project_row(projects_dir, project_id, |p| {
+    update_project_row(fs, projects_dir, project_id, |p| {
         if &p.lifecycle == winner || ProjectLifecycle::newest([&p.lifecycle, winner]) != *winner {
             return false;
         }
@@ -146,12 +151,13 @@ pub fn adopt_project_lifecycle(
 /// A deleted project on this host for the same repository (`git_url`, compared trimmed) or the
 /// same checkout (`main_repo_path`) — what creating that repository again restores.
 pub fn find_deleted_project_matching(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     git_url: &str,
     main_repo_path: &str,
 ) -> anyhow::Result<Option<ProjectData>> {
     let git_url = git_url.trim();
-    Ok(read_projects(projects_dir)?.into_iter().find(|p| {
+    Ok(read_projects_on(fs, projects_dir)?.into_iter().find(|p| {
         p.is_deleted()
             && ((!git_url.is_empty() && p.git_url.trim() == git_url)
                 || (!main_repo_path.is_empty() && p.main_repo_path == main_repo_path))
@@ -173,10 +179,11 @@ pub fn refuse_if_deleted(project: &ProjectData) -> Result<(), tddy_rpc::Status> 
 /// [`refuse_if_deleted`] for `project_id` as this host's registry holds it. A project this host
 /// does not register is not refused here: whatever resolves it next says what is missing.
 pub fn refuse_if_project_deleted(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
 ) -> Result<(), tddy_rpc::Status> {
-    match find_project(projects_dir, project_id)
+    match find_project_on(fs, projects_dir, project_id)
         .map_err(|e| tddy_rpc::Status::internal(format!("read project registry: {e}")))?
     {
         Some(project) => refuse_if_deleted(&project),

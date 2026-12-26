@@ -88,7 +88,12 @@ async fn heal_local_row(
     sessions_base: &Path,
     os_user: &str,
 ) {
-    match project_storage::adopt_project_lifecycle(projects_dir, project_id, winner) {
+    match project_storage::adopt_project_lifecycle(
+        &tddy_fs::DiskFs,
+        projects_dir,
+        project_id,
+        winner,
+    ) {
         Ok(true) if winner.is_deleted() => {
             if let Err(status) =
                 stop_project_home_sessions(terminals, sessions_base, project_id, os_user).await

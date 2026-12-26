@@ -159,7 +159,8 @@ impl WorkQueueToolPort for DaemonStackTools {
         // reads and schedules ask nobody; an owner the token does not name, or a project the
         // row cannot name, fails inside, as before.
         if let Some((tool, operation)) = vault_gate_of(&op) {
-            if let Ok(Some(project)) = tddy_projects::project_storage::find_project(
+            if let Ok(Some(project)) = tddy_projects::project_storage::find_project_on(
+                &tddy_fs::DiskFs,
                 &self.store.projects_dir(),
                 &scope.project_id,
             ) {

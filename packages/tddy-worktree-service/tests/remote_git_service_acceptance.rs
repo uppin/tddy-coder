@@ -15,7 +15,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::Code;
 use tddy_service::proto::remote_git::{GitClientFrame, GitOpen};
 use tddy_worktree_service::remote_git_service::{
@@ -76,7 +76,8 @@ fn a_serving_daemon() -> AServingDaemon {
     let projects_dir = home.path().join(".tddy").join("projects");
     let repo_path = home.path().join("repos").join(PROJECT_NAME);
     std::fs::create_dir_all(&repo_path).expect("create repo dir");
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[a_project(PROJECT_NAME, PROJECT_ID, &repo_path)],
     )
@@ -260,7 +261,8 @@ fn resolves_a_project_only_against_the_calling_users_own_registry() {
     let projects_dir = home.path().join(".tddy").join("projects");
     let repo_path = home.path().join("repos").join(PROJECT_NAME);
     std::fs::create_dir_all(&repo_path).expect("create repo dir");
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[a_project(PROJECT_NAME, PROJECT_ID, &repo_path)],
     )
@@ -284,7 +286,8 @@ fn refuses_a_registered_project_whose_checkout_is_missing_from_disk() {
     let home = tempfile::tempdir().expect("tempdir");
     let projects_dir = home.path().join(".tddy").join("projects");
     let vanished = home.path().join("repos").join("vanished");
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[a_project("vanished", PROJECT_ID, &vanished)],
     )

@@ -306,6 +306,7 @@ impl TrunkSource for HostTrunkSource {
         )
         .ok_or_else(|| "could not resolve the projects path".to_string())?;
         let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+            &tddy_fs::DiskFs,
             &projects_dir,
             &subscription.project_id,
         )

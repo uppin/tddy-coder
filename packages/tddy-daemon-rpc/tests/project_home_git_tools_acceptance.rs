@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -140,7 +140,8 @@ async fn a_project_home_world() -> World {
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
     let sessions = tempfile::tempdir().unwrap();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -477,7 +478,9 @@ fn an_upstream_project_on_github() -> AnUpstreamProject {
         std::sync::Arc::clone(&runner) as _,
     );
     let projects_dir = host.sessions.path().join("projects");
-    let mut rows = tddy_projects::project_storage::read_projects(&projects_dir).unwrap();
+    let mut rows =
+        tddy_projects::project_storage::read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
+            .unwrap();
     let row = rows
         .iter_mut()
         .find(|row| row.project_id == support::THIS_PROJECT)
@@ -501,7 +504,7 @@ fn an_upstream_project_on_github() -> AnUpstreamProject {
     row.main_branch_ref = Some("upstream/main".to_string());
     row.git_url = "https://github.com/acme/alpha.git".to_string();
     row.local_gh = true;
-    write_projects(&projects_dir, &rows).unwrap();
+    write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
 
     AnUpstreamProject {
         host,

@@ -70,7 +70,8 @@ fn registered_worktree_paths(repo: &Path) -> Vec<String> {
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
     let projects_dir = sessions_base.join("projects");
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

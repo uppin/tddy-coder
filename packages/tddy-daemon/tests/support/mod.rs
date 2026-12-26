@@ -112,7 +112,8 @@ pub fn a_project_with_a_session_on_its_worktree() -> AProjectWithASession {
     );
 
     let project_id = "code-index-project".to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

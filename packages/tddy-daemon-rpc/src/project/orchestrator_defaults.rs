@@ -72,7 +72,7 @@ impl ProjectRpcHandler {
         };
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        if project_storage::find_project(&projects_dir, project_id)
+        if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -80,12 +80,13 @@ impl ProjectRpcHandler {
         }
         let stored = req.defaults.as_ref().map(stored_from);
         project_storage::set_project_orchestrator_defaults(
+            &tddy_fs::DiskFs,
             &projects_dir,
             project_id,
             stored.as_ref(),
         )
         .map_err(|e| Status::internal(e.to_string()))?;
-        let row = project_storage::find_project(&projects_dir, project_id)
+        let row = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         let repo_root = PathBuf::from(&row.main_repo_path);

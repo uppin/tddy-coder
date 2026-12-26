@@ -20,7 +20,7 @@ pub fn start_hosted_agent_clone(
     projects_dir: PathBuf,
     state: crate::AgentRosterState<'_>,
 ) -> Result<(), Status> {
-    let project = project_storage::find_project(&projects_dir, project_id)
+    let project = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| {
             Status::not_found(format!(

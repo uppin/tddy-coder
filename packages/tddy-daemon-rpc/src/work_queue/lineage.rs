@@ -136,6 +136,7 @@ impl WorkQueueRpcHandler {
             .map_err(store_status)?;
         let integration_base =
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
+                &tddy_fs::DiskFs,
                 &store.projects_dir(),
                 &call.address.project_id,
             )

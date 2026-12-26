@@ -46,7 +46,12 @@ impl ADaemonWithOneProject {
             std::fs::create_dir_all(dir).unwrap();
         }
         std::fs::create_dir_all(unified_session_dir_path(&sessions_base, SESSION_ID)).unwrap();
-        project_storage::write_projects(&projects_dir, &[a_project_at(&repo)]).unwrap();
+        project_storage::write_projects_on(
+            &tddy_fs_testing::DiskFs,
+            &projects_dir,
+            &[a_project_at(&repo)],
+        )
+        .unwrap();
         Self {
             _root: root,
             sessions_base,

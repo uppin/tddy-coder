@@ -98,7 +98,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        let projects = project_storage::read_projects(&projects_dir)
+        let projects = project_storage::read_projects_on(&tddy_fs::DiskFs, &projects_dir)
             .map_err(|e| Status::internal(e.to_string()))?;
         let local_daemon_id = local_instance_id_for_config(&self.config);
         let mut entries: Vec<ConnProjectEntry> = Vec::with_capacity(projects.len());
@@ -244,7 +244,7 @@ impl ProjectRpcHandler {
             local_instance_id_for_config(&self.config),
             default_remote,
         );
-        project_storage::add_project(&projects_dir, project)
+        project_storage::add_project_on(&tddy_fs::DiskFs, &projects_dir, project)
             .map_err(|e| Status::internal(e.to_string()))?;
 
         Ok(Response::new(CreateProjectResponse {
@@ -294,7 +294,7 @@ impl ProjectRpcHandler {
         // (invalid_argument / not_found) before any registry mutation.
         tddy_core::validate_chain_pr_integration_base_ref(req.main_branch_ref.trim())
             .map_err(|e| Status::invalid_argument(format!("invalid main_branch_ref: {e}")))?;
-        if project_storage::find_project(&projects_dir, project_id)
+        if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -302,13 +302,14 @@ impl ProjectRpcHandler {
         }
 
         project_storage::set_project_default_branch(
+            &tddy_fs::DiskFs,
             &projects_dir,
             project_id,
             req.main_branch_ref.trim(),
         )
         .map_err(|e| Status::internal(e.to_string()))?;
 
-        let stored = project_storage::find_project(&projects_dir, project_id)
+        let stored = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         log::info!(
@@ -387,7 +388,7 @@ impl ProjectRpcHandler {
                 dup.provider
             )));
         }
-        if project_storage::find_project(&projects_dir, project_id)
+        if project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -402,8 +403,14 @@ impl ProjectRpcHandler {
                 account_id: a.account_id.clone(),
             })
             .collect();
-        project_storage::set_project_accounts(&projects_dir, project_id, &accounts, req.local_gh)
-            .map_err(|e| {
+        project_storage::set_project_accounts(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            project_id,
+            &accounts,
+            req.local_gh,
+        )
+        .map_err(|e| {
             if e.is::<project_storage::LocalGhWithGithubAccount>() {
                 Status::invalid_argument(e.to_string())
             } else {
@@ -411,7 +418,7 @@ impl ProjectRpcHandler {
             }
         })?;
 
-        let stored = project_storage::find_project(&projects_dir, project_id)
+        let stored = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         log::info!(
@@ -459,7 +466,7 @@ impl ProjectRpcHandler {
 
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        let project = project_storage::find_project(&projects_dir, project_id)
+        let project = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::not_found("project not found"))?;
         let timeout = self.config.spawn_worker_request_timeout();

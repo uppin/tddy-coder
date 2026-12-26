@@ -406,6 +406,7 @@ pub(crate) fn main_branch_ref_of(
     project: &ProjectData,
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
+        &tddy_fs::DiskFs,
         projects_dir,
         &project.project_id,
     )
@@ -438,6 +439,11 @@ fn record_main(
     project_id: &str,
     session_id: Option<&str>,
 ) -> Result<(), Status> {
-    project_storage::set_project_home_session(projects_dir, project_id, session_id)
-        .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
+    project_storage::set_project_home_session(
+        &tddy_fs::DiskFs,
+        projects_dir,
+        project_id,
+        session_id,
+    )
+    .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
 }

@@ -26,6 +26,8 @@ pub trait ProjectSource: Send + Sync {
 
 /// The production source: every mapped OS user's `projects.yaml` under this daemon's data dir.
 pub struct RegistryProjectSource {
+    /// The filesystem the registries are read through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: Option<PathBuf>,
     users: tddy_daemon_kernel::config::LiveUsers,
 }
@@ -33,10 +35,12 @@ pub struct RegistryProjectSource {
 impl RegistryProjectSource {
     #[must_use]
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tddy_data_dir: Option<PathBuf>,
         users: tddy_daemon_kernel::config::LiveUsers,
     ) -> Self {
         Self {
+            fs,
             tddy_data_dir,
             users,
         }
@@ -58,17 +62,18 @@ impl ProjectSource for RegistryProjectSource {
             if !read_dirs.insert(projects_dir.clone()) {
                 continue;
             }
-            let rows = match tddy_projects::project_storage::read_projects(&projects_dir) {
-                Ok(rows) => rows,
-                Err(e) => {
-                    log::warn!(
+            let rows =
+                match tddy_projects::project_storage::read_projects_on(&*self.fs, &projects_dir) {
+                    Ok(rows) => rows,
+                    Err(e) => {
+                        log::warn!(
                         "app debug eligibility: the project registry at {} is unreadable, so none \
                          of its projects count: {e}",
                         projects_dir.display()
                     );
-                    continue;
-                }
-            };
+                        continue;
+                    }
+                };
             projects.extend(rows.into_iter().map(|row| ProjectRef {
                 project_id: row.project_id,
                 name: row.name,
@@ -244,6 +249,7 @@ mod tests {
         );
         a_registry_with_one_project(a_peer.path(), "peer", "git@github.com:uppin/tddy-coder.git");
         let source = RegistryProjectSource::new(
+            tddy_fs_testing::disk_fs(),
             Some(this_daemon.path().to_path_buf()),
             tddy_daemon_kernel::config::LiveUsers::new(vec![
                 tddy_daemon_kernel::config::UserMapping {

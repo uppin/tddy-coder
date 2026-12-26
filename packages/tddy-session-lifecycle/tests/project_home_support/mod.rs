@@ -171,14 +171,21 @@ pub fn a_home_daemon_watching_trunks(repo: &Path) -> HomeDaemon {
         true,
         |host, data| {
             let projects_dir = data.join("projects");
-            let mut rows = tddy_projects::project_storage::read_projects(&projects_dir)
-                .expect("the registry reads");
+            let mut rows = tddy_projects::project_storage::read_projects_on(
+                &tddy_fs_testing::DiskFs,
+                &projects_dir,
+            )
+            .expect("the registry reads");
             for row in &mut rows {
                 row.git_url = "https://github.com/acme/app.git".to_string();
                 row.local_gh = true;
             }
-            tddy_projects::project_storage::write_projects(&projects_dir, &rows)
-                .expect("the registry is written");
+            tddy_projects::project_storage::write_projects_on(
+                &tddy_fs_testing::DiskFs,
+                &projects_dir,
+                &rows,
+            )
+            .expect("the registry is written");
             host.with_trunk_watch(
                 Arc::new(
                     tddy_session_activity::session_notifications::SessionNotificationBus::new(),

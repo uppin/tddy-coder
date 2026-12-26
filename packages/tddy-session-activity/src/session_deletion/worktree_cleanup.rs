@@ -71,7 +71,7 @@ pub(super) fn remove_session_worktree(
             projects_dir,
             metadata.as_ref().map(|m| m.project_id.as_str()),
         ) {
-            match project_storage::find_project(pd, project_id) {
+            match project_storage::find_project_on(&tddy_fs::DiskFs, pd, project_id) {
                 Ok(Some(ref project)) => {
                     let repo_root = PathBuf::from(&project.main_repo_path);
                     match worktrees::remove_worktree_under_repo(&repo_root, &worktree) {
@@ -152,7 +152,9 @@ pub(super) fn prune_worktree_registration(
     else {
         return;
     };
-    let Ok(Some(project)) = project_storage::find_project(projects_dir, project_id) else {
+    let Ok(Some(project)) =
+        project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)
+    else {
         return;
     };
     match tddy_git_exec::git_command()

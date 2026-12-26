@@ -47,9 +47,10 @@ pub fn resolve_git_verb(verb: &str) -> Result<GitVerb, Status> {
 /// Resolve `project_ref` to the project's `main_repo_path`, matching `project_id` first and `name`
 /// second. The returned path always comes from the registry — never from `project_ref`.
 pub fn resolve_project_repo(projects_dir: &Path, project_ref: &str) -> Result<PathBuf, Status> {
-    let project = crate::project_storage::find_project_by_ref(projects_dir, project_ref)
-        .map_err(|e| Status::internal(format!("read project registry: {e}")))?
-        .ok_or_else(|| Status::not_found(format!("no project '{project_ref}'")))?;
+    let project =
+        crate::project_storage::find_project_by_ref_on(&tddy_fs::DiskFs, projects_dir, project_ref)
+            .map_err(|e| Status::internal(format!("read project registry: {e}")))?
+            .ok_or_else(|| Status::not_found(format!("no project '{project_ref}'")))?;
     let repo_path = PathBuf::from(&project.main_repo_path);
     if !repo_path.exists() {
         return Err(Status::failed_precondition(format!(

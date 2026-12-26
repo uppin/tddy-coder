@@ -211,7 +211,7 @@ pub(super) fn registered_project(
 ) -> Result<tddy_projects::project_storage::ProjectData, String> {
     let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| "could not resolve projects path".to_string())?;
-    tddy_projects::project_storage::find_project(&projects_dir, project_id)
+    tddy_projects::project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "project not found".to_string())
 }

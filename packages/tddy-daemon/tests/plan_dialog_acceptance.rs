@@ -115,7 +115,8 @@ fn a_project_with_a_plan_in_its_worktree() -> AProjectWithAPlan {
     );
 
     let project_id = "plan-dialog-project".to_string();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),

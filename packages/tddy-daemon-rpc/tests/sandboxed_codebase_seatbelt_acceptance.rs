@@ -185,7 +185,8 @@ fn a_git_repo_with_origin() -> tempfile::TempDir {
 }
 
 fn register_project(sessions_base: &Path, repo_path: &Path) {
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions_base.join("projects"),
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

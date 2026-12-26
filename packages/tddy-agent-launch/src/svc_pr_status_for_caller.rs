@@ -421,7 +421,10 @@ impl LaunchSessions {
                     ) else {
                         return Ok(None);
                     };
-                    let projects = tddy_projects::project_storage::read_projects(&projects_dir)?;
+                    let projects = tddy_projects::project_storage::read_projects_on(
+                        &tddy_fs::DiskFs,
+                        &projects_dir,
+                    )?;
                     let listing =
                         crate::supervised_start_checks::DiskSessionListing { sessions_base };
                     Ok(

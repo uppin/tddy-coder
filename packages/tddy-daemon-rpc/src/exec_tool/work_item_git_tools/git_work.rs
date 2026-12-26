@@ -13,7 +13,7 @@ use tddy_core::changeset::WorkItem;
 
 use super::super::work_queue_tools::WorkQueueGithub;
 
-use tddy_projects::project_storage::find_project;
+use tddy_projects::project_storage::find_project_on;
 
 use tddy_core::changeset::WorkQueue;
 
@@ -165,7 +165,7 @@ impl GitEnv {
     }
 
     pub(crate) fn project(&self) -> Result<ProjectData, String> {
-        find_project(&self.projects_dir, &self.project_id)
+        find_project_on(&tddy_fs::DiskFs, &self.projects_dir, &self.project_id)
             .map_err(|e| format!("project {} could not be read: {e:#}", self.project_id))?
             .ok_or_else(|| format!("project {} is not registered on this host", self.project_id))
     }
@@ -482,6 +482,7 @@ pub(super) fn vault_gate_of(
 
 pub(crate) fn project_default_branch(projects_dir: &Path, project: &ProjectData) -> String {
     let reference = tddy_projects::project_storage::effective_integration_base_ref_for_project(
+        &tddy_fs::DiskFs,
         projects_dir,
         &project.project_id,
     )

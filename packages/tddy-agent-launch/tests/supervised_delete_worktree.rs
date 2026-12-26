@@ -35,7 +35,8 @@ fn write_project_and_session(
         orchestrator_defaults: None,
         lifecycle: project_storage::ProjectLifecycle::default(),
     };
-    project_storage::write_projects(projects_dir, &[project]).expect("write projects");
+    project_storage::write_projects_on(&tddy_fs_testing::DiskFs, projects_dir, &[project])
+        .expect("write projects");
 
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");

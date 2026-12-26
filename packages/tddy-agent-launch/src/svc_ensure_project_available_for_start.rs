@@ -75,6 +75,7 @@ pub(super) fn spawn_project_clone(
         };
         let provisioned = if let Some(remote_url) = facilitating_remote_url {
             tddy_projects::project_provision::ensure_project_available_from_facilitator(
+                &tddy_fs::DiskFs,
                 &projects_dir_owned,
                 &project_id_owned,
                 repos_base_dir.as_deref(),
@@ -98,6 +99,7 @@ pub(super) fn spawn_project_clone(
                 rows.first().map(|p| (p.name.clone(), p.git_url.clone()))
             };
             tddy_projects::project_provision::ensure_project_available_locally(
+                &tddy_fs::DiskFs,
                 &projects_dir_owned,
                 &project_id_owned,
                 repos_base_dir.as_deref(),
@@ -219,9 +221,10 @@ impl LaunchSessions {
         // locally-registered project clones from its stored `git_url` with no peer lookup — so the
         // fan-out is skipped entirely in that case. An agent clone skips the fan-out unconditionally
         // (it provisions from its facilitator, above).
-        let registered_locally = project_storage::find_project(projects_dir, project_id)
-            .map_err(|e| Status::internal(format!("read project registry: {e}")))?
-            .is_some();
+        let registered_locally =
+            project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)
+                .map_err(|e| Status::internal(format!("read project registry: {e}")))?
+                .is_some();
         let peer_entries = if registered_locally || facilitating.is_some() {
             Vec::new()
         } else {

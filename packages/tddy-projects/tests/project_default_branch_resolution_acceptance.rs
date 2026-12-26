@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use tddy_projects::project_storage::{
-    add_project, effective_integration_base_ref_for_project, ProjectData,
+    add_project_on, effective_integration_base_ref_for_project, ProjectData,
 };
 
 fn require_git() {
@@ -80,7 +80,8 @@ fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_
     let clone_dir = tempfile::tempdir().unwrap();
     let repo = a_clone(&source, &clone_dir.path().join("clone"));
     let (_keep, projects_dir) = a_projects_dir();
-    add_project(
+    add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: "legacy-1".to_string(),
@@ -100,8 +101,12 @@ fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_
     .expect("register legacy project");
 
     // When
-    let resolved =
-        effective_integration_base_ref_for_project(&projects_dir, "legacy-1").expect("resolve");
+    let resolved = effective_integration_base_ref_for_project(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        "legacy-1",
+    )
+    .expect("resolve");
 
     // Then — the live probe picks the branch the repo actually has, not a hardcoded origin/master.
     assert_eq!(resolved, "origin/main");
@@ -119,7 +124,8 @@ fn a_stored_default_branch_wins_over_the_legacy_probe() {
     let clone_dir = tempfile::tempdir().unwrap();
     let repo = a_clone(&source, &clone_dir.path().join("clone"));
     let (_keep, projects_dir) = a_projects_dir();
-    add_project(
+    add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: "set-1".to_string(),
@@ -139,8 +145,12 @@ fn a_stored_default_branch_wins_over_the_legacy_probe() {
     .expect("register project with stored default");
 
     // When
-    let resolved =
-        effective_integration_base_ref_for_project(&projects_dir, "set-1").expect("resolve");
+    let resolved = effective_integration_base_ref_for_project(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        "set-1",
+    )
+    .expect("resolve");
 
     // Then — the stored ref is authoritative; the probe (which would pick origin/master) never runs.
     assert_eq!(resolved, "origin/release/2025");
@@ -152,7 +162,8 @@ fn any_remote_branch_including_a_slashed_name_is_a_valid_stored_default() {
     let (_keep, projects_dir) = a_projects_dir();
 
     // When
-    let result = add_project(
+    let result = add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: "slashed-1".to_string(),
@@ -180,7 +191,8 @@ fn a_default_branch_with_shell_metacharacters_is_still_rejected() {
     let (_keep, projects_dir) = a_projects_dir();
 
     // When
-    let result = add_project(
+    let result = add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: "bad-1".to_string(),

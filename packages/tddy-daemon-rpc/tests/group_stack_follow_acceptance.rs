@@ -28,7 +28,7 @@ use tddy_github::pr_api::{
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery, PrState,
 };
 use tddy_github::stacks::{GithubStack, GithubStackApi, StackPull};
-use tddy_projects::project_storage::{read_projects, write_projects};
+use tddy_projects::project_storage::{read_projects_on, write_projects_on};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -192,7 +192,7 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>, github: AutomationsGith
     let peers = Arc::new(InProcessPeers::default());
     let host = a_host_as_current_user_with_gh_at(HOST_A, &peers, &gh);
     let projects_dir = host.sessions.path().join("projects");
-    let rows = read_projects(&projects_dir)
+    let rows = read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
         .unwrap()
         .into_iter()
         .map(|mut row| {
@@ -203,7 +203,7 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>, github: AutomationsGith
             row
         })
         .collect::<Vec<_>>();
-    write_projects(&projects_dir, &rows).unwrap();
+    write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
     host.daemon.handlers().attach_stack_github(Arc::new(github));
     let orchestrator = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let queues = SessionWorkQueues::with_fs(

@@ -162,14 +162,15 @@ mod tests {
     fn refuses_to_read_a_store_it_cannot_parse() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("projects.yaml"), "\x00\x01not yaml").unwrap();
-        let outcome = project_storage::read_projects(dir.path());
+        let outcome = project_storage::read_projects_on(&tddy_fs_testing::DiskFs, dir.path());
         assert!(outcome.is_err());
     }
 
     #[test]
     fn reads_no_projects_from_a_directory_that_has_none() {
         let dir = tempfile::tempdir().unwrap();
-        let projects = project_storage::read_projects(dir.path()).unwrap();
+        let projects =
+            project_storage::read_projects_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
         assert!(projects.is_empty());
     }
 }

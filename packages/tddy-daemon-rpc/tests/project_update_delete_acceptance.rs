@@ -252,8 +252,12 @@ fn a_project_row(checkout: &Path) -> ProjectData {
 fn a_host_owning_the_project(id: &'static str, peers: &Arc<InProcessPeers>) -> Host {
     let host = a_host_without_the_project(id, peers);
     std::fs::write(host.checkout.path().join("README.md"), "kept").unwrap();
-    project_storage::write_projects(&host.projects_dir(), &[a_project_row(host.checkout.path())])
-        .unwrap();
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        &host.projects_dir(),
+        &[a_project_row(host.checkout.path())],
+    )
+    .unwrap();
     let stacks = host.projects_dir().join(THE_PROJECT).join("stacks");
     std::fs::create_dir_all(&stacks).unwrap();
     std::fs::write(stacks.join("stack-1.yaml"), "stack_id: stack-1\n").unwrap();
@@ -286,9 +290,13 @@ impl Host {
     }
 
     fn stored_row(&self) -> ProjectData {
-        project_storage::find_project(&self.projects_dir(), THE_PROJECT)
-            .expect("read registry")
-            .unwrap_or_else(|| panic!("{} holds a row for the project", self.id))
+        project_storage::find_project_on(
+            &tddy_fs_testing::DiskFs,
+            &self.projects_dir(),
+            THE_PROJECT,
+        )
+        .expect("read registry")
+        .unwrap_or_else(|| panic!("{} holds a row for the project", self.id))
     }
 
     fn session_dir(&self, session_id: &str) -> PathBuf {
@@ -334,6 +342,7 @@ impl Host {
         self.a_session(session_id, Some("project-home"));
         self.holds_a_live_terminal_for(session_id).await;
         project_storage::set_project_home_session(
+            &tddy_fs_testing::DiskFs,
             &self.projects_dir(),
             THE_PROJECT,
             Some(session_id),
@@ -901,7 +910,7 @@ async fn creating_a_project_for_a_deleted_projects_repository_restores_it() {
     assert!(!world.a.stored_row().is_deleted());
     assert!(!world.b.stored_row().is_deleted());
     assert_eq!(
-        project_storage::read_projects(&world.a.projects_dir())
+        project_storage::read_projects_on(&tddy_fs_testing::DiskFs, &world.a.projects_dir())
             .unwrap()
             .len(),
         1
@@ -1043,7 +1052,8 @@ async fn a_host_without_the_project_does_not_provision_a_deleted_one_from_its_pe
     // Then it is refused, and host-b registered nothing
     assert!(outcome.is_err(), "a deleted project is not provisioned");
     assert_eq!(
-        project_storage::find_project(&b.projects_dir(), THE_PROJECT).unwrap(),
+        project_storage::find_project_on(&tddy_fs_testing::DiskFs, &b.projects_dir(), THE_PROJECT)
+            .unwrap(),
         None
     );
 }
@@ -1055,8 +1065,13 @@ async fn a_deleted_projects_main_reaches_no_project_home_tool() {
     // Given the project's main, stopped, and the project deleted
     let world = two_hosts_owning_the_project();
     world.a.a_session("main-1", Some("project-home"));
-    project_storage::set_project_home_session(&world.a.projects_dir(), THE_PROJECT, Some("main-1"))
-        .unwrap();
+    project_storage::set_project_home_session(
+        &tddy_fs_testing::DiskFs,
+        &world.a.projects_dir(),
+        THE_PROJECT,
+        Some("main-1"),
+    )
+    .unwrap();
     world.a.delete(THE_PROJECT).await.unwrap();
 
     // When main's agent lists the project's sessions

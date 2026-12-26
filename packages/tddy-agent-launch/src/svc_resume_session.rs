@@ -83,6 +83,7 @@ impl LaunchSessions {
             Some(&self.tddy_data_dir),
         ) {
             tddy_projects::project_storage::refuse_if_project_deleted(
+                &tddy_fs::DiskFs,
                 &projects_dir,
                 &metadata.project_id,
             )?;

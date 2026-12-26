@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_remote_shell::{ExecOutput, InMemoryShell};
 use tddy_session_lifecycle::connection_service::as_user_project_git::{
     effective_remote_name_for_project_via_shell, list_project_branches_via_shell,
@@ -36,7 +36,12 @@ fn project_with_remote(remote_name: Option<&str>) -> ProjectData {
 async fn effective_remote_name_prefers_upstream_from_users_shell_over_project_config() {
     // Given — project config says `backup`, but the user's main worktree tracks `upstream/master`
     let projects = tempfile::tempdir().expect("projects dir");
-    write_projects(projects.path(), &[project_with_remote(Some("backup"))]).expect("write");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        projects.path(),
+        &[project_with_remote(Some("backup"))],
+    )
+    .expect("write");
     let shell = InMemoryShell::new("alice");
     shell.answers(
         format!("git -C '{USER_REPO}' rev-parse --abbrev-ref '@{{upstream}}'"),
@@ -61,7 +66,12 @@ async fn effective_remote_name_prefers_upstream_from_users_shell_over_project_co
 async fn effective_remote_name_falls_back_to_configured_remote_when_detached_in_users_shell() {
     // Given — detached HEAD in the user's repo, project config specifies `upstream`
     let projects = tempfile::tempdir().expect("projects dir");
-    write_projects(projects.path(), &[project_with_remote(Some("upstream"))]).expect("write");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        projects.path(),
+        &[project_with_remote(Some("upstream"))],
+    )
+    .expect("write");
     let shell = InMemoryShell::new("alice");
     shell.answers(
         format!("git -C '{USER_REPO}' rev-parse --abbrev-ref '@{{upstream}}'"),
@@ -87,7 +97,12 @@ async fn list_project_branches_runs_all_git_and_dir_checks_through_the_users_she
     // Given — a repo path that does NOT exist on the daemon host, reachable only through the shell
     let projects = tempfile::tempdir().expect("projects dir");
     let project = project_with_remote(None);
-    write_projects(projects.path(), std::slice::from_ref(&project)).expect("write");
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
+        projects.path(),
+        std::slice::from_ref(&project),
+    )
+    .expect("write");
     let shell = InMemoryShell::new("alice");
     shell.answers(format!("[ -d '{USER_REPO}' ]"), ExecOutput::succeeded(""));
     shell.answers(

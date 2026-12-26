@@ -78,7 +78,8 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
 
 fn given_a_registered_project(data_dir: &std::path::Path, os_user: &str, project_id: &str) {
     let projects_dir = user_sessions_path::projects_path_for_user(os_user, Some(data_dir)).unwrap();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         project_storage::ProjectData {
             project_id: project_id.to_string(),
@@ -121,7 +122,7 @@ fn stored_accounts(
     project_id: &str,
 ) -> Vec<project_storage::AccountAssignment> {
     let projects_dir = user_sessions_path::projects_path_for_user(os_user, Some(data_dir)).unwrap();
-    project_storage::find_project(&projects_dir, project_id)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project_id)
         .expect("read registry")
         .expect("project is registered")
         .accounts

@@ -85,8 +85,12 @@ impl ProjectRpcHandler {
         }
 
         // Phase one: every reachable host's running sessions of the project refuse the delete.
-        let mut blocking = match project_storage::find_project(&caller.projects_dir, &project_id)
-            .map_err(|e| Status::internal(e.to_string()))?
+        let mut blocking = match project_storage::find_project_on(
+            &tddy_fs::DiskFs,
+            &caller.projects_dir,
+            &project_id,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?
         {
             Some(_) => {
                 let live = self.terminals.live_sessions().await;
@@ -183,7 +187,7 @@ impl ProjectRpcHandler {
         req: &DeleteProjectRequest,
         project_id: &str,
     ) -> Result<DeleteProjectResponse, Status> {
-        if project_storage::find_project(&caller.projects_dir, project_id)
+        if project_storage::find_project_on(&tddy_fs::DiskFs, &caller.projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?
             .is_none()
         {
@@ -205,6 +209,7 @@ impl ProjectRpcHandler {
         let deleted_at = non_empty_or(&req.deleted_at, project_storage::lifecycle_timestamp_now);
         let deleted_by = non_empty_or(&req.deleted_by, || caller.github_user.clone());
         let row = project_storage::mark_project_deleted(
+            &tddy_fs::DiskFs,
             &caller.projects_dir,
             project_id,
             &deleted_at,
@@ -302,10 +307,14 @@ impl ProjectRpcHandler {
         project_id: &str,
     ) -> Result<RestoreProjectResponse, Status> {
         let restored_at = non_empty_or(&req.restored_at, project_storage::lifecycle_timestamp_now);
-        let row =
-            project_storage::mark_project_restored(&caller.projects_dir, project_id, &restored_at)
-                .map_err(|e| Status::internal(e.to_string()))?
-                .ok_or_else(|| Status::not_found("project not found"))?;
+        let row = project_storage::mark_project_restored(
+            &tddy_fs::DiskFs,
+            &caller.projects_dir,
+            project_id,
+            &restored_at,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?
+        .ok_or_else(|| Status::not_found("project not found"))?;
         Ok(RestoreProjectResponse {
             project: Some(self.local_entry(caller, &row).await),
             applied_hosts: vec![caller.local_id.clone()],

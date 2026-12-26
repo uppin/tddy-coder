@@ -84,7 +84,8 @@ fn git_stdout(cwd: &Path, args: &[&str]) -> String {
 
 fn register_project(sessions_base: &Path, repo_path: &Path, main_branch_ref: Option<&str>) {
     let projects_dir = sessions_base.join("projects");
-    tddy_projects::project_storage::write_projects(
+    tddy_projects::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[tddy_projects::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

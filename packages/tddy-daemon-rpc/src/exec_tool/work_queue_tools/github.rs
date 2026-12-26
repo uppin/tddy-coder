@@ -11,7 +11,7 @@ use tddy_github::pr_api::owner_repo_from_remote_url;
 use tddy_github::stacks::GithubStackApi;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{
-    effective_integration_base_ref_for_project, find_project, ProjectData,
+    effective_integration_base_ref_for_project, find_project_on, ProjectData,
 };
 
 use super::{RecordingGithubClient, WorkQueueGithub, WorkQueueGithubClients};
@@ -31,7 +31,7 @@ pub(super) struct GithubSource {
 
 impl GithubSource {
     fn project(&self) -> Result<ProjectData, String> {
-        find_project(&self.projects_dir, &self.project_id)
+        find_project_on(&tddy_fs::DiskFs, &self.projects_dir, &self.project_id)
             .map_err(|e| format!("project {} could not be read: {e:#}", self.project_id))?
             .ok_or_else(|| format!("project {} is not registered on this host", self.project_id))
     }
@@ -75,8 +75,12 @@ impl GithubSource {
 
     /// The project's integration base ref, as `origin/main`.
     pub(super) fn default_branch(&self) -> Result<String, String> {
-        effective_integration_base_ref_for_project(&self.projects_dir, &self.project_id)
-            .map_err(|e| format!("could not resolve the project's default branch: {e:#}"))
+        effective_integration_base_ref_for_project(
+            &tddy_fs::DiskFs,
+            &self.projects_dir,
+            &self.project_id,
+        )
+        .map_err(|e| format!("could not resolve the project's default branch: {e:#}"))
     }
 }
 

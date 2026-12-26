@@ -259,11 +259,13 @@ impl WorkQueueRpcHandler {
             WorkQueueTarget::Address(address) => {
                 let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                     .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-                Ok(
-                    project_storage::find_project(&projects_dir, &address.project_id)
-                        .map_err(|e| Status::internal(e.to_string()))?
-                        .map(|project| PathBuf::from(&project.main_repo_path)),
+                Ok(project_storage::find_project_on(
+                    &tddy_fs::DiskFs,
+                    &projects_dir,
+                    &address.project_id,
                 )
+                .map_err(|e| Status::internal(e.to_string()))?
+                .map(|project| PathBuf::from(&project.main_repo_path)))
             }
             WorkQueueTarget::Session(_) => Ok(tddy_core::repo_root_for_session(
                 &tddy_fs::DiskFs,

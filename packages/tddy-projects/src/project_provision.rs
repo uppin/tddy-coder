@@ -67,6 +67,7 @@ pub fn resolve_remote_git_repo_path() -> String {
 /// project (cases 1–2) never consults it, so callers that cannot resolve a base path may pass
 /// `None` and it only surfaces as an error when a peer clone actually needs it.
 pub fn ensure_project_available_locally<C, P>(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     repos_base_dir: Option<&Path>,
@@ -77,7 +78,7 @@ where
     C: Fn(&str, &Path) -> Result<(), String>,
     P: Fn(&str) -> Option<(String, String)>,
 {
-    if let Some(project) = project_storage::find_project(projects_dir, project_id)
+    if let Some(project) = project_storage::find_project_on(fs, projects_dir, project_id)
         .map_err(|e| Status::internal(format!("read project registry: {e}")))?
     {
         project_storage::refuse_if_deleted(&project)?;
@@ -98,7 +99,8 @@ where
         repos_base_dir.ok_or_else(|| Status::internal("could not resolve repos base path"))?;
     let dest = repos_base_dir.join(&name);
     clone_into(&cloner, &git_url, &dest)?;
-    let (project, _created) = project_storage::add_or_get_project(
+    let (project, _created) = project_storage::add_or_get_project_on(
+        fs,
         projects_dir,
         ProjectData {
             project_id: project_id.to_string(),
@@ -155,6 +157,7 @@ where
 /// `tddy-remote-git-repo` env vars the transport needs. `repos_base_dir` is required only for the
 /// facilitator-provisioned clone; a locally-registered project never consults it.
 pub fn ensure_project_available_from_facilitator<C>(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     repos_base_dir: Option<&Path>,
@@ -164,7 +167,7 @@ pub fn ensure_project_available_from_facilitator<C>(
 where
     C: Fn(&str, &Path) -> Result<(), String>,
 {
-    if let Some(project) = project_storage::find_project(projects_dir, project_id)
+    if let Some(project) = project_storage::find_project_on(fs, projects_dir, project_id)
         .map_err(|e| Status::internal(format!("read project registry: {e}")))?
     {
         project_storage::refuse_if_deleted(&project)?;
@@ -183,7 +186,8 @@ where
     // and inventing a second name would just be a label nobody reads.
     let dest = repos_base_dir.join(project_id);
     clone_into(&cloner, facilitating_remote_url, &dest)?;
-    let (project, _created) = project_storage::add_or_get_project(
+    let (project, _created) = project_storage::add_or_get_project_on(
+        fs,
         projects_dir,
         ProjectData {
             project_id: project_id.to_string(),
@@ -269,7 +273,8 @@ mod tests {
         std::fs::create_dir_all(&projects_dir).unwrap();
         let repos_base = temp.path().join("repos");
         let dest = repos_base.join("alpha");
-        project_storage::add_project(
+        project_storage::add_project_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             aProject("p-alpha", "alpha", "https://example.com/alpha.git", &dest),
         )
@@ -279,6 +284,7 @@ mod tests {
 
         // When
         let project = ensure_project_available_locally(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-alpha",
             Some(repos_base.as_path()),
@@ -314,6 +320,7 @@ mod tests {
 
         // When
         let project = ensure_project_available_locally(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-beta",
             Some(repos_base.as_path()),
@@ -333,9 +340,10 @@ mod tests {
         );
         assert_eq!(project.project_id, "p-beta");
         assert_eq!(project.main_repo_path, expected_dest.to_string_lossy());
-        let registered = project_storage::find_project(&projects_dir, "p-beta")
-            .unwrap()
-            .expect("project must be registered locally after provisioning");
+        let registered =
+            project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, "p-beta")
+                .unwrap()
+                .expect("project must be registered locally after provisioning");
         assert_eq!(registered.git_url, "https://example.com/beta.git");
     }
 
@@ -350,6 +358,7 @@ mod tests {
 
         // When
         let err = ensure_project_available_locally(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-unknown",
             Some(repos_base.as_path()),
@@ -382,6 +391,7 @@ mod tests {
 
         // When the project must be cloned from a peer but no base path is available
         let err = ensure_project_available_locally(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-delta",
             None,
@@ -412,7 +422,8 @@ mod tests {
         let repos_base = temp.path().join("repos");
         let dest = repos_base.join("gamma");
         std::fs::create_dir_all(&dest).unwrap();
-        project_storage::add_project(
+        project_storage::add_project_on(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             aProject("p-gamma", "gamma", "https://example.com/gamma.git", &dest),
         )
@@ -421,6 +432,7 @@ mod tests {
 
         // When
         let project = ensure_project_available_locally(
+            &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-gamma",
             Some(repos_base.as_path()),

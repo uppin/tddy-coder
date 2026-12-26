@@ -93,7 +93,8 @@ impl World {
 }
 
 fn project_repo_of(host: &Host) -> PathBuf {
-    let project = tddy_projects::project_storage::find_project(
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
         &host.sessions.path().join("projects"),
         THIS_PROJECT,
     )

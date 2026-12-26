@@ -178,13 +178,8 @@ fn projects_file_path(projects_dir: &Path) -> std::path::PathBuf {
 }
 
 /// Read all projects. Returns empty vec if file is missing.
-pub fn read_projects(projects_dir: &Path) -> anyhow::Result<Vec<ProjectData>> {
-    read_projects_on(&tddy_fs::DiskFs, projects_dir)
-}
-
-/// [`read_projects`] through the filesystem port.
 pub fn read_projects_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
 ) -> anyhow::Result<Vec<ProjectData>> {
     let path = projects_file_path(projects_dir);
@@ -200,13 +195,8 @@ pub fn read_projects_on(
 }
 
 /// Write the full project list (replace).
-pub fn write_projects(projects_dir: &Path, projects: &[ProjectData]) -> anyhow::Result<()> {
-    write_projects_on(&tddy_fs::DiskFs, projects_dir, projects)
-}
-
-/// [`write_projects`] through the filesystem port.
 pub fn write_projects_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     projects: &[ProjectData],
 ) -> anyhow::Result<()> {
@@ -223,13 +213,8 @@ pub fn write_projects_on(
 }
 
 /// Append one project after reading existing.
-pub fn add_project(projects_dir: &Path, project: ProjectData) -> anyhow::Result<()> {
-    add_project_on(&tddy_fs::DiskFs, projects_dir, project)
-}
-
-/// [`add_project`] through the filesystem port.
 pub fn add_project_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project: ProjectData,
 ) -> anyhow::Result<()> {
@@ -249,16 +234,8 @@ pub fn add_project_on(
 /// `created` is `false` (no write). Otherwise the project is appended (validated like
 /// [`add_project`]) and returned with `created = true`. Idempotency primitive for adding a project
 /// to a host with a reused `project_id`.
-pub fn add_or_get_project(
-    projects_dir: &Path,
-    project: ProjectData,
-) -> anyhow::Result<(ProjectData, bool)> {
-    add_or_get_project_on(&tddy_fs::DiskFs, projects_dir, project)
-}
-
-/// [`add_or_get_project`] through the filesystem port.
 pub fn add_or_get_project_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project: ProjectData,
 ) -> anyhow::Result<(ProjectData, bool)> {
@@ -274,13 +251,8 @@ pub fn add_or_get_project_on(
 }
 
 /// Find project by id.
-pub fn find_project(projects_dir: &Path, project_id: &str) -> anyhow::Result<Option<ProjectData>> {
-    find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)
-}
-
-/// [`find_project`] through the filesystem port.
 pub fn find_project_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
 ) -> anyhow::Result<Option<ProjectData>> {
@@ -292,16 +264,8 @@ pub fn find_project_on(
 ///
 /// The id is tried first so a project whose *name* collides with another project's id still
 /// resolves to the row the id identifies.
-pub fn find_project_by_ref(
-    projects_dir: &Path,
-    project_ref: &str,
-) -> anyhow::Result<Option<ProjectData>> {
-    find_project_by_ref_on(&tddy_fs::DiskFs, projects_dir, project_ref)
-}
-
-/// [`find_project_by_ref`] through the filesystem port.
 pub fn find_project_by_ref_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_ref: &str,
 ) -> anyhow::Result<Option<ProjectData>> {
@@ -343,6 +307,7 @@ impl std::error::Error for LocalGhWithGithubAccount {}
 /// uses local gh takes its GitHub identity from each host's `gh`, so `local_gh` together with a
 /// `github` entry is refused and the row is left exactly as it was.
 pub fn set_project_accounts(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     accounts: &[AccountAssignment],
@@ -365,19 +330,20 @@ pub fn set_project_accounts(
     if local_gh && accounts.iter().any(|a| a.provider == "github") {
         return Err(LocalGhWithGithubAccount.into());
     }
-    let mut projects = read_projects(projects_dir)?;
+    let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects
         .iter_mut()
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.accounts = accounts.to_vec();
     project.local_gh = local_gh;
-    write_projects(projects_dir, &projects)
+    write_projects_on(fs, projects_dir, &projects)
 }
 
 /// Records (`Some`) or clears (`None`) the session `project_id` runs as its main. Errors when
 /// `project_id` is unknown.
 pub fn set_project_home_session(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     home_session_id: Option<&str>,
@@ -387,24 +353,25 @@ pub fn set_project_home_session(
         project_id,
         home_session_id.unwrap_or_default()
     );
-    let mut projects = read_projects(projects_dir)?;
+    let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects
         .iter_mut()
         .find(|p| p.project_id == project_id)
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     project.home_session_id = home_session_id.map(str::to_string);
-    write_projects(projects_dir, &projects)
+    write_projects_on(fs, projects_dir, &projects)
 }
 
 /// Saves (`Some`) or clears (`None`) the orchestrator defaults `project_id` has on this host,
 /// replacing whatever was saved. A defaults value whose every field is absent is stored as none.
 /// Errors when `project_id` is unknown, leaving the registry as it was.
 pub fn set_project_orchestrator_defaults(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     defaults: Option<&OrchestratorDefaults>,
 ) -> anyhow::Result<()> {
-    let mut projects = read_projects(projects_dir)?;
+    let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects
         .iter_mut()
         .find(|p| p.project_id == project_id)
@@ -416,7 +383,7 @@ pub fn set_project_orchestrator_defaults(
             || d.session_type.is_some())
         .then(|| d.clone())
     });
-    write_projects(projects_dir, &projects)
+    write_projects_on(fs, projects_dir, &projects)
 }
 
 pub use crate::project_storage::lifecycle::*;
@@ -426,11 +393,12 @@ pub use crate::project_storage::lifecycle::*;
 /// Multi-host: returns [`ProjectData::host_repo_paths`]\[host_key] when non-empty, else
 /// [`ProjectData::main_repo_path`].
 pub fn main_repo_path_for_host(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     host_key: &str,
 ) -> anyhow::Result<Option<String>> {
-    let p = find_project(projects_dir, project_id)?;
+    let p = find_project_on(fs, projects_dir, project_id)?;
     Ok(p.map(|p| {
         if let Some(path) = p.host_repo_paths.get(host_key) {
             if !path.trim().is_empty() {
@@ -478,13 +446,15 @@ mod per_host_path_unit_tests {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         };
-        write_projects(&projects_dir, &[project]).unwrap();
-        let px = main_repo_path_for_host(&projects_dir, "p1", "unit-host-x")
-            .unwrap()
-            .unwrap();
-        let py = main_repo_path_for_host(&projects_dir, "p1", "unit-host-y")
-            .unwrap()
-            .unwrap();
+        write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &[project]).unwrap();
+        let px =
+            main_repo_path_for_host(&tddy_fs_testing::DiskFs, &projects_dir, "p1", "unit-host-x")
+                .unwrap()
+                .unwrap();
+        let py =
+            main_repo_path_for_host(&tddy_fs_testing::DiskFs, &projects_dir, "p1", "unit-host-y")
+                .unwrap()
+                .unwrap();
         assert_ne!(
             px, py,
             "same project_id must resolve to different paths per host_key"
@@ -540,7 +510,12 @@ mod project_integration_base_acceptance_tests {
         );
         fs::write(projects_file_path(&projects_dir), yaml).unwrap();
 
-        let eff = effective_integration_base_ref_for_project(&projects_dir, "p-legacy").unwrap();
+        let eff = effective_integration_base_ref_for_project(
+            &tddy_fs_testing::DiskFs,
+            &projects_dir,
+            "p-legacy",
+        )
+        .unwrap();
         assert_eq!(eff, "origin/main");
     }
 
@@ -591,7 +566,13 @@ mod project_integration_base_acceptance_tests {
 
         // Given — main worktree upstream is `upstream`, project config says `fork`
         // When
-        let remote = effective_remote_name_for_project(&projects_dir, "p-up", &clone).unwrap();
+        let remote = effective_remote_name_for_project(
+            &tddy_fs_testing::DiskFs,
+            &projects_dir,
+            "p-up",
+            &clone,
+        )
+        .unwrap();
 
         // Then — the main worktree upstream wins over the project config
         assert_eq!(remote, "upstream");
@@ -639,7 +620,13 @@ mod project_integration_base_acceptance_tests {
 
         // Given — no upstream; project config names `fork`
         // When
-        let remote = effective_remote_name_for_project(&projects_dir, "p-cfg", &clone).unwrap();
+        let remote = effective_remote_name_for_project(
+            &tddy_fs_testing::DiskFs,
+            &projects_dir,
+            "p-cfg",
+            &clone,
+        )
+        .unwrap();
 
         // Then — the project config supplies the remote
         assert_eq!(remote, "fork");
@@ -686,7 +673,13 @@ mod project_integration_base_acceptance_tests {
 
         // Given — no upstream and no `remote_name` in config
         // When
-        let remote = effective_remote_name_for_project(&projects_dir, "p-fb", &clone).unwrap();
+        let remote = effective_remote_name_for_project(
+            &tddy_fs_testing::DiskFs,
+            &projects_dir,
+            "p-fb",
+            &clone,
+        )
+        .unwrap();
 
         // Then — `origin` is the last-resort fallback
         assert_eq!(remote, "origin");
@@ -717,14 +710,16 @@ mod project_integration_base_acceptance_tests {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         };
-        let r = add_project(&projects_dir, project);
+        let r = add_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project);
         assert!(
             r.is_err(),
             "unsafe integration base ref must be rejected before persistence: {:?}",
             r
         );
         assert!(
-            read_projects(&projects_dir).unwrap().is_empty(),
+            read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
+                .unwrap()
+                .is_empty(),
             "projects.yaml must not be written when validation fails"
         );
     }
@@ -750,10 +745,12 @@ mod project_integration_base_acceptance_tests {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         };
-        add_project(&projects_dir, project).expect(
+        add_project_on(&tddy_fs_testing::DiskFs, &projects_dir, project).expect(
             "a safe <remote>/<path> must be accepted at the boundary regardless of the remote name",
         );
-        let stored = find_project(&projects_dir, "non-origin").unwrap().unwrap();
+        let stored = find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, "non-origin")
+            .unwrap()
+            .unwrap();
         assert_eq!(
             stored.main_branch_ref.as_deref(),
             Some("upstream/release/2025"),
@@ -775,7 +772,8 @@ mod set_project_default_branch_unit_tests {
     }
 
     fn given_a_project(projects_dir: &Path, project_id: &str, main_branch_ref: Option<&str>) {
-        add_project(
+        add_project_on(
+            &tddy_fs_testing::DiskFs,
             projects_dir,
             ProjectData {
                 project_id: project_id.to_string(),
@@ -802,10 +800,13 @@ mod set_project_default_branch_unit_tests {
         given_a_project(&dir, "p1", None);
 
         // When
-        set_project_default_branch(&dir, "p1", "origin/main").expect("set succeeds");
+        set_project_default_branch(&tddy_fs_testing::DiskFs, &dir, "p1", "origin/main")
+            .expect("set succeeds");
 
         // Then
-        let stored = find_project(&dir, "p1").unwrap().unwrap();
+        let stored = find_project_on(&tddy_fs_testing::DiskFs, &dir, "p1")
+            .unwrap()
+            .unwrap();
         assert_eq!(stored.main_branch_ref.as_deref(), Some("origin/main"));
     }
 
@@ -816,10 +817,13 @@ mod set_project_default_branch_unit_tests {
         given_a_project(&dir, "p1", None);
 
         // When
-        set_project_default_branch(&dir, "p1", "origin/release/2025").expect("set succeeds");
+        set_project_default_branch(&tddy_fs_testing::DiskFs, &dir, "p1", "origin/release/2025")
+            .expect("set succeeds");
 
         // Then
-        let stored = find_project(&dir, "p1").unwrap().unwrap();
+        let stored = find_project_on(&tddy_fs_testing::DiskFs, &dir, "p1")
+            .unwrap()
+            .unwrap();
         assert_eq!(
             stored.main_branch_ref.as_deref(),
             Some("origin/release/2025")
@@ -833,11 +837,18 @@ mod set_project_default_branch_unit_tests {
         given_a_project(&dir, "p1", Some("origin/main"));
 
         // When
-        let result = set_project_default_branch(&dir, "p1", "origin/main;rm -rf /");
+        let result = set_project_default_branch(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            "p1",
+            "origin/main;rm -rf /",
+        );
 
         // Then — rejected and the previous default is untouched
         assert!(result.is_err(), "unsafe ref must be rejected");
-        let stored = find_project(&dir, "p1").unwrap().unwrap();
+        let stored = find_project_on(&tddy_fs_testing::DiskFs, &dir, "p1")
+            .unwrap()
+            .unwrap();
         assert_eq!(stored.main_branch_ref.as_deref(), Some("origin/main"));
     }
 
@@ -848,7 +859,8 @@ mod set_project_default_branch_unit_tests {
 
         // When / Then
         assert!(
-            set_project_default_branch(&dir, "missing", "origin/main").is_err(),
+            set_project_default_branch(&tddy_fs_testing::DiskFs, &dir, "missing", "origin/main")
+                .is_err(),
             "setting a default on an unknown project must be an error"
         );
     }
