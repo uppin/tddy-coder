@@ -91,13 +91,14 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Prerequisites
 
-### ✅ RESOLVED HERE — [2026-11-02-ci-runs-no-linux-jail.md](../todo/2026-11-02-ci-runs-no-linux-jail.md)
+### ⚠ DURING — [2026-11-02-ci-runs-no-linux-jail.md](../todo/2026-11-02-ci-runs-no-linux-jail.md)
 
-The job lifts the restriction and runs the `cgroups` set.
+The `Bazel` job lifts the restriction and runs the `cgroups` set. The cargo test jobs still skip the jail suites,
+and three docs link the file, so it is narrowed to them rather than deleted.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-supervisor.md](../todo/2026-12-22-bazel-tests-tddy-supervisor.md)
+### ⚠ DURING — [2026-12-22-bazel-tests-tddy-supervisor.md](../todo/2026-12-22-bazel-tests-tddy-supervisor.md)
 
-All nine files run.
+All nine files are `host-root` targets and pass on a Linux host. The file keeps its one skipped in-crate test.
 
 ### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-cli-sessions.md](../todo/2026-12-22-bazel-tests-tddy-cli-sessions.md)
 
@@ -107,9 +108,9 @@ All five files run.
 
 All seven files run.
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-daemon-sandbox.md](../todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md)
+### ⚠ DURING — [2026-12-22-bazel-tests-tddy-daemon-sandbox.md](../todo/2026-12-22-bazel-tests-tddy-daemon-sandbox.md)
 
-All five files run.
+All five files are targets and none is excluded. The file keeps the macOS halves, which no run here or on CI covers.
 
 ### ⚠ DURING — [2026-12-22-bazel-tests-tddy-worktree-service.md](../todo/2026-12-22-bazel-tests-tddy-worktree-service.md)
 
@@ -121,15 +122,15 @@ Three of its six files are this node's, the other three are excluded-tests'. Rem
 
 ## Scope
 
-- [ ] Implement `--capabilities` in `scripts/bazel-acceptance.sh` and the preflight in `scripts/bazel-capabilities.sh`.
-- [ ] Let `nonhermetic_tests` take a dict of file → tag; keep the list form meaning `nonhermetic_tag`.
-- [ ] Port the tmux files (tddy-cli-sessions, tddy-agent-launch, tddy-worktree-service), then the ssh and sshd files, then the ripgrep ones, one crate per commit; run each file once before tagging it.
-- [ ] Port `tddy-supervisor`'s nine files as `host-root` or `cgroups`.
-- [ ] Port `tddy-daemon-sandbox`'s five files and the four macOS seatbelt files; shorten the socket path the jail test uses.
-- [ ] Install the tools and set `kernel.apparmor_restrict_unprivileged_userns=0` in the job, then pass `--capabilities host-tools,host-root,cgroups`.
+- [x] Implement `--capabilities` in `scripts/bazel-acceptance.sh` and the preflight in `scripts/bazel-capabilities.sh`.
+- [x] Let `nonhermetic_tests` take a dict of file → tag; keep the list form meaning `nonhermetic_tag`.
+- [x] Port the tmux files (tddy-cli-sessions, tddy-agent-launch, tddy-worktree-service), then the ssh and sshd files, then the ripgrep ones, one crate per commit; run each file once before tagging it.
+- [x] Port `tddy-supervisor`'s nine files as `host-root` or `cgroups`.
+- [x] Port `tddy-daemon-sandbox`'s five files and the four macOS seatbelt files; shorten the socket path the jail test uses.
+- [x] Install the tools and set `kernel.apparmor_restrict_unprivileged_userns=0` in the job, then pass `--capabilities host-tools,host-root,cgroups`.
 - [ ] Fix what the jail suites report the first time they really run; update or delete each per-crate TODO file.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -156,12 +157,12 @@ The runner takes the capabilities a host offers and runs those sets after the he
 
 ## Implementation Milestones
 
-1. [ ] Implement `--capabilities` in `scripts/bazel-acceptance.sh` and the preflight in `scripts/bazel-capabilities.sh`.
-2. [ ] Let `nonhermetic_tests` take a dict of file → tag; keep the list form meaning `nonhermetic_tag`.
-3. [ ] Port the tmux files (tddy-cli-sessions, tddy-agent-launch, tddy-worktree-service), then the ssh and sshd files, then the ripgrep ones, one crate per commit; run each file once before tagging it.
-4. [ ] Port `tddy-supervisor`'s nine files as `host-root` or `cgroups`.
-5. [ ] Port `tddy-daemon-sandbox`'s five files and the four macOS seatbelt files; shorten the socket path the jail test uses.
-6. [ ] Install the tools and set `kernel.apparmor_restrict_unprivileged_userns=0` in the job, then pass `--capabilities host-tools,host-root,cgroups`.
+1. [x] Implement `--capabilities` in `scripts/bazel-acceptance.sh` and the preflight in `scripts/bazel-capabilities.sh`.
+2. [x] Let `nonhermetic_tests` take a dict of file → tag; keep the list form meaning `nonhermetic_tag`.
+3. [x] Port the tmux files (tddy-cli-sessions, tddy-agent-launch, tddy-worktree-service), then the ssh and sshd files, then the ripgrep ones, one crate per commit; run each file once before tagging it.
+4. [x] Port `tddy-supervisor`'s nine files as `host-root` or `cgroups`.
+5. [x] Port `tddy-daemon-sandbox`'s five files and the four macOS seatbelt files; shorten the socket path the jail test uses.
+6. [x] Install the tools and set `kernel.apparmor_restrict_unprivileged_userns=0` in the job, then pass `--capabilities host-tools,host-root,cgroups`.
 7. [ ] Fix what the jail suites report the first time they really run; update or delete each per-crate TODO file.
 
 ## Testing Plan
@@ -171,9 +172,9 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-### Written and failing
+### Written first, now passing
 
-Every test below was run and fails because this PR's implementation is missing.
+Every test below failed before the implementation and passes with it (2026-12-26, `bun test`).
 
 - `scripts/bazel-capabilities.test.ts`
   - line 44: a named capability's tests run with that capability's Bazel config
@@ -194,6 +195,12 @@ None recorded yet.
 
 ## Decisions & Trade-offs
 
+- A file may carry two capabilities (`["cgroups", "seatbelt"]`), so a jail suite's Linux tests run under one and
+  its macOS tests under the other.
+- `bazel.yml` keeps `processwrapper-sandbox` (`build:ci --spawn_strategy`): lifting the user-namespace restriction
+  would otherwise move every action and hermetic test to `linux-sandbox`, which the check has never run under.
+- The cgroups tests run under `systemd-run -p Delegate=yes`, after the Bazel server is shut down.
+
 - The host supplies tmux, ssh and ripgrep, as `--config=host-tools` already does; pinning each as a Bazel download is more to maintain and tests a tool nobody runs.
 
 ## Refactoring Needed
@@ -202,7 +209,14 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+Green stage, 2026-12-26, on a Linux host with no `rg`, no root and user namespaces restricted:
+
+- `bun test` over `bazel-capabilities`, `bazel-affected`, `bazel-ci` and `bazel-cache-ci`: 106 pass.
+- Run under Bazel and passing: the tmux and OpenSSH files, the twelve `tddy-supervisor` `host-root` targets and its
+  unit set, `sandbox_runner_stdio_acceptance`, the declared-tools jail's Linux tests.
+- Built, not run: `tddy-tool-engine`'s `grep_context_acceptance` and `search_window_engine` (no `rg`); every jail
+  case (they print `SKIP` and pass here); every macOS seatbelt file (no test, or ignored, on Linux).
+- Not run at all: the workflow change (`systemd-run`, the sysctl, the package install).
 
 ## TODO
 
@@ -214,11 +228,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap

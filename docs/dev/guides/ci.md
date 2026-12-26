@@ -320,8 +320,8 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 `.github/workflows/bazel.yml` runs beside the cargo checks. cargo is still the build of record: `Bazel` is
 **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red `Bazel` run blocks no
 merge. What it proves is that the Bazel build of every target the PR reaches — and of everything that depends on
-them — still builds, in the default configuration and as master ships it, and that the hermetic tests among them
-pass.
+them — still builds, in the default configuration and as master ships it, and that the hermetic, `host-tools`,
+`host-root` and `cgroups` tests among them pass.
 
 | Job | What it does |
 |---|---|
@@ -337,7 +337,8 @@ pass.
   `Bazel` is skipped, which is not green; on a web-only or docs-only PR it passes with nothing to do.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
-  build install only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
+  build install only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
   `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
 - **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
   cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
@@ -347,6 +348,12 @@ pass.
   first. Shards share no build output, so a crate two shards depend on is compiled in both. As one job a full run
   took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: the count is the
   `matrix` in `bazel.yml`, to be set from the time each shard of a full run takes.
+- **Capability tests**: each shard calls the runner with `--capabilities host-tools,host-root,cgroups`
+  ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites it sets
+  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
+  `systemd-run -p Delegate=yes` unit, after shutting down any running Bazel server, so the tests get a cgroup
+  subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
+  otherwise move every action and hermetic test to `linux-sandbox`.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
@@ -359,8 +366,8 @@ pass.
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
-  (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
+  `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
   downloads); only `Bazel cache`, on a `master` push, saves one, and `Bazel cache retention` then deletes the older
   ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not

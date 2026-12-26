@@ -55,9 +55,12 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   names `tddy-rdp`, `tddy-vnc`, `tddy-ios-emulator`), and `tddy-livekit-screen-capture` (whose Linux `xcap`/PipeWire/SPA
   dependencies are delivered hermetically by `//bazel:linux_sysroot` and `//bazel:libclang`).
 - `tddy-session-lifecycle` (51 workspace dependencies) builds and tests on Bazel, with its `tddy-tools`/`tddy-coder`
-  wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part; tests that run the host's `tmux`,
-  `ssh` or `ssh-keygen` are built by the acceptance run and run with `bazel test --config=host-tools`, and the tests
-  of `tddy-tool-engine` and `tddy-worktree-service` that waited for it are back on Bazel.
+  wiring tests in a `packages/tddy-session-lifecycle/whole/tools-cli-tests` part.
+- A test that needs something Bazel cannot deliver carries a capability: `host-tools` (the host's `tmux`, OpenSSH,
+  `rg`), `host-root` (real root-owned ancestors), `cgroups` (a delegated cgroup v2 subtree and unprivileged user
+  namespaces), `seatbelt` (macOS) or `qemu`. `scripts/bazel-acceptance.sh --capabilities <tag,…>` runs the named
+  sets after the hermetic tests, and fails before Bazel starts when a tool one needs is missing; a set not named
+  is built and not run. The `Bazel` PR check names `host-tools`, `host-root` and `cgroups`.
 - The end-to-end suites build and test on Bazel too: all 24 of `tddy-e2e`'s (the PTY, gRPC and stdio workflows against
   staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
   templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-container
@@ -66,7 +69,7 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   and unit target, 138 of its 144 integration suites hermetically, its two `:api` contracts (`//packages/tddy-daemon-rpc/api`,
   `//packages/tddy-session-tool-client/api`) and a `packages/tddy-daemon-rpc/whole/wiring-tests` part holding the two
   suites that drive `tddy-session-tool-client`'s implementation. Three suites that run the host's OpenSSH tools or
-  ripgrep run with `bazel test --config=host-tools`; its three macOS Seatbelt suites stay with cargo.
+  ripgrep are `host-tools` tests; its three macOS Seatbelt suites are `seatbelt` tests.
 - `tddy-telegram-control` (the daemon's Telegram control plane, 12 workspace dependencies) builds and tests on Bazel:
   its library, unit target and all 26 integration suites hermetically, with no host tool and no exclusion, plus two
   `:api` contracts (`//packages/tddy-telegram/api`, `//packages/tddy-telegram-control/api`) holding only pure traits,
