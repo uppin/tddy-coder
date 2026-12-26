@@ -21,9 +21,9 @@ test //packages/tddy-lsp:tddy-lsp-unit
 test //packages/tddy-lsp:test-fs_port
 test //packages/tddy-lsp:test-workspace_root_test
 build //packages/tddy-metrics-store:tddy-metrics-store
-test //packages/tddy-metrics-store:test-daemon_metrics_source
+test //packages/tddy-metrics-store/whole:test-daemon_metrics_source
 test //packages/tddy-metrics-store:test-fs_port
-test //packages/tddy-metrics-store:test-sampler_acceptance
+test //packages/tddy-metrics-store/whole:test-sampler_acceptance
 test //packages/tddy-metrics-store:test-store_acceptance
 build //packages/tddy-process-capture:tddy-process-capture
 test //packages/tddy-process-capture:tddy-process-capture-unit

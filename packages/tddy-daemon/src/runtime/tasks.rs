@@ -132,7 +132,7 @@ pub fn spawn_common_room_discovery_task(
         signing_key,
         status,
         codebase_connections,
-        metrics,
+        metrics.map(|metrics| metrics as _),
     );
 }
 

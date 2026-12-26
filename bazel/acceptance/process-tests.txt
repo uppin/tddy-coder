@@ -2,11 +2,11 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/process-tests.txt
 test  //packages/tddy-task:test-cancellation
 test  //packages/tddy-metrics:test-process_tree
-test  //packages/tddy-metrics-store:test-session_process_metrics
-test  //packages/tddy-process-capture:test-capture_budget
-test  //packages/tddy-process-capture:test-linux_capture
-test  //packages/tddy-process-capture:test-macos_capture
-test  //packages/tddy-process-capture:test-tree_capture
+test  //packages/tddy-metrics-store/whole:test-session_process_metrics
+test  //packages/tddy-process-capture/whole:test-capture_budget
+test  //packages/tddy-process-capture/whole:test-linux_capture
+test  //packages/tddy-process-capture/whole:test-macos_capture
+test  //packages/tddy-process-capture/whole:test-tree_capture
 test  //packages/tddy-remote-shell:test-coder_shell_acceptance
 test  //packages/tddy-remote-shell:test-shell_contract
 test  //packages/tddy-remote-shell:test-ssh_shell_acceptance
