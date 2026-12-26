@@ -1725,7 +1725,7 @@ pub async fn moving_the_test_binary_checked_by(
 }
 
 /// Apply `plan` in `fixture` over `client`, a Bazel workspace being checked with `bazel`: the
-/// outcome, and every line the run said.
+/// outcome, and every line the run said, its account included.
 pub async fn applying_checked_by(
     fixture: &AFixtureWorkspace,
     plan: PathBuf,
@@ -1739,11 +1739,15 @@ pub async fn applying_checked_by(
     let root = fixture.path().to_path_buf();
     let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
     let keeper = Arc::clone(&heard);
+    let accounting = Arc::clone(&heard);
     let options = tddy_code_restructuring::runner::Options {
         command: tddy_code_restructuring::runner::Command::Apply,
         target: Some(plan),
         progress: Arc::new(move |line: &str| {
             keeper.lock().expect("lines").push(line.to_string());
+        }),
+        account: Arc::new(move |line: &str| {
+            accounting.lock().expect("lines").push(line.to_string());
         }),
         spawns,
         bazel,

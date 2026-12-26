@@ -28,7 +28,6 @@ use tddy_lsp::client::LspClient;
 use tddy_lsp::LanguageId;
 use tokio_util::sync::CancellationToken;
 
-pub mod bazel_project;
 mod chatter;
 mod code_action_op;
 mod declarations;
@@ -1444,9 +1443,7 @@ impl RustBackend {
                 "moving test binary `{}` to {}",
                 moving.name, moving.destination.package
             ));
-            return Ok(Resolution::of(crate_move::resolve_test_binary_move(
-                workspace, &moving,
-            )?));
+            return crate_move::test_binary_resolution(workspace, &moving);
         }
 
         // The signature and call-site operations are edits this backend writes to the one

@@ -410,6 +410,9 @@ mod carried;
 
 mod test_modules;
 
+mod moved_test;
+pub(crate) use moved_test::test_binary_resolution;
+
 pub(crate) mod survey;
 
 mod module_home;

@@ -15,8 +15,8 @@ use std::sync::Arc;
 use tddy_lsp::registry::workspace_root_within_on;
 use tddy_lsp::{LanguageId, LaunchSpec, LspError, RootSettings};
 
-use super::bazel_project::BazelProject;
 use super::RustBackend;
+use crate::bazel::project::BazelProject;
 use crate::language::{LanguageSupport, ServerHandle};
 use crate::registry::LanguageBackend;
 

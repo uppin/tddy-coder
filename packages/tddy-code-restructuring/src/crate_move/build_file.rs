@@ -139,6 +139,13 @@ pub(crate) fn name_of(text: &str, call: &Call) -> Option<String> {
     strings_in(&text[name.value]).into_iter().next()
 }
 
+/// Whether `call` is given `name = ...`.
+pub(crate) fn has_attribute(text: &str, call: &Call, name: &str) -> bool {
+    attributes(text, call)
+        .iter()
+        .any(|attribute| attribute.name == name)
+}
+
 /// The contents of every string literal in `text`.
 pub(crate) fn strings_in(text: &str) -> Vec<String> {
     tokens(text)

@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use super::compile_gate::{run_to_end, CheckOutput, Checking, Finished, Wanted};
-use super::tidy::diagnostics::{parse_rustc, short_lines, Diagnostic};
+use super::{run_to_end, CheckOutput, Checking, Finished, Wanted};
+use crate::runner::tidy::diagnostics::{parse_rustc, short_lines, Diagnostic};
 use crate::rust_build::{bazel_patterns, diagnostic_flags};
 use crate::{RestructureError, Result, RustBuild, TouchedPackage};
 
@@ -139,10 +139,52 @@ fn filed_diagnostics(
     Ok(diagnostics)
 }
 
+/// The targets of `packages` as a query names them.
+fn union_of(packages: &BTreeSet<TouchedPackage>) -> String {
+    format!("({})", bazel_patterns(packages).join(" + "))
+}
+
+/// The files of `written` that no target a build of `packages` compiles lists as a source: the build
+/// passes whatever they hold.
+pub(super) fn not_built(
+    checking: &Checking<'_>,
+    packages: &BTreeSet<TouchedPackage>,
+    written: &[String],
+) -> Result<Vec<String>> {
+    let targets = union_of(packages);
+    // What a build of the targets compiles: each but the `manual` ones, and everything they depend on.
+    let listed = answer(
+        checking,
+        &[
+            "query".to_string(),
+            "--output=label".to_string(),
+            format!(
+                "labels(srcs, kind(\"rust_.* rule\", deps({targets} except attr(tags, \"\\bmanual\\b\", {targets}))))"
+            ),
+        ],
+    )?;
+    let listed: BTreeSet<String> = listed.lines().filter_map(source_path).collect();
+    Ok(written
+        .iter()
+        .filter(|file| !listed.contains(*file))
+        .cloned()
+        .collect())
+}
+
+/// The workspace-relative path of the source file `label` names; `None` for another repository's.
+fn source_path(label: &str) -> Option<String> {
+    let (package, file) = label.trim().strip_prefix("//")?.split_once(':')?;
+    Some(if package.is_empty() {
+        file.to_string()
+    } else {
+        format!("{package}/{file}")
+    })
+}
+
 /// The query for the compiles of every target of `packages`. A `manual` target — a build script's own
-/// binary — is left out: a build over `:all` does not build it for the target platform.
+/// binary — is left out: a build over the patterns does not build it for the target platform.
 fn action_query(packages: &BTreeSet<TouchedPackage>) -> Vec<String> {
-    let targets = format!("set({})", bazel_patterns(packages).join(" "));
+    let targets = union_of(packages);
     let mut arguments = vec!["aquery".to_string()];
     arguments.extend(diagnostic_flags(JSON));
     arguments.push("--output=jsonproto".to_string());

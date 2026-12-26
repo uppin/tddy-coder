@@ -121,7 +121,7 @@ impl RustBuild {
         format!("{command} {}", self.selected(touched).join(" "))
     }
 
-    /// The arguments that name `touched`: `-p <package>` for cargo, `//<directory>:all` for Bazel.
+    /// The arguments that name `touched`: `-p <package>` for cargo, `//<directory>/...` for Bazel.
     fn selected(self, touched: &BTreeSet<TouchedPackage>) -> Vec<String> {
         match self {
             Self::Cargo => touched
@@ -133,7 +133,8 @@ impl RustBuild {
     }
 }
 
-/// `//<directory>:all` for each of `touched`: every target of the package, tests included.
+/// `//<directory>/...` for each of `touched`: every target of the package, tests included, and of the
+/// Bazel packages inside it — a contract's `api/` is one, with the same crate's sources.
 pub(crate) fn bazel_patterns(touched: &BTreeSet<TouchedPackage>) -> Vec<String> {
     touched
         .iter()
@@ -143,7 +144,10 @@ pub(crate) fn bazel_patterns(touched: &BTreeSet<TouchedPackage>) -> Vec<String> 
                 .components()
                 .map(|component| component.as_os_str().to_string_lossy())
                 .collect();
-            format!("//{}:all", directory.join("/"))
+            match directory.join("/") {
+                root if root.is_empty() => "//...".to_string(),
+                directory => format!("//{directory}/..."),
+            }
         })
         .collect()
 }
@@ -283,8 +287,8 @@ mod tests {
         assert_eq!(check.program, "bazel");
         assert_eq!(check.arguments.first().map(String::as_str), Some("build"));
         assert!(check.arguments.ends_with(&[
-            "//packages/tddy-core:all".into(),
-            "//packages/tddy-fs:all".into()
+            "//packages/tddy-core/...".into(),
+            "//packages/tddy-fs/...".into()
         ]));
     }
 
@@ -315,7 +319,7 @@ mod tests {
         );
         assert_eq!(
             RustBuild::Bazel.described_check(&touched),
-            "bazel build //packages/tddy-core:all"
+            "bazel build //packages/tddy-core/..."
         );
     }
 }

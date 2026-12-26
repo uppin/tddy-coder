@@ -11,6 +11,8 @@ use std::process::Command;
 use crate::spawn_record::SpawnRecorder;
 use crate::{RestructureError, Result};
 
+pub mod project;
+
 /// The variable naming the Bazel to run.
 pub const BAZEL_VARIABLE: &str = "TDDY_BAZEL";
 

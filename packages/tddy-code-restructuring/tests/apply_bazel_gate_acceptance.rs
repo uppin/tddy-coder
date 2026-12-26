@@ -19,7 +19,7 @@ use harness::{
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_code_restructuring::backends::rust::bazel_project::BazelProject;
+use tddy_code_restructuring::bazel::project::BazelProject;
 use tddy_code_restructuring::bazel::Bazel;
 use tddy_code_restructuring::runner::RunSummary;
 use tddy_code_restructuring::{
@@ -63,6 +63,13 @@ case "$1" in
     fi
     ;;
   aquery) cat "$here/action-graph.json" ;;
+  query)
+    # The sources of the targets: every Rust file of the two crates but those the stand-in leaves out.
+    for file in $(find crates -name '*.rs'); do
+      grep -qx "$file" "$here/unlisted" 2>/dev/null && continue
+      echo "//$(echo "$file" | cut -d/ -f1,2):$(echo "$file" | cut -d/ -f3-)"
+    done
+    ;;
   run)
     # The project generator: what each package's build file says, as one string.
     built=$(cat crates/*/BUILD.bazel | tr -d '\n' | sed 's/"/\\"/g')
@@ -262,8 +269,8 @@ async fn refuses_a_tree_bazel_cannot_build_before_writing_anything() {
     let refusal = refused.expect_err("a tree that does not compile is refused");
     assert!(
         refusal.starts_with(
-            "the tree does not compile before the plan runs: `bazel build //crates/destination:all \
-             //crates/origin:all` fails"
+            "the tree does not compile before the plan runs: `bazel build //crates/destination/... \
+             //crates/origin/...` fails"
         ),
         "{refusal}"
     );
@@ -291,7 +298,7 @@ async fn fails_an_apply_that_leaves_a_tree_bazel_cannot_build() {
     assert!(
         refusal.starts_with(
             "1 of 1 operation(s) were applied, and the tree no longer compiles: `bazel build \
-             //crates/destination:all //crates/origin:all` fails."
+             //crates/destination/... //crates/origin/...` fails."
         ),
         "{refusal}"
     );
@@ -448,5 +455,87 @@ async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_th
             .contains("fn reads_the_level()"),
         "{}",
         workspace.read(THE_MOVED_TEST_BINARY)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn refuses_to_move_a_test_the_origin_s_build_file_names() {
+    // Given a test binary its build file leaves out of the Bazel build
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    workspace.rewriting(
+        "crates/origin/BUILD.bazel",
+        "tddy_rust_crate(\n    name = \"origin\",\n    excluded_tests = [\"tests/golden.rs\"],\n)\n",
+    );
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+
+    // When
+    let (refused, _) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
+
+    // Then
+    let refusal = refused.expect_err("a move that would leave the mention behind is refused");
+    assert!(
+        refusal.contains("`crates/origin/BUILD.bazel` names `tests/golden.rs`"),
+        "{refusal}"
+    );
+    assert!(workspace.holds(THE_TEST_BINARY), "the plan was applied");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notes_the_settings_the_origin_gives_every_test_which_a_move_does_not_carry() {
+    // Given an origin that runs its tests with data and variables of its own
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    workspace.rewriting(
+        "crates/origin/BUILD.bazel",
+        "tddy_rust_crate(\n    name = \"origin\",\n    test_data = [\"golden.txt\"],\n    test_run_env = {},\n)\n",
+    );
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+
+    // When
+    let (summary, said) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
+
+    // Then
+    summary.expect("the apply succeeds");
+    assert!(
+        said.iter().any(|line| line.contains(
+            "`crates/origin/BUILD.bazel` gives every test of its package `test_data`, \
+             `test_run_env`, which a move does not carry"
+        )),
+        "{said:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_a_written_file_no_bazel_target_compiles() {
+    // Given a Bazel workspace where the moved test is a source of no target
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(
+        stand_in.path(),
+        &[("unlisted", "crates/destination/tests/golden.rs\n")],
+    );
+
+    // When
+    let (summary, said) =
+        moving_the_test_binary_checked_by(&workspace, bazel, CollectedSpawns::default().recorder())
+            .await;
+
+    // Then the run says the check did not read it, and nothing else
+    summary.expect("the apply succeeds");
+    let unchecked: Vec<&String> = said
+        .iter()
+        .filter(|line| line.starts_with("not checked:"))
+        .collect();
+    assert_eq!(
+        unchecked,
+        [
+            "not checked: `crates/destination/tests/golden.rs` is a source of no Bazel target, so \
+             `bazel build` did not compile it"
+        ]
     );
 }
