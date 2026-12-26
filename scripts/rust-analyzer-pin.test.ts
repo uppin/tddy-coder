@@ -32,6 +32,10 @@ describe("the pinned rust-analyzer", () => {
   ])("is pinned by SHA-256 for %s", (triple) => {
     expect(pins()).toMatch(new RegExp(`"${triple}": "[0-9a-f]{64}"`));
   });
+
+  test("brings the standard library's sources pinned by SHA-256", () => {
+    expect(pins()).toMatch(/^RUST_SRC_SHA256 = "[0-9a-f]{64}"$/m);
+  });
 });
 
 describe("the acceptance lists", () => {
