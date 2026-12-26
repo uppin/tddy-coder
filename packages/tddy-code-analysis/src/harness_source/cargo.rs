@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::TestHarness;
+use super::{Environment, Harnesses, LlvmTools, TestHarness};
 use crate::error::{AnalysisError, Result};
 
 /// Is an lld driver resolvable under any of the names clang accepts for
@@ -46,14 +46,14 @@ fn link_rustflags() -> String {
 /// cargo fingerprints `RUSTC_WRAPPER`, so one directory would rebuild the whole
 /// dependency graph every time the analyzed package changed — and two captures
 /// running at once would contend on the same cargo lock.
-pub(super) fn instrumented_build_dir(crate_name: &str) -> PathBuf {
+fn instrumented_build_dir(crate_name: &str) -> PathBuf {
     std::env::temp_dir()
         .join("tddy-coverage-build")
         .join(crate_name)
 }
 
 /// The rustc crate name cargo derives from a package directory.
-pub(super) fn crate_name_for(manifest_dir: &Path) -> String {
+fn crate_name_for(manifest_dir: &Path) -> String {
     manifest_dir
         .file_name()
         .and_then(|name| name.to_str())
@@ -115,7 +115,11 @@ fn ensure_rustc_wrapper(
 /// `cargo test --no-run` also emits the crate's own `[[bin]]` targets with an
 /// `executable` set. Those know nothing of libtest, so `--list` on one prints
 /// usage and exits non-zero; only a target built in test mode can be captured.
-fn test_harnesses_from_cargo_json(stdout: &str) -> Vec<TestHarness> {
+fn test_harnesses_from_cargo_json(
+    stdout: &str,
+    manifest_dir: &Path,
+    list_profile: &Path,
+) -> Vec<TestHarness> {
     stdout
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
@@ -133,12 +137,38 @@ fn test_harnesses_from_cargo_json(stdout: &str) -> Vec<TestHarness> {
             Some(TestHarness {
                 executable: PathBuf::from(executable),
                 spec: spec.to_string(),
+                filters: Vec::new(),
+                working_dir: manifest_dir.to_path_buf(),
+                environment: Environment::Inherited,
+                list_profile: list_profile.to_path_buf(),
             })
         })
         .collect()
 }
 
-pub(crate) fn build_instrumented_tests(
+/// The instrumented harnesses of the crate at `manifest_dir`, and the `llvm-cov` and `llvm-profdata` on this
+/// host's `PATH` (the nix dev shell's `llvm-tools-preview`).
+pub(crate) fn build(fs: &dyn tddy_fs_contract::Fs, manifest_dir: &Path) -> Result<Harnesses> {
+    let harnesses = build_instrumented_tests(fs, manifest_dir)?;
+    Ok(Harnesses {
+        harnesses,
+        tools: LlvmTools {
+            cov: llvm_tool("llvm-cov")?,
+            profdata: llvm_tool("llvm-profdata")?,
+        },
+        source_root: manifest_dir.to_path_buf(),
+        notices: Vec::new(),
+        scratch: None,
+    })
+}
+
+fn llvm_tool(name: &str) -> Result<PathBuf> {
+    which::which(name).map_err(|_| AnalysisError::MissingLlvmTool {
+        tool: name.to_string(),
+    })
+}
+
+fn build_instrumented_tests(
     fs: &dyn tddy_fs_contract::Fs,
     manifest_dir: &Path,
 ) -> Result<Vec<TestHarness>> {
@@ -170,7 +200,11 @@ pub(crate) fn build_instrumented_tests(
         ));
     }
 
-    let harnesses = test_harnesses_from_cargo_json(&String::from_utf8_lossy(&output.stdout));
+    let harnesses = test_harnesses_from_cargo_json(
+        &String::from_utf8_lossy(&output.stdout),
+        manifest_dir,
+        &build_dir.join("list-%p.profraw"),
+    );
     if harnesses.is_empty() {
         return Err(AnalysisError::Cargo(
             "`cargo test --no-run` produced no libtest harness to capture".into(),
@@ -337,6 +371,10 @@ mod tests {
 
     // ---- gap 6: only libtest harnesses can be enumerated and run per-test ----
 
+    fn harnesses_of(stdout: &str) -> Vec<TestHarness> {
+        test_harnesses_from_cargo_json(stdout, Path::new("/repo"), Path::new("/t/list.profraw"))
+    }
+
     fn artifact(name: &str, kind: &str, is_test: bool, executable: &str, src: &str) -> String {
         format!(
             r#"{{"reason":"compiler-artifact","target":{{"name":"{name}","kind":["{kind}"],"src_path":"{src}"}},"profile":{{"test":{is_test}}},"executable":"{executable}"}}"#
@@ -365,7 +403,7 @@ mod tests {
         ]
         .join("\n");
 
-        let harnesses = test_harnesses_from_cargo_json(&stdout);
+        let harnesses = harnesses_of(&stdout);
 
         assert_eq!(harnesses.len(), 1, "only the libtest harness is runnable");
         assert_eq!(
@@ -385,7 +423,7 @@ mod tests {
         ]
         .join("\n");
 
-        let harnesses = test_harnesses_from_cargo_json(&stdout);
+        let harnesses = harnesses_of(&stdout);
 
         assert_eq!(
             harnesses
@@ -410,7 +448,7 @@ mod tests {
         ]
         .join("\n");
 
-        let harnesses = test_harnesses_from_cargo_json(&stdout);
+        let harnesses = harnesses_of(&stdout);
 
         assert_eq!(harnesses[0].spec, "/repo/tests/a.rs");
         assert_eq!(harnesses[1].spec, "/repo/tests/b.rs");
@@ -430,6 +468,6 @@ mod tests {
         ]
         .join("\n");
 
-        assert_eq!(test_harnesses_from_cargo_json(&stdout).len(), 1);
+        assert_eq!(harnesses_of(&stdout).len(), 1);
     }
 }

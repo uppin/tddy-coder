@@ -166,6 +166,7 @@ fn progress_line(event: &CaptureProgress<'_>, elapsed: Duration) -> String {
         CaptureProgress::BuildStarted => {
             "building instrumented tests (dependencies stay uninstrumented; first run takes a few minutes)".to_string()
         }
+        CaptureProgress::Notice { message } => format!("note: {message}"),
         CaptureProgress::BuildFinished { harnesses } => {
             format!("built {harnesses} test {}", plural(*harnesses, "harness", "harnesses"))
         }
@@ -324,6 +325,17 @@ mod tests {
         assert!(line(&CaptureProgress::BuildFinished { harnesses: 1 }).contains("1 test harness"));
         assert!(line(&CaptureProgress::Finished { tests: 1, files: 1 })
             .contains("1 test across 1 file"));
+    }
+
+    #[test]
+    fn a_notice_about_the_tests_of_a_capture_is_printed_as_worded() {
+        let text = line(&CaptureProgress::Notice {
+            message: "not run: tests/slow.rs, which no rust_test target builds",
+        });
+        assert_eq!(
+            text,
+            "note: not run: tests/slow.rs, which no rust_test target builds"
+        );
     }
 
     #[test]

@@ -220,6 +220,9 @@ pub(crate) fn analyze(event: &AnalyzeEvent) {
                 "building instrumented tests — minutes, with nothing to report until it ends"
             );
         }
+        Some(analyze_event::Event::CaptureNotice(notice)) => {
+            log::info!(target: crate::MAIN, "note: {}", notice.message);
+        }
         Some(analyze_event::Event::BuildFinished(built)) => {
             log::info!(target: crate::MAIN, "{} harness(es) to run", built.harnesses);
         }

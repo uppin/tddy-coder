@@ -112,7 +112,9 @@ pub fn status_of_analysis(error: &AnalysisError) -> Status {
         // and none of them is answered by rewording it.
         AnalysisError::MissingCoverage { .. }
         | AnalysisError::MissingLlvmTool { .. }
-        | AnalysisError::Cargo(_) => Status::failed_precondition(refusal),
+        | AnalysisError::Cargo(_)
+        | AnalysisError::Bazel(_)
+        | AnalysisError::Harness(_) => Status::failed_precondition(refusal),
         // The work stopped because its caller went away, which is the same class as a wait that
         // ended before the index did: the request was fine and the answer simply did not arrive in
         // the time it had. Deliberately not `Cancelled` — a client that is still listening never

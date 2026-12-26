@@ -63,6 +63,18 @@ test:seatbelt --test_tag_filters=seatbelt
 test:host-tools --test_env=PATH
 test:host-tools --test_tag_filters=host-tools
 
+# What `tddy-tools analyze coverage` builds a crate's tests with (packages/tddy-code-analysis, which adds
+# `--instrumentation_filter` for the one crate under analysis). rules_rust compiles with `-Cinstrument-coverage`
+# only what Bazel's coverage instrumentation selects: the targets the filter matches, tests among them
+# (`--instrument_test_targets`: a harness that is not instrumented writes no profile of its own code). The
+# Rust toolchain's `llvm-cov` and `llvm-profdata` then come with each test, as `RUST_LLVM_COV` and
+# `RUST_LLVM_PROFDATA`. The output tree has a name of its own (`bazel-out/<cpu>-<mode>-coverage-harness`), so a
+# capture never overwrites what an ordinary build made; the runfiles trees are what the harnesses run from.
+build:coverage-harness --collect_code_coverage
+build:coverage-harness --instrument_test_targets
+build:coverage-harness --platform_suffix=coverage-harness
+build:coverage-harness --build_runfile_links
+
 # CI only: the Bazel workflow (.github/workflows/bazel.yml) turns this on through user.bazelrc.
 # Retry flaky downloads, plain log output, and a longer crate_universe splice timeout — the splice
 # reads the crates.io index, and rules_rust's default of 600 s is too short on a cold runner.

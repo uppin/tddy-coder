@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::crap::{RustFileCoverage, RustFunctionRecord};
 use crate::error::{AnalysisError, Result};
-use crate::harness_source::{cargo, list_tests, run_single_test, TestHarness};
+use crate::harness_source::{list_tests, run_single_test, HarnessSource, LlvmTools, TestHarness};
 
 const REGION_KINDS: [&str; 5] = ["code", "expansion", "skipped", "gap", "branch"];
 /// Path fragments identifying sources that are not part of the crate under
@@ -70,12 +70,6 @@ pub fn test_artifact_id(spec: &str, name: &str) -> String {
     format!("{digest:x}").chars().take(16).collect()
 }
 
-fn llvm_tool(name: &str) -> Result<PathBuf> {
-    which::which(name).map_err(|_| AnalysisError::MissingLlvmTool {
-        tool: name.to_string(),
-    })
-}
-
 fn cargo_manifest_dir(crate_path: &Path) -> Result<PathBuf> {
     let manifest = if crate_path.is_dir() {
         crate_path.join("Cargo.toml")
@@ -103,6 +97,9 @@ pub enum CaptureProgress<'a> {
     /// The instrumented build has begun. The longest silent phase, and the one
     /// most easily mistaken for a hang.
     BuildStarted,
+    /// Something about the tests the capture does not run, or runs outside their build system's sandbox.
+    /// Said once, after the build.
+    Notice { message: &'a str },
     /// The build produced this many runnable libtest harnesses.
     BuildFinished { harnesses: usize },
     /// A harness's tests have been enumerated and are about to run.
@@ -142,31 +139,39 @@ pub fn capture_coverage_on(
     progress: &mut dyn FnMut(CaptureProgress<'_>),
 ) -> Result<()> {
     let manifest_dir = cargo_manifest_dir(crate_path)?;
+    // Absolute, because a harness runs from a directory of its own and the Bazel workspace is above it.
+    let manifest_dir = fs.canonicalize(&manifest_dir)?;
     if cancelled() {
         return Err(capture_cancelled(0));
     }
     let per_test = coverage_dir.join("per-test");
     fs.create_dir_all(&per_test)?;
 
-    let context = CaptureContext {
-        manifest_dir: &manifest_dir,
-        per_test: &per_test,
-        fs,
-    };
     let mut denominator: BTreeMap<String, DenominatorFile> = BTreeMap::new();
 
     progress(CaptureProgress::BuildStarted);
-    let harnesses = cargo::build_instrumented_tests(fs, &manifest_dir)?;
+    let built = HarnessSource::for_crate(fs, &manifest_dir).build(fs, &manifest_dir)?;
+    for message in &built.notices {
+        progress(CaptureProgress::Notice { message });
+    }
+    let harnesses = &built.harnesses;
     progress(CaptureProgress::BuildFinished {
         harnesses: harnesses.len(),
     });
+    let context = CaptureContext {
+        manifest_dir: &manifest_dir,
+        per_test: &per_test,
+        tools: &built.tools,
+        source_root: &built.source_root,
+        fs,
+    };
 
     let mut captured = 0usize;
     for (position, harness) in harnesses.iter().enumerate() {
         if cancelled() {
             return Err(capture_cancelled(captured));
         }
-        let tests = list_tests(&manifest_dir, &harness.executable)?;
+        let tests = list_tests(harness, &harness.filters)?;
         progress(CaptureProgress::HarnessStarted {
             index: position + 1,
             total: harnesses.len(),
@@ -188,6 +193,9 @@ pub fn capture_coverage_on(
         }
     }
 
+    if let Some(scratch) = &built.scratch {
+        let _ = fs.remove_dir_all(scratch);
+    }
     write_denominator(fs, coverage_dir, &denominator)?;
     progress(CaptureProgress::Finished {
         tests: captured,
@@ -213,6 +221,8 @@ fn capture_cancelled(captured: usize) -> AnalysisError {
 struct CaptureContext<'a> {
     manifest_dir: &'a Path,
     per_test: &'a Path,
+    tools: &'a LlvmTools,
+    source_root: &'a Path,
     fs: &'a dyn tddy_fs_contract::Fs,
 }
 
@@ -230,14 +240,12 @@ fn capture_one_test(
     let profraw = std::env::temp_dir().join(format!("tddy-coverage-{id}.profraw"));
     let profdata = std::env::temp_dir().join(format!("tddy-coverage-{id}.profdata"));
 
-    let status = run_single_test(&harness.executable, test_name, &profraw.to_string_lossy())?;
-    let exported = export_profile(
-        &profdata,
-        &profraw,
-        context.manifest_dir,
-        &harness.executable,
-    )?;
-    let executed = split_executed(&normalize_export(&exported), denominator);
+    let status = run_single_test(harness, test_name, &profraw)?;
+    let exported = export_profile(context, &profdata, &profraw, &harness.executable)?;
+    let executed = split_executed(
+        &normalize_export(&exported, context.source_root),
+        denominator,
+    );
 
     let meta = TestMeta {
         id: id.clone(),
@@ -287,7 +295,7 @@ fn is_foreign_source(path: &str) -> bool {
 
 /// `llvm-cov export` reads counters out of the instrumented binary itself, so
 /// the object file is a required positional argument — omitting it fails with
-/// `No filenames specified!`, which this crate then reports as "cargo failed".
+/// `No filenames specified!`.
 fn export_args(binary: &Path, profdata: &Path) -> Vec<String> {
     export_args_with(binary, profdata, export_threads())
 }
@@ -313,40 +321,57 @@ fn export_args_with(binary: &Path, profdata: &Path, threads: usize) -> Vec<Strin
 }
 
 fn export_profile(
+    context: &CaptureContext<'_>,
     profdata: &Path,
     profraw: &Path,
-    manifest_dir: &Path,
     binary: &Path,
 ) -> Result<serde_json::Value> {
-    let llvm_profdata = llvm_tool("llvm-profdata")?;
-    let llvm_cov = llvm_tool("llvm-cov")?;
-
-    let merge = Command::new(&llvm_profdata)
+    let merge = Command::new(&context.tools.profdata)
         .args(["merge", "-sparse", &profraw.to_string_lossy(), "-o"])
         .arg(profdata)
         .output()
-        .map_err(|e| AnalysisError::Cargo(e.to_string()))?;
+        .map_err(|e| AnalysisError::Harness(format!("llvm-profdata: {e}")))?;
     if !merge.status.success() {
-        return Err(AnalysisError::Cargo(
-            String::from_utf8_lossy(&merge.stderr).into_owned(),
-        ));
+        return Err(AnalysisError::Harness(format!(
+            "llvm-profdata merge: {}",
+            String::from_utf8_lossy(&merge.stderr)
+        )));
     }
 
-    let export = Command::new(&llvm_cov)
-        .current_dir(manifest_dir)
+    let export = Command::new(&context.tools.cov)
+        .current_dir(context.manifest_dir)
         .args(export_args(binary, profdata))
         .output()
-        .map_err(|e| AnalysisError::Cargo(e.to_string()))?;
+        .map_err(|e| AnalysisError::Harness(format!("llvm-cov: {e}")))?;
     if !export.status.success() {
-        return Err(AnalysisError::Cargo(
-            String::from_utf8_lossy(&export.stderr).into_owned(),
-        ));
+        return Err(AnalysisError::Harness(format!(
+            "llvm-cov export: {}",
+            String::from_utf8_lossy(&export.stderr)
+        )));
     }
 
     serde_json::from_slice(&export.stdout).map_err(AnalysisError::from)
 }
 
-fn normalize_export(exported: &serde_json::Value) -> BTreeMap<String, RustFileCoverageWithRegions> {
+/// The file llvm-cov's export names, as the path the report knows it by.
+///
+/// cargo compiles from absolute paths. Bazel compiles from its execution root, so its harnesses name a source
+/// of the workspace relatively, and what was generated or fetched for the build under `bazel-out/` or
+/// `external/`, which is no source of the crate.
+fn source_path(source_root: &Path, exported: &str) -> Option<String> {
+    if Path::new(exported).is_absolute() {
+        return Some(exported.to_string());
+    }
+    if exported.starts_with("bazel-out/") || exported.starts_with("external/") {
+        return None;
+    }
+    Some(source_root.join(exported).display().to_string())
+}
+
+fn normalize_export(
+    exported: &serde_json::Value,
+    source_root: &Path,
+) -> BTreeMap<String, RustFileCoverageWithRegions> {
     let mut by_file: BTreeMap<String, RustFileCoverageWithRegions> = BTreeMap::new();
 
     for dataset in exported
@@ -362,12 +387,13 @@ fn normalize_export(exported: &serde_json::Value) -> BTreeMap<String, RustFileCo
             .flatten()
         {
             let mut func_line = u32::MAX;
-            let filenames: Vec<String> = function
+            // Kept in place when they name no source, since each region refers to its file by position.
+            let filenames: Vec<Option<String>> = function
                 .get("filenames")
                 .and_then(|v| v.as_array())
                 .map(|arr| {
                     arr.iter()
-                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .map(|v| v.as_str().and_then(|name| source_path(source_root, name)))
                         .collect()
                 })
                 .unwrap_or_default();
@@ -385,7 +411,7 @@ fn normalize_export(exported: &serde_json::Value) -> BTreeMap<String, RustFileCo
                     continue;
                 }
                 let file_id = region_arr[5].as_u64().unwrap_or(0) as usize;
-                let Some(region_file) = filenames.get(file_id) else {
+                let Some(Some(region_file)) = filenames.get(file_id) else {
                     continue;
                 };
                 if is_foreign_source(region_file) {
@@ -416,7 +442,7 @@ fn normalize_export(exported: &serde_json::Value) -> BTreeMap<String, RustFileCo
             if func_line == u32::MAX {
                 continue;
             }
-            let Some(primary) = filenames.first() else {
+            let Some(Some(primary)) = filenames.first() else {
                 continue;
             };
             if is_foreign_source(primary) {
@@ -578,6 +604,67 @@ mod tests {
             args.iter().any(|a| a == "-num-threads=8"),
             "llvm-cov renders single-threaded otherwise: 25s vs 5s per test"
         );
+    }
+
+    /// An export of one covered line in each of `files`.
+    fn an_export_of(files: &[&str]) -> serde_json::Value {
+        let functions: Vec<_> = files
+            .iter()
+            .map(|file| {
+                serde_json::json!({
+                    "name": "f",
+                    "count": 1,
+                    "filenames": [file],
+                    "regions": [[3, 1, 4, 2, 1, 0, 0, 0]],
+                })
+            })
+            .collect();
+        serde_json::json!({"data": [{"functions": functions}]})
+    }
+
+    fn files_named_by(exported: &serde_json::Value) -> Vec<String> {
+        normalize_export(exported, Path::new("/work"))
+            .into_keys()
+            .collect()
+    }
+
+    #[test]
+    fn a_relative_source_is_named_by_its_place_in_the_workspace() {
+        // Given: how a harness Bazel built names its sources
+        let exported = an_export_of(&["packages/tddy-core/src/lib.rs"]);
+
+        // When
+        let files = files_named_by(&exported);
+
+        // Then
+        assert_eq!(files, ["/work/packages/tddy-core/src/lib.rs"]);
+    }
+
+    #[test]
+    fn an_absolute_source_keeps_its_name() {
+        // Given: how a harness cargo built names its sources
+        let exported = an_export_of(&["/repo/packages/tddy-core/src/lib.rs"]);
+
+        // When
+        let files = files_named_by(&exported);
+
+        // Then
+        assert_eq!(files, ["/repo/packages/tddy-core/src/lib.rs"]);
+    }
+
+    #[test]
+    fn what_bazel_generated_or_fetched_for_the_build_is_no_source_of_the_crate() {
+        // Given
+        let exported = an_export_of(&[
+            "bazel-out/k8-fastbuild/bin/packages/tddy-core/gen.rs",
+            "external/rules_rust++crate+crates__serde-1.0.0/src/lib.rs",
+        ]);
+
+        // When
+        let files = files_named_by(&exported);
+
+        // Then
+        assert_eq!(files, Vec::<String>::new());
     }
 
     // ---- gap 4: `llvm-cov export` needs the instrumented binary ----
