@@ -23,7 +23,7 @@ mod bazel;
 pub(in crate::runner) struct Checking<'a> {
     pub root: &'a Path,
     /// The filesystem port the workspace and a check's diagnostics are read through.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a dyn tddy_fs_contract::Fs,
     /// The Bazel a Bazel workspace is checked with.
     pub bazel: &'a Bazel,
     /// Where the processes a check starts are recorded.

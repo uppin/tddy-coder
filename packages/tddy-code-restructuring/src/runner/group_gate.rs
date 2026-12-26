@@ -46,7 +46,7 @@ impl GroupRun {
     /// Begin the group the operation at `index` belongs to, journalling `group_started` naming the
     /// members from `index` on. `None` for an ungrouped operation.
     pub fn begin(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         plan: &Plan,
         index: usize,
         paths: &StatePaths,
@@ -92,7 +92,7 @@ impl GroupRun {
     #[allow(clippy::too_many_arguments)]
     pub fn pre_image(
         &mut self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         index: usize,
         id: Option<&OpId>,
         resolved: &Resolution,
@@ -329,7 +329,7 @@ pub fn gate_group(
 /// is journalled: a checkpoint behind the journal is the lag a resume accepts, one ahead of it is a
 /// divergence it refuses.
 pub fn roll_back_group(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     group: &str,
     paths: &StatePaths,
@@ -380,7 +380,7 @@ pub fn roll_back_group(
 /// What a run continuing a journal does before it reads a single anchor: the group's end gate must
 /// judge members one run applied, so a partial group is undone and applied again whole.
 pub fn roll_back_an_open_group(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &StatePaths,
     journal: &mut Journal,
@@ -400,6 +400,7 @@ pub fn roll_back_an_open_group(
 mod tests {
     use super::*;
     use crate::edit::{FileEdit, Position, Range, TextEdit, WorkspaceEdit};
+    use std::sync::Arc;
 
     const THE_MEMBER: &str = concat!(
         "{\"v\":1,\"snapshot\":{}}\n",
@@ -427,7 +428,7 @@ mod tests {
             let paths = StatePaths::under(root.path());
             let mut journal = Journal::default();
             let mut slot =
-                GroupRun::begin(&tddy_fs::DiskFs, &plan, 0, &paths, &mut journal).unwrap();
+                GroupRun::begin(&tddy_fs_testing::DiskFs, &plan, 0, &paths, &mut journal).unwrap();
             let edit = WorkspaceEdit {
                 changes: vec![FileEdit::Change {
                     path: "pkg/src/lib.rs".to_string(),
@@ -444,7 +445,7 @@ mod tests {
             slot.as_mut()
                 .unwrap()
                 .pre_image(
-                    &tddy_fs::DiskFs,
+                    &tddy_fs_testing::DiskFs,
                     0,
                     None,
                     &resolved,
@@ -455,7 +456,8 @@ mod tests {
                 .unwrap();
             std::fs::write(root.path().join("pkg/src/lib.rs"), "after\n").unwrap();
             journal
-                .append(
+                .append_on(
+                    &tddy_fs_testing::DiskFs,
                     &paths.journal,
                     JournalRecord::completed(
                         0,
@@ -500,7 +502,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::default(),
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
         };
 
         // When the next member fails to resolve
@@ -542,7 +544,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::default(),
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
         };
 
         // When the caller stops waiting
@@ -589,7 +591,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            options: &Options::default(),
+            options: &Options::new(Arc::new(tddy_fs_testing::DiskFs)),
         };
         let outcome = open.finish(&gate, &mut journal, &SpawnRecorder::discard());
 

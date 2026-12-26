@@ -37,11 +37,12 @@ fn a_store_holding(
         )
         .expect("the plan is written");
     }
-    let mut store = PlanStore::new(
+    let mut store = PlanStore::with_fs(
         workspace.path(),
         FlushPolicy {
             debounce: Duration::from_secs(3600),
         },
+        tddy_fs_testing::disk_fs(),
     );
     store
         .load(&[PathBuf::from("first.jsonl"), PathBuf::from("second.jsonl")])

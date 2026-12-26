@@ -55,7 +55,7 @@ impl RustBuild {
     /// Refuses a Bazel workspace where a touched package has no `BUILD.bazel`, naming the package. Checking
     /// that one with cargo instead would report a pass nobody asked for.
     pub fn of_workspace(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
         touched: &BTreeSet<TouchedPackage>,
     ) -> Result<Self> {
@@ -162,16 +162,16 @@ pub(crate) fn diagnostic_flags(message_format: &str) -> [String; 2] {
 }
 
 /// The build file of the Bazel package at `directory`, when it is one.
-pub(crate) fn build_file_in(fs: &dyn tddy_fs::Fs, directory: &Path) -> Option<PathBuf> {
+pub(crate) fn build_file_in(fs: &dyn tddy_fs_contract::Fs, directory: &Path) -> Option<PathBuf> {
     BUILD_FILES
         .iter()
         .map(|name| directory.join(name))
         .find(|file| is_file(fs, file))
 }
 
-fn is_file(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+pub(crate) fn is_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
     fs.metadata_follow(path)
-        .is_ok_and(|metadata| metadata.kind == tddy_fs::FsKind::File)
+        .is_ok_and(|metadata| metadata.kind == tddy_fs_contract::FsKind::File)
 }
 
 fn words<const N: usize>(words: [&str; N]) -> Vec<String> {
@@ -181,7 +181,7 @@ fn words<const N: usize>(words: [&str; N]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_fs::Fs;
+    use tddy_fs_contract::Fs;
 
     const ROOT: &str = "/work";
 

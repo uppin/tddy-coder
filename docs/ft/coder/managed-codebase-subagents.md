@@ -1070,8 +1070,8 @@ claude-sandbox -c ~/sandbox-config.yaml -- "implement the login form"
   prefers `~/.local/bin/claude`, then scans `PATH` skipping `*/.superset*/bin` dirs; override with
   `--claude-binary /path/to/claude`. The launcher hands the result to `tddy-sandbox-app --agent claude`
   as `TDDY_CLAUDE_BINARY`, the override `claude.yaml` declares, because the app has no binary flag.
-- Builds `tddy-sandbox-app` + `tddy-tools` + `tddy-sandbox-runner` via
-  `nix develop "$ROOT" --profile "$ROOT/.nix-profile" -c cargo build` into one target dir (they
+- Builds `tddy-sandbox-app` + `tddy-tools` + `tddy-sandbox-runner` with Bazel
+  (`scripts/bazel-bins.sh`) into `target/debug` or `target/release` (they
   must sit as siblings — `tddy-sandbox-app` resolves the other two as siblings of its own
   executable). `--release` switches to the release profile; `--no-build` skips the build step.
 - Execs the built `tddy-sandbox-app` binary on the host so it inherits `claude` on `PATH`.
@@ -1082,7 +1082,7 @@ claude-sandbox -c ~/sandbox-config.yaml -- "implement the login form"
 |------|---------|
 | `-c` / `--config <yaml>` | `SandboxAppConfig` YAML (see below); CLI flags override config values |
 | `--release` | Build with the release profile (default: debug) |
-| `--no-build` | Skip the cargo build step (assumes binaries already built) |
+| `--no-build` | Skip the Bazel build step (assumes binaries already built) |
 | `--claude-binary <path>` | Override the `claude` binary resolution (passed on as `TDDY_CLAUDE_BINARY`) |
 | Any other flag | Forwarded to `tddy-sandbox-app` |
 | `-- <args>` | Forwarded verbatim to the in-jail `claude` (after fixed flags + MCP allowlist, before the MCP args — a trailing positional prompt therefore lands last) |

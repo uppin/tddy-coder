@@ -10,7 +10,7 @@ is built. Records of projected renames are applied after the changes listed with
 after a test-binary move reads the moved file where it is.
 
 Code issues re-measured, none closed: `oversized-file-runner-store-run` (504 → 504),
-`oversized-file-backends-rust` (548 → 548 to the first `#[cfg(test)]`),
+`oversized-file-backends-rust` (2,929 → 2,927 to the first inline test module),
 `duplication-compile-gate-baseline-packages-moves-files-across-crates` (2 copies).
 
 Reference: [bazel-workspaces.md](../bazel-workspaces.md).

@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_lsp::RootSettingsSource;
@@ -30,21 +31,28 @@ const NO_CARGO: &str = "cargo-is-not-run-in-a-bazel-workspace";
 const NO_CARGO_HOME: &str = "/dev/null/cargo-is-not-run-in-a-bazel-workspace";
 
 /// The description of a Bazel workspace, made by the workspace's own rules_rust.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct BazelProject {
     bazel: Bazel,
+    /// The filesystem port the root is read through, to tell which build system it has.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BazelProject {
+    /// Descriptions of the roots read through `fs`, made with the default [`Bazel`].
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::with(Bazel::default(), fs)
+    }
+
     /// Descriptions made with `bazel`.
-    pub fn with(bazel: Bazel) -> Self {
-        Self { bazel }
+    pub fn with(bazel: Bazel, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { bazel, fs }
     }
 }
 
 impl RootSettingsSource for BazelProject {
     fn command(&self, root: &Path) -> Result<Option<Command>, String> {
-        let fs = &tddy_fs::DiskFs;
+        let fs = &*self.fs;
         let build = RustBuild::of_workspace(fs, root, &BTreeSet::new())
             .map_err(|error| error.to_string())?;
         if build == RustBuild::Cargo {
@@ -121,6 +129,10 @@ fn project_in(output: &str) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    fn a_project() -> BazelProject {
+        BazelProject::new(Arc::new(tddy_fs_testing::DiskFs))
+    }
+
     #[test]
     fn the_finished_message_s_project_becomes_the_linked_project() {
         // Given what the generator prints
@@ -129,7 +141,7 @@ mod tests {
                       \"project\":{\"crates\":[],\"runnables\":[{\"kind\":\"flycheck\"}]}}\n";
 
         // When the launch's settings are made from it
-        let settings = BazelProject::default()
+        let settings = a_project()
             .settings(json!({"imports": {"merge": {"glob": false}}}), output)
             .expect("a project");
 
@@ -147,7 +159,7 @@ mod tests {
     #[test]
     fn the_server_is_given_no_cargo_to_run() {
         // When the variables a Bazel root's server is started with are asked for
-        let environment = BazelProject::default().environment();
+        let environment = a_project().environment();
 
         // Then both places it looks for cargo hold nothing
         assert_eq!(
@@ -163,7 +175,7 @@ mod tests {
         let output = "{\"kind\":\"error\",\"error\":\"no such package\",\"source\":null}\n";
 
         // When the launch's settings are made from it
-        let refused = BazelProject::default()
+        let refused = a_project()
             .settings(json!({}), output)
             .expect_err("no project");
 

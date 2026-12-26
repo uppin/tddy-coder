@@ -52,7 +52,7 @@ fn declaration(line: &str) -> Option<Declared> {
 /// rustfmt also formats the child modules a file declares; the plan wrote them or they were
 /// already formatted, so that is accepted.
 pub(super) fn format_touched(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     touched: &BTreeSet<String>,
     progress: &ProgressSink,
@@ -63,7 +63,7 @@ pub(super) fn format_touched(
         let path = root.join(file);
         if fs
             .metadata_follow(&path)
-            .map(|m| m.kind != tddy_fs::FsKind::File)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::File)
             .unwrap_or(true)
         {
             continue;
@@ -96,7 +96,7 @@ fn run_rustfmt(root: &Path, file: &str, edition: &str, spawns: &SpawnRecorder) -
 }
 
 /// The edition of the package owning `file`, refusing when it cannot be determined.
-fn edition_of(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Result<String> {
+fn edition_of(fs: &dyn tddy_fs_contract::Fs, root: &Path, file: &str) -> Result<String> {
     let refusal = |why: &str| RestructureError::FormatFailed {
         file: file.to_string(),
         errors: format!("cannot determine the edition to format with: {why}"),
@@ -112,7 +112,11 @@ fn edition_of(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Result<String> {
 }
 
 /// The directory and text of the nearest manifest above `file` that declares a `[package]`.
-fn owning_manifest(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Option<(PathBuf, String)> {
+fn owning_manifest(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    file: &str,
+) -> Option<(PathBuf, String)> {
     let mut directory = root.join(file);
     while directory.pop() && directory.starts_with(root) {
         let text = fs.read_to_string(&directory.join("Cargo.toml")).ok();
@@ -124,7 +128,7 @@ fn owning_manifest(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Option<(Pat
 }
 
 /// The `[workspace.package] edition` of the nearest manifest above `from` that declares one.
-fn workspace_edition(fs: &dyn tddy_fs::Fs, root: &Path, from: &Path) -> Option<String> {
+fn workspace_edition(fs: &dyn tddy_fs_contract::Fs, root: &Path, from: &Path) -> Option<String> {
     let mut directory = from.to_path_buf();
     while directory.starts_with(root) {
         let text = fs.read_to_string(&directory.join("Cargo.toml")).ok();
@@ -175,7 +179,7 @@ mod tests {
             };
             let touched: BTreeSet<String> = ["src/lib.rs".to_string()].into();
             let outcome = format_touched(
-                &tddy_fs::DiskFs,
+                &tddy_fs_testing::DiskFs,
                 self.directory.path(),
                 &touched,
                 &sink,

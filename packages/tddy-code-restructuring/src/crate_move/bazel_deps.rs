@@ -517,7 +517,7 @@ tddy_rust_crate(
 
     /// A Bazel workspace of the crates `origin` and `destination`, and a `shared` one whose target is
     /// not named like its directory.
-    fn a_bazel_workspace() -> std::sync::Arc<dyn tddy_fs::Fs> {
+    fn a_bazel_workspace() -> std::sync::Arc<dyn tddy_fs_contract::Fs> {
         let fs = tddy_fs_testing::mem_fs();
         for (path, text) in [
             ("MODULE.bazel", ""),
@@ -548,7 +548,11 @@ tddy_rust_crate(
     }
 
     /// The edit adding `lines` at the end of the manifest of the crate at `directory`.
-    fn adding_to_the_manifest(fs: &dyn tddy_fs::Fs, directory: &str, lines: &str) -> FileEdit {
+    fn adding_to_the_manifest(
+        fs: &dyn tddy_fs_contract::Fs,
+        directory: &str,
+        lines: &str,
+    ) -> FileEdit {
         let path = format!("{directory}/Cargo.toml");
         let text = fs
             .read_to_string(&Path::new(ROOT).join(&path))
@@ -566,7 +570,7 @@ tddy_rust_crate(
     /// The build file of the crate at `directory` as `changes`, planned through [`declared`] over
     /// `fs`, leave it.
     fn the_build_file_after(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         changes: Vec<FileEdit>,
         directory: &str,
     ) -> String {

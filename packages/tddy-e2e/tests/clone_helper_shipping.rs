@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 
 use tddy_e2e::dev_script_contract::{
-    read_repo_file, release_builds, shell_code_lines, RUNTIME_BINARIES_SCRIPT,
+    in_binary_set, read_repo_file, release_builds, shell_code_lines, BINARIES_TABLE, DEV_SET,
 };
 
 const HELPER: &str = "tddy-git-clone";
@@ -79,7 +79,7 @@ fn publish_packages_the_clone_helper_into_the_deb() {
 #[test]
 fn a_dev_run_built_with_the_build_flag_has_the_clone_helper() {
     assert!(
-        the_script(RUNTIME_BINARIES_SCRIPT).contains(HELPER),
+        in_binary_set(&the_script(BINARIES_TABLE), HELPER, DEV_SET),
         "`web-dev --build` and `desktop-dev --build` would not build {HELPER}"
     );
 }

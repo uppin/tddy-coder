@@ -486,10 +486,10 @@ impl ItemResolver for OutlineBackend {
     /// R4: `[<file relative to the root>]` — no module system is known, so the file is the prefix.
     fn module_of(
         &mut self,
-        root: &Path,
+        _fs: &dyn tddy_fs::Fs,
+        _root: &Path,
         file: &str,
     ) -> tddy_code_restructuring::Result<Vec<String>> {
-        let _ = root;
         Ok(vec![file.to_string()])
     }
 }

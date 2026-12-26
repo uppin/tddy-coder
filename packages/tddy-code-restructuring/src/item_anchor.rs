@@ -41,11 +41,16 @@ pub trait ItemResolver {
     /// The path every item path in `file` begins with, as `[root, module, …]` — what `anchors
     /// --items` prefixes a bare name with.
     ///
-    /// The default is Cargo's ([`module_path_of`]): the crate, then the modules. A language with no
+    /// The default is Cargo's ([`module_path_of_on`]): the crate, then the modules. A language with no
     /// module system names the file itself — an installed extension's outline backend answers
     /// `[<file relative to the root>]` (`#reshape` extension-outline, R4).
-    fn module_of(&mut self, root: &Path, file: &str) -> Result<Vec<String>> {
-        module_path_of(root, file)
+    fn module_of(
+        &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &Path,
+        file: &str,
+    ) -> Result<Vec<String>> {
+        module_path_of_on(fs, root, file)
     }
 }
 
@@ -54,12 +59,11 @@ pub trait ItemResolver {
 /// The crate is the package's `name` with `-` read as `_`; `src/lib.rs` and `src/main.rs` are the
 /// crate root, and `a/mod.rs` and `a.rs` are both module `a`. A file outside `src/` belongs to no
 /// module path this can name and is refused.
-pub fn module_path_of(root: &Path, file: &str) -> Result<Vec<String>> {
-    module_path_of_on(&tddy_fs::DiskFs, root, file)
-}
-
-/// [`module_path_of`] through the filesystem port.
-pub fn module_path_of_on(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Result<Vec<String>> {
+pub fn module_path_of_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    file: &str,
+) -> Result<Vec<String>> {
     let (package_dir, package) = package_lookup::owning_package_on(fs, root, file)?;
     let source_dir = package_dir.join("src");
     // TODO(restructure-engine): a test crate (`tests/*.rs`) or any other file outside `src/`
@@ -94,7 +98,7 @@ pub fn module_path_of_on(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> Resul
     Ok(path)
 }
 
-pub(crate) use crate::item_anchor::package_lookup::owning_package;
+pub(crate) use crate::item_anchor::package_lookup::owning_package_on;
 
 /// The absolute range an item anchor names, given where its item was found.
 ///
@@ -171,15 +175,16 @@ fn range_within(
 /// An item whose fingerprint no longer matches is refused with
 /// [`crate::RestructureError::ItemChanged`], naming it.
 pub fn resolve_item_anchors(
+    fs: &dyn tddy_fs_contract::Fs,
     plan: &Plan,
     root: &Path,
     resolver: &mut dyn ItemResolver,
 ) -> Result<Plan> {
     let mut lowered = plan.clone();
     for op in &mut lowered.ops {
-        op.anchor = lower(&op.anchor, root, resolver)?;
+        op.anchor = lower(fs, &op.anchor, root, resolver)?;
         for member in &mut op.also {
-            *member = lower(member, root, resolver)?;
+            *member = lower(fs, member, root, resolver)?;
         }
     }
     Ok(lowered)
@@ -189,8 +194,13 @@ pub fn resolve_item_anchors(
 ///
 /// For a caller that reports where an anchor lands — an anchor it has just built, or one read out
 /// of a plan — without running the plan. An anchor that names no range (a `symbol`) is refused.
-pub fn span_of(anchor: &Anchor, root: &Path, resolver: &mut dyn ItemResolver) -> Result<Range> {
-    match lower(anchor, root, resolver)? {
+pub fn span_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    anchor: &Anchor,
+    root: &Path,
+    resolver: &mut dyn ItemResolver,
+) -> Result<Range> {
+    match lower(fs, anchor, root, resolver)? {
         Anchor::Range { start, end, .. } => Ok(Range { start, end }),
         _ => Err(malformed("a `symbol` anchor names no range")),
     }
@@ -206,12 +216,7 @@ pub fn has_item_anchors(plan: &Plan) -> bool {
 
 /// Whether the plan file at `path` holds item anchors. A plan that cannot be read or parsed has
 /// none to resolve, and says why when the command that named it reads it.
-pub fn plan_file_has_item_anchors(path: &Path) -> bool {
-    plan_file_has_item_anchors_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`plan_file_has_item_anchors`] through the filesystem port.
-pub fn plan_file_has_item_anchors_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+pub fn plan_file_has_item_anchors_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
     fs.read_to_string(path)
         .ok()
         .and_then(|text| Plan::parse(&text).ok())
@@ -220,7 +225,12 @@ pub fn plan_file_has_item_anchors_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool 
 
 /// One anchor in snapshot coordinates: an item anchor becomes the range it names, anything else is
 /// already there.
-fn lower(anchor: &Anchor, root: &Path, resolver: &mut dyn ItemResolver) -> Result<Anchor> {
+fn lower(
+    fs: &dyn tddy_fs_contract::Fs,
+    anchor: &Anchor,
+    root: &Path,
+    resolver: &mut dyn ItemResolver,
+) -> Result<Anchor> {
     match anchor {
         Anchor::Item {
             item,
@@ -250,7 +260,7 @@ fn lower(anchor: &Anchor, root: &Path, resolver: &mut dyn ItemResolver) -> Resul
                 refuse_if_changed(item, file, fingerprint, &resolved)?;
                 found.push(resolved);
             }
-            let range = covering_run(&tddy_fs::DiskFs, root, file, items, &found)?;
+            let range = covering_run(fs, root, file, items, &found)?;
             Ok(Anchor::Range {
                 file: file.clone(),
                 start: range.start,
@@ -283,7 +293,7 @@ fn refuse_if_changed(
 /// everything in between — silently, and with nothing in the plan to show it. Only blank lines may
 /// separate two items; the trivia that belongs to an item is already inside its own range.
 fn covering_run(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     file: &str,
     items: &[ItemPath],
@@ -366,12 +376,13 @@ pub fn parse_item_list(list: &str) -> Vec<String> {
 /// pass. Each is resolved like any other item path, so the anchor carries the fingerprints a later
 /// run checks it against; a name `file` does not define at module level is refused naming it.
 pub fn items_anchor(
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     file: &str,
     names: &[String],
     resolver: &mut dyn ItemResolver,
 ) -> Result<Anchor> {
-    let module = resolver.module_of(root, file)?.join("::");
+    let module = resolver.module_of(fs, root, file)?.join("::");
     let items = names
         .iter()
         .map(|name| ItemPath::parse(&qualified_in_module(&module, file, name)?))
@@ -381,7 +392,7 @@ pub fn items_anchor(
         .iter()
         .map(|item| resolver.resolve_item(file, item))
         .collect::<Result<Vec<_>>>()?;
-    covering_run(&tddy_fs::DiskFs, root, file, &items, &found)?;
+    covering_run(fs, root, file, &items, &found)?;
 
     Ok(Anchor::Items {
         file: file.to_string(),
@@ -618,7 +629,11 @@ mod tests {
         ]);
 
         // When the module path of a nested file is asked for
-        let path = module_path_of(root.path(), "packages/core/src/workflow/stack.rs");
+        let path = module_path_of_on(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "packages/core/src/workflow/stack.rs",
+        );
 
         // Then the crate reads `-` as `_` and the directories are modules
         assert_eq!(
@@ -639,7 +654,12 @@ mod tests {
         ]);
 
         assert_eq!(
-            module_path_of(root.path(), "packages/core/src/workflow/mod.rs").ok(),
+            module_path_of_on(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                "packages/core/src/workflow/mod.rs"
+            )
+            .ok(),
             Some(vec!["tddy_core".to_string(), "workflow".to_string()])
         );
     }
@@ -652,7 +672,12 @@ mod tests {
         ]);
 
         assert_eq!(
-            module_path_of(root.path(), "packages/core/src/lib.rs").ok(),
+            module_path_of_on(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                "packages/core/src/lib.rs"
+            )
+            .ok(),
             Some(vec!["tddy_core".to_string()])
         );
     }
@@ -665,7 +690,11 @@ mod tests {
         ]);
 
         assert!(matches!(
-            module_path_of(root.path(), "packages/core/tests/golden.rs"),
+            module_path_of_on(
+                &tddy_fs_testing::DiskFs,
+                root.path(),
+                "packages/core/tests/golden.rs"
+            ),
             Err(crate::RestructureError::MalformedPlan(_))
         ));
     }
@@ -716,7 +745,13 @@ mod tests {
         )]);
 
         // When the plan is lowered
-        let lowered = resolve_item_anchors(&plan, Path::new("."), &mut resolver).unwrap();
+        let lowered = resolve_item_anchors(
+            &tddy_fs_testing::DiskFs,
+            &plan,
+            Path::new("."),
+            &mut resolver,
+        )
+        .unwrap();
 
         // Then the anchor is the absolute range, in the file the item was found in
         assert_eq!(
@@ -738,7 +773,12 @@ mod tests {
         )
         .unwrap();
 
-        let lowered = resolve_item_anchors(&plan, Path::new("."), &mut Resolving(vec![]));
+        let lowered = resolve_item_anchors(
+            &tddy_fs_testing::DiskFs,
+            &plan,
+            Path::new("."),
+            &mut Resolving(vec![]),
+        );
 
         assert_eq!(lowered.ok(), Some(plan));
     }
@@ -750,7 +790,12 @@ mod tests {
         let mut resolver = Resolving(vec![("tddy_core::A::f".to_string(), a_resolved_item(1, 3))]);
 
         // When the plan is lowered
-        let refused = resolve_item_anchors(&plan, Path::new("."), &mut resolver);
+        let refused = resolve_item_anchors(
+            &tddy_fs_testing::DiskFs,
+            &plan,
+            Path::new("."),
+            &mut resolver,
+        );
 
         // Then the item and its file are named
         assert_eq!(
@@ -777,7 +822,13 @@ mod tests {
         let found = [a_resolved_item(1, 2), a_resolved_item(5, 6)];
 
         // When they are asked to be covered as one run
-        let refused = covering_run(&tddy_fs::DiskFs, root.path(), "src/lib.rs", &items, &found);
+        let refused = covering_run(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "src/lib.rs",
+            &items,
+            &found,
+        );
 
         // Then the gap is named
         assert!(refused
@@ -796,7 +847,13 @@ mod tests {
         ];
         let found = [a_resolved_item(1, 1), a_resolved_item(4, 4)];
 
-        let run = covering_run(&tddy_fs::DiskFs, root.path(), "src/lib.rs", &items, &found);
+        let run = covering_run(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "src/lib.rs",
+            &items,
+            &found,
+        );
 
         assert_eq!(
             run.ok(),
@@ -820,6 +877,7 @@ mod tests {
             a_resolved_item(1, 1),
         )]);
         items_anchor(
+            &tddy_fs_testing::DiskFs,
             root,
             "packages/core/src/queue.rs",
             &[name.to_string()],
@@ -896,7 +954,13 @@ fn describe(a: &A) {}
             a_resolved_item(7, 7),
         ];
 
-        let run = covering_run(&tddy_fs::DiskFs, root.path(), "src/lib.rs", &items, &found);
+        let run = covering_run(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "src/lib.rs",
+            &items,
+            &found,
+        );
 
         assert_eq!(
             run.ok(),
@@ -922,7 +986,13 @@ fn describe(a: &A) {}
                 .collect(),
         );
         let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
-        items_anchor(root, "packages/core/src/queue.rs", &names, &mut resolver)
+        items_anchor(
+            &tddy_fs_testing::DiskFs,
+            root,
+            "packages/core/src/queue.rs",
+            &names,
+            &mut resolver,
+        )
     }
 
     #[test]

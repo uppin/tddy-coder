@@ -86,7 +86,7 @@ fn a_verify_against_head_with(verify: Arc<ATomlVerify>) -> Options {
         command: Command::Verify,
         against: Some("HEAD".to_string()),
         verifies: vec![verify],
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -139,7 +139,7 @@ fn with_no_verify_registered_a_changed_extension_file_has_no_findings() {
     let options = Options {
         command: Command::Verify,
         against: Some("HEAD".to_string()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     };
 
     // When the sources are verified

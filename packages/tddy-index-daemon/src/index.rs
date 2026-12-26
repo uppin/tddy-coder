@@ -25,7 +25,6 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use tddy_code_analysis::complexity_cache::InMemoryComplexityCache;
-use tddy_code_restructuring::plan_store::{FlushPolicy, PlanStore};
 use tddy_code_restructuring::spawn_record::SpawnRecorder;
 use tddy_code_restructuring::SupportRegistry;
 use tddy_lsp::client::LspClient;
@@ -37,9 +36,9 @@ use tokio_util::sync::CancellationToken;
 use crate::activity::reaped_line;
 use crate::graph::GraphLoad;
 use crate::plan_flush::flush_eventually;
+use crate::plan_flush::shared_plan_store;
 use crate::plan_flush::PlanStores;
 use crate::plan_flush::SharedPlanStore;
-use crate::plan_flush::PLAN_FLUSH_DEBOUNCE;
 use crate::proto::code_index::WarmWorkspace;
 use crate::readiness::Readiness;
 use crate::tree_changes::{FileChange, TreeSnapshot};
@@ -210,14 +209,11 @@ impl WorkspaceIndex {
     pub async fn plans_of(&self, root: &Path) -> SharedPlanStore {
         let store = {
             let mut stores = self.plans.lock().expect("the table of plan stores");
-            Arc::clone(stores.entry(root.to_path_buf()).or_insert_with(|| {
-                Arc::new(std::sync::Mutex::new(PlanStore::new(
-                    root,
-                    FlushPolicy {
-                        debounce: PLAN_FLUSH_DEBOUNCE,
-                    },
-                )))
-            }))
+            Arc::clone(
+                stores
+                    .entry(root.to_path_buf())
+                    .or_insert_with(|| shared_plan_store(root, self.fs_arc())),
+            )
         };
         self.flusher.call_once(|| {
             tokio::spawn(flush_eventually(Arc::downgrade(&self.plans)));

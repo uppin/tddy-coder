@@ -20,11 +20,11 @@ if (!wsUrl) {
 
 function findBinary() {
   // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
-  // checkout's debug output (what a bare `cargo build` produces).
+  // checkout's target/debug (where `scripts/bazel-bins.sh --out target/debug` stages them).
   const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${repoRoot}/target/debug`;
   const coder = path.join(binDir, "tddy-coder");
   if (!fs.existsSync(coder)) {
-    console.error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+    console.error("tddy-coder binary not found. Run: scripts/bazel-bins.sh --profile debug --bin tddy-coder --out target/debug");
     process.exit(1);
   }
   return coder;

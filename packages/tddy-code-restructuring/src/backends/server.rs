@@ -260,7 +260,7 @@ fn anchor_range(
             backend,
             op: "item anchors".to_string(),
         })?;
-    span_of(anchor, workspace.root, resolver)
+    span_of(workspace.fs, anchor, workspace.root, resolver)
 }
 
 /// Announce `file`'s text to the server as open — as the launch's `languageId` — and return its uri.
@@ -469,7 +469,7 @@ mod tests {
             &Workspace {
                 root: Path::new("/workspace"),
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             },
         );
 
@@ -533,7 +533,7 @@ mod tests {
             &Workspace {
                 root: Path::new("/workspace"),
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             },
         );
 

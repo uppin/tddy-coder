@@ -59,7 +59,7 @@ const MAX_ROUNDS: usize = 3;
 pub(super) struct Tidying<'a> {
     pub root: &'a Path,
     /// The filesystem port the tidy's reads and writes go through.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a dyn tddy_fs_contract::Fs,
     pub packages: &'a BTreeSet<TouchedPackage>,
     pub touched: &'a BTreeSet<String>,
     pub progress: &'a ProgressSink,
@@ -269,7 +269,7 @@ fn tidy_imports(tidying: &Tidying<'_>, report: &mut Report) -> Result<Checked> {
 }
 
 /// Apply a round's removals, keeping the bytes of every file it edits.
-fn begin(fs: &dyn tddy_fs::Fs, root: &Path, unused: UnusedImports) -> Result<Round> {
+fn begin(fs: &dyn tddy_fs_contract::Fs, root: &Path, unused: UnusedImports) -> Result<Round> {
     let mut before = BTreeMap::new();
     for file in unused.fixes.keys() {
         before.insert(file.clone(), fs.read(&root.join(file))?);
@@ -374,7 +374,11 @@ fn undone(round: &Round, repairs: &Repairs, failure: Failure) -> Failure {
 }
 
 /// Put back the bytes a round started from.
-fn restore(fs: &dyn tddy_fs::Fs, root: &Path, before: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+fn restore(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    before: &BTreeMap<String, Vec<u8>>,
+) -> Result<()> {
     for (file, bytes) in before {
         fs.write(&root.join(file), bytes)?;
     }
@@ -452,7 +456,7 @@ fn read_by_a_unit(unused: &[&Diagnostic], primaries: &BTreeSet<Span>) -> BTreeSe
 /// outside the file. Nothing is written for a file until all of its edits are known to apply, so a
 /// dropped fix can never look like a success.
 fn apply_fixes(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     fixes: &BTreeMap<String, BTreeSet<Fix>>,
 ) -> Result<Vec<Fix>> {
@@ -596,7 +600,7 @@ mod tests {
             let cancel = CancellationToken::new();
             let verdict = tidy(&Tidying {
                 root: self.directory.path(),
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
                 packages: &packages,
                 touched: &touched,
                 progress: &sink,
@@ -1080,7 +1084,7 @@ mod tests {
         // When the tidy runs
         let verdict = tidy(&Tidying {
             root: directory.path(),
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
             packages: &packages,
             touched: &touched,
             progress: &progress,

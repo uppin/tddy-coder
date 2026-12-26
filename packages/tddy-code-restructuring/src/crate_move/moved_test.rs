@@ -9,7 +9,7 @@ use super::build_file;
 use super::{bazel_deps, malformed, resolve_test_binary_move, Result, TestBinaryMove};
 use crate::edit::Resolution;
 use crate::registry::Workspace;
-use crate::rust_build::{build_file_in, MODULE_FILE};
+use crate::rust_build::{build_file_in, is_file, MODULE_FILE};
 
 /// The attributes of a `tddy_rust_crate` that hold for every test of its package.
 const FOR_EVERY_TEST: [&str; 7] = [
@@ -43,10 +43,10 @@ pub(crate) fn test_binary_resolution(
 /// What a move of `moving` leaves in the origin's build file: refused where it names the test, and
 /// otherwise the settings every test of the package has, as a note.
 fn left_behind(workspace: &Workspace<'_>, moving: &TestBinaryMove) -> Result<Vec<String>> {
-    let bazel_workspace = workspace.root.join(MODULE_FILE).is_file();
+    let bazel_workspace = is_file(workspace.fs, &workspace.root.join(MODULE_FILE));
     let origin = workspace.root.join(&moving.origin.dir);
     let Some(file) = bazel_workspace
-        .then(|| build_file_in(&tddy_fs::DiskFs, &origin))
+        .then(|| build_file_in(workspace.fs, &origin))
         .flatten()
     else {
         return Ok(Vec::new());

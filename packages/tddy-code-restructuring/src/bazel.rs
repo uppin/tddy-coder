@@ -45,7 +45,7 @@ impl Bazel {
     /// # Errors
     ///
     /// Refuses when none is named and [`CLEAN_PATH`] holds neither `bazel` nor `bazelisk`.
-    pub fn program(&self, fs: &dyn tddy_fs::Fs) -> Result<PathBuf> {
+    pub fn program(&self, fs: &dyn tddy_fs_contract::Fs) -> Result<PathBuf> {
         if let Some(program) = &self.program {
             return Ok(program.clone());
         }
@@ -61,7 +61,7 @@ impl Bazel {
             })
             .find(|candidate| {
                 fs.metadata_follow(candidate)
-                    .is_ok_and(|metadata| metadata.kind == tddy_fs::FsKind::File)
+                    .is_ok_and(|metadata| metadata.kind == tddy_fs_contract::FsKind::File)
             })
             .ok_or_else(|| {
                 RestructureError::BuildUnavailable(format!(
@@ -80,7 +80,7 @@ impl Bazel {
     pub fn command(
         &self,
         spawns: &SpawnRecorder,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
         arguments: &[String],
     ) -> Result<Command> {
@@ -96,7 +96,7 @@ impl Bazel {
 }
 
 /// The environment Bazel runs in.
-fn environment(fs: &dyn tddy_fs::Fs, root: &Path) -> Vec<(&'static str, OsString)> {
+fn environment(fs: &dyn tddy_fs_contract::Fs, root: &Path) -> Vec<(&'static str, OsString)> {
     let mut environment: Vec<(&'static str, OsString)> = KEPT_VARIABLES
         .iter()
         .filter_map(|name| std::env::var_os(name).map(|value| (*name, value)))

@@ -4,7 +4,7 @@ use super::super::item_move::preflight::{anchored, named_by, Named};
 use super::super::item_move::text::{line_end, line_start};
 use super::super::{failure, is_identifier};
 use crate::crate_move::source_scan::items_of_module;
-use crate::item_anchor::{module_path_of, unlowered_item_anchor};
+use crate::item_anchor::{module_path_of_on, unlowered_item_anchor};
 use crate::plan::{Anchor, RefactorOp};
 use crate::registry::Workspace;
 use crate::Result;
@@ -58,7 +58,7 @@ fn written_in(workspace: &Workspace<'_>, op: &RefactorOp) -> Result<(Vec<String>
     };
     let text = workspace.read(file)?;
     let region = line_start(&text, start.line)..line_end(&text, end.line);
-    let parent = module_path_of(workspace.root, file)?.split_off(1);
+    let parent = module_path_of_on(workspace.fs, workspace.root, file)?.split_off(1);
     let names = items_of_module(&text[region])
         .children
         .into_iter()

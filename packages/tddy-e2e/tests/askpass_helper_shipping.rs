@@ -2,7 +2,7 @@
 //!
 //! The daemon resolves the helper as a sibling of its own executable and then as a bare name on
 //! `PATH`, with no existence check — so a list that forgot it is not a build error, it is a clone
-//! that cannot ask for a passphrase. `dev_runtime_binaries.rs` already checks that the dev list
+//! that cannot ask for a passphrase. `dev_runtime_binaries.rs` already checks that the `dev` set
 //! agrees with `install`; that passes just as well when *neither* names the helper, which is why
 //! the helper is pinned by name here.
 //!
@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 
 use tddy_e2e::dev_script_contract::{
-    read_repo_file, release_builds, shell_code_lines, RUNTIME_BINARIES_SCRIPT,
+    in_binary_set, read_repo_file, release_builds, shell_code_lines, BINARIES_TABLE, DEV_SET,
 };
 
 const HELPER: &str = "tddy-askpass";
@@ -91,17 +91,30 @@ fn publish_packages_the_helper_into_the_deb() {
 #[test]
 fn a_dev_run_built_with_the_build_flag_has_the_helper() {
     assert!(
-        the_script(RUNTIME_BINARIES_SCRIPT).contains(HELPER),
+        in_binary_set(&the_script(BINARIES_TABLE), HELPER, DEV_SET),
         "`web-dev --build` and `desktop-dev --build` would not build {HELPER}"
     );
 }
 
 #[test]
 fn the_test_runner_builds_the_helper_before_the_suites_that_spawn_it() {
-    // The clone acceptance suite lives in a package that does not own the helper, so cargo builds
-    // it for no one — `./test` has to, exactly as it does for `tddy-sandbox-runner`.
+    // The suites that spawn the helper live in packages that do not own it. `./test` builds no
+    // binary of its own: each suite's Bazel target declares the helper in `test_bins`, so Bazel
+    // builds it, fresh, before the suite runs.
+    for package in ["tddy-agent-launch", "tddy-daemon-rpc"] {
+        let build_file = the_script(&format!("packages/{package}/BUILD.bazel"));
+        assert!(
+            shell_code_lines(&build_file)
+                .iter()
+                .any(|line| line.starts_with(&format!("\"{HELPER}\": \"//packages/{HELPER}:"))),
+            "packages/{package}/BUILD.bazel does not declare {HELPER} in `test_bins`; its suites \
+             would run against a missing helper"
+        );
+    }
     assert!(
-        the_script("test").contains(&format!("-p {HELPER}")),
-        "`./test` does not build {HELPER}; the clone acceptance suite would run against a stale or missing helper"
+        shell_code_lines(&the_script("test"))
+            .iter()
+            .any(|line| line.contains("scripts/bazel-test.sh")),
+        "`./test` no longer runs the suites through Bazel, which is what builds {HELPER} for them"
     );
 }

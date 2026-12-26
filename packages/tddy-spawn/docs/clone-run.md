@@ -46,7 +46,7 @@ on_started, on_progress)` makes **one** server-streaming `SpawnStreamed` call, b
 no scope. The supervisor knows nothing about clones; it runs one binary and streams its stderr.
 
 - **The helper** is found through `TddyToolchain`, beside the daemon (the install contract `./install`,
-  `./release`, `./publish.sh` and `scripts/dev-runtime-binaries.sh` keep); missing is a "failed
+  `./release`, `./publish.sh` and the `dev` set of `bazel/binaries.tsv` keep); missing is a "failed
   precondition" refusal. It must sit under the supervisor's `exec_roots`.
 - **git** is the absolute `git` on the spawn-child `PATH` (`git_for_supervised_clone`); none is a
   "failed precondition" refusal naming that `PATH`, never a bare `git` the session user's `PATH` would

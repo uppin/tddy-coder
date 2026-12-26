@@ -56,7 +56,7 @@ mod tests {
         Options {
             command: crate::runner::Command::Lines,
             files: files.iter().map(PathBuf::from).collect(),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         }
     }
 

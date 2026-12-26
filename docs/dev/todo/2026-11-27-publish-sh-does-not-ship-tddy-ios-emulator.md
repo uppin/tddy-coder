@@ -4,7 +4,7 @@
 **Source:** `CS-2026-11-26-ios-simulator-screen-sharing` (PR #1060), § Refactoring Needed (/validate-changes)
 
 - `./release`, `./install` (`INSTALLED_BINARIES`), `./install --desktop` (`DESKTOP_BINARIES`)
-  and `scripts/dev-runtime-binaries.sh` build and ship `tddy-ios-emulator`; `publish.sh`'s `.deb`
+  and the `dev` set of `bazel/binaries.tsv` build and ship `tddy-ios-emulator`; `publish.sh`'s `.deb`
   does not. The daemon resolves the bridge as its sibling, so a `.deb` install lists no simulators
   (the probe's `--list-devices` fails, which lists none) and could not bridge one.
 - **Why deferred:** the `.deb` targets Linux, where the bridge lists nothing and refuses to bridge,

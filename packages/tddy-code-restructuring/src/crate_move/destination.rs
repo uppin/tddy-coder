@@ -28,23 +28,18 @@ impl Destination {
     /// Refuses a directory with no manifest rather than creating one: a plan that names a crate
     /// which does not exist is a plan defect, unless its line carries `name`, which is what
     /// creates a crate (see [`NewCrate`](crate::NewCrate)).
-    pub fn read(root: &Path, dir: &str) -> Result<Destination> {
-        Self::read_on(&tddy_fs::DiskFs, root, dir)
-    }
-
-    /// [`Destination::read`] through the filesystem port.
-    pub fn read_on(fs: &dyn tddy_fs::Fs, root: &Path, dir: &str) -> Result<Destination> {
+    pub fn read_on(fs: &dyn tddy_fs_contract::Fs, root: &Path, dir: &str) -> Result<Destination> {
         let manifest = root.join(dir).join("Cargo.toml");
         let text = fs.read_to_string(&manifest);
         Destination::from_manifest(dir, &manifest.display().to_string(), text)
     }
 
-    /// [`Destination::read`] through `workspace`'s overlay rather than from disk, so an operation
+    /// [`Destination::read_on`] through `workspace`'s overlay rather than from disk, so an operation
     /// reads the crate an earlier operation of the same plan created the way `apply` reads it.
     ///
     /// # Errors
     ///
-    /// Refuses as [`Destination::read`] does; a missing manifest's refusal says that `name` creates
+    /// Refuses as [`Destination::read_on`] does; a missing manifest's refusal says that `name` creates
     /// the crate.
     pub fn read_in(workspace: &Workspace<'_>, dir: &str) -> Result<Destination> {
         let manifest = format!("{dir}/Cargo.toml");
@@ -86,7 +81,7 @@ impl Destination {
     /// dependency line has to be carried across verbatim rather than authored.
     pub(crate) fn path_dependency(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
         extern_name: &str,
     ) -> Result<Option<Destination>> {
@@ -104,7 +99,7 @@ impl Destination {
         };
 
         let dir = manifest_edits::normalized(&format!("{}/{relative}", self.dir));
-        Destination::read(root, &dir).map(Some)
+        Destination::read_on(fs, root, &dir).map(Some)
     }
 }
 

@@ -107,7 +107,7 @@ impl WorkspaceIndex {
         changes: &[(PathBuf, FileChange)],
     ) -> Result<(), Status> {
         let loaded = self.plans_of(root).await;
-        reresolve_loaded_plans(loaded, root, client, changes).await?;
+        reresolve_loaded_plans(self.fs_arc(), loaded, root, client, changes).await?;
         log::info!(
             target: "tddy_index_daemon::index",
             "told the server for {} of {} file change(s) on disk since its last request",

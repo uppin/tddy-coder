@@ -27,7 +27,9 @@ fn the_launch_the_cli_used_to_build() -> LaunchSpec {
     LaunchSpec::new("rust-analyzer")
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings())
-        .with_root_settings(RootSettings::new(BazelProject::default()))
+        .with_root_settings(RootSettings::new(BazelProject::new(
+            tddy_fs_testing::disk_fs(),
+        )))
         .with_language_id("rust")
 }
 
@@ -42,7 +44,7 @@ fn the_rust_launch_of(registry: &SupportRegistry) -> Option<LaunchSpec> {
 #[test]
 fn the_rust_launch_the_registry_builds_equals_the_one_the_cli_used_to_build() {
     // Given the built-in supports
-    let registry = SupportRegistry::with_builtins();
+    let registry = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
 
     // When their allow-list is built
     let launch = the_rust_launch_of(&registry);
@@ -55,8 +57,11 @@ fn the_rust_launch_the_registry_builds_equals_the_one_the_cli_used_to_build() {
 fn the_daemon_and_the_cli_build_the_same_allow_list() {
     // Given the built-ins as the CLI builds them, and as the daemon does with its configured server
     let configured = "/opt/rust-analyzer/bin/rust-analyzer";
-    let cli = SupportRegistry::with_builtins();
-    let daemon = SupportRegistry::with_builtin_rust(RustSupport::launching(configured));
+    let cli = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
+    let daemon = SupportRegistry::with_builtin_rust(RustSupport::launching(
+        configured,
+        tddy_fs_testing::disk_fs(),
+    ));
 
     // When each builds its allow-list
     let from_the_cli = the_rust_launch_of(&cli);
@@ -132,7 +137,7 @@ async fn a_document_opens_with_its_supports_language_id() {
     tokio::task::spawn_blocking(move || {
         let cancel = CancellationToken::new();
         let progress = discard();
-        let supports = SupportRegistry::with_builtins();
+        let supports = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
         let mut backends = supports.backends(
             ServerHandle::live(LiveServer {
                 client: &for_the_backend,
@@ -152,7 +157,7 @@ async fn a_document_opens_with_its_supports_language_id() {
                 &Workspace {
                     root: &root,
                     overlay: &overlay,
-                    fs: &tddy_fs::DiskFs,
+                    fs: &tddy_fs_testing::DiskFs,
                 },
             );
     })
@@ -162,7 +167,7 @@ async fn a_document_opens_with_its_supports_language_id() {
     // Then the server was told the document is the Rust support's languageId
     let uri = format!("file://{}", workspace.path().join("src/lib.rs").display());
     let languages = the_languages_the_server_was_told(&client).await;
-    let expected = SupportRegistry::with_builtins()
+    let expected = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs())
         .support_of(Path::new("src/lib.rs"))
         .and_then(|support| support.launch())
         .map(|launch| launch.language_id)
@@ -178,7 +183,8 @@ async fn a_document_opens_with_its_supports_language_id() {
 fn an_unsupported_operation_names_the_language_by_its_id() {
     // Given the built-in backends with no server, for a workspace
     let workspace = a_workspace_holding("pub fn foo() -> u32 {\n    1\n}\n");
-    let mut backends = SupportRegistry::with_builtins().backends_static(workspace.path());
+    let mut backends = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs())
+        .backends_static(workspace.path());
 
     // When a Rust file is asked for an operation Rust does not perform
     let refused = backends

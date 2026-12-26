@@ -135,7 +135,13 @@ fn fold_plan(
             None => verdicts.push((id, Some(reason.clone()))),
         }
     }
-    let files = followed_hints(&held.plan.files, &fold.ledger, &store.root, touched)?;
+    let files = followed_hints(
+        store.fs(),
+        &held.plan.files,
+        &fold.ledger,
+        &store.root,
+        touched,
+    )?;
     Ok(Refreshed {
         ops,
         files,
@@ -527,11 +533,12 @@ mod tests {
             )
             .unwrap();
         }
-        let mut store = PlanStore::new(
+        let mut store = PlanStore::with_fs(
             root.path(),
             FlushPolicy {
                 debounce: Duration::from_secs(3600),
             },
+            tddy_fs_testing::disk_fs(),
         );
         store
             .load(&[PathBuf::from("first.jsonl"), PathBuf::from("second.jsonl")])

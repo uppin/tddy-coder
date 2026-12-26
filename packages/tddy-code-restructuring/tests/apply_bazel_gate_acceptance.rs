@@ -348,7 +348,10 @@ async fn a_server_told_what_bazel_builds(
     )))
     .with_capabilities(client_capabilities())
     .with_initialization_options(server_settings())
-    .with_root_settings(RootSettings::new(BazelProject::with(bazel)));
+    .with_root_settings(RootSettings::new(BazelProject::with(
+        bazel,
+        tddy_fs_testing::disk_fs(),
+    )));
     launch.args = vec![
         "--renames-only-with-project".to_string(),
         needed.to_string(),
