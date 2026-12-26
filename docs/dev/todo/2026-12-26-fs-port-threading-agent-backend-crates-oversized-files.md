@@ -18,7 +18,6 @@ under that bound this streak records the growth instead of moving code.
 | `packages/tddy-daemon-rpc/src/exec_tool/work_item_git_tools/git_work.rs` | 524 → 525 | `oversized-file-git-work.md` |
 | `packages/tddy-sandbox-app/src/main.rs` | 1,014 → 1,015 | `oversized-file-main.md` |
 | `packages/tddy-session-driver/src/session.rs` | 675 → 676 | `oversized-file-session.md` |
-| `packages/tddy-session-files/src/host_documents.rs` | 551 → 552 | `oversized-file-host-documents.md` |
 
 ## What would close it
 

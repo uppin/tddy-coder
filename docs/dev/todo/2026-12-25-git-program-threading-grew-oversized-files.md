@@ -12,7 +12,6 @@ Each file below was at or over 500 production lines before PR #1372 and grew bec
 | `packages/tddy-git/src/remote.rs` | 614 → 650 |
 | `packages/tddy-git/src/worktree.rs` | 556 → 581 |
 | `packages/tddy-sandbox-app/src/spawn.rs` | 682 → 684 |
-| `packages/tddy-session-files/src/context_files.rs` | 530 → 536 |
 | `packages/tddy-session-split/src/service_util.rs` | 653 → 657 |
 | `packages/tddy-session-worktree/src/worktree.rs` | 543 → 587 |
 | `packages/tddy-telegram-control/src/telegram_session_control/pickers.rs` | 628 → 634 |

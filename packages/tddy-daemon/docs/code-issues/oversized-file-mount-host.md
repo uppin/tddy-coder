@@ -23,6 +23,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-21 | 543 → 548 (+5) | #1274 (`#vault-prompt` 3/5): the vaults + shared throttle wiring on the served build, so the start's vault gate reads them. Planned scope; the split stays deferred by the 2026-12-19 operator decision |
 | 2026-12-26 | 554 | **worse** by 2 (552 → 554): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 557 | **worse** by 3 (554 → 557): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 552 | **better** by 5 (557 → 552): `#flat-deps` 13/15 (#1383) moved the user-scoped host readers to `runtime/mount_host/host_readers.rs`. Still over budget; stays open |
 
 ## What would close it
 

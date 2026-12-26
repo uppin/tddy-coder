@@ -14,6 +14,7 @@ territory only if the harness moves code; otherwise ordinary work
 |---|---|---|
 | 2026-12-20 | 1373 → 1397 | first detection, at the gate; #1271 grew it by 24 lines |
 | 2026-12-26 | 1399 | **worse** by 2 (1397 → 1399): `#flat-deps` 9/15 (#1379), the tests build the service with the `Fs` port |
+| 2026-12-26 | 1400 | **worse** by 1 (1399 → 1400): `#flat-deps` 13/15 (#1383), the two stores share one disk port in a test. A test file: not decomposed here |
 
 ## What the tool found
 
