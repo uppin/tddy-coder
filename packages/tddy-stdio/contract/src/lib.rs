@@ -1,0 +1,49 @@
+//! The port a caller hands to whoever talks RPC over one duplex byte channel: a Unix socket, a pipe
+//! pair, this process's own stdin and stdout.
+//!
+//! Only types and the port trait live here. The framed endpoint that implements it is `tddy-stdio`.
+
+use std::fmt;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use tddy_rpc::{RequestTransport, RpcClientTransport, RpcService};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::oneshot;
+
+/// The read half of a channel, boxed so the port stays object safe.
+pub type Reader = Box<dyn AsyncRead + Unpin + Send>;
+
+/// The write half of a channel.
+pub type Writer = Box<dyn AsyncWrite + Unpin + Send>;
+
+/// The read, dispatch and write loop of one open channel. Nothing moves until it is polled; it
+/// completes once the channel closes (end of input or a write failure).
+pub type ConnectionRun = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// One open channel.
+pub struct StdioConnection {
+    /// Calls into the peer.
+    pub client: Arc<dyn RpcClientTransport>,
+    /// The loop the caller has to run, usually on a task of its own.
+    pub run: ConnectionRun,
+    /// Fires once `run` has started its write and read loops, before the first frame.
+    pub started: oneshot::Receiver<()>,
+}
+
+/// Hosts a service for the peer of a duplex byte channel and hands back a client for calling it.
+pub trait StdioFraming: fmt::Debug + Send + Sync {
+    /// `transport` names what the channel is, and every request hosted over it is stamped with it:
+    /// whoever opened the channel knows, the framing cannot tell.
+    fn open(
+        &self,
+        reader: Reader,
+        writer: Writer,
+        service: Arc<dyn RpcService>,
+        transport: RequestTransport,
+    ) -> StdioConnection;
+}
+
+/// The port as the value a caller passes down.
+pub type Framing = Arc<dyn StdioFraming>;

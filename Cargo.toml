@@ -36,6 +36,8 @@ members = [
     "packages/tddy-session-catalog",
     "packages/tddy-rpc",
     "packages/tddy-stdio",
+    "packages/tddy-stdio/contract",
+    "packages/tddy-stdio-testing",
     "packages/tddy-tauri-rpc",
     "packages/tddy-coder",
     "packages/tddy-coder-cli",

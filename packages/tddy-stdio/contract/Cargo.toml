@@ -1,0 +1,9 @@
+[package]
+name = "tddy-stdio-contract"
+version = "0.1.0"
+edition = "2021"
+description = "The port a caller hands to whoever talks RPC over a duplex byte channel"
+
+[dependencies]
+tddy-rpc = { path = "../../tddy-rpc" }
+tokio = { version = "1", features = ["io-util", "sync"] }

@@ -15302,6 +15302,26 @@ dependencies = [
  "async-trait",
  "futures",
  "tddy-rpc",
+ "tddy-stdio-contract",
+ "tddy-stdio-testing",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-stdio-contract"
+version = "0.1.0"
+dependencies = [
+ "tddy-rpc",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-stdio-testing"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "tddy-rpc",
+ "tddy-stdio-contract",
  "tokio",
 ]
 
@@ -15899,7 +15919,7 @@ dependencies = [
  "tddy-git-exec",
  "tddy-github",
  "tddy-rpc",
- "tddy-stdio",
+ "tddy-stdio-testing",
  "tddy-testing-commons",
  "tddy-work-queue",
  "tddy-workflow",

@@ -17,6 +17,8 @@ build //packages/tddy-index-daemon:tddy-index-daemon
 build //packages/tddy-sandbox-runner:tddy-sandbox-runner
 build //packages/tddy-session-tool-client:tddy-session-tool-client
 build //packages/tddy-stdio:tddy-stdio
+build //packages/tddy-stdio-testing:tddy-stdio-testing
+build //packages/tddy-stdio/contract:tddy-stdio-contract
 build //packages/tddy-supervisor:tddy-supervisor
 build //packages/tddy-toolcall:tddy-toolcall
 build //packages/tddy-tools:tddy-tools
@@ -186,6 +188,7 @@ test //packages/tddy-session-tool-client:test-wait_session_watch_events_clamp
 test //packages/tddy-stdio:tddy-stdio-unit
 test //packages/tddy-stdio:test-rpc_over_stdio
 test //packages/tddy-stdio:test-stamps_the_transport_its_opener_names
+test //packages/tddy-stdio:test-test_framing_interop
 test //packages/tddy-supervisor:tddy-supervisor-unit
 test //packages/tddy-supervisor:test-fs_port
 test //packages/tddy-supervisor:test-supervisor_call_deadline

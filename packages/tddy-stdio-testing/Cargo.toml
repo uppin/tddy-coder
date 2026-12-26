@@ -1,0 +1,13 @@
+[package]
+name = "tddy-stdio-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test implementation of the stdio framing port, for crates that may not depend on tddy-stdio"
+
+[dependencies]
+async-trait = "0.1"
+tddy-rpc = { path = "../tddy-rpc" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
+tokio = { version = "1", features = ["io-util", "rt", "sync"] }
+

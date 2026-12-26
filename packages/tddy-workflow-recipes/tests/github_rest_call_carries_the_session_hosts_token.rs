@@ -54,13 +54,13 @@ fn a_session_host_answering(outcome: Result<String, String>) -> tempfile::TempDi
                 )
                 .with_github_credential_handler(Some(Arc::clone(&handler)));
                 let (reader, writer) = stream.into_split();
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    reader,
-                    writer,
-                    service,
+                let connection = tddy_stdio_testing::framing().open(
+                    Box::new(reader),
+                    Box::new(writer),
+                    Arc::new(service),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                tokio::spawn(endpoint.run());
+                tokio::spawn(connection.run);
             }
         });
     });
