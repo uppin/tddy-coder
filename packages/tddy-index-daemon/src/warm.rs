@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_lsp::client::LspClient;
-use tddy_lsp::LanguageId;
+use tddy_lsp::{LanguageId, LspError};
 use tddy_rpc::Status;
 use tokio::sync::watch;
 
@@ -95,15 +95,24 @@ async fn warm_root(
             activity.answered();
         }
         Err(Unwarmed::ServerGone) => {
-            let refusal = Status::unavailable(format!(
-                "the language server holding `{}` went away before its crate graph was loaded",
-                root.display()
-            ));
-            refuse(&activity, &events, refusal).await;
+            refuse(&activity, &events, gone_before_loaded(&root, &clients)).await;
         }
         Err(Unwarmed::SearchFailed(refusal)) => refuse(&activity, &events, refusal).await,
         Err(Unwarmed::CallerGone) => activity.cancelled(),
     }
+}
+
+/// The refusal of a warm whose server went away during the load, saying how it ended.
+fn gone_before_loaded(root: &Path, clients: &[(LanguageId, Arc<LspClient>)]) -> Status {
+    let how = clients
+        .iter()
+        .find_map(|(_, client)| client.how_it_ended())
+        .map(|how| format!(": {how}"))
+        .unwrap_or_default();
+    Status::unavailable(format!(
+        "the language server holding `{}` went away before its crate graph was loaded{how}",
+        root.display()
+    ))
 }
 
 /// Why a warm ended without the root being warm.
@@ -145,12 +154,26 @@ async fn search_its_symbols(
     for query in THE_WARMING_SEARCHES {
         tokio::select! {
             found = rust_analyzer.workspace_symbols(query) => {
-                found.map_err(|failure| Unwarmed::SearchFailed(status_of_lsp(&failure)))?;
+                found.map_err(|failure| Unwarmed::SearchFailed(unsearched(root, query, &failure)))?;
             }
             () = events.closed() => return Err(Unwarmed::CallerGone),
         }
     }
     Ok(progress)
+}
+
+/// The refusal of a warm whose symbol search for `query` was not answered: the failure's own status,
+/// naming the search.
+fn unsearched(root: &Path, query: &str, failure: &LspError) -> Status {
+    let refusal = status_of_lsp(failure);
+    Status {
+        message: format!(
+            "`{}` is not warm: its symbol search `{query}` was not answered: {}",
+            root.display(),
+            refusal.message
+        ),
+        ..refusal
+    }
 }
 
 /// Reach the server of every language `root` is served in ([`crate::languages_served_at`]):

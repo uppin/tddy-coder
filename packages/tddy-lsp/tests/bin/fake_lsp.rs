@@ -78,6 +78,10 @@
 //! - `--refuses-symbol-search <query>` — answer the `workspace/symbol` for exactly `<query>` (which
 //!   may be empty) with `ContentModified`, naming the query in the message, the way a server does
 //!   for a search it cancelled. Every other search is answered as an unknown request is.
+//! - `--dies-on-symbol-search` — write [`FAKE_LAST_WORDS`] to stderr and exit with the request for
+//!   `workspace/symbol` unanswered.
+//! - `--exits-instead-of-finishing-its-load` — with `--loads-crate-graph-on-signal`, creating the
+//!   signal file ends the process the same way, with its load unfinished.
 //! - `--removes-the-document-it-outlines` — delete the file from disk before answering
 //!   `textDocument/documentSymbol` for it, as a checkout or a move does to a file a client holds
 //!   open.
@@ -205,6 +209,15 @@ fn main() {
     RELOADS_INSTEAD_OF_ITS_FIRST_RENAME.store(
         args.iter()
             .any(|a| a == "--reloads-instead-of-answering-its-first-rename"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    DIES_ON_SYMBOL_SEARCH.store(
+        args.iter().any(|a| a == "--dies-on-symbol-search"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    EXITS_INSTEAD_OF_FINISHING_ITS_LOAD.store(
+        args.iter()
+            .any(|a| a == "--exits-instead-of-finishing-its-load"),
         std::sync::atomic::Ordering::SeqCst,
     );
     *REFUSED_SYMBOL_SEARCH.lock().unwrap() = args
@@ -345,6 +358,20 @@ fn has_not_loaded_the_file_yet() -> bool {
             .unwrap()
             .as_ref()
             .is_some_and(|signal| !signal.exists())
+}
+
+/// Set by `--dies-on-symbol-search`.
+static DIES_ON_SYMBOL_SEARCH: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--exits-instead-of-finishing-its-load`.
+static EXITS_INSTEAD_OF_FINISHING_ITS_LOAD: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Say the last words of a panic on stderr and exit, leaving whatever is in flight unanswered.
+fn die() -> ! {
+    eprintln!("{FAKE_LAST_WORDS}");
+    std::process::exit(FAKE_EXIT_CODE);
 }
 
 /// Set by `--refuses-symbol-search <query>`: the `workspace/symbol` query answered with an error.
@@ -684,6 +711,9 @@ fn load_the_crate_graph_once_signalled(signal: std::path::PathBuf) {
             json!({ "kind": "report", "message": "120/310 (subject)", "percentage": 38 }),
         ));
         wait_for(&signal);
+        if EXITS_INSTEAD_OF_FINISHING_ITS_LOAD.load(std::sync::atomic::Ordering::SeqCst) {
+            die();
+        }
         send(&progress(FETCHING_TOKEN, json!({ "kind": "end" })));
         send(&progress(INDEXING_TOKEN, json!({ "kind": "end" })));
         report_loaded();
@@ -1208,6 +1238,9 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             flood_stderr();
             reply(id, Value::Null)
         }
+        "workspace/symbol" if DIES_ON_SYMBOL_SEARCH.load(std::sync::atomic::Ordering::SeqCst) => {
+            die()
+        }
         "workspace/symbol" if the_search_is_refused(message) => reply_error(
             id,
             FAKE_CONTENT_MODIFIED,
@@ -1262,10 +1295,7 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         // Sends nothing back, so the only thing that ends the wait is the request timeout.
         "tddy/neverAnswers" => {}
         // Dies with this request unanswered, as a server that panics while working on it does.
-        "tddy/dies" => {
-            eprintln!("{FAKE_LAST_WORDS}");
-            std::process::exit(FAKE_EXIT_CODE);
-        }
+        "tddy/dies" => die(),
         // Stops being able to answer anything while staying alive: its stdout is closed, and this
         // thread goes on reading stdin.
         "tddy/closesItsStdout" => close_stdout(),
