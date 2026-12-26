@@ -54,7 +54,10 @@ impl ABazelHost {
 
     /// The host's directory, resolved: Bazel records resolved paths, and macOS's `/tmp` is a link.
     pub fn root(&self) -> PathBuf {
-        self.dir.path().canonicalize().expect("the host's directory")
+        self.dir
+            .path()
+            .canonicalize()
+            .expect("the host's directory")
     }
 
     pub fn home(&self) -> PathBuf {
