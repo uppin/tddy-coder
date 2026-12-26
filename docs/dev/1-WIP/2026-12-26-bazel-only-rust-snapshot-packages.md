@@ -6,6 +6,7 @@
 **Complexity**: 3 — two CI jobs and a portability check, exercised only on master
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 12/16
+**PR:** [#1409](https://github.com/uppin/tddy-coder/pull/1409)
 
 ## Initial Discovery
 
@@ -63,9 +64,7 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/check-portable-binary.sh <binary>… --glibc-max <version>`: fails on a nix path, an RPATH or a newer glibc symbol
-- the two `Snapshot package` jobs
-- deleting `scripts/downgrade-weak-glibc.py`
+- `scripts/check-portable-binary.sh --glibc-max <version> <binary>…`: usage, output, exit statuses; body to implement
 
 ## Green wave
 
@@ -130,19 +129,22 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/check-portable-binary.test.ts`
+### Written and failing
 
-- a binary with the system loader and an old enough glibc passes
-- a binary whose loader is in the nix store is refused
-- a binary with an RPATH is refused
-- a binary that needs a newer glibc is refused and the symbol version is named
-- every refused binary is reported, not only the first
+Every test below was run and fails because this PR's implementation is missing.
 
-`scripts/snapshot-packages-ci.test.ts`
+- `scripts/check-portable-binary.test.ts`
+  - line 42: accepts binaries with the system loader and prints the highest glibc they need
+  - line 54: refuses a loader from the nix store
+  - line 63: refuses a library search path of its own
+  - line 72: refuses a glibc newer than the oldest system supported, comparing versions as numbers
+  - line 82: reports every faulty binary, not only the first
+- `scripts/snapshot-packages-ci.test.ts`
+  - line 20: checks the binaries and records the glibc they need
+  - line 24: rewrites no binary
+  - line 28: needs no nix
+  - line 34: the script that downgraded glibc symbols is gone
 
-- the package jobs check portability and rewrite nothing
-- the package jobs install no nix
-- the glibc floor in the package metadata is the one the check measured
 
 ## Technical Debt & Production Readiness
 
@@ -166,10 +168,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
