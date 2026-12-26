@@ -33,10 +33,7 @@ fn a_terminal_read_key_by_key() -> ATerminalReadKeyByKey {
         let mut mode: libc::termios = std::mem::zeroed();
         assert_eq!(libc::tcgetattr(reader.as_raw_fd(), &mut mode), 0);
         libc::cfmakeraw(&mut mode);
-        assert_eq!(
-            libc::tcsetattr(reader.as_raw_fd(), libc::TCSANOW, &mode),
-            0
-        );
+        assert_eq!(libc::tcsetattr(reader.as_raw_fd(), libc::TCSANOW, &mode), 0);
     }
     ATerminalReadKeyByKey { pty, reader }
 }
