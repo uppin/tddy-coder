@@ -221,7 +221,8 @@ mod tests {
         let input = "{\"goal\":\"plan\",\"prd\":\"# PRD\\n\\n## Summary\\nFeature X\\n\\n## TODO\\n\\n- [ ] Task 1\"}";
 
         // When
-        let out = planning::parse_planning_response(input).expect("should parse");
+        let out = planning::parse_planning_response_on(&tddy_fs_testing::DiskFs, input)
+            .expect("should parse");
 
         // Then
         assert!(out.prd.contains("Feature X"));
@@ -231,7 +232,11 @@ mod tests {
     #[test]
     fn parse_planning_response_rejects_non_json() {
         // When
-        let err = planning::parse_planning_response("Some random text without JSON").unwrap_err();
+        let err = planning::parse_planning_response_on(
+            &tddy_fs_testing::DiskFs,
+            "Some random text without JSON",
+        )
+        .unwrap_err();
 
         // Then
         assert!(matches!(err, ParseError::Malformed(_)));
@@ -240,7 +245,8 @@ mod tests {
     #[test]
     fn parse_planning_response_rejects_wrong_goal() {
         // When
-        let err = planning::parse_planning_response(
+        let err = planning::parse_planning_response_on(
+            &tddy_fs_testing::DiskFs,
             "{\"goal\":\"red\",\"prd\":\"# PRD\\n\\n## TODO\\n\\n- [ ] T1\"}",
         )
         .unwrap_err();
@@ -252,7 +258,11 @@ mod tests {
     #[test]
     fn parse_planning_response_rejects_empty_prd() {
         // When
-        let err = planning::parse_planning_response(r#"{"goal":"plan","prd":"   "}"#).unwrap_err();
+        let err = planning::parse_planning_response_on(
+            &tddy_fs_testing::DiskFs,
+            r#"{"goal":"plan","prd":"   "}"#,
+        )
+        .unwrap_err();
 
         // Then
         assert!(matches!(err, ParseError::Malformed(_)));
@@ -517,7 +527,8 @@ mod exploration_artifact_tests {
         let json = r##"{"goal":"plan","prd":"# PRD\n## TODO\n- [ ] t","exploration":"# Exploration\n\n## Code Map\n\n- `src/lib.rs:10:1` — entry point"}"##;
 
         // When
-        let parsed = planning::parse_planning_response(json).expect("plan response should parse");
+        let parsed = planning::parse_planning_response_on(&tddy_fs_testing::DiskFs, json)
+            .expect("plan response should parse");
 
         // Then — serialize back: the exploration knowledge must survive the round-trip
         let value = serde_json::to_value(&parsed).expect("serialize planning output");

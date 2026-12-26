@@ -63,7 +63,7 @@ fn a_move_whose_rebase_conflicts_records_the_git_failure_on_the_node_and_leaves_
     let repo = tempfile::tempdir().unwrap();
     a_repo_whose_branches_conflict(repo.path());
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(

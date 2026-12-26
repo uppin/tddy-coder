@@ -92,9 +92,11 @@ impl LaunchSessions {
             )
             .await?
             {
-                let recipe =
-                    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(recipe_name)
-                        .map_err(Status::invalid_argument)?;
+                let recipe = tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
+                    recipe_name,
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )
+                .map_err(Status::invalid_argument)?;
                 let resume_goal = LaunchSessions::managed_resume_goal(session_dir, &recipe);
                 let launch = self.prepare_managed_workflow(
                     session_id,

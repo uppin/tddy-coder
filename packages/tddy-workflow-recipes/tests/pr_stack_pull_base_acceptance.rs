@@ -93,7 +93,7 @@ struct StackedRepo {
 
 fn a_stacked_repo() -> StackedRepo {
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let repo = StackedRepo { tmp };
 

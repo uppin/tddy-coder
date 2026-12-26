@@ -27,7 +27,7 @@ use crate::writer::{
 use crate::{EvaluateOutput, SessionArtifactManifest};
 
 pub(crate) fn after_plan(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     recipe: &dyn WorkflowRecipe,
     manifest: &dyn SessionArtifactManifest,
     session_dir: &Path,
@@ -92,7 +92,7 @@ pub(crate) fn after_plan(
 }
 
 pub(crate) fn after_red(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
     context: &Context,
@@ -125,7 +125,7 @@ pub(crate) fn after_red(
 }
 
 pub(crate) fn after_green(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -142,7 +142,7 @@ pub(crate) fn after_green(
 }
 
 pub(crate) fn after_post_green_review(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -165,7 +165,7 @@ pub(crate) fn after_post_green_review(
     write_evaluation_report_on(fs, session_dir, &eval)?;
     let refactoring_plan_path = session_dir.join("refactoring-plan.md");
     if !refactoring_plan_path.exists() {
-        tddy_fs::write_atomic(
+        fs.write_atomic(
             &refactoring_plan_path,
             format!(
                 "# Refactoring plan (tdd-small post-green)\n\n\
@@ -175,7 +175,9 @@ pub(crate) fn after_post_green_review(
                 parsed.tests_report_written,
                 parsed.prod_ready_report_written,
                 parsed.clean_code_report_written
-            ),
+            )
+            .as_bytes(),
+            None,
         )
         .map_err(|e| -> Box<dyn Error + Send + Sync> {
             format!("write refactoring-plan: {}", e).into()
@@ -194,7 +196,7 @@ pub(crate) fn after_post_green_review(
 }
 
 pub(crate) fn after_refactor(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -212,7 +214,7 @@ pub(crate) fn after_refactor(
 }
 
 pub(crate) fn after_update_docs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     output: &str,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {

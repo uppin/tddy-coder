@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use tddy_workflow_recipes::review::persist_review_md_to_session_dir;
+use tddy_workflow_recipes::review::persist_review_md_to_session_dir_on;
 
 /// Successful **review** workflow must leave `session_dir/review.md` (basename) with substantive body text.
 #[test]
@@ -21,7 +21,8 @@ fn review_recipe_persists_review_md() {
     .to_string();
 
     // When
-    persist_review_md_to_session_dir(&session_dir, &json).expect("persist review.md from submit");
+    persist_review_md_to_session_dir_on(&tddy_fs_testing::DiskFs, &session_dir, &json)
+        .expect("persist review.md from submit");
 
     // Then
     let path = session_dir.join("review.md");

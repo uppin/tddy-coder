@@ -3,9 +3,9 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-10-18-provider-route-agent-def-route.md
 
-use tddy_discovery::agent_def::{load_agent_defs, read_agent_def_document, AgentDefDocument};
+use tddy_discovery::agent_def::{load_agent_defs_on, read_agent_def_document, AgentDefDocument};
 use tddy_discovery::harness_profile::{
-    harness_profile_rows, load_harness_profiles, parse_harness_profile, HarnessProfile,
+    harness_profile_rows, load_harness_profiles_on, parse_harness_profile, HarnessProfile,
 };
 
 const A_PROFILE: &str = "name: claude-on-meta\nlabel: Claude Code · Meta Wonder\nharness: claude-cli\nprovider_account: meta-hackathon\nmodel: muse-wonder-1.0\n";
@@ -45,8 +45,8 @@ fn profiles_and_openai_definitions_load_side_by_side() {
     std::fs::write(dir.path().join("repo-explorer.yaml"), AN_OPENAI_DEF).unwrap();
 
     // When
-    let profiles = load_harness_profiles(dir.path());
-    let defs = load_agent_defs(dir.path());
+    let profiles = load_harness_profiles_on(&tddy_fs_testing::DiskFs, dir.path());
+    let defs = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then: each loader takes its own file and leaves the other's alone
     assert_eq!(profiles, vec![the_profile()]);

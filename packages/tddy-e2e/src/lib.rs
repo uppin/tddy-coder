@@ -47,7 +47,7 @@ pub fn spawn_presenter_with_grpc(
     let mut presenter = Presenter::new(
         "stub",
         "opus",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs())),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
@@ -163,7 +163,7 @@ pub fn spawn_presenter_with_grpc_and_tui(
     let mut presenter = Presenter::new(
         "stub",
         "opus",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs())),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
@@ -298,7 +298,7 @@ pub fn spawn_presenter_with_view_connection_factory(
     let mut presenter = Presenter::new(
         "stub",
         "opus",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs())),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
@@ -386,14 +386,14 @@ fn spawn_presenter_stub_workflow(
     let presenter = Presenter::new(
         "stub",
         "opus",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs())),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx)
     .with_recipe_resolver(Arc::new(|name: &str| {
-        resolve_workflow_recipe_from_cli_name(name.trim())
+        resolve_workflow_recipe_from_cli_name(name.trim(), tddy_fs_testing::disk_fs())
     }));
     let output_dir = std::env::temp_dir().join(format!("tddy-e2e-vt-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&output_dir).unwrap();

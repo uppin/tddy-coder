@@ -36,14 +36,16 @@ pub fn unknown_workflow_recipe_error(name: &str) -> String {
 /// Same as [`workflow_recipe_and_manifest_from_cli_name`] but only the workflow trait object.
 pub fn resolve_workflow_recipe_from_cli_name(
     name: &str,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    workflow_recipe_and_manifest_from_cli_name(name).map(|(r, _)| r)
+    workflow_recipe_and_manifest_from_cli_name(name, fs).map(|(r, _)| r)
 }
 
 /// Map a recipe name from `--recipe`, YAML, or `StartSession.recipe` to the active recipe **and**
 /// its [`SessionArtifactManifest`] (same concrete type implements both traits).
 pub fn workflow_recipe_and_manifest_from_cli_name(
     name: &str,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<WorkflowRecipeAndManifest, String> {
     let n = name.trim();
     log::debug!(
@@ -53,7 +55,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     match n {
         "" | "tdd" => {
             log::info!("workflow recipe resolved: tdd (TddRecipe)");
-            let r: Arc<TddRecipe> = Arc::new(TddRecipe);
+            let r: Arc<TddRecipe> = Arc::new(TddRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -61,7 +63,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "bugfix" => {
             log::info!("workflow recipe resolved: bugfix (BugfixRecipe)");
-            let r: Arc<BugfixRecipe> = Arc::new(BugfixRecipe);
+            let r: Arc<BugfixRecipe> = Arc::new(BugfixRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -77,7 +79,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "grill-me" => {
             log::info!("workflow recipe resolved: grill-me (GrillMeRecipe)");
-            let r: Arc<GrillMeRecipe> = Arc::new(GrillMeRecipe);
+            let r: Arc<GrillMeRecipe> = Arc::new(GrillMeRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -85,7 +87,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "tdd-small" => {
             log::info!("workflow recipe resolved: tdd-small (TddSmallRecipe)");
-            let r: Arc<TddSmallRecipe> = Arc::new(TddSmallRecipe);
+            let r: Arc<TddSmallRecipe> = Arc::new(TddSmallRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -101,7 +103,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "merge-pr" => {
             log::info!("workflow recipe resolved: merge-pr (MergePrRecipe)");
-            let r: Arc<MergePrRecipe> = Arc::new(MergePrRecipe);
+            let r: Arc<MergePrRecipe> = Arc::new(MergePrRecipe::new(fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -119,8 +121,11 @@ mod tests {
     fn resolved_recipes_are_distinct_by_name() {
         // When
         let (bugfix, _) =
-            workflow_recipe_and_manifest_from_cli_name("bugfix").expect("resolve bugfix");
-        let (tdd, _) = workflow_recipe_and_manifest_from_cli_name("tdd").expect("resolve tdd");
+            workflow_recipe_and_manifest_from_cli_name("bugfix", tddy_fs_testing::disk_fs())
+                .expect("resolve bugfix");
+        let (tdd, _) =
+            workflow_recipe_and_manifest_from_cli_name("tdd", tddy_fs_testing::disk_fs())
+                .expect("resolve tdd");
 
         // Then
         assert_ne!(bugfix.name(), tdd.name());
@@ -129,8 +134,9 @@ mod tests {
     #[test]
     fn resolver_matches_free_function_for_tdd() {
         // When
-        let a = resolve_workflow_recipe_from_cli_name("tdd").expect("tdd");
-        let b = workflow_recipe_and_manifest_from_cli_name("tdd")
+        let a =
+            resolve_workflow_recipe_from_cli_name("tdd", tddy_fs_testing::disk_fs()).expect("tdd");
+        let b = workflow_recipe_and_manifest_from_cli_name("tdd", tddy_fs_testing::disk_fs())
             .expect("pair")
             .0;
 
@@ -144,7 +150,9 @@ mod tests {
     #[test]
     fn manifest_matches_recipe_for_tdd() {
         // When
-        let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name("tdd").expect("tdd");
+        let (recipe, manifest) =
+            workflow_recipe_and_manifest_from_cli_name("tdd", tddy_fs_testing::disk_fs())
+                .expect("tdd");
 
         // Then
         assert_eq!(recipe.name(), "tdd");
@@ -154,7 +162,11 @@ mod tests {
     #[test]
     fn resolver_resolves_free_prompting() {
         // When
-        let (r, _) = workflow_recipe_and_manifest_from_cli_name("free-prompting").expect("resolve");
+        let (r, _) = workflow_recipe_and_manifest_from_cli_name(
+            "free-prompting",
+            tddy_fs_testing::disk_fs(),
+        )
+        .expect("resolve");
 
         // Then
         assert_eq!(r.name(), "free-prompting");
@@ -164,7 +176,9 @@ mod tests {
     #[test]
     fn resolver_resolves_grill_me() {
         // When
-        let (r, _) = workflow_recipe_and_manifest_from_cli_name("grill-me").expect("resolve");
+        let (r, _) =
+            workflow_recipe_and_manifest_from_cli_name("grill-me", tddy_fs_testing::disk_fs())
+                .expect("resolve");
 
         // Then
         assert_eq!(r.name(), "grill-me");

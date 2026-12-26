@@ -88,13 +88,15 @@ pub struct UsageReading {
     /// The paths the binding's templates resolve against; `conversation_id` names this
     /// conversation.
     pub ctx: tddy_usage::UsageContext,
+    /// The filesystem port the usage files are read through.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl UsageReading {
     /// This conversation's own row, summed over every source of the binding. Zero while no usage has
     /// been written.
     pub(crate) fn totals(&self) -> tddy_discovery::openai::TokenUsage {
-        tddy_usage::account_on(&tddy_fs::DiskFs, &self.section, &self.ctx)
+        tddy_usage::account_on(&*self.fs, &self.section, &self.ctx)
             .into_iter()
             .find(|row| Some(&row.id) == self.ctx.conversation_id.as_ref())
             .map(|row| tddy_discovery::openai::TokenUsage {
@@ -135,13 +137,14 @@ impl CodingAgentSession {
     /// `hooks.hooks`, the open is bracketed by `hooks.opens` (a login that failed during it is the
     /// error reported), and both are held for exactly the session's lifetime.
     pub async fn start(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         command: AcpAgentCommand,
         open: OpenSession,
         model: String,
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn(disk(), command, permissions.clone(), hooks.hooks.clone())
+        let driver = AcpDriver::spawn(fs, command, permissions.clone(), hooks.hooks.clone())
             .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
@@ -149,28 +152,26 @@ impl CodingAgentSession {
     /// [`Self::start`] for an agent already running behind `stream` (started by the supervisor as
     /// the session's OS user): no process of this session's own; closing the stream ends the agent.
     pub async fn start_over(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         stream: std::os::unix::net::UnixStream,
         open: OpenSession,
         model: String,
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver =
-            AcpDriver::spawn_over(disk(), stream, permissions.clone(), hooks.hooks.clone())
-                .map_err(|e| {
-                    SubagentError::from(format!("could not reach the coding agent: {e}"))
-                })?;
+        let driver = AcpDriver::spawn_over(fs, stream, permissions.clone(), hooks.hooks.clone())
+            .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
 
     /// A headless conversation: `command` runs the harness's CLI once per turn, and every turn after
     /// the first resumes the session the CLI named on the first. Nothing runs until a turn is taken.
     pub async fn start_headless(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         command: HeadlessCommand,
         model: String,
     ) -> Result<Self, SubagentError> {
-        let conversation: Arc<dyn ConversationDriver> =
-            Arc::new(HeadlessDriver::new(disk(), command));
+        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(fs, command));
         Ok(Self::with_conversation(
             conversation,
             None,

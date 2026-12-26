@@ -182,7 +182,7 @@ pub async fn resolvable_agent_defs(
     model_registry: Option<&tddy_model_registry::ModelRegistryStore>,
 ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
     let agents_dir = tddy_data_dir.join("agents");
-    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(&agents_dir);
+    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(&tddy_fs::DiskFs, &agents_dir);
     for def in registry_agent_defs(model_registry).await? {
         match defs.iter_mut().find(|d| d.name == def.name) {
             Some(existing) => {

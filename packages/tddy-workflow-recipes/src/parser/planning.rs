@@ -85,21 +85,16 @@ struct StructuredPlan {
 }
 
 /// Parse LLM planning response. JSON must come from tddy-tools submit (no inline parsing).
-pub fn parse_planning_response(s: &str) -> Result<PlanningOutput, ParseError> {
-    parse_planning_response_impl(&tddy_fs::DiskFs, s, None)
-}
-
-/// Like parse_planning_response but resolves `prd` when it is a path to an MD file (relative to base_path).
-pub fn parse_planning_response_with_base(
+pub fn parse_planning_response_on(
+    fs: &dyn tddy_fs_contract::Fs,
     s: &str,
-    _base_path: &std::path::Path,
 ) -> Result<PlanningOutput, ParseError> {
-    parse_planning_response_with_base_on(&tddy_fs::DiskFs, s, _base_path)
+    parse_planning_response_impl(fs, s, None)
 }
 
-/// [`parse_planning_response_with_base`] through the filesystem port.
+/// Like parse_planning_response_on but resolves `prd` when it is a path to an MD file (relative to base_path).
 pub fn parse_planning_response_with_base_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     s: &str,
     _base_path: &std::path::Path,
 ) -> Result<PlanningOutput, ParseError> {
@@ -117,7 +112,7 @@ fn prd_value_looks_like_md_file_path(prd: &str) -> bool {
 }
 
 fn parse_planning_response_impl(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     s: &str,
     _base_path: Option<&std::path::Path>,
 ) -> Result<PlanningOutput, ParseError> {
@@ -135,7 +130,7 @@ fn parse_planning_response_impl(
         let path = base.join(prd.trim());
         if fs
             .metadata_follow(&path)
-            .map(|m| m.kind == tddy_fs::FsKind::File)
+            .map(|m| m.kind == tddy_fs_contract::FsKind::File)
             .unwrap_or(false)
         {
             prd = fs.read_to_string(&path).map_err(|e| {

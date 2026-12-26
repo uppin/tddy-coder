@@ -31,7 +31,7 @@ const PR: u64 = 77;
 fn adopting_a_pr_reads_its_title_body_and_head_branch_from_github() {
     // Given — an empty plan and a PR that exists on GitHub
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(dir, vec![]);
@@ -63,7 +63,7 @@ fn an_adopted_node_records_the_prs_live_state_as_its_phase(
 ) {
     // Given — the same PR in each of the states GitHub can report
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(dir, vec![]);
@@ -83,7 +83,7 @@ fn an_adopted_node_records_the_prs_live_state_as_its_phase(
 fn an_adopted_pr_can_be_stacked_onto_existing_nodes() {
     // Given — a two-node plan the adopted PR should sit behind
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -109,7 +109,7 @@ fn an_adopted_pr_can_be_stacked_onto_existing_nodes() {
 fn adopting_a_pr_whose_head_branch_is_already_bound_to_a_node_is_rejected() {
     // Given — n1 already owns the branch this PR is built on
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(dir, vec![an_open_node("n1", ADOPTED_BRANCH, PR, &[])]);
@@ -127,7 +127,7 @@ fn adopting_a_pr_whose_head_branch_is_already_bound_to_a_node_is_rejected() {
 fn adopting_a_pr_with_a_dangling_parent_ref_is_rejected_and_nothing_is_appended() {
     // Given — a plan with no node called n9
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(dir, vec![an_open_node("n1", "feature/stack/n1", 1, &[])]);

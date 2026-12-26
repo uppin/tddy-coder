@@ -66,9 +66,12 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(name)
-        .map(Some)
-        .map_err(Status::invalid_argument)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
+        name,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .map(Some)
+    .map_err(Status::invalid_argument)
 }
 
 impl LaunchSessions {

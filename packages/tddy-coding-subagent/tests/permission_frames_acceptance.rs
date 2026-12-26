@@ -46,6 +46,7 @@ async fn a_paused_agent() -> (CodingAgentSession, String, tempfile::TempDir) {
         cwd: None,
     };
     let mut session = CodingAgentSession::start(
+        tddy_fs_testing::disk_fs(),
         command,
         OpenSession {
             cwd: dir.path().to_path_buf(),

@@ -37,8 +37,8 @@ fn bugfix_reproduce_stub_sets_worktree_dir_from_output_dir() {
         },
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
-    let hooks = BugfixWorkflowHooks::new(None);
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
+    let hooks = BugfixWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", base.clone());
@@ -115,8 +115,8 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
         },
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
-    let hooks = BugfixWorkflowHooks::new(None);
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
+    let hooks = BugfixWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", repo.clone());
@@ -132,7 +132,8 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
         .get_sync("worktree_dir")
         .expect("reproduce hook must set worktree_dir");
     assert!(wt.exists(), "worktree path should exist: {}", wt.display());
-    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("read changeset");
+    let cs_after =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).expect("read changeset");
     assert!(
         cs_after.worktree.is_some(),
         "changeset should persist worktree path after setup"
@@ -239,9 +240,9 @@ fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_sugg
         },
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", repo.clone());

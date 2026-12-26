@@ -159,6 +159,7 @@ impl DaemonSessionHost {
             user_resolver: Arc::clone(&self.user_resolver),
             rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
+            fs: Arc::new(tddy_fs::DiskFs),
         }
     }
 

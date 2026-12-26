@@ -175,12 +175,7 @@ impl std::fmt::Debug for SpecializedAgentDef {
 /// YAML, missing required fields, or an unrecognized `tools` entry) is skipped — logged, not a
 /// panic and not a silent empty result for the whole directory. A missing `dir` yields an empty
 /// list (not an error) — a fresh `<tddyhome>` with no user-defined agents is the common case.
-pub fn load_agent_defs(dir: &Path) -> Vec<SpecializedAgentDef> {
-    load_agent_defs_on(&tddy_fs::DiskFs, dir)
-}
-
-/// [`load_agent_defs`] through the filesystem port.
-pub fn load_agent_defs_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> Vec<SpecializedAgentDef> {
+pub fn load_agent_defs_on(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Vec<SpecializedAgentDef> {
     let entries = match fs.read_dir(dir) {
         Ok(entries) => entries,
         Err(_) => return Vec::new(),
@@ -211,7 +206,7 @@ pub fn load_agent_defs_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> Vec<SpecializedAg
     defs
 }
 
-/// What one file in the agents dir is, as far as [`load_agent_defs`] is concerned.
+/// What one file in the agents dir is, as far as [`load_agent_defs_on`] is concerned.
 #[derive(Debug)]
 pub enum AgentDefDocument {
     Def(Box<SpecializedAgentDef>),
@@ -238,6 +233,6 @@ pub fn read_agent_def_document(yaml: &str) -> AgentDefDocument {
 /// There is no builtin to merge with — every agent comes from a def source an operator wrote (see
 /// docs/ft/daemon/session-agent-roster.md § Removing the hardcoded agents), so a host with no defs
 /// offers no agents rather than one nobody configured.
-pub fn resolve_agent_defs(dir: &Path) -> Vec<SpecializedAgentDef> {
-    load_agent_defs(dir)
+pub fn resolve_agent_defs(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Vec<SpecializedAgentDef> {
+    load_agent_defs_on(fs, dir)
 }

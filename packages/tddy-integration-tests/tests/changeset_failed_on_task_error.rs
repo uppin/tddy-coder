@@ -58,6 +58,7 @@ async fn changeset_persists_failed_when_runner_task_errors() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let runner = FlowRunner::new_with_hooks(graph, storage.clone(), Some(hooks));
     let result = runner.run("s1").await;

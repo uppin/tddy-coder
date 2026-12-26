@@ -289,6 +289,7 @@ async fn open(
         usage_tap: None,
     };
     CodingAgentSession::start(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         command,
         open,
         STUB_MODEL.to_string(),

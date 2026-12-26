@@ -23,21 +23,15 @@ use super::{TASK_ANALYZE, TASK_FINALIZE, TASK_SYNC_MAIN};
 /// Hooks for merge-pr: read-only analysis, then worktree-isolated sync + finalize.
 pub struct MergePrWorkflowHooks {
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl MergePrWorkflowHooks {
-    pub fn new(event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
-        Self {
-            event_tx,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-        }
-    }
-
-    /// The same hooks, running their file I/O through `fs` instead of the disk.
-    pub fn with_fs(mut self, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
+    pub fn new(
+        event_tx: Option<mpsc::Sender<WorkflowEvent>>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { event_tx, fs }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -144,7 +138,10 @@ impl RunnerHooks for MergePrWorkflowHooks {
 
 /// Read the changeset from session_dir and extract the target branch name
 /// when `branch_worktree_intent` is `WorkOnSelectedBranch`.
-fn resolve_target_branch_from_changeset(fs: &dyn tddy_fs::Fs, context: &Context) -> Option<String> {
+fn resolve_target_branch_from_changeset(
+    fs: &dyn tddy_fs_contract::Fs,
+    context: &Context,
+) -> Option<String> {
     let session_dir = context.get_sync::<PathBuf>("session_dir")?;
     let cs = read_changeset_on(fs, &session_dir).ok()?;
     let wf = cs.workflow.as_ref()?;

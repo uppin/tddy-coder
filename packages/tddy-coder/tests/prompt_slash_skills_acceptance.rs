@@ -53,7 +53,7 @@ fn presenter_with_recipe() -> Presenter {
     Presenter::new(
         "stub",
         "default",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         tmp,
         tddy_fs_testing::disk_fs(),
     )

@@ -290,7 +290,7 @@ type ManagedDispatchFn = Arc<
 /// How a subagent's internal READ/GLOB/GREP tool calls reach the codebase.
 pub enum CodebaseAccess {
     /// Direct host filesystem access (a co-located subagent), through the filesystem port.
-    Local(std::sync::Arc<dyn tddy_fs::Fs>),
+    Local(std::sync::Arc<dyn tddy_fs_contract::Fs>),
     /// Proxied through an injected dispatch function, keeping `tddy-discovery` free of any
     /// dependency on `tddy-tools`/`tddy-rpc`/`tddy-stdio`.
     Managed(ManagedDispatchFn),
@@ -299,8 +299,8 @@ pub enum CodebaseAccess {
 impl CodebaseAccess {
     /// Direct host filesystem access through the disk port — the composition root's
     /// spelling of the `Local` case.
-    pub fn local() -> Self {
-        Self::Local(std::sync::Arc::new(tddy_fs::DiskFs))
+    pub fn local(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::Local(fs)
     }
 
     /// Build a [`CodebaseAccess::Managed`] from an async dispatch closure.
@@ -423,7 +423,7 @@ impl CodebaseAccess {
                     };
                     for entry in entries {
                         match fs.metadata(&entry).map(|m| m.kind) {
-                            Ok(tddy_fs::FsKind::Dir) => pending.push(entry),
+                            Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
                             Ok(_) => {
                                 if matcher.matches_path(&entry) {
                                     if let Some(s) = entry.to_str() {
@@ -521,7 +521,7 @@ impl CodebaseAccess {
                 let re = Regex::new(pattern)
                     .map_err(|e| SubagentError(format!("GREP invalid regex {pattern:?}: {e}")))?;
                 let matches =
-                    grep_context::with_local_windows(scan_local(&**fs, &re, path), context);
+                    grep_context::with_local_windows(&**fs, scan_local(&**fs, &re, path), context);
                 Ok(capped_results(
                     matches,
                     limit,
@@ -780,12 +780,16 @@ fn static_prefix(pattern: &str) -> std::path::PathBuf {
     prefix
 }
 
-fn scan_local(fs: &dyn tddy_fs::Fs, re: &Regex, path: Option<&str>) -> Vec<serde_json::Value> {
+fn scan_local(
+    fs: &dyn tddy_fs_contract::Fs,
+    re: &Regex,
+    path: Option<&str>,
+) -> Vec<serde_json::Value> {
     let mut matches: Vec<serde_json::Value> = Vec::new();
     let search_path = path.unwrap_or(".");
     let is_file = fs
         .metadata_follow(std::path::Path::new(search_path))
-        .map(|m| m.kind == tddy_fs::FsKind::File)
+        .map(|m| m.kind == tddy_fs_contract::FsKind::File)
         .unwrap_or(false);
     if is_file {
         grep_file(fs, re, search_path, &mut matches);
@@ -795,7 +799,12 @@ fn scan_local(fs: &dyn tddy_fs::Fs, re: &Regex, path: Option<&str>) -> Vec<serde
     matches
 }
 
-fn grep_file(fs: &dyn tddy_fs::Fs, re: &Regex, path: &str, matches: &mut Vec<serde_json::Value>) {
+fn grep_file(
+    fs: &dyn tddy_fs_contract::Fs,
+    re: &Regex,
+    path: &str,
+    matches: &mut Vec<serde_json::Value>,
+) {
     let Ok(content) = fs.read_to_string(std::path::Path::new(path)) else {
         return;
     };
@@ -813,7 +822,12 @@ fn grep_file(fs: &dyn tddy_fs::Fs, re: &Regex, path: &str, matches: &mut Vec<ser
     }
 }
 
-fn grep_dir(fs: &dyn tddy_fs::Fs, re: &Regex, dir: &str, matches: &mut Vec<serde_json::Value>) {
+fn grep_dir(
+    fs: &dyn tddy_fs_contract::Fs,
+    re: &Regex,
+    dir: &str,
+    matches: &mut Vec<serde_json::Value>,
+) {
     let Ok(entries) = fs.read_dir(std::path::Path::new(dir)) else {
         return;
     };
@@ -822,8 +836,8 @@ fn grep_dir(fs: &dyn tddy_fs::Fs, re: &Regex, dir: &str, matches: &mut Vec<serde
             continue;
         };
         match fs.metadata(&path).map(|m| m.kind) {
-            Ok(tddy_fs::FsKind::File) => grep_file(fs, re, path_str, matches),
-            Ok(tddy_fs::FsKind::Dir) => grep_dir(fs, re, path_str, matches),
+            Ok(tddy_fs_contract::FsKind::File) => grep_file(fs, re, path_str, matches),
+            Ok(tddy_fs_contract::FsKind::Dir) => grep_dir(fs, re, path_str, matches),
             _ => continue,
         }
     }

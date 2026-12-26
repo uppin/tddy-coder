@@ -37,7 +37,8 @@ fn recipe_arc_for_args(args: &Args) -> anyhow::Result<Arc<dyn WorkflowRecipe>> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim()).map_err(|e| anyhow::anyhow!(e))
+    crate::resolve_workflow_recipe_from_cli_name(name.trim(), std::sync::Arc::new(tddy_fs::DiskFs))
+        .map_err(|e| anyhow::anyhow!(e))
 }
 
 fn validate_recipe_cli(args: &Args) -> anyhow::Result<()> {
@@ -45,7 +46,7 @@ fn validate_recipe_cli(args: &Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim())
+    crate::resolve_workflow_recipe_from_cli_name(name.trim(), std::sync::Arc::new(tddy_fs::DiskFs))
         .map(|_| ())
         .map_err(|e| anyhow::anyhow!(e))
 }
@@ -214,8 +215,10 @@ fn resolve_tddy_data_dir(args: &Args) -> PathBuf {
 fn resolve_specialized_agent_defs(
     args: &Args,
 ) -> anyhow::Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>> {
-    let mut defs =
-        tddy_discovery::agent_def::resolve_agent_defs(&resolve_tddy_data_dir(args).join("agents"));
+    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(
+        &tddy_fs::DiskFs,
+        &resolve_tddy_data_dir(args).join("agents"),
+    );
     if let Some(path) = args.agent_def_path.as_deref() {
         // The def carries the provider credential, which is why it arrives in a `0600` file rather
         // than on argv (`/proc/<pid>/cmdline` is world-readable). A parse failure names the path
@@ -1679,7 +1682,10 @@ fn run_daemon(
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
         .with_recipe_resolver(Arc::new(|name: &str| {
-            crate::resolve_workflow_recipe_from_cli_name(name.trim())
+            crate::resolve_workflow_recipe_from_cli_name(
+                name.trim(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
         }));
         let (agent_working_dir, session_artifact_dir, session_dir) = livekit_daemon_workflow_paths(
             &tddy_data_dir,
@@ -2275,7 +2281,10 @@ fn clear_goal_when_not_in_recipe_goal_ids(args: &mut Args) {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(recipe_name.trim()) else {
+    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(
+        recipe_name.trim(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ) else {
         return;
     };
     let Some(ref g) = args.goal else {
@@ -2315,8 +2324,11 @@ fn apply_agent_from_changeset_if_needed(args: &mut Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let recipe = crate::resolve_workflow_recipe_from_cli_name(recipe_name.trim())
-        .map_err(|e| anyhow::anyhow!(e))?;
+    let recipe = crate::resolve_workflow_recipe_from_cli_name(
+        recipe_name.trim(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
     let start_goal_id = recipe.start_goal();
     if let Some(agent) = tddy_core::resolve_agent_from_changeset(&cs, start_goal_id.as_str()) {
         args.agent = Some(agent);
@@ -3105,7 +3117,10 @@ fn run_full_workflow_tui(
     .with_broadcast(event_tx.clone())
     .with_intent_sender(intent_tx.clone())
     .with_recipe_resolver(Arc::new(|name: &str| {
-        crate::resolve_workflow_recipe_from_cli_name(name.trim())
+        crate::resolve_workflow_recipe_from_cli_name(
+            name.trim(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
     }));
     // Persist + broadcast the agent's own tool calls for this session (served live by the coder
     // participant's `StreamSessionActivity`).
@@ -4576,7 +4591,8 @@ mod start_goal_for_session_continue_contract_tests {
 
     #[test]
     fn tdd_failed_after_green_implementing_resumes_green() {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(
             recipe.as_ref(),
             &failed_after_green_implementing_tdd(),
@@ -4589,7 +4605,8 @@ mod start_goal_for_session_continue_contract_tests {
         let mut cs = Changeset::default();
         cs.state.current = WorkflowState::new("Failed");
         cs.state.history.clear();
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("interview"));
     }
@@ -4618,7 +4635,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t4".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4641,7 +4659,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("acceptance-tests"));
     }
@@ -4666,7 +4685,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4679,7 +4699,8 @@ mod start_goal_for_session_continue_contract_tests {
             state: WorkflowState::new("GreenImplementing"),
             at: "t".into(),
         });
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4698,7 +4719,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t2".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(BugfixRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs)));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("reproduce"));
     }

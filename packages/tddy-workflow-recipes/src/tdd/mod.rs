@@ -34,8 +34,19 @@ use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
 
 /// Default TDD workflow (feature development with plan → acceptance tests → red/green → …).
-#[derive(Clone, Copy, Default, Debug)]
-pub struct TddRecipe;
+#[derive(Clone, Debug)]
+pub struct TddRecipe {
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl TddRecipe {
+    /// The recipe over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 impl TddRecipe {
     /// Human-readable goal label (matches former `Goal` display / CLI UX).
@@ -147,16 +158,23 @@ impl WorkflowRecipe for TddRecipe {
         "tdd"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         graph::build_full_tdd_workflow_graph(backend, recipe, fs)
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
-        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
+        let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(hooks::TddWorkflowHooks::with_event_tx_optional(
-            recipe, manifest, event_tx,
+            recipe,
+            manifest,
+            event_tx,
+            self.fs.clone(),
         ))
     }
 
@@ -263,7 +281,7 @@ impl WorkflowRecipe for TddRecipe {
 
     fn read_primary_session_document_utf8(&self, session_dir: &Path) -> Option<String> {
         self.primary_document_basename()
-            .and_then(|b| crate::read_session_artifact_utf8_on(&tddy_fs::DiskFs, session_dir, &b))
+            .and_then(|b| crate::read_session_artifact_utf8_on(&*self.fs, session_dir, &b))
     }
 
     fn goal_requires_session_dir(&self, goal_id: &GoalId) -> bool {
@@ -343,7 +361,7 @@ mod planning_intent_tests {
     #[test]
     fn agent_cli_plan_mode_is_true_only_for_plan_goal() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_fs_testing::disk_fs());
 
         // When / Then
         assert!(
@@ -379,7 +397,7 @@ mod planning_intent_tests {
     #[test]
     fn orchestration_system_prompt_describes_transition_and_subagent_protocol() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_fs_testing::disk_fs());
         let current = GoalId::new("interview");
 
         // When
@@ -402,7 +420,7 @@ mod planning_intent_tests {
     /// `system_prompt`), not the generic fallback, for a known goal.
     #[test]
     fn goal_instructions_returns_per_goal_static_instructions() {
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_fs_testing::disk_fs());
         let red = r.goal_instructions(&GoalId::new("red"));
         assert!(red.contains("Red phase"), "red instructions: {red}");
         assert!(
@@ -415,7 +433,7 @@ mod planning_intent_tests {
     #[test]
     fn plan_refinement_goal_is_plan_not_interview() {
         // Given
-        let r = TddRecipe;
+        let r = TddRecipe::new(tddy_fs_testing::disk_fs());
 
         // When / Then
         assert_eq!(r.plan_refinement_goal(), GoalId::new("plan"));
@@ -431,7 +449,7 @@ mod exploration_artifact_tests {
     #[test]
     fn tdd_manifest_registers_the_exploration_artifact() {
         // Given
-        let recipe = TddRecipe;
+        let recipe = TddRecipe::new(tddy_fs_testing::disk_fs());
 
         // When / Then
         assert!(

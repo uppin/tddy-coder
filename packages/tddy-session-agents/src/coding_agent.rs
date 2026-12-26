@@ -37,7 +37,12 @@ pub fn coding_agent_defs_for(
         .iter()
         .map(|agent| (agent.id.clone(), agent.label.clone()))
         .collect();
-    coding_agent_defs_in(coding_agents, &tddy_data_dir.join("agents"), &allowed)
+    coding_agent_defs_in(
+        &tddy_fs::DiskFs,
+        coding_agents,
+        &tddy_data_dir.join("agents"),
+        &allowed,
+    )
 }
 
 /// The roster entry attaching `def` produces. A coding agent replaces no tool and carries no tool
@@ -209,9 +214,13 @@ async fn start_headless_session(
         .map_err(refused)?;
     // The CLI runs the model the session reports, whatever model the launcher named.
     command.model = Some(launch.def.model.clone());
-    CodingAgentSession::start_headless(command, launch.def.model.clone())
-        .await
-        .map_err(refused)
+    CodingAgentSession::start_headless(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        command,
+        launch.def.model.clone(),
+    )
+    .await
+    .map_err(refused)
 }
 
 /// An ACP session: the agent's command, its MCP servers, and the session opened over it. The MCP
@@ -243,10 +252,24 @@ async fn start_acp_session(
     let model = launch.def.model.clone();
     match transport {
         AgentTransport::Command(command) => {
-            CodingAgentSession::start(command, open, model, hooks).await
+            CodingAgentSession::start(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                command,
+                open,
+                model,
+                hooks,
+            )
+            .await
         }
         AgentTransport::Stream(stream) => {
-            CodingAgentSession::start_over(stream, open, model, hooks).await
+            CodingAgentSession::start_over(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                stream,
+                open,
+                model,
+                hooks,
+            )
+            .await
         }
     }
     .map_err(refused)
@@ -263,7 +286,8 @@ impl AgentRoster {
         if ConversationId::parse(conversation_id).is_err() {
             return;
         }
-        if let Err(e) = tddy_coding_subagent::launcher::close_headless_conversation(
+        if let Err(e) = tddy_coding_subagent::launcher::close_headless_conversation_on(
+            &tddy_fs::DiskFs,
             &self.tddy_data_dir,
             conversation_id,
         ) {
@@ -443,6 +467,7 @@ fn register_usage_conversation(
         return None;
     }
     Some(tddy_coding_subagent::UsageReading {
+        fs: std::sync::Arc::new(tddy_fs::DiskFs),
         section,
         ctx: tddy_usage::UsageContext {
             agent_home,

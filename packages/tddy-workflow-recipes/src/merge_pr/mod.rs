@@ -35,17 +35,32 @@ const MERGE_PR_REPORT_GOAL: &str = "merge-pr-report";
 const MERGE_PR_REPORT_BASENAME: &str = "merge-pr-report.json";
 
 /// Shipped **merge-pr** workflow recipe (CLI name `merge-pr`).
-#[derive(Clone, Copy, Default, Debug)]
-pub struct MergePrRecipe;
+#[derive(Clone, Debug)]
+pub struct MergePrRecipe {
+    /// The filesystem port its document reads and hooks go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl MergePrRecipe {
+    /// The recipe over `fs`, which its hooks and document reads use.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 impl WorkflowRecipe for MergePrRecipe {
     fn name(&self) -> &str {
         "merge-pr"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::info!("MergePrRecipe::build_graph: analyze -> sync-main -> finalize -> end");
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let analyze = Arc::new(BackendInvokeTask::from_recipe(
             TASK_ANALYZE,
             GoalId::new(TASK_ANALYZE),
@@ -81,7 +96,7 @@ impl WorkflowRecipe for MergePrRecipe {
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
-        Arc::new(MergePrWorkflowHooks::new(event_tx))
+        Arc::new(MergePrWorkflowHooks::new(event_tx, self.fs.clone()))
     }
 
     fn goal_hints(&self, goal_id: &GoalId) -> Option<GoalHints> {

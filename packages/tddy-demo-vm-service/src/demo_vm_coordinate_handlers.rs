@@ -33,8 +33,9 @@ impl activity_hub::DemoVmState {
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
 
         // Read demo-plan.md from the session directory.
-        let demo_plan = tddy_workflow_recipes::writer::read_demo_plan_file(&session_dir)
-            .map_err(|e| Status::not_found(format!("demo-plan.md not found: {e}")))?;
+        let demo_plan =
+            tddy_workflow_recipes::writer::read_demo_plan_file_on(&*self.fs, &session_dir)
+                .map_err(|e| Status::not_found(format!("demo-plan.md not found: {e}")))?;
 
         let qcow2_path = demo_plan
             .build_target

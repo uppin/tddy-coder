@@ -205,13 +205,8 @@ pub fn format_validation_errors(errors: &[SchemaError]) -> String {
 
 /// Writes the goal schema and all common schemas to the given path.
 /// Used by `get-schema` subcommand when -o is specified.
-pub fn write_schema_to_path(goal: &str, out_path: &Path) -> std::io::Result<()> {
-    write_schema_to_path_on(&tddy_fs::DiskFs, goal, out_path)
-}
-
-/// [`write_schema_to_path`] through the filesystem port.
 pub fn write_schema_to_path_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     goal: &str,
     out_path: &Path,
 ) -> std::io::Result<()> {

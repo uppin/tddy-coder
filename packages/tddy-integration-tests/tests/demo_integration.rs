@@ -341,7 +341,11 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
     write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
         .expect("write changeset for resolve_agent_session_id");
 
-    let hooks = TddWorkflowHooks::new(common::tdd_recipe(), common::tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        common::tdd_recipe(),
+        common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
 

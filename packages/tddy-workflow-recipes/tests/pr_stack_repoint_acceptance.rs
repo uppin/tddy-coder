@@ -118,7 +118,7 @@ fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
         ..Default::default()
     });
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
         dir,
         cs,
         cs_stack.clone(),
@@ -132,7 +132,7 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
     // Given — n2 depends on n1 (merged) and n3 (still open); its branch is remote-only here so the
     // git rebase is skipped and the test stays deterministic.
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(
@@ -149,10 +149,8 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
     repoint_work_item(dir, dir, "n2", "master", None, &gh).expect("repoint should succeed");
 
     // Then — the merged parent n1 is gone; the open parent n3 remains
-    let loaded = tddy_changeset::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        dir,
-    );
+    let loaded =
+        tddy_changeset::work_queue_fixtures::stack_on_disk(tddy_fs_testing::disk_fs(), dir);
     assert_eq!(loaded.node("n2").unwrap().parents, vec!["n3".to_string()]);
 }
 
@@ -160,7 +158,7 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
 fn repoint_work_item_retargets_the_open_pr_base_to_the_effective_base() {
     // Given — n2's only parent n1 has merged, so its effective base becomes the stack default
     let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
-        tddy_fs::DiskFs,
+        tddy_fs_testing::DiskFs,
     ));
     let dir = tmp.path();
     write_stack(

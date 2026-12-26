@@ -12,7 +12,7 @@ pub use git_context::{
 };
 pub use hooks::ReviewWorkflowHooks;
 pub use parse::{parse_branch_review_output, BranchReviewOutput};
-pub use persist::persist_review_md_to_session_dir;
+pub use persist::persist_review_md_to_session_dir_on;
 pub use prompt::REVIEW_MD_BASENAME;
 
 /// Graph task id: elicitation / read-only inspect step.
@@ -43,7 +43,11 @@ impl WorkflowRecipe for ReviewRecipe {
         "review"
     }
 
-    fn build_graph(&self, backend: Arc<dyn CodingBackend>, fs: Arc<dyn tddy_fs::Fs>) -> Graph {
+    fn build_graph(
+        &self,
+        backend: Arc<dyn CodingBackend>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Graph {
         log::info!("ReviewRecipe::build_graph: inspect -> branch-review -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
         let inspect = Arc::new(BackendInvokeTask::from_recipe(

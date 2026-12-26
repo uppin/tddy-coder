@@ -53,6 +53,7 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -121,6 +122,7 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -164,6 +166,7 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -232,6 +235,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -281,6 +285,7 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -359,6 +364,7 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -403,6 +409,7 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -457,6 +464,7 @@ async fn planning_workflow_stub_backend_clarification_roundtrip() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -516,6 +524,7 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
     let hooks = Arc::new(TddWorkflowHooks::new(
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),

@@ -14,7 +14,7 @@ const RED_SYNC_MSG: &str = "merge-pr RED skeleton: sync_feature_with_origin_main
 #[test]
 fn merge_pr_hooks_before_task_ok_for_analyze() {
     // Given
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
 
     // When
@@ -37,7 +37,7 @@ fn merge_pr_hooks_before_task_ok_for_analyze() {
 #[test]
 fn merge_pr_hooks_before_task_ok_for_sync_main_no_worktree() {
     // Given
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
 
     // When — sync-main without session_dir skips worktree setup but still sets prompt
@@ -84,7 +84,11 @@ fn merge_pr_github_merge_errors_when_token_missing() {
     let token = "";
 
     // When
-    let r = github::merge_open_pr_for_branch(MergePrGithubParams::default(), token);
+    let r = github::merge_open_pr_for_branch_on(
+        &tddy_fs_testing::DiskFs,
+        MergePrGithubParams::default(),
+        token,
+    );
     let err = r.unwrap_err();
 
     // Then
@@ -170,8 +174,8 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
         }),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).expect("write changeset");
-    let h = MergePrWorkflowHooks::new(None);
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
+    let h = MergePrWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("output_dir", clone.clone());
     ctx.set_sync("session_dir", session_dir);
@@ -193,7 +197,7 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
 #[test]
 fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authenticate_them() {
     // Given a session whose host answers the tools' token requests
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync(
         tddy_workflow_recipes::github_pr_tools::GITHUB_PR_TOOLS_AVAILABLE_KEY,
@@ -217,7 +221,7 @@ fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authentic
 #[test]
 fn merge_pr_prompt_does_not_advertise_the_github_pr_tools_without_a_credential_to_ask_for() {
     // Given a session whose context says nothing about a credential
-    let h = MergePrWorkflowHooks::new(None);
+    let h = MergePrWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
 
     // When the analyze task is prepared

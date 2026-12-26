@@ -83,7 +83,7 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
     let presenter = Presenter::new(
         "stub",
         "default",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
@@ -97,7 +97,7 @@ fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventColl
     let presenter = Presenter::new(
         "stub",
         "default",
-        Arc::new(BugfixRecipe),
+        Arc::new(BugfixRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )
@@ -267,7 +267,7 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
     let mut presenter = Presenter::new(
         "stub",
         "default",
-        Arc::new(TddRecipe),
+        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))),
         fresh_tddy_home("view-snapshot"),
         tddy_fs_testing::disk_fs(),
     )

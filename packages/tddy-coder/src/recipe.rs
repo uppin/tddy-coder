@@ -30,7 +30,7 @@ pub struct WorkflowRecipeResolver;
 impl WorkflowRecipeResolver {
     pub fn from_cli_name(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        resolve_workflow_recipe_from_cli_name(name)
+        resolve_workflow_recipe_from_cli_name(name, std::sync::Arc::new(tddy_fs::DiskFs))
     }
 }
 
@@ -40,7 +40,8 @@ mod tests {
 
     #[test]
     fn resolver_matches_exported_function() {
-        let a = resolve_workflow_recipe_from_cli_name("tdd").expect("tdd");
+        let a = resolve_workflow_recipe_from_cli_name("tdd", std::sync::Arc::new(tddy_fs::DiskFs))
+            .expect("tdd");
         let b = WorkflowRecipeResolver::from_cli_name("tdd").expect("tdd via resolver");
         assert_eq!(a.name(), b.name());
     }

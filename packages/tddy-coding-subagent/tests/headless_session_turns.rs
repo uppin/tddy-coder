@@ -144,9 +144,13 @@ fn text_of(outcome: &PromptOutcome) -> String {
 async fn a_headless_session_answers_a_turn_with_its_cli_text_and_resumes_the_same_cli_session() {
     // Given
     let claude = a_fake_claude(&claude_stream("cl-1", "Fixed it."));
-    let mut session = CodingAgentSession::start_headless(claude.command(), "sonnet".to_string())
-        .await
-        .expect("the headless session starts");
+    let mut session = CodingAgentSession::start_headless(
+        tddy_fs_testing::disk_fs(),
+        claude.command(),
+        "sonnet".to_string(),
+    )
+    .await
+    .expect("the headless session starts");
 
     // When
     let first = within_deadline(session.prompt("Fix it")).await;

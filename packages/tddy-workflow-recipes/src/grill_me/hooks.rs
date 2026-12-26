@@ -16,22 +16,16 @@ use super::prompt;
 #[derive(Debug)]
 pub struct GrillMeWorkflowHooks {
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl GrillMeWorkflowHooks {
-    pub fn new(event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
+    pub fn new(
+        event_tx: Option<mpsc::Sender<WorkflowEvent>>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         log::debug!("GrillMeWorkflowHooks::new event_tx={}", event_tx.is_some());
-        Self {
-            event_tx,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-        }
-    }
-
-    /// The same hooks, running their file I/O through `fs` instead of the disk.
-    pub fn with_fs(mut self, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
+        Self { event_tx, fs }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -192,7 +186,7 @@ mod tests {
         .unwrap();
         let ctx = Context::new();
         ctx.set_sync("session_dir", tmp.clone());
-        let hooks = GrillMeWorkflowHooks::new(None);
+        let hooks = GrillMeWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
         let result = TaskResult {
             response: String::new(),
             next_action: NextAction::Continue,

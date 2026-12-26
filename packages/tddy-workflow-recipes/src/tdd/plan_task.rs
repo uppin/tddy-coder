@@ -13,7 +13,7 @@ use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::task::{NextAction, Task, TaskResult};
 
 use super::session_dir_resolve::resolve_existing_session_dir_for_plan;
-use crate::parser::parse_planning_response_with_base;
+use crate::parser::parse_planning_response_with_base_on;
 use crate::tdd::planning;
 use tddy_core::session_lifecycle::resolve_effective_session_id;
 
@@ -23,11 +23,21 @@ const MAX_PLAN_SUBMIT_ATTEMPTS: u32 = 8;
 pub struct PlanTask {
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
+    /// The filesystem port a `prd` file reference in the plan is read through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl PlanTask {
-    pub fn new(backend: Arc<dyn CodingBackend>, recipe: Arc<dyn WorkflowRecipe>) -> Self {
-        Self { backend, recipe }
+    pub fn new(
+        backend: Arc<dyn CodingBackend>,
+        recipe: Arc<dyn WorkflowRecipe>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self {
+            backend,
+            recipe,
+            fs,
+        }
     }
 }
 
@@ -137,12 +147,12 @@ impl Task for PlanTask {
 
             if let Some(output) = output_to_store {
                 context.set_sync("output", output.clone());
-                let planning = parse_planning_response_with_base(&output, &session_dir).map_err(
-                    |e: ParseError| {
-                        Box::new(WorkflowError::ParseError(e))
-                            as Box<dyn std::error::Error + Send + Sync>
-                    },
-                )?;
+                let planning =
+                    parse_planning_response_with_base_on(&*self.fs, &output, &session_dir)
+                        .map_err(|e: ParseError| {
+                            Box::new(WorkflowError::ParseError(e))
+                                as Box<dyn std::error::Error + Send + Sync>
+                        })?;
 
                 context.set_sync("parsed_planning", planning);
                 context.set_sync("session_dir", session_dir.clone());

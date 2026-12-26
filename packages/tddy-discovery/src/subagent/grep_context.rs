@@ -74,6 +74,7 @@ impl GrepContext {
 /// [`GrepContext`] of zero on both sides attaches nothing, so the entries keep their context-free
 /// shape byte for byte.
 pub(super) fn with_local_windows(
+    fs: &dyn tddy_fs_contract::Fs,
     mut matches: Vec<serde_json::Value>,
     context: GrepContext,
 ) -> Vec<serde_json::Value> {
@@ -91,7 +92,7 @@ pub(super) fn with_local_windows(
             continue;
         };
         let lines = files.entry(path).or_insert_with_key(|path| {
-            tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, std::path::Path::new(path))
+            fs.read_to_string(std::path::Path::new(path))
                 .unwrap_or_default()
                 .lines()
                 .map(str::to_owned)

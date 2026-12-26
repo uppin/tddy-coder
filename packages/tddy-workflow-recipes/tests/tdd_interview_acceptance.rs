@@ -16,7 +16,7 @@ use tddy_workflow_recipes::TddRecipe;
 #[test]
 fn tdd_recipe_start_goal_is_interview() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_fs_testing::disk_fs());
     let ids: Vec<String> = recipe
         .goal_ids()
         .into_iter()
@@ -52,7 +52,7 @@ fn tdd_recipe_start_goal_is_interview() {
 #[test]
 fn tdd_interview_goal_hints_and_submit_policy() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_fs_testing::disk_fs());
     let gid = GoalId::new("interview");
 
     // When
@@ -89,11 +89,11 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let plan_json = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task","todo_items":[{"id":"1","title":"Task","done":false}]}"##;
     backend.push_ok(plan_json);
 
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs()));
     let graph = Arc::new(build_tdd_workflow_graph(
         backend.clone(),
         recipe.clone(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     ));
     assert!(
         graph.get_task("interview").is_some(),
@@ -106,19 +106,19 @@ async fn tdd_interview_handoff_populates_plan_context() {
     std::fs::create_dir_all(&dir).expect("temp dir");
     let storage = Arc::new(FileSessionStorage::with_fs(
         dir.clone(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     ));
 
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).expect("repo root");
     let session_base = dir.join("session_base");
     let session_dir =
-        create_session_dir_in_on(&tddy_fs::DiskFs, &session_base).expect("session dir");
+        create_session_dir_in_on(&tddy_fs_testing::DiskFs, &session_base).expect("session dir");
     let init_cs = Changeset {
         initial_prompt: Some("feature blurb SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &init_cs);
 
     let session = Session::new_from_task(
         "handoff1".to_string(),

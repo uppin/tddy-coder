@@ -29,7 +29,7 @@ pub struct TddSmallWorkflowHooks {
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl TddSmallWorkflowHooks {
@@ -37,12 +37,13 @@ impl TddSmallWorkflowHooks {
     pub fn new(
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             recipe,
             manifest,
             event_tx: None,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
         }
     }
 
@@ -51,19 +52,14 @@ impl TddSmallWorkflowHooks {
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: Option<tddy_core::workflow::recipe::WorkflowEventSender>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             recipe,
             manifest,
             event_tx,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
         }
-    }
-
-    /// The same hooks, running their file I/O through `fs` instead of the disk.
-    pub fn with_fs(mut self, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -212,7 +208,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
                     .or_else(|| context.get_sync("output_dir"));
                 let from = session_dir_for_state
                     .as_ref()
-                    .and_then(|sd| read_changeset_on(&tddy_fs::DiskFs, sd).ok())
+                    .and_then(|sd| read_changeset_on(&*self.fs, sd).ok())
                     .map(|c| c.state.current)
                     .unwrap_or_else(|| WorkflowState::new("Init"));
                 let to_transitional = match task_id {
@@ -245,7 +241,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
             .get_sync("session_dir")
             .or_else(|| context.get_sync("output_dir"));
         if let (Some(ref tx), Some(ref dir)) = (&self.event_tx, session_dir) {
-            let current = read_changeset_on(&tddy_fs::DiskFs, dir)
+            let current = read_changeset_on(&*self.fs, dir)
                 .ok()
                 .map(|c| c.state.current)
                 .unwrap_or_else(|| WorkflowState::new("Init"));
@@ -350,12 +346,12 @@ impl RunnerHooks for TddSmallWorkflowHooks {
         let Some(ref dir) = session_dir else {
             return;
         };
-        let Ok(mut cs) = read_changeset_on(&tddy_fs::DiskFs, dir) else {
+        let Ok(mut cs) = read_changeset_on(&*self.fs, dir) else {
             return;
         };
         let from = cs.state.current.to_string();
         update_state(&mut cs, WorkflowState::new("Failed"));
-        if let Err(e) = write_changeset_on(&tddy_fs::DiskFs, dir, &cs) {
+        if let Err(e) = write_changeset_on(&*self.fs, dir, &cs) {
             log::warn!(
                 "[tdd-small hooks] on_error: could not persist Failed state: {} (session_dir={})",
                 e,

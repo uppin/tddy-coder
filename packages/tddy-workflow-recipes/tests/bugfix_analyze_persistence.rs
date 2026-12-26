@@ -14,8 +14,9 @@ fn bugfix_analyze_persists_branch_and_worktree() {
     let dir = std::env::temp_dir().join(format!("bugfix-analyze-persist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp session dir");
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default()).expect("seed changeset.yaml");
-    let hooks = BugfixWorkflowHooks::new(None);
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &Changeset::default())
+        .expect("seed changeset.yaml");
+    let hooks = BugfixWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("session_dir", dir.clone());
     let result = TaskResult {
@@ -32,7 +33,8 @@ fn bugfix_analyze_persists_branch_and_worktree() {
         .expect("after_task hook");
 
     // Then
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read changeset after analyze");
+    let cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("read changeset after analyze");
     assert!(
         cs.branch_suggestion.is_some(),
         "analyze submit must persist branch_suggestion onto changeset; got {:?}",
@@ -59,8 +61,8 @@ fn bugfix_analyze_sets_workflow_new_branch_name_when_intent_is_new_branch_from_b
         }),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).expect("seed changeset.yaml");
-    let hooks = BugfixWorkflowHooks::new(None);
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).expect("seed changeset.yaml");
+    let hooks = BugfixWorkflowHooks::new(None, tddy_fs_testing::disk_fs());
     let ctx = Context::new();
     ctx.set_sync("session_dir", dir.clone());
     let result = TaskResult {
@@ -77,7 +79,8 @@ fn bugfix_analyze_sets_workflow_new_branch_name_when_intent_is_new_branch_from_b
         .expect("after_task hook");
 
     // Then
-    let cs = read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read changeset after analyze");
+    let cs =
+        read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("read changeset after analyze");
     assert_eq!(
         cs.workflow
             .as_ref()

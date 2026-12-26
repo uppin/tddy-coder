@@ -97,7 +97,7 @@ pub fn resolve_session_agents(
     inline: &[SpecializedAgentDef],
     agents_dir: &Path,
 ) -> Result<Vec<SpecializedAgentDef>> {
-    let mut pool = tddy_discovery::agent_def::resolve_agent_defs(agents_dir);
+    let mut pool = tddy_discovery::agent_def::resolve_agent_defs(&tddy_fs::DiskFs, agents_dir);
     for def in inline {
         match pool.iter_mut().find(|d| d.name == def.name) {
             Some(existing) => *existing = def.clone(),

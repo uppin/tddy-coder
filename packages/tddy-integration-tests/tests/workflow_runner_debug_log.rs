@@ -32,7 +32,7 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
 
     run_workflow(
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
-        Arc::new(TddRecipe) as Arc<dyn WorkflowRecipe>,
+        Arc::new(TddRecipe::new(std::sync::Arc::new(tddy_fs::DiskFs))) as Arc<dyn WorkflowRecipe>,
         SharedBackend::from_arc(backend),
         event_tx,
         answer_rx,

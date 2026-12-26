@@ -1144,7 +1144,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
             // about it again, and a cancelled entry nobody forgets is rescanned by every later
             // frame for the process lifetime.
             roster.close_conversation(session_id);
-            write_accounting_file(&sessions);
+            write_accounting_file(&tddy_fs::DiskFs, &sessions);
             drop(sessions);
             cancel_remote_conversation(remote).await;
             return subagent_error_json(reason);
@@ -1155,6 +1155,7 @@ async fn take_a_turn(session_id: &str, request: TurnRequest, grace: std::time::D
     };
     let awaiting_user = request.permission_deferred_to_user().is_some();
     let turn = DeferredTurn {
+        fs: std::sync::Arc::new(tddy_fs::DiskFs),
         response_id: uuid::Uuid::new_v4().to_string(),
         conversation_id: session_id.to_string(),
         request,
@@ -1324,7 +1325,7 @@ async fn close_conversation(
     // The roster tracks the same conversation, so that a later detach of its agent does not report
     // a cancellation for something the main agent already closed.
     crate::session_agents::session_agent_roster().close_conversation(session_id);
-    write_accounting_file(&sessions);
+    write_accounting_file(&tddy_fs::DiskFs, &sessions);
     drop(sessions);
     cancel_remote_conversation(remote).await;
     // After the retire, so nothing can prompt a conversation whose worktree is going away. Only a

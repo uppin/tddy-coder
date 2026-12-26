@@ -162,6 +162,7 @@ sources:
     ) -> CodingAgentSession {
         let section: UsageSection = serde_yaml::from_str(A_TAPPED_BINDING).expect("a binding");
         let reading = UsageReading {
+            fs: tddy_fs_testing::disk_fs(),
             section,
             ctx: UsageContext {
                 agent_home: None,
@@ -172,10 +173,14 @@ sources:
                 fallback_model: String::new(),
             },
         };
-        CodingAgentSession::start_headless(HeadlessCommand::default(), "a-model".to_string())
-            .await
-            .expect("a headless session")
-            .with_usage_reading(reading)
+        CodingAgentSession::start_headless(
+            tddy_fs_testing::disk_fs(),
+            HeadlessCommand::default(),
+            "a-model".to_string(),
+        )
+        .await
+        .expect("a headless session")
+        .with_usage_reading(reading)
     }
 
     #[tokio::test]

@@ -609,17 +609,13 @@ pub fn conversation_records(
 /// Overwrite the host-visible accounting file (`TDDY_TOOLS_ACCOUNTING_FILE`, pointed by the runner
 /// into the session egress dir) with the current conversation list. A no-op when the env var is
 /// unset; write failures are ignored — accounting is best-effort telemetry, never load-bearing.
-pub fn write_accounting_file(conversations: &SubagentConversations) {
+pub fn write_accounting_file(fs: &dyn tddy_fs_contract::Fs, conversations: &SubagentConversations) {
     let Some(path) = env_non_empty("TDDY_TOOLS_ACCOUNTING_FILE") else {
         return;
     };
     let payload = serde_json::json!({ "conversations": conversation_records(conversations) });
     if let Ok(text) = serde_json::to_string_pretty(&payload) {
-        let _ = tddy_fs::Fs::write(
-            &tddy_fs::DiskFs,
-            std::path::Path::new(&path),
-            text.as_bytes(),
-        );
+        let _ = fs.write(std::path::Path::new(&path), text.as_bytes());
     }
 }
 
@@ -636,6 +632,8 @@ pub struct DeferredTurn {
     pub session: std::sync::Arc<tokio::sync::Mutex<Box<dyn SubagentSession>>>,
     /// The agent to report this conversation's state as, when the loop runs in this process.
     pub reported_agent: Option<String>,
+    /// The filesystem port the accounting file is rewritten through once the turn ends.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// One line for the roster row, saying what a turn was asked to do.
@@ -703,7 +701,7 @@ pub async fn run_turn(turn: DeferredTurn) {
         conv.context_tokens = context_tokens;
         conv.turns += 1;
     }
-    write_accounting_file(&sessions);
+    write_accounting_file(&*turn.fs, &sessions);
     sessions.pending.resolve(&turn.response_id, ended.result);
     drop(sessions);
     drop(session);
@@ -751,7 +749,7 @@ async fn answer_past_the_held_turn(
             conv.turns += 1;
         }
     }
-    write_accounting_file(&sessions);
+    write_accounting_file(&*turn.fs, &sessions);
     sessions.pending.resolve(&turn.response_id, ended.result);
 }
 

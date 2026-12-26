@@ -10,7 +10,7 @@ tddy_rust_crate(
     name = "tddy-workflow-recipes",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec",
         "//packages/tddy-github",
         "//packages/tddy-rpc",

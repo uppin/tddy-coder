@@ -22,21 +22,15 @@ use tddy_core::workflow::{clear_sinks, set_sinks};
 /// Hooks for [`super::BugfixRecipe`]. Emits goal/state events and provides an agent output sink.
 pub struct BugfixWorkflowHooks {
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BugfixWorkflowHooks {
-    pub fn new(event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
-        Self {
-            event_tx,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
-        }
-    }
-
-    /// The same hooks, running their file I/O through `fs` instead of the disk.
-    pub fn with_fs(mut self, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
+    pub fn new(
+        event_tx: Option<mpsc::Sender<WorkflowEvent>>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { event_tx, fs }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -49,7 +43,7 @@ impl BugfixWorkflowHooks {
     }
 }
 
-fn set_analyzing_state(fs: &dyn tddy_fs::Fs, session_dir: &std::path::Path) {
+fn set_analyzing_state(fs: &dyn tddy_fs_contract::Fs, session_dir: &std::path::Path) {
     if let Ok(mut cs) = read_changeset_on(fs, session_dir) {
         update_state(&mut cs, WorkflowState::new("Analyzing"));
         if let Err(e) = write_changeset_on(fs, session_dir, &cs) {
@@ -60,7 +54,7 @@ fn set_analyzing_state(fs: &dyn tddy_fs::Fs, session_dir: &std::path::Path) {
     }
 }
 
-fn set_interviewing_state(fs: &dyn tddy_fs::Fs, session_dir: &std::path::Path) {
+fn set_interviewing_state(fs: &dyn tddy_fs_contract::Fs, session_dir: &std::path::Path) {
     if let Ok(mut cs) = read_changeset_on(fs, session_dir) {
         update_state(&mut cs, WorkflowState::new("Interviewing"));
         if let Err(e) = write_changeset_on(fs, session_dir, &cs) {
@@ -74,7 +68,7 @@ fn set_interviewing_state(fs: &dyn tddy_fs::Fs, session_dir: &std::path::Path) {
 /// Prepend optional analyze summary (from `changeset.artifacts["analyze_summary"]`) to the
 /// reproduce prompt so the backend sees triage context.
 fn merge_analyze_summary_into_prompt(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
     session_dir: &std::path::Path,
 ) {
@@ -106,7 +100,7 @@ fn merge_analyze_summary_into_prompt(
 
 /// `before_task` body for **`interview`** (TDD-shaped: prompts + optional session/changeset seed).
 fn before_bugfix_interview(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     log::info!("[bugfix hooks] before_bugfix_interview: set prompts (bugfix interview module)");
@@ -147,7 +141,7 @@ fn before_bugfix_interview(
 
 /// `before_task` body for **`analyze`**: merge interview relay, triage system prompt, changeset seed/state.
 fn before_bugfix_analyze(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context: &Context,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     log::info!(

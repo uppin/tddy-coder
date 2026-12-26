@@ -38,14 +38,14 @@ impl CodingBackend for OutputOnlyBackend {
 #[tokio::test]
 async fn grill_me_backend_invoke_waits_for_host_gate_without_relayed_ask_answers() {
     // Given
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(GrillMeRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(GrillMeRecipe::new(tddy_fs_testing::disk_fs()));
     let backend: Arc<dyn CodingBackend> = Arc::new(OutputOnlyBackend);
     let task = BackendInvokeTask::from_recipe(
         "grill",
         GoalId::new("grill"),
         recipe.clone(),
         backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "hello");
@@ -65,14 +65,14 @@ async fn grill_me_backend_invoke_waits_for_host_gate_without_relayed_ask_answers
 #[tokio::test]
 async fn grill_me_backend_invoke_continues_when_grill_ask_answers_file_present() {
     // Given
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(GrillMeRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(GrillMeRecipe::new(tddy_fs_testing::disk_fs()));
     let backend: Arc<dyn CodingBackend> = Arc::new(OutputOnlyBackend);
     let task = BackendInvokeTask::from_recipe(
         "grill",
         GoalId::new("grill"),
         recipe.clone(),
         backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     );
     let tmp = std::env::temp_dir().join(format!("grill-gate-relay-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
@@ -102,14 +102,14 @@ async fn grill_me_backend_invoke_continues_when_grill_ask_answers_file_present()
 #[tokio::test]
 async fn tdd_interview_backend_invoke_completes_without_tddy_tools_submit() {
     // Given
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(tddy_fs_testing::disk_fs()));
     let backend: Arc<dyn CodingBackend> = Arc::new(OutputOnlyBackend);
     let task = BackendInvokeTask::from_recipe(
         "interview",
         GoalId::new("interview"),
         recipe.clone(),
         backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "hello");
@@ -137,7 +137,7 @@ async fn free_prompting_backend_invoke_completes_without_tddy_tools_submit() {
         GoalId::new("prompting"),
         recipe.clone(),
         backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "hello");
@@ -168,7 +168,7 @@ async fn free_prompting_backend_invoke_persists_output_into_context_for_plain_mo
         GoalId::new("prompting"),
         recipe.clone(),
         backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "hello");
@@ -203,7 +203,7 @@ fn free_prompting_prompting_goal_opted_out_of_tddy_tools_submit() {
 #[test]
 fn grill_me_goal_opted_out_of_tddy_tools_submit() {
     // Given
-    let recipe = GrillMeRecipe;
+    let recipe = GrillMeRecipe::new(tddy_fs_testing::disk_fs());
 
     // Then
     assert!(
@@ -215,7 +215,7 @@ fn grill_me_goal_opted_out_of_tddy_tools_submit() {
 #[test]
 fn tdd_plan_goal_still_requires_tddy_tools_submit() {
     // Given
-    let recipe = tddy_workflow_recipes::TddRecipe;
+    let recipe = tddy_workflow_recipes::TddRecipe::new(tddy_fs_testing::disk_fs());
 
     // Then
     assert!(
@@ -227,7 +227,7 @@ fn tdd_plan_goal_still_requires_tddy_tools_submit() {
 #[test]
 fn tdd_interview_goal_opted_out_of_tddy_tools_submit() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_fs_testing::disk_fs());
 
     // Then
     assert!(

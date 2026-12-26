@@ -44,16 +44,8 @@ pub const HEADLESS_OWNER_FILE: &str = "daemon-instance";
 
 /// Create `dir` for a headless conversation of the daemon `daemon_instance_id`, tagged with that
 /// daemon, before anything else is written into it.
-pub fn claim_headless_conversation_dir(
-    dir: &Path,
-    daemon_instance_id: &str,
-) -> std::io::Result<()> {
-    claim_headless_conversation_dir_on(&tddy_fs::DiskFs, dir, daemon_instance_id)
-}
-
-/// [`claim_headless_conversation_dir`] through the filesystem port.
 pub fn claim_headless_conversation_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &Path,
     daemon_instance_id: &str,
 ) -> std::io::Result<()> {
@@ -73,13 +65,8 @@ pub const HEADLESS_WRITTEN_FILES: &str = "written-files";
 /// Record `files` — a plan's `RenderedSlots::written` — in `dir`'s [`HEADLESS_WRITTEN_FILES`],
 /// after what an earlier plan of the conversation recorded. Written before the files themselves,
 /// so a plan that fails part-way leaves nothing the record does not name.
-pub fn record_written_files(dir: &Path, files: &[PathBuf]) -> std::io::Result<()> {
-    record_written_files_on(&tddy_fs::DiskFs, dir, files)
-}
-
-/// [`record_written_files`] through the filesystem port.
 pub fn record_written_files_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     dir: &Path,
     files: &[PathBuf],
 ) -> std::io::Result<()> {
@@ -92,12 +79,10 @@ pub fn record_written_files_on(
 
 /// Remove every file `dir`'s [`HEADLESS_WRITTEN_FILES`] records. A recorded file already gone is
 /// not an error; a missing record removes nothing. Returns the files removed, in recorded order.
-pub fn remove_recorded_files(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
-    remove_recorded_files_on(&tddy_fs::DiskFs, dir)
-}
-
-/// [`remove_recorded_files`] through the filesystem port.
-pub fn remove_recorded_files_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+pub fn remove_recorded_files_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    dir: &Path,
+) -> std::io::Result<Vec<PathBuf>> {
     let record = match fs.read_to_string(&dir.join(HEADLESS_WRITTEN_FILES)) {
         Ok(record) => record,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -119,19 +104,11 @@ pub fn remove_recorded_files_on(fs: &dyn tddy_fs::Fs, dir: &Path) -> std::io::Re
 }
 
 /// Close headless conversation `conversation_id` under `tddy_data_dir`: the files its record names
-/// ([`remove_recorded_files`]), then its directory. What `AgentRoster::conversation_closed` does
+/// ([`remove_recorded_files_on`]), then its directory. What `AgentRoster::conversation_closed` does
 /// for a closed conversation. A conversation with no directory is not an error. Returns the
 /// recorded files removed.
-pub fn close_headless_conversation(
-    tddy_data_dir: &Path,
-    conversation_id: &str,
-) -> std::io::Result<Vec<PathBuf>> {
-    close_headless_conversation_on(&tddy_fs::DiskFs, tddy_data_dir, conversation_id)
-}
-
-/// [`close_headless_conversation`] through the filesystem port.
 pub fn close_headless_conversation_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     conversation_id: &str,
 ) -> std::io::Result<Vec<PathBuf>> {
@@ -151,16 +128,8 @@ pub fn close_headless_conversation_on(
 /// memory), so none of them is still in use. Another daemon's conversations, and a directory that
 /// names no daemon, are left alone. A missing `headless/` is not an error. Returns the conversations
 /// whose files were removed.
-pub fn sweep_headless_dirs(
-    tddy_data_dir: &Path,
-    daemon_instance_id: &str,
-) -> std::io::Result<Vec<String>> {
-    sweep_headless_dirs_on(&tddy_fs::DiskFs, tddy_data_dir, daemon_instance_id)
-}
-
-/// [`sweep_headless_dirs`] through the filesystem port.
 pub fn sweep_headless_dirs_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     daemon_instance_id: &str,
 ) -> std::io::Result<Vec<String>> {
