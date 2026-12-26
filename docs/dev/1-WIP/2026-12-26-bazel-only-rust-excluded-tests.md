@@ -1,0 +1,206 @@
+# Changeset: Run the last hermetic tests Bazel left out, in seven crates
+
+**Date**: 2026-12-26
+**Status**: 🚧 In Progress
+**Type**: Architecture Change
+**Complexity**: 4 — seven crates and web fixture packages, integration tests
+**Snapshot mode:** full
+**Streak:** `#bazel-only-rust` 5/16
+
+## Initial Discovery
+
+[2026-12-26-bazel-only-rust-excluded-tests-initial-discovery.md](./2026-12-26-bazel-only-rust-excluded-tests-initial-discovery.md)
+
+## Affected Packages
+
+- **tddy-subagent-worktree** (`packages/tddy-subagent-worktree`): 7 git files run on the stub
+- **tddy-session-worktree** (`packages/tddy-session-worktree`): 2 files run
+- **tddy-integration-tests** (`packages/tddy-integration-tests`): 3 git files run on the stub
+- **tddy-tool-engine** (`packages/tddy-tool-engine`): 3 files read web fixtures as data
+- **tddy-sandbox** (`packages/tddy-sandbox`): `context_manifest_acceptance` runs
+- **tddy-sandbox-testkit** (`packages/tddy-sandbox-testkit`): `sandbox_runner_behavior_acceptance` runs
+- **tddy-session-activity** (`packages/tddy-session-activity`): one skipped in-crate test runs
+
+## Related Feature Documentation
+
+- [PRD-2026-12-26-bazel-only-rust-excluded-tests.md](../../ft/build/1-WIP/PRD-2026-12-26-bazel-only-rust-excluded-tests.md)
+- [build/bazel.md](../../ft/build/bazel.md)
+
+## Summary
+
+Each of the 17 files is a hermetic target. `excluded` lines remain only for LiveKit, rust-analyzer and VM suites, which other nodes of this streak own.
+
+## Background
+
+Operator decision, 2026-12-26: Bazel becomes the only thing that builds Rust. 17 excluded files and one skipped test need no host capability: they lack a declared binary, a fixture owned by a web package, or a route to the stub git that did not exist when they were left out.
+
+## Responsibility
+
+This PR owns:
+
+- the `BUILD.bazel` files that export fixtures from `tddy-web`, `tddy-session-create-web` and `tddy-workqueue-web`
+- the 17 files' Bazel targets
+- an order-independent assertion in `tddy-session-activity`'s cursor post-tool-use test
+
+## Boundaries
+
+This PR does not touch:
+
+- building any web package with Bazel
+- tests that need a host tool, LiveKit, rust-analyzer or qemu
+
+## Placement
+
+**Streak:** `#bazel-only-rust` — 5 of 16
+**Unit:** standalone
+**Base:** `master`
+**Snapshot mode:** full — the worktree builds Rust
+**Why standalone:** its branch needs no other open PR of the streak. 15/16 drop-cargo needs it on `master` and is cut only then.
+
+## Dependencies
+
+None. This PR needs nothing another open PR of the streak delivers.
+
+## Draft PR contract
+
+The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
+
+- the `BUILD.bazel` files that export fixtures from `tddy-web`, `tddy-session-create-web` and `tddy-workqueue-web`
+- the 17 files' Bazel targets
+- an order-independent assertion in `tddy-session-activity`'s cursor post-tool-use test
+
+## Green wave
+
+**Wave:** 1 of 4
+**Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
+**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests, 6/16 rust-lint, 7/16 bazel-test-shards, 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
+**Blocks:** no open PR; 15/16 drop-cargo waits for it to land
+
+The streak's dependency edges (all of them behaviour needs):
+
+    1/16 release-build ⇒ 11/16 dev-scripts, 12/16 snapshot-packages
+    2/16 capability-tests ⇒ 13/16 livekit-tests
+    3/16 desktop-linux ⇒ 14/16 desktop-bundle
+    1/16 … 14/16 ⇒ 15/16 drop-cargo ⇒ 16/16 single-api-build   (15 and 16 are cut from master after 1–14 land)
+    4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16: no edge to another open PR
+
+## Prerequisites
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-subagent-worktree.md](../todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md)
+
+All seven files run.
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-session-worktree.md](../todo/2026-12-22-bazel-tests-tddy-session-worktree.md)
+
+Both remaining files run.
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-integration-tests.md](../todo/2026-12-22-bazel-tests-tddy-integration-tests.md)
+
+All three files run.
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-session-activity.md](../todo/2026-12-22-bazel-tests-tddy-session-activity.md)
+
+The assertion no longer depends on key order.
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-sandbox.md](../todo/2026-12-22-bazel-tests-tddy-sandbox.md)
+
+The file runs.
+
+### ⚠ DURING — [2026-12-14-ci-did-not-run-start-session-args-parity.md](../todo/2026-12-14-ci-did-not-run-start-session-args-parity.md)
+
+This node puts that suite in Bazel's run; check that entry's own closing condition at wrap.
+
+### ⚠ DURING — [2026-12-22-bazel-tests-tddy-tool-engine.md](../todo/2026-12-22-bazel-tests-tddy-tool-engine.md)
+
+Three of its six files are this node's, the other three are capability-tests'. Remove this node's rows; whichever of the two lands second deletes the file.
+
+## Scope
+
+- [ ] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
+- [ ] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
+- [ ] Declare the binaries the two sandbox files start.
+- [ ] Compare parsed JSON values in the session-activity test and drop the skip.
+- [ ] Run each with `--runs_per_test=20` before removing its `excluded` line.
+- [ ] Delete the TODO files this closes.
+- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [ ] Guides and feature docs describe the new state
+
+## Technical Changes
+
+### State A (Current)
+
+The TODO files name each cause. Two git causes are out of date: the stub now has remotes, diffs and merges.
+
+### State B (Target)
+
+Each of the 17 files is a hermetic target. `excluded` lines remain only for LiveKit, rust-analyzer and VM suites, which other nodes of this streak own.
+
+### Delta (What's Changing)
+
+- **tddy-subagent-worktree** (`packages/tddy-subagent-worktree`): 7 git files run on the stub
+- **tddy-session-worktree** (`packages/tddy-session-worktree`): 2 files run
+- **tddy-integration-tests** (`packages/tddy-integration-tests`): 3 git files run on the stub
+- **tddy-tool-engine** (`packages/tddy-tool-engine`): 3 files read web fixtures as data
+- **tddy-sandbox** (`packages/tddy-sandbox`): `context_manifest_acceptance` runs
+- **tddy-sandbox-testkit** (`packages/tddy-sandbox-testkit`): `sandbox_runner_behavior_acceptance` runs
+- **tddy-session-activity** (`packages/tddy-session-activity`): one skipped in-crate test runs
+- **CI and scripts**: see *Responsibility*.
+
+## Implementation Milestones
+
+1. [ ] Export the web fixtures from file-only `BUILD.bazel` packages and give them to the three tool-engine files as `test_data`.
+2. [ ] Run the 12 git files on the stub; fix the helper that bypasses `tddy-git-exec`, or extend the stub where it refuses.
+3. [ ] Declare the binaries the two sandbox files start.
+4. [ ] Compare parsed JSON values in the session-activity test and drop the skip.
+5. [ ] Run each with `--runs_per_test=20` before removing its `excluded` line.
+6. [ ] Delete the TODO files this closes.
+
+## Testing Plan
+
+**Test level:** integration for the scripts, run against a stand-in `bazel` that records its arguments, and data tests that read the workflows and lists.
+The real builds are exercised by the PR's own checks. No cargo runs on the planning host: Rust is built and tested with Bazel, scripts with Bun.
+
+## Acceptance Tests
+
+`scripts/bazel-excluded-tests.test.ts`
+
+- no subagent-worktree, session-worktree or integration-tests file is excluded
+- no tool-engine test is excluded for want of a web fixture
+- no sandbox or sandbox-testkit file is excluded
+- no in-crate test is skipped only under Bazel
+- the web packages export the fixtures the Rust tests read
+
+## Technical Debt & Production Readiness
+
+None recorded yet.
+
+## Decisions & Trade-offs
+
+- Fixtures are exported, not copied: a copy would drift from the web test that owns it.
+
+## Refactoring Needed
+
+None recorded yet.
+
+## Validation Results
+
+None yet.
+
+## TODO
+
+- [x] Record initial discovery
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
+- [x] Create PRD
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Run the touched packages' tests — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Validate tests (/validate-tests)
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Linting and formatting on the touched crates
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
