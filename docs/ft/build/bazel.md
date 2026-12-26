@@ -12,6 +12,10 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 
 - `scripts/bazel-acceptance.sh --all` builds every crate on Bazel and runs its tests, outside nix,
   and exits 0 only when all pass.
+- On a pull request the `Bazel` check builds and tests what the change reaches, in shards, names each failing Rust
+  test as the cargo checks do, and also builds the affected libraries and binaries with `-c opt`, the configuration
+  master ships, so that code which breaks only in a release build fails the pull request
+  ([ci.md § Bazel check](../../dev/guides/ci.md#bazel-check)).
 - A crate on Bazel builds as a library (and its binaries), with its in-crate tests and each
   `tests/*.rs` file as test targets — the same tests cargo runs, unchanged.
 - A test that reads the workspace as cargo sees it (an architecture test over sibling crates' manifests and
