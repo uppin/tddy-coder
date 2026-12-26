@@ -51,6 +51,7 @@ fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_
 
     // When
     tddy_session_activity::session_deletion::delete_session_directory(
+        &tddy_workspace_bins::git_stub::git_program(),
         &sessions_base,
         SESSION,
         None,
