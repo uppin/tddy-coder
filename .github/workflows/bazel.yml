@@ -102,7 +102,7 @@ jobs:
             pkg-config zsh tmux openssh-client openssh-server ripgrep
 
       # The jail suites make unprivileged user namespaces, which the image's AppArmor policy refuses;
-      # without this they skip themselves and report as passed. It would also make Bazel switch its own
+      # without this they skip themselves, which the runner reports as a failure. It would also make Bazel switch its own
       # actions to linux-sandbox, which .bazelrc's ci config does not let it.
       - name: Allow unprivileged user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

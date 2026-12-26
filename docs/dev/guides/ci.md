@@ -336,11 +336,12 @@ tests among them pass.
   list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
 - **Capability tests**: the runner is called with `--capabilities host-tools,host-root,cgroups`
   ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites the job sets
-  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves and pass, and runs
+  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs
   the step inside a `systemd-run -p Delegate=yes` unit, after shutting down the Bazel server the query
   started, so the tests get a cgroup subtree they may write. `build:ci` keeps Bazel on
   `processwrapper-sandbox`: lifting the restriction would otherwise move every action and hermetic test to
-  `linux-sandbox`.
+  `linux-sandbox`. A test of these three sets that skips itself fails the run, which names it: the runner
+  reads the targets' logs.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
   `seatbelt` tests are built, never run here.
 - **Cache**: every run restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the downloads);

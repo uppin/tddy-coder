@@ -204,8 +204,9 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   A test makes its scopes under its own cgroup, which it inherits from the Bazel **server**: run
   `bazel shutdown`, then Bazel inside a delegated unit (`systemd-run -p Delegate=yes …`, as
   `.github/workflows/bazel.yml` does). Where unprivileged user namespaces are refused (Ubuntu 24.04's
-  `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and **report as passed**;
-  read the `test.log` before counting them as run.
+  `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and return, which libtest
+  **reports as passed**. The acceptance runner fails on that for a capability you name (below); after a bare
+  `bazel test`, read the `test.log` (with `--test_arg=--show-output`) before counting them as run.
 
 - **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
   their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
@@ -224,8 +225,7 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
 
-A missing host tool fails the run loudly; the user-namespace skip above is the one way a test passes
-without running. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
+A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a
 `bazel test --config=<tag>` of its own after the hermetic run, and reports the rest as built and not run,
 naming the command:
@@ -233,6 +233,19 @@ naming the command:
 ```bash
 scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups bazel/acceptance/<node>.txt
 ```
+
+**Naming a capability says the host offers it, so each of its tests has to run there.** A test that finds its
+host unsuitable and returns says so on a line starting `SKIP:` or `Skipping:`, and libtest counts it as
+passed. The runner therefore runs a named capability with `--test_arg=--show-output` (libtest drops a passing
+test's output otherwise), reads each target's `test.log` and fails on such a line, naming the target, the
+test and the reason. A target that passed and wrote no log fails the run too: nothing then says it ran. A
+test that skips itself has to announce it this way; one that returns without a word passes unseen. Tests in
+no named set, the hermetic run and the `seatbelt` tests macOS runs unasked are not held to this.
+
+A non-hermetic target is not tagged `manual`, so a wildcard runs it: `bazel test //packages/<crate>:all`
+includes the crate's `nonhermetic-*` targets, `host-root` ones among them, without any `--config`. Pass
+`--test_tag_filters=-nonhermetic` for the hermetic ones only. None of them runs as root: they run as the
+caller, on temporary directories.
 
 Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
 names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
