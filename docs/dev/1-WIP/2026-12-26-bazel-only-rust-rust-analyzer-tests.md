@@ -97,18 +97,19 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 
 ## Scope
 
-- [ ] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
-- [ ] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
-- [ ] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
-- [ ] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
+- [x] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
+- [x] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
+- [x] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
+- [x] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
 - [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
-- [ ] Delete the 58 `excluded` lines and the TODO file.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Delete the 58 `excluded` lines and the TODO file.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 - [x] A server that exits fails its pending and later requests at once, saying how it ended (`tddy-lsp`)
 - [x] An empty outline from a loading server is not believed: the engine waits, bounded by the loading silence
 - [x] A document that is not on disk is closed only once the server has loaded
 - [x] Nothing that needs types is asked of a loading server
+- [ ] rust-analyzer is started with cache priming off, by the restructure crate and `LspAllowList::rust_only`
 
 ## Technical Changes
 
@@ -131,12 +132,12 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 
 ## Implementation Milestones
 
-1. [ ] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
-2. [ ] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
-3. [ ] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
-4. [ ] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
+1. [x] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
+2. [x] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
+3. [x] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
+4. [x] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
 5. [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
-6. [ ] Delete the 58 `excluded` lines and the TODO file.
+6. [x] Delete the 58 `excluded` lines and the TODO file.
 
 ## Testing Plan
 
@@ -167,9 +168,16 @@ None recorded yet.
 - The component of the pinned Rust release, not the nightly rust-analyzer the nix shell has: the proc-macro server must match rustc.
 - The two defects are fixed here and not in a PR of their own: this PR exposed them, its suites cannot pass
   without the fixes, and restructure-bazel (#1405) builds on it (orchestrator, 2026-12-26).
-- Type requests are held in the engine before every send, rather than raising the `ContentModified` retry count: the
-  server never answers once its cycle is poisoned. The index daemon's navigation queries are not held; see the TODO.
-- The 6 s `ContentModified` bound stays: the one failure it was blamed for was the poisoned cycle. The TODO that
+- **Cache priming is off**, because the end of priming cancels what is running and can leave a cycle the server never
+  answers (measured: 7 of 303 replayed sessions with priming, 0 of 302 without). Rejected: `diagnostics.enable = false`
+  also takes away the diagnostics a client pulls; advertising pull diagnostics stops only the server's own computation,
+  not a query in flight from any caller, and needs `tddy-lsp` to merge `cargo check`'s pushed findings; opening the
+  document only after the load covers the engine alone, and no reload.
+- Type requests are held in the engine before every send, rather than raising the `ContentModified` retry count: a
+  loading server answers from part of the crate graph. This was first written as the fix for
+  `extract_method_guard_lift`; it is not, and the suite failed again with it in place. The index daemon's navigation
+  queries are not held; see the TODO.
+- The 6 s `ContentModified` bound stays: the failures blamed on it were a poisoned cycle. The TODO that
   blamed a busy host, written by this PR, is deleted.
 - `RustBackend::request` fell under sixty lines, so it leaves `DEFERRED_BY_BACKEND_FN_SIZES`.
 - The close is held only for a document that is not on disk, the one case that stops the server, so resolving

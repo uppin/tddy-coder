@@ -928,12 +928,17 @@ narrated, is bounded by the loading silence above, and nothing is written while 
 really declares nothing is answered as soon as the server is loaded, and a server that never reports
 its loading is taken at its word.
 
-**Nothing that needs types is asked of a loading server.** rust-analyzer 1.94.1 cancels what is in
-flight when a load ends, and a type query cancelled inside a cycle is then refused with
-`ContentModified` until the next edit, however long the client waits. So hover, rename,
-code actions, references, semantic tokens and pull diagnostics are held while the server says it is
-loading, before every send, which covers a reload after an edited manifest as well as the first load.
-The wait is narrated and bounded by the loading silence above.
+**rust-analyzer is started with cache priming off.** rust-analyzer 1.94.1 frees memory when priming ends, which
+cancels whatever is running without anything having changed, and a type query cancelled inside a cycle is then refused
+with `ContentModified` until the next edit, however long the client waits. Its own diagnostics of an open document are
+enough: in 303 replays of one recorded session 7 left the server unable to answer a code action, and none of 302 did
+with priming off. Every rust-analyzer the workspace starts is told so (`rust_analyzer_settings` in `tddy-lsp`). The
+caches priming filled ahead of time are filled by the first query that needs them.
+
+**Nothing that needs types is asked of a loading server**, which answers from what it has read so far. Hover, rename,
+code actions, references, semantic tokens and pull diagnostics are held while the server says it is loading, before
+every send, which covers a reload after an edited manifest as well as the first load. The wait is narrated and bounded
+by the loading silence above.
 
 **Closing a document waits for the load when the document is not on disk.** rust-analyzer 1.94.1 exits
 on a `didClose` that reaches it during its load for a file that is not there, such as a plan's
