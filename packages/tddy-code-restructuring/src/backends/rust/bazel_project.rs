@@ -1,0 +1,133 @@
+//! What rust-analyzer is told about a Bazel workspace.
+//!
+//! Left to itself rust-analyzer describes a workspace with `cargo metadata`, whose features and `cfg`s
+//! are not the ones Bazel compiles with, and whose build scripts it runs with cargo. A Bazel workspace
+//! is described to it instead by rules_rust's generator, the same description its own editor setup
+//! uses, passed inline as `linkedProjects`. A cargo workspace's launch is untouched.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::{json, Value};
+use tddy_lsp::RootSettingsSource;
+
+use crate::bazel::{Bazel, STARTUP_OPTION};
+use crate::spawn_record::SpawnRecorder;
+use crate::RustBuild;
+
+/// rules_rust's generator of a rust-analyzer project, which prints it as discovery messages.
+const DISCOVER: &str = "@rules_rust//tools/rust_analyzer:discover_bazel_rust_project";
+
+/// The description of a Bazel workspace, made by the workspace's own rules_rust.
+#[derive(Debug, Clone, Default)]
+pub struct BazelProject {
+    bazel: Bazel,
+}
+
+impl BazelProject {
+    /// Descriptions made with `bazel`.
+    pub fn with(bazel: Bazel) -> Self {
+        Self { bazel }
+    }
+}
+
+impl RootSettingsSource for BazelProject {
+    fn command(&self, root: &Path) -> Result<Option<Command>, String> {
+        let fs = &tddy_fs::DiskFs;
+        let build = RustBuild::of_workspace(fs, root, &BTreeSet::new())
+            .map_err(|error| error.to_string())?;
+        if build == RustBuild::Cargo {
+            return Ok(None);
+        }
+        let program = self.bazel.program(fs).map_err(|error| error.to_string())?;
+        let arguments = [
+            "run".to_string(),
+            DISCOVER.to_string(),
+            "--".to_string(),
+            // The generator runs Bazel itself: the same one, with the same startup options, so
+            // neither restarts the other's server.
+            "--bazel".to_string(),
+            program.display().to_string(),
+            format!("--bazel_startup_option={STARTUP_OPTION}"),
+        ];
+        self.bazel
+            .command(&SpawnRecorder::discard(), fs, root, &arguments)
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+
+    fn settings(&self, mut options: Value, output: &str) -> Result<Value, String> {
+        options["linkedProjects"] = json!([project_in(output)?]);
+        // The check a description names builds a target on every save; the run has its own gate.
+        options["checkOnSave"] = json!(false);
+        Ok(options)
+    }
+
+    fn describe(&self) -> String {
+        format!("the rules_rust project of a Bazel workspace ({:?})", self.bazel)
+    }
+}
+
+/// The project among the generator's discovery messages: one JSON object a line, progress first, then
+/// `finished` with the project or `error` with why there is none.
+fn project_in(output: &str) -> Result<Value, String> {
+    let message = output
+        .lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|message| message["kind"] == "finished" || message["kind"] == "error");
+    match message {
+        Some(mut message) if message["kind"] == "finished" => Ok(message["project"].take()),
+        Some(message) => Err(format!(
+            "rules_rust could not describe the workspace: {}",
+            message["error"].as_str().unwrap_or("it gave no reason")
+        )),
+        None => Err("rules_rust described no project".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_finished_message_s_project_becomes_the_linked_project() {
+        // Given what the generator prints
+        let output = "{\"kind\":\"progress\",\"message\":\"working\"}\n\
+                      {\"kind\":\"finished\",\"buildfile\":\"/w/BUILD.bazel\",\
+                      \"project\":{\"crates\":[]}}\n";
+
+        // When the launch's settings are made from it
+        let settings = BazelProject::default()
+            .settings(json!({"imports": {"merge": {"glob": false}}}), output)
+            .expect("a project");
+
+        // Then the project is linked inline, beside the settings the launch had
+        assert_eq!(
+            settings,
+            json!({
+                "imports": {"merge": {"glob": false}},
+                "linkedProjects": [{"crates": []}],
+                "checkOnSave": false,
+            })
+        );
+    }
+
+    #[test]
+    fn the_generator_s_error_is_the_refusal() {
+        // Given a generator that failed
+        let output = "{\"kind\":\"error\",\"error\":\"no such package\",\"source\":null}\n";
+
+        // When the launch's settings are made from it
+        let refused = BazelProject::default()
+            .settings(json!({}), output)
+            .expect_err("no project");
+
+        // Then its reason is given
+        assert_eq!(
+            refused,
+            "rules_rust could not describe the workspace: no such package"
+        );
+    }
+}

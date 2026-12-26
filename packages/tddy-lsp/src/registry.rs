@@ -173,6 +173,10 @@ impl LspRegistry {
             .launch_spec(&key.language)
             .cloned()
             .ok_or_else(|| LspError::LanguageNotAllowed(key.language.as_str().to_string()))?;
+        // Before the handshake is timed: what this root's settings are made with may build the tree.
+        let spec = spec
+            .settled_at(&key.root, self.spawn_observer.as_deref())
+            .await?;
 
         let channel = TaskChannel::output_only("0", "lsp", ChannelKind::Combined);
         let (client_tx, client_rx) = oneshot::channel();
@@ -287,6 +291,14 @@ impl LspRegistry {
             }
         }
         reaped
+    }
+
+    /// Cancel and drop `key`'s server, so the next caller starts a fresh one: for a host that knows
+    /// what the server was started with no longer describes its root.
+    pub async fn release(&self, key: &LspKey) {
+        if let Some((service, _)) = self.services.lock().await.remove(key) {
+            self.task_registry.cancel_task(&service.task_id).await;
+        }
     }
 
     /// The live service for `key`, if one is currently running.

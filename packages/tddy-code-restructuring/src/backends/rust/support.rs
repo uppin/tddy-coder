@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_lsp::registry::workspace_root_within_on;
-use tddy_lsp::{LanguageId, LaunchSpec, LspError};
+use tddy_lsp::{LanguageId, LaunchSpec, LspError, RootSettings};
 
+use super::bazel_project::BazelProject;
 use super::RustBackend;
 use crate::language::{LanguageSupport, ServerHandle};
 use crate::registry::LanguageBackend;
@@ -56,6 +57,8 @@ impl RustSupport {
         LaunchSpec::new(self.program.clone())
             .with_capabilities(super::client_capabilities())
             .with_initialization_options(super::server_settings())
+            // A Bazel workspace's server is told what Bazel builds, not what cargo would.
+            .with_root_settings(RootSettings::new(BazelProject::default()))
             .with_language_id(self.id().as_str())
     }
 }

@@ -28,6 +28,7 @@ use tddy_lsp::client::LspClient;
 use tddy_lsp::LanguageId;
 use tokio_util::sync::CancellationToken;
 
+pub mod bazel_project;
 mod chatter;
 mod code_action_op;
 mod declarations;
