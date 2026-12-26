@@ -76,6 +76,7 @@ def tddy_rust_crate(
         proc_macro_deps = [],
         crate_features = [],
         bins = {},
+        bin_unit_tests = [],
         examples = {},
         lib = True,
         excluded_tests = [],
@@ -133,6 +134,8 @@ def tddy_rust_crate(
         crate_features: the package's own features as cargo resolves them for the workspace.
         bins: Cargo `[[bin]]` name → source file, for a package that has a library too.
         lib: False for a bin-only package; `bins` then holds its one binary.
+        bin_unit_tests: names of `bins` whose own `#[cfg(test)]` tests (`cargo test --bin <name>`) get a target,
+            `bin-<name>-unit`. Without one neither Bazel nor the lint compiles them.
         examples: Cargo example name → source file. The package needs a library.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         nonhermetic_tests: `tests/<stem>.rs` files that require host capabilities Bazel's sandbox
@@ -396,6 +399,21 @@ def tddy_rust_crate(
             testonly = testonly or bin_name in testonly_bins,
             **common
         )
+        if bin_name in bin_unit_tests:
+            rust_test(
+                name = "bin-" + bin_name + "-unit",
+                crate = ":" + (name if not lib else "bin-" + bin_name),
+                deps = test_deps,
+                proc_macro_deps = test_proc_macros,
+                data = package_files + test_data + bin_data,
+                env = run_env,
+                edition = edition,
+                version = _VERSION,
+                crate_features = crate_features,
+                rustc_env = test_env,
+                testonly = True,
+                target_compatible_with = target_compatible_with,
+            )
 
     # Cargo builds an example against the library with the dev-dependencies too, so it is `testonly` like a test.
     if examples and not lib:
@@ -418,7 +436,10 @@ def tddy_rust_crate(
             visibility = visibility,
         )
 
-    support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
+    # `tests/fixtures/` holds data a test reads, not modules of it: left out of the sources, which the
+    # lint format-checks one by one (cargo fmt follows `mod` declarations only). A fixture a test does
+    # compile is still there for rustc, in `compile_data`.
+    support_srcs = native.glob(["tests/*/**/*.rs"], exclude = ["tests/fixtures/**"], allow_empty = True)
     integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
     for test_src in per_test_data:
         if test_src not in integration_tests:
