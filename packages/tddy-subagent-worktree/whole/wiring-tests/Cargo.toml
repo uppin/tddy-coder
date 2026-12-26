@@ -1,0 +1,19 @@
+[package]
+name = "tddy-subagent-worktree-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-subagent-worktree that drive its per-call rule with tddy-tool-engine's executor: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "fs"] }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-subagent-worktree = { path = "../.." }
+tddy-task = { path = "../../../tddy-task" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
