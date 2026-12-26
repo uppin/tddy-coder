@@ -32,6 +32,11 @@ function runSuite(bazel: FakeBazel, args: string[], image: string | undefined = 
   return { status: run.status, output: `${run.stdout}${run.stderr}` };
 }
 
+const passes = (passed: number) => `test result: ok. ${passed} passed; 0 failed; 0 ignored\n`;
+
+/** The test targets a `bazel test` call names. */
+const targetsOf = (bazel: FakeBazel) => bazel.callsOf("test").flat().filter((arg) => arg.startsWith("//"));
+
 /** A shell script without its comment lines. */
 const codeOf = (script: string) => script.replace(/^\s*#.*$/gm, "");
 const A_CARGO_BUILD = /\bcargo\s+(build|run|test)\b/;
@@ -108,6 +113,103 @@ describe("bazel-vm-tests.sh", () => {
   });
 });
 
+describe("bazel-vm-tests.sh, a run that proved nothing", () => {
+  test.each([
+    ["runs no test", passes(0), "no test passed"],
+    ["prints a cached result", `//packages/x:y (cached) PASSED in 0.1s\n${passes(6)}`, "cached"],
+    ["says a test is skipping", `skipping production test: no image\n${passes(6)}`, "skipping"],
+    ["reports no result at all", "PASSED\n", "no test passed"],
+  ])("fails when Bazel %s", (_, printed, complaint) => {
+    // Given
+    const bazel = aFakeBazel({ prints: { test: printed } });
+
+    // When
+    const result = runSuite(bazel, [SUITE]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(complaint);
+  });
+
+  test("fails when a suite of the whole set reported no result", () => {
+    // Given one result for ten suites
+    const bazel = aBazelWhoseSuitePasses(6);
+
+    // When
+    const result = runSuite(bazel, ["--all"]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("1 reported a result");
+  });
+
+  test("fails when Bazel fails, whatever was printed", () => {
+    // Given
+    const bazel = aFakeBazel({ prints: { test: passes(6) }, exits: { test: 3 } });
+
+    // When
+    const result = runSuite(bazel, [SUITE, "--expect", "6"]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("exit 3");
+  });
+
+  test("an expected count that is no number is refused", () => {
+    // Given
+    const bazel = aFakeBazel();
+
+    // When
+    const result = runSuite(bazel, [SUITE, "--expect", "all"]);
+
+    // Then
+    expect(result.status).toBe(2);
+    expect(bazel.calls()).toEqual([]);
+  });
+});
+
+describe("bazel-vm-tests.sh, which targets it runs", () => {
+  test("every suite with --all, each with its ignored tests", () => {
+    // Given
+    const bazel = aBazelWhoseSuitePasses(6);
+
+    // When
+    runSuite(bazel, ["--all"]);
+
+    // Then
+    expect(targetsOf(bazel)).toContain(`//packages/tddy-e2e:nonhermetic-test-vm_cgroups_acceptance`);
+    expect(targetsOf(bazel)).not.toContain("//packages/tddy-vm:nonhermetic-test-library_unit");
+    expect(bazel.callsOf("test").flat()).toContain("--test_arg=--ignored");
+  });
+
+  test("the qemu-img targets with --qemu-img, which boot nothing and need no image", () => {
+    // Given
+    const bazel = aBazelWhoseSuitePasses(6);
+
+    // When
+    runSuite(bazel, ["--qemu-img"], "");
+
+    // Then
+    expect(targetsOf(bazel)).toContain("//packages/tddy-vm:nonhermetic-test-library_unit");
+    expect(targetsOf(bazel)).toContain("//packages/tddy-vm-testkit:nonhermetic-test-vm_library_acceptance");
+    expect(targetsOf(bazel)).not.toContain(`//packages/tddy-vm-testkit:nonhermetic-test-${SUITE}`);
+    expect(bazel.callsOf("test").flat()).not.toContain("--test_arg=--ignored");
+  });
+
+  test("gives the tests this shell's PATH and the image as an absolute path", () => {
+    // Given
+    const bazel = aBazelWhoseSuitePasses(6);
+    const image = aBaseImage();
+
+    // When
+    runSuite(bazel, [SUITE], image);
+
+    // Then
+    expect(bazel.callsOf("test").flat()).toContain(`--test_env=PATH=${process.env.PATH}`);
+    expect(bazel.callsOf("test").flat()).toContain(`--test_env=TDDY_CLOUDINIT_BASE_IMAGE=${image}`);
+  });
+});
+
 describe("whoever runs the VM suites", () => {
   test.each([".github/workflows/vm-tests.yml", "vm-tests", "run-vm-testkit"])(
     "%s runs them through scripts/bazel-vm-tests.sh and builds nothing with cargo",
@@ -127,10 +229,11 @@ describe("whoever runs the VM suites", () => {
 
   test("the builder guest builds once, with ./release", () => {
     // When
-    const recipe = read("packages/tddy-vm-testkit/src/builder_vm.rs");
+    const commands = read("packages/tddy-vm-testkit/src/recipes.rs");
+    const builder = read("packages/tddy-vm-testkit/src/builder_vm.rs");
 
     // Then
-    expect(recipe).toContain("&& ./release");
-    expect(recipe).not.toContain("cargo build");
+    expect(commands).toContain("&& ./release");
+    expect(`${commands}${builder}`).not.toContain("cargo build");
   });
 });
