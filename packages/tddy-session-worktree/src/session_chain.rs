@@ -308,19 +308,28 @@ pub fn select_worktree_base_ref(
     }
 }
 
+/// The branch a session is being spawned on: the repository, the work item, and the new branch's name.
+pub struct SpawnedBranch<'a> {
+    pub repo_root: &'a Path,
+    pub work_item_id: &'a str,
+    pub new_branch_name: &'a str,
+}
+
 /// Resolve the chain integration base for session spawn, honoring runtime `work_queue_parent` over a
 /// persisted `worktree_integration_base_ref` when both are present.
-#[allow(clippy::too_many_arguments)]
 pub fn resolve_chain_base_for_session_spawn(
     git: &GitProgram,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
-    repo_root: &Path,
-    work_item_id: &str,
-    new_branch_name: &str,
+    spawned: SpawnedBranch<'_>,
     persisted_worktree_integration_base_ref: Option<&str>,
 ) -> Result<Option<String>, String> {
+    let SpawnedBranch {
+        repo_root,
+        work_item_id,
+        new_branch_name,
+    } = spawned;
     if let Some(sp) = work_queue_parent {
         return resolve_chain_base_ref(
             git,

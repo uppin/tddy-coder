@@ -14,7 +14,7 @@ use tddy_changeset::session_lifecycle::unified_session_dir_path;
 use tddy_changeset::work_queue_fixtures::write_changeset_with_stack;
 use tddy_changeset::Changeset;
 use tddy_session_worktree::session_chain::{
-    resolve_chain_base_for_session_spawn, resolve_chain_base_ref,
+    resolve_chain_base_for_session_spawn, resolve_chain_base_ref, SpawnedBranch,
 };
 
 fn scratch(label: &str) -> PathBuf {
@@ -275,9 +275,11 @@ fn spawn_returns_none_when_no_stack_parent_and_no_persisted_field() {
         tddy_fs_testing::disk_fs(),
         &base.join("sessions"),
         None,
-        &repo,
-        "",
-        "feature/any",
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: "feature/any",
+        },
         None,
     );
 
@@ -308,9 +310,11 @@ fn spawn_returns_persisted_field_when_no_stack_parent() {
         tddy_fs_testing::disk_fs(),
         &base.join("sessions"),
         None,
-        &repo,
-        "",
-        "feature/any",
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: "feature/any",
+        },
         Some("origin/feature/persisted"),
     );
 
@@ -364,9 +368,11 @@ fn spawn_work_queue_parent_takes_precedence_over_persisted_field() {
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some(orchestrator_id),
-        &repo,
-        "",
-        child_branch,
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: child_branch,
+        },
         Some("origin/feature/stale-persisted"),
     );
 
