@@ -14,7 +14,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   `bazel/binaries.tsv` is the one list of which target builds which binary.
 - `./test` and `./verify` run Rust tests with Bazel, taking cargo's arguments (`-p`, `--test`, `--lib`, a test
   name, what follows `--`), on a host with neither nix nor cargo; the output is in `.verify-result.txt` and a name
-  that matches no test fails. `./web-dev`, `./desktop-dev`, `./run-index-daemon` and `./snapshot-mode build-local`
+  that matches no test fails. `./web-dev`, `./desktop-dev`, `./run-index-daemon`, `./claude-sandbox` and `./snapshot-mode build-local`
   build the binaries they start with Bazel
   ([guide § Tests and launchers](../../dev/guides/bazel.md#tests-and-launchers)).
 - `scripts/bazel-acceptance.sh --all` builds every crate on Bazel and runs its tests, outside nix,

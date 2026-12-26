@@ -52,8 +52,8 @@ No user of the product sees a change. Contributors run the same commands.
 
 ## Acceptance Criteria
 
-- [ ] `./test -p tddy-core` works on a host without nix
-- [ ] `./web-dev --build` starts a stack from Bazel-built binaries
+- [x] `./test -p tddy-core` works on a host without nix
+- [x] `./web-dev --build` starts a stack from Bazel-built binaries
 
 ## References
 

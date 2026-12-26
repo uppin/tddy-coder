@@ -84,7 +84,8 @@ What differs from a binary cargo builds, and matters to product code:
 `scripts/bazel-bins.sh`: `./web-dev` builds `BUILD_TARGETS` (binary names of `bazel/binaries.tsv`, or Cargo
 packages) and `--build` adds the `dev` set, `./desktop-dev` builds the `dev` set, and `./run-index-daemon` builds
 `tddy-index-daemon` (with `tddy-tools` under `--warm`). The daemon, Vite, `tauri dev` and rust-analyzer still run
-in the nix dev shell.
+in the nix dev shell. `./claude-sandbox` stages `tddy-sandbox-app`, `tddy-tools` and `tddy-sandbox-runner` into
+`target/debug`, or `target/release` with `--release`.
 
 In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel-run.sh` and
 `scripts/bazel-acceptance.sh` refuse with the same error as cargo.
