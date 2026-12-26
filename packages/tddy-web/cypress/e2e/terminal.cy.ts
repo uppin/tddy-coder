@@ -1,7 +1,8 @@
 /**
  * E2E acceptance: terminal content from tddy-demo over LiveKit.
  *
- * Requires: LIVEKIT_TESTKIT_WS_URL, tddy-demo built (cargo build -p tddy-demo).
+ * Requires: LIVEKIT_TESTKIT_WS_URL, tddy-demo built:
+ *   scripts/bazel-bins.sh --profile debug --bin tddy-demo --out target/debug
  *
  * Skipped when LIVEKIT_TESTKIT_WS_URL is not set.
  */

@@ -1,11 +1,12 @@
-//! Acceptance test for `scripts/dev-runtime-binaries.sh` — the one list of cargo packages whose
-//! binaries a running dev stack can invoke, shared by `web-dev --build` and `desktop-dev --build`.
+//! Acceptance test for the `dev` set of `bazel/binaries.tsv` — the one list of binaries a running
+//! dev stack can invoke, staged by `web-dev --build` and `desktop-dev --build` through
+//! `scripts/bazel-bins.sh`.
 
 use std::path::PathBuf;
 
 use tddy_e2e::dev_script_contract::{
-    read_repo_file, verify_runtime_list_covers_installed_siblings, verify_syntax,
-    RUNTIME_BINARIES_SCRIPT,
+    read_repo_file, verify_dev_set_covers_installed_siblings, verify_syntax, BINARIES_TABLE,
+    STAGING_SCRIPT,
 };
 
 fn repo_root() -> PathBuf {
@@ -14,27 +15,27 @@ fn repo_root() -> PathBuf {
         .join("..")
 }
 
-/// `bash -n` must accept the sourced list — both launchers `source` it under `set -euo pipefail`,
-/// so a syntax error there kills the launcher rather than the build.
+/// `bash -n` must accept the staging script — a syntax error there kills the launcher rather than
+/// the build.
 #[test]
-fn dev_runtime_binaries_list_bash_syntax_is_valid() {
+fn the_staging_script_bash_syntax_is_valid() {
     // Given
-    let path = repo_root().join(RUNTIME_BINARIES_SCRIPT);
+    let path = repo_root().join(STAGING_SCRIPT);
 
     // When / Then
     verify_syntax(&path);
 }
 
-/// Every binary `install` ships beside the daemon must be in the `--build` list: the resolvers in
-/// the running stack look for those names next to `current_exe()`, and a dev run resolves the same
-/// way against `target/debug`.
+/// Every binary `install` ships beside the daemon must be in the `dev` set: the resolvers in the
+/// running stack look for those names next to `current_exe()`, and a dev run resolves the same way
+/// against `target/debug`.
 #[test]
-fn dev_runtime_binaries_list_covers_every_installed_sibling() {
+fn the_dev_set_covers_every_installed_sibling() {
     // Given
     let root = repo_root();
-    let runtime_list = read_repo_file(&root, RUNTIME_BINARIES_SCRIPT);
+    let table = read_repo_file(&root, BINARIES_TABLE);
     let install = read_repo_file(&root, "install");
 
     // When / Then
-    verify_runtime_list_covers_installed_siblings(&runtime_list, &install);
+    verify_dev_set_covers_installed_siblings(&table, &install);
 }
