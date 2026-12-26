@@ -38,8 +38,9 @@ https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
 
 Asset file names never contain the commit, so `/releases/download/snapshot/<asset>`
 URLs stay stable; only the `.deb`'s *package version* does. The release notes
-state the glibc floor the smoke step measured — every shipped binary ran on
-stock Ubuntu 22.04 and 24.04 (floor: glibc 2.35).
+state the glibc floor of the command-line binaries, the newest glibc symbol any
+of them requires (2.25 as of 2026-12-26; at most 2.31, the sysroot's) — and
+every shipped binary ran on stock Ubuntu 22.04 and 24.04.
 
 ## What master CI builds
 
@@ -52,8 +53,9 @@ stock Ubuntu 22.04 and 24.04 (floor: glibc 2.35).
   `target/debug/` path.
 - A check-less **cache feed** still compiles the debug workspace and test
   targets so PR runs restore warm caches. PR runs are unchanged.
-- `Snapshot package (<triple>)` makes the binaries portable (`patchelf`) and
-  smoke-runs them; `Snapshot desktop (<triple>)` builds the desktop bundles.
+- `Snapshot package (<triple>)` checks that the binaries are portable
+  (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
+  smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` builds the desktop bundles.
 
 ## The desktop bundles
 

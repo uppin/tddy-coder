@@ -89,15 +89,15 @@ Looks already fixed: `package-deb.sh` reads install's list. Confirm and close it
 
 ## Scope
 
-- [ ] Implement the check with `readelf`.
-- [ ] Replace the patching step in both jobs; write the measured floor to `glibc-floor.txt` as today.
-- [ ] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
-- [ ] Update `snapshot-workflow.test.ts`.
-- [ ] Delete `downgrade-weak-glibc.py` and its callers.
+- [x] Implement the check with `readelf`.
+- [x] Replace the patching step in both jobs; write the measured floor to `glibc-floor.txt` as today.
+- [x] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
+- [x] Update `snapshot-workflow.test.ts`.
+- [x] Delete `downgrade-weak-glibc.py` and its callers.
 - [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot package` jobs pass: they run only on master otherwise. That input is in this branch already, because this PR is stacked on it.
 - [ ] Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -116,11 +116,11 @@ The jobs check portability instead of creating it, then smoke, pack and upload. 
 
 ## Implementation Milestones
 
-1. [ ] Implement the check with `readelf`.
-2. [ ] Replace the patching step in both jobs; write the measured floor to `glibc-floor.txt` as today.
-3. [ ] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
-4. [ ] Update `snapshot-workflow.test.ts`.
-5. [ ] Delete `downgrade-weak-glibc.py` and its callers.
+1. [x] Implement the check with `readelf`.
+2. [x] Replace the patching step in both jobs; write the measured floor to `glibc-floor.txt` as today.
+3. [x] Drop nix from both jobs; check `package-deb.sh` and the codex-acp download need nothing from it.
+4. [x] Update `snapshot-workflow.test.ts`.
+5. [x] Delete `downgrade-weak-glibc.py` and its callers.
 6. [ ] Before landing, run CI on this branch with `profile=release`, the input 1/16 release-build adds, and make both `Snapshot package` jobs pass: they run only on master otherwise. That input is in this branch already, because this PR is stacked on it.
 7. [ ] Dispatch `snapshot.yml` with `dry_run` on the merged commit and read the asset list.
 
@@ -155,6 +155,10 @@ None recorded yet.
 ## Decisions & Trade-offs
 
 - Check instead of patch: a patch step hides a toolchain regression, a check reports it.
+- The check's ceiling is glibc 2.31, the Bullseye sysroot Bazel links with, not the 2.25 measured today nor the 2.35 of Ubuntu 22.04: anything above 2.31 means the sysroot was not used, and a new use of a symbol at or below it is not a fault.
+- The binaries are packed with mode 755. The artifact download drops modes, so the published tarball held 644 binaries, and the smoke accepted the resulting exit 126 without having run any of them. Names and layout are unchanged.
+- The smoke runs the files extracted from the tarball, and is red on exit 126, 127 or above 128 (a signal). Exit 128 is `tddy-remote-git-repo`'s own answer to `--version`.
+- `examples/echo_server` ships in the tarball, so it is checked and smoke-run like the rest.
 
 ## Refactoring Needed
 
@@ -162,7 +166,11 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+2026-12-26, on a Linux x86_64 host without nix, with the release sets of master's CI run on `b5c691211`:
+
+- The check passes on all 12 binaries of each triple; both floors are 2.25. A host `/bin/ls` (glibc 2.38) and a shell script are refused.
+- The x86_64 job's own steps, check then tarball then smoke (Docker, Ubuntu 22.04 and 24.04), pass. `bun install`, `bun run build` and `package-deb.sh` pass, and the `.deb` and tarball hold the same file list as that run's.
+- aarch64 was not executed, only read with `readelf`.
 
 ## TODO
 
@@ -174,8 +182,8 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)

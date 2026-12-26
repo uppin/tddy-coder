@@ -123,9 +123,8 @@
             pkgs.qemu
             pkgs.xorriso
             pkgs.openssh
-            # CI's snapshot packaging (#snapshot 3/4) rewrites the ELF interpreter and RPATH of the
-            # release binaries with patchelf, and package-deb.sh builds the .deb with dpkg-deb —
-            # both declared here so the same commands run locally (package-deb.test.ts) and in CI.
+            # For local use: package-deb.sh builds the .deb with dpkg-deb (package-deb.test.ts), and
+            # patchelf is what Tauri's Linux bundling expects.
             pkgs.patchelf
             pkgs.dpkg
           ];
