@@ -11,7 +11,7 @@ use tddy_core::agent_activity::{
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::Request;
-use tddy_service::acp_replay::{append_acp_frame, tool_use_frame};
+use tddy_service::acp_replay::{append_acp_frame_on, tool_use_frame};
 use tddy_service::proto::acp::ToolCallStatus;
 use tddy_service::proto::session::{
     ListSessionsRequest, SessionEntry as ProtoSessionEntry, SessionService as SessionServiceTrait,
@@ -250,7 +250,8 @@ async fn a_cursor_session_with_no_hooks_wired_infers_its_status_from_its_acp_tra
     let temp = tempfile::tempdir().unwrap();
     let sessions_base = temp.path().to_path_buf();
     let session_dir = a_cursor_session(&sessions_base, "peer-cursor-1").build();
-    append_acp_frame(
+    append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tool_use_frame(
             3,

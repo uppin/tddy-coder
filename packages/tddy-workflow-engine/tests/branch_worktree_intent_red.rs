@@ -25,11 +25,11 @@ fn merge_persisted_workflow_sets_branch_worktree_intent_context_key() {
         }),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).unwrap();
     let ctx = Context::new();
 
     // When
-    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).unwrap();
+    merge_persisted_workflow_into_context(&tddy_fs_testing::DiskFs, &dir, &ctx).unwrap();
 
     // Then
     assert!(

@@ -84,7 +84,7 @@ async fn tdd_interview_handoff_populates_plan_context() {
     const HANDOFF_MARKER: &str = "TDD_INTERVIEW_HANDOFF_CANNED_ANSWER_XYZZY";
 
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok_without_submit("interview turn complete");
     let plan_json = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task","todo_items":[{"id":"1","title":"Task","done":false}]}"##;
     backend.push_ok(plan_json);

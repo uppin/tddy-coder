@@ -159,7 +159,8 @@ fn staged_copy(staging_id: &str, file_name: &str) -> Option<Vec<u8>> {
 }
 
 fn project_repo_of(host: &Host) -> std::path::PathBuf {
-    let project = tddy_projects::project_storage::find_project(
+    let project = tddy_projects::project_storage::find_project_on(
+        &tddy_fs_testing::DiskFs,
         &host.sessions.path().join("projects"),
         THIS_PROJECT,
     )

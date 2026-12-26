@@ -113,7 +113,8 @@ fn value_of<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
 /// The built-in spec of the coding agent `id`, as a host loads it.
 fn the_spec(id: &str) -> CodingAgentSpec {
     let tools = tempfile::tempdir().expect("a tools directory");
-    let registry = load_agent_registry(tools.path()).expect("the built-in agents load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the built-in agents load");
     CodingAgentSpec::of(registry.get(id).expect("registered")).expect("a coding agent")
 }
 

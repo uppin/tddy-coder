@@ -18,7 +18,7 @@ use tddy_github::pr_api::{
     PrReviewComment, PrSearchHit, PrSearchQuery, PrState,
 };
 use tddy_projects::project_storage::{
-    write_projects, AccountAssignment, ProjectData, ProjectLifecycle,
+    write_projects_on, AccountAssignment, ProjectData, ProjectLifecycle,
 };
 use tddy_tool_engine::work_queue_tools::PrAddress;
 
@@ -195,7 +195,8 @@ fn a_vault_backed_host() -> VaultBackedHost {
     let host = a_stack_host(std::sync::Arc::new(tddy_fs::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
     let (_vault_dir, vaults, access) = access_to_ada_s_vault_without_identifiers();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &host.projects_dir(),
         &[ProjectData {
             project_id: A_PROJECT.to_string(),

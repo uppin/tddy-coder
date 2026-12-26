@@ -81,7 +81,7 @@ fn an_absolute_home_dir_is_refused_at_load() {
     an_agent_with_home_dirs(&tools, "greedy", "[/etc]");
 
     // When the registry is loaded
-    let refused = load_agent_registry(tools.path()).unwrap_err();
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
     // Then it is refused, naming the slot and the directory
     let ToolError::ExtensionRejected { file, message, .. } = refused else {
@@ -101,7 +101,7 @@ fn a_home_dir_that_climbs_out_of_the_home_is_refused_at_load() {
     an_agent_with_home_dirs(&tools, "climber", "[\"../other-user\"]");
 
     // When the registry is loaded
-    let refused = load_agent_registry(tools.path()).unwrap_err();
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
     // Then it is refused
     let ToolError::ExtensionRejected { message, .. } = refused else {

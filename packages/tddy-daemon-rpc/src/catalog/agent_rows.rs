@@ -26,7 +26,7 @@ pub(super) async fn listed_agents(
         Some(registry) => registry.list_assistants().await.map_err(Status::from)?,
         None => Vec::new(),
     };
-    let registry = CodingAgentRegistry::load(&tddy_data_dir.join("tools"))
+    let registry = CodingAgentRegistry::load(&tddy_fs::DiskFs, &tddy_data_dir.join("tools"))
         .map_err(|e| Status::internal(format!("load the coding agent tools: {e}")))?;
     let profiles = load_harness_profiles(&tddy_data_dir.join("agents"));
     let agents = agent_allowlist_rows(config, &assistants)

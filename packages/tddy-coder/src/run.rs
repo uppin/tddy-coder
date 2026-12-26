@@ -4,6 +4,7 @@
 //! with different agent constraints; both convert to Args via From.
 
 use crate::codex_binaries::resolve_codex_binary;
+use crate::livekit_terminal::terminal_and_codex_oauth_for_livekit;
 use crate::provider_route_arg::load_provider_route;
 use crate::spec_backend_build::{create_workflow_backend, BinaryPathFlags};
 use anyhow::Context;
@@ -111,68 +112,6 @@ fn participant_join_from_args(args: &Args) -> (ParticipantJoin, bool) {
     )
 }
 
-/// Virtual terminal + in-memory Codex OAuth state and LiveKit metadata channel for `codex_oauth` JSON.
-fn terminal_and_codex_oauth_for_livekit(
-    view_factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>,
-    mouse: bool,
-) -> (
-    tddy_service::TerminalServiceVirtualTui,
-    tokio::sync::watch::Sender<String>,
-    tokio::sync::watch::Receiver<String>,
-) {
-    let oauth_session: tddy_service::CodexOAuthSession = Arc::new(std::sync::Mutex::new(
-        tddy_service::CodexOAuthSessionState::default(),
-    ));
-    let (metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
-    let scan_buf = Arc::new(std::sync::Mutex::new(String::new()));
-    let session_cl = oauth_session.clone();
-    let meta_cl = metadata_tx.clone();
-    let buf_cl = scan_buf.clone();
-    let hook = Arc::new(move |chunk: &[u8]| {
-        let mut b = match buf_cl.lock() {
-            Ok(g) => g,
-            Err(_) => return,
-        };
-        tddy_service::codex_oauth_scan::append_terminal_scan_buffer(&mut b, chunk, 65_536);
-        let Some(detected) = tddy_service::codex_oauth_scan::scan_codex_oauth_from_buffer(&b)
-        else {
-            return;
-        };
-        let mut g = match session_cl.lock() {
-            Ok(g) => g,
-            Err(_) => return,
-        };
-        let update = match &g.pending {
-            None => true,
-            Some(p) => {
-                p.detected.authorize_url != detected.authorize_url
-                    || p.detected.callback_port != detected.callback_port
-                    || p.detected.state != detected.state
-            }
-        };
-        if !update {
-            return;
-        }
-        g.pending = Some(tddy_service::CodexOAuthPending {
-            detected: detected.clone(),
-        });
-        drop(g);
-        let json = serde_json::json!({
-            "codex_oauth": {
-                "pending": true,
-                "authorize_url": detected.authorize_url,
-                "callback_port": detected.callback_port,
-                "state": detected.state,
-            }
-        })
-        .to_string();
-        let _ = meta_cl.send(json);
-    });
-    let terminal_service =
-        tddy_service::TerminalServiceVirtualTui::with_output_hook(view_factory, mouse, hook);
-    (terminal_service, metadata_tx, metadata_rx)
-}
-
 /// Verify tddy-tools binary is available. Required for claude, cursor, and codex agents.
 /// Skips when agent is stub (uses InMemoryToolExecutor).
 fn verify_tddy_tools_available(agent: &str) -> anyhow::Result<()> {
@@ -240,7 +179,7 @@ fn resolve_agent_for_full_workflow_plain(args: &Args) -> anyhow::Result<String> 
 /// files do not load, or that declares no such session type or more than one, is refused.
 fn declared_tool_session_type(args: &Args) -> anyhow::Result<String> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
-    let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(&tools_dir)
+    let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(&tddy_fs::DiskFs, &tools_dir)
         .map_err(|e| anyhow::anyhow!("load the tool files under {}: {e}", tools_dir.display()))?;
     registry
         .sole_session_type_launching(tddy_coding_agent_specs::LaunchKind::TddyCoder)
@@ -1350,8 +1289,12 @@ fn run_codex_oauth_login(args: &Args) -> anyhow::Result<()> {
     eprintln!(
         "Complete sign-in in a browser on this host; Codex listens on localhost for the callback until finished or interrupted."
     );
-    let mut child = tddy_core::spawn_codex_oauth_login(&codex_bin, &session_dir)
-        .map_err(|e| anyhow::anyhow!("{}", e))?;
+    let mut child = tddy_core::spawn_codex_oauth_login_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &codex_bin,
+        &session_dir,
+    )
+    .map_err(|e| anyhow::anyhow!("{}", e))?;
     let status = child.wait().context("wait on codex login")?;
     if !status.success() {
         anyhow::bail!("codex login exited with status {:?}", status.code());
@@ -1731,6 +1674,7 @@ fn run_daemon(
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str)),
             recipe_arc_for_args(git, args)?,
             tddy_data_dir.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
@@ -1925,7 +1869,7 @@ fn run_daemon(
         if let Some(ref factory) = view_factory {
             grpc_router = grpc_router.add_service(
                 tddy_service::tonic_terminal::terminal_service_server::TerminalServiceServer::new(
-                    tddy_service::TerminalServiceVirtualTui::new(factory.clone(), args.mouse),
+                    tddy_service::TerminalServiceVirtualTui::new(std::sync::Arc::new(tddy_fs::DiskFs), factory.clone(), args.mouse),
                 ),
             );
         }
@@ -2930,7 +2874,13 @@ fn run_goal_plain(
         .context("create session storage dir")?;
     let recipe = recipe_arc_for_args(git, args)?;
     let hooks = recipe.create_hooks(None);
-    let engine = WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend.clone(),
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -3134,7 +3084,13 @@ fn run_full_workflow_tui(
                 .model
                 .as_deref()
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(a));
-            Presenter::new(a, m, recipe_arc_for_args(git, args)?, tddy_data_dir.clone())
+            Presenter::new(
+                a,
+                m,
+                recipe_arc_for_args(git, args)?,
+                tddy_data_dir.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
         }
         None => {
             let m = args
@@ -3146,6 +3102,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(git, args)?,
                 tddy_data_dir.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
         }
     }
@@ -3265,8 +3222,11 @@ fn run_full_workflow_tui(
             intent_tx: intent_tx.clone(),
         };
         let service = tddy_service::TddyRemoteService::new(handle);
-        let terminal_svc =
-            tddy_service::TerminalServiceVirtualTui::new(view_factory.clone(), args.mouse);
+        let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            view_factory.clone(),
+            args.mouse,
+        );
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -3687,7 +3647,13 @@ fn run_full_workflow_plain(
         .context("create session storage dir")?;
     let hooks = recipe.create_hooks(None);
     let backend_for_refine = backend.clone();
-    let engine = WorkflowEngine::new(recipe.clone(), backend, storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend,
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
 
     let feature_input = cs_pre
         .as_ref()
@@ -3956,11 +3922,12 @@ fn run_plan_refinement(
     tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &refine_storage)
         .context("create refine session dir")?;
     let refine_hooks = recipe.create_hooks(None);
-    let refine_engine = WorkflowEngine::new(
+    let refine_engine = WorkflowEngine::with_fs(
         recipe.clone(),
         backend.clone(),
         refine_storage,
         Some(refine_hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let session_dir_buf = session_dir.to_path_buf();
     let conv = resolve_log_defaults(args, &session_dir_buf);

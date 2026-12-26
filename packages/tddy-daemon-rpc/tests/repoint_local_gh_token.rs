@@ -116,7 +116,8 @@ fn a_repoint_of_a_started_node_in_a_project(local_gh: bool) -> World {
 
     let projects_dir = world.data_dir().join("projects");
     fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::add_project(
+    project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         ProjectData {
             project_id: PROJECT_ID.to_string(),

@@ -349,11 +349,14 @@ impl ACursorHost {
 
     /// What `ReadSessionTranscript` lists: each item's kind and text, in order.
     fn transcript(&self) -> Vec<(String, String)> {
-        tddy_service::acp_replay::read_session_transcript(&self.session_dir())
-            .expect("the transcript reads")
-            .iter()
-            .map(kind_and_text)
-            .collect()
+        tddy_service::acp_replay::read_session_transcript(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(),
+        )
+        .expect("the transcript reads")
+        .iter()
+        .map(kind_and_text)
+        .collect()
     }
 
     /// The call ids of the session's activity log, each call once, in order.

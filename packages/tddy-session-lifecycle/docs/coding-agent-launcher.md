@@ -139,7 +139,7 @@ rather than starting anything weaker:
     cannot be written refuses the launch, naming its path;
   - a slot that writes into the worktree (`cursor`'s `.cursor/mcp.json`) is recorded first
     (`record_written_files`): an existing file there is refused by name, the path is added to the
-    repository's `info/exclude` (`tddy_agent_backend::turn_files::exclude_from_git`) before anything
+    repository's `info/exclude` (`tddy_agent_backend::turn_files::exclude_from_git_on`) before anything
     is written, and a worktree that is not a git checkout is refused;
 - the conversation directory is the command's `scratch_dir`, where the turns write their
   registration files; the command's `turn_deadline` is the driver's default.

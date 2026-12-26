@@ -92,6 +92,7 @@ impl AStubAgent {
     fn backend(&self) -> SpecHeadlessBackend {
         SpecHeadlessBackend::new(
             git_program(),
+            tddy_fs_testing::disk_fs(),
             Arc::new(ARenderer {
                 agent: "lark",
                 program: self.dir.path().join("agent"),

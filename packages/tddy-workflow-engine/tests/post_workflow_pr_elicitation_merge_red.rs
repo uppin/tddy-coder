@@ -28,11 +28,11 @@ fn merge_persisted_workflow_writes_post_github_pr_fields_to_context() {
         }),
         ..Default::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).unwrap();
     let ctx = Context::new();
 
     // When
-    merge_persisted_workflow_into_context(&tddy_fs::DiskFs, &dir, &ctx).expect("merge");
+    merge_persisted_workflow_into_context(&tddy_fs_testing::DiskFs, &dir, &ctx).expect("merge");
 
     // Then
     assert_eq!(

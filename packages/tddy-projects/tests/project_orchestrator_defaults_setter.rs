@@ -40,7 +40,7 @@ fn every_control(model: &str, effort: &str, account: &str) -> OrchestratorDefaul
 }
 
 fn stored_row(dir: &std::path::Path) -> ProjectData {
-    project_storage::find_project(dir, ALPHA)
+    project_storage::find_project_on(&tddy_fs_testing::DiskFs, dir, ALPHA)
         .expect("read registry")
         .expect("project row is present")
 }
@@ -50,6 +50,7 @@ fn a_second_save_replaces_the_first_rather_than_merging() {
     // Given defaults saved for every control
     let dir = a_registry_with_alpha("");
     project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         Some(&every_control("opus", "high", "acct-meta")),
@@ -58,6 +59,7 @@ fn a_second_save_replaces_the_first_rather_than_merging() {
 
     // When only a model is saved
     project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         Some(&only_model("sonnet")),
@@ -78,6 +80,7 @@ fn defaults_with_every_control_absent_are_stored_as_none() {
 
     // When an all-absent value is saved
     project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         Some(&OrchestratorDefaults::default()),
@@ -95,6 +98,7 @@ fn saving_keeps_the_rows_other_fields() {
 
     // When
     project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         ALPHA,
         Some(&only_model("opus")),
@@ -115,6 +119,7 @@ fn saving_on_an_unknown_project_is_an_error_naming_it() {
 
     // When
     let outcome = project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         UNKNOWN,
         Some(&only_model("opus")),
@@ -158,15 +163,25 @@ fn session_type_only_defaults_are_stored_and_replaced() {
     };
 
     // When only `session_type` is saved, then cleared with `None`
-    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, Some(&session_only))
-        .expect("saving session_type-only defaults succeeds");
+    project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        Some(&session_only),
+    )
+    .expect("saving session_type-only defaults succeeds");
     assert_eq!(
         stored_row(dir.path()).orchestrator_defaults,
         Some(session_only)
     );
 
-    project_storage::set_project_orchestrator_defaults(dir.path(), ALPHA, None)
-        .expect("clearing defaults succeeds");
+    project_storage::set_project_orchestrator_defaults(
+        &tddy_fs_testing::DiskFs,
+        dir.path(),
+        ALPHA,
+        None,
+    )
+    .expect("clearing defaults succeeds");
 
     // Then clearing removes it cleanly
     assert_eq!(stored_row(dir.path()).orchestrator_defaults, None);

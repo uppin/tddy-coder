@@ -41,13 +41,8 @@ pub fn legacy_home(tddy_home: &Path, key: &str) -> PathBuf {
 ///
 /// When only [`legacy_home`] exists it is renamed into place first, once; when both exist the
 /// resolution is refused ([`HomeError::BothExist`]) naming both.
-pub fn persistent_home(tddy_home: &Path, key: &str) -> Result<PathBuf, HomeError> {
-    persistent_home_on(&tddy_fs::DiskFs, tddy_home, key)
-}
-
-/// [`persistent_home`] through the filesystem port.
 pub fn persistent_home_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_home: &Path,
     key: &str,
 ) -> Result<PathBuf, HomeError> {

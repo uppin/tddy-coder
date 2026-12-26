@@ -97,6 +97,7 @@ fn a_running_presenter() -> (
         "opus",
         Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);

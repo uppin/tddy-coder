@@ -21,7 +21,7 @@ use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_rpc::RpcHandlers;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
 use tddy_service::proto::activity::{ActivityService as _, IsSessionTerminalServedRequest};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
@@ -1285,7 +1285,8 @@ fn host_built_on_roster_named(
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -1328,7 +1329,8 @@ fn host_built_with_host_service(
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),

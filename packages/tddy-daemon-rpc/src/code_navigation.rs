@@ -77,7 +77,9 @@ pub struct CodeNavigationServiceImpl {
 /// extension's language), so the two cannot disagree on which worktrees have an index. For
 /// [`CodeNavigationServiceImpl::with_supports`], and the warm-up observer's.
 pub fn host_supports() -> anyhow::Result<Arc<SupportRegistry>> {
-    Ok(Arc::new(tddy_index_daemon::host_supports()?))
+    Ok(Arc::new(tddy_index_daemon::host_supports(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )?))
 }
 
 /// An authorised request, ready to be asked of the index: a client on the index daemon's channel

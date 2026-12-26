@@ -52,7 +52,7 @@ fn api_base_of(github: SocketAddr) -> String {
 async fn fetch_as_the_commit_path_does(api_base: &str, token: &str) -> Result<GitHubUser, String> {
     let (api_base, token) = (api_base.to_string(), token.to_string());
     tokio::task::spawn_blocking(move || {
-        tddy_github::user_api::fetch_authenticated_user(&api_base, &token)
+        tddy_github::user_api::fetch_authenticated_user(&tddy_fs_testing::DiskFs, &api_base, &token)
     })
     .await
     .expect("the fetch finishes")
@@ -94,8 +94,12 @@ async fn a_rejected_token_is_an_error_naming_the_status() {
 fn a_blank_token_is_refused_before_curl_runs() {
     // Given no credential at all
     // When the commit path asks with it
-    let failure = tddy_github::user_api::fetch_authenticated_user("http://127.0.0.1:9", "")
-        .expect_err("a blank token must not reach the network, not even a fake's address");
+    let failure = tddy_github::user_api::fetch_authenticated_user(
+        &tddy_fs_testing::DiskFs,
+        "http://127.0.0.1:9",
+        "",
+    )
+    .expect_err("a blank token must not reach the network, not even a fake's address");
 
     // Then it is refused
     assert!(!failure.is_empty());
