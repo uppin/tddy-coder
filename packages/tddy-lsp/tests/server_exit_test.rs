@@ -31,7 +31,7 @@ struct AStartedServer {
 }
 
 async fn a_started_server() -> AStartedServer {
-    let spec = LaunchSpec::new(&tddy_workspace_bins::absolute_program(env!(
+    let spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_fake_lsp"
     )));
     let mut allow = LspAllowList::new();

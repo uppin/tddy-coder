@@ -170,6 +170,10 @@ pub(super) fn map_lsp_error(error: LspError) -> RestructureError {
         // has gone is the opposite of what cancelling meant. It is also not a failure of the
         // server, so it must not read as one.
         LspError::Abandoned => RestructureError::CallerStopped,
+        // The server is gone. Waiting for it is pointless, and the plan is not at fault.
+        LspError::ServerExited(how) => RestructureError::ServerDefect(format!(
+            "rust-analyzer exited before it answered: {how}"
+        )),
         // The server's handler panicked. Reading it as a malformed plan sends the author to edit a
         // plan that was correct.
         LspError::Server {

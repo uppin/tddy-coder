@@ -15,6 +15,7 @@ pub mod protocol;
 pub mod registry;
 pub mod server_body;
 pub mod spawn_observer;
+mod stderr_tail;
 
 pub use allowlist::{language_for_target_type, LanguageId, LaunchSpec, LspAllowList};
 pub use client::{

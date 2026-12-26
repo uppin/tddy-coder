@@ -75,8 +75,9 @@ pub(crate) struct NotificationSink {
     /// Kept for a single draining consumer, newest last, capped at [`NOTIFICATION_BACKLOG`].
     kept: Mutex<VecDeque<Value>>,
     /// Handed to every subscriber. Sending never blocks on a slow one, so no observer can stall
-    /// the reader loop that feeds this.
-    live: broadcast::Sender<Value>,
+    /// the reader loop that feeds this. `None` once the server has gone, which is what tells a
+    /// subscriber that there will be no more.
+    live: Mutex<Option<broadcast::Sender<Value>>>,
     /// The last `experimental/serverStatus` the server sent, whoever drained it.
     ///
     /// A status is sent on a transition and only then, and it is the one notification whose
@@ -92,7 +93,7 @@ impl NotificationSink {
         let (live, _) = broadcast::channel(NOTIFICATION_BACKLOG);
         Self {
             kept: Mutex::new(VecDeque::new()),
-            live,
+            live: Mutex::new(Some(live)),
             status: Mutex::new(None),
         }
     }
@@ -110,7 +111,9 @@ impl NotificationSink {
         drop(kept);
         // Fails only when nobody is subscribed, which is the ordinary case for a drain-only
         // consumer and says nothing about the notification.
-        let _ = self.live.send(notification);
+        if let Some(live) = self.live.lock().unwrap().as_ref() {
+            let _ = live.send(notification);
+        }
     }
 
     /// Take every notification kept since the last drain, oldest first.
@@ -125,9 +128,17 @@ impl NotificationSink {
 
     /// Watch the notifications that arrive from now on, taking none of them from anyone.
     pub(crate) fn subscribe(&self) -> NotificationStream {
-        NotificationStream {
-            receiver: self.live.subscribe(),
-        }
+        let receiver = match self.live.lock().unwrap().as_ref() {
+            Some(live) => live.subscribe(),
+            // A stream whose sender is already dropped: it has ended.
+            None => broadcast::channel(1).1,
+        };
+        NotificationStream { receiver }
+    }
+
+    /// End every subscriber's stream: the server has gone.
+    pub(crate) fn close(&self) {
+        self.live.lock().unwrap().take();
     }
 }
 

@@ -4,7 +4,7 @@
 
 use bytes::Bytes;
 use serde_json::{json, Value};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::commands::{apply_edit_answer, ApplyEditCapture};
 use super::parse::parse_diagnostics;
@@ -25,35 +25,57 @@ pub(super) struct Routes {
 }
 
 /// Drain the server's stdout: correlate responses to pending requests and cache
-/// `publishDiagnostics` notifications.
-pub(super) async fn read_loop(mut stdout: broadcast::Receiver<Bytes>, routes: Routes) {
+/// `publishDiagnostics` notifications, until the server has gone. Then every request in flight fails
+/// and the notification streams end.
+pub(super) async fn read_loop(
+    mut stdout: broadcast::Receiver<Bytes>,
+    mut ended: oneshot::Receiver<String>,
+    routes: Routes,
+) {
     let mut frames = FrameReader::new();
-    loop {
-        let bytes = match stdout.recv().await {
-            Ok(bytes) => bytes,
-            Err(broadcast::error::RecvError::Lagged(_)) => continue,
-            Err(broadcast::error::RecvError::Closed) => break,
-        };
-        frames.push(&bytes);
-        while let Some(message) = frames.next_message() {
-            if let Some(reply) = configuration_reply(&message, &routes.workspace_configuration) {
-                let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
-                continue;
-            }
-            if let Some(reply) = apply_edit_reply(&message, &routes.apply_edits) {
-                let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
-                continue;
-            }
-            let Routes {
-                pending,
-                diagnostics,
-                notifications,
-                stdin,
-                ..
-            } = &routes;
-            dispatch(&message, pending, diagnostics, notifications, stdin);
+    let how = loop {
+        tokio::select! {
+            // What the server wrote before it went is routed first: an answer it managed to send is
+            // still the answer.
+            biased;
+            chunk = stdout.recv() => match chunk {
+                Ok(bytes) => {
+                    frames.push(&bytes);
+                    while let Some(message) = frames.next_message() {
+                        route(&message, &routes);
+                    }
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(broadcast::error::RecvError::Closed) => break "its output was closed".to_string(),
+            },
+            // An error is the client having been dropped, which leaves nobody to tell anything.
+            how = &mut ended => break how.unwrap_or_default(),
         }
+    };
+    routes.notifications.close();
+    let mut in_flight = routes.pending.lock().unwrap();
+    in_flight.ended = Some(how);
+    in_flight.waiting.clear();
+}
+
+/// Answer what the server asks of this client, and hand everything else to [`dispatch`].
+fn route(message: &Value, routes: &Routes) {
+    if let Some(reply) = configuration_reply(message, &routes.workspace_configuration) {
+        let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
+        return;
     }
+    if let Some(reply) = apply_edit_reply(message, &routes.apply_edits) {
+        let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
+        return;
+    }
+    let Routes {
+        pending,
+        diagnostics,
+        notifications,
+        stdin,
+        ..
+    } = routes;
+    dispatch(message, pending, diagnostics, notifications, stdin);
 }
 
 /// Route one incoming message to a pending request, the diagnostics cache, or (for a
@@ -101,7 +123,7 @@ fn dispatch(
     // a `result` or an `error`, never both — reading `result` alone and defaulting to null
     // turned every server error into a successful empty answer.
     if let Some(id) = message.get("id").and_then(Value::as_i64) {
-        if let Some(tx) = pending.lock().unwrap().remove(&id) {
+        if let Some(tx) = pending.lock().unwrap().waiting.remove(&id) {
             let _ = tx.send(response_payload(message));
         }
     }
@@ -198,7 +220,7 @@ mod tests {
     #[test]
     fn keeps_a_progress_notification_for_a_caller_to_drain() {
         // Given a client with nothing drained yet
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let (stdin, _stdin_rx) = mpsc::unbounded_channel();
@@ -220,7 +242,7 @@ mod tests {
     #[test]
     fn does_not_retain_a_notification_it_consumes_itself() {
         // Given a client with nothing drained yet
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let (stdin, _stdin_rx) = mpsc::unbounded_channel();
@@ -248,7 +270,7 @@ mod tests {
     #[test]
     fn drops_the_oldest_notification_once_the_backlog_is_full() {
         // Given a backlog filled to capacity
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let (stdin, _stdin_rx) = mpsc::unbounded_channel();
@@ -300,12 +322,12 @@ mod tests {
     #[test]
     fn hands_a_server_error_response_to_the_waiting_request() {
         // Given a request awaiting a response on id 4
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let (stdin, _stdin_rx) = mpsc::unbounded_channel();
         let (tx, rx) = oneshot::channel();
-        pending.lock().unwrap().insert(4, tx);
+        pending.lock().unwrap().waiting.insert(4, tx);
 
         // When the server answers it with a JSON-RPC error instead of a result
         dispatch(
@@ -332,12 +354,12 @@ mod tests {
     #[test]
     fn hands_a_successful_response_to_the_waiting_request() {
         // Given a request awaiting a response on id 5
-        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let pending = Pending::default();
         let diagnostics: DiagnosticsCache = Arc::new(Mutex::new(HashMap::new()));
         let notifications: Notifications = Arc::new(NotificationSink::new());
         let (stdin, _stdin_rx) = mpsc::unbounded_channel();
         let (tx, rx) = oneshot::channel();
-        pending.lock().unwrap().insert(5, tx);
+        pending.lock().unwrap().waiting.insert(5, tx);
 
         // When the server answers with a result
         dispatch(
