@@ -1,6 +1,6 @@
 //! The one place this crate starts a process, so a run can say what it executed.
 //!
-//! A restructure run starts `git`, `cargo check`, `rustfmt` and, on the cold command line, a
+//! A restructure run starts `git`, `cargo check` or `bazel build`, `rustfmt` and, on the cold command line, a
 //! language server. Every one of those goes through a [`SpawnRecorder`], which tells a
 //! [`SpawnObserver`] when the process exists and how it ended. The default recorder tells nobody,
 //! as `Options::progress` defaults to [`discard`](crate::backends::rust::discard): a library that
@@ -36,7 +36,8 @@ pub use redact::redacted;
 pub mod purpose {
     /// The cold command line's self-started rust-analyzer.
     pub const RUST_ANALYZER: &str = "rust-analyzer";
-    /// A `cargo check` — the baseline, the result check, the group gate or the tidy's own.
+    /// A compile check — a `cargo check`, or a Bazel build and the queries that read its diagnostics —
+    /// for the baseline, the result check, the group gate or the tidy.
     pub const COMPILE_GATE: &str = "compile-gate";
     /// One `rustfmt` per file the tidy formats.
     pub const TIDY_FORMAT: &str = "tidy-format";

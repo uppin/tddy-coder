@@ -7,6 +7,7 @@
 
 pub mod apply;
 pub mod backends;
+pub mod bazel;
 pub mod console;
 pub mod crate_move;
 pub mod edit;
@@ -277,6 +278,11 @@ pub enum RestructureError {
     /// applied, and the run stops here.
     #[error("group `{group}` does not compile at its end, so it was rolled back: {errors}")]
     GroupDoesNotCompile { group: String, errors: String },
+    /// The workspace's own build system cannot check what a run touched: a Bazel workspace with a
+    /// package Bazel does not build, or no Bazel to run. Nothing else is tried — a pass from another
+    /// build system would say little about this one.
+    #[error("{0}")]
+    BuildUnavailable(String),
     /// `rustfmt` could not format a file the run wrote, or the edition to format it with could not
     /// be determined. The run is a failure rather than a skip: a file left unformatted is a CI
     /// failure, and one that rustfmt cannot parse is source the engine should not have written.

@@ -428,6 +428,7 @@ mod test_binary;
 pub use test_binary::*;
 
 pub(crate) mod manifest_edits;
+pub(crate) use manifest_edits::normalized;
 
 pub(crate) mod use_group;
 

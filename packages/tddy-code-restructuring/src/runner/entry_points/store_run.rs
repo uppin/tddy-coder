@@ -304,6 +304,7 @@ fn apply_held_plan(
         paths: &paths,
         cancel,
         fs: &*options.fs,
+        bazel: &options.bazel,
     };
     // Any failure inside the loop ends the group it is in, whole: see
     // [`GroupRun::roll_back_on_failure`].

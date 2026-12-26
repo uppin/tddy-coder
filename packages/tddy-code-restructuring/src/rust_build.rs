@@ -3,11 +3,26 @@
 //! A restructure proves itself by compiling the packages it touched. A cargo workspace is checked with
 //! cargo. A workspace that builds its Rust with Bazel is checked with Bazel, and never with cargo: the two
 //! resolve features and `cfg`s differently, so a pass in one says little about the other.
+//!
+//! Under Bazel the check compiles what the workspace's `BUILD.bazel` files declare. A source a package
+//! leaves out of its targets (an excluded test) is not compiled by it.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::Result;
+use crate::{RestructureError, Result};
+
+/// The file that makes a directory the root of a Bazel workspace.
+pub(crate) const MODULE_FILE: &str = "MODULE.bazel";
+
+/// The names a Bazel package's build file can have, the one Bazel prefers first.
+pub(crate) const BUILD_FILES: [&str; 2] = ["BUILD.bazel", "BUILD"];
+
+/// rules_rust's switches for diagnostics: the format rustc prints them in, and a `<output>.rustc-output`
+/// file of them beside every compiled output. The file is part of the action's outputs, so it is there for
+/// an action Bazel did not run again as much as for one it did.
+const ERROR_FORMAT: &str = "--@rules_rust//rust/settings:error_format=";
+const WRITE_DIAGNOSTICS: &str = "--@rules_rust//rust/settings:rustc_output_diagnostics=true";
 
 /// A package a restructure touched, named the way each build system needs it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,9 +59,22 @@ impl RustBuild {
         root: &Path,
         touched: &BTreeSet<TouchedPackage>,
     ) -> Result<Self> {
-        // TODO(restructure-bazel): implement
-        let _ = (fs, root, touched);
-        todo!("choose the build system of a workspace")
+        if !is_file(fs, &root.join(MODULE_FILE)) {
+            return Ok(Self::Cargo);
+        }
+        let unbuilt: Vec<String> = touched
+            .iter()
+            .filter(|package| build_file_in(fs, &root.join(&package.directory)).is_none())
+            .map(|package| format!("`{}` ({})", package.name, package.directory.display()))
+            .collect();
+        if unbuilt.is_empty() {
+            return Ok(Self::Bazel);
+        }
+        Err(RestructureError::BuildUnavailable(format!(
+            "this workspace builds with Bazel (it has a {MODULE_FILE}), and no BUILD.bazel declares {}, \
+             so Bazel cannot check it. Add one — cargo is not used instead",
+            unbuilt.join(", ")
+        )))
     }
 
     /// The command that compiles every target of `touched`, tests included, printing diagnostics in
@@ -56,17 +84,94 @@ impl RustBuild {
         touched: &BTreeSet<TouchedPackage>,
         message_format: &str,
     ) -> CheckCommand {
-        // TODO(restructure-bazel): implement
-        let _ = (touched, message_format);
-        todo!("build the check command")
+        let (program, mut arguments) = match self {
+            Self::Cargo => (
+                "cargo",
+                words([
+                    "check",
+                    "--all-targets",
+                    "--message-format",
+                    message_format,
+                    "--color",
+                    "never",
+                ]),
+            ),
+            Self::Bazel => {
+                let mut arguments = words(["build", "--keep_going", "--color=no", "--curses=no"]);
+                // A failed compile's diagnostics come on Bazel's stderr, which it cuts at 1 MiB.
+                arguments.push("--experimental_ui_max_stdouterr_bytes=-1".to_string());
+                arguments.extend(diagnostic_flags(message_format));
+                arguments.push("--output_groups=rustc_output".to_string());
+                ("bazel", arguments)
+            }
+        };
+        arguments.extend(self.selected(touched));
+        CheckCommand {
+            program: program.to_string(),
+            arguments,
+        }
     }
 
     /// The check as a refusal prints it, for a reader to run again.
     pub fn described_check(self, touched: &BTreeSet<TouchedPackage>) -> String {
-        // TODO(restructure-bazel): implement
-        let _ = touched;
-        todo!("describe the check")
+        let command = match self {
+            Self::Cargo => "cargo check --all-targets",
+            Self::Bazel => "bazel build",
+        };
+        format!("{command} {}", self.selected(touched).join(" "))
     }
+
+    /// The arguments that name `touched`: `-p <package>` for cargo, `//<directory>:all` for Bazel.
+    fn selected(self, touched: &BTreeSet<TouchedPackage>) -> Vec<String> {
+        match self {
+            Self::Cargo => touched
+                .iter()
+                .flat_map(|package| ["-p".to_string(), package.name.clone()])
+                .collect(),
+            Self::Bazel => bazel_patterns(touched),
+        }
+    }
+}
+
+/// `//<directory>:all` for each of `touched`: every target of the package, tests included.
+pub(crate) fn bazel_patterns(touched: &BTreeSet<TouchedPackage>) -> Vec<String> {
+    touched
+        .iter()
+        .map(|package| {
+            let directory: Vec<_> = package
+                .directory
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect();
+            format!("//{}:all", directory.join("/"))
+        })
+        .collect()
+}
+
+/// The flags that make a build report its diagnostics in `message_format`. Every Bazel command of a
+/// check carries them, so that a query describes the actions the build ran.
+pub(crate) fn diagnostic_flags(message_format: &str) -> [String; 2] {
+    [
+        format!("{ERROR_FORMAT}{message_format}"),
+        WRITE_DIAGNOSTICS.to_string(),
+    ]
+}
+
+/// The build file of the Bazel package at `directory`, when it is one.
+pub(crate) fn build_file_in(fs: &dyn tddy_fs::Fs, directory: &Path) -> Option<PathBuf> {
+    BUILD_FILES
+        .iter()
+        .map(|name| directory.join(name))
+        .find(|file| is_file(fs, file))
+}
+
+fn is_file(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+    fs.metadata_follow(path)
+        .is_ok_and(|metadata| metadata.kind == tddy_fs::FsKind::File)
+}
+
+fn words<const N: usize>(words: [&str; N]) -> Vec<String> {
+    words.map(str::to_string).to_vec()
 }
 
 #[cfg(test)]

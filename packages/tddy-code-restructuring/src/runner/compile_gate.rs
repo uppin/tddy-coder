@@ -11,6 +11,9 @@
 //! cause, and CI then finds it. The cost is checking the touched packages' tests and dev
 //! dependencies — `check`, not `build`, and only those packages.
 //!
+//! **The workspace's own build system.** A workspace with a `MODULE.bazel` is checked with
+//! `bazel build //<package>:all` instead, and never with cargo ([`RustBuild`]).
+//!
 //! **Why a baseline.** Afterwards, a failure the plan caused and one that was already there look
 //! the same. A fresh run therefore checks the packages the plan names first, and refuses to write
 //! anything into a tree that does not compile — saying so, so it is not mistaken for the plan's
@@ -22,8 +25,8 @@
 
 use std::collections::BTreeSet;
 use std::io::Read;
-use std::path::Path;
-use std::process::{ExitStatus, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -31,16 +34,19 @@ use tokio_util::sync::CancellationToken;
 
 use crate::apply::touched_paths;
 use crate::backends::rust::{human_delta, ProgressSink};
-use crate::crate_move::{declared_package_name, Destination};
+use crate::bazel::Bazel;
+use crate::crate_move::{declared_package_name, normalized, Destination};
 use crate::journal::Journal;
 use crate::plan::RefactorKind;
 use crate::spawn_record::{purpose, RecordedChild, SpawnRecorder};
-use crate::{Plan, RestructureError, Result};
+use crate::{Plan, RestructureError, Result, RustBuild, TouchedPackage};
 
+use super::bazel_check;
+use super::tidy::diagnostics::{errors_of, parse, Diagnostic};
 use super::tidy::{tidy, Tidied, Tidying};
 use super::{Options, StatePaths};
 
-/// The packages a fresh apply's baseline `cargo check` covers: those owning every file the plan
+/// The packages a fresh apply's baseline check covers: those owning every file the plan
 /// names (its snapshot and its anchors), and the destination crate of each cross-crate move.
 ///
 /// A destination counts because a move writes into it, so a failure already there would otherwise
@@ -51,7 +57,7 @@ pub(super) fn baseline_packages(
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     plan: &Plan,
-) -> Result<BTreeSet<String>> {
+) -> Result<BTreeSet<TouchedPackage>> {
     let named = plan
         .snapshot
         .keys()
@@ -73,10 +79,19 @@ pub(super) fn baseline_packages(
 ///
 /// Only a missing manifest is passed over: one that cannot be read or declares no `[package] name`
 /// is [`Destination::read`]'s refusal, not a destination to leave out of the baseline.
-fn destination_package(fs: &dyn tddy_fs::Fs, root: &Path, to: &str) -> Result<Option<String>> {
+fn destination_package(
+    fs: &dyn tddy_fs::Fs,
+    root: &Path,
+    to: &str,
+) -> Result<Option<TouchedPackage>> {
     match fs.metadata_follow(&root.join(to).join("Cargo.toml")) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        _ => Destination::read_on(fs, root, to).map(|destination| Some(destination.package)),
+        _ => Destination::read_on(fs, root, to).map(|destination| {
+            Some(TouchedPackage {
+                name: destination.package,
+                directory: PathBuf::from(normalized(to)),
+            })
+        }),
     }
 }
 
@@ -101,14 +116,7 @@ pub fn refuse_a_broken_baseline(
     }
     let packages = baseline_packages(&*options.fs, root, plan)?;
 
-    match failing_check(
-        root,
-        &packages,
-        &options.spawns,
-        cancel,
-        &options.progress,
-        options.wait_heartbeat,
-    )? {
+    match failing_check(&Checking::of(root, options, cancel), &packages)? {
         None => Ok(()),
         Some(Rejection {
             checked, errors, ..
@@ -143,14 +151,7 @@ pub fn refuse_a_broken_result(
     let touched = completed_edit_paths(journal);
     let packages = owning_packages(&*options.fs, root, touched.iter().cloned())?;
 
-    let checked = failing_check(
-        root,
-        &packages,
-        &options.spawns,
-        cancel,
-        &options.progress,
-        options.wait_heartbeat,
-    );
+    let checked = failing_check(&Checking::of(root, options, cancel), &packages);
     if matches!(checked, Err(RestructureError::CallerStopped)) {
         (options.progress)(&format!(
             "compile check cancelled: {applied} of {total} operation(s) are on disk and in the \
@@ -182,16 +183,16 @@ pub fn refuse_a_broken_result(
 /// The check and errors of a failed result check, led by what it says about the tidy it kept from
 /// running.
 fn untidied(rejection: Rejection, touched: &BTreeSet<String>) -> (String, String) {
-    let note = untidied_note(&rejection.stderr, touched);
+    let note = untidied_note(&rejection.said, touched);
     (rejection.checked, format!("{note}{}", rejection.errors))
 }
 
 /// What a failed result check says about the tidy it kept from running: that the written files were
 /// neither tidied nor formatted, and how many `unused import` warnings the failing check reported in
-/// them (`stderr` is the check's `short` output, `touched` the files the run wrote). One line ending
+/// them (`said` is the check's `short` lines, `touched` the files the run wrote). One line ending
 /// in a newline, written ahead of the compiler's errors.
-fn untidied_note(stderr: &str, touched: &BTreeSet<String>) -> String {
-    let left = stderr
+fn untidied_note(said: &str, touched: &BTreeSet<String>) -> String {
+    let left = said
         .lines()
         .filter(|line| {
             let Some((place, warning)) = line.split_once(": warning: ") else {
@@ -218,7 +219,7 @@ fn tidy_a_complete_run(
     options: &Options,
     (applied, total): (usize, usize),
     touched: &BTreeSet<String>,
-    packages: &BTreeSet<String>,
+    packages: &BTreeSet<TouchedPackage>,
     cancel: &CancellationToken,
 ) -> Result<Option<(String, String)>> {
     if applied != total {
@@ -232,6 +233,7 @@ fn tidy_a_complete_run(
         progress: &options.progress,
         cancel,
         spawns: &options.spawns,
+        bazel: &options.bazel,
     };
     match tidy(&tidying)? {
         Tidied::Compiles => Ok(None),
@@ -259,7 +261,8 @@ pub struct AppliedRun<'a> {
     pub total: usize,
 }
 
-/// The `[package] name` of the nearest manifest above each file, within `root`.
+/// The package of the nearest manifest above each file, within `root`: its `[package] name` and the
+/// directory, relative to `root`, that the manifest is in.
 ///
 /// Walked from the file's directory rather than read from `cargo metadata`, because a file a move
 /// just renamed away no longer exists — its directory usually still does, and a manifest above it
@@ -268,7 +271,7 @@ pub(super) fn owning_packages(
     fs: &dyn tddy_fs::Fs,
     root: &Path,
     files: impl Iterator<Item = String>,
-) -> Result<BTreeSet<String>> {
+) -> Result<BTreeSet<TouchedPackage>> {
     let mut packages = BTreeSet::new();
     for file in files {
         let mut directory = root.join(&file);
@@ -282,7 +285,13 @@ pub(super) fn owning_packages(
                 continue;
             }
             if let Some(name) = declared_package_name(&fs.read_to_string(&manifest)?) {
-                packages.insert(name.to_string());
+                packages.insert(TouchedPackage {
+                    name: name.to_string(),
+                    directory: directory
+                        .strip_prefix(root)
+                        .unwrap_or(&directory)
+                        .to_path_buf(),
+                });
                 break;
             }
         }
@@ -290,128 +299,197 @@ pub(super) fn owning_packages(
     Ok(packages)
 }
 
+/// What the checks of one run are run with.
+pub(super) struct Checking<'a> {
+    pub root: &'a Path,
+    /// The filesystem port the workspace and a check's diagnostics are read through.
+    pub fs: &'a dyn tddy_fs::Fs,
+    /// The Bazel a Bazel workspace is checked with.
+    pub bazel: &'a Bazel,
+    /// Where the processes a check starts are recorded.
+    pub spawns: &'a SpawnRecorder,
+    /// The run's cancellation: a check is killed when it fires.
+    pub cancel: &'a CancellationToken,
+    /// Where a check that does not finish says what it is waiting for, every `wait_heartbeat`.
+    pub progress: &'a ProgressSink,
+    pub wait_heartbeat: Duration,
+}
+
+impl<'a> Checking<'a> {
+    /// The checks of the run `options` describes, over the tree at `root`.
+    pub fn of(root: &'a Path, options: &'a Options, cancel: &'a CancellationToken) -> Self {
+        Self {
+            root,
+            fs: &*options.fs,
+            bazel: &options.bazel,
+            spawns: &options.spawns,
+            cancel,
+            progress: &options.progress,
+            wait_heartbeat: options.wait_heartbeat,
+        }
+    }
+}
+
 /// How often a running check is asked whether it has finished, and the token whether to stop it.
 const CANCEL_CHECK: Duration = Duration::from_millis(100);
 
-/// Run `cargo check --all-targets` over `packages`, and return the command and the compiler's
-/// errors when it fails. Nothing to check is nothing failing.
+/// Compile every target of `packages`, and return the command and the compiler's errors when that
+/// fails. Nothing to check is nothing failing.
 ///
 /// Returns [`RestructureError::CallerStopped`] when `cancel` fires first, after killing the check:
 /// nothing about the tree is known then, so it is neither a pass nor a failure.
 pub(super) fn failing_check(
-    root: &Path,
-    packages: &BTreeSet<String>,
-    spawns: &SpawnRecorder,
-    cancel: &CancellationToken,
-    progress: &ProgressSink,
-    wait_heartbeat: Duration,
+    checking: &Checking<'_>,
+    packages: &BTreeSet<TouchedPackage>,
 ) -> Result<Option<Rejection>> {
     if packages.is_empty() {
         return Ok(None);
     }
-    let output = run_check(
-        root,
-        packages,
-        "short",
-        spawns,
-        cancel,
-        progress,
-        wait_heartbeat,
-    )?;
+    let output = run_check(checking, packages, Wanted::Verdict)?;
     if output.succeeded {
         return Ok(None);
     }
     Ok(Some(Rejection {
-        checked: described_check(packages),
-        errors: compiler_errors(&output.stderr),
-        stderr: output.stderr,
+        checked: output.checked,
+        errors: output.errors,
+        said: output.said,
     }))
 }
 
 /// Why a check failed: the check as a reader runs it, the compiler's errors, and everything the
-/// compiler wrote — which also carries its warnings.
+/// compiler said in its `short` lines — which also carries its warnings.
 pub(super) struct Rejection {
     pub(super) checked: String,
     pub(super) errors: String,
-    pub(super) stderr: String,
+    pub(super) said: String,
 }
 
-/// What a finished `cargo check` said, on both streams.
+/// What a caller reads from a check.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Wanted {
+    /// Whether the tree compiles, and why it does not.
+    Verdict,
+    /// Every diagnostic as well, warnings included, typed.
+    Diagnostics,
+}
+
+/// What a finished check said.
 pub(super) struct CheckOutput {
+    /// The check as a refusal names it.
+    pub checked: String,
     pub succeeded: bool,
+    /// The compiler's diagnostics. Empty from a check asked only for its verdict that passed, and
+    /// from a `cargo check` asked only for its verdict.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Why the check failed, in the compiler's lines. Empty from a check that passed.
+    pub errors: String,
+    /// What the check said, its warnings in the compiler's `short` form.
+    pub said: String,
+}
+
+/// Compile every target of `packages` with the workspace's build system and wait for it, killing it
+/// when the run is cancelled ([`RestructureError::CallerStopped`]).
+///
+/// What the baseline, the result check and the tidy share: one way to choose and spawn the build,
+/// drain its pipes and honour the run's cancellation.
+pub(super) fn run_check(
+    checking: &Checking<'_>,
+    packages: &BTreeSet<TouchedPackage>,
+    wanted: Wanted,
+) -> Result<CheckOutput> {
+    match RustBuild::of_workspace(checking.fs, checking.root, packages)? {
+        RustBuild::Cargo => cargo_check(checking, packages, wanted),
+        RustBuild::Bazel => bazel_check::check(checking, packages, wanted),
+    }
+}
+
+/// `cargo check --all-targets` over `packages`, in `short` lines for a verdict and in `json` for the
+/// diagnostics. Never in colour: the gate and the tidy read what cargo writes — warnings counted,
+/// errors picked out — and a caller's `CARGO_TERM_COLOR=always` would wrap those words in escape
+/// codes no reader here matches.
+fn cargo_check(
+    checking: &Checking<'_>,
+    packages: &BTreeSet<TouchedPackage>,
+    wanted: Wanted,
+) -> Result<CheckOutput> {
+    let format = match wanted {
+        Wanted::Verdict => "short",
+        Wanted::Diagnostics => "json",
+    };
+    let check = RustBuild::Cargo.check_command(packages, format);
+    let checked = RustBuild::Cargo.described_check(packages);
+    let mut command = checking.spawns.command(&check.program);
+    command.args(&check.arguments).current_dir(checking.root);
+    let finished = run_to_end(
+        checking,
+        command,
+        &checked,
+        "the run cannot see cargo's own children",
+    )?;
+    let diagnostics = parse(&finished.stdout);
+    let errors = match (finished.status.success(), wanted) {
+        (true, _) => String::new(),
+        (false, Wanted::Verdict) => compiler_errors(&finished.stderr),
+        (false, Wanted::Diagnostics) => {
+            errors_of(&diagnostics).unwrap_or_else(|| compiler_errors(&finished.stderr))
+        }
+    };
+    Ok(CheckOutput {
+        checked,
+        succeeded: finished.status.success(),
+        diagnostics,
+        errors,
+        said: finished.stderr,
+    })
+}
+
+/// How a process ended, and what it wrote.
+pub(super) struct Finished {
+    pub status: ExitStatus,
     pub stdout: String,
     pub stderr: String,
 }
 
-/// Run `cargo check --all-targets --message-format <format>` over `packages` and wait for it,
-/// killing it when `cancel` fires ([`RestructureError::CallerStopped`]).
-///
-/// What the baseline, the result check and the tidy share: one way to spawn the compiler, drain
-/// its pipes and honour the run's cancellation. `progress` and `wait_heartbeat` are how the wait
-/// for a check that does not finish — a build script that never returns — still says so, with the
-/// command and the pid.
-pub(super) fn run_check(
-    root: &Path,
-    packages: &BTreeSet<String>,
-    message_format: &str,
-    spawns: &SpawnRecorder,
-    cancel: &CancellationToken,
-    progress: &ProgressSink,
-    wait_heartbeat: Duration,
-) -> Result<CheckOutput> {
-    let mut command = spawns.command("cargo");
+/// Run `command` to its end, draining both pipes and killing it when the run is cancelled.
+/// `waiting_on` and `blind` are what a heartbeat says while it lasts: the command, and what of it
+/// the run cannot see.
+pub(super) fn run_to_end(
+    checking: &Checking<'_>,
+    mut command: Command,
+    waiting_on: &str,
+    blind: &str,
+) -> Result<Finished> {
     command
-        .args(check_arguments(packages, message_format))
-        .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = spawns.spawn(purpose::COMPILE_GATE, &mut command)?;
+    let mut child = checking
+        .spawns
+        .spawn(purpose::COMPILE_GATE, &mut command)?;
     // Both pipes are drained on threads of their own while the check runs: a check that fails
-    // writes more than a pipe holds, and a cargo blocked writing would never exit for `try_wait`
-    // to see.
+    // writes more than a pipe holds, and a compiler blocked writing would never exit for
+    // `try_wait` to see.
     let stdout = drain(child.take_stdout());
     let stderr = drain(child.take_stderr());
-    let status = exit_or_kill(&mut child, cancel, progress, wait_heartbeat, packages)?;
-    Ok(CheckOutput {
-        succeeded: status.success(),
+    let status = exit_or_kill(&mut child, checking, waiting_on, blind)?;
+    Ok(Finished {
+        status,
         stdout: stdout.join().unwrap_or_default(),
         stderr: stderr.join().unwrap_or_default(),
     })
 }
 
-/// The arguments of the gate's `cargo check`: every target of `packages`, in `message_format`, and
-/// never in colour. The gate and the tidy read what cargo writes — warnings counted, errors picked
-/// out — and a caller's `CARGO_TERM_COLOR=always` would wrap those words in escape codes no reader
-/// here matches.
-fn check_arguments<'a>(packages: &'a BTreeSet<String>, message_format: &'a str) -> Vec<&'a str> {
-    let mut arguments = vec![
-        "check",
-        "--all-targets",
-        "--message-format",
-        message_format,
-        "--color",
-        "never",
-    ];
-    for package in packages {
-        arguments.extend(["-p", package.as_str()]);
-    }
-    arguments
-}
-
-/// The status `child` exits with, or [`RestructureError::CallerStopped`] once `cancel` fires first
-/// and the child has been killed.
+/// The status `child` exits with, or [`RestructureError::CallerStopped`] once the run is cancelled
+/// first and the child has been killed.
 ///
 /// A check of a few packages' test targets takes minutes on a cold cache, and one blocked on a
 /// build script never finishes at all; the run says which check it is waiting on, and its pid, on
-/// the run's own heartbeat. The pid is the only child this repository can name — cargo's own
-/// `rustc` children are invisible to it.
+/// the run's own heartbeat. The pid is the only child this repository can name.
 fn exit_or_kill(
     child: &mut RecordedChild,
-    cancel: &CancellationToken,
-    progress: &ProgressSink,
-    wait_heartbeat: Duration,
-    packages: &BTreeSet<String>,
+    checking: &Checking<'_>,
+    waiting_on: &str,
+    blind: &str,
 ) -> Result<ExitStatus> {
     let started = Instant::now();
     let mut last_beat = started;
@@ -419,34 +497,24 @@ fn exit_or_kill(
         if let Some(status) = child.try_wait()? {
             return Ok(status);
         }
-        if cancel.is_cancelled() {
-            // Cargo's own `rustc` children are not killed with it; they finish the unit they are
-            // compiling and exit, writing only into `target/`.
+        if checking.cancel.is_cancelled() {
+            // The compiler's own children are not killed with it: cargo's `rustc` finishes the
+            // unit it is compiling, and Bazel's server stops the build its client left.
             child.kill()?;
             child.wait()?;
             return Err(RestructureError::CallerStopped);
         }
         let now = Instant::now();
-        if now.duration_since(last_beat) >= wait_heartbeat {
+        if now.duration_since(last_beat) >= checking.wait_heartbeat {
             last_beat = now;
-            (progress)(&format!(
-                "still waiting ({}) — {} (pid {}); the run cannot see cargo's own children",
+            (checking.progress)(&format!(
+                "still waiting ({}) — {waiting_on} (pid {}); {blind}",
                 human_delta(started.elapsed()),
-                described_check(packages),
                 child.id()
             ));
         }
         std::thread::sleep(CANCEL_CHECK);
     }
-}
-
-/// The check as a refusal names it, for a reader to run again.
-pub(super) fn described_check(packages: &BTreeSet<String>) -> String {
-    let selected: Vec<String> = packages
-        .iter()
-        .map(|package| format!("-p {package}"))
-        .collect();
-    format!("cargo check --all-targets {}", selected.join(" "))
 }
 
 /// Everything a child's pipe carries, read to the end on a thread of its own.
@@ -503,6 +571,13 @@ mod tests {
         workspace
     }
 
+    fn a_package(name: &str) -> TouchedPackage {
+        TouchedPackage {
+            name: name.to_string(),
+            directory: PathBuf::from("crates").join(name),
+        }
+    }
+
     /// `#reshape` 9/19: a destination a move will create has no manifest yet, and so nothing to
     /// check before the move — it adds no package and raises nothing.
     #[test]
@@ -521,8 +596,8 @@ mod tests {
         let packages = baseline_packages(&tddy_fs::DiskFs, workspace.path(), &plan)
             .expect("the packages are read");
 
-        // Then only the origin is checked
-        assert_eq!(packages, BTreeSet::from(["origin".to_string()]));
+        // Then only the origin is checked, named with the directory its manifest is in
+        assert_eq!(packages, BTreeSet::from([a_package("origin")]));
     }
 
     /// A destination that exists but whose manifest names no package is not a crate the move
@@ -581,10 +656,12 @@ error: could not compile `demo` (lib) due to 2 previous errors";
     #[test]
     fn checks_every_target_of_each_package_without_colour() {
         // Given two packages to check
-        let packages = BTreeSet::from(["origin".to_string(), "destination".to_string()]);
+        let packages = BTreeSet::from([a_package("origin"), a_package("destination")]);
 
         // When the check's arguments are written
-        let arguments = check_arguments(&packages, "short");
+        let arguments = RustBuild::Cargo
+            .check_command(&packages, "short")
+            .arguments;
 
         // Then colour is off whatever the caller's environment asks for, and each package is named
         assert_eq!(

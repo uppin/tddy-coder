@@ -31,7 +31,7 @@
 //! loudly on an edit it cannot apply instead of dropping it — a dropped edit once left one name of
 //! a wide facade group un-gated, and the redo then removed it.
 
-mod diagnostics;
+pub(in crate::runner) mod diagnostics;
 mod format;
 mod gating;
 mod unused_mut;
@@ -43,11 +43,12 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use super::compile_gate::{compiler_errors, described_check, run_check};
+use super::compile_gate::{run_check, Checking, Wanted};
 use crate::backends::rust::{ProgressSink, WAIT_HEARTBEAT};
+use crate::bazel::Bazel;
 use crate::spawn_record::SpawnRecorder;
-use crate::{RestructureError, Result};
-use diagnostics::{parse, Diagnostic, Fix, Span};
+use crate::{RestructureError, Result, TouchedPackage};
+use diagnostics::{Diagnostic, Fix, Span};
 use format::format_touched;
 use gating::{place, quoted_in_errors, reconcile, to_gate_in_a_repair, Placement};
 
@@ -59,12 +60,14 @@ pub(super) struct Tidying<'a> {
     pub root: &'a Path,
     /// The filesystem port the tidy's reads and writes go through.
     pub fs: &'a dyn tddy_fs::Fs,
-    pub packages: &'a BTreeSet<String>,
+    pub packages: &'a BTreeSet<TouchedPackage>,
     pub touched: &'a BTreeSet<String>,
     pub progress: &'a ProgressSink,
     pub cancel: &'a CancellationToken,
-    /// Where the `cargo` and `rustfmt` this tidy runs are recorded.
+    /// Where the checks and the `rustfmt` this tidy runs are recorded.
     pub spawns: &'a SpawnRecorder,
+    /// The Bazel a Bazel workspace is checked with.
+    pub bazel: &'a Bazel,
 }
 
 /// Whether the tidied tree compiles.
@@ -122,53 +125,30 @@ fn check(tidying: &Tidying<'_>) -> Result<Checked> {
     // its cadence, and the tidy's check is short next to a cold baseline. A host that injects a
     // cadence gets the default here rather than the run's.
     // TODO(apply-heartbeat): thread the run's cadence through `Tidying` so the tidy beats with it.
-    let output = match run_check(
-        tidying.root,
-        tidying.packages,
-        "json",
-        tidying.spawns,
-        tidying.cancel,
-        tidying.progress,
-        WAIT_HEARTBEAT,
-    ) {
+    let checking = Checking {
+        root: tidying.root,
+        fs: tidying.fs,
+        bazel: tidying.bazel,
+        spawns: tidying.spawns,
+        cancel: tidying.cancel,
+        progress: tidying.progress,
+        wait_heartbeat: WAIT_HEARTBEAT,
+    };
+    let output = match run_check(&checking, tidying.packages, Wanted::Diagnostics) {
         Err(RestructureError::CallerStopped) => {
             (tidying.progress)("tidy cancelled: the tidied files are on disk and were not checked");
             return Err(RestructureError::CallerStopped);
         }
         other => other?,
     };
-    let diagnostics = parse(&output.stdout);
     if output.succeeded {
-        return Ok(Checked::Compiles(diagnostics));
+        return Ok(Checked::Compiles(output.diagnostics));
     }
     Ok(Checked::Broken(Failure {
-        checked: described_check(tidying.packages),
-        errors: errors_of(&diagnostics, &output.stderr),
-        quoted: quoted_in_errors(&diagnostics),
+        checked: output.checked,
+        quoted: quoted_in_errors(&output.diagnostics),
+        errors: output.errors,
     }))
-}
-
-/// The errors of a failed check: `file:line: error[code]: message` per compiler error, or what
-/// cargo said when it named none.
-fn errors_of(diagnostics: &[Diagnostic], stderr: &str) -> String {
-    let lines: Vec<String> = diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.level == "error")
-        .map(|diagnostic| {
-            let (file, line) = diagnostic.location.clone().unwrap_or_default();
-            let code = diagnostic
-                .code
-                .as_ref()
-                .map(|code| format!("[{code}]"))
-                .unwrap_or_default();
-            format!("{file}:{line}: error{code}: {}", diagnostic.message)
-        })
-        .collect();
-    if lines.is_empty() {
-        compiler_errors(stderr)
-    } else {
-        lines.join("\n")
-    }
 }
 
 /// What the tidy says when it is done: imports removed, imports gated, imports it had to leave.
@@ -607,7 +587,11 @@ mod tests {
                 let lines = Arc::clone(&lines);
                 Arc::new(move |line: &str| lines.lock().expect("lines").push(line.to_string()))
             };
-            let packages: BTreeSet<String> = ["demo".to_string()].into();
+            let packages: BTreeSet<TouchedPackage> = [TouchedPackage {
+                name: "demo".to_string(),
+                directory: Default::default(),
+            }]
+            .into();
             let touched: BTreeSet<String> = touched.iter().map(|file| file.to_string()).collect();
             let cancel = CancellationToken::new();
             let verdict = tidy(&Tidying {
@@ -618,6 +602,7 @@ mod tests {
                 progress: &sink,
                 cancel: &cancel,
                 spawns: &SpawnRecorder::discard(),
+                bazel: &Bazel::default(),
             });
             let said = lines.lock().expect("lines").clone();
             (verdict, said)
@@ -1101,6 +1086,7 @@ mod tests {
             progress: &progress,
             cancel: &cancel,
             spawns: &SpawnRecorder::discard(),
+            bazel: &Bazel::default(),
         });
 
         // Then it passes without having checked anything

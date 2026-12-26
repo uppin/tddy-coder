@@ -12,6 +12,7 @@
 //! have its stream corrupted by this library writing into it. [`crate::restructure_cli`] is the
 //! one front end that owns a console, so it is the one module that prints.
 
+mod bazel_check;
 mod budget;
 mod comparison;
 mod compile_gate;
