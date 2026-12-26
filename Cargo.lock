@@ -14569,7 +14569,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-actions",
  "tddy-core",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-sandbox",
  "tempfile",

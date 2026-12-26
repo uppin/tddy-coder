@@ -17,7 +17,7 @@
 //! [`lower_network`] lowers the same tool set's `network:` sections into the jail's egress policy
 //! (`#agent-tools 3/12`).
 //!
-//! [`lower_home`], [`lower_files`], [`lower_secrets`] and [`lower_policy`] lower the generic jail
+//! [`lower_home`], [`lower_files_on`], [`lower_secrets`] and [`lower_policy`] lower the generic jail
 //! sections a tool definition may carry — its home, the files placed there, its out-of-band
 //! secrets and its non-file allows (`#agent-tools 5/12`).
 
@@ -57,9 +57,10 @@ pub trait BinaryLibraries {
 }
 
 /// This host's loader view: `otool -L` on macOS. Elsewhere none — the cgroups backend mounts the
-/// system library directories with its baseline reads.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct HostBinaryLibraries;
+/// system library directories with its baseline reads. The directories are canonicalized through
+/// the port it is built over.
+#[derive(Debug, Clone)]
+pub struct HostBinaryLibraries(pub std::sync::Arc<dyn tddy_fs_contract::Fs>);
 
 impl BinaryLibraries for HostBinaryLibraries {
     fn loader_read_dirs(&self, binary: &Path) -> Vec<PathBuf> {
@@ -69,7 +70,7 @@ impl BinaryLibraries for HostBinaryLibraries {
                 continue;
             };
             push_unique(&mut dirs, parent.to_path_buf());
-            if let Some(anchor) = nearest_canonical_ancestor(&tddy_fs::DiskFs, parent) {
+            if let Some(anchor) = nearest_canonical_ancestor(&*self.0, parent) {
                 push_unique(&mut dirs, anchor);
             }
         }
@@ -101,7 +102,7 @@ fn linked_libraries(binary: &Path) -> Vec<PathBuf> {
 /// that path is rewritten to its canonical form, so it never authorises the walk that reaches it.
 /// Walking up to the first directory that is its own canonical form gives a path the renderer
 /// leaves alone.
-fn nearest_canonical_ancestor(fs: &dyn tddy_fs::Fs, dir: &Path) -> Option<PathBuf> {
+fn nearest_canonical_ancestor(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Option<PathBuf> {
     dir.ancestors()
         .take_while(|ancestor| *ancestor != Path::new("/"))
         .find(|ancestor| {
@@ -207,7 +208,7 @@ pub fn lower_network(tools: &[ResolvedTool]) -> (EgressPolicy, bool) {
 /// The paths a jail's sections are lowered against.
 #[derive(Debug, Clone, Copy)]
 pub struct JailPaths<'a> {
-    /// `<tddyhome>`: where persistent homes live ([`crate::homes::persistent_home`]).
+    /// `<tddyhome>`: where persistent homes live ([`crate::homes::persistent_home_on`]).
     pub tddy_home: &'a Path,
     /// The per-session home a `home: { kind: session }` tool gets.
     pub session_home: &'a Path,
@@ -229,10 +230,14 @@ pub struct HomeGrant {
 
 /// Lower a tool's `home:` section: a persistent home is resolved (and migrated once) under
 /// `paths.tddy_home` and mounted read-write; a session home is `paths.session_home`.
-pub fn lower_home(home: &HomeSection, paths: &JailPaths<'_>) -> Result<HomeGrant, HomeError> {
+pub fn lower_home(
+    fs: &dyn tddy_fs_contract::Fs,
+    home: &HomeSection,
+    paths: &JailPaths<'_>,
+) -> Result<HomeGrant, HomeError> {
     match home {
         HomeSection::Persistent { key } => {
-            let home = crate::homes::persistent_home(paths.tddy_home, key)?;
+            let home = crate::homes::persistent_home_on(fs, paths.tddy_home, key)?;
             Ok(HomeGrant {
                 mount: Some(MountSpec::read_write(home.clone())),
                 home,
@@ -261,22 +266,9 @@ pub struct FileGrants {
     pub env: BTreeMap<String, String>,
 }
 
-/// Lower `items` for a tool whose home is `home`.
-///
-/// Not pure: a `seed-once` item is copied into `home` here, before the jail exists, and only when
-/// `home` lacks it (mode `0600`) — the same moment a recipe seeded a persistent home. A host file
-/// that does not exist seeds nothing.
-pub fn lower_files(
-    items: &[FileItem],
-    home: &Path,
-    paths: &JailPaths<'_>,
-) -> std::io::Result<FileGrants> {
-    lower_files_on(&tddy_fs::DiskFs, items, home, paths)
-}
-
-/// [`lower_files`] through the filesystem port.
+/// [`lower_files_on`] through the filesystem port.
 pub fn lower_files_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     items: &[FileItem],
     home: &Path,
     paths: &JailPaths<'_>,
@@ -350,10 +342,10 @@ pub fn lower_policy(sections: &[PolicySection]) -> PolicySpec {
 }
 
 /// Copy `host_file` to `dest` (mode `0600`) unless `dest` exists. A missing host file seeds nothing.
-fn seed_once(fs: &dyn tddy_fs::Fs, host_file: &Path, dest: &Path) -> std::io::Result<()> {
+fn seed_once(fs: &dyn tddy_fs_contract::Fs, host_file: &Path, dest: &Path) -> std::io::Result<()> {
     // `metadata_follow`, as before: `is_file` follows a link.
     if fs.exists(dest)
-        || !matches!(fs.metadata_follow(host_file), Ok(m) if m.kind == tddy_fs::FsKind::File)
+        || !matches!(fs.metadata_follow(host_file), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
     {
         return Ok(());
     }
@@ -372,7 +364,7 @@ fn seed_once(fs: &dyn tddy_fs::Fs, host_file: &Path, dest: &Path) -> std::io::Re
 /// (a tool's versioned install directory). One that holds nothing but links is that older mirror, and is
 /// replaced; any other directory is the tool's own, is left alone and is not mirrored over.
 fn mirror(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     host_path: &Path,
     link: &Path,
     grants: &mut FileGrants,
@@ -387,7 +379,8 @@ fn mirror(
         fs.remove_dir_all(link)?;
     }
     // `metadata_follow`, as before: `is_dir` follows a link.
-    let read = if matches!(fs.metadata_follow(&target), Ok(m) if m.kind == tddy_fs::FsKind::Dir) {
+    let read = if matches!(fs.metadata_follow(&target), Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir)
+    {
         ReadSpec::subpath(target.clone(), ReadReason::Custom)
     } else {
         ReadSpec::literal(target.clone(), ReadReason::Custom).executable()
@@ -401,16 +394,16 @@ fn mirror(
 }
 
 /// Whether `path` is a directory itself, not a link to one.
-fn is_a_real_directory(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+fn is_a_real_directory(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
     // `metadata`, as before: a link to a directory is not a real directory.
     fs.metadata(path)
-        .is_ok_and(|meta| meta.kind == tddy_fs::FsKind::Dir)
+        .is_ok_and(|meta| meta.kind == tddy_fs_contract::FsKind::Dir)
 }
 
 /// Whether every entry of the directory `dir` is a symbolic link.
-fn holds_only_links(fs: &dyn tddy_fs::Fs, dir: &Path) -> std::io::Result<bool> {
+fn holds_only_links(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> std::io::Result<bool> {
     for entry in fs.read_dir(dir)? {
-        if fs.metadata(&entry)?.kind != tddy_fs::FsKind::Symlink {
+        if fs.metadata(&entry)?.kind != tddy_fs_contract::FsKind::Symlink {
             return Ok(false);
         }
     }
