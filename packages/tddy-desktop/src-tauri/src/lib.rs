@@ -321,7 +321,10 @@ fn complete_sign_in_when_the_browser_comes_back(
 }
 
 /// The dashboard's own callback route, carrying what the browser brought back.
-fn callback_route(params: &oauth_callback::CallbackParams, config: &tauri::Config) -> anyhow::Result<Url> {
+fn callback_route(
+    params: &oauth_callback::CallbackParams,
+    config: &tauri::Config,
+) -> anyhow::Result<Url> {
     let base = match dashboard_url(config) {
         WebviewUrl::External(url) => url.to_string(),
         _ => "tauri://localhost/".to_string(),
