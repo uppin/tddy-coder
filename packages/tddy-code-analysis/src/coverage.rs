@@ -154,10 +154,6 @@ pub fn capture_coverage_on(
     for message in &built.notices {
         progress(CaptureProgress::Notice { message });
     }
-    let harnesses = &built.harnesses;
-    progress(CaptureProgress::BuildFinished {
-        harnesses: harnesses.len(),
-    });
     let context = CaptureContext {
         manifest_dir: &manifest_dir,
         per_test: &per_test,
@@ -165,7 +161,38 @@ pub fn capture_coverage_on(
         source_root: &built.source_root,
         fs,
     };
+    let captured = capture_harnesses(
+        &context,
+        &built.harnesses,
+        &mut denominator,
+        cancelled,
+        progress,
+    );
+    // Removed however the capture ended: it holds what the tests wrote to their temporary directory.
+    if let Some(scratch) = &built.scratch {
+        let _ = fs.remove_dir_all(scratch);
+    }
+    let captured = captured?;
 
+    write_denominator(fs, coverage_dir, &denominator)?;
+    progress(CaptureProgress::Finished {
+        tests: captured,
+        files: denominator.len(),
+    });
+    Ok(())
+}
+
+/// Run every test of every harness, one at a time, and say how many ran.
+fn capture_harnesses(
+    context: &CaptureContext<'_>,
+    harnesses: &[TestHarness],
+    denominator: &mut BTreeMap<String, DenominatorFile>,
+    cancelled: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(CaptureProgress<'_>),
+) -> Result<usize> {
+    progress(CaptureProgress::BuildFinished {
+        harnesses: harnesses.len(),
+    });
     let mut captured = 0usize;
     for (position, harness) in harnesses.iter().enumerate() {
         if cancelled() {
@@ -182,7 +209,7 @@ pub fn capture_coverage_on(
             if cancelled() {
                 return Err(capture_cancelled(captured));
             }
-            let status = capture_one_test(&context, harness, test_name, &mut denominator)?;
+            let status = capture_one_test(context, harness, test_name, denominator)?;
             captured += 1;
             progress(CaptureProgress::TestCaptured {
                 index: test_position + 1,
@@ -192,16 +219,7 @@ pub fn capture_coverage_on(
             });
         }
     }
-
-    if let Some(scratch) = &built.scratch {
-        let _ = fs.remove_dir_all(scratch);
-    }
-    write_denominator(fs, coverage_dir, &denominator)?;
-    progress(CaptureProgress::Finished {
-        tests: captured,
-        files: denominator.len(),
-    });
-    Ok(())
+    Ok(captured)
 }
 
 /// The refusal a cancelled capture ends with, naming how far it got.
@@ -277,7 +295,6 @@ struct DenominatorFile {
     regions: BTreeMap<String, RustRegion>,
     functions: BTreeMap<String, RustFunctionRecord>,
 }
-
 
 /// The `-ignore-filename-regex` value handed to `llvm-cov export`, so foreign
 /// sources are dropped before they reach us rather than after.

@@ -302,11 +302,9 @@ async fn reported<T>(
 fn captured_event(progress: &CaptureProgress<'_>) -> AnalyzeEvent {
     let event = match progress {
         CaptureProgress::BuildStarted => analyze_event::Event::BuildStarted(BuildStarted {}),
-        CaptureProgress::Notice { message } => {
-            analyze_event::Event::CaptureNotice(CaptureNotice {
-                message: (*message).to_string(),
-            })
-        }
+        CaptureProgress::Notice { message } => analyze_event::Event::CaptureNotice(CaptureNotice {
+            message: (*message).to_string(),
+        }),
         CaptureProgress::BuildFinished { harnesses } => {
             analyze_event::Event::BuildFinished(BuildFinished {
                 harnesses: *harnesses as u32,

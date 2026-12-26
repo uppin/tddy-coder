@@ -315,7 +315,11 @@ mod tests {
     #[test]
     fn a_crate_at_the_top_of_its_workspace_is_the_root_package() {
         // Given
-        let tree = a_tree_with(&["/work/MODULE.bazel", "/work/BUILD.bazel", "/work/Cargo.toml"]);
+        let tree = a_tree_with(&[
+            "/work/MODULE.bazel",
+            "/work/BUILD.bazel",
+            "/work/Cargo.toml",
+        ]);
 
         // When
         let source = HarnessSource::for_crate(tree.as_ref(), Path::new("/work"));

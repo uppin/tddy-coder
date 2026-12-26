@@ -41,6 +41,8 @@ pub(crate) struct Bazel {
     pub(crate) workspace: PathBuf,
     pub(crate) caller_path: Option<OsString>,
     pub(crate) user: Option<OsString>,
+    /// Where a capture makes its directory of test scratch space.
+    pub(crate) temporary: PathBuf,
 }
 
 impl Bazel {
@@ -64,6 +66,7 @@ impl Bazel {
             workspace: workspace.to_path_buf(),
             caller_path: std::env::var_os("PATH"),
             user: std::env::var_os("USER"),
+            temporary: std::env::temp_dir(),
         })
     }
 
@@ -297,7 +300,7 @@ pub(crate) fn build(
     let printed = bazel.cquery(package, &runnable, &["--output=files".to_string()])?;
     let executables = harnesses_from_query(package, &execution_root, &printed)?;
 
-    let scratch = scratch_directory();
+    let scratch = scratch_directory(&bazel.temporary);
     let mut harnesses = Vec::with_capacity(executables.len());
     let mut tools = None;
     for (index, executable) in executables.into_iter().enumerate() {
@@ -369,11 +372,11 @@ pub(crate) fn build(
     })
 }
 
-/// A directory of this capture's own, under the system's temporary directory: short, because a test may put a
-/// socket in its `TEST_TMPDIR`.
-fn scratch_directory() -> PathBuf {
+/// A directory of this capture's own, directly under `temporary`: its path stays short, because a test may
+/// put a socket in its `TEST_TMPDIR`.
+fn scratch_directory(temporary: &Path) -> PathBuf {
     static CAPTURES: AtomicUsize = AtomicUsize::new(0);
-    std::env::temp_dir().join(format!(
+    temporary.join(format!(
         "tddy-coverage-bazel-{}-{}",
         std::process::id(),
         CAPTURES.fetch_add(1, Ordering::Relaxed)
@@ -485,10 +488,7 @@ fn rust_sources_under(fs: &dyn tddy_fs_contract::Fs, directory: &Path) -> Result
     for path in fs.read_dir(directory)? {
         if fs.metadata_follow(&path)?.kind == tddy_fs_contract::FsKind::Dir {
             sources.extend(rust_sources_under(fs, &path)?);
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "rs")
-        {
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
             sources.push(path);
         }
     }
@@ -499,7 +499,10 @@ fn rust_sources_under(fs: &dyn tddy_fs_contract::Fs, directory: &Path) -> Result
 fn tests_the_arguments_leave_out(harnesses: &[TestHarness]) -> Result<BTreeSet<String>> {
     let mut all = BTreeSet::new();
     let mut run = BTreeSet::new();
-    for harness in harnesses.iter().filter(|harness| !harness.filters.is_empty()) {
+    for harness in harnesses
+        .iter()
+        .filter(|harness| !harness.filters.is_empty())
+    {
         all.extend(list_tests(harness, &[])?);
         run.extend(list_tests(harness, &harness.filters)?);
     }
@@ -713,6 +716,7 @@ mod tests {
                 workspace: self.directory.path().to_path_buf(),
                 caller_path: Some("/host/bin".into()),
                 user: Some("someone".into()),
+                temporary: self.path("tmp"),
             };
             build(
                 &tddy_fs_testing::DiskFs,
@@ -789,8 +793,15 @@ mod tests {
     #[test]
     fn a_nonhermetic_target_runs_with_the_callers_path() {
         // Given
-        let workspace = a_workspace_with(&[an_integration_target("nonhermetic-test-tmux", "tests/tmux.rs")
-            .tagged(&["external", "no-sandbox", "nonhermetic", "host-tools"])]);
+        let workspace =
+            a_workspace_with(&[
+                an_integration_target("nonhermetic-test-tmux", "tests/tmux.rs").tagged(&[
+                    "external",
+                    "no-sandbox",
+                    "nonhermetic",
+                    "host-tools",
+                ]),
+            ]);
 
         // When
         let built = workspace.harnesses().expect("one harness");
@@ -805,8 +816,15 @@ mod tests {
     #[test]
     fn a_nonhermetic_target_is_named_with_the_capability_it_needs() {
         // Given
-        let workspace = a_workspace_with(&[an_integration_target("nonhermetic-test-tmux", "tests/tmux.rs")
-            .tagged(&["external", "no-sandbox", "nonhermetic", "host-tools"])]);
+        let workspace =
+            a_workspace_with(&[
+                an_integration_target("nonhermetic-test-tmux", "tests/tmux.rs").tagged(&[
+                    "external",
+                    "no-sandbox",
+                    "nonhermetic",
+                    "host-tools",
+                ]),
+            ]);
 
         // When
         let built = workspace.harnesses().expect("one harness");
@@ -834,7 +852,9 @@ mod tests {
         assert_eq!(
             built.tools,
             LlvmTools {
-                cov: workspace.output_base().join("external/rust_tools/bin/llvm-cov"),
+                cov: workspace
+                    .output_base()
+                    .join("external/rust_tools/bin/llvm-cov"),
                 profdata: workspace
                     .output_base()
                     .join("external/rust_tools/bin/llvm-profdata"),
@@ -995,7 +1015,8 @@ mod tests {
         assert_eq!(
             built.notices,
             vec![
-                "not run: wire::slow, which the arguments of its Bazel target leave out".to_string()
+                "not run: wire::slow, which the arguments of its Bazel target leave out"
+                    .to_string()
             ]
         );
     }
@@ -1011,7 +1032,10 @@ mod tests {
 
         // Then
         assert!(refused.starts_with("bazel failed:"), "{refused}");
-        assert!(refused.contains("ERROR: compiling demo failed"), "{refused}");
+        assert!(
+            refused.contains("ERROR: compiling demo failed"),
+            "{refused}"
+        );
     }
 
     #[test]
