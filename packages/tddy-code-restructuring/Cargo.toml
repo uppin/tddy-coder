@@ -17,7 +17,7 @@ path = "../tddy-lsp/tests/bin/fake_lsp.rs"
 
 [dependencies]
 # `#fs-port`: the filesystem port every disk read and write goes through.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 # A record that cannot be written is logged and dropped, never raised: `log` is how a library that

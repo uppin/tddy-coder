@@ -38,11 +38,12 @@ fn a_plan_file(root: &Path, name: &str, ops: &[&str]) -> PathBuf {
 }
 
 fn a_store_at(root: &Path) -> PlanStore {
-    PlanStore::new(
+    PlanStore::with_fs(
         root,
         FlushPolicy {
             debounce: Duration::from_secs(3600),
         },
+        tddy_fs_testing::disk_fs(),
     )
 }
 

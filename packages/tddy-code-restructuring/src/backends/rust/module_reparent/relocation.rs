@@ -5,13 +5,17 @@ use std::path::{Path, PathBuf};
 
 use super::super::item_move::destination::Module;
 use crate::crate_move::module_files::{children_directory, relocated, MovedFile};
-use crate::item_anchor::module_path_of;
+use crate::item_anchor::module_path_of_on;
 use crate::Result;
 
 /// The directory the children of `module` live in: the directory of its file's children, then the
 /// inline modules the module sits in below that file.
-pub(in crate::backends::rust) fn directory_of(root: &Path, module: &Module) -> Result<PathBuf> {
-    let file_depth = module_path_of(root, &module.file)?.len() - 1;
+pub(in crate::backends::rust) fn directory_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    module: &Module,
+) -> Result<PathBuf> {
+    let file_depth = module_path_of_on(fs, root, &module.file)?.len() - 1;
     Ok(module.path[file_depth..]
         .iter()
         .fold(children_directory(&module.file), |directory, inline| {

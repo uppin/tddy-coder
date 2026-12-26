@@ -35,9 +35,9 @@ the port from their caller. The port is described in
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 577 | 568 |
-| `T` rows | 68 | 68 |
-| Deep fan-in of `tddy-fs` | 59 | 50 |
+| `P` rows | 557 | 548 |
+| `T` rows | 55 | 55 |
+| Deep fan-in of `tddy-fs` | 58 | 49 |
 
 ## Left open
 

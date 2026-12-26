@@ -1,11 +1,11 @@
 //! What a run was asked for: the flags, the one positional argument, and the usage a refusal
 //! prints.
 //!
-//! Its own module because the command line is a surface of its own — `restructure_cli` gave up its
+//! Its own module because use the command line is a surface of its own — `restructure_cli` gave up its
 //! clap half to `restructure_args` for the same reason — and because every entry point takes
 //! [`Options`] without caring how it was read.
 
-use crate::backends::rust::{discard, ProgressSink, WAIT_HEARTBEAT};
+use crate::backends::rust::{discard, ProgressSink, RustSupport, WAIT_HEARTBEAT};
 use crate::language::SupportRegistry;
 use crate::spawn_record::SpawnRecorder;
 use crate::{RestructureError, Result};
@@ -145,7 +145,7 @@ pub struct Options {
     /// The filesystem port this run's file I/O goes through. Disk at the front ends;
     /// a test (or an embedding host) may run a whole restructure against another
     /// implementation. A collaborator like [`Self::installed`].
-    pub fs: Arc<dyn tddy_fs::Fs>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub installed: Arc<SupportRegistry>,
     /// The clients of the servers the front end started for languages of [`Self::installed`],
     /// by language — one per language [`super::installed_launches_for`] names for the plan.
@@ -161,8 +161,10 @@ pub struct Options {
     pub verifies: Vec<Arc<dyn crate::verify::SourceVerify>>,
 }
 
-impl Default for Options {
-    fn default() -> Self {
+impl Options {
+    /// A run over `fs` with every other setting at its default: an `apply` of no plan yet, with
+    /// silent sinks and no installed language.
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Options {
             command: Command::Apply,
             target: None,
@@ -183,7 +185,7 @@ impl Default for Options {
             repoints: Vec::new(),
             rebinds: Vec::new(),
             detaches: Vec::new(),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs,
             progress: discard(),
             account: discard(),
             trace: untraced,
@@ -197,10 +199,10 @@ impl Default for Options {
 }
 
 /// Read a command line into options, taking flags and the positional argument in any order.
-pub fn parse_options(args: &[String]) -> Result<Options> {
+pub fn parse_options(args: &[String], fs: Arc<dyn tddy_fs_contract::Fs>) -> Result<Options> {
     let mut options = Options {
         command: command_of(args),
-        ..Options::default()
+        ..Options::new(fs)
     };
 
     let mut rest = args[1..].iter();
@@ -301,7 +303,7 @@ impl Options {
     /// no built-in: its item anchors are answered from the file's text, so nothing about it needs a
     /// language server (`#reshape` extension-outline, R5–R7).
     pub fn is_served_without_a_server(&self, file: &Path) -> bool {
-        SupportRegistry::with_builtins().support_of(file).is_none()
+        !RustSupport::claims_source(file)
             && self
                 .installed
                 .support_of(file)
@@ -368,7 +370,10 @@ mod tests {
     #[test]
     fn refuses_the_withdrawn_indexing_budget_flag_rather_than_accepting_a_number_nothing_honours() {
         // Given a run that still passes the withdrawn flag
-        let outcome = parse_options(&args(&["--indexing-budget", "900"]));
+        let outcome = parse_options(
+            &args(&["--indexing-budget", "900"]),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // Then it is refused as an unknown flag, naming it. `Options` carries no `Debug`, so the
         // accepted half is discarded before the refusal is read.
@@ -381,7 +386,11 @@ mod tests {
     #[test]
     fn still_reads_the_numeric_flags_the_run_does_take() {
         // Given a run resumed at an operation, stopping after a count
-        let options = parse_options(&args(&["--from", "3", "--stop-after", "7"])).unwrap();
+        let options = parse_options(
+            &args(&["--from", "3", "--stop-after", "7"]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .unwrap();
 
         // Then both numbers reach the run
         assert_eq!(options.from, Some(3));
@@ -403,12 +412,15 @@ mod tests {
     #[test]
     fn keeps_the_commas_of_a_generic_self_type_inside_an_item() {
         // Given an anchors run naming a generic impl block between two plain items
-        let options = parse_options(&[
-            "anchors".to_string(),
-            "src/lib.rs".to_string(),
-            "--items".to_string(),
-            "One, <Pair<A, B>> ,Two".to_string(),
-        ])
+        let options = parse_options(
+            &[
+                "anchors".to_string(),
+                "src/lib.rs".to_string(),
+                "--items".to_string(),
+                "One, <Pair<A, B>> ,Two".to_string(),
+            ],
+            tddy_fs_testing::disk_fs(),
+        )
         .unwrap();
 
         // Then three items are read, the generic one whole and trimmed
@@ -418,11 +430,14 @@ mod tests {
     #[test]
     fn reads_a_plan_named_after_a_flag() {
         // Given check --deep plan.jsonl
-        let options = parse_options(&[
-            "check".to_string(),
-            "--deep".to_string(),
-            "plan.jsonl".to_string(),
-        ])
+        let options = parse_options(
+            &[
+                "check".to_string(),
+                "--deep".to_string(),
+                "plan.jsonl".to_string(),
+            ],
+            tddy_fs_testing::disk_fs(),
+        )
         .unwrap();
 
         // Then the plan and deep flag are both read
@@ -434,11 +449,14 @@ mod tests {
     #[test]
     fn refuses_a_second_plan_file() {
         // Given two positional plan paths
-        let outcome = parse_options(&[
-            "apply".to_string(),
-            "one.jsonl".to_string(),
-            "two.jsonl".to_string(),
-        ]);
+        let outcome = parse_options(
+            &[
+                "apply".to_string(),
+                "one.jsonl".to_string(),
+                "two.jsonl".to_string(),
+            ],
+            tddy_fs_testing::disk_fs(),
+        );
 
         // Then parsing fails
         assert!(outcome.is_err());
@@ -447,8 +465,11 @@ mod tests {
     #[test]
     fn reads_the_flags_that_were_already_there() {
         // Given dry-run, from, and stop-after flags
-        let options =
-            parse_options(&args(&["--dry-run", "--from", "3", "--stop-after", "2"])).unwrap();
+        let options = parse_options(
+            &args(&["--dry-run", "--from", "3", "--stop-after", "2"]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .unwrap();
 
         // Then each flag is parsed
         assert!(options.dry_run);
@@ -459,7 +480,8 @@ mod tests {
     #[test]
     fn reads_the_file_budget_a_run_was_given() {
         // Given a file-budget flag
-        let options = parse_options(&args(&["--budget", "500"])).unwrap();
+        let options =
+            parse_options(&args(&["--budget", "500"]), tddy_fs_testing::disk_fs()).unwrap();
 
         // Then the budget is parsed
         assert_eq!(options.budget, Some(500));
@@ -468,7 +490,7 @@ mod tests {
     #[test]
     fn leaves_the_file_budget_unset_when_none_was_given() {
         // Given no file-budget flag
-        let options = parse_options(&args(&[])).unwrap();
+        let options = parse_options(&args(&[]), tddy_fs_testing::disk_fs()).unwrap();
 
         // Then no budget is reported on
         assert_eq!(options.budget, None);
@@ -477,7 +499,7 @@ mod tests {
     #[test]
     fn refuses_a_file_budget_that_is_not_a_number() {
         // Given a non-numeric budget
-        let outcome = parse_options(&args(&["--budget", "short"]));
+        let outcome = parse_options(&args(&["--budget", "short"]), tddy_fs_testing::disk_fs());
 
         // Then parsing fails
         assert!(outcome.is_err());

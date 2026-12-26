@@ -15,18 +15,11 @@ use std::path::Path;
 ///
 /// Creations are materialised first so that a text edit addressed to a file the engine just
 /// invented has somewhere to land.
-pub fn apply_workspace_edit(
-    root: &Path,
-    edit: &WorkspaceEdit,
-    spawns: &SpawnRecorder,
-) -> Result<()> {
-    apply_workspace_edit_on(&tddy_fs::DiskFs, root, edit, spawns)
-}
-
-/// [`apply_workspace_edit`] through the filesystem port. Renames and file creation
+///
+/// Renames and file creation
 /// still register with git (`git mv`, `git add -N`); the file bytes move through `fs`.
 pub fn apply_workspace_edit_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     edit: &WorkspaceEdit,
     spawns: &SpawnRecorder,
@@ -168,13 +161,8 @@ pub fn ensure_git_worktree(root: &Path, spawns: &SpawnRecorder) -> Result<()> {
 }
 
 /// SHA-256 of every path the edit touches, for the journal's pre/post records.
-pub fn hash_touched_files(root: &Path, edit: &WorkspaceEdit) -> Result<BTreeMap<String, String>> {
-    hash_touched_files_on(&tddy_fs::DiskFs, root, edit)
-}
-
-/// [`hash_touched_files`] through the filesystem port.
 pub fn hash_touched_files_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     edit: &WorkspaceEdit,
 ) -> Result<BTreeMap<String, String>> {
@@ -183,12 +171,6 @@ pub fn hash_touched_files_on(
         hashes.insert(path.clone(), hash_file_on(fs, &root.join(&path))?);
     }
     Ok(hashes)
-}
-
-/// SHA-256 of one file. A file that does not exist hashes as empty, so a creation's pre-state and
-/// a deletion's post-state are both expressible.
-pub fn hash_file(path: &Path) -> Result<String> {
-    hash_file_on(&tddy_fs::DiskFs, path)
 }
 
 /// Every path an edit reads or writes, deduplicated and ordered.
@@ -207,7 +189,7 @@ pub fn touched_paths(edit: &WorkspaceEdit) -> Vec<String> {
 }
 
 /// Replace the given ranges in one file.
-fn apply_text_edits(fs: &dyn tddy_fs::Fs, path: &Path, edits: &[TextEdit]) -> Result<()> {
+fn apply_text_edits(fs: &dyn tddy_fs_contract::Fs, path: &Path, edits: &[TextEdit]) -> Result<()> {
     if edits.is_empty() {
         return Ok(());
     }
@@ -275,7 +257,7 @@ pub(crate) fn byte_offset(contents: &str, line: u32, col: u32) -> Result<usize> 
 /// `.DS_Store` — is left as it is, and so is `root` itself. Whatever writes into a removed directory
 /// later creates it again (`git_move`, a rollback's restore).
 pub(crate) fn remove_emptied_directories<'a>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     vacated: impl IntoIterator<Item = &'a str>,
 ) -> Result<()> {
@@ -302,7 +284,7 @@ pub(crate) fn remove_emptied_directories<'a>(
 
 /// Move a file with `git mv`, creating the destination directory first. Preserves history.
 fn git_move(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     from: &str,
     to: &str,
@@ -317,7 +299,7 @@ fn git_move(
 /// Materialise a file the engine invented and register it with git, so its text edits are staged
 /// as part of the restructure rather than left as an untracked stray.
 fn create_tracked_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     path: &str,
     spawns: &SpawnRecorder,
@@ -365,8 +347,9 @@ fn run_git(root: &Path, args: &[&str], spawns: &SpawnRecorder) -> Result<()> {
     }
 }
 
-/// [`hash_file`] through the filesystem port.
-pub fn hash_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<String> {
+/// SHA-256 of one file. A file that does not exist hashes as empty, so a creation's pre-state and
+/// a deletion's post-state are both expressible.
+pub fn hash_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<String> {
     let contents = match fs.read(path) {
         Ok(contents) => contents,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
@@ -497,6 +480,7 @@ mod tests {
         let mut overlay = crate::Overlay::new();
         overlay
             .record(
+                &tddy_fs_testing::DiskFs,
                 root,
                 &WorkspaceEdit {
                     changes: vec![FileEdit::Create {
@@ -572,7 +556,13 @@ mod tests {
             }],
         };
 
-        apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
+        apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
+            workspace.path(),
+            &edit,
+            &SpawnRecorder::discard(),
+        )
+        .unwrap();
 
         let contents = std::fs::read_to_string(workspace.path().join("src/shapes.ts")).unwrap();
         assert_eq!(contents, "export const a = 2;\n");
@@ -588,7 +578,13 @@ mod tests {
             }],
         };
 
-        apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
+        apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
+            workspace.path(),
+            &edit,
+            &SpawnRecorder::discard(),
+        )
+        .unwrap();
 
         let status = git(workspace.path(), &["status", "--short", "--renames"]);
         assert!(status.starts_with('R'), "expected a rename, got: {status}");
@@ -604,7 +600,13 @@ mod tests {
             }],
         };
 
-        apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
+        apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
+            workspace.path(),
+            &edit,
+            &SpawnRecorder::discard(),
+        )
+        .unwrap();
         // `--follow` reads committed history, and the executor deliberately does not commit for
         // the caller. Committing the staged rename here is what the caller would do next.
         tddy_git_exec::git_command()
@@ -645,7 +647,13 @@ mod tests {
             }],
         };
 
-        apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
+        apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
+            workspace.path(),
+            &edit,
+            &SpawnRecorder::discard(),
+        )
+        .unwrap();
 
         let status = git(workspace.path(), &["status", "--short", "src/geometry.ts"]);
         assert!(
@@ -666,7 +674,13 @@ mod tests {
         };
 
         // When the file moves away
-        apply_workspace_edit(workspace.path(), &edit, &SpawnRecorder::discard()).unwrap();
+        apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
+            workspace.path(),
+            &edit,
+            &SpawnRecorder::discard(),
+        )
+        .unwrap();
 
         // Then the directories it emptied are gone, and the one that still holds a file stays
         assert!(
@@ -687,7 +701,7 @@ mod tests {
 
         // When the directories the vacated file left are swept
         remove_emptied_directories(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             workspace.path(),
             ["src/host/attachments/staging.rs"],
         )
@@ -709,7 +723,7 @@ mod tests {
 
         // When the directories the vacated file left are swept
         remove_emptied_directories(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             workspace.path(),
             ["src/host/attachments.rs"],
         )
@@ -730,7 +744,8 @@ mod tests {
             }],
         };
 
-        let hashes = hash_touched_files(workspace.path(), &edit).unwrap();
+        let hashes =
+            hash_touched_files_on(&tddy_fs_testing::DiskFs, workspace.path(), &edit).unwrap();
 
         assert_eq!(hashes.len(), 1);
         assert!(hashes["src/shapes.ts"].starts_with("sha256:"));

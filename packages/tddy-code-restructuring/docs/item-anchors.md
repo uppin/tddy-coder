@@ -130,7 +130,7 @@ snapshot` rewrites the header of whichever version the plan has, and for a plan 
 re-resolves each anchor too (`rebase_plan_file`; see [plan-store.md](plan-store.md#live-plans)).
 A header written before 2026-10-21 may still carry a `modified` time per file: it parses, the key is
 ignored, and the next rewrite omits it. A hinted file the tree no longer holds is restated as the empty
-file's hash (`hint_of` → `apply::hash_file`), as a v1 snapshot already was, so the drift report names it
+file's hash (`hint_of` → `apply::hash_file_on`), as a v1 snapshot already was, so the drift report names it
 rather than the rewrite failing. The hashes and hints of a plan are rewritten whenever a refresh
 touches its files.
 

@@ -18,7 +18,7 @@ use crate::crate_move::source_scan::items_of_module;
 use crate::crate_move::use_group::members_of;
 use crate::crate_move::use_group::split_use;
 use crate::crate_move::use_group::use_statements;
-use crate::item_anchor::module_path_of;
+use crate::item_anchor::module_path_of_on;
 use crate::Result;
 
 /// One place that names a moved item: the file, the byte offset of the name, and which item.
@@ -37,6 +37,8 @@ pub(in crate::backends::rust) struct Qualifiers {
 
 /// What re-pointing a file needs to know about the move.
 pub(in crate::backends::rust) struct Context<'a> {
+    /// The port module paths are read through.
+    pub(in crate::backends::rust) fs: &'a dyn tddy_fs_contract::Fs,
     pub(in crate::backends::rust) root: &'a Path,
     pub(in crate::backends::rust) destination: &'a Module,
     pub(in crate::backends::rust) crate_name: &'a str,
@@ -83,11 +85,12 @@ impl Context<'_> {
 /// `None` for a file of another crate, or one outside `src/` (a test binary, an example), which name
 /// the crate from outside.
 pub(in crate::backends::rust) fn module_of_file(
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     crate_name: &str,
     path: &str,
 ) -> Option<Vec<String>> {
-    let mut full = module_path_of(root, path).ok()?;
+    let mut full = module_path_of_on(fs, root, path).ok()?;
     (full.first().map(String::as_str) == Some(crate_name)).then(|| full.split_off(1))
 }
 
@@ -100,7 +103,7 @@ pub(in crate::backends::rust) fn edits_for_file(
 ) -> Result<Vec<Edit>> {
     let masked = masked_to_code(text);
     let statements = use_statements(&masked);
-    let base = module_of_file(context.root, context.crate_name, path);
+    let base = module_of_file(context.fs, context.root, context.crate_name, path);
     let qualifier = if base.is_some() {
         &context.qualifiers.same_crate
     } else {

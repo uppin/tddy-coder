@@ -234,12 +234,7 @@ pub struct Journal {
 
 impl Journal {
     /// Load a journal from disk, or an empty one when no journal exists.
-    pub fn load(path: &Path) -> Result<Journal> {
-        Self::load_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`Journal::load`] through the filesystem port.
-    pub fn load_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<Journal> {
+    pub fn load_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<Journal> {
         let contents = match fs.read_to_string(path) {
             Ok(contents) => contents,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -263,11 +258,6 @@ impl Journal {
     /// Append one record, flushing before returning so a crash cannot lose it.
     ///
     /// Sequence numbers are assigned here, so callers never have to track them.
-    pub fn append(&mut self, path: &Path, record: JournalRecord) -> Result<()> {
-        self.append_on(&tddy_fs::DiskFs, path, record)
-    }
-
-    /// [`Journal::append`] through the filesystem port.
     ///
     /// The append is one `Fs::append` of the encoded line. The hand-rolled append this
     /// replaces also `sync_all`ed before returning; the port has no durable-append op, so
@@ -275,7 +265,7 @@ impl Journal {
     /// a crash can now lose the last record the way it can lose any unsynced write.
     pub fn append_on(
         &mut self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         path: &Path,
         record: JournalRecord,
     ) -> Result<()> {
@@ -332,7 +322,11 @@ impl Journal {
     }
 
     /// Decide what to do about a trailing `InFlight` record by hashing the working tree.
-    pub fn resume_decision(&self, root: &Path) -> Result<Option<ResumeDecision>> {
+    pub fn resume_decision(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &Path,
+    ) -> Result<Option<ResumeDecision>> {
         let Some(record) = self
             .records
             .last()
@@ -341,9 +335,9 @@ impl Journal {
             return Ok(None);
         };
 
-        let decision = if hashes_match(root, &record.pre)? {
+        let decision = if hashes_match(fs, root, &record.pre)? {
             ResumeDecision::ReRun(record.op)
-        } else if hashes_match(root, &record.post)? {
+        } else if hashes_match(fs, root, &record.post)? {
             ResumeDecision::MarkCompleted(record.op)
         } else {
             ResumeDecision::Abort(record.op)
@@ -458,12 +452,16 @@ fn pre_images_of(records: &[JournalRecord]) -> Vec<group::PreImage> {
 
 /// Whether every recorded hash still matches the file on disk. An empty record matches nothing —
 /// there is no state to confirm, so it cannot stand in for evidence.
-fn hashes_match(root: &Path, expected: &BTreeMap<String, String>) -> Result<bool> {
+fn hashes_match(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    expected: &BTreeMap<String, String>,
+) -> Result<bool> {
     if expected.is_empty() {
         return Ok(false);
     }
     for (path, hash) in expected {
-        if &crate::apply::hash_file(&root.join(path))? != hash {
+        if &crate::apply::hash_file_on(fs, &root.join(path))? != hash {
             return Ok(false);
         }
     }
@@ -519,7 +517,11 @@ mod tests {
     fn returns_an_empty_journal_when_none_has_been_written() {
         let workspace = tempfile::tempdir().unwrap();
 
-        let journal = Journal::load(&workspace.path().join("journal.jsonl")).unwrap();
+        let journal = Journal::load_on(
+            &tddy_fs_testing::DiskFs,
+            &workspace.path().join("journal.jsonl"),
+        )
+        .unwrap();
 
         assert!(journal.records.is_empty());
     }
@@ -530,13 +532,21 @@ mod tests {
         let path = workspace.path().join("journal.jsonl");
         let mut journal = Journal::default();
         journal
-            .append(&path, completed(0, 0, removal("src/shapes.ts", 10, 20)))
+            .append_on(
+                &tddy_fs_testing::DiskFs,
+                &path,
+                completed(0, 0, removal("src/shapes.ts", 10, 20)),
+            )
             .unwrap();
         journal
-            .append(&path, completed(1, 1, removal("src/shapes.ts", 30, 33)))
+            .append_on(
+                &tddy_fs_testing::DiskFs,
+                &path,
+                completed(1, 1, removal("src/shapes.ts", 30, 33)),
+            )
             .unwrap();
 
-        let reloaded = Journal::load(&path).unwrap();
+        let reloaded = Journal::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
 
         assert_eq!(reloaded.records.len(), 2);
         assert_eq!(reloaded.records[1].op, 1);
@@ -641,7 +651,9 @@ mod tests {
             }],
         };
 
-        let decision = journal.resume_decision(workspace.path()).unwrap();
+        let decision = journal
+            .resume_decision(&tddy_fs_testing::DiskFs, workspace.path())
+            .unwrap();
 
         assert_eq!(decision, Some(ResumeDecision::ReRun(7)));
     }
@@ -670,7 +682,9 @@ mod tests {
             }],
         };
 
-        let decision = journal.resume_decision(workspace.path()).unwrap();
+        let decision = journal
+            .resume_decision(&tddy_fs_testing::DiskFs, workspace.path())
+            .unwrap();
 
         assert_eq!(decision, Some(ResumeDecision::MarkCompleted(7)));
     }
@@ -701,7 +715,9 @@ mod tests {
             }],
         };
 
-        let decision = journal.resume_decision(workspace.path()).unwrap();
+        let decision = journal
+            .resume_decision(&tddy_fs_testing::DiskFs, workspace.path())
+            .unwrap();
 
         assert_eq!(decision, Some(ResumeDecision::Abort(7)));
     }
@@ -713,7 +729,12 @@ mod tests {
             records: vec![completed(0, 0, removal("src/shapes.ts", 10, 20))],
         };
 
-        assert_eq!(journal.resume_decision(workspace.path()).unwrap(), None);
+        assert_eq!(
+            journal
+                .resume_decision(&tddy_fs_testing::DiskFs, workspace.path())
+                .unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -851,10 +872,13 @@ mod tests {
         let workspace = tempfile::tempdir().unwrap();
         let journal_path = workspace.path().join("journal.jsonl");
         std::fs::write(workspace.path().join("shapes.rs"), "pub struct Circle;\n").unwrap();
-        let captured = group::PreImage::capture(workspace.path(), "shapes.rs").unwrap();
+        let captured =
+            group::PreImage::capture_on(&tddy_fs_testing::DiskFs, workspace.path(), "shapes.rs")
+                .unwrap();
         let mut journal = Journal::default();
         journal
-            .append(
+            .append_on(
+                &tddy_fs_testing::DiskFs,
                 &journal_path,
                 JournalRecord::pre_imaged(0, None, "shapes".to_string(), vec![captured]),
             )
@@ -862,9 +886,9 @@ mod tests {
         std::fs::write(workspace.path().join("shapes.rs"), "pub struct Disc;\n").unwrap();
 
         // When the pre-image is read back from disk and restored
-        let reloaded = Journal::load(&journal_path).unwrap();
+        let reloaded = Journal::load_on(&tddy_fs_testing::DiskFs, &journal_path).unwrap();
         reloaded.records[0].pre_images[0]
-            .restore(workspace.path())
+            .restore_on(&tddy_fs_testing::DiskFs, workspace.path())
             .unwrap();
 
         // Then the file holds exactly what it held before

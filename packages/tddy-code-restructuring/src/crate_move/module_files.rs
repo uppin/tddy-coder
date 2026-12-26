@@ -213,7 +213,7 @@ mod tests {
         let workspace = Workspace {
             root: root.path(),
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         files_of(&workspace, file)
     }

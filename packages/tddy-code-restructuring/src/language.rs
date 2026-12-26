@@ -97,8 +97,8 @@ impl SupportRegistry {
     }
 
     /// The built-in supports, Rust launching `rust-analyzer` from `PATH`.
-    pub fn with_builtins() -> Self {
-        Self::with_builtin_rust(RustSupport::new())
+    pub fn with_builtins(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::with_builtin_rust(RustSupport::new(fs))
     }
 
     /// The built-in supports with Rust as `rust` says — the index daemon launches the
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn a_later_support_never_takes_a_suffix_a_builtin_claims() {
         // Given the built-ins, then a support registered after them that also claims `.rs`
-        let mut registry = SupportRegistry::with_builtins();
+        let mut registry = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
         registry.register(Box::new(ASupport::named("rust-like").claiming(".rs")));
 
         // When a Rust file is routed
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn a_later_support_under_a_builtins_id_never_replaces_its_launch() {
         // Given the built-ins, then a support registered after them under Rust's own id
-        let mut registry = SupportRegistry::with_builtins();
+        let mut registry = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
         registry.register(Box::new(
             ASupport {
                 id: LanguageId::RUST,

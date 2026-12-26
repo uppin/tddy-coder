@@ -5,13 +5,8 @@ use std::path::{Path, PathBuf};
 /// The directory (relative to `root`) and `[package] name` of the nearest package that holds `file`.
 ///
 /// A workspace manifest declares no package, so it is walked past rather than mistaken for one.
-pub(crate) fn owning_package(root: &Path, file: &str) -> Result<(PathBuf, String)> {
-    owning_package_on(&tddy_fs::DiskFs, root, file)
-}
-
-/// [`owning_package`] through the filesystem port.
 pub(crate) fn owning_package_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     file: &str,
 ) -> Result<(PathBuf, String)> {
@@ -26,7 +21,7 @@ pub(crate) fn owning_package_on(
     }
     Err(malformed(format!(
         "{file} is in no package: no `Cargo.toml` declaring a `[package]` sits above it{}",
-        repo_root_hint(root, file)
+        repo_root_hint_on(fs, root, file)
     )))
 }
 
@@ -35,12 +30,7 @@ pub(crate) fn owning_package_on(
 /// Every path a plan carries is relative to the repo root; an author standing in a package writes
 /// the path relative to it. The path is never resolved for them (that would be a fallback): the
 /// refusal only says what to write. Empty when no package holds `file`.
-pub(super) fn repo_root_hint(root: &Path, file: &str) -> String {
-    repo_root_hint_on(&tddy_fs::DiskFs, root, file)
-}
-
-/// [`repo_root_hint`] through the filesystem port.
-pub(super) fn repo_root_hint_on(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -> String {
+pub(super) fn repo_root_hint_on(fs: &dyn tddy_fs_contract::Fs, root: &Path, file: &str) -> String {
     let mut candidates = Vec::new();
     collect_package_files(fs, root, Path::new(""), Path::new(file), &mut candidates);
     candidates.sort();
@@ -60,7 +50,7 @@ pub(super) fn repo_root_hint_on(fs: &dyn tddy_fs::Fs, root: &Path, file: &str) -
 
 /// Every `<package dir>/<file>` that exists below `directory` (relative to `root`), as repo-root paths.
 pub(super) fn collect_package_files(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     directory: &Path,
     file: &Path,
@@ -75,7 +65,7 @@ pub(super) fn collect_package_files(
     if is_package
         && fs
             .metadata_follow(&root.join(directory).join(file))
-            .map(|m| m.kind == tddy_fs::FsKind::File)
+            .map(|m| m.kind == tddy_fs_contract::FsKind::File)
             .unwrap_or(false)
     {
         found.push(directory.join(file).to_string_lossy().replace('\\', "/"));
@@ -88,7 +78,7 @@ pub(super) fn collect_package_files(
         if !is_build_or_hidden
             && fs
                 .metadata(&entry_path)
-                .map(|m| m.kind == tddy_fs::FsKind::Dir)
+                .map(|m| m.kind == tddy_fs_contract::FsKind::Dir)
                 .unwrap_or(false)
         {
             collect_package_files(fs, root, &directory.join(name), file, found);

@@ -209,7 +209,9 @@ fn walk_files_on(
 
 /// [`host_supports_launching`] with the built-in Rust support launching `rust-analyzer` from `PATH`.
 pub fn host_supports() -> anyhow::Result<SupportRegistry> {
-    host_supports_launching(tddy_code_restructuring::backends::rust::RustSupport::new())
+    host_supports_launching(tddy_code_restructuring::backends::rust::RustSupport::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ))
 }
 
 /// The languages a host routes: `rust` as the built-in, then every Zed extension installed under

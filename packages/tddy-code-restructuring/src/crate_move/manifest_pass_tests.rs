@@ -74,7 +74,7 @@ impl AWorkspace {
         Workspace {
             root: self.directory.path(),
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         }
     }
 
@@ -91,10 +91,11 @@ impl AWorkspace {
         let edit = self.moving_the_host_registry().expect("the move resolves");
         let mut overlay = self.overlay.clone();
         overlay
-            .record(self.directory.path(), &edit)
+            .record(&tddy_fs_testing::DiskFs, self.directory.path(), &edit)
             .expect("the edit folds into the overlay");
         overlay
-            .read(
+            .read_on(
+                &tddy_fs_testing::DiskFs,
                 self.directory.path(),
                 std::path::Path::new(DESTINATION_MANIFEST),
             )
