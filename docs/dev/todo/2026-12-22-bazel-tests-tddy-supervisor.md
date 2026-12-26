@@ -14,3 +14,4 @@
 ## What would close it
 
 - **the half-close test** — a platform behaviour of the relay on macOS, not of Bazel; see
+  [the relay entry](2026-12-24-supervisor-relay-half-close-reports-gone-on-macos.md) for the `poll` difference and the remedy, then drop the skip.
