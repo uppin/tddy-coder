@@ -310,6 +310,16 @@ describe("around the Bazel workflow", () => {
     expect(bazelrc).toMatch(/^build:ci --skip_incompatible_explicit_targets$/m);
   });
 
+  test("the ci config turns the disk cache off, so the runner holds one copy of every output", () => {
+    // When
+    const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
+
+    // Then: with the host disk cache on, the full selection filled the runner's 108 GB at action 12,172
+    // of 12,751; developer hosts keep their shared cache
+    expect(bazelrc).toMatch(/^common:ci --disk_cache=$/m);
+    expect(bazelrc).toMatch(/^common --disk_cache=~\/\.cache\/bazel-disk-cache$/m);
+  });
+
   test(".bazelrc names no host C compiler, so the C toolchain is the one Bazel delivers", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
