@@ -307,7 +307,7 @@ async fn a_daemon(
         ),
     )
     .with_session_tokens(tokens);
-    let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new());
+    let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(tddy_workspace_bins::git_stub::git_program()));
     let service = daemon_rpc_participant::with_the_livekit_room_ports(
         service,
         Arc::clone(&rooms),

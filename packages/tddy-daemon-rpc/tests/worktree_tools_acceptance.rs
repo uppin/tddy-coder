@@ -229,6 +229,7 @@ impl World {
     fn the_projects_home_worktree(&self) -> std::path::PathBuf {
         let main_checkout = main_checkout_of(&self.a.worktree_of(&self.on_a));
         tddy_worktree_service::home_worktree::ensure_home_worktree(
+            &tddy_workspace_bins::git_stub::git_program(),
             &main_checkout,
             &tddy_core::worktree_dir(&main_checkout),
             THIS_PROJECT,
