@@ -62,7 +62,12 @@ struct AWorker {
 fn a_worker() -> AWorker {
     let (request_reader, request_writer) = a_pipe();
     let (response_reader, response_writer) = a_pipe();
-    let worker = spawn_worker_over(request_reader, response_writer);
+    let worker = spawn_worker_over(
+        // Plain `git`, so each clone finds the fake on its own request's `PATH`.
+        tddy_git_exec_contract::GitProgram::new("git"),
+        request_reader,
+        response_writer,
+    );
     let fake_git_dir = tempfile::tempdir().unwrap();
     a_fake_git_in(fake_git_dir.path());
     AWorker {

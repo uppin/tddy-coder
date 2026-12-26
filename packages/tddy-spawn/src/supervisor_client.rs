@@ -9,6 +9,7 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use tddy_git_exec_contract::GitProgram;
 
 use anyhow::Context;
 use tddy_supervisor::spawn_broker::SUPERVISOR_SOCKET_ENV;
@@ -82,6 +83,7 @@ impl AdoptedSpawnBackend {
 /// session isolated as its own user to one running as the daemon.
 #[cfg(unix)]
 pub fn spawn_worker_for(
+    git: GitProgram,
     choice: &SpawnBackendChoice,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, libc::pid_t)>> {
     match choice {
@@ -92,15 +94,16 @@ pub fn spawn_worker_for(
             );
             Ok(None)
         }
-        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(),
+        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(git),
     }
 }
 
 #[cfg(not(unix))]
 pub fn spawn_worker_for(
+    git: GitProgram,
     _choice: &SpawnBackendChoice,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, i32)>> {
-    crate::spawn_worker::fork_spawn_worker()
+    crate::spawn_worker::fork_spawn_worker(git)
 }
 
 /// Connect to the supervisor.

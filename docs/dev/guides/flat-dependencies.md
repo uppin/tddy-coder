@@ -303,6 +303,10 @@ binaries into wiring parts.
 for tests `tddy-stdio-testing` and the tests-only part `tddy-tools/whole`, and `tddy-stdio`'s fan-in from other deep
 modules' production edges went 12 → 4. `P553`, `P478` and `P508` stay: those crates are programs of their own.
 
+`#flat-deps 7/15` (`#1377`) deleted 12 rows (`P419`, `P492`, `P517`, `P519`, `P524`, `P534`, `P548`, `P560`, `P570`,
+`P574`, `P576`, `T63`): 540 → 529 `P` rows and 54 → 53 `T` rows. `tddy-git-exec`'s fan-in from other deep modules'
+production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

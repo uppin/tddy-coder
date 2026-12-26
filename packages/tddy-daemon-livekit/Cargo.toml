@@ -9,6 +9,7 @@ name = "tddy_daemon_livekit"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 # `PeerTransport`, implemented here. The direction is the point: the engine that decides who may
 # hold a credential knows nothing about LiveKit, and this crate implements its port — the same shape
 # `KeyDirectory` takes for `#keyring` 1/9.

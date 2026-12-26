@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;
@@ -261,8 +262,10 @@ impl LaunchSessions {
 
         let budget = self.config.session_room_git_timeout();
         let measured_root = worktree_root.clone();
+        let git = self.git_program()?;
         let snapshot = tokio::task::spawn_blocking(move || {
             tddy_worktree_service::worktree_measurement::snapshot_worktree_within(
+                &git,
                 &measured_root,
                 budget,
             )
@@ -363,6 +366,7 @@ impl LaunchSessions {
 /// so the seed is paid for on the blocking thread rather than on the reactor.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read_and_enrich_own_sessions(
+    git: &GitProgram,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference: Arc<
@@ -376,20 +380,23 @@ pub(crate) async fn read_and_enrich_own_sessions(
     timeout: std::time::Duration,
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
+    let git = git.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
         let sessions = session_reader::list_sessions_in_dir(&sessions_base_blocking, &live)
             .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
+        let host = ListingHost {
+            git: &git,
+            sessions_base: &sessions_base_blocking,
+            local_daemon_id: &local_daemon_id,
+            session_agent_inference: &session_agent_inference,
+            agent_activity_hub: &agent_activity_hub,
+            coding_agents: Some(&*coding_agents),
+            pull_requests: &*pull_requests,
+            os_user: &os_user,
+        };
         for s in sessions {
-            let entry = session_entry_from_listing(
-                &sessions_base_blocking,
-                &local_daemon_id,
-                &session_agent_inference,
-                &agent_activity_hub,
-                Some(&*coding_agents),
-                (&*pull_requests, &os_user),
-                s,
-            )?;
+            let entry = session_entry_from_listing(&host, s)?;
             out.push(entry);
         }
         Ok(out)
@@ -458,17 +465,33 @@ fn orchestration_mark_proto(
     }
 }
 
+/// What each listed session is enriched against: this daemon, and the user whose sessions they are.
+struct ListingHost<'a> {
+    git: &'a GitProgram,
+    sessions_base: &'a Path,
+    local_daemon_id: &'a str,
+    session_agent_inference:
+        &'a Arc<tddy_session_agents::session_agent_inference::SessionAgentInferenceStore>,
+    agent_activity_hub: &'a Arc<tddy_daemon_kernel::AgentActivityHub>,
+    coding_agents: Option<&'a crate::spec_launch::HostCodingAgents>,
+    pull_requests: &'a dyn SessionPullRequests,
+    os_user: &'a str,
+}
+
 fn session_entry_from_listing(
-    sessions_base_blocking: &Path,
-    local_daemon_id: &str,
-    session_agent_inference: &Arc<
-        tddy_session_agents::session_agent_inference::SessionAgentInferenceStore,
-    >,
-    agent_activity_hub: &Arc<tddy_daemon_kernel::AgentActivityHub>,
-    coding_agents: Option<&crate::spec_launch::HostCodingAgents>,
-    (pull_requests, os_user): (&dyn SessionPullRequests, &str),
+    host: &ListingHost<'_>,
     s: session_reader::SessionEntry,
 ) -> Result<ConnSessionEntry, anyhow::Error> {
+    let &ListingHost {
+        git,
+        sessions_base: sessions_base_blocking,
+        local_daemon_id,
+        session_agent_inference,
+        agent_activity_hub,
+        coding_agents,
+        pull_requests,
+        os_user,
+    } = host;
     let session_dir = sessions_base_blocking
         .join(SESSIONS_SUBDIR)
         .join(&s.session_id);
@@ -476,6 +499,7 @@ fn session_entry_from_listing(
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
+        git,
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,

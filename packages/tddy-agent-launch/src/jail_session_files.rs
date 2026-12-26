@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_session_agents::agent_roster;
 
@@ -50,6 +51,7 @@ pub(super) fn prepare_jail_dirs(
 }
 
 pub(super) fn prepare_jail_context_dir(
+    git: &GitProgram,
     // The context-file allow-list the jail is served: its agent's spec `context_globs`,
     // resolved by the caller from the session's type.
     globs: &[String],
@@ -74,7 +76,7 @@ pub(super) fn prepare_jail_context_dir(
         .collect();
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
-        &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git,
         worktree_path,
         &replacements,
         &glob_refs,

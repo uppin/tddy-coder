@@ -64,8 +64,13 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         sizer,
         Arc::new(tddy_fs::DiskFs),
     ));
-    WorktreeServiceImpl::new(config, tddy_data_dir, user_resolver)
-        .with_worktree_size_calculator(calculator)
+    WorktreeServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        config,
+        tddy_data_dir,
+        user_resolver,
+    )
+    .with_worktree_size_calculator(calculator)
 }
 
 fn require_git() {
