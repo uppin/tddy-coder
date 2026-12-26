@@ -19,7 +19,6 @@ test  //packages/tddy-session-lifecycle:test-background_vault_reads_never_prompt
 test  //packages/tddy-session-lifecycle:test-child_back_channel_launch_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_fullscreen_renderer
-test  //packages/tddy-session-lifecycle:test-claude_cli_jail_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_participant_metadata_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_permission_mode_acceptance
 test  //packages/tddy-session-lifecycle:test-claude_cli_session_acceptance
@@ -58,18 +57,12 @@ test  //packages/tddy-session-lifecycle:test-remote_managed_worktree_acceptance
 test  //packages/tddy-session-lifecycle:test-resume_session_requires_a_recorded_tool_path
 test  //packages/tddy-session-lifecycle:test-rpc_families_port_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_agent_tab_acceptance
-test  //packages/tddy-session-lifecycle:test-sandbox_behavior_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_shell_tab_acceptance
-test  //packages/tddy-session-lifecycle:test-sandbox_shell_tab_jail_linux
 test  //packages/tddy-session-lifecycle:test-sandbox_shutdown_acceptance
+test  //packages/tddy-session-lifecycle:test-sandbox_start_refusal_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_terminal_parity_acceptance
-test  //packages/tddy-session-lifecycle:test-sandboxed_claude_cli_acceptance
-test  //packages/tddy-session-lifecycle:test-sandboxed_claude_launch_baseline
-test  //packages/tddy-session-lifecycle:test-sandboxed_cli_harness_acceptance
 test  //packages/tddy-session-lifecycle:test-sandboxed_codebase_lifecycle_acceptance
 test  //packages/tddy-session-lifecycle:test-sandboxed_codebase_placement_acceptance
-test  //packages/tddy-session-lifecycle:test-sandboxed_cursor_cli_acceptance
-test  //packages/tddy-session-lifecycle:test-sandboxed_session_lifecycle_acceptance
 test  //packages/tddy-session-lifecycle:test-session_attach_staging_scope_acceptance
 test  //packages/tddy-session-lifecycle:test-session_branch_conflict_acceptance
 test  //packages/tddy-session-lifecycle:test-session_ended_notification_acceptance
@@ -141,7 +134,7 @@ nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-t
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-yaml_only_agent_acceptance
-excluded packages/tddy-session-lifecycle/tests/ssh_exec_start_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
+nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-ssh_exec_start_acceptance
 excluded packages/tddy-session-lifecycle/tests/session_room_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 excluded packages/tddy-session-lifecycle/whole/tools-cli-tests/tests/session_sync_livekit_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md
 test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-tool_session_host_socket
@@ -151,3 +144,15 @@ test  //packages/tddy-worktree-service:test-branch_owner_unit
 test  //packages/tddy-worktree-service:test-remote_git_relay_acceptance
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
+# Real jails: cgroups on Linux, Seatbelt on macOS.
+nonhermetic-test cgroups //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_claude_cli_acceptance
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_claude_cli_acceptance
+nonhermetic-test cgroups //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_cli_harness_acceptance
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_cli_harness_acceptance
+nonhermetic-test cgroups //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_cursor_cli_acceptance
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_cursor_cli_acceptance
+nonhermetic-test cgroups //packages/tddy-session-lifecycle:nonhermetic-test-sandbox_shell_tab_jail_linux
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_jail_from_spec_acceptance
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandbox_behavior_acceptance
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_claude_launch_baseline
+nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_session_lifecycle_acceptance

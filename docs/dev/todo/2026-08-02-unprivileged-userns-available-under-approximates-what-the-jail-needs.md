@@ -18,11 +18,12 @@ uid/gid-map writes, whereas `enter_rootless_jail` additionally does
 probe answers a strictly easier question than the one the caller is asking, and the self-skip
 contract silently fails to fire.
 
-Two things to fix, and they are separable:
-1. The probe should exercise the same steps the jail does (or the jail's extra steps need their own
-   probe), so "available" means available.
-2. The error message's parenthetical is a guess appended by the caller; it named userns when userns
-   was fine. It should report which syscall actually returned `EPERM`.
+One thing to fix: the probe should exercise the same steps the jail does (or the jail's extra steps need their
+own probe), so "available" means available.
+
+The other half of this entry is done (`#bazel-only-rust` 2/16): a failed spawn now names the step and path that
+failed, and blames the host's user-namespace policy only when the namespace step did. The test named above is now
+in `packages/tddy-daemon-sandbox/tests/`.
 
 Verified pre-existing by inspection: the whole `tddy-daemon` diff on this branch is 20 added lines
 (one `pub mod`, one `Option` config field defaulting to `None`) with zero deletions, and

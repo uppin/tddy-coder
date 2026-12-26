@@ -320,7 +320,7 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 `.github/workflows/bazel.yml` runs beside the cargo checks. cargo is still the build of record: `Bazel` is
 **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red `Bazel` run blocks no
 merge. What it proves is that every Bazel target still builds, in the default configuration and as master ships it,
-and that the hermetic tests among them pass.
+and that the hermetic, `host-tools`, `host-root` and `cgroups` tests among them pass.
 
 **It does not run on pull requests by default** (operator decision, 2026-12-26): beside the cargo checks it took more
 runners than CI has. To run it once on a pull request's head, draft or ready:
@@ -330,9 +330,13 @@ gh pr comment <N> --body '#forcebazel'
 ```
 
 `.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
-`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head,
-pending until the run ends and then its result, because GitHub does not list a dispatched run among a PR's checks.
-The shards' own checks stay on the run's page. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head as
+pending, because GitHub does not list a dispatched run among a PR's checks; the run's last job, `Bazel result`,
+posts the outcome when the run ends, failed and cancelled runs included. The shards' own checks stay on the run's
+page, and their results are posted beside `Bazel` as `Bazel / tests shard i/4`. The run reports itself because a `workflow_run` listener was not told about run 51953621325, which
+`GITHUB_TOKEN` had dispatched (by our reading of GitHub's rule that the token's events start no workflow).
+**A dispatch runs the branch's own `bazel.yml`**, so a branch that has not merged `master` since `Bazel result` was
+added keeps its status at pending: read its run instead. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
 comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
 forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
 `BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
@@ -340,17 +344,19 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | Job | What it does |
 |---|---|
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
-| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`) and publishes `Bazel tests shard i/4` |
+| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
 | **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`, and each shard's as `Bazel / tests shard i/4`. The one job with `statuses: write` |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
   `#forcebuild` does not start it.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
-  build install only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
-  `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
+  build install only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
+  ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
 - **What**: `bazel query //...` gives the graph, and `scripts/bazel-affected.ts --all` lists every target. The script
   can also pick the targets from a PR's cumulative diff; no run uses that while the check runs on request only
   (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
@@ -360,10 +366,26 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   first. Shards share no build output, so a crate two shards depend on is compiled in both. As one job a full run
   took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: the count is the
   `matrix` in `bazel.yml`, to be set from the time each shard of a full run takes.
+- **Capability tests**: each shard calls the runner with `--capabilities host-tools,host-root,cgroups`
+  ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites it sets
+  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
+  `systemd-run -p Delegate=yes` unit, after shutting down any running Bazel server, so the tests get a cgroup
+  subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
+  otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
+  fails the run, which names it: the runner reads the targets' logs.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
-  one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
+  one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
+  from the `bazel-report-i` artifacts of the newest Bazel run on the head.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
   target that does not build has no log and no case: the shard's build step names it.
+- **No check run of their own**: the shards used to publish one each (`action-junit-report`). A check run made with
+  the workflow token goes into whichever workflow's check suite GitHub picks, and on #1399 they were listed under
+  `Storybook`, where they read as its failures. So a shard only annotates its own job (at most ten failed tests,
+  GitHub's limit per step; the artifact has them all), and the results are commit statuses, which belong to no
+  workflow. They appear when the whole run has ended, not shard by shard, and only on a dispatch off `master`: on
+  `master` the shard jobs already show under `Bazel`. A shard that ran no test, or was skipped, gets no status; a
+  cancelled or timed-out one is `error`. A status the earlier run posted on the same commit stays until a later
+  run posts that shard again.
 - **No retries**: a test that fails once fails the check, unlike under nextest's `ci` profile. A flaky test is red
   and gets a real fix ([Flaky tests](#flaky-tests)).
 - **Release build**: master ships `-c opt`, where debug assertions are off, and code under
@@ -372,8 +394,8 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
-  (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
+  `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
   downloads); only `Bazel cache`, on a `master` push, saves one, and `Bazel cache retention` then deletes the older
   ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not
@@ -384,7 +406,8 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   instead, since each is the one that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
-`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`,
+`scripts/ci-status.test.ts` and `scripts/bazel-release-check.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 
@@ -458,9 +481,10 @@ scripts/ci-status.sh 396          # a specific PR
 
 On a **draft** PR, check first that it is being built at all — see [Draft PRs](#draft-prs).
 
-The counts and the failing test names come from check runs published by
+The counts and the failing test names of `CI` and `Web` come from check runs published by
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
-download, no log scraping. The underlying calls, if you want them directly:
+download, no log scraping. The `Bazel` shards publish none ([Bazel check](#bazel-check)): the script downloads their
+`bazel-report-*` artifacts. The underlying calls, if you want them directly:
 
 ```bash
 gh pr checks                                     # per-check status

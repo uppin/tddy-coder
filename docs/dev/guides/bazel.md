@@ -107,6 +107,7 @@ In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel
 | `scripts/bazel-test.sh`, `scripts/bazel-package.sh` | `./test` with cargo's arguments; the Bazel package of a Cargo package |
 | `.github/actions/bazel-setup` | What a CI job that builds binaries needs: `pkg-config`, the Bazel cache, the `ci` config |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
+| `bazel/linux_desktop_sysroot.bzl`, `bazel/linux-desktop-packages.json` | `tddy-desktop`'s own Linux sysroot ([The desktop sysroot](#the-desktop-sysroot)) |
 | `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
 | `bazel/libclang.bzl`, `//bazel:libclang` | Pinned Debian Bullseye `libclang1-11` `.deb` bundle for `bindgen` on Linux (pure Python stdlib extractor; empty on macOS) |
 | `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
@@ -231,11 +232,8 @@ required check, and the snapshot release does not wait on it. It runs on GitHub'
 runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, four shards that build and test, a
 job that builds with `-c opt`, and `Bazel` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
 **no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
-Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK stack either: under Bazel
-`tddy-desktop` is macOS-only (#1348, below), and `--config=ci` sets `--skip_incompatible_explicit_targets`, because the
-selection lists the labels `bazel query` reports — query does not evaluate `target_compatible_with`, so the list names
-`tddy-desktop`'s Linux-incompatible targets explicitly, and an explicit incompatible label fails analysis where a
-wildcard skips it. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
+Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
+against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
 back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
@@ -292,8 +290,19 @@ Tests that require host capabilities Bazel's sandbox cannot provide are declared
 `nonhermetic_tests = […]` (whole `tests/<stem>.rs` files → `nonhermetic-test-<stem>`) or
 `nonhermetic_unit_tests = […]` (exact in-crate test names skipped from `<name>-unit` and run with
 `--exact` in `nonhermetic-<name>-unit`), tagged `external` (never cached), `no-sandbox`,
-`nonhermetic`, and `nonhermetic_tag` (default `"qemu"`). Each capability has its own `.bazelrc`
-config:
+`nonhermetic`, and a capability tag: `nonhermetic_tag` (default `"qemu"`) for every file of a list.
+`nonhermetic_tests` also takes a dict of file → capability, for a crate whose files need different
+ones, and a list of capabilities for a file that needs a different one per platform:
+
+```python
+nonhermetic_tests = {
+    "tests/tmux_reattach.rs": "host-tools",
+    "tests/hermetic_build_action_acceptance.rs": ["cgroups", "seatbelt"],  # Linux jail, macOS jail
+},
+```
+
+Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
+and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
   from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
@@ -304,9 +313,15 @@ config:
   `uid 65534` (`nobody`), which the supervisor must refuse. Needs neither nix nor root:
   `bazel test --config=host-root //packages/tddy-supervisor:nonhermetic-tddy-supervisor-unit …`.
 - **`--config=cgroups`** (`nonhermetic_tag = "cgroups"`): Linux rootless jail tests
-  (`tddy-sandbox-cgroups`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
+  (`tddy-sandbox-cgroups`, `tddy-daemon-sandbox`, `tddy-session-lifecycle`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
   root) plus user/net/mount namespaces (`linux-sandbox` mounts `/sys/fs/cgroup` read-only):
   `bazel test --config=cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke …`.
+  A test makes its scopes under its own cgroup, which it inherits from the Bazel **server**: run
+  `bazel shutdown`, then Bazel inside a delegated unit (`systemd-run -p Delegate=yes …`, as
+  `.github/workflows/bazel.yml` does). Where unprivileged user namespaces are refused (Ubuntu 24.04's
+  `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and return, which libtest
+  **reports as passed**. The acceptance runner fails on that for a capability you name (below); after a bare
+  `bazel test`, read the `test.log` (with `--test_arg=--show-output`) before counting them as run.
 
 - **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
   their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
@@ -317,7 +332,7 @@ config:
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
 - **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
-  `ssh-agent` or `rg` from the host (`tddy-session-lifecycle`, `tddy-daemon-rpc`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+  `ssh-agent` or `rg` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
@@ -325,11 +340,32 @@ config:
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
 
-A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
-and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did
-not execute it, naming the exact command above. The one exception is `nonhermetic-test seatbelt <label>`:
-on macOS the runner runs those itself, in a separate `bazel test --config=seatbelt` after the hermetic
-run (they need no nix); elsewhere they are built, not run.
+A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
+target hermetically. The runner then **runs** the capabilities the caller names, each in a
+`bazel test --config=<tag>` of its own after the hermetic run, and reports the rest as built and not run,
+naming the command:
+
+```bash
+scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups bazel/acceptance/<node>.txt
+```
+
+**Naming a capability says the host offers it, so each of its tests has to run there.** A test that finds its
+host unsuitable and returns says so on a line starting `SKIP:` or `Skipping:`, and libtest counts it as
+passed. The runner therefore runs a named capability with `--test_arg=--show-output` (libtest drops a passing
+test's output otherwise), reads each target's `test.log` and fails on such a line, naming the target, the
+test and the reason. A target that passed and wrote no log fails the run too: nothing then says it ran. A
+test that skips itself has to announce it this way; one that returns without a word passes unseen. Tests in
+no named set, the hermetic run and the `seatbelt` tests macOS runs unasked are not held to this.
+
+A non-hermetic target is not tagged `manual`, so a wildcard runs it: `bazel test //packages/<crate>:all`
+includes the crate's `nonhermetic-*` targets, `host-root` ones among them, without any `--config`. Pass
+`--test_tag_filters=-nonhermetic` for the hermetic ones only. None of them runs as root: they run as the
+caller, on temporary directories.
+
+Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
+names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`). qemu tests are never run by the runner. `seatbelt`
+needs no naming: on macOS the runner runs those itself (they need no nix).
 
 ## Conventions of `tddy_rust_crate`
 
@@ -343,7 +379,7 @@ For a package `name` (its Cargo name, dashes kept):
 | `<name>-unit` | `cargo test --lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
 | `nonhermetic-<name>-unit` | `nonhermetic_unit_tests` run with `--exact` outside the sandbox (`--config=<nonhermetic_tag>`) |
 | `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
-| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<nonhermetic_tag>` |
+| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<its capability>` |
 
 Every target compiles with the version the workspace manifests declare as `CARGO_PKG_VERSION`
 (`_VERSION` in `bazel/rust.bzl`; rules_rust's default is `0.0.0`).
@@ -449,19 +485,56 @@ resting state, and each TODO says what it would take.
 
 Every crate of the Rust workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being
 `tddy-desktop` (`packages/tddy-desktop/src-tauri`). What is still out is listed per crate in `docs/dev/todo/`:
-excluded tests (LiveKit-container suites and the like) and one platform.
+excluded tests (LiveKit-container suites and the like).
 
-**`tddy-desktop` builds on Bazel on macOS only, in dev mode.** On Linux every target but its Cargo file group is
-`target_compatible_with` `@platforms//:incompatible`: wry links `webkit2gtk-4.1`, `libsoup-3.0` and
-`javascriptcoregtk-4.1`, which do not exist for the Debian Bullseye sysroot of the hermetic Linux toolchain, and linking
-the host's copies mixes host glibc into the link. A Linux `bazel build //...` skips the targets; cargo builds the app
-there (`docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md` has the evidence and what would close it). Its
-acceptance list uses `macos-build` / `macos-test` lines, which `scripts/bazel-acceptance.sh` builds or runs on macOS
-and only names elsewhere. Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
+**`tddy-desktop` builds on Bazel on macOS and Linux, in dev mode.** On Linux wry links `webkit2gtk-4.1`,
+`libsoup-3.0` and `javascriptcoregtk-4.1`, which no other target needs: see [The desktop sysroot](#the-desktop-sysroot).
+Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
 Cargo-shaped copy of the manifest under `OUT_DIR` when `OUT_DIR` has no `build` ancestor (`src/build_staging.rs`) and
 copies its outputs back, and `tddy_rust_crate(build_script_link_crates = […])` hands it the `DEP_TAURI_DEV` and plugin
 permission files that cargo gives a direct dependent of a `links` crate. `tauri build` packaging, signing and the
 embedded `tddy-web/dist` stay on cargo (`./release --desktop`).
+
+## The desktop sysroot
+
+The Debian Bullseye sysroot every Linux target builds against has no WebKitGTK 4.1 and cannot: Debian ships it from
+bookworm, against a newer glibc and GLib. `tddy-desktop` alone builds against a second sysroot, assembled from pinned
+Ubuntu 22.04 packages. Its glibc is 2.35, the floor the desktop bundles have already, because CI builds them on
+ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
+
+- **Pins**: `bazel/linux-desktop-packages.json` names every package of both architectures by `snapshot.ubuntu.com`
+  URL and SHA-256. A snapshot URL serves that file for good; a mirror path disappears at the next security update.
+  There is no second source: with the files in neither Bazel's repository cache nor reachable on
+  `snapshot.ubuntu.com`, a build of a desktop target fails, and no other target is touched. The files of one
+  architecture are some 125 MB, which the CI cache holds once `master` has fetched them.
+- **Regenerating**: `bun scripts/linux-desktop-packages.ts --snapshot <YYYYMMDDTHHMMSSZ>` takes the newer packages of
+  that moment; without `--snapshot` it reproduces the committed list. It follows `Depends` from the `ROOTS` named in the
+  script, and leaves out what puts nothing into a sysroot (`LEFT_OUT`). A crate that needs a further library adds its
+  `-dev` package to `ROOTS`.
+- **Assembly**: `bazel/linux_desktop_sysroot.bzl` downloads and unpacks them into
+  `linux_desktop_sysroot_{amd64,arm64}` (~425 MB, fetched only for the architecture being built; host `python3` runs
+  `bazel/linux_desktop_sysroot_prune.py`, which keeps the headers and libraries and makes every symlink relative).
+- **Reaching it**: `MODULE.bazel` registers a second `cc.target` per architecture whose sysroot is that repository
+  (`override_repo` puts it in place of an archive that is never fetched). Those toolchains are compatible only with a
+  platform that names `//bazel:ubuntu_desktop_sysroot`: `//bazel:desktop_x86_64` and `:desktop_aarch64`.
+  `tddy_rust_crate(platform = …)` transitions `tddy-desktop`'s binary and tests to one, dependencies included, so the
+  whole program is compiled and linked against one glibc. The library takes no transition: compiling it links nothing.
+- **`pkg-config`**: the GTK and WebKit `-sys` build scripts run the sysroot's own `pkgconf`, over the sysroot's `.pc`
+  files (`//bazel:desktop_pkg_config`, `PKG_CONFIG` in `MODULE.bazel`). The host's `pkg-config` and `.pc` files are
+  never read, whether or not the host has GTK development packages. `x11-dl` gets no `pkg-config` at all: it `dlopen`s, and would compile the
+  sandbox's `libdir` into the binary.
+- **Tests** run on the host: a toolchain of `default_test_toolchain_type` (`bazel/BUILD.bazel`) lets Bazel run what
+  was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
+  tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
+  with no such package. A test that opened a window would need WebKitGTK and a display on the host.
+- **Running the built binary** takes the host's own WebKitGTK, as a cargo build does.
+- **Cost**: the transition compiles `tddy-desktop`'s dependency closure a second time, apart from the default one, in
+  the shard that holds the package and, with `-c opt`, in the release build. On 4 CPUs and 16 GB (a CI runner's size),
+  `--jobs=4`, no disk cache: `//packages/tddy-daemon:bin-tddy-daemon`, the default sysroot's closure, takes 15.4 min
+  from empty caches and leaves 3.8 GB of output; `//packages/tddy-desktop/src-tauri:all` with its tests then adds
+  13.1 min and 3.9 GB.
+- **Limit**: the `pkg-config` wrapper runs the sysroot's own `pkgconf`, a binary of the target architecture, so the
+  desktop builds on a Linux host of that architecture and does not cross-compile.
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
 (`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;

@@ -108,7 +108,10 @@ pub fn run() -> anyhow::Result<()> {
     // Fork the spawn worker before anything starts a runtime: `fork` from a multi-threaded process
     // can deadlock, and every line below this one may touch Tauri's. Skipped on a supervised host,
     // where `tddy-supervisor` spawns sessions instead.
-    let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(&spawn_backend)?;
+    let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(
+        tddy_git_exec::resolved_git_program()?,
+        &spawn_backend,
+    )?;
     #[cfg(unix)]
     if let Some((_, worker_pid)) = spawn_client.as_ref() {
         log::info!("[tddy-desktop] spawn worker pid={worker_pid}");

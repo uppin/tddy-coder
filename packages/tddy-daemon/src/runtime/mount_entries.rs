@@ -211,6 +211,7 @@ impl BuildContext {
         );
         let remote_git_server = tddy_service::RemoteGitServiceServer::new(
         tddy_session_lifecycle::remote_git_service::RemoteGitServiceImpl::new_with_pack_execution_resolver(
+            self.git.clone(),
             remote_git_user_resolver.clone(),
             projects_dir_resolver,
             config_arc.clone(),

@@ -14,5 +14,6 @@ build //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups
 test  //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups-unit
 test  //packages/tddy-sandbox-cgroups:test-fs_port
 test  //packages/tddy-sandbox-cgroups:test-cgroups_spawn
+nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-bind_mount_acceptance
 nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke
 nonhermetic-test cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-stdio_piping_acceptance

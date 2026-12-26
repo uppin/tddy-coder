@@ -235,7 +235,9 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     // `SessionRoomService.OpenSessionRoom`, which the syncer's attach calls and the plugin serves;
     // this suite exercises none of the families served above the lifecycle crate, so the room is
     // given none of them.
-    let rooms = Arc::new(SessionRoomRegistry::new());
+    let rooms = Arc::new(SessionRoomRegistry::new(
+        tddy_workspace_bins::git_stub::git_program(),
+    ));
     let integrations = IntegrationStatusBoard::new();
     let livekit_reach = LiveKitSessionReach::new(
         config.clone(),
@@ -681,6 +683,7 @@ async fn a_git_remote_in_the_lobby(
     let projects_dir_resolver: ProjectsDirResolver =
         Arc::new(move |os_user| (os_user == serving_os_user()).then(|| projects_dir.clone()));
     let service = tddy_service::RemoteGitServiceServer::new(RemoteGitServiceImpl::new(
+        tddy_workspace_bins::git_stub::git_program(),
         user_resolver,
         projects_dir_resolver,
         Arc::new(config.clone()),

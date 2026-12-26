@@ -21,6 +21,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-19 | 536 → 539 | #1252 (`#supervised-rpi5` 4/5): +3 — the `service_util::set_spawn_backend(...)` wiring lines. Touched, not closed |
 | 2026-12-19 | 539 → 543 | #1253 (`#supervised-rpi5` 5/5): +4 — the `SpawnBackendChoice` wiring into `CliSessionManager` / `HostCodingAgents`. Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
 | 2026-12-21 | 543 → 548 (+5) | #1274 (`#vault-prompt` 3/5): the vaults + shared throttle wiring on the served build, so the start's vault gate reads them. Planned scope; the split stays deferred by the 2026-12-19 operator decision |
+| 2026-12-26 | 552 → 553 | **worse** by 1: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 
 ## What would close it
 

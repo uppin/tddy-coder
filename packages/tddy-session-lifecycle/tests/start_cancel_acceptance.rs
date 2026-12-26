@@ -181,6 +181,7 @@ impl tddy_session_split::worktree_cut::WorktreeCut for SlowWorktreeCut {
         os_user: &str,
     ) -> Result<PathBuf, Status> {
         let wt = tddy_session_split::service_util::create_session_worktree(
+            &tddy_workspace_bins::git_stub::git_program(),
             timeout,
             op_label,
             repo_root,

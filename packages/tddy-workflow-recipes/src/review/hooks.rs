@@ -2,6 +2,7 @@
 
 use std::error::Error;
 use std::sync::mpsc;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::AgentOutputSink;
 use tddy_core::presenter::WorkflowEvent;
@@ -19,13 +20,14 @@ use super::{TASK_BRANCH_REVIEW, TASK_INSPECT};
 /// Workflow hooks for **review** (`inspect` → `branch-review`).
 #[derive(Debug)]
 pub struct ReviewWorkflowHooks {
+    git: GitProgram,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
 }
 
 impl ReviewWorkflowHooks {
-    pub fn new(event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
+    pub fn new(git: GitProgram, event_tx: Option<mpsc::Sender<WorkflowEvent>>) -> Self {
         log::debug!("ReviewWorkflowHooks::new event_tx={}", event_tx.is_some());
-        Self { event_tx }
+        Self { git, event_tx }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -62,9 +64,9 @@ impl RunnerHooks for ReviewWorkflowHooks {
         let repo_root = working.as_ref().and_then(|p| resolve_git_repo_root(p));
 
         let git_block = if let Some(ref repo) = repo_root {
-            let base = merge_base_commit_for_review(repo);
+            let base = merge_base_commit_for_review(&self.git, repo);
             log::debug!("[review hooks] repo={} merge_base={}", repo.display(), base);
-            format_diff_context_for_prompt(repo, &base)
+            format_diff_context_for_prompt(&self.git, repo, &base)
         } else {
             log::info!(
                 "[review hooks] no git repo found from worktree_dir/output_dir/session_dir; diff context omitted"

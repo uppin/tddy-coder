@@ -4,11 +4,14 @@
  *
  *   bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
  *
+ * With `--summary <file>` it also writes the counts and the failed tests as plain text, which is what
+ * `scripts/ci-status.sh` prints.
+ *
  * The CLI reads every `test.log` under `--testlogs`; whether a target passed is what its `test.xml`
  * says.
  */
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 /** One test target's `test.log`, and whether Bazel says the target passed. */
@@ -144,6 +147,24 @@ export function junitOf(logs: TargetLog[]): string {
   return ['<?xml version="1.0" encoding="UTF-8"?>', "<testsuites>", ...suites, "</testsuites>", ""].join("\n");
 }
 
+/** The lines that say why a test failed: from its panic on, or else the end of its output. */
+function whyOf(output: string): string[] {
+  const lines = output.split("\n");
+  const panicked = lines.findIndex((line) => PANIC_LINE.test(line));
+  return panicked < 0 ? lines.slice(-MESSAGE_LINES) : lines.slice(panicked, panicked + MESSAGE_LINES);
+}
+
+/** The counts of every target together, then each failed test with its target and why it failed. */
+export function summaryOf(logs: TargetLog[]): string {
+  const cases = logs.flatMap((log) => casesOf(log).map((testCase) => ({ ...testCase, target: log.target })));
+  const count = (outcome: Result["outcome"]) => cases.filter((testCase) => testCase.outcome === outcome).length;
+  const failed = cases
+    .filter((testCase) => testCase.outcome === "failed")
+    .flatMap(({ target, name, output }) => [`✗ ${target} ${name}`, ...whyOf(output).map((line) => `    ${line}`)]);
+  const counts = `${cases.length} tests run, ${count("passed")} passed, ${count("failed")} failed, ${count("ignored")} skipped`;
+  return [counts, ...failed, ""].join("\n");
+}
+
 /** Bazel's verdict is on the first `<testsuite>` of `test.xml`; a target without one did not pass. */
 function passedAccordingTo(testXml: string): boolean {
   if (!existsSync(testXml)) return false;
@@ -170,24 +191,24 @@ export function readTestlogs(testlogs: string): TargetLog[] {
     });
 }
 
-const USAGE = "usage: bun scripts/bazel-junit.ts --testlogs <dir> --out <xml>";
+const USAGE = "usage: bun scripts/bazel-junit.ts --testlogs <dir> --out <xml> [--summary <file>]";
 
-/** Parse the CLI arguments; throws with the usage text on anything but the two flags, once each. */
-export function parseCliArgs(argv: readonly string[]): { testlogs: string; out: string } {
+/** Parse the CLI arguments; throws with the usage text on anything but the three flags, once each. */
+export function parseCliArgs(argv: readonly string[]): { testlogs: string; out: string; summary?: string } {
   const values = new Map<string, string>();
   for (let i = 0; i < argv.length; i += 2) {
-    if (!["--testlogs", "--out"].includes(argv[i]) || values.has(argv[i]) || argv[i + 1] === undefined) {
+    if (!["--testlogs", "--out", "--summary"].includes(argv[i]) || values.has(argv[i]) || argv[i + 1] === undefined) {
       throw new Error(`bazel-junit: unexpected argument '${argv[i]}'\n${USAGE}`);
     }
     values.set(argv[i], argv[i + 1]);
   }
   const [testlogs, out] = [values.get("--testlogs"), values.get("--out")];
   if (!testlogs || !out) throw new Error(`bazel-junit: wrong arguments\n${USAGE}`);
-  return { testlogs, out };
+  return { testlogs, out, summary: values.get("--summary") };
 }
 
 if (import.meta.main) {
-  let args: { testlogs: string; out: string };
+  let args: ReturnType<typeof parseCliArgs>;
   try {
     args = parseCliArgs(process.argv.slice(2));
   } catch (error) {
@@ -196,5 +217,9 @@ if (import.meta.main) {
   }
   const runs = readTestlogs(args.testlogs);
   writeFileSync(args.out, junitOf(runs));
+  if (args.summary) {
+    mkdirSync(dirname(args.summary), { recursive: true });
+    writeFileSync(args.summary, summaryOf(runs));
+  }
   process.stderr.write(`bazel-junit: ${runs.length} test target(s) under ${args.testlogs}\n`);
 }

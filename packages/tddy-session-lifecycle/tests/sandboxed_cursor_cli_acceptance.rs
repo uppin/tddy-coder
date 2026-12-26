@@ -273,6 +273,7 @@ fn sandbox_cursor_start_request() -> StartSessionRequest {
 async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -316,6 +317,7 @@ async fn sandboxed_cursor_cli_start_persists_metadata_and_empty_livekit() {
 async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -355,6 +357,7 @@ async fn sandboxed_cursor_cli_connect_session_returns_empty_livekit() {
 async fn sandboxed_cursor_cli_terminal_io_round_trips() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -432,6 +435,7 @@ async fn sandboxed_cursor_cli_terminal_io_round_trips() {
 async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -493,4 +497,31 @@ async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() 
         saw_subagent_env,
         "the tddy-tools server the jailed cursor agent is registered with must carry TDDY_SUBAGENT=fastcontext in its env block"
     );
+}
+
+/// **cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available**: a `cursor-cli` start that
+/// asks for a sandbox succeeds wherever the host has a jail backend, and allocates no LiveKit room.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[tokio::test]
+async fn cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available() {
+    #[cfg(target_os = "linux")]
+    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+        return;
+    }
+
+    let repo_dir = tempfile::tempdir().unwrap();
+    create_test_repo_with_origin(repo_dir.path());
+    let sessions_tmp = tempfile::tempdir().unwrap();
+    register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
+    let stub = write_echo_argv_script(repo_dir.path());
+    let (_cfg_dir, config, stub_binary) = write_config_with_cursor_binary(stub.to_str().unwrap());
+    let service = minimal_service(config, &stub_binary, sessions_tmp.path().to_path_buf());
+
+    let resp = service
+        .start_session(Request::direct(sandbox_cursor_start_request()))
+        .await
+        .expect("sandbox cursor-cli must start when sandbox backend is available");
+
+    assert!(resp.into_inner().livekit_room.is_empty());
 }

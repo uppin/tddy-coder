@@ -21,3 +21,4 @@ operator-approved guard; its record says so.
 |---|---|---|
 | 2026-12-06, #1160 gate | 499 → 508 | #1160 (`#app-debug` n1): the app-debug pre-forward refusal guards (unary + streamed) and the offered-catalog `.await`; split deferred with the operator's consent |
 | 2026-12-19, #1259 gate | 508 → 509 | #1259 (`#deaf-peer` 3/5): both ExecuteTool handlers read the forwarding daemon from the request metadata before `into_inner()` and pass it on (+1, planned ≤ 2); split still deferred under the operator's brief for this node ("defer with a record, minimal growth"). `stream_execute_tool` changed one line, no growth |
+| 2026-12-26 | 509 → 514 | **worse** by 5: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |

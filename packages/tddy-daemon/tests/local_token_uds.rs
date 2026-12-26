@@ -139,6 +139,7 @@ fn start_local_socket_server(
     ));
     let worktree_adapter =
         WorktreeServiceTonicAdapter::new(Arc::new(tddy_worktree_service::test_util::test_service(
+            tddy_workspace_bins::git_stub::git_program(),
             dir.path().to_path_buf(),
             &current_username(),
         )));

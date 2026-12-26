@@ -24,6 +24,7 @@ path = "src/main.rs"
 # The composition root hands these the framing they speak.
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 anyhow = "1"
 tempfile = "3"

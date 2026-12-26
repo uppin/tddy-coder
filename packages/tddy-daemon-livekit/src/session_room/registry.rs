@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::session_room_name;
+use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{
     BroadcastPublisher, JoinedParticipant, LiveKitParticipant, RoomMetadataClient, RpcService,
     TokenGenerator,
@@ -125,8 +126,9 @@ impl RoomOpenFailure {
 /// TODO(session-room): re-open the rooms of surviving workspace sessions at daemon startup. The
 /// registry is built empty, so a daemon restart leaves an existing checkout's room without its
 /// host — and a split agent resumed against it would find no `daemon-{instance_id}` to call.
-#[derive(Default)]
 pub struct SessionRoomRegistry {
+    /// The git every hosted room measures its checkout and publishes its WIP ref with.
+    pub(super) git: GitProgram,
     rooms: Mutex<HashMap<String, SessionRoomTask>>,
     /// One opening at a time per session, for [`SessionRoomRegistry::ensure_open`].
     ///
@@ -218,8 +220,15 @@ impl Drop for SessionRoomTask {
 }
 
 impl SessionRoomRegistry {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(git: GitProgram) -> Self {
+        Self {
+            git,
+            rooms: Mutex::default(),
+            openings: Mutex::default(),
+            agents_outbox: std::sync::OnceLock::new(),
+            metrics: None,
+            open_rooms: None,
+        }
     }
 
     /// Count this registry's publish failures and hosted rooms on the daemon's metrics, with
@@ -335,7 +344,7 @@ impl SessionRoomRegistry {
             // flight, bounded by that tick's own git budget.
             let mut released = lock_wip_ref(&room.wip_ref_released);
             *released = true;
-            if let Err(reason) = delete_wip_ref(worktree_root, codebase_session_id) {
+            if let Err(reason) = delete_wip_ref(&self.git, worktree_root, codebase_session_id) {
                 // Loud, because what is left behind is a whole worktree of blobs pinned in a
                 // repository shared by every checkout of the project, for as long as the ref lives.
                 log::error!(

@@ -392,7 +392,16 @@ pub async fn build(
     // mounted. Telegram, the reserved-ids step and the session host share this instance.
     let coding_agents =
         tddy_agent_launch::host_coding_agents::host_coding_agents(&identity.keys.tddy_data_dir)?;
-    let mut context = BuildContext::new(config, options, identity, index_supports, coding_agents);
+    // The git every service below runs, resolved once: one that cannot be resolved stops the start.
+    let git = tddy_git_exec::resolved_git_program()?;
+    let mut context = BuildContext::new(
+        config,
+        options,
+        identity,
+        index_supports,
+        coding_agents,
+        git,
+    );
     context.mount_session_services().await?;
     context.mount_daemon_settings();
     context.serve_common_room();

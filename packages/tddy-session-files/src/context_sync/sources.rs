@@ -5,6 +5,7 @@ use crate::context_files::{read_context_file_bytes, read_context_file_bytes_with
 use crate::context_sync::ContextSource;
 use std::path::PathBuf;
 use std::sync::PoisonError;
+use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_sandbox::{context_reach_on, ContextEntry, ContextManifest, ContextReach};
 
@@ -21,6 +22,7 @@ use tddy_sandbox::{context_reach_on, ContextEntry, ContextManifest, ContextReach
 /// session whose worktree is local cannot get a different sync than one whose worktree is a hop
 /// away.
 pub struct LocalWorktreeSource {
+    git: GitProgram,
     worktree_root: PathBuf,
     globs: Vec<String>,
     guidance_files: Vec<std::path::PathBuf>,
@@ -37,12 +39,14 @@ pub struct LocalWorktreeSource {
 
 impl LocalWorktreeSource {
     pub fn new(
+        git: GitProgram,
         worktree_root: PathBuf,
         globs: Vec<String>,
         guidance_files: Vec<std::path::PathBuf>,
         max_bytes: u64,
     ) -> Self {
         Self {
+            git,
             worktree_root,
             globs,
             guidance_files,
@@ -68,7 +72,7 @@ impl ContextSource for LocalWorktreeSource {
             Status::internal(format!("failed to read local context manifest: {e}"))
         };
         let manifest = ContextManifest::of_worktree_on(
-            &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            &self.git,
             &tddy_fs::DiskFs,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -77,7 +81,7 @@ impl ContextSource for LocalWorktreeSource {
         )
         .map_err(|e| failed(format!("{e:#}")))?;
         let reach = context_reach_on(
-            &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            &self.git,
             &tddy_fs::DiskFs,
             &self.worktree_root,
             &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -91,6 +95,7 @@ impl ContextSource for LocalWorktreeSource {
     fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status> {
         match self.held_reach().as_ref() {
             Some(reach) => read_context_file_bytes_within(
+                &self.git,
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -99,6 +104,7 @@ impl ContextSource for LocalWorktreeSource {
                 reach,
             ),
             None => read_context_file_bytes(
+                &self.git,
                 &self.worktree_root,
                 rel_path,
                 &self.globs.iter().map(String::as_str).collect::<Vec<_>>(),
