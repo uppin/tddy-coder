@@ -9,8 +9,8 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc};
 
 use super::commands::{apply_edit_answer, ApplyEditCapture};
-use super::reconfigure::Configuration;
 use super::parse::parse_diagnostics;
+use super::reconfigure::Configuration;
 use super::{DiagnosticsCache, Notifications, Pending, Response, ResponseError};
 use crate::protocol::{encode_message, FrameReader};
 

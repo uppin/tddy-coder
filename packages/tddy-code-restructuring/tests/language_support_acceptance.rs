@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
-use tddy_code_restructuring::bazel::project::BazelProject;
 use tddy_code_restructuring::backends::rust::{discard, RustSupport};
+use tddy_code_restructuring::bazel::project::BazelProject;
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
     client_capabilities, server_settings, LiveServer, Overlay, RefactorKind, RestructureError,
