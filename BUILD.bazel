@@ -181,9 +181,7 @@ _ON_BAZEL = [
 
 # Crates with no BUILD.bazel yet, by path under packages/. An explicit list: a glob from the root would also take in the JS
 # packages' `src/`. Packages without a BUILD.bazel are part of this package, so the globs reach them.
-_OFF_BAZEL = [
-    "tddy-desktop/src-tauri",
-]
+_OFF_BAZEL = []
 
 filegroup(
     name = "cargo-files-off-bazel",
@@ -205,6 +203,8 @@ filegroup(
         "Cargo.lock",
         "Cargo.toml",
         "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
+        # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
+        "//packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract-cargo-files",
         "//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
@@ -223,6 +223,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-livekit/api",
     "tddy-daemon-rpc/api",
     "tddy-daemon-rpc/whole/wiring-tests",
+    "tddy-desktop/src-tauri",
     "tddy-git-exec/contract",
     "tddy-ios-emulator/whole",
     "tddy-rdp/whole",

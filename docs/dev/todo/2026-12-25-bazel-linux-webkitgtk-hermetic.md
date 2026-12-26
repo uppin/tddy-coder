@@ -1,35 +1,57 @@
-# 2026-12-25 — tddy-desktop links host WebKitGTK; hermetic delivery deferred
+# 2026-12-25 — tddy-desktop is not built by Bazel on Linux: no WebKitGTK 4.1 for the Bullseye sysroot
 
 **Category:** Future enhancement
-**Source:** PR `#1369` (`feature/bazel-rust-3/hermetic-cc-toolchain`, workspace `*-sys` / `pkg-config` sweep)
+**Source:** PR `#1369` (`feature/bazel-rust-3/hermetic-cc-toolchain`) deferred it to `#1348`; `#1348`
+(`#bazel-rust-3` 10/12, `feature/bazel-rust-3/tauri-desktop`) decided it and rewrote this file.
 
-## Why it was deferred
+## What is the case now
 
-The workspace-wide `Cargo.lock` sweep for `pkg-config` / `system-deps` callers identified **21 `Cargo.lock` entries (18 unique crates)** from the Tauri/GTK3/WebKit2GTK/X11/D-Bus stack:
+`//packages/tddy-desktop/src-tauri` is on Bazel and every target but its Cargo file group is
+**incompatible on Linux** (`target_compatible_with`, an `@platforms//:incompatible` `select` in its
+`BUILD.bazel`): a Linux `bazel build //...` skips them, and `scripts/bazel-acceptance.sh` names the
+`macos-build` / `macos-test` lines of `bazel/acceptance/tauri-desktop.txt` and does not build them there.
+On Linux `tddy-desktop` is built by cargo, which stays the build of record, against the host's
+`libwebkit2gtk-4.1-dev` (CI's `desktop` jobs install it with apt).
 
-- `atk-sys-0.18.2` (`system-deps`)
-- `cairo-sys-rs-0.18.2` (`system-deps`)
-- `gdk-pixbuf-sys-0.18.0` (`system-deps`)
-- `gdk-sys-0.18.2` (`pkg-config`, `system-deps`)
-- `gdkwayland-sys-0.18.2` (`pkg-config`, `system-deps`)
-- `gdkx11-sys-0.18.2` (`system-deps`)
-- `gio-sys-0.18.1`, `gio-sys-0.21.5` (`system-deps`)
-- `glib-sys-0.18.1`, `glib-sys-0.21.5` (`system-deps`)
-- `gobject-sys-0.18.0`, `gobject-sys-0.21.5` (`system-deps`)
-- `gtk-0.18.2` (`pkg-config`)
-- `gtk-sys-0.18.2` (`system-deps`)
-- `javascriptcore-rs-sys-1.1.1` (`system-deps`)
-- `libdbus-sys-0.2.7` (`pkg-config`)
-- `pango-sys-0.18.0` (`system-deps`)
-- `soup3-sys-0.5.0` (`system-deps`)
-- `webkit2gtk-sys-2.0.2` (`pkg-config`, `system-deps`)
-- `x11-2.21.0` (`pkg-config`)
-- `x11-dl-2.21.0` (`pkg-config`)
+## Why it was not delivered through Bazel
 
-Reverse-dependency tracing over `Cargo.lock` confirms that **all 21 entries are reached only by `packages/tddy-desktop`**. Nothing in `#1369`'s scope (`tddy-livekit`, `tddy-livekit-screen-capture`, `tools/flat-dependencies`) or in `//packages/tddy-e2e:all` reaches any of them (only the `0.18` versions appear in `@crates`, and `tddy-desktop` is not yet on Bazel).
+`#1369` delivered PipeWire, SPA, GLib, X11 and the rest from Chromium's pinned `debian_bullseye_{amd64,arm64}`
+sysroot. The same route does not exist for the WebKit stack:
 
-Chromium's pinned `debian_bullseye_{amd64,arm64}` sysroot (`//bazel:linux_sysroot`) already contains GTK3, GLib, Cairo, Pango, GDK-Pixbuf, ATK, D-Bus, X11, XKB, and ALSA headers and libraries, but does **not** include `webkit2gtk-4.1`, `libsoup-3.0`, or `javascriptcoregtk-4.1`. Delivering the heavyweight WebKitGTK/libsoup3/JavaScriptCoreGTK stack hermetically through Bazel is intentionally deferred out of `#1369` and left to `#1348` (or a follow-up PR if Linux `tddy-desktop` moves onto Bazel).
+- **The sysroot does not carry it, and Bullseye cannot.** `webkit2gtk-4.1`, `libsoup-3.0` and
+  `javascriptcoregtk-4.1` are not in Debian Bullseye or bullseye-backports
+  (`packages.debian.org/bullseye/libwebkit2gtk-4.1-dev`: "Package not available in this suite"; the
+  4.1 API is the libsoup 3 one, and libsoup 3 is not in Bullseye).
+- **The nearest Debian that has them does not fit the sysroot.** Bookworm's `libwebkit2gtk-4.1-0`
+  depends on `libc6 (>= 2.35)`, `libglib2.0-0 (>= 2.70.0)` and `libstdc++6 (>= 12)`; the Bullseye
+  sysroot has glibc 2.31 and GLib 2.66. Bookworm's libraries in it would link against symbols the
+  sysroot's glibc does not define.
+- **Host-linking is the failure `#1369` removed elsewhere.** The gtk-rs/webkit `-sys` crates probe host
+  `pkg-config`, which emits `-L /usr/lib/<triplet>`, and `ld.lld` then mixes the host's glibc with the
+  sysroot's `Scrt1.o` (`MODULE.bazel`, the `khronos-egl` annotation).
+- **Measured** (`#1348`, Ubuntu 24.04 x86_64, no WebKitGTK installed) with the Linux guard lifted:
+  `bazel build //packages/tddy-desktop/src-tauri:tddy-desktop-build-script` gets past `tddy-desktop`'s
+  own staging and fails in exactly three build scripts, `javascriptcore-rs-sys-1.1.1`, `soup3-sys-0.5.0`
+  and `webkit2gtk-sys-2.0.2` (`The system library 'javascriptcoregtk-4.1' required by crate
+  'javascriptcore-rs-sys' was not found`); the GTK 3 stack's scripts resolved through the host's
+  `pkg-config`, which is the host-linking above.
 
 ## What would close it
 
-Either deliver pinned `webkit2gtk-4.1` / `libsoup-3.0` / `javascriptcoregtk-4.1` (plus `SYSTEM_DEPS_*_NO_PKG_CONFIG=1` annotations for the 18 crates above against `//bazel:linux_sysroot`) when `#1348` brings `tddy-desktop` onto Bazel on Linux, or tag the Linux `tddy-desktop` target as host-linked / non-hermetic with an explicit documented requirement.
+1. **A newer pinned sysroot for the Linux toolchain** (Debian bookworm or later: glibc >= 2.35,
+   GLib >= 2.70) that carries, or is extended with pinned `.deb`s of, `libwebkit2gtk-4.1-dev`,
+   `libsoup-3.0-dev` and `libjavascriptcoregtk-4.1-dev` with their closure, plus
+   `SYSTEM_DEPS_<LIB>_NO_PKG_CONFIG=1` annotations against `//bazel:linux_sysroot` for the `system-deps`
+   crates below and patches for the four that call `pkg-config` directly. That moves the whole
+   workspace's Linux sysroot, so it re-verifies the webrtc graph `#1369` built against Bullseye. A test
+   that opens a window also needs a WebKitGTK runtime on the host that runs it.
+2. Then drop the `select` from `packages/tddy-desktop/src-tauri/BUILD.bazel`, turn the `macos-*` lines of
+   `bazel/acceptance/tauri-desktop.txt` back into `build` / `test`, and delete this file.
+
+The crates the Linux build reaches, all only through `packages/tddy-desktop`:
+
+- `system-deps`: `atk-sys-0.18.2`, `cairo-sys-rs-0.18.2`, `gdk-pixbuf-sys-0.18.0`, `gdk-sys-0.18.2`,
+  `gdkwayland-sys-0.18.2`, `gdkx11-sys-0.18.2`, `gio-sys-0.18.1`, `glib-sys-0.18.1`,
+  `gobject-sys-0.18.0`, `gtk-sys-0.18.2`, `javascriptcore-rs-sys-1.1.1`, `pango-sys-0.18.0`,
+  `soup3-sys-0.5.0`, `webkit2gtk-sys-2.0.2`
+- `pkg-config` directly: `gtk-0.18.2`, `libdbus-sys-0.2.7`, `x11-2.21.0`, `x11-dl-2.21.0`

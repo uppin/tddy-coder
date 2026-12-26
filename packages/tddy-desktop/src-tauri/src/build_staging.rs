@@ -19,6 +19,13 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// Directory under the real `OUT_DIR` that holds the staged manifest copy and the Cargo-shaped
+/// `OUT_DIR`; `build.rs` removes it once the generated outputs are copied back.
+pub const STAGE_DIR_NAME: &str = "_tauri_stage";
+
+/// The manifest inputs `tauri-build` reads relative to its working directory.
+const MANIFEST_INPUTS: [&str; 4] = ["Cargo.toml", "tauri.conf.json", "capabilities", "icons"];
+
 /// Writable staging paths prepared for a Bazel `cargo_build_script` run of `tauri-build`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedTauriDirs {
@@ -33,18 +40,30 @@ pub struct StagedTauriDirs {
 /// Returns `true` when `out_dir` lacks a `"build"` ancestor component and therefore needs a
 /// Cargo-shaped staging directory before calling `tauri_build::try_build`.
 pub fn needs_bazel_staging(out_dir: &Path) -> bool {
-    let _ = out_dir;
-    // TODO(tauri-desktop): implement
-    todo!("tauri-desktop: implement needs_bazel_staging")
+    !out_dir
+        .ancestors()
+        .any(|ancestor| ancestor.file_name().and_then(|name| name.to_str()) == Some("build"))
 }
 
 /// Copies `Cargo.toml`, `tauri.conf.json`, `capabilities/`, and `icons/` from `manifest_dir` into
 /// a writable staging directory inside `real_out_dir` and creates a Cargo-shaped `staged_out_dir`
 /// whose ancestors include a `"build"` directory.
 pub fn stage_manifest_dir(manifest_dir: &Path, real_out_dir: &Path) -> io::Result<StagedTauriDirs> {
-    let _ = (manifest_dir, real_out_dir);
-    // TODO(tauri-desktop): implement
-    todo!("tauri-desktop: implement stage_manifest_dir")
+    let stage_root = real_out_dir.join(STAGE_DIR_NAME);
+    if stage_root.exists() {
+        std::fs::remove_dir_all(&stage_root)?;
+    }
+    let work_dir = stage_root.join("manifest");
+    let staged_out_dir = stage_root.join("build").join("tddy-desktop").join("out");
+    std::fs::create_dir_all(&work_dir)?;
+    std::fs::create_dir_all(&staged_out_dir)?;
+    for input in MANIFEST_INPUTS {
+        copy_tree(&manifest_dir.join(input), &work_dir.join(input))?;
+    }
+    Ok(StagedTauriDirs {
+        work_dir,
+        staged_out_dir,
+    })
 }
 
 /// Copies every generated file from `staged_out_dir` back into `real_out_dir` (preserving relative
@@ -53,7 +72,44 @@ pub fn copy_acl_outputs_back(
     staged_out_dir: &Path,
     real_out_dir: &Path,
 ) -> io::Result<Vec<PathBuf>> {
-    let _ = (staged_out_dir, real_out_dir);
-    // TODO(tauri-desktop): implement
-    todo!("tauri-desktop: implement copy_acl_outputs_back")
+    let mut copied = Vec::new();
+    collect_files(staged_out_dir, Path::new(""), &mut copied)?;
+    copied.sort();
+    for relative in &copied {
+        let destination = real_out_dir.join(relative);
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(staged_out_dir.join(relative), destination)?;
+    }
+    Ok(copied)
+}
+
+/// Copies a file or a directory tree. Bazel hands the build script its inputs as symlinks, so
+/// `metadata` (which follows them) decides, and every copy is a regular, writable file.
+fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
+    if std::fs::metadata(source)?.is_dir() {
+        std::fs::create_dir_all(destination)?;
+        for entry in std::fs::read_dir(source)? {
+            let entry = entry?;
+            copy_tree(&entry.path(), &destination.join(entry.file_name()))?;
+        }
+        Ok(())
+    } else {
+        std::fs::write(destination, std::fs::read(source)?)
+    }
+}
+
+/// Appends the path, relative to `root`, of every file below `root.join(relative)`.
+fn collect_files(root: &Path, relative: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in std::fs::read_dir(root.join(relative))? {
+        let entry = entry?;
+        let entry_relative = relative.join(entry.file_name());
+        if std::fs::metadata(entry.path())?.is_dir() {
+            collect_files(root, &entry_relative, files)?;
+        } else {
+            files.push(entry_relative);
+        }
+    }
+    Ok(())
 }

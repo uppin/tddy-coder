@@ -1,0 +1,44 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. `tauri build` packaging
+# (bundles, signing, the embedded `tddy-web/dist`) stays on cargo (`./release --desktop`).
+#
+# Linux is incompatible, not host-linked: wry needs `webkit2gtk-4.1`, `libsoup-3.0` and
+# `javascriptcoregtk-4.1`, which the pinned Debian Bullseye sysroot of the hermetic C/C++
+# toolchain does not carry and cannot (Debian ships them from bookworm, built against glibc
+# >= 2.35 and GLib >= 2.70; Bullseye has 2.31 and 2.66), and linking the host's copies mixes host
+# glibc with the sysroot's (MODULE.bazel, `khronos-egl`). On Linux cargo builds it; see
+# docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md. The build script is Linux-incompatible
+# too: it reads `tauri`'s build output, which needs WebKitGTK's build scripts to have run.
+_NOT_ON_LINUX = select({
+    "@platforms//os:linux": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
+tddy_rust_crate(
+    name = "tddy-desktop",
+    bins = {"tddy-desktop": "src/main.rs"},
+    build_script = True,
+    # `tauri-build` reads `DEP_TAURI_DEV` and the plugins' permission files from these.
+    build_script_link_crates = [
+        "tauri",
+        "tauri-plugin-notification",
+        "tauri-plugin-opener",
+    ],
+    build_script_srcs = ["src/build_staging.rs"],
+    target_compatible_with = _NOT_ON_LINUX,
+    test_data = ["//:dev.desktop.yaml"],
+    deps = [
+        "//packages/tddy-app-debug",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-metrics",
+        "//packages/tddy-rpc",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-spawn",
+        "//packages/tddy-tauri-rpc",
+    ],
+    dev_deps = ["//packages/tddy-testing-commons"],
+)
