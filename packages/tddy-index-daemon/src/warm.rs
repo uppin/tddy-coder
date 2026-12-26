@@ -1,20 +1,27 @@
 //! What `Warm` waits for, and what it says while it waits.
 //!
-//! `ready` means the root's crate graph is loaded and queryable, which is what the schema always
-//! claimed and what this RPC did not previously deliver: it returned as soon as
-//! [`crate::index::WorkspaceIndex::client_for`] produced a live server. The gap was measured — a
-//! real three-crate workspace warmed in 0.34s and then paid 2.1s on its first `Anchors`.
+//! `ready` means the root's crate graph is loaded and queryable and, where rust-analyzer serves the
+//! root, that its symbols have been searched, so the first reference search does not pay for it. A
+//! live server is not enough: a real three-crate workspace warmed in 0.34s and then paid 2.1s on
+//! its first `Anchors`. A loaded graph is not enough either: rust-analyzer is started with cache
+//! priming off ([`tddy_lsp::rust_analyzer_settings`]), so it computes each crate's definitions on
+//! first use, which on this repository made the first reference search take 115 s. The warm's own
+//! symbol search computes them.
 //!
-//! A warm is "start the root's server, then follow the root until its graph is loaded": the
-//! progress it forwards is the root's own ([`crate::graph::GraphLoad`], folded from the server's
-//! first notification), so a warm joining a load already under way names every phase running
-//! rather than reports whose `begin` it never saw, and `ready` is that progress's loaded latch.
+//! A warm is "start the root's server, follow the root until its graph is loaded, then search its
+//! symbols": the progress it forwards is the root's own ([`crate::graph::GraphLoad`], folded from
+//! the server's first notification), so a warm joining a load already under way names every phase
+//! running rather than reports whose `begin` it never saw.
 //!
-//! Three things end this task, and nothing else may: the graph loading, the server going away, and
-//! the caller hanging up. A wait that cannot end is worse than one that ends badly.
+//! Four things end this task, and nothing else may: the graph loading and its symbols being
+//! searched, the server refusing that search, the server going away, and the caller hanging up. A
+//! wait that cannot end is worse than one that ends badly.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use tddy_lsp::client::LspClient;
+use tddy_lsp::LanguageId;
 use tddy_rpc::Status;
 use tokio::sync::watch;
 
@@ -24,13 +31,22 @@ use crate::index::WorkspaceIndex;
 use crate::operations::{event_stream, EventSender};
 use crate::proto::code_index::{IndexProgress, IndexState};
 use crate::service::EventStream;
+use crate::status::status_of_lsp;
 use crate::watch_root::{next_change, reported, Gone};
 
-/// Load a workspace root's crate graph and report progress until it is queryable.
+/// The symbol searches a warm sends rust-analyzer: the workspace's symbols (the empty query) and its
+/// dependencies' (`*`). Neither names anything, so they mean the same in every workspace, and no one
+/// query covers both. Answering them computes what a first reference search would otherwise stop to
+/// compute. On this repository a first reference search took 63 s after the workspace search alone,
+/// 56 s after the dependency search alone, and 47 s after both.
+const THE_WARMING_SEARCHES: [&str; 2] = ["", "*"];
+
+/// Load a workspace root's crate graph and report progress until a search of it is fast.
 ///
 /// Idempotent, as the schema says: a root whose graph this process has already observed loaded is
-/// answered straight away, because a server reports itself quiescent on the transition and never
-/// again — a second warm that waited to be told would wait for ever.
+/// not waited for again, because a server reports itself quiescent on the transition and never
+/// again — a second warm that waited to be told would wait for ever. It does search again, which
+/// the server answers from what it holds.
 pub(crate) async fn serve_warm(
     index: &WorkspaceIndex,
     workspace_root: &str,
@@ -55,7 +71,7 @@ async fn warm_root(
     }
     // The clients are held for the whole wait, which is what keeps the servers — and the progress
     // followed below — alive under this task rather than under whoever asked first.
-    let _clients = match servers_of_its_languages(&index, &root).await {
+    let clients = match servers_of_its_languages(&index, &root).await {
         Ok(clients) => clients,
         Err(refusal) => return refuse(&activity, &events, refusal).await,
     };
@@ -69,20 +85,72 @@ async fn warm_root(
         ));
         return refuse(&activity, &events, refusal).await;
     };
-    match forward_until_loaded(graph.progress(), &events).await {
+    let loaded = match forward_until_loaded(graph.progress(), &events).await {
+        Ok(progress) => search_its_symbols(&root, &clients, &events, progress).await,
+        Err(gone) => Err(gone.into()),
+    };
+    match loaded {
         Ok(progress) => {
             let _ = events.send(Ok(ready(&root, &progress))).await;
             activity.answered();
         }
-        Err(Gone::Server) => {
+        Err(Unwarmed::ServerGone) => {
             let refusal = Status::unavailable(format!(
                 "the language server holding `{}` went away before its crate graph was loaded",
                 root.display()
             ));
             refuse(&activity, &events, refusal).await;
         }
-        Err(Gone::Caller) => activity.cancelled(),
+        Err(Unwarmed::SearchFailed(refusal)) => refuse(&activity, &events, refusal).await,
+        Err(Unwarmed::CallerGone) => activity.cancelled(),
     }
+}
+
+/// Why a warm ended without the root being warm.
+enum Unwarmed {
+    ServerGone,
+    CallerGone,
+    /// A symbol search was not answered, with what says why.
+    SearchFailed(Status),
+}
+
+impl From<Gone> for Unwarmed {
+    fn from(gone: Gone) -> Self {
+        match gone {
+            Gone::Server => Self::ServerGone,
+            Gone::Caller => Self::CallerGone,
+        }
+    }
+}
+
+/// Search the symbols of a loaded root on its rust-analyzer, so that the first reference search
+/// does not compute what answering takes. Each search is bounded by the client's request limit
+/// ([`crate::index`]), and either one failing fails the warm. A root no rust-analyzer serves has
+/// nothing to search. Returns `progress`, the root's progress when its graph was loaded.
+async fn search_its_symbols(
+    root: &Path,
+    clients: &[(LanguageId, Arc<LspClient>)],
+    events: &EventSender<IndexProgress>,
+    progress: RootProgress,
+) -> Result<RootProgress, Unwarmed> {
+    let Some((_, rust_analyzer)) = clients
+        .iter()
+        .find(|(language, _)| *language == LanguageId::RUST)
+    else {
+        return Ok(progress);
+    };
+    if events.send(Ok(searching(root, &progress))).await.is_err() {
+        return Err(Unwarmed::CallerGone);
+    }
+    for query in THE_WARMING_SEARCHES {
+        tokio::select! {
+            found = rust_analyzer.workspace_symbols(query) => {
+                found.map_err(|failure| Unwarmed::SearchFailed(status_of_lsp(&failure)))?;
+            }
+            () = events.closed() => return Err(Unwarmed::CallerGone),
+        }
+    }
+    Ok(progress)
 }
 
 /// Reach the server of every language `root` is served in ([`crate::languages_served_at`]):
@@ -91,7 +159,7 @@ async fn warm_root(
 async fn servers_of_its_languages(
     index: &WorkspaceIndex,
     root: &Path,
-) -> Result<Vec<std::sync::Arc<tddy_lsp::client::LspClient>>, Status> {
+) -> Result<Vec<(LanguageId, Arc<LspClient>)>, Status> {
     let supports = index.supports();
     let walked = root.to_path_buf();
     // The walk reads the whole tree of a root that is not a Rust workspace, so it runs off the
@@ -112,7 +180,8 @@ async fn servers_of_its_languages(
     let mut clients = Vec::with_capacity(languages.len());
     for language in &languages {
         let route = index.route_to(language)?;
-        clients.push(index.client_for_route(root, &route).await?.client);
+        let client = index.client_for_route(root, &route).await?.client;
+        clients.push((language.clone(), client));
     }
     Ok(clients)
 }
@@ -150,7 +219,19 @@ fn loading(root: &Path) -> IndexProgress {
     }
 }
 
-/// The last message of a warm: the graph is loaded and queryable.
+/// What a warm says while the loaded graph's symbols are searched.
+fn searching(root: &Path, progress: &RootProgress) -> IndexProgress {
+    IndexProgress {
+        line: format!(
+            "the crate graph at {} is loaded; searching its symbols so that the first reference \
+             search is fast",
+            root.display()
+        ),
+        ..reported(progress)
+    }
+}
+
+/// The last message of a warm: the graph is loaded, queryable and searched.
 fn ready(root: &Path, progress: &RootProgress) -> IndexProgress {
     IndexProgress {
         line: format!("{} is served from a warm index", root.display()),
