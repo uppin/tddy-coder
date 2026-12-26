@@ -15605,6 +15605,7 @@ dependencies = [
  "tddy-session-actions",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
+ "tddy-testing-commons",
  "tddy-workflow",
  "tempfile",
  "tokio",

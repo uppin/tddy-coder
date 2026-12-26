@@ -7,12 +7,12 @@
 //!
 //! Feature: docs/ft/daemon/github-identity.md
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_toolcall::toolcall::{
     request_github_token_from_session, GithubCredentialHandler, ToolcallRpcService,
     GITHUB_SOURCE_ENV,
@@ -77,17 +77,15 @@ fn a_session_host_that_counts_its_askers(dir: &Path) -> (PathBuf, Arc<AtomicUsiz
 fn a_gh_on_path_logged_in_to_github_com(dir: &Path, token: &str) -> PathBuf {
     let record = dir.join("gh.env");
     let path = dir.join("gh");
-    std::fs::write(
+    write_executable_script(
         &path,
-        format!(
+        &format!(
             "#!/bin/sh\nenv > \"{record}\"\n\
              if [ \"$*\" = \"auth token --hostname github.com\" ]; then printf '%s\\n' '{token}'; exit 0; fi\n\
              printf 'no oauth token found for %s\\n' \"$4\" >&2\nexit 1\n",
             record = record.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     std::env::set_var(
         "PATH",
         format!(
