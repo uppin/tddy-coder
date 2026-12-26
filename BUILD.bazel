@@ -15,6 +15,7 @@ filegroup(
     name = "e2e-root-files",
     testonly = True,
     srcs = [
+        "//bazel:binaries.tsv",
         "daemon.yaml.production",
         "desktop-dev",
         "desktop.yaml.production",

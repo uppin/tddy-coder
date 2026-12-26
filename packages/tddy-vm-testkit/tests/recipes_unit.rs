@@ -7,8 +7,9 @@
 use pretty_assertions::assert_eq;
 use tddy_vm::cloud_init::CloudInitUserData;
 use tddy_vm_testkit::recipes::{
-    builder_user_data, deployed_binaries, install_bundle_paths, nix_base_user_data,
-    test_host_user_data, ALICE_USERNAME, TDDY_SERVICE_USERNAME,
+    builder_release_commands, builder_sync_command, builder_user_data, deployed_binaries,
+    install_bundle_paths, nix_base_user_data, test_host_user_data, ALICE_USERNAME,
+    TDDY_SERVICE_USERNAME,
 };
 
 /// Every `runcmd` entry joined, so a test can ask what the guest is told to do.
@@ -243,4 +244,75 @@ fn deploys_the_jailed_payload_alongside_the_binaries_that_spawn_it() {
         binaries.contains(&"tddy-supervisor") && binaries.contains(&"tddy-daemon"),
         "the supervised stack must be deployed: {binaries:?}"
     );
+}
+
+#[test]
+fn gives_only_the_builder_what_the_release_build_needs() {
+    // Given both children
+    let builder = builder_user_data();
+    let test_host = test_host_user_data();
+
+    // Then the builder installs pkg-config and the pinned launcher, through the same step the
+    // tddy host recipe uses, so the two guests cannot pin different releases
+    assert!(
+        builder.packages.contains(&"pkg-config".to_string()),
+        "packages: {:?}",
+        builder.packages
+    );
+    assert!(
+        builder
+            .runcmd
+            .contains(&tddy_vm::guest_toolchain::release_prerequisites_command()),
+        "the builder must install the launcher: {:?}",
+        builder.runcmd
+    );
+    // And the guest under assertion gains nothing that could build anything
+    assert!(
+        !provisioning_script(&test_host).contains("bazelisk"),
+        "the test host must carry no build tool: {:?}",
+        test_host.runcmd
+    );
+}
+
+/// A builder image baked before the recipe gained the launcher is never re-baked on its own, so
+/// a run installs it, or finds it already there, before it builds.
+#[test]
+fn installs_the_launcher_in_the_booted_builder_before_running_release() {
+    // Given what a run types into the booted builder
+    let [prerequisites, release] = builder_release_commands();
+
+    // Then the first command is the pinned install, as root, and the second builds
+    assert!(
+        prerequisites.starts_with("sudo sh -c '")
+            && prerequisites.contains(&tddy_vm::guest_toolchain::release_prerequisites_command()),
+        "prerequisites: {prerequisites}"
+    );
+    assert!(release.ends_with("./release"), "release: {release}");
+}
+
+#[test]
+fn builds_the_release_in_the_builder_without_the_nix_profile() {
+    // Given the release command of a run
+    let [_, release] = builder_release_commands();
+
+    // Then it depends on nothing Nix installed, and configures the guest's Bazel first
+    assert!(
+        !release.contains("nix") && !release.contains("./dev"),
+        "./release needs no nix shell: {release}"
+    );
+    assert!(
+        release.contains(tddy_vm::guest_toolchain::GUEST_BAZEL_CONFIG_COMMAND),
+        "release: {release}"
+    );
+}
+
+#[test]
+fn keeps_the_hosts_bazel_settings_out_of_the_builder() {
+    // Given the copy at bake time and the copy on each run
+    let bake = provisioning_script(&builder_user_data());
+    let run = builder_sync_command();
+
+    // Then neither brings the host's user.bazelrc, and the run's `--delete` leaves the guest's own
+    assert!(bake.contains("--exclude=/user.bazelrc"), "bake: {bake}");
+    assert!(run.contains("--exclude=/user.bazelrc"), "run: {run}");
 }
