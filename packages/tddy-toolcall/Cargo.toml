@@ -24,5 +24,7 @@ tddy-stdio = { path = "../tddy-stdio" }
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# Stub executables written without the "Text file busy" race.
+tddy-testing-commons = { path = "../tddy-testing-commons" }
 tempfile = "3"
 uuid = { version = "1", features = ["v4"] }

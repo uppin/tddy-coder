@@ -15473,6 +15473,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-session-actions",
  "tddy-stdio",
+ "tddy-testing-commons",
  "tddy-workflow",
  "tempfile",
  "tokio",
