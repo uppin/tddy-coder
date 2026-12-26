@@ -87,7 +87,7 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Prerequisites
 
-### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-code-restructuring.md](../todo/2026-12-22-bazel-tests-tddy-code-restructuring.md)
+### ✅ RESOLVED HERE — `2026-12-22-bazel-tests-tddy-code-restructuring.md` (deleted)
 
 All 58 files run.
 
@@ -108,6 +108,7 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 - [x] A server that exits fails its pending and later requests at once, saying how it ended (`tddy-lsp`)
 - [x] An empty outline from a loading server is not believed: the engine waits, bounded by the loading silence
 - [x] A document that is not on disk is closed only once the server has loaded
+- [x] Nothing that needs types is asked of a loading server
 
 ## Technical Changes
 
@@ -166,6 +167,11 @@ None recorded yet.
 - The component of the pinned Rust release, not the nightly rust-analyzer the nix shell has: the proc-macro server must match rustc.
 - The two defects are fixed here and not in a PR of their own: this PR exposed them, its suites cannot pass
   without the fixes, and restructure-bazel (#1405) builds on it (orchestrator, 2026-12-26).
+- Type requests are held in the engine before every send, rather than raising the `ContentModified` retry count: the
+  server never answers once its cycle is poisoned. The index daemon's navigation queries are not held; see the TODO.
+- The 6 s `ContentModified` bound stays: the one failure it was blamed for was the poisoned cycle. The TODO that
+  blamed a busy host, written by this PR, is deleted.
+- `RustBackend::request` fell under sixty lines, so it leaves `DEFERRED_BY_BACKEND_FN_SIZES`.
 - The close is held only for a document that is not on disk, the one case that stops the server, so resolving
   anchors against a cold server is no slower.
 - Every suite runs `--test-threads=1`: the harness holds one server at a time, and some tests assert wall-clock
@@ -178,6 +184,7 @@ None recorded yet.
 - `packages/tddy-code-restructuring/docs/readiness-and-gates.md`: `settled_outline` and `locate_symbol` now end
   a loading wait by the loading-silence bound too, not by cancellation or an answer only; add that an empty
   outline is believed only of a server that is not loading, and the held `didClose`.
+- `readiness-and-gates.md`: the waits no longer hover while the server loads; `REQUESTS_THAT_NEED_TYPES` are held.
 - `tddy-lsp`: a server that exits fails its requests (`LspError::ServerExited`), keeping its panic message.
 
 ## Refactoring Needed
