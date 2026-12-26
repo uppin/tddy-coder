@@ -1556,10 +1556,8 @@ impl RustBackend {
         self.did_open(&uri, &text)?;
         self.ensure_indexed(&uri)?;
 
-        let symbols = self.request_settled(
-            "textDocument/documentSymbol",
-            json!({ "textDocument": { "uri": uri } }),
-        )?;
+        // An empty outline here says the module declares nothing anybody outside can name.
+        let symbols = self.settled_outline(&uri)?;
 
         let mut found = Vec::new();
         for declared in declarations::declarations_within(&symbols) {
@@ -1764,23 +1762,18 @@ impl RustBackend {
 
     /// The document's outline, once the server is able to give one.
     ///
-    /// Until the server has loaded the workspace it may answer `documentSymbol` for an open document
-    /// with no symbols at all, which reads exactly like a file that defines nothing. That is how
-    /// `restructure anchors` came to refuse every item of every file: it took the first answer.
-    /// (`readiness.rs` notes the server otherwise answers this request from the syntax tree, so
-    /// *whether* a loading server answers early-empty is an unreproduced hypothesis here.)
+    /// Until the server has loaded a file it answers `documentSymbol` with `null`, which reads
+    /// exactly like a file that defines nothing. Believed, that answer makes `restructure anchors`
+    /// refuse every item of every file, and makes a move survey no callers: it then writes the tree
+    /// with every one of them still naming the old path.
     ///
-    /// What *is* reproduced is the opposite hazard, which the original wait had: it looped while the
-    /// outline was empty and `indexed` unset, and nothing on the anchors path sets `indexed`, so a
-    /// file that genuinely defines nothing never returned — against a live rust-analyzer it ran
-    /// until the caller's token fired (180s in the acceptance harness).
-    ///
-    /// An outline with items in it is the server's real answer whenever it arrives. An empty one is
-    /// believed only once the graph has been *observed* loaded — [`Self::outline_is_the_servers_answer`]
-    /// — so a file that genuinely defines nothing (a `mod.rs` of `use` lines, a comments-only file)
-    /// is answered as soon as the server reports itself quiescent, and a degraded index refuses
-    /// rather than vouching for the emptiness. The wait is otherwise ended only by the caller's
-    /// cancellation, as for every other wait here, and then names where the index got to.
+    /// The opposite mistake is as real: a loop that waits for items never returns for a file that
+    /// has none. So an outline with items is the server's answer whenever it arrives, and an empty
+    /// one is believed once the server is not loading ([`Self::outline_is_the_servers_answer`]). A
+    /// degraded index refuses rather than vouching for the emptiness. A loading server that says
+    /// nothing new for [`SilenceBounds::loading`] is refused as
+    /// [`RestructureError::ServerStalled`], and otherwise the wait is ended only by the caller's
+    /// cancellation, naming where the index got to.
     fn settled_outline(&mut self, uri: &str) -> Result<Value> {
         let started = Instant::now();
         let file = relative_to(uri, &self.workspace_root()?)?;
@@ -1798,16 +1791,20 @@ impl RustBackend {
                 self.refuse_degraded_index()?;
                 return Ok(symbols);
             }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
+            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
                 return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
             }
         }
     }
 
     /// Whether `symbols` is an answer about the file rather than the silence of a server still
-    /// loading: it has items, or the server has been seen to finish loading.
+    /// loading: it has items, or the server is not saying it is loading. A server that never reports
+    /// its loading is therefore taken at its word, since there is nothing to wait for.
+    ///
+    /// Having been indexed is no exception: an operation that edits a manifest sets a ready server
+    /// loading again.
     fn outline_is_the_servers_answer(&self, symbols: &Value) -> bool {
-        !outline_is_empty(symbols) || self.indexed || self.chatter.quiescent()
+        !outline_is_empty(symbols) || !self.chatter.loading()
     }
 
     /// The members of an `impl` the seam cuts through rather than around, with the lines their
@@ -2316,10 +2313,10 @@ impl RustBackend {
             if let Some(position) = find_symbol(&symbols, name) {
                 return Ok(position);
             }
-            if self.indexed || !outline_is_empty(&symbols) {
+            if self.outline_is_the_servers_answer(&symbols) {
                 return Err(failure(format!("`{name}` is not declared in this file")));
             }
-            if !self.keep_waiting(Some(&mut waiting), INDEXING_POLL) {
+            if !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)? {
                 return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
             }
         }

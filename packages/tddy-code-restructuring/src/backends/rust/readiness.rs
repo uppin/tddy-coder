@@ -139,7 +139,9 @@ impl RustBackend {
     ///
     /// A document with no symbols has nothing to hover, so the warm-up is skipped rather than spent
     /// on a position that would never resolve — which leaves `indexed` false, and the first real
-    /// wait doing the waiting instead.
+    /// wait doing the waiting instead. That the document has none is only believed of a server that
+    /// is not loading ([`Self::settled_outline`]): a loading one outlines nothing for a file it has
+    /// not read in yet.
     ///
     /// Bounded on silence as the wait for type inference is: a server that says it is loading and
     /// then says nothing new for [`SilenceBounds::loading`] is refused as
@@ -149,10 +151,7 @@ impl RustBackend {
             return self.refuse_degraded_index();
         }
         (self.progress)("warming crate index (until ready, or until you stop waiting)");
-        let symbols = self.request_settled(
-            "textDocument/documentSymbol",
-            json!({ "textDocument": { "uri": uri } }),
-        )?;
+        let symbols = self.settled_outline(uri)?;
         let Some(probe) = first_symbol_position(&symbols) else {
             (self.progress)("no indexable symbols in file; skipping warm-up");
             return Ok(());
@@ -307,7 +306,7 @@ impl RustBackend {
     ///
     /// Judged in every slice the poll sleeps in rather than once per poll: a server's busy report
     /// can be folded away by the next poll's request before a once-per-poll look sees it.
-    fn keep_waiting_unless_stalled(
+    pub(super) fn keep_waiting_unless_stalled(
         &self,
         waiting: &mut Waiting,
         uri: &str,
