@@ -32,10 +32,7 @@ use crate::telegram_session_subscriber::TelegramDaemonHooks;
 use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
 use tddy_session_lifecycle::config::DaemonConfig;
 use tddy_session_lifecycle::presenter_intent_client;
-use tddy_session_lifecycle::project_storage::{
-    self, effective_integration_base_ref_for_project, effective_remote_name_for_project,
-    ProjectData,
-};
+use tddy_session_lifecycle::project_storage::{self, ProjectData};
 use tddy_session_lifecycle::session_list_enrichment::SessionListStatusDisplay;
 use tddy_session_lifecycle::user_sessions_path::projects_path_for_user;
 use tddy_spawn::spawn_worker;
@@ -61,6 +58,7 @@ mod chaining_and_listing;
 mod cli_spawns;
 mod elicitation;
 mod pickers;
+mod project_refs;
 mod session_list_entries;
 mod session_start;
 mod types;
