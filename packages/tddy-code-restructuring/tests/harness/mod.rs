@@ -1709,6 +1709,41 @@ pub async fn moving_the_test_binary_recording(
     (outcome, said)
 }
 
+/// [`moving_the_test_binary`] in a Bazel workspace, with `bazel` as the Bazel it is checked with and
+/// every process it starts recorded in `spawns`.
+pub async fn moving_the_test_binary_checked_by(
+    fixture: &AFixtureWorkspace,
+    bazel: tddy_code_restructuring::bazel::Bazel,
+    spawns: SpawnRecorder,
+) -> (
+    Result<tddy_code_restructuring::runner::RunSummary, String>,
+    Vec<String>,
+) {
+    let root = fixture.path().to_path_buf();
+    let plan = the_test_binary_move_plan(&root, None);
+    let client = a_server_no_operation_asks(&root).await;
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let keeper = Arc::clone(&heard);
+    let options = tddy_code_restructuring::runner::Options {
+        command: tddy_code_restructuring::runner::Command::Apply,
+        target: Some(plan),
+        progress: Arc::new(move |line: &str| {
+            keeper.lock().expect("lines").push(line.to_string());
+        }),
+        spawns,
+        bazel,
+        ..tddy_code_restructuring::runner::Options::default()
+    };
+    let outcome = tokio::task::spawn_blocking(move || {
+        tddy_code_restructuring::runner::apply(&root, options, Some(client), CancellationToken::new())
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .expect("the blocking half of the apply joins");
+    let said = heard.lock().expect("lines").clone();
+    (outcome, said)
+}
+
 /// Write the one-operation plan moving [`THE_TEST_BINARY`] to `destination` — in the transactional
 /// group `group` when one is named — and return its path.
 fn the_test_binary_move_plan(root: &Path, group: Option<&str>) -> PathBuf {
