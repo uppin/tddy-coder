@@ -121,10 +121,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -154,6 +154,14 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-stdio-contract.txt` (the c
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **Kept rows (orchestrator):** kept: `P553` (`tddy-supervisor`), `P478` (`tddy-index-daemon`), `P508` (`tddy-sandbox-runner`): own programs, cut by the program-whole-parts node. 9 of the 12 planned rows are cut here: `T69`, `P456`, `P423`, `P563`, `P435`, `P444`, `P467`, `P543`, `P566`.
+- **Contract part, not `:api`:** `tddy-stdio-contract` (`StdioFraming`, `StdioClient`, `BidiSender`) with `tddy-stdio-testing`, a library for tests that implements it over the codec and engines of `tddy-rpc`. `packages/tddy-stdio/tests/test_framing_interop.rs` holds the two to the same wire.
+- **Two seams.** The two socket servers that are objects take the framing in their constructor (`AgentToolSockets::new`, `HostSessionSockets::new`). Code reached through free functions (toolcall relay, tool client, sandbox bridge) reads a framing installed once per process, the idiom `install_room_connector` already uses; without one the call fails naming the missing install. The alternative, a parameter through every launch path, rippled into about 30 crates. `tddy-cli-sessions` and `tddy-coder` use the toolcall relay's installed framing.
+- **Who installs:** the `tddy-tools`, `tddy-coder` and `tddy-demo` binaries and `tddy-daemon`'s `runtime::build`. `tddy-session-lifecycle`'s default builders also install it (its row `P531` still allows the edge), so tests that build the service need no change.
+- **Fixture test moved:** `execute-tool-stdio-fixture` and `session_tool_stdio_rpc_dispatch.rs` run a real child process, so they are now the wiring-level part `tddy-tools/whole`.
+- **`sandbox-runner`'s `StdioSandboxClient` takes the port's client**, so `tddy-daemon-sandbox` can hand it one. `tddy-stdio` implements the port for its own client, so other callers are unchanged.
+- **First compile on CI:** `tddy-daemon`, `tddy-daemon-rpc`, `tddy-e2e`, `tddy-session-lifecycle` and `tddy-desktop` are off Bazel. Their call sites and test installs were found by grep and have not been compiled.
+- **`Cargo.lock`** was first synced with `cargo metadata --offline` (no build); after the orchestrator's no-cargo rule it was edited by hand and checked against every manifest.
 
 ## TODO
 
@@ -162,6 +170,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-stdio-contract.txt` (the c
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge (9 rows; `P553`, `P478`, `P508` kept, see Decisions)
 - [ ] Validate changes
 - [ ] Wrap docs
