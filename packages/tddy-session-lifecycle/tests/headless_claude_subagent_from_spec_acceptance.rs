@@ -182,7 +182,7 @@ async fn a_headless_claude_coding_subagent_launches_with_mcp_config_and_approval
         .headless_command_for(&a_headless_claude_launch(worktree.path()))
         .await
         .expect("the claude conversation is planned from its spec");
-    let driver = HeadlessDriver::new(command);
+    let driver = HeadlessDriver::new(tddy_fs_testing::disk_fs(), command);
 
     // When
     let turn = tokio::time::timeout(

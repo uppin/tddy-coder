@@ -124,10 +124,13 @@ impl FakeCli {
             turns: Mutex::new(Vec::new()),
         });
         (
-            HeadlessDriver::new(HeadlessCommand {
-                renderer: Some(renderer.clone()),
-                ..command
-            }),
+            HeadlessDriver::new(
+                tddy_fs_testing::disk_fs(),
+                HeadlessCommand {
+                    renderer: Some(renderer.clone()),
+                    ..command
+                },
+            ),
             renderer,
         )
     }

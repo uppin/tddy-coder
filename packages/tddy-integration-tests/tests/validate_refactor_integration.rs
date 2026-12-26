@@ -44,7 +44,7 @@ async fn validate_invokes_backend_with_validate_goal() {
     write_evaluation_report_to_session_dir(&session_dir);
     write_changeset_with_state(&session_dir, "Evaluated", "sess-vr-goal");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
     let storage_dir =
@@ -86,7 +86,7 @@ async fn validate_requires_session_dir_with_evaluation_report() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     // Deliberately do NOT write evaluation-report.md — validate should fail
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
     let storage_dir =
@@ -147,7 +147,7 @@ async fn validate_transitions_to_complete_state() {
     write_evaluation_report_to_session_dir(&session_dir);
     write_changeset_with_state(&session_dir, "Evaluated", "sess-eval-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
     let storage_dir =
@@ -192,7 +192,7 @@ async fn validate_parses_structured_response() {
     write_evaluation_report_to_session_dir(&session_dir);
     write_changeset_with_state(&session_dir, "Evaluated", "sess-vr-parse");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
 
     let storage_dir =
@@ -289,7 +289,7 @@ async fn validate_response_has_validate_goal() {
 
     let validate_output_with_plan = r#"{"goal":"validate","summary":"All 3 subagents completed. Reports and refactoring plan written.","tests_report_written":true,"prod_ready_report_written":true,"clean_code_report_written":true,"refactoring_plan_written":true}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(validate_output_with_plan);
 
     let storage_dir =
@@ -344,7 +344,7 @@ async fn validate_produces_refactoring_plan() {
 
     let validate_output = r#"{"goal":"validate","summary":"All 3 subagents completed. Refactoring plan written.","tests_report_written":true,"prod_ready_report_written":true,"clean_code_report_written":true,"refactoring_plan_written":true}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(validate_output);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -415,7 +415,7 @@ async fn validate_submit_refactoring_plan_field_written_to_refactoring_plan_md()
     })
     .to_string();
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(&validate_json);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -469,7 +469,7 @@ async fn validate_without_refactoring_plan_still_creates_file_for_refactor() {
 
     let validate_json = r#"{"goal":"validate","summary":"Done.","tests_report_written":true,"prod_ready_report_written":true,"clean_code_report_written":true,"refactoring_plan_written":false}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(validate_json);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -517,7 +517,7 @@ async fn validate_transitions_to_validate_complete() {
     write_evaluation_report_to_session_dir(&session_dir);
     write_changeset_with_state(&session_dir, "Evaluated", "sess-eval-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(VALIDATE_REFACTOR_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
     backend.push_ok(UPDATE_DOCS_OUTPUT);

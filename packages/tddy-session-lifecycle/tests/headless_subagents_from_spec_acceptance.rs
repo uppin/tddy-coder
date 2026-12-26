@@ -233,7 +233,7 @@ async fn one_turn(
         .headless_command_for(&a_headless_launch(harness, conversation, worktree))
         .await
         .unwrap_or_else(|e| panic!("the {harness} conversation is planned: {e}"));
-    let driver = HeadlessDriver::new(command);
+    let driver = HeadlessDriver::new(tddy_fs_testing::disk_fs(), command);
     tokio::time::timeout(
         TURN_DEADLINE,
         driver.prompt_turn("Fix it".to_string(), None),
@@ -403,9 +403,12 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
     // forwards none, starts the server in the conversation directory and names its pointer file
     // directly, where the conversation's pointer carries the variables instead
     let pointer_file = conversation_dir.join("session.json");
-    let found = tddy_core::session_pointer::read_session_pointer(&pointer_file)
-        .expect("the conversation's pointer is readable")
-        .map(|pointer| (pointer_file.clone(), pointer.remote));
+    let found = tddy_core::session_pointer::read_session_pointer_on(
+        &tddy_fs_testing::DiskFs,
+        &pointer_file,
+    )
+    .expect("the conversation's pointer is readable")
+    .map(|pointer| (pointer_file.clone(), pointer.remote));
     assert_eq!(
         (
             stubs.env_seen("codex", &TOOL_SERVER_VARIABLES),

@@ -34,7 +34,7 @@ async fn update_docs_invokes_backend_with_update_docs_goal() {
     write_minimal_artifacts(&session_dir);
     write_changeset_with_state(&session_dir, "RefactorComplete", "sess-update-docs-goal");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -86,7 +86,7 @@ async fn update_docs_transitions_to_docs_updated() {
     write_minimal_artifacts(&session_dir);
     write_changeset_with_state(&session_dir, "RefactorComplete", "sess-refactor-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -134,7 +134,7 @@ async fn update_docs_parses_structured_response() {
     write_minimal_artifacts(&session_dir);
     write_changeset_with_state(&session_dir, "RefactorComplete", "sess-update-docs-parse");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(UPDATE_DOCS_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(

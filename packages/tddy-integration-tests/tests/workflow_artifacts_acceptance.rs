@@ -23,7 +23,7 @@ const PLANNING_OUTPUT: &str = r##"{"goal":"plan","name":"Auth Feature","prd":"# 
 #[tokio::test]
 async fn artifacts_subdir_used_for_new_sessions() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let base = std::env::temp_dir().join(format!("tddy-artifacts-subdir-{}", std::process::id()));

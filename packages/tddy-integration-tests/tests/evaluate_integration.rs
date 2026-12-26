@@ -48,7 +48,7 @@ async fn evaluate_workflow_invokes_backend_with_evaluate_goal() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-goal");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
 
     let storage_dir =
@@ -92,7 +92,7 @@ async fn evaluate_workflow_transitions_to_evaluated_state() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-1");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
 
     let storage_dir =
@@ -135,7 +135,7 @@ async fn evaluate_workflow_writes_evaluation_report_to_session_dir() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-writes");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
     backend.push_ok(VALIDATE_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
@@ -186,7 +186,7 @@ async fn evaluate_workflow_requires_session_dir() {
     let _ = std::fs::remove_dir_all(&working_dir);
     std::fs::create_dir_all(&working_dir).expect("create working dir");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -228,7 +228,7 @@ async fn evaluate_workflow_includes_changed_files_in_report() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-changed-files");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
     backend.push_ok(VALIDATE_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
@@ -280,7 +280,7 @@ async fn evaluate_workflow_includes_affected_tests_in_report() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-affected-tests");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
     backend.push_ok(VALIDATE_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
@@ -332,7 +332,7 @@ async fn evaluate_workflow_includes_validity_assessment() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-validity");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
     backend.push_ok(VALIDATE_OUTPUT);
     backend.push_ok(REFACTOR_OUTPUT);
@@ -390,7 +390,7 @@ async fn evaluate_workflow_includes_session_dir_context_when_provided() {
     .expect("write PRD");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-ctx-456");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(EVALUATE_OUTPUT);
 
     let storage_dir =
@@ -478,7 +478,7 @@ async fn evaluate_workflow_fails_when_agent_finished_without_submit() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     write_changeset_with_state(&session_dir, "GreenComplete", "sess-eval-no-submit");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     // One mock response per backend invoke; remediation retries up to
     // BACKEND_INVOKE_MAX_ATTEMPTS_WITHOUT_SUBMIT in tddy-core `workflow/task.rs` (currently 8).
     for _ in 0..8 {
@@ -530,7 +530,7 @@ async fn evaluate_workflow_returns_parse_error_on_malformed_response() {
     std::fs::create_dir_all(&working_dir).expect("create working dir");
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok("I evaluated the changes and they look fine. No issues found.");
 
     let storage_dir =

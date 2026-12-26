@@ -29,7 +29,7 @@ use super::acp_driver::{
     self, humantime_deadline, AcpAgentCommand, AcpDriver, AcpSession, AllowOnce, DriverSlot,
     NoHooks, OpenSession, SESSION_OPEN_DEADLINE,
 };
-use super::codex::merge_codex_prompt;
+use super::codex::merge_codex_prompt_on;
 use super::spec_headless::SpecHeadlessBackend;
 use super::stub::StubBackend;
 use super::{BackendModels, CodingBackend, InvokeRequest, InvokeResponse, SharedBackend};
@@ -126,6 +126,8 @@ impl std::error::Error for SpecBackendRefusal {}
 /// the shared [`AcpDriver`](super::acp_driver::AcpDriver). Any agent a YAML file declares with an
 /// `acp` section runs through it; nothing here names an agent.
 pub struct SpecAcpBackend {
+    /// The filesystem the system prompt is read and usage is tapped through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     /// What a route body and every refusal know of the agent; `agent.id` is [`CodingBackend::name`].
     agent: RoutedAgent,
     /// The command, rendered from `coding_agent.acp.command`.
@@ -170,8 +172,13 @@ impl std::fmt::Debug for SpecAcpBackend {
 impl SpecAcpBackend {
     /// A backend spawning `command` for `agent`, with no hooks adapter, no deps, no provider route
     /// and [`SESSION_OPEN_DEADLINE`].
-    pub fn new(agent: RoutedAgent, command: AcpAgentCommand) -> Self {
+    pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        agent: RoutedAgent,
+        command: AcpAgentCommand,
+    ) -> Self {
         Self {
+            fs,
             agent,
             command,
             hooks: None,
@@ -225,7 +232,7 @@ impl CodingBackend for SpecAcpBackend {
     /// by the hooks' open scope when they have one), and one prompt answered. The request's system
     /// prompt is merged into the prompt, never dropped.
     async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
-        let prompt = merge_codex_prompt(&request)?;
+        let prompt = merge_codex_prompt_on(&*self.fs, &request)?;
         let driver = self.driver()?;
         let open = acp_driver::open_for_request(&request, self.provider_route.is_some())?;
         let session = self
@@ -256,6 +263,7 @@ impl SpecAcpBackend {
             }
             let opens = match &self.hooks {
                 Some(adapter) => adapter.prepare(AcpHooksLaunch {
+                    fs: Arc::clone(&self.fs),
                     command: &mut command,
                     route: self.provider_route.as_ref(),
                     deps: &self.deps,
@@ -265,7 +273,12 @@ impl SpecAcpBackend {
                     opens: None,
                 },
             };
-            let driver = AcpDriver::spawn(command, Arc::new(AllowOnce), opens.hooks)?;
+            let driver = AcpDriver::spawn(
+                Arc::clone(&self.fs),
+                command,
+                Arc::new(AllowOnce),
+                opens.hooks,
+            )?;
             *self.open_scope.lock().expect(OPEN_SCOPE_POISONED) = opens.opens;
             Ok(driver)
         })

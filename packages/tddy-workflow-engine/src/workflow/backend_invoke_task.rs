@@ -263,7 +263,7 @@ impl Task for BackendInvokeTask {
                     if !tid.trim().is_empty() {
                         context.set_sync("codex_thread_id", tid.clone());
                         if let Some(ref sd) = session_dir {
-                            crate::backend::write_codex_thread_id_file(sd, tid);
+                            crate::backend::write_codex_thread_id_file(&tddy_fs::DiskFs, sd, tid);
                         }
                     }
                 }

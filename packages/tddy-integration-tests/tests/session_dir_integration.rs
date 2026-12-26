@@ -90,7 +90,7 @@ fn create_session_dir_returns_a_different_uuid_on_each_call() {
 #[tokio::test]
 async fn plan_goal_keeps_the_pre_created_session_dir() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     // Use a custom base dir so we don't pollute real $HOME/.tddy

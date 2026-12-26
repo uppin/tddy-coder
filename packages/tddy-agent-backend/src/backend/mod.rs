@@ -18,7 +18,7 @@ mod tool_executor;
 
 pub use codex::write_codex_thread_id_file;
 pub use codex::{
-    spawn_codex_oauth_login, CODEX_DEFAULT_CLI_BINARY, CODEX_OAUTH_AUTHORIZE_URL_FILENAME,
+    spawn_codex_oauth_login_on, CODEX_DEFAULT_CLI_BINARY, CODEX_OAUTH_AUTHORIZE_URL_FILENAME,
     CODEX_THREAD_ID_FILENAME,
 };
 pub use mock::MockBackend;

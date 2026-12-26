@@ -38,7 +38,7 @@ async fn reads_progress_md_and_invokes_backend() {
         std::env::temp_dir().join(format!("tddy-green-plan-dir-1-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -90,7 +90,7 @@ async fn transitions_to_green_complete_when_all_pass() {
         std::env::temp_dir().join(format!("tddy-green-plan-dir-2-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
@@ -142,7 +142,7 @@ async fn transitions_to_failed_when_tests_fail() {
         std::env::temp_dir().join(format!("tddy-green-plan-dir-3-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_SOME_FAIL);
 
@@ -191,7 +191,7 @@ async fn returns_error_when_progress_md_missing() {
     ));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
@@ -237,7 +237,7 @@ async fn returns_error_when_impl_session_missing() {
     ));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
 
@@ -295,7 +295,7 @@ async fn updates_progress_md_in_session_dir() {
     ));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -371,7 +371,7 @@ cargo test
     std::fs::write(session_dir.join("acceptance-tests.md"), at_content)
         .expect("write acceptance-tests.md");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -418,7 +418,7 @@ async fn passes_goal_allowlist_to_invoke_request() {
         std::env::temp_dir().join(format!("tddy-green-allowlist-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -472,7 +472,7 @@ async fn resumes_session_from_impl_session_file() {
         std::env::temp_dir().join(format!("tddy-green-resume-session-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -533,7 +533,7 @@ async fn writes_impl_session_file_in_session_dir() {
         std::env::temp_dir().join(format!("tddy-red-impl-session-{}", std::process::id()));
     setup_session_dir_with_red_output(&session_dir);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
 
     let storage_dir =
@@ -580,7 +580,7 @@ async fn reports_demo_results() {
     // When
     const GREEN_OUTPUT_WITH_DEMO: &str = r#"{"goal":"green","summary":"Implemented. All tests passing. Demo verified.","tests":[{"name":"auth_service_validates_email","file":"packages/auth/src/service.rs","line":42,"status":"passing"},{"name":"auth_service_rejects_empty_email","file":"packages/auth/src/service.rs","line":55,"status":"passing"},{"name":"session_store_persists_token","file":"packages/auth/tests/session_it.rs","line":22,"status":"passing"}],"implementations":[{"name":"AuthService","file":"packages/auth/src/service.rs","line":10,"kind":"struct"}],"demo_results":{"summary":"Demo executed successfully","steps_completed":1}}"#;
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_WITH_DEMO);
 

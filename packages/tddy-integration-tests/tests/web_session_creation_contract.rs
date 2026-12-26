@@ -65,7 +65,7 @@ fn daemon_spawner_session_id_must_be_uuid_v7() {
 #[tokio::test]
 async fn session_yaml_and_changeset_yaml_must_be_in_same_directory() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLANNING_OUTPUT);
 
     let tddy_data_dir = unique_tddy_data_dir_for_test();

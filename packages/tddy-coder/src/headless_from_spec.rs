@@ -120,8 +120,14 @@ pub fn headless_backend_from_spec(
             .collect(),
         default_model: spec.agent.models.default.clone(),
     };
-    let backend = SpecHeadlessBackend::new(git, Arc::new(renderer), protocol, routed_agent(&spec))
-        .with_curated_models(curated);
+    let backend = SpecHeadlessBackend::new(
+        git,
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        Arc::new(renderer),
+        protocol,
+        routed_agent(&spec),
+    )
+    .with_curated_models(curated);
     Ok(match listing {
         Some(listing) => backend.with_model_listing(listing),
         None => backend,

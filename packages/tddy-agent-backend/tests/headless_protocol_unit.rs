@@ -18,7 +18,7 @@ use tddy_agent_backend::adapters::{
 };
 use tddy_agent_backend::provider_route::{RouteSupport, RoutedAgent};
 use tddy_agent_backend::session_pointer::{
-    read_session_pointer, SessionPointer, SESSION_POINTER_FILENAME,
+    read_session_pointer_on, SessionPointer, SESSION_POINTER_FILENAME,
 };
 use tddy_agent_backend::stream::StreamResult;
 use tddy_agent_backend::turn_files::TurnFiles;
@@ -315,6 +315,7 @@ fn the_generic_backend_is_named_by_its_specs_id() {
     // Given
     let backend = SpecHeadlessBackend::new(
         git_program(),
+        tddy_fs_testing::disk_fs(),
         Arc::new(ARendererFor("lark")),
         HeadlessProtocol::default(),
         RoutedAgent {
@@ -385,8 +386,13 @@ fn a_turns_files_are_git_excluded_while_they_exist_and_removed_when_the_turn_end
     let files = vec![(mcp_config.clone(), b"{}".to_vec())];
 
     // When
-    let written = TurnFiles::write(&git_program(), &files, checkout.path())
-        .expect("the turn's files are written");
+    let written = TurnFiles::write_on(
+        &git_program(),
+        tddy_fs_testing::disk_fs(),
+        &files,
+        checkout.path(),
+    )
+    .expect("the turn's files are written");
     let while_running = (mcp_config.exists(), checkout.excluded());
     drop(written);
 
@@ -402,18 +408,26 @@ fn a_turns_session_pointer_lives_in_the_session_dir_and_goes_with_the_turn() {
     // Given — a turn running in a checkout, with its session directory under `<tddy_home>`
     let checkout = a_checkout();
     let session_dir = tempfile::tempdir().expect("session dir");
-    let mut files = TurnFiles::write(&git_program(), &[], checkout.path()).expect("no files");
+    let mut files = TurnFiles::write_on(
+        &git_program(),
+        tddy_fs_testing::disk_fs(),
+        &[],
+        checkout.path(),
+    )
+    .expect("no files");
     files
         .write_session_pointer(session_dir.path(), &a_pointer(checkout.path()))
         .expect("the pointer is written");
 
     // When
     let pointer_path = session_dir.path().join(SESSION_POINTER_FILENAME);
-    let found = read_session_pointer(&pointer_path).expect("the pointer reads");
+    let found = read_session_pointer_on(&tddy_fs_testing::DiskFs, &pointer_path)
+        .expect("the pointer reads");
     let excluded = checkout.excluded();
     let repo_pointer = checkout.path().join(".tddy/session.json");
     drop(files);
-    let after_the_turn = read_session_pointer(&pointer_path).expect("nothing to read");
+    let after_the_turn =
+        read_session_pointer_on(&tddy_fs_testing::DiskFs, &pointer_path).expect("nothing to read");
 
     // Then — the pointer is in the session dir (never in the repo, never git-excluded) and goes
     // with the turn
@@ -437,13 +451,14 @@ fn a_session_pointer_file_that_does_not_parse_is_replaced_by_the_next_turn() {
     let checkout = a_checkout();
 
     // When
-    let mut files = TurnFiles::default();
+    let mut files = TurnFiles::new(tddy_fs_testing::disk_fs());
     files
         .write_session_pointer(session_dir.path(), &a_pointer(checkout.path()))
         .expect("the broken pointer is replaced");
 
     // Then
-    let found = read_session_pointer(&pointer_path).expect("the pointer reads");
+    let found = read_session_pointer_on(&tddy_fs_testing::DiskFs, &pointer_path)
+        .expect("the pointer reads");
     assert_eq!(found, Some(a_pointer(checkout.path())));
 }
 
@@ -457,7 +472,12 @@ fn turn_files_in_a_directory_that_is_not_a_git_checkout_are_refused() {
     )];
 
     // When
-    let written = TurnFiles::write(&git_program(), &files, not_a_checkout.path());
+    let written = TurnFiles::write_on(
+        &git_program(),
+        tddy_fs_testing::disk_fs(),
+        &files,
+        not_a_checkout.path(),
+    );
 
     // Then
     assert_eq!(

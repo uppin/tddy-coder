@@ -152,7 +152,7 @@ mod tests {
 
         // Given a linear recipe (a->b->c) and an agent scripted to commit a->b then b->c
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new();
+        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
         mock.push_ok_driving_transitions(
             "done",
             vec![("b".to_string(), false), ("c".to_string(), false)],
@@ -218,7 +218,7 @@ mod tests {
 
         // Given an agent scripted to make a provisional a->b (subagent) then an authoritative a->b
         let recipe = Arc::new(LinearTestRecipe);
-        let mock = MockBackend::new();
+        let mock = MockBackend::new(tddy_fs_testing::disk_fs());
         mock.push_ok_driving_transitions(
             "done",
             vec![
