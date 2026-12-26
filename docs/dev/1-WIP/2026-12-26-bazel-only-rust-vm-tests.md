@@ -6,6 +6,7 @@
 **Complexity**: 4 — three crates, real guests, a CI workflow and two root scripts
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 10/16
+**PR:** [#1407](https://github.com/uppin/tddy-coder/pull/1407)
 
 ## Initial Discovery
 
@@ -62,10 +63,9 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/bazel-vm-tests.sh`: the `qemu` set with `--ignored`, one guest at a time, streamed
-- `TestkitLayout::at_repo_root` and the `TDDY_VM_REPO_ROOT` variable
-- `./vm-tests`, `./run-vm-testkit` and `vm-tests.yml`
-- removing the redundant cargo build inside the builder guest
+- `scripts/bazel-vm-tests.sh`: usage, exit statuses; body to implement
+- `tddy_vm_testkit::layout::{REPO_ROOT_ENV, repo_root_from}`: the signature; body to implement
+- `scripts/bazel-run.sh`: complete
 
 ## Green wave
 
@@ -140,19 +140,23 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-vm-tests.test.ts`
+### Written and failing
 
-- the ignored tests are the ones that run, one at a time
-- output is streamed, not held until the end
-- a run with fewer passes than expected fails and shows both counts
-- a suite name nobody knows is refused
-- a missing base image fails before Bazel starts
-- the VM workflow and both root scripts call scripts/bazel-vm-tests.sh and no cargo
+Every test below was run and fails because this PR's implementation is missing.
 
-`packages/tddy-vm-testkit/src/layout.rs`
+- `packages/tddy-vm-testkit/tests/named_repo_root_unit.rs`
+  - line 13: a_named_repository_root_wins_over_the_path_compiled_in
+  - line 22: without_a_name_the_root_is_two_directories_above_the_crate
+- `scripts/bazel-vm-tests.test.ts`
+  - line 40: runs the suite's ignored tests, one at a time, with their output streamed
+  - line 61: tells the test kit where the repository is, because Bazel compiled another path in
+  - line 72: a run with fewer passes than expected fails and shows both counts
+  - line 84: a suite nobody listed is refused before Bazel runs
+  - line 97: a missing base image fails before Bazel runs
+  - line 113: %s runs them through scripts/bazel-vm-tests.sh and builds nothing with cargo
+  - line 124: no VM suite is left out of Bazel
+  - line 128: the builder guest builds once, with ./release
 
-- a_named_repository_root_is_used_for_every_path
-- the_builder_guest_runs_no_cargo
 
 ## Technical Debt & Production Readiness
 
@@ -176,10 +180,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
