@@ -155,7 +155,11 @@ const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manu
 const isTest = (rule: Rule) => rule.kind.endsWith("_test");
 const isManual = (rule: Rule) => rule.tags.includes("manual");
 const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
-const capabilityTag = (rule: Rule) => rule.tags.find((t) => !NOT_A_CAPABILITY.has(t)) ?? "nonhermetic";
+/** A test may carry several: a jail test is a `cgroups` test on Linux and a `seatbelt` test on macOS. */
+const capabilityTags = (rule: Rule) => {
+  const tags = rule.tags.filter((t) => !NOT_A_CAPABILITY.has(t));
+  return tags.length > 0 ? tags : ["nonhermetic"];
+};
 const sorted = (values: Iterable<string>) => [...values].sort();
 
 /** The labels a change list seeds: changed inputs, and whole packages for deletions and BUILD files. */
@@ -222,7 +226,7 @@ function split(mode: Selection["mode"], reason: string, seeds: string[], rules: 
     test: sorted(kept.filter((r) => isTest(r) && !isNonhermetic(r)).map((r) => r.label)),
     nonhermetic: kept
       .filter((r) => isTest(r) && isNonhermetic(r))
-      .map((r) => ({ tag: capabilityTag(r), label: r.label }))
+      .flatMap((r) => capabilityTags(r).map((tag) => ({ tag, label: r.label })))
       .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
   };
 }
