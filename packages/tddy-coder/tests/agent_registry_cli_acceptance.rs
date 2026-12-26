@@ -64,7 +64,8 @@ fn tddy_coder_agent_accepts_any_registry_id_and_the_interactive_selection_lists_
     let tools = home.path().join("tools");
     std::fs::create_dir_all(&tools).unwrap();
     std::fs::write(tools.join("acme.yaml"), ACME_YAML).unwrap();
-    let registry = CodingAgentRegistry::load(&tools).expect("the registry loads");
+    let registry =
+        CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).expect("the registry loads");
 
     // When
     let accepted = backend_agent_ids(&registry);

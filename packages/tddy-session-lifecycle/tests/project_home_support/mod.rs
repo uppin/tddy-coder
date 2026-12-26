@@ -212,8 +212,11 @@ fn build_home_daemon(
         // starts — on the declared `PATH`.
         std::os::unix::fs::symlink(&claude, tools_dir.join("claude")).unwrap();
         std::os::unix::fs::symlink(&claude, tools_dir.join("codex")).unwrap();
-        let registry = tddy_coding_agent_specs::load_agent_registry(&data.path().join("tools"))
-            .expect("the agent registry loads");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            &data.path().join("tools"),
+        )
+        .expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
                 registry,

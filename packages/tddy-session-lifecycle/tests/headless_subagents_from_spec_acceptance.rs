@@ -195,8 +195,8 @@ fn a_launcher_with_coding_agents(
     tddy_data_dir: &Path,
     stubs: &TheStubClis,
 ) -> DaemonCodingAgentLauncher {
-    let registry =
-        load_agent_registry(&tddy_data_dir.join("tools")).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_data_dir.join("tools"))
+        .expect("the agent registry loads");
     let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
         .with_envs(BTreeMap::from([
             ("TDDY_CURSOR_AGENT".to_string(), stubs.binary("agent")),

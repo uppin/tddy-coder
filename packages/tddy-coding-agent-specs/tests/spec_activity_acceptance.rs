@@ -257,7 +257,7 @@ extensions:
 }
 
 fn the_refusal_message(dir: &Path) -> String {
-    match load_agent_registry(dir).unwrap_err() {
+    match load_agent_registry(&tddy_fs_testing::DiskFs, dir).unwrap_err() {
         ToolError::ExtensionRejected { message, .. } => message,
         other => panic!("expected a coding_agent refusal, got {other:?}"),
     }

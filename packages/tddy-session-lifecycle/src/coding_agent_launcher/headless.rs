@@ -91,6 +91,7 @@ impl DaemonCodingAgentLauncher {
             .is_some_and(|headless| headless.approval_tool);
         let registers_inline = registers_mcp_inline(&agent.spec);
         let renderer = SpecHeadlessRenderer::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             agent.spec.clone(),
             agent.tool.clone(),
             &agent.deps,

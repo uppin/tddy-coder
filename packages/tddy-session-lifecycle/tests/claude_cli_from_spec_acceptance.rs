@@ -224,7 +224,8 @@ impl ATddyHome {
         stubs: &AStubBin,
         env: BTreeMap<String, String>,
     ) -> Arc<HostCodingAgents> {
-        let registry = load_agent_registry(&self.tools()).expect("the agent registry loads");
+        let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &self.tools())
+            .expect("the agent registry loads");
         Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(

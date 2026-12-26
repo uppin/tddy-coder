@@ -96,7 +96,8 @@ fn the_stub_clis() -> &'static Path {
 /// The coding agents installed as a daemon has them, their binaries the stubs.
 fn the_coding_agents() -> Arc<HostCodingAgents> {
     let tools = tempfile::tempdir().expect("an empty <tddyhome>/tools");
-    let registry = load_agent_registry(tools.path()).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
+        .expect("the agent registry loads");
     let stub = |name: &str| {
         std::fs::canonicalize(the_stub_clis().join(name))
             .expect("stub path")

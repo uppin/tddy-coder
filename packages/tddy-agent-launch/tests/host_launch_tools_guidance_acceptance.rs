@@ -11,8 +11,9 @@ use tddy_coding_agent_specs::CodingAgentSpec;
 fn an_agent() -> CodingAgentSpec {
     // A built-in spec; the channel choice under test is the placement's, not its.
     let tools = tempfile::tempdir().expect("a tools directory");
-    let registry = tddy_coding_agent_specs::load_agent_registry(tools.path())
-        .expect("the built-in agents load");
+    let registry =
+        tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
+            .expect("the built-in agents load");
     CodingAgentSpec::of(registry.get("opencode").expect("registered")).expect("a coding agent")
 }
 

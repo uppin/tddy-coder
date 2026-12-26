@@ -192,7 +192,8 @@ fn a_launcher_resolving_routes_by(
     env: BTreeMap<String, String>,
     route: RouteResolver,
 ) -> (DaemonCodingAgentLauncher, Arc<HostCodingAgents>) {
-    let registry = load_agent_registry(tools_dir).expect("the agent registry loads");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools_dir).expect("the agent registry loads");
     let agents = Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
@@ -670,7 +671,8 @@ fn a_launcher_routed_on(
         tools_dir,
         env,
         Arc::new(move |launch: &CodingAgentLaunch| {
-            let registry = load_agent_registry(&tools).expect("the agent registry loads");
+            let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools)
+                .expect("the agent registry loads");
             let spec = CodingAgentSpec::of(registry.get(&launch.def.harness).expect("declared"))
                 .expect("a coding agent");
             resolve_route(&routed_agent(&spec), &target)

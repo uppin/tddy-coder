@@ -134,8 +134,11 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
             let no_overrides = tempfile::tempdir().expect("an empty tools dir");
             host.with_coding_agents(Arc::new(
                 tddy_agent_launch::spec_launch::HostCodingAgents::new(
-                    tddy_coding_agent_specs::load_agent_registry(no_overrides.path())
-                        .expect("the built-in coding agents load"),
+                    tddy_coding_agent_specs::load_agent_registry(
+                        &tddy_fs_testing::DiskFs,
+                        no_overrides.path(),
+                    )
+                    .expect("the built-in coding agents load"),
                     Arc::new(
                         a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                             .with_home(stubs.clone())
