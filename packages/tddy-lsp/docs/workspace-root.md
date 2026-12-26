@@ -33,6 +33,16 @@ through the filesystem port their caller hands in.
 skipped. `tddy-index-daemon` reports it as `FailedPrecondition`; `tddy-lsp-executor`, which resolves
 its roots with the same function, as its string error.
 
+## Settings that depend on the root
+
+A `LaunchSpec` serves every root of its language. `LaunchSpec::with_root_settings` gives it a
+`RootSettingsSource`: a command run in the root when a server is started there, before the handshake is
+timed, whose output is made into that root's `initializationOptions`, with environment variables of its
+own. A command that fails refuses the start as `ServerNotStarted`. `LspClient::describe_root_again` makes
+the settings again for a running server and, when they differ, sends `workspace/didChangeConfiguration`
+and returns once the server has been answered. `LspRegistry::release` drops a server so the next caller
+starts a fresh one. The crate knows nothing of any build system.
+
 ## Tests
 
 `tests/workspace_root_test.rs` builds each shape on disk: a nested worktree rooted at its own

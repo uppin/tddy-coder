@@ -130,6 +130,13 @@ closing quote follows one character or one escape.
 | `operation N moves <crate>/tests/<name>.rs, which git does not track …` (`UntrackedMoveSource`) | the test binary is not in git's index; `git add` it and apply the same plan again. Refused before anything is written, by `apply`, `apply --dry-run`, `check --deep` and static `check` alike (see [readiness-and-gates.md](readiness-and-gates.md#the-untracked-move-preflight)) |
 | `the tree does not compile before the plan runs: \`cargo check --all-targets -p <destination> -p <origin>\` fails` | the destination (or the origin) did not compile before the plan; nothing is written. The baseline covers the destination's package because the moved binary becomes one of its targets (see [readiness-and-gates.md](readiness-and-gates.md#the-compile-gate)) |
 
+In a Bazel workspace a test the origin's `BUILD.bazel` names as a string (`excluded_tests`,
+`nonhermetic_tests`, `per_test_data`, a target of its own) is refused before anything is written: a move
+carries nothing a build file says of one test. The settings that file gives every test (`test_data`,
+`test_compile_data`, `test_run_env`, `test_bins`, `stage_test_bins`, `test_toolchain`, `git_stub`) are
+reported as a note, for the destination's build file to say for itself
+([bazel-workspaces.md](bazel-workspaces.md#moves)).
+
 ## Limits
 
 - **String paths to sibling sources are not rewritten.** A suite reading
