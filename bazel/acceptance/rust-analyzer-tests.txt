@@ -1,3 +1,15 @@
 # test(code-restructuring): run the live rust-analyzer suites under Bazel with a pinned rust-analyzer (#bazel-only-rust 4/16)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/rust-analyzer-tests.txt
+test  //packages/tddy-code-restructuring:test-anchors_command_acceptance
+test  //packages/tddy-code-restructuring:test-anchors_package_relative_path
+test  //packages/tddy-code-restructuring:test-apply_code_action
+test  //packages/tddy-code-restructuring:test-cluster_move_acceptance
+test  //packages/tddy-code-restructuring:test-detach_method_acceptance
+test  //packages/tddy-code-restructuring:test-escaping_types_acceptance
+test  //packages/tddy-code-restructuring:test-extract_facade_acceptance
+test  //packages/tddy-code-restructuring:test-extract_method_clean_acceptance
+test  //packages/tddy-code-restructuring:test-extract_method_control_flow_acceptance
+test  //packages/tddy-code-restructuring:test-extract_method_guard_lift_acceptance
+test  //packages/tddy-code-restructuring:test-extract_method_signature_acceptance
+test  //packages/tddy-code-restructuring:test-extract_variable_acceptance
 test  //packages/tddy-code-restructuring:test-rename_cross_file_acceptance

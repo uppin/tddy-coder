@@ -23,13 +23,15 @@ def _without(files, removed):
 
 _GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
 
-# What a `cargo check` and the `rustfmt` after it need, all from the one toolchain repository: `bin/{cargo,rustc,rustfmt}` and
-# the libraries `rustc` finds relative to itself.
+# What a `cargo check`, the `rustfmt` after it, a `cargo clippy` and a `cargo doc` need, all from the toolchain's own
+# repositories: `bin/{cargo,cargo-clippy,rustc,rustdoc,rustfmt}` and the libraries `rustc` finds relative to itself.
 _TOOLCHAIN = [
+    "@rules_rust//rust/toolchain:current_cargo_clippy_files",
     "@rules_rust//rust/toolchain:current_cargo_files",
     "@rules_rust//rust/toolchain:current_rustc_files",
     "@rules_rust//rust/toolchain:current_rustc_lib_files",
     "@rules_rust//rust/toolchain:current_rust_stdlib_files",
+    "@rules_rust//rust/toolchain:current_rustdoc_files",
     "@rules_rust//rust/toolchain:current_rustfmt_files",
 ]
 
@@ -150,8 +152,9 @@ def tddy_rust_crate(
             test only (avoids replicating large filegroups like `//:workspace-cargo-files` across 100+
             test runfiles trees when only one guard test reads sibling crates).
         test_toolchain: True for tests whose code spawns `cargo` or `rustfmt` by name (the restructure engine's
-            compile gate and tidy): the Rust toolchain's own `cargo`, `rustc`, std and `rustfmt` join the test data and
-            `TDDY_TOOLCHAIN_CARGO`, `_RUSTC` and `_RUSTFMT` name them by runfiles path. The test calls
+            compile gate and tidy): the Rust toolchain's own `cargo`, `cargo-clippy`, `rustc`, `rustdoc`, std and
+            `rustfmt` join the test data and `TDDY_TOOLCHAIN_CARGO`, `_CARGO_CLIPPY`, `_RUSTC`, `_RUSTDOC` and
+            `_RUSTFMT` name them by runfiles path. The test calls
             `tddy_workspace_bins::toolchain::toolchain_on_path()` once, which makes that directory absolute and puts it
             first on `PATH` (a no-op under cargo). Never the host's or nix's tools (`#bazel-rust-2` 21/21).
         test_rust_analyzer: True for tests that drive a language server (needs `test_toolchain`): the pinned
@@ -298,6 +301,8 @@ def tddy_rust_crate(
         test_data = test_data + _TOOLCHAIN
         run_env["TDDY_TOOLCHAIN_CARGO"] = "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_files)"
         run_env["TDDY_TOOLCHAIN_RUSTC"] = "$(rlocationpath @rules_rust//rust/toolchain:current_rustc_files)"
+        run_env["TDDY_TOOLCHAIN_CARGO_CLIPPY"] = "$(rlocationpath @rules_rust//rust/toolchain:current_cargo_clippy_files)"
+        run_env["TDDY_TOOLCHAIN_RUSTDOC"] = "$(rlocationpath @rules_rust//rust/toolchain:current_rustdoc_files)"
         # `rustfmt` has no one-file target: every file of it, from which the helper picks `rustfmt`.
         run_env["TDDY_TOOLCHAIN_RUSTFMT"] = "$(rlocationpaths @rules_rust//rust/toolchain:current_rustfmt_files)"
 

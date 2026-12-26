@@ -11,18 +11,6 @@ The 58 files below stay excluded because every one of them was run under Bazel i
 
 | Test | Why it is left out |
 |---|---|
-| `packages/tddy-code-restructuring/tests/anchors_command_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/anchors_package_relative_path.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/apply_code_action.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/cluster_move_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/detach_method_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/escaping_types_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_facade_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_method_clean_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_method_control_flow_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_method_guard_lift_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_method_signature_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
-| `packages/tddy-code-restructuring/tests/extract_variable_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/extraction_defects_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/facade_cycle_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |
 | `packages/tddy-code-restructuring/tests/impl_item_anchor_acceptance.rs` | spawns live `rust-analyzer` on `PATH` (`ServerNotFound("rust-analyzer: No such file or directory (os error 2)")`) |

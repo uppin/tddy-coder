@@ -33,6 +33,11 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   `runner::tidy` and its non-`rust-analyzer` integration suites, and `tddy-index-daemon`'s plan-apply suites) receive
   the Bazel Rust toolchain's own binaries on `PATH` through `test_toolchain = True`, and `tddy-git-clone`'s
   `clone_helper` suite runs its binary against `tddy-git-stub` through `test_bins`.
+- The restructure engine's live suites (58 `tests/*.rs` of `tddy-code-restructuring`) run against a real rust-analyzer
+  that Bazel pins by SHA-256 from the same Rust release as its compiler (`test_rust_analyzer = True`), with that
+  release's `rust-src` and the crates the standard library depends on. No host needs a rust-analyzer installed, and the
+  suites need no network. Each suite reserves CPU and memory, so Bazel does not start more language servers than the
+  machine holds.
 - The LiveKit SDK builds too: `tddy-livekit` and `tddy-livekit-testkit` link a prebuilt libwebrtc that Bazel pins by SHA-256
   for the four host platforms (a Bun test fails when the pin drifts from `Cargo.lock`), so no build downloads it behind
   Bazel's back. On Linux, `bazel_cc_hermetic` delivers Clang + Debian Bullseye sysroots (`linux-x86_64` Chromium Clang 24,
@@ -78,8 +83,7 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
 
 ## What stays out
 
-`tddy-desktop` on Linux (no WebKitGTK 4.1 for the hermetic sysroot), Tauri packaging (`tauri build`), and tests needing external binaries (such as live `rust-analyzer`
-in `tddy-code-restructuring`'s 58 remaining integration suites), containers, Linux-sandbox-incompatible
+`tddy-desktop` on Linux (no WebKitGTK 4.1 for the hermetic sysroot), Tauri packaging (`tauri build`), and tests needing external binaries, containers, Linux-sandbox-incompatible
 facilities, or a nix shell — each recorded, one cause per file, in `docs/dev/todo/`. A test left out of a
 crate that is otherwise on Bazel gets its own `2026-12-22-bazel-tests-<crate>.md`.
 

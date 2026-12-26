@@ -2,8 +2,8 @@
 //!
 //! Code under test that spawns `cargo` or `rustfmt` by name (the restructure engine's compile gate and
 //! tidy) finds them on `PATH`, and a Bazel test's `PATH` has none. `tddy_rust_crate(test_toolchain = True)`
-//! hands the toolchain's own tools to the tests as data and names them in [`CARGO_ENV`], [`RUSTC_ENV`] and
-//! [`RUSTFMT_ENV`] by runfiles path (`$(rlocationpath …)`); [`toolchain_on_path`] resolves those against
+//! hands the toolchain's own tools to the tests as data and names them in [`CARGO_ENV`], [`CARGO_CLIPPY_ENV`],
+//! [`RUSTC_ENV`], [`RUSTDOC_ENV`] and [`RUSTFMT_ENV`] by runfiles path (`$(rlocationpath …)`); [`toolchain_on_path`] resolves those against
 //! `TEST_SRCDIR`, the absolute runfiles root, and makes their directories absolute (the
 //! engine spawns with its working directory on a temporary workspace, where a relative `PATH` entry no longer
 //! resolves) and puts them first on `PATH`. The tools do not share a directory: `cargo` is in `<tools>/bin`,
@@ -27,6 +27,10 @@ use std::sync::Once;
 pub const CARGO_ENV: &str = "TDDY_TOOLCHAIN_CARGO";
 /// The toolchain's `rustc`, by runfiles path.
 pub const RUSTC_ENV: &str = "TDDY_TOOLCHAIN_RUSTC";
+/// The toolchain's `cargo-clippy` (which finds `clippy-driver` beside itself), by runfiles path.
+pub const CARGO_CLIPPY_ENV: &str = "TDDY_TOOLCHAIN_CARGO_CLIPPY";
+/// The toolchain's `rustdoc`, by runfiles path.
+pub const RUSTDOC_ENV: &str = "TDDY_TOOLCHAIN_RUSTDOC";
 /// Every file of the toolchain's `rustfmt` target, space-separated runfiles paths.
 pub const RUSTFMT_ENV: &str = "TDDY_TOOLCHAIN_RUSTFMT";
 /// The pinned `rust-analyzer`, by runfiles path; set only for `tddy_rust_crate(test_rust_analyzer = True)`.
@@ -123,6 +127,12 @@ pub fn toolchain_on_path() {
         let runfiles = PathBuf::from(from_env("TEST_SRCDIR"));
         let cargo = tool(Path::new(&cargo), &runfiles, "cargo");
         let rustc = tool(Path::new(&from_env(RUSTC_ENV)), &runfiles, "rustc");
+        let clippy = tool(
+            Path::new(&from_env(CARGO_CLIPPY_ENV)),
+            &runfiles,
+            "cargo-clippy",
+        );
+        let rustdoc = tool(Path::new(&from_env(RUSTDOC_ENV)), &runfiles, "rustdoc");
         let rustfmt_files = from_env(RUSTFMT_ENV);
         let rustfmt = file_named(&rustfmt_files, "rustfmt")
             .unwrap_or_else(|| panic!("{RUSTFMT_ENV} lists no rustfmt: {rustfmt_files}"));
@@ -130,7 +140,7 @@ pub fn toolchain_on_path() {
         let analyzer = rust_analyzer(std::env::var_os(RUST_ANALYZER_ENV).as_deref(), &runfiles)
             .map(|analyzer| tool(&analyzer, &runfiles, "rust-analyzer"));
 
-        let mut tools = vec![cargo, rustc.clone(), rustfmt];
+        let mut tools = vec![cargo, clippy, rustc.clone(), rustdoc.clone(), rustfmt];
         if let Some(analyzer) = analyzer {
             let manifest = tool(Path::new(&from_env(RUST_SRC_ENV)), &runfiles, "rust-src");
             let library = manifest
@@ -145,6 +155,8 @@ pub fn toolchain_on_path() {
         let path = with_dirs_first(&tools, std::env::var_os("PATH").as_deref());
         std::env::set_var("PATH", path);
         std::env::set_var("RUSTC", &rustc);
+        // The nightly repository `rustfmt` comes from has a `rustdoc` of its own on `PATH` too.
+        std::env::set_var("RUSTDOC", &rustdoc);
         if std::env::var_os("CARGO_HOME").is_none() {
             if let Some(tmp) = std::env::var_os("TEST_TMPDIR") {
                 std::env::set_var("CARGO_HOME", Path::new(&tmp).join("cargo-home"));
