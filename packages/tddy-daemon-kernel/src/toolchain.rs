@@ -2,8 +2,8 @@
 //!
 //! `tddy-tools`, `tddy-coder`, `tddy-sandbox-runner`, `tddy-index-daemon`,
 //! `tddy-remote-git-repo` and `tddy-session-sync` are installed as a *set*, beside the daemon that
-//! invokes them (`./install`'s `DESKTOP_BINARIES`, and `scripts/dev-runtime-binaries.sh` for a dev
-//! tree). This module is the single place that says so, and the only one entitled to answer "where
+//! invokes them (`./install`'s `DESKTOP_BINARIES`, and the `dev` set of `bazel/binaries.tsv` for a
+//! dev tree). This module is the single place that says so, and the only one entitled to answer "where
 //! is binary X".
 //!
 //! It exists because the answer used to be derived from `allowed_tools[0].path` — a **UI menu**

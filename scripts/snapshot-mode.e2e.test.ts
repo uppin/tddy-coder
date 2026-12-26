@@ -38,13 +38,15 @@ class ASnapshotWorktree {
 
   constructor() {
     // The real scripts, reached through symlinks so the tests exercise repo code.
-    for (const name of ["snapshot-mode", "dev", "test", "release", "web-dev", "desktop-dev"]) {
+    for (const name of ["snapshot-mode", "dev", "test", "verify", "release", "web-dev", "desktop-dev"]) {
       symlinkSync(join(REPO_ROOT, name), join(this.root, name));
     }
     mkdirSync(join(this.root, "scripts"), { recursive: true });
     for (const name of [
       "snapshot-mode.ts",
-      "dev-runtime-binaries.sh",
+      "bazel-test.sh",
+      "bazel-bins.sh",
+      "bazel-run.sh",
       "dev-livekit.sh",
       "dev-process.sh",
       "ssh-exec-test-fixture.sh",
@@ -69,6 +71,7 @@ class ASnapshotWorktree {
     mkdirSync(this.stubBin, { recursive: true });
     this.stub("nix", '#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ "$1" = "-c" ]; then shift; exec "$@"; fi; shift; done\n');
     this.stub("cargo", "#!/bin/sh\necho stub-cargo \"$@\"\n");
+    this.stub("bazel", "#!/bin/sh\necho stub-bazel \"$@\"\n");
     this.stub("bun", "#!/bin/sh\necho stub-bun \"$@\"\n");
     this.stub("docker", "#!/bin/sh\necho stub-docker \"$@\"\n");
     // The readiness probes (LiveKit container, daemon /api/config) must answer without network
@@ -161,6 +164,43 @@ describe("the Rust-build refusal", () => {
     wt.snapshotOn();
     // When
     const refused = wt.run(["./dev", "cargo", "build", "-p", "tddy-web"]);
+    // Then
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.output).toContain(GUARD_ERROR);
+  }, SCRIPT_TIMEOUT);
+
+  test.each(["cargo", "bazel", "bazelisk"])(
+    "the %s wrapper the ./dev shell puts on PATH refuses with exactly the approved error",
+    (tool) => {
+      // Given
+      const wt = aSnapshotWorktree();
+      wt.snapshotOn();
+      // When a build that something else in the shell starts finds the tool on PATH
+      const refused = wt.run(["./dev", "bash", "-c", `${tool} build //packages/tddy-web`]);
+      // Then
+      expect(refused.exitCode).not.toBe(0);
+      expect(refused.output).toContain(GUARD_ERROR);
+    },
+    SCRIPT_TIMEOUT,
+  );
+
+  test("./dev bazel test refuses with exactly the approved error", () => {
+    // Given
+    const wt = aSnapshotWorktree();
+    wt.snapshotOn();
+    // When
+    const refused = wt.run(["./dev", "bazel", "test", "//..."]);
+    // Then
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.output).toContain(GUARD_ERROR);
+  }, SCRIPT_TIMEOUT);
+
+  test("./verify, which builds through scripts/bazel-run.sh, refuses with exactly the approved error", () => {
+    // Given
+    const wt = aSnapshotWorktree();
+    wt.snapshotOn();
+    // When
+    const refused = wt.run(["./verify"]);
     // Then
     expect(refused.exitCode).not.toBe(0);
     expect(refused.output).toContain(GUARD_ERROR);

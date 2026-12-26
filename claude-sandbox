@@ -86,13 +86,13 @@ CLAUDE_BIN="$(cd "$(dirname "$CLAUDE_BIN")" && pwd -P)/$(basename "$CLAUDE_BIN")
 echo "=== claude binary: $CLAUDE_BIN ===" >&2
 
 # Build the three binaries that must sit side-by-side in the same target dir: tddy-sandbox-app
-# resolves tddy-tools and tddy-sandbox-runner as siblings of its own executable. nix supplies the
-# toolchain; the built binary runs on the host afterward (so it inherits `claude` on PATH).
+# resolves tddy-tools and tddy-sandbox-runner as siblings of its own executable. Bazel builds them
+# and scripts/bazel-bins.sh copies them there; the app runs on the host afterward (so it inherits
+# `claude` on PATH).
 if [ "$DO_BUILD" -eq 1 ]; then
   echo "=== building tddy-sandbox-app + tddy-tools + tddy-sandbox-runner ($PROFILE) ===" >&2
-  cargo_flags=(--manifest-path "$ROOT/Cargo.toml" -p tddy-sandbox-app -p tddy-tools-cli -p tddy-sandbox-runner)
-  [ "$PROFILE" = "release" ] && cargo_flags+=(--release)
-  nix develop "$ROOT" --profile "$ROOT/.nix-profile" -c cargo build "${cargo_flags[@]}"
+  "$ROOT/scripts/bazel-bins.sh" --profile "$PROFILE" --bin tddy-sandbox-app --bin tddy-tools \
+    --bin tddy-sandbox-runner --out "$ROOT/target/$PROFILE"
 fi
 
 BIN="$ROOT/target/$PROFILE/tddy-sandbox-app"
