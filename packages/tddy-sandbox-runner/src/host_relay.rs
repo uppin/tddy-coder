@@ -69,11 +69,11 @@ impl SessionChannelClient for SandboxClient {
 /// to outlive that task's stack frame, sidestepping the `'static` requirement `tokio::spawn` would
 /// otherwise conflict with.
 pub struct StdioSandboxClient {
-    client: Arc<tddy_stdio::StdioRpcClient>,
+    client: Arc<dyn tddy_stdio_contract::StdioClient>,
 }
 
 impl StdioSandboxClient {
-    pub fn new(client: Arc<tddy_stdio::StdioRpcClient>) -> Self {
+    pub fn new(client: Arc<dyn tddy_stdio_contract::StdioClient>) -> Self {
         Self { client }
     }
 }

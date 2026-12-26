@@ -1,6 +1,7 @@
 //! The `StdioFraming` port for tests: the same length-prefixed frames as `tddy-stdio`, pumped by
 //! the engines `tddy-rpc` already has.
 
+use std::process::Stdio;
 use std::sync::Arc;
 
 use tddy_rpc::client_engine::ClientEngine;
@@ -8,9 +9,13 @@ use tddy_rpc::envelope::{self, RpcRequest, RpcResponse};
 use tddy_rpc::server_engine::ServerEngine;
 use tddy_rpc::transport::{encode_frame, FrameDecoder, FrameKind};
 use tddy_rpc::{RequestTransport, RpcClientTransport, RpcService, Status};
-use tddy_stdio_contract::{Framing, Reader, StdioConnection, StdioFraming, Writer};
+use tddy_stdio_contract::{
+    BidiSender, BidiStream, Framing, Reader, StdioClient, StdioConnection, StdioFraming, Writer,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 
 const PEER: &str = "peer";
 const CLIENT_IDENTITY: &str = "stdio-test-client";
@@ -207,4 +212,85 @@ impl RpcClientTransport for TestClient {
             .await?;
         Ok(answers)
     }
+}
+
+impl StdioClient for TestClient {
+    fn start_bidi_stream(&self, service: &str, method: &str) -> Result<BidiStream<'_>, Status> {
+        let (request_id, answers) = self.engine.register_stream(service, method);
+        let sender = TestBidiSender {
+            client: self,
+            request_id,
+            service: service.to_string(),
+            method: method.to_string(),
+            is_first: true,
+        };
+        Ok((Box::new(sender), answers))
+    }
+}
+
+struct TestBidiSender<'a> {
+    client: &'a TestClient,
+    request_id: i32,
+    service: String,
+    method: String,
+    is_first: bool,
+}
+
+#[async_trait::async_trait]
+impl BidiSender for TestBidiSender<'_> {
+    async fn send(&mut self, request_bytes: Vec<u8>, end_of_stream: bool) -> Result<(), Status> {
+        let request = if self.is_first {
+            self.client.engine.build_request(
+                self.request_id,
+                &self.service,
+                &self.method,
+                request_bytes,
+                end_of_stream,
+            )
+        } else {
+            self.client
+                .engine
+                .build_continuation(self.request_id, request_bytes, end_of_stream)
+        };
+        self.is_first = false;
+        self.client.send(request).await
+    }
+}
+
+/// A child process spoken to over its stdin and stdout, as `tddy_stdio::spawn_child_endpoint`
+/// does it. Dropping this kills the child and stops the loop.
+pub struct ChildEndpoint {
+    pub client: Arc<dyn StdioClient>,
+    child: Child,
+    run: JoinHandle<()>,
+}
+
+impl Drop for ChildEndpoint {
+    fn drop(&mut self) {
+        let _ = self.child.start_kill();
+        self.run.abort();
+    }
+}
+
+/// Spawn `command` with piped stdio, hosting `service` for the calls the child makes back.
+pub async fn spawn_child_endpoint(
+    mut command: Command,
+    service: impl RpcService,
+) -> std::io::Result<ChildEndpoint> {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let mut child = command.spawn()?;
+    // Guaranteed present: both were just configured as pipes.
+    let stdin = child.stdin.take().expect("piped stdin");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let connection = framing().open(
+        Box::new(stdout),
+        Box::new(stdin),
+        Arc::new(service),
+        RequestTransport::Pipe,
+    );
+    Ok(ChildEndpoint {
+        client: connection.client,
+        child,
+        run: tokio::spawn(connection.run),
+    })
 }

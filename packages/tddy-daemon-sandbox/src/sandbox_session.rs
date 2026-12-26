@@ -459,6 +459,7 @@ mod tests {
     /// so no jail, tool-IPC socket, or real Claude binary is needed.
     #[tokio::test]
     async fn dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client() {
+        let _ = crate::install_stdio_framing(tddy_stdio_testing::framing());
         // Given a directly spawned (unsandboxed) tddy-sandbox-runner --stdio
         let runner = sandbox_runner_binary();
         assert!(runner.exists(), "build tddy-sandbox-runner first");

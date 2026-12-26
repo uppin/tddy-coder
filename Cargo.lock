@@ -13205,6 +13205,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-session-lifecycle",
+ "tddy-session-tool-client",
  "tddy-spawn",
  "tddy-ssh-key",
  "tddy-stdio",
@@ -13489,7 +13490,8 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-service",
  "tddy-session-tool-client",
- "tddy-stdio",
+ "tddy-stdio-contract",
+ "tddy-stdio-testing",
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-testing-commons",
@@ -14647,6 +14649,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-service",
  "tddy-stdio",
+ "tddy-stdio-contract",
  "tddy-task",
  "tddy-tool-engine",
  "tempfile",
@@ -15238,7 +15241,8 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service",
- "tddy-stdio",
+ "tddy-stdio-contract",
+ "tddy-stdio-testing",
  "tokio",
 ]
 
@@ -15318,6 +15322,7 @@ dependencies = [
 name = "tddy-stdio-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "tddy-rpc",
  "tokio",
 ]
@@ -15623,7 +15628,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-session-tool-client",
  "tddy-ssh-key",
- "tddy-stdio",
+ "tddy-stdio-testing",
  "tddy-terminal-rpc",
  "tddy-tool-engine",
  "tddy-workflow",
@@ -15674,6 +15679,20 @@ dependencies = [
  "tempfile",
  "tokio",
  "wiremock",
+]
+
+[[package]]
+name = "tddy-tools-whole"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "prost 0.13.5",
+ "serde_json",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-stdio",
+ "tddy-tools",
+ "tokio",
 ]
 
 [[package]]

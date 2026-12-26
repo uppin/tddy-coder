@@ -62,6 +62,7 @@ fn is_under(path: &Path, base: &Path) -> bool {
 /// takes the jail's scratch, profile and egress with it rather than leaving them on the host.
 #[test]
 fn the_jail_layout_is_rooted_at_the_session_directorys_sandbox_folder() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -91,6 +92,7 @@ fn the_jail_layout_is_rooted_at_the_session_directorys_sandbox_folder() {
 /// session's jail read the scratch, and the egress, of another's.
 #[test]
 fn two_sessions_on_the_same_host_get_separate_jail_trees() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let tmp = tempfile::tempdir().expect("tempdir");
     let first = tmp.path().join("sessions").join("session-a");
@@ -114,6 +116,7 @@ fn two_sessions_on_the_same_host_get_separate_jail_trees() {
 /// serves are the mutating ones.
 #[test]
 fn the_workspace_tool_plan_mounts_the_sessions_worktree_read_write() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -136,6 +139,7 @@ fn the_workspace_tool_plan_mounts_the_sessions_worktree_read_write() {
 /// file inside it — a remapped root would make every tool argument mean two different things.
 #[test]
 fn the_worktree_is_mounted_at_the_same_path_inside_the_jail_as_on_the_host() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -156,6 +160,7 @@ fn the_worktree_is_mounted_at_the_same_path_inside_the_jail_as_on_the_host() {
 /// rather than merely searched.
 #[test]
 fn the_workspace_tool_plan_mounts_nothing_of_the_host_but_the_worktree() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -171,6 +176,7 @@ fn the_workspace_tool_plan_mounts_nothing_of_the_host_but_the_worktree() {
 /// elsewhere on the host would be a writable path outside the boundary.
 #[test]
 fn the_jails_writable_tree_is_the_sessions_own_sandbox_root() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
     let sandbox_root = session.session_dir.join("sandbox");
@@ -188,6 +194,7 @@ fn the_jails_writable_tree_is_the_sessions_own_sandbox_root() {
 /// host has no other way to hand it a tool call.
 #[test]
 fn the_workspace_tool_plan_runs_the_sandbox_runner_in_stdio_mode() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -215,6 +222,7 @@ fn the_workspace_tool_plan_runs_the_sandbox_runner_in_stdio_mode() {
 /// Feature: docs/ft/coder/sandboxed-codebase-mode.md (criterion 5).
 #[test]
 fn the_workspace_tool_plan_asks_for_no_egress_shim() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -242,6 +250,7 @@ fn the_workspace_tool_plan_asks_for_no_egress_shim() {
 /// every activity row and tool-call record the host writes is keyed by that id.
 #[test]
 fn the_workspace_tool_plan_names_the_session_the_jail_serves() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 
@@ -267,6 +276,7 @@ fn the_workspace_tool_plan_names_the_session_the_jail_serves() {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn a_host_with_a_sandbox_backend_admits_a_workspace_jail() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a host running one of the two supported backends
 
     // When
@@ -284,6 +294,7 @@ fn a_host_with_a_sandbox_backend_admits_a_workspace_jail() {
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[test]
 fn a_host_with_no_sandbox_backend_refuses_a_workspace_jail_rather_than_running_on_the_host() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a host with no sandbox backend
 
     // When
@@ -325,6 +336,7 @@ fn a_plan_running_the_declared_rg(session: &SessionOnDisk) -> SandboxPlan {
 /// the first `PATH` entry.
 #[test]
 fn a_plan_with_a_declared_tool_puts_the_jail_bin_dir_first_on_path_and_links_the_tool_there() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
     let jail_bin = WorkspaceSandboxLayout::under_session_dir(&session.session_dir)
@@ -354,6 +366,7 @@ fn a_plan_with_a_declared_tool_puts_the_jail_bin_dir_first_on_path_and_links_the
 /// executable, so nothing else in `/opt/homebrew/bin`-like directories runs in the jail.
 #[test]
 fn a_plan_with_a_declared_tool_never_makes_a_directory_executable_for_it() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let session = a_session_on_disk();
 

@@ -3,10 +3,12 @@
 
 use std::sync::Arc;
 
-use tddy_rpc::{RequestTransport, RpcService};
-use tddy_stdio_contract::{Framing, Reader, StdioConnection, StdioFraming, Writer};
+use tddy_rpc::{RequestTransport, RpcService, Status};
+use tddy_stdio_contract::{
+    BidiSender, BidiStream, Framing, Reader, StdioClient, StdioConnection, StdioFraming, Writer,
+};
 
-use crate::StdioEndpoint;
+use crate::{StdioBidiSender, StdioEndpoint, StdioRpcClient};
 
 /// The framed endpoint of this crate, as the value a caller passes down.
 pub fn framing() -> Framing {
@@ -32,5 +34,19 @@ impl StdioFraming for EndpointFraming {
             run: Box::pin(endpoint.run()),
             started,
         }
+    }
+}
+
+impl StdioClient for StdioRpcClient {
+    fn start_bidi_stream(&self, service: &str, method: &str) -> Result<BidiStream<'_>, Status> {
+        let (sender, answers) = StdioRpcClient::start_bidi_stream(self, service, method)?;
+        Ok((Box::new(sender), answers))
+    }
+}
+
+#[async_trait::async_trait]
+impl BidiSender for StdioBidiSender<'_> {
+    async fn send(&mut self, request: Vec<u8>, end_of_stream: bool) -> Result<(), Status> {
+        StdioBidiSender::send(self, request, end_of_stream).await
     }
 }

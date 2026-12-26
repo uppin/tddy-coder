@@ -49,6 +49,10 @@ pub mod sandbox_action;
 pub mod sandbox_plan_builder;
 pub mod sandbox_runtime;
 pub mod sandbox_session;
+mod stdio_framing;
+pub use stdio_framing::{
+    install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
+};
 #[cfg(all(test, unix))]
 mod sandbox_session_liveness_tests;
 #[cfg(all(test, unix))]

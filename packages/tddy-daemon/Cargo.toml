@@ -182,6 +182,7 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 # Dev-only since the embedded agent-tool socket moved to `tddy-daemon-kernel`: its acceptance suites
 # connect to an agent-tool socket over it, as a co-located agent does.
 tddy-stdio = { path = "../tddy-stdio" }
+tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 # The code-navigation suite stands a fake `code_index` service up with it, and serves it over a
 # `UnixListener`.
 tddy-index-daemon = { path = "../tddy-index-daemon" }

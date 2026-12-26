@@ -289,6 +289,8 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
+    tddy_tools::session_tool_client::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
 
     // Once, before anything dispatches: a split session's tool calls, roster and conversation calls
     // all join their room through the tool client's transport.

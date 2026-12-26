@@ -8,9 +8,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use tddy_rpc::{RequestTransport, RpcClientTransport, RpcService};
+use tddy_rpc::{RequestTransport, RpcClientTransport, RpcService, Status};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 /// The read half of a channel, boxed so the port stays object safe.
 pub type Reader = Box<dyn AsyncRead + Unpin + Send>;
@@ -22,10 +22,29 @@ pub type Writer = Box<dyn AsyncWrite + Unpin + Send>;
 /// completes once the channel closes (end of input or a write failure).
 pub type ConnectionRun = Pin<Box<dyn Future<Output = ()> + Send>>;
 
+/// The sending half of an incremental bidirectional stream.
+#[async_trait::async_trait]
+pub trait BidiSender: Send {
+    /// Send one message; `end_of_stream` marks the last one.
+    async fn send(&mut self, request: Vec<u8>, end_of_stream: bool) -> Result<(), Status>;
+}
+
+/// An incremental bidirectional stream: the sender, and the peer's answers as they arrive.
+pub type BidiStream<'a> = (
+    Box<dyn BidiSender + 'a>,
+    mpsc::Receiver<Result<Vec<u8>, Status>>,
+);
+
+/// A client over one channel: every call of [`RpcClientTransport`], and a bidirectional stream fed
+/// one message at a time.
+pub trait StdioClient: RpcClientTransport {
+    fn start_bidi_stream(&self, service: &str, method: &str) -> Result<BidiStream<'_>, Status>;
+}
+
 /// One open channel.
 pub struct StdioConnection {
     /// Calls into the peer.
-    pub client: Arc<dyn RpcClientTransport>,
+    pub client: Arc<dyn StdioClient>,
     /// The loop the caller has to run, usually on a task of its own.
     pub run: ConnectionRun,
     /// Fires once `run` has started its write and read loops, before the first frame.

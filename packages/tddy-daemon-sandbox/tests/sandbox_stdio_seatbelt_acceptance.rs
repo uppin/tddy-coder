@@ -85,6 +85,7 @@ impl RpcService for NoCallbackService {
 #[ignore = "the test argv omits --egress-shim-port, so the jail egress shim binds a port the seatbelt profile does not allow (os error 1) on macOS; see docs/dev/todo/2026-11-07-seatbelt-stdio-acceptance-fails-on-macos.md"]
 #[tokio::test]
 async fn round_trips_an_echo_over_stdio_through_a_real_seatbelt_jail() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real Seatbelt-jailed `tddy-sandbox-runner --stdio`
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -243,6 +244,7 @@ impl tddy_sandbox_runner::HostToolHandler for FakeToolHandler {
 #[ignore = "the test argv omits --egress-shim-port, so the jail egress shim binds a port the seatbelt profile does not allow (os error 1) on macOS; see docs/dev/todo/2026-11-07-seatbelt-stdio-acceptance-fails-on-macos.md"]
 #[tokio::test]
 async fn dispatches_a_tool_call_through_run_host_relay_over_stdio_through_a_real_seatbelt_jail() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real Seatbelt-jailed `tddy-sandbox-runner --stdio`
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");

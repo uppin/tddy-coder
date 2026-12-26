@@ -45,6 +45,7 @@ members = [
     "packages/tddy-demo",
     "packages/tddy-demo-tui",
     "packages/tddy-tools",
+    "packages/tddy-tools/whole",
     "packages/tddy-tools-cli",
     "packages/tddy-session-driver",
     "packages/tddy-zed-extensions",

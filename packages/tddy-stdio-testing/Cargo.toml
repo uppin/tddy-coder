@@ -9,5 +9,5 @@ description = "Test implementation of the stdio framing port, for crates that ma
 async-trait = "0.1"
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
-tokio = { version = "1", features = ["io-util", "rt", "sync"] }
+tokio = { version = "1", features = ["io-util", "process", "rt", "sync"] }
 

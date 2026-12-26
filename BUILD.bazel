@@ -215,6 +215,7 @@ filegroup(
         "//packages/tddy-process-capture/whole:tddy-process-capture-whole-cargo-files",
         "//packages/tddy-rdp/whole:tddy-rdp-whole-cargo-files",
         "//packages/tddy-session-lifecycle/whole/tools-cli-tests:tddy-session-lifecycle-whole-tools-cli-tests-cargo-files",
+        "//packages/tddy-tools/whole:tddy-tools-whole-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
@@ -245,6 +246,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-stdio/contract",
     "tddy-telegram-control/api",
     "tddy-telegram/api",
+    "tddy-tools/whole",
     "tddy-vnc/whole",
 ]
 

@@ -72,6 +72,7 @@ async fn recording_ending_with(path: &Path, text: &str) -> CaptureRecording {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_running_jailed_main_is_recorded_on_the_interval() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a jail that has printed, recorded every 50ms
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("terminals/main.capture");
@@ -90,6 +91,7 @@ async fn a_running_jailed_main_is_recorded_on_the_interval() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn removing_the_state_writes_the_last_output_before_it_returns() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a recorded jail on an interval no test waits out: only the removal can write
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("terminals/main.capture");
@@ -111,6 +113,7 @@ async fn removing_the_state_writes_the_last_output_before_it_returns() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_session_without_sandbox_state_is_never_recorded() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a manager holding no state for the session
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("main.capture");

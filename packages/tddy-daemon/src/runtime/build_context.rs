@@ -138,6 +138,8 @@ impl BuildContext {
         // The toolcall relay this process serves and dials speaks this framing. A host that builds
         // the runtime more than once in one process keeps the first, which is the same one.
         let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
+        let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing());
+        let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio::framing());
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {
             agent_tool_sockets.install_metrics(metrics.clone());

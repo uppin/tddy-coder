@@ -666,6 +666,11 @@
       "class": "deep_module",
       "note": "Generic tool calling handler for tddy-coder: CLI relay (submit, ask) + MCP server"
     },
+    "tddy-tools-whole": {
+      "path": "packages/tddy-tools/whole",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-tools that need the real tddy-stdio endpoint across a child process's pipes"
+    },
     "tddy-tools-cli": {
       "path": "packages/tddy-tools-cli",
       "class": "wiring",
