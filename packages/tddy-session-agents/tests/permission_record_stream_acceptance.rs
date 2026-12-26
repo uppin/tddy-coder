@@ -142,6 +142,7 @@ async fn a_streamed_answer_replaces_the_pending_request_and_its_detail_is_the_an
         updates: updates.clone(),
     };
     let _recorder = ConversationRecorder::open(
+        tddy_fs_testing::disk_fs(),
         session_dir.path(),
         "sess-1",
         "conv-1",

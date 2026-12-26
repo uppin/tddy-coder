@@ -62,6 +62,7 @@ fn a_turn_paused_on_a_permission_request_records_it_under_the_permission_id() {
 
     // When
     record_turn(
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         "conv-1",
         Some("test it"),

@@ -14890,7 +14890,7 @@ dependencies = [
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-discovery",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",

@@ -118,6 +118,7 @@ struct AConversation {
 async fn a_conversation_on(session: &ASessionWorktree) -> AConversation {
     let worktree = open_conversation_worktree(
         &tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
         &session.path,
         SESSION_ID,
         CONVERSATION_ID,
@@ -275,6 +276,7 @@ impl SubagentSession for ScriptedAgent {
 async fn conversation_worktree_of(session: &ASessionWorktree) -> ConversationWorktree {
     open_conversation_worktree(
         &tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
         &session.path,
         SESSION_ID,
         CONVERSATION_ID,

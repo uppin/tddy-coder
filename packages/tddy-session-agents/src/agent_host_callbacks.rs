@@ -123,12 +123,15 @@ pub struct AgentRoster {
     pub host: Arc<dyn AgentHostCallbacks>,
     /// The git a clone's checkout, mirror and conversation worktrees run.
     pub git: GitResolver,
+    /// Where session, project and agent-def files are read and written.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl AgentRoster {
     /// The fields as the borrowed view the functions in `tddy-session-agents` take.
     pub(crate) fn state(&self) -> AgentRosterState<'_> {
         AgentRosterState {
+            fs: &self.fs,
             config: &self.config,
             tddy_data_dir: &self.tddy_data_dir,
             user_resolver: &self.user_resolver,
