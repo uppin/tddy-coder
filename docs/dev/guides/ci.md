@@ -330,9 +330,13 @@ gh pr comment <N> --body '#forcebazel'
 ```
 
 `.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
-`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head,
-pending until the run ends and then its result, because GitHub does not list a dispatched run among a PR's checks.
-The shards' own checks stay on the run's page. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head as
+pending, because GitHub does not list a dispatched run among a PR's checks; the run's last job, `Bazel result`,
+posts the outcome when the run ends, failed and cancelled runs included. The shards' own checks stay on the run's
+page. The run reports itself because a `workflow_run` listener was not told about run 51953621325, which
+`GITHUB_TOKEN` had dispatched (by our reading of GitHub's rule that the token's events start no workflow).
+**A dispatch runs the branch's own `bazel.yml`**, so a branch that has not merged `master` since `Bazel result` was
+added keeps its status at pending: read its run instead. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
 comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
 forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
 `BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
@@ -344,6 +348,7 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
 | **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`. The one job with `statuses: write` |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
   `#forcebuild` does not start it.

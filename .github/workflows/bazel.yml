@@ -14,6 +14,8 @@ name: Bazel
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh)
 #   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
+#   Bazel result          on a dispatch off the default branch: posts that outcome on the commit as the
+#                         status `Bazel`, which is how a #forcebazel run shows on its pull request
 #
 # Not a required check: cargo stays the build of record, a red run blocks no merge, and the
 # snapshot release (snapshot.yml) waits only on CI and Web. See docs/dev/guides/ci.md § Bazel check.
@@ -377,6 +379,46 @@ jobs:
               exit 1
             fi
           done
+
+  # A dispatched run's checks are not listed on its pull request, so its outcome is posted on the
+  # commit as the status `Bazel` (forcebazel.yml posts it `pending`). The run reports itself: nothing
+  # outside it is told that it ended. It runs after a failure or a cancellation too.
+  report:
+    name: Bazel result
+    needs: [bazel]
+    if: >-
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the runs of the same commit
+      statuses: write # the `Bazel` status
+    steps:
+      - name: Post the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          CONCLUSION: ${{ needs.bazel.result }}
+        run: |
+          set -euo pipefail
+          # A second request cancels the first run, whose end must not overwrite the second one's status.
+          newest=$(gh api "repos/$REPO/actions/workflows/bazel.yml/runs?event=workflow_dispatch&head_sha=$SHA&per_page=1" \
+                     --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest replaced run $RUN_ID on $SHA: it reports."
+            exit 0
+          fi
+          # Only a success is posted as one: a `skipped` check ran nothing.
+          state=failure
+          if [ "$CONCLUSION" = success ]; then state=success; fi
+          gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
+            -f context=Bazel -f state="$state" -f description="Bazel run: $CONCLUSION" -f target_url="$RUN_URL"
+          echo "Bazel on $SHA: $CONCLUSION"
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,
   # so one entry per os/arch remains. Its own job so that no step running the tree's build holds
