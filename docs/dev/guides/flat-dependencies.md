@@ -317,6 +317,12 @@ at 68. `tddy-fs`'s fan-in from other deep modules' production edges went 23 → 
 `tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` now depend on `tddy-fs-contract` (the first two also on
 `tddy-fs-mem`, for their `test_util` modules) and take the `Fs` from their caller.
 
+`#flat-deps 14/15` (`#1384`) deleted 7 rows (`P433`, `P458`, `P465`, `P473`, `P498`, `P516`, `P518`): 537 → 530 `P`
+rows; the `T` rows stay at 68. `tddy-fs`'s fan-in from other deep modules' production edges went 19 → 12.
+`tddy-sandbox-darwin`, `tddy-session-agents`, `tddy-daemon-sandbox`, `tddy-session-activity`, `tddy-cli-sessions`,
+`tddy-daemon-livekit` and `tddy-host-roster` now depend on `tddy-fs-contract` and take the `Fs` from their caller.
+`tddy-sandbox-qemu` keeps `P500`: its own binary builds the filesystem (its library takes the port).
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
