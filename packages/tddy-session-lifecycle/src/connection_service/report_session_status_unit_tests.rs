@@ -105,7 +105,7 @@ fn write_claude_cli_session(session_dir: &std::path::Path, hook_token: &str) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata).unwrap();
 }
 
 /// Happy path: valid hook_token, claude-cli session, known status → activity_status written
@@ -135,7 +135,7 @@ async fn report_session_status_writes_activity_status_to_session_yaml() {
         .unwrap();
     assert!(response.into_inner().ok, "ok must be true on success");
 
-    let meta = tddy_core::read_session_metadata(&session_dir).unwrap();
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(
         meta.activity_status.as_deref(),
         Some("Running"),
@@ -240,7 +240,7 @@ async fn report_session_status_rejects_non_claude_cli_session() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata(&session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
 
     let service = make_unit_service(sessions_base);
     let request = Request::direct(ReportSessionStatusRequest {
@@ -343,10 +343,11 @@ async fn waiting_for_input_with_nothing_asked_records_no_pending_question() {
         .unwrap();
 
     // Then
-    let meta = tddy_core::read_session_metadata(&session_dir).unwrap();
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert_eq!(meta.activity_status.as_deref(), Some("WaitingForInput"));
     assert_eq!(
-        tddy_core::pending_question::read_pending_question(&session_dir).unwrap(),
+        tddy_core::pending_question::read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap(),
         None
     );
 }
@@ -372,7 +373,7 @@ async fn the_next_status_clears_the_pending_question() {
         .await
         .unwrap();
     assert!(
-        tddy_core::pending_question::read_pending_question(&session_dir)
+        tddy_core::pending_question::read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
             .unwrap()
             .is_some(),
         "the permission request is recorded as the pending question"
@@ -387,7 +388,8 @@ async fn the_next_status_clears_the_pending_question() {
 
     // Then
     assert_eq!(
-        tddy_core::pending_question::read_pending_question(&session_dir).unwrap(),
+        tddy_core::pending_question::read_pending_question_on(&tddy_fs::DiskFs, &session_dir)
+            .unwrap(),
         None
     );
 }

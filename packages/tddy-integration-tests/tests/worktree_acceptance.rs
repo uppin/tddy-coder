@@ -10,23 +10,24 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tddy_core::changeset::{read_changeset, write_changeset, Changeset, ChangesetState};
+use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::{build_context_header, prepend_context_header};
 use tddy_core::{create_worktree_on, setup_worktree_for_session};
 
-fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("tddy-worktree-acc-{}", label));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+/// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
+fn temp_dir(label: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("tddy-worktree-acc-{label}-"))
+        .tempdir()
+        .expect("a temporary directory")
 }
 
 /// setup_worktree_for_session creates worktree from origin/master and updates changeset.
 #[test]
 fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset() {
     let base = temp_dir("setup-session");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
 
     // Init git repo with a commit and origin/master
@@ -73,7 +74,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         .output()
         .unwrap();
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = Changeset {
         name: Some("Auth Feature".to_string()),
@@ -86,7 +87,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         worktree_suggestion: Some("feature-auth".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
 
     // PRD from plan output
     let prd = r#"# Auth Feature
@@ -97,6 +98,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );
@@ -118,7 +120,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         "worktree path should be under .worktrees"
     );
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     assert!(
         cs_after.worktree.is_some(),
         "changeset should have worktree path"
@@ -136,19 +138,17 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
         cs_after.repo_path.as_ref().unwrap(),
         &worktree_path.to_string_lossy()
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// build_context_header includes repo_dir when provided.
 #[test]
 fn context_header_includes_repo_dir() {
     let dir = temp_dir("ctx-repo-dir");
-    fs::write(dir.join("PRD.md"), "# PRD").unwrap();
-    let repo_dir = dir.join("repo");
+    fs::write(dir.path().join("PRD.md"), "# PRD").unwrap();
+    let repo_dir = dir.path().join("repo");
     fs::create_dir_all(&repo_dir).unwrap();
 
-    let header = build_context_header(Some(&dir), Some(&repo_dir), &["PRD.md"]);
+    let header = build_context_header(Some(dir.path()), Some(&repo_dir), &["PRD.md"]);
 
     assert!(
         !header.is_empty(),
@@ -166,21 +166,19 @@ fn context_header_includes_repo_dir() {
         "repo_dir path must be absolute: {}",
         path_str
     );
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// prepend_context_header includes repo_dir in output when provided.
 #[test]
 fn prepend_context_header_includes_repo_dir() {
     let dir = temp_dir("prepend-repo-dir");
-    fs::write(dir.join("PRD.md"), "# PRD").unwrap();
-    let repo_dir = dir.join("repo");
+    fs::write(dir.path().join("PRD.md"), "# PRD").unwrap();
+    let repo_dir = dir.path().join("repo");
     fs::create_dir_all(&repo_dir).unwrap();
 
     let prompt = prepend_context_header(
         "Hello".to_string(),
-        Some(&dir),
+        Some(dir.path()),
         Some(&repo_dir),
         &["PRD.md"],
     );
@@ -188,15 +186,13 @@ fn prepend_context_header_includes_repo_dir() {
     assert!(prompt.contains("<context-reminder>"));
     assert!(prompt.contains("repo_dir:"));
     assert!(prompt.contains("Hello"));
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// setup_worktree_for_session retries with suffixed branch/worktree names when branch exists.
 #[test]
 fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
     let base = temp_dir("retry-suffix");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
 
     tddy_workspace_bins::git_stub::command()
@@ -248,7 +244,7 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
         .output()
         .unwrap();
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = Changeset {
         name: Some("Auth Feature".to_string()),
@@ -261,11 +257,12 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
         worktree_suggestion: Some("feature-auth".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );
@@ -277,22 +274,20 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
     let worktree_path = result.unwrap();
     assert!(worktree_path.exists());
 
-    let cs_after = read_changeset(&session_dir).unwrap();
+    let cs_after = read_changeset_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     let branch = cs_after.branch.as_deref().unwrap();
     assert!(
         branch.starts_with("feature/auth-"),
         "branch should have a numeric suffix, got: {}",
         branch
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// create_worktree with start_point creates branch from origin/master.
 #[test]
 fn create_worktree_branches_from_origin_master_when_start_point_given() {
     let base = temp_dir("create-start-point");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
 
     tddy_workspace_bins::git_stub::command()
@@ -369,8 +364,6 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
         String::from_utf8_lossy(&origin_master.stdout),
         "worktree HEAD should match origin/master"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// When the project's integration base ref is `origin/main` (remote default branch `main`),
@@ -378,7 +371,7 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
 #[test]
 fn worktree_uses_configured_project_base_ref() {
     let base = temp_dir("configured-base-ref");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
 
     tddy_workspace_bins::git_stub::command()
@@ -423,7 +416,7 @@ fn worktree_uses_configured_project_base_ref() {
         .output()
         .unwrap();
 
-    let session_dir = base.join("plan");
+    let session_dir = base.path().join("plan");
     fs::create_dir_all(&session_dir).unwrap();
     let cs = Changeset {
         name: Some("Main Default Branch".to_string()),
@@ -436,11 +429,12 @@ fn worktree_uses_configured_project_base_ref() {
         worktree_suggestion: Some("feature-main-default".to_string()),
         ..Changeset::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs).unwrap();
     fs::write(session_dir.join("PRD.md"), "# PRD\n## TODO\n- [ ] Do").unwrap();
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         &session_dir,
     );
@@ -466,8 +460,6 @@ fn worktree_uses_configured_project_base_ref() {
         String::from_utf8_lossy(&origin_main.stdout).trim(),
         "worktree HEAD must equal origin/main for a project whose integration base is origin/main"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 // ---------------------------------------------------------------------------
@@ -477,9 +469,9 @@ fn worktree_uses_configured_project_base_ref() {
 // ---------------------------------------------------------------------------
 
 /// A git repo on `master` with one commit, holding exactly `branches` besides `master`.
-fn a_repo_holding_branches(label: &str, branches: &[&str]) -> PathBuf {
+fn a_repo_holding_branches(label: &str, branches: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let base = temp_dir(label);
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
     for args in [
         vec!["init", "--initial-branch=master"],
@@ -502,7 +494,7 @@ fn a_repo_holding_branches(label: &str, branches: &[&str]) -> PathBuf {
             .unwrap();
         assert!(out.status.success(), "git branch {branch} failed");
     }
-    repo
+    (base, repo)
 }
 
 fn local_branches(repo: &std::path::Path) -> Vec<String> {
@@ -520,7 +512,7 @@ fn local_branches(repo: &std::path::Path) -> Vec<String> {
 #[test]
 fn first_free_suffixed_branch_name_starts_at_one_when_no_suffix_is_taken() {
     // Given — only the requested branch itself exists
-    let repo = a_repo_holding_branches("first-free-suffix", &["feat/auth"]);
+    let (_fixture, repo) = a_repo_holding_branches("first-free-suffix", &["feat/auth"]);
 
     // When
     let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(
@@ -536,7 +528,7 @@ fn first_free_suffixed_branch_name_starts_at_one_when_no_suffix_is_taken() {
 #[test]
 fn first_free_suffixed_branch_name_skips_suffixes_already_taken() {
     // Given — the first two suffixes are gone, so a suggestion of either would be unusable
-    let repo = a_repo_holding_branches(
+    let (_fixture, repo) = a_repo_holding_branches(
         "skip-taken-suffixes",
         &["feat/auth", "feat/auth-1", "feat/auth-2"],
     );
@@ -555,7 +547,7 @@ fn first_free_suffixed_branch_name_skips_suffixes_already_taken() {
 #[test]
 fn first_free_suffixed_branch_name_creates_no_branch_or_worktree() {
     // Given
-    let repo = a_repo_holding_branches("suffix-creates-nothing", &["feat/auth"]);
+    let (_fixture, repo) = a_repo_holding_branches("suffix-creates-nothing", &["feat/auth"]);
 
     // When
     let _ = tddy_core::worktree::first_free_suffixed_branch_name(

@@ -17,7 +17,7 @@ use std::time::Duration;
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
     session_target, DeleteSessionRequest, SessionService as SessionServiceTrait, SessionTarget,
@@ -198,7 +198,7 @@ impl ADaemonWithATarget {
             "a hook to change the session's activity",
             OBSERVE,
             || async {
-                let status = read_session_metadata(&session_dir)
+                let status = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
                     .ok()
                     .and_then(|metadata| metadata.activity_status);
                 match status.clone().filter(|status| !status.is_empty()) {

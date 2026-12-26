@@ -80,7 +80,7 @@ fn a_sandboxed_claude_session() -> ASandboxedSession {
         .build();
     metadata.sandbox = Some(true);
     metadata.session_role = Some("project-home".to_string());
-    write_session_yaml(&session_dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
     ASandboxedSession {
         session_dir,
         worktree,

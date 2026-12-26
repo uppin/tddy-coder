@@ -669,7 +669,7 @@ impl Host {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -681,9 +681,10 @@ impl Host {
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 }
 

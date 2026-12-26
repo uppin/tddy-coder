@@ -236,8 +236,15 @@ fn assemble_views_marks_notspawned_when_session_id_absent() {
     };
     let mock_gh = NoneOpenMockGh;
 
-    let views = assemble_views(parent_dir, sessions_root, &stack, &mock_gh, "master")
-        .expect("assemble_views must not error for unspawned nodes");
+    let views = assemble_views(
+        &tddy_fs_testing::DiskFs,
+        parent_dir,
+        sessions_root,
+        &stack,
+        &mock_gh,
+        "master",
+    )
+    .expect("assemble_views must not error for unspawned nodes");
 
     assert_eq!(views.len(), 2, "must produce one view per node");
 
@@ -304,8 +311,15 @@ fn assemble_views_marks_spawn_requested_when_a_pending_spawn_request_marker_file
     };
     let mock_gh = NoneOpenMockGh;
 
-    let views = assemble_views(parent_dir, sessions_root, &stack, &mock_gh, "master")
-        .expect("assemble_views must not error");
+    let views = assemble_views(
+        &tddy_fs_testing::DiskFs,
+        parent_dir,
+        sessions_root,
+        &stack,
+        &mock_gh,
+        "master",
+    )
+    .expect("assemble_views must not error");
 
     assert_eq!(views.len(), 1);
     assert!(
@@ -348,8 +362,15 @@ fn assemble_views_reports_the_pr_of_a_branch_whose_child_session_is_gone() {
     };
 
     // When
-    let views = assemble_views(tmp.path(), tmp.path(), &stack, &gh, "master")
-        .expect("assemble_views must not error");
+    let views = assemble_views(
+        &tddy_fs_testing::DiskFs,
+        tmp.path(),
+        tmp.path(),
+        &stack,
+        &gh,
+        "master",
+    )
+    .expect("assemble_views must not error");
 
     // Then
     assert_eq!(
@@ -365,7 +386,7 @@ fn assemble_views_reports_the_pr_of_a_branch_whose_child_session_is_gone() {
 /// returns an open PR for a node's branch, `assemble_views` must map it to `PrLiveStatus::Open`.
 #[test]
 fn assemble_views_reports_propen_when_mock_returns_open_pr() {
-    use tddy_core::changeset::{write_changeset_atomic, Changeset, WorkItem, WorkQueue};
+    use tddy_core::changeset::{write_changeset_atomic_on, Changeset, WorkItem, WorkQueue};
     use tddy_core::session_lifecycle::unified_session_dir_path;
     use tddy_core::WorkflowState;
 
@@ -378,7 +399,7 @@ fn assemble_views_reports_propen_when_mock_returns_open_pr() {
     std::fs::create_dir_all(&child_dir).unwrap();
     let mut child_cs = Changeset::default();
     child_cs.state.current = WorkflowState::new("Done");
-    write_changeset_atomic(&child_dir, &child_cs).unwrap();
+    write_changeset_atomic_on(&tddy_fs_testing::DiskFs, &child_dir, &child_cs).unwrap();
 
     let stack = WorkQueue {
         version: 1,
@@ -404,8 +425,15 @@ fn assemble_views_reports_propen_when_mock_returns_open_pr() {
         base: "master".into(),
     };
 
-    let views = assemble_views(parent_dir, sessions_root, &stack, &mock_gh, "master")
-        .expect("assemble_views must not error");
+    let views = assemble_views(
+        &tddy_fs_testing::DiskFs,
+        parent_dir,
+        sessions_root,
+        &stack,
+        &mock_gh,
+        "master",
+    )
+    .expect("assemble_views must not error");
 
     assert_eq!(views.len(), 1);
     assert!(

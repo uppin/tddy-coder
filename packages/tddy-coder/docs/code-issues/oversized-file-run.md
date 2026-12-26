@@ -25,6 +25,7 @@
 | 2026-12-26 | 2378 | **worse** by 3 (2375 → 2378): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
 | 2026-12-26 | 2378 → 2378 | #1374 (`#flat-deps` 4/15): the count to the first `#[cfg(test)]` is unchanged; `run_full_workflow_tui`, below that line, gained 6 lines (4,955 → 4,961 total) opening `--stdio` with the installed framing. Not split |
 | 2026-12-26 | 2,378 → 2,381 | **worse** by 3: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 2385 | **worse** by 4 (2381 → 2385): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it — designed seams
 

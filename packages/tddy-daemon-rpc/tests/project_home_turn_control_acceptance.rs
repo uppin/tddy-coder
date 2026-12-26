@@ -27,7 +27,7 @@ use support::{
     a_host, a_host_running_claude_as, a_workspace_in, session_started_by, Host, InProcessPeers,
     HOST_A, HOST_B, THIS_PROJECT,
 };
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
@@ -100,11 +100,12 @@ impl Host {
     /// `running: false`, has none).
     fn records_an_agent_session(&self, session_id: &str, session_type: &str, running: bool) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_type = Some(session_type.to_string());
         meta.pid = running.then(std::process::id);
         meta.activity_status = Some(if running { "Running" } else { "Stopped" }.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
 
     /// A running session of the project on this host whose agent, of `session_type`, is a
@@ -118,7 +119,8 @@ impl Host {
 
     /// `session_id`'s agent asks an `AskUserQuestion`, as `#home-inbox` 3/8 records it.
     fn asks_a_question(&self, session_id: &str) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(session_id),
             &PendingQuestion {
                 kind: "select".to_string(),
@@ -140,9 +142,10 @@ impl Host {
     /// it through the daemon's activity service, as `tddy-tools session-hook` does.
     async fn goes_idle_as_its_idle_prompt_reports(&self, session_id: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.hook_token = Some(IDLE_HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
         self.daemon
             .activity_service()
             .report_session_status(Request::direct(ReportSessionStatusRequest {

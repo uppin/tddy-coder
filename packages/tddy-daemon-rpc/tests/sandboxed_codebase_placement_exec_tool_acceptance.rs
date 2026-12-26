@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{read_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
@@ -264,8 +264,11 @@ fn a_read_of(session_id: &str) -> ExecuteToolRequest {
 }
 
 fn metadata_of(sessions_base: &Path, session_id: &str) -> SessionMetadata {
-    read_session_metadata(&unified_session_dir_path(sessions_base, session_id))
-        .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
+    read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &unified_session_dir_path(sessions_base, session_id),
+    )
+    .unwrap_or_else(|e| panic!("session {session_id} must have readable metadata: {e}"))
 }
 
 /// The workspace session holding a jailed-codebase session's checkout.

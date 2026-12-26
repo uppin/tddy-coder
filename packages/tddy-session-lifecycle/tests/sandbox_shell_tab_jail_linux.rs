@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -79,6 +79,9 @@ async fn a_jailed_shell_tab_works_in_the_worktree() {
 
 /// The Linux jail shares the host's filesystem root, so a shell in it writes wherever the daemon's
 /// user can (`FIXME(fs-confinement)` in `tddy-sandbox-cgroups`). This is what it has to do.
+///
+/// TODO: enable this test with the work item "Linux sandbox: protect files outside the granted
+/// directories".
 #[ignore = "the Linux jail does not confine writes yet: FIXME(fs-confinement), \
             docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md"]
 #[tokio::test]
@@ -138,8 +141,11 @@ async fn a_daemon_with_a_sandboxed_session() -> ADaemonWithASandboxedSession {
         .expect("a sandboxed cursor-cli session starts")
         .into_inner()
         .session_id;
-    let metadata = read_session_metadata(&sessions_dir.path().join("sessions").join(&session_id))
-        .expect("the session is recorded");
+    let metadata = read_session_metadata_on(
+        &tddy_fs::DiskFs,
+        &sessions_dir.path().join("sessions").join(&session_id),
+    )
+    .expect("the session is recorded");
     let worktree = PathBuf::from(
         metadata
             .repo_path

@@ -28,6 +28,4 @@ tddy_rust_crate(
     ],
     # The fixture is a sibling package's file.
     test_data = ["//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files"],
-    # Under cargo `-p`, serde_json keeps keys sorted; crate_universe resolves the whole workspace, where tauri's build dependencies turn `preserve_order` on, so this test's expected key order differs.
-    unit_test_skips = ["hook_request::tests::cursor_post_tool_use_parses_the_string_tool_output_into_the_result"],
 )

@@ -25,11 +25,6 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-work-queue",
     ],
-    excluded_tests = [
-        "tests/start_session_args_parity.rs",
-        "tests/work_queue_vocabulary.rs",
-        "tests/worktree_tools_parity.rs",
-    ],
     # These run host tools Bazel does not deliver, ripgrep (`rg`) and OpenSSH's `ssh`:
     # `bazel test --config=host-tools`, which forwards the host's `PATH`.
     nonhermetic_tag = "host-tools",
@@ -38,4 +33,19 @@ tddy_rust_crate(
         "tests/remote_shell_exec_acceptance.rs",
         "tests/search_window_engine.rs",
     ],
+    # Files of the web packages, each given to the one test that reads it.
+    per_test_data = {
+        "tests/start_session_args_parity.rs": [
+            "//packages/tddy-session-create-web:cypress/support/fixtures/start-session-tool-fields.json",
+        ],
+        # Which packages exist: every crate (`workspace-cargo-files`) and every JavaScript package.
+        "tests/work_queue_vocabulary.rs": [
+            "//:js-package-manifests",
+            "//:workspace-cargo-files",
+            "//packages/tddy-workqueue-web:package.json",
+        ],
+        "tests/worktree_tools_parity.rs": [
+            "//packages/tddy-web:cypress/support/fixtures/worktree-sort-order.json",
+        ],
+    },
 )

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_core::session_metadata::{write_session_metadata, SessionMetadata};
+use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -254,7 +254,7 @@ async fn a_resumed_session_records_its_main_terminal() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata(&session_dir, &meta).unwrap();
+    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).unwrap();
     let stub_dir = tempfile::tempdir().unwrap();
     let stub = write_staying_alive_stub(stub_dir.path());
     let (_cfg_dir, config) = write_config_with_binary(stub.to_str().unwrap());

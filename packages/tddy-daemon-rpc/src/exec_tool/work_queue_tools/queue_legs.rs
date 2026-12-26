@@ -83,6 +83,7 @@ impl DaemonStackTools {
         )
         .await;
         let repo_root = tddy_core::repo_root_for_session(
+            &tddy_fs::DiskFs,
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
         );
         let Ok(git) = crate::resolved_git() else {
@@ -354,6 +355,7 @@ impl DaemonStackTools {
             )
             .map_err(|status| status.message().to_string())?;
         let views = tddy_work_queue::inbox_reads::assemble_views_through_inbox(
+            &tddy_fs::DiskFs,
             &inputs.planner_dir,
             &env.sessions_base,
             &inputs.stack,

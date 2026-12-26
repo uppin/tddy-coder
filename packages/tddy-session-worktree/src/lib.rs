@@ -7,6 +7,7 @@ pub mod base_sync;
 pub mod chain_base_off_worker;
 pub use chain_base_off_worker::resolve_chain_base_ref_off_worker;
 pub mod git_head;
+mod persisted_integration_base;
 pub mod session_chain;
 pub mod worktree;
 
@@ -18,8 +19,8 @@ use tddy_session_store::error::WorkflowError;
 pub use session_chain::{
     classify_stack_parent_route, integrate_chain_base_into_session_worktree_bootstrap,
     parent_owns_a_work_queue, resolve_chain_base_for_session_spawn, resolve_chain_base_ref,
-    resolve_chain_integration_base_ref_from_parent_session, select_worktree_base_ref,
-    spawn_chain_child_worktree, work_item_for_spawn, WorkQueueParentRoute,
+    resolve_chain_integration_base_ref_from_parent_session_on, select_worktree_base_ref,
+    spawn_chain_child_worktree, work_item_for_spawn, SpawnedBranch, WorkQueueParentRoute,
 };
 #[allow(deprecated)]
 pub use worktree::DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF;

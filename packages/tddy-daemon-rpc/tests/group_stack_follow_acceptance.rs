@@ -206,7 +206,10 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>, github: AutomationsGith
     write_projects(&projects_dir, &rows).unwrap();
     host.daemon.handlers().attach_stack_github(Arc::new(github));
     let orchestrator = a_workspace_in(&host.daemon, THIS_PROJECT).await;
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(&orchestrator, THIS_PROJECT, 0)
         .expect("the orchestrator gets its queue");
@@ -247,10 +250,13 @@ impl World {
     }
 
     fn queue(&self) -> WorkQueue {
-        WorkQueueStore::new(self.host.sessions.path())
-            .read(THIS_PROJECT, &self.orchestrator)
-            .unwrap()
-            .stack
+        WorkQueueStore::with_fs(
+            self.host.sessions.path(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .read(THIS_PROJECT, &self.orchestrator)
+        .unwrap()
+        .stack
     }
 }
 

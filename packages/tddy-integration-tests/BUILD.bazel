@@ -23,12 +23,6 @@ tddy_rust_crate(
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-workspace-bins",
     ],
-    # `chain_pr_base_acceptance`, `session_chain_acceptance` and `worktree_acceptance` call the host's `git` directly (`Command::new("git")` in a helper, not the stub): host git is never a Bazel test's dependency.
-    excluded_tests = [
-        "tests/chain_pr_base_acceptance.rs",
-        "tests/session_chain_acceptance.rs",
-        "tests/worktree_acceptance.rs",
-    ],
     # `workflow_goal_conditions_acceptance` reads these crates' sources with a relative `include_str!`.
     test_compile_data = [
         "//packages/tddy-presenter:tddy-presenter-cargo-files",

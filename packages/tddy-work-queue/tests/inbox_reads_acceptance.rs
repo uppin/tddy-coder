@@ -155,9 +155,16 @@ async fn the_queue_status_reads_each_items_pr_through_the_inbox_once() {
     // When — the status tool asked twice
     let mut views = Vec::new();
     for _ in 0..2 {
-        views = assemble_views_through_inbox(dirs.path(), dirs.path(), &queue, &inbox, &the_repo())
-            .await
-            .expect("views");
+        views = assemble_views_through_inbox(
+            &tddy_fs_testing::DiskFs,
+            dirs.path(),
+            dirs.path(),
+            &queue,
+            &inbox,
+            &the_repo(),
+        )
+        .await
+        .expect("views");
     }
 
     // Then

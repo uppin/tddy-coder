@@ -22,17 +22,8 @@ fn validate_context_key(key: &str) -> Result<()> {
 }
 
 /// Merge `patch` (JSON object) into the session's persisted `context` field and write the file back.
-pub fn apply_session_context_merge(
-    workflow_storage_dir: &Path,
-    session_id: &str,
-    patch: &serde_json::Value,
-) -> Result<()> {
-    apply_session_context_merge_on(&tddy_fs::DiskFs, workflow_storage_dir, session_id, patch)
-}
-
-/// [`apply_session_context_merge`] through the filesystem port.
 pub fn apply_session_context_merge_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     workflow_storage_dir: &Path,
     session_id: &str,
     patch: &serde_json::Value,

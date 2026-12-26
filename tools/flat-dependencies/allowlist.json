@@ -2028,11 +2028,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P431",
-      "from": "tddy-changeset",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P432",
       "from": "tddy-changeset",
       "to": "tddy-session-store"
@@ -2338,11 +2333,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P513",
-      "from": "tddy-session-actions",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P514",
       "from": "tddy-session-actions",
       "to": "tddy-session-store"
@@ -2360,11 +2350,6 @@
     {
       "row": "P518",
       "from": "tddy-session-agents",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "P520",
-      "from": "tddy-session-catalog",
       "to": "tddy-fs"
     },
     {
@@ -2463,11 +2448,6 @@
       "to": "tddy-sandbox"
     },
     {
-      "row": "P544",
-      "from": "tddy-session-worktree",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P546",
       "from": "tddy-session-worktree",
       "to": "tddy-session-store"
@@ -2523,11 +2503,6 @@
       "to": "tddy-task"
     },
     {
-      "row": "P562",
-      "from": "tddy-toolcall",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P564",
       "from": "tddy-tools",
       "to": "tddy-fs"
@@ -2566,11 +2541,6 @@
       "row": "P577",
       "from": "tddy-worktree-service",
       "to": "tddy-task"
-    },
-    {
-      "row": "P578",
-      "from": "tddy-zed-extensions",
-      "to": "tddy-fs"
     },
     {
       "row": "P580",

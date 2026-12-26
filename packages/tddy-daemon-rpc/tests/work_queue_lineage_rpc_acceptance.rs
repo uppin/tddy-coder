@@ -31,7 +31,10 @@ fn an_item(id: &str, parents: &[&str]) -> WorkItem {
 /// A host holding a queue owned by `OWNER`: n1, then n2 planned on n1; and the queue's address.
 fn a_host_holding_a_two_item_queue() -> (Host, WorkQueueAddress) {
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
-    let queues = SessionWorkQueues::new(host.sessions.path().join("sessions"));
+    let queues = SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");
@@ -205,14 +208,17 @@ async fn an_item_waits_on_nothing_once_the_item_it_needs_has_merged() {
     set_needs(&host, &address, "n2", &["n1"])
         .await
         .expect("set");
-    SessionWorkQueues::new(host.sessions.path().join("sessions"))
-        .update(OWNER, |queue| {
-            queue.nodes[0].pr_status = Some(tddy_core::changeset::GithubPrStatus {
-                phase: "merged".to_string(),
-                ..Default::default()
-            });
-        })
-        .expect("n1 merged");
+    SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .update(OWNER, |queue| {
+        queue.nodes[0].pr_status = Some(tddy_core::changeset::GithubPrStatus {
+            phase: "merged".to_string(),
+            ..Default::default()
+        });
+    })
+    .expect("n1 merged");
 
     // When
     let waves = host

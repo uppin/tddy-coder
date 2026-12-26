@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classifyChangedFiles, runCli } from "./ci-web-only";
-import { readWorkspace, type Workspace } from "./web-affected";
+import { classifyChangedFiles, readRepository, type Repository, RUST_TEST_INPUTS, runCli } from "./ci-web-only";
+import { readWorkspace } from "./web-affected";
 
 /**
  * The web-only classifier (#ci-web-only 1/1): a PR whose diff cannot change a Rust outcome runs
@@ -16,6 +16,11 @@ import { readWorkspace, type Workspace } from "./web-affected";
 class AWorkspaceRepo {
   readonly root = mkdtempSync(join(tmpdir(), "ci-web-only-"));
   private readonly members: string[] = [];
+  private readonly crates: string[] = [];
+
+  constructor() {
+    this.writeCargoManifest();
+  }
 
   withPackage(name: string): this {
     const dir = `packages/${name}`;
@@ -29,8 +34,18 @@ class AWorkspaceRepo {
     return this;
   }
 
-  workspace(): Workspace {
-    return readWorkspace(this.root);
+  withCrate(dir: string): this {
+    this.crates.push(dir);
+    this.writeCargoManifest();
+    return this;
+  }
+
+  workspace(): Repository {
+    return readRepository(this.root);
+  }
+
+  private writeCargoManifest(): void {
+    writeFileSync(join(this.root, "Cargo.toml"), `[workspace]\nmembers = ${JSON.stringify(this.crates)}\n`);
   }
 
   dispose(): void {
@@ -128,5 +143,136 @@ describe("web-only classification", () => {
 
     // Then
     expect(line).toBe("mode=full");
+  });
+});
+
+const ROOT = join(import.meta.dir, "..");
+
+/** The `BUILD.bazel` of each JS workspace package that has one, with the package's directory. */
+const webPackageBuildFiles = readWorkspace(ROOT)
+  .packages.map((pkg) => ({ dir: pkg.dir, build: join(ROOT, pkg.dir, "BUILD.bazel") }))
+  .filter(({ build }) => existsSync(build))
+  .map(({ dir, build }) => ({ dir, text: readFileSync(build, "utf8").replace(/#.*/g, "") }));
+
+/** The repo-relative paths those packages hand to Bazel's Rust tests. */
+const exportedToRustTests = webPackageBuildFiles.flatMap(({ dir, text }) =>
+  [...text.matchAll(/exports_files\(\s*\[([^\]]*)\]/g)].flatMap(([, list]) =>
+    [...list.matchAll(/"([^"]+)"/g)].map(([, file]) => `${dir}/${file}`),
+  ),
+);
+
+describe("a web package's file that a Rust test reads", () => {
+  test.each([...RUST_TEST_INPUTS])("%s forces full, alone or beside web changes", (fixture) => {
+    // Given
+    const workspace = readRepository(ROOT);
+
+    // When / Then — an edit, a deletion and a rename all list the path
+    expect(classifyChangedFiles([fixture], workspace)).toBe("full");
+    expect(classifyChangedFiles(["packages/tddy-web/src/App.tsx", fixture], workspace)).toBe("full");
+  });
+
+  test("a web package's BUILD.bazel, which says what the Rust tests see, forces full", () => {
+    // Given
+    const workspace = aRepo().workspace();
+
+    // When
+    const mode = classifyChangedFiles(["packages/tddy-web/BUILD.bazel"], workspace);
+
+    // Then
+    expect(mode).toBe("full");
+  });
+
+  test("an ordinary web-only diff still skips the Rust jobs", () => {
+    // Given
+    const workspace = readRepository(ROOT);
+
+    // When
+    const mode = classifyChangedFiles(
+      [
+        "packages/tddy-web/src/App.tsx",
+        "packages/tddy-web/package.json",
+        "packages/tddy-web/cypress/support/fixtures/another-fixture.json",
+        "packages/tddy-session-create-web/src/index.ts",
+        "packages/tddy-workqueue-web/src/index.ts",
+      ],
+      workspace,
+    );
+
+    // Then
+    expect(mode).toBe("web-only");
+  });
+
+  test("every file a web package exports to Bazel is listed as a Rust input", () => {
+    // Then
+    expect(exportedToRustTests.length).toBeGreaterThan(0);
+    expect(exportedToRustTests.filter((file) => !RUST_TEST_INPUTS.includes(file))).toEqual([]);
+  });
+
+  test("a web package's BUILD.bazel hands files over by exports_files alone, which the check above reads", () => {
+    // When
+    const rules = webPackageBuildFiles.flatMap(({ text }) => [...text.matchAll(/^(\w+)\(/gm)].map(([, rule]) => rule));
+
+    // Then
+    expect([...new Set(rules)]).toEqual(["exports_files"]);
+  });
+
+  test("every listed Rust input exists, so a renamed one cannot leave the list behind", () => {
+    // Then
+    expect(RUST_TEST_INPUTS.filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
+  });
+});
+
+describe("a path inside a Cargo workspace member", () => {
+  const aRepoWithADesktopCrate = () => aRepo().withPackage("tddy-desktop").withCrate("packages/tddy-desktop/src-tauri");
+
+  test.each([
+    "packages/tddy-desktop/src-tauri/src/lib.rs",
+    "packages/tddy-desktop/src-tauri/Cargo.toml",
+    "packages/tddy-desktop/src-tauri/tauri.conf.json",
+  ])("is never web, though a JS package holds the crate: %s forces full", (path) => {
+    // Given
+    const workspace = aRepoWithADesktopCrate().workspace();
+
+    // When
+    const mode = classifyChangedFiles(["packages/tddy-web/src/App.tsx", path], workspace);
+
+    // Then
+    expect(mode).toBe("full");
+  });
+
+  test("stays docs when it is markdown", () => {
+    // Given
+    const workspace = aRepoWithADesktopCrate().workspace();
+
+    // When
+    const mode = classifyChangedFiles(["packages/tddy-desktop/src-tauri/README.md"], workspace);
+
+    // Then
+    expect(mode).toBe("docs-only");
+  });
+
+  test("does not take the JS package around it along: its package.json alone is web-only", () => {
+    // Given
+    const workspace = aRepoWithADesktopCrate().workspace();
+
+    // When
+    const mode = classifyChangedFiles(["packages/tddy-desktop/package.json"], workspace);
+
+    // Then
+    expect(mode).toBe("web-only");
+  });
+
+  test("forces full for every member of this repository", () => {
+    // Given
+    const repository = readRepository(ROOT);
+
+    // When
+    const taken = repository.cargoMembers.filter(
+      (member) => classifyChangedFiles([`${member}/src/lib.rs`], repository) !== "full",
+    );
+
+    // Then
+    expect(repository.cargoMembers).toContain("packages/tddy-desktop/src-tauri");
+    expect(taken).toEqual([]);
   });
 });

@@ -19,6 +19,7 @@
 | 2026-11-20 | 627 → 628 | **Regressed by 1** in #958 (`#session-liveness` 1/4): the branch-owner scan reads the held live set (`let live = …`). Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-25 | 634 | **worse** by 6 (628 → 634): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 | 2026-12-26 | 634 → 648 | **worse** by 14: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
+| 2026-12-26 | 651 | **worse** by 3 (648 → 651): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

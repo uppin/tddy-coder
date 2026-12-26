@@ -92,7 +92,7 @@ async fn resume_session_fails_with_a_specific_error_when_no_tool_is_recorded() {
         .with_repo_path("/tmp")
         .with_livekit_room("test-room")
         .build();
-    write_session_yaml(&session_dir, &metadata);
+    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
 
     let service = service_with_livekit_configured(sessions_tmp.path().to_path_buf());
 

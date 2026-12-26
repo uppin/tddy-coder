@@ -158,7 +158,8 @@ mod tests {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("mkdir");
-        tddy_core::changeset::write_changeset(&dir, &Changeset::default()).expect("seed");
+        tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, &dir, &Changeset::default())
+            .expect("seed");
         dir
     }
 
@@ -213,7 +214,7 @@ mod tests {
 
         // When
         apply_analyze_submit_to_changeset(&tddy_fs::DiskFs, &dir, &tr).expect("apply");
-        let cs = tddy_core::changeset::read_changeset(&dir).expect("read");
+        let cs = tddy_core::changeset::read_changeset_on(&tddy_fs::DiskFs, &dir).expect("read");
 
         // Then
         assert_eq!(

@@ -290,6 +290,7 @@ impl WorkQueueRpcHandler {
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            std::sync::Arc::new(tddy_fs::DiskFs),
             sessions_base,
             Some(work_queue_parent.to_string()),
             repo_root,

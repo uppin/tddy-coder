@@ -14,7 +14,7 @@ use std::path::Path;
 use tddy_daemon_kernel::AgentActivityHub;
 
 use tddy_core::agent_activity::{
-    append_agent_activity, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+    append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 use tddy_service::subagent_conversation_replay::{
     conversation_row_call_id, CONVERSATION_ROW_SOURCE, CONVERSATION_ROW_TOOL_NAME,
@@ -49,7 +49,7 @@ pub(crate) fn record(
     status: ConversationStatus,
 ) {
     let row = status_row(conversation_id, status);
-    match append_agent_activity(session_dir, &row) {
+    match append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &row) {
         Ok(()) => activity.publish(session_id, row),
         Err(e) => log::warn!(
             target: "tddy_session_agents::conversation_status",

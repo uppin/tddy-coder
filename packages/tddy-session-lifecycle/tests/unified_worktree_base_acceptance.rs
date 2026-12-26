@@ -238,6 +238,7 @@ fn write_orchestrator_with_materialized_parent(
     };
     let cs_stack = Some(stack);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orchestrator_dir,
         cs,
         cs_stack.clone(),
@@ -275,7 +276,8 @@ fn start_session_request(
 /// Read `effective_worktree_integration_base_ref` from the spawned session's changeset.
 fn effective_base_for_session(sessions_base: &std::path::Path, session_id: &str) -> String {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let cs = tddy_core::read_changeset(&session_dir).expect("changeset must exist");
+    let cs =
+        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).expect("changeset must exist");
     cs.effective_worktree_integration_base_ref
         .expect("effective_worktree_integration_base_ref must be set")
 }
@@ -484,6 +486,7 @@ fn write_orchestrator_with_externally_merged_parent(
     };
     let cs_stack = Some(stack);
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orchestrator_dir,
         cs,
         cs_stack.clone(),

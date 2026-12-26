@@ -354,7 +354,11 @@ mod tests {
         // Then
         assert_eq!(req.event, "PostToolUse");
         assert_eq!(req.tool_name, "Shell");
-        assert_eq!(req.result_json, r#"{"exitCode":0,"output":"src\n"}"#);
+        // Compared as values: key order depends on whether a build unifies serde_json's `preserve_order`.
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&req.result_json).expect("a JSON result"),
+            serde_json::json!({"exitCode": 0, "output": "src\n"})
+        );
         assert_eq!(req.tool_use_id, "tool-1");
         assert!(!req.is_error);
         assert_eq!(req.error_message, "");

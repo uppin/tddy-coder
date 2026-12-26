@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 659 | first record; 657 before #1376, +2 (the filesystem port) |
+| 2026-12-26 | 660 | **worse** by 1 (659 → 660): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

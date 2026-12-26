@@ -72,7 +72,7 @@ impl LocalExecTools {
     /// the request is the caller's claim and the metadata is the session's. A `workspace` session
     /// that recorded `sandbox: true` is served by the jail registered for it and by nothing else.
     async fn exec_tool_route(&self, session_dir: &Path, session_id: &str) -> ExecToolRoute {
-        let meta = match tddy_core::read_session_metadata(session_dir) {
+        let meta = match tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir) {
             Ok(meta) => meta,
             // The callers all resolved this session's worktree out of this same file moments ago, so
             // an unreadable one here is a transient failure rather than a session that is not
@@ -174,7 +174,7 @@ impl LocalExecTools {
     ) -> ExecuteToolResponse {
         match self.exec_tool_route(session_dir, &req.session_id).await {
             ExecToolRoute::HostWorktree => {
-                let meta = tddy_core::read_session_metadata(session_dir).ok();
+                let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok();
                 let ssh_host = meta
                     .as_ref()
                     .and_then(|m| m.ssh_config_host.as_deref())

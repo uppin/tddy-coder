@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::{write_changeset, Changeset};
+use tddy_changeset::changeset::{write_changeset_on, Changeset};
 use tddy_session_worktree::worktree::{
     setup_worktree_for_session_with_integration_base,
     setup_worktree_for_session_with_optional_chain_base,
@@ -116,7 +116,7 @@ fn work_on_selected_reuses_existing_worktree_at_branch_tip_instead_of_second_add
         worktree_suggestion: Some("merge-pr-would-use-this-basename".into()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
     let workflow_yaml = r#"
 run_optional_step_x: false
@@ -138,6 +138,7 @@ selected_branch_to_work_on: origin/feature/oauth-test
     // When
     let wt = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",
@@ -219,7 +220,7 @@ fn optional_chain_base_path_reuses_existing_worktree_for_work_on_selected() {
         worktree_suggestion: Some("merge-pr-would-use-this-basename".into()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
     let workflow_yaml = r#"
 run_optional_step_x: false
@@ -241,6 +242,7 @@ selected_branch_to_work_on: origin/feature/oauth-chain
     // When
     let wt = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         None,

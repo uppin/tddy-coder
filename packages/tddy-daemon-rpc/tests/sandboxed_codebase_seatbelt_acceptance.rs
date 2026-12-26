@@ -285,13 +285,15 @@ async fn a_jailed_codebase_session() -> AJailedCodebase {
         .into_inner();
 
     let agent_dir = unified_session_dir_path(sessions.path(), &started.session_id);
-    let agent = tddy_core::read_session_metadata(&agent_dir).expect("agent session metadata");
+    let agent = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &agent_dir)
+        .expect("agent session metadata");
     let checkout_session_id = agent
         .codebase_session_id
         .expect("the agent half must record the workspace session holding its checkout");
 
     let checkout_dir = unified_session_dir_path(sessions.path(), &checkout_session_id);
-    let checkout = tddy_core::read_session_metadata(&checkout_dir).expect("checkout metadata");
+    let checkout = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &checkout_dir)
+        .expect("checkout metadata");
 
     let checkout_is_jailed = checkout.sandbox;
     let agent_is_jailed = agent.sandbox;

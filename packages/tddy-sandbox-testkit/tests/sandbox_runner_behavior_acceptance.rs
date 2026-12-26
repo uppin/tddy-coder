@@ -31,10 +31,9 @@ fn tddy_tools_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("tddy-tools"))
 }
 
+/// Absolute: the runner starts it with the context dir as its working directory.
 fn demo_tui_binary() -> PathBuf {
-    std::env::var_os("CARGO_BIN_EXE_tddy-demo-tui")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tddy_workspace_bins::workspace_bin("tddy-demo-tui"))
+    tddy_workspace_bins::bin_exe("tddy-demo-tui")
 }
 
 async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
