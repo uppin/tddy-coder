@@ -4,15 +4,18 @@
 #   scripts/bazel-lint.sh                       every Rust target (//...)
 #   scripts/bazel-lint.sh //packages/tddy-core/...
 #   scripts/bazel-lint.sh --fix-format [<label>...]   rewrite instead of check formatting
+#   scripts/bazel-lint.sh --list-uncovered      the Rust files no Bazel target declares, without Bazel
 #
 # Before the real run each target of tools/lint-canary/canaries.txt is linted alone and must be
 # rejected for its one violation and nothing else: a lint that accepts a known violation would accept a
-# real one. Then one `bazel build --config=lint --config=format` covers the targets asked for
-# (`.bazelrc` defines both), with the build scripts among them, whose targets `//...` leaves out.
+# real one. Then one `bazel build --config=lint --config=format` covers every Rust rule that
+# `bazel query` finds in what was asked for, the canaries apart. Never a wildcard build: that skips
+# `manual` targets, and the build scripts are `manual`.
 #
 # A run over everything also format-checks, as `cargo fmt` would, the test, example, bench and build
 # script roots of every workspace member: rustfmt follows their modules, so a file that no Bazel target
-# declares (an excluded test) is checked too. Clippy sees only what a Bazel target declares.
+# declares (an excluded test) is checked too. Clippy sees only what a target declares, so the run names
+# how many files that leaves out.
 #
 # Exit status: 0 clean; 1 a finding, or a canary that passed (named on stderr); 2 usage.
 set -euo pipefail
@@ -24,6 +27,9 @@ CANARY_SOURCE="$ROOT/tools/lint-canary/unformatted.rs"
 BUILD_FAILED=1
 # What rustfmt_aspect's targets hold, for --fix-format: every Rust target but the canaries.
 EVERY_FORMATTED_TARGET=(//packages/...:all //tools/flat-dependencies:all //tools/release-canary:all)
+
+# The rules the two aspects read. A `cargo_build_script`'s runfiles wrapper is not one.
+RUST_RULES='rust_(library|binary|test|proc_macro|shared_library|static_library) rule'
 
 die() {
   echo "bazel-lint: $*" >&2
@@ -73,15 +79,42 @@ check_rustfmt_canary() {
   echo "bazel-lint: rejected, as it must be: rustfmt over ${CANARY_SOURCE#"$ROOT/"}"
 }
 
-# The crate roots cargo finds by convention beside each member's library and binaries.
+members() {
+  sed -n '/^members = \[/,/^\]/p' "$ROOT/Cargo.toml" | sed -n 's/^ *"\([^"]*\)",.*/\1/p'
+}
+
+# The crate roots cargo finds by convention beside a member's library and binaries, relative to it.
+roots_of() {
+  local file
+  for file in "$ROOT/$1"/{tests,benches,examples}/*.rs "$ROOT/$1/build.rs"; do
+    [[ ! -f "$file" ]] || printf '%s\n' "${file#"$ROOT/$1/"}"
+  done
+}
+
+# Those of every member, by absolute path.
 roots_outside_the_library() {
   local member file
-  sed -n '/^members = \[/,/^\]/p' "$ROOT/Cargo.toml" | sed -n 's/^ *"\([^"]*\)",.*/\1/p' |
-    while IFS= read -r member; do
-      for file in "$ROOT/$member"/{tests,benches,examples}/*.rs "$ROOT/$member/build.rs"; do
-        [[ ! -f "$file" ]] || printf '%s\n' "$file"
-      done
+  for member in $(members); do
+    for file in $(roots_of "$member"); do printf '%s\n' "$ROOT/$member/$file"; done
+  done
+}
+
+# Of those, the ones no Bazel target declares, so clippy never sees them: what the member's BUILD.bazel
+# lists as `excluded_tests`, and an example, bench or build script it does not name.
+uncovered_files() {
+  local member file build excluded
+  for member in $(members); do
+    build="$(sed 's/#.*//' "$ROOT/$member/BUILD.bazel")"
+    excluded="$(awk '/excluded_tests *=/ { open = 1 } open { print } open && /\]/ { open = 0 }' <<<"$build")"
+    for file in $(roots_of "$member"); do
+      case "$file" in
+        tests/*) [[ "$excluded" == *"\"$file\""* ]] || continue ;;
+        build.rs) [[ "$build" != *"build_script = True"* && "$build" != *'"build.rs"'* ]] || continue ;;
+        *) [[ "$build" != *"\"$file\""* ]] || continue ;;
+      esac
+      printf '%s\n' "$member/$file"
     done
+  done
 }
 
 fix_format=false
@@ -89,8 +122,12 @@ targets=()
 for arg in "$@"; do
   case "$arg" in
     --fix-format) fix_format=true ;;
+    --list-uncovered)
+      uncovered_files
+      exit 0
+      ;;
     -*)
-      echo "usage: scripts/bazel-lint.sh [--fix-format] [<label>...]" >&2
+      echo "usage: scripts/bazel-lint.sh [--fix-format] [<label>...] | --list-uncovered" >&2
       exit 2
       ;;
     *) targets+=("$arg") ;;
@@ -124,16 +161,24 @@ if [[ "$fix_format" == true ]]; then
   fi
 fi
 
-# A build script's binary is `manual`, so a wildcard build skips it and it has to be named.
-build_scripts="$(run_bazel query "filter(\"-build-script_\$\", kind(\"rust_binary rule\", set(${targets[*]})))" --output=label)"
+canaries="$(awk -F'\t' '/^\/\// { print $1 }' "$CANARIES" | tr '\n' ' ')"
+found="$(run_bazel query "kind(\"$RUST_RULES\", set(${targets[*]})) except set($canaries)" --output=label)"
+linted=()
 while IFS= read -r label; do
-  [[ -z "$label" ]] || targets+=("$label")
-done <<<"$build_scripts"
+  [[ -z "$label" ]] || linted+=("$label")
+done <<<"$found"
+[[ ${#linted[@]} -gt 0 ]] || die "no Rust target in: ${targets[*]}"
+echo "bazel-lint: linting ${#linted[@]} Rust target(s)"
 
 status=0
-run_bazel build --config=lint --config=format --keep_going -- "${targets[@]}" || status=1
+# Named one by one, a target this host cannot build (tddy-desktop off macOS) fails the analysis unless
+# skipped; Bazel names each one it skips.
+run_bazel build --config=lint --config=format --keep_going --skip_incompatible_explicit_targets \
+  -- "${linted[@]}" || status=1
 if [[ "$everything" == true ]]; then
   toolchain_rustfmt --check "${roots[@]}" || status=1
+  uncovered="$(uncovered_files | grep -c . || true)"
+  echo "bazel-lint: clippy did not see $uncovered Rust file(s) that no Bazel target declares (--list-uncovered names them)"
 fi
 
 if [[ $status -ne 0 ]]; then
