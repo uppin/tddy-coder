@@ -922,11 +922,7 @@ impl RustBackend {
             // The self-spawned transport folds progress in as it reads the stream; a bridged one
             // never sees the stream, so it collects what arrived and folds it in here. Without
             // this the whole load is silent and a timeout cannot say where the server got to.
-            for notification in bridge.notifications_to_fold() {
-                if let Some(line) = self.chatter.absorb(&notification) {
-                    (self.progress)(&line);
-                }
-            }
+            self.fold_what_the_server_sent();
             // A request the run's own token ended is the caller having stopped, and it is reported
             // as the incomplete index it is — folded *after* the drain above, so `how_far` names
             // the furthest the load actually got rather than where it stood one request ago. Not
@@ -975,6 +971,9 @@ impl RustBackend {
     fn request_settled(&mut self, method: &str, params: Value) -> Result<Value> {
         let started = Instant::now();
         for _ in 0..CONTENT_MODIFIED_RETRIES {
+            // Before every send, not only the first: a server cancels what is in flight when it
+            // notices an edit it has to reload for, and the re-send would reach it loading.
+            self.wait_out_a_load_before(method)?;
             let id = self.take_id();
             match self.request(id, method, params.clone()) {
                 Err(RestructureError::ServerCatchingUp) => {
@@ -991,6 +990,19 @@ impl RustBackend {
             }
         }
         Err(unsettled(method, started.elapsed(), self.chatter.how_far()))
+    }
+
+    /// Take in what a shared client's server has said since last heard. Nothing to do for a server
+    /// this backend spawned, which is only heard while an answer is read.
+    fn fold_what_the_server_sent(&mut self) {
+        let Some(bridge) = &self.bridge else {
+            return;
+        };
+        for notification in bridge.notifications_to_fold() {
+            if let Some(line) = self.chatter.absorb(&notification) {
+                (self.progress)(&line);
+            }
+        }
     }
 
     fn notify(&mut self, method: &str, params: Value) -> Result<()> {

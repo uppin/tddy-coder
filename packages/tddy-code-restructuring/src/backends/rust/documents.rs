@@ -15,11 +15,9 @@
 //! check's overlay, so for the server `connection_service::SplitStartFailure` was declared nowhere,
 //! and `use super::super::SplitStartFailure;` resolved to nothing.
 
-use std::time::Instant;
+use serde_json::json;
 
-use serde_json::{json, Value};
-
-use super::wait::{WaitStage, Waiting};
+use super::wait::WaitStage;
 use super::{path_of, RustBackend};
 use crate::Result;
 
@@ -103,7 +101,8 @@ impl RustBackend {
         else {
             return;
         };
-        if let Err(error) = self.wait_out_the_load(&uri) {
+        let stage = WaitStage::the_load_before_closing(&uri);
+        if let Err(error) = self.wait_out_the_load(&uri, stage) {
             (self.progress)(&format!(
                 "closing without having seen the server load: {error}"
             ));
@@ -112,26 +111,5 @@ impl RustBackend {
 
     fn is_on_disk(&self, uri: &str) -> bool {
         path_of(uri).is_ok_and(|path| self.fs.metadata_follow(&path).is_ok())
-    }
-
-    /// Return once the server is not saying it is loading, or the caller has stopped waiting.
-    fn wait_out_the_load(&mut self, uri: &str) -> Result<()> {
-        let mut waiting = Waiting::begin(
-            WaitStage::the_load_before_closing(uri),
-            self.wait_heartbeat,
-            Instant::now(),
-        );
-        loop {
-            // Asked for what comes with the answer: what the server has said about its load.
-            self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
-            if !self.chatter.loading()
-                || !self.keep_waiting_unless_stalled(&mut waiting, uri, &Value::Null)?
-            {
-                return Ok(());
-            }
-        }
     }
 }

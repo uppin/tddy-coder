@@ -12,8 +12,8 @@ use std::time::Duration;
 use tddy_code_restructuring::backends::rust::{discard, RustBackend, SilenceBounds};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::{
-    client_capabilities, server_settings, Anchor, ItemPath, Overlay, Position, RefactorKind,
-    RefactorOp, Resolution, RestructureError,
+    client_capabilities, server_settings, ItemPath, Overlay, RefactorOp, Resolution,
+    RestructureError,
 };
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
