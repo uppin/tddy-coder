@@ -342,8 +342,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`) and publishes `Bazel tests shard i/4` |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
+| `Bazel lint` | `scripts/bazel-lint.sh`: clippy with `-Dwarnings` and rustfmt over every Rust target, whatever the selection ([bazel.md § Lint](bazel.md#lint)) |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
-| **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| **`Bazel`** | the check itself: fails when the gate, the selection, a shard, the release build or the lint failed or was cancelled |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
   `#forcebuild` does not start it.
@@ -380,6 +381,9 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
+- **Lint**: `Rust lint` in `ci.yml` is still cargo's and still the required check; `Bazel lint` runs beside it, so
+  one head shows both. It takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
+  defaults, as cargo's does. It does not wait for the selection, so it also runs when the selection is `none`.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
   `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
@@ -392,7 +396,7 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   instead, since each is the one that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
-`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`, `scripts/bazel-release-check.test.ts` and `scripts/bazel-lint.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 

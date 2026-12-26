@@ -2,8 +2,8 @@
 
 Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
 `./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
-while cargo still builds the desktop application (`tauri build`) and runs the tests, the lint and the dev
-launchers. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+while cargo still builds the desktop application (`tauri build`) and runs the tests, the required lint and the dev
+launchers. Bazel lints too ([§ Lint](#lint)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
 (crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
@@ -53,6 +53,46 @@ What differs from a binary cargo builds, and matters to product code:
   explicit `name`.
 - **Features are the union `crate_features` lists**, test-support features included, as in a
   `cargo build --workspace`.
+
+## Lint
+
+```bash
+scripts/bazel-lint.sh                             # clippy and rustfmt over everything
+scripts/bazel-lint.sh //packages/tddy-core/...    # over part of it
+scripts/bazel-lint.sh --fix-format [<label>...]   # rewrite the formatting, then lint
+scripts/bazel-lint.sh --list-uncovered            # the files clippy cannot see (no Bazel run)
+```
+
+`.bazelrc` defines the two configs the script builds with: `lint` (the clippy aspect, `-Dwarnings`) and `format`
+(the rustfmt aspect).
+
+**An aspect run by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
+`--output_groups=clippy_checks` (or `rustfmt_checks`) Bazel applies the aspect, never runs the tool, and reports
+success; rustc's own warnings still print. That is how an unused import passed a Bazel clippy run that cargo's lint
+rejected (`#1376`). Passing any `clippy_flags` also replaces the aspect's default `-Dwarnings`. So:
+
+- **The canaries** (`tools/lint-canary`, listed in `canaries.txt`) each hold one violation: a library, a test,
+  `cfg(target_os)` code, `cfg(tddy_bazel_api)` code and an unformatted file. The script lints each alone first and
+  stops unless it is rejected for that one finding and nothing else.
+- **No wildcard build.** The script builds what `bazel query` lists as Rust rules, the canaries apart. `//...` skips
+  `manual` targets, and every `cargo_build_script`'s binary is one.
+- **rustfmt also runs over the crate roots** cargo knows by convention (`tests/*.rs`, `examples/*.rs`,
+  `benches/*.rs`, `build.rs`) of every workspace member, following their modules, so a test file no target declares
+  is still format-checked. `tests/fixtures/` is data, left out of the test targets' sources, as `cargo fmt` never
+  formats it.
+
+**What it does not lint**, each of which drop-cargo has to settle before cargo's lint goes:
+
+- **Files no target declares**: the `excluded_tests` of the BUILD files, and support modules only they reach. The
+  run prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package, which only falls.
+- **`tddy-desktop` off macOS**: its targets are incompatible there, and Bazel skips them with a notice.
+- **Code for another platform** (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's
+  CI lint runs on Linux only too.
+- **`cfg(not(tddy_bazel_api))`**: the cargo branch of an `:api` dispatch.
+
+rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
+
+A package with `#[cfg(test)]` code in a binary names it in `bin_unit_tests`, or nothing compiles those tests.
 
 ## Files
 
