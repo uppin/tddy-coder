@@ -2,8 +2,11 @@
 
 Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
 `./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
-while cargo still builds the desktop application (`tauri build`) and runs the tests, the required lint and the dev
-launchers. Bazel lints too ([§ Lint](#lint)). `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
+`./run-index-daemon` start, and `./snapshot-mode build-local`
+([§ Tests and launchers](#tests-and-launchers)). Bazel lints too ([§ Lint](#lint)). Cargo still builds the desktop
+application (`tauri build`, `tauri dev`) and runs CI's tests and the required lint. `Cargo.toml` and `Cargo.lock`
+stay the source of the crate graph
 (crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
@@ -37,7 +40,8 @@ scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_serve
 
 `release` is `bazel build -c opt`. Each output is **copied**, mode 755, to its Cargo name, so `./install`,
 `publish.sh`, the dev configs and the test fixtures read `target/<profile>` as before. A symlink would not do:
-on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. The script runs
+on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. A binary that has
+not changed is left in place, so a process started from it can still start itself again. The script runs
 Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed version); `TDDY_BAZEL` names a
 `bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
 
@@ -53,6 +57,42 @@ What differs from a binary cargo builds, and matters to product code:
   explicit `name`.
 - **Features are the union `crate_features` lists**, test-support features included, as in a
   `cargo build --workspace`.
+
+## Tests and launchers
+
+`./test` and `./verify` call `scripts/bazel-test.sh`, which takes cargo's arguments:
+
+| Command | What Bazel runs |
+|---|---|
+| `./test` , `./verify` | `//...` |
+| `./test -p <pkg>` (repeatable) | `//<its Bazel package>:all` (`scripts/bazel-package.sh` reads it from the manifests) |
+| `./test -p <pkg> --test <name>` | `:test-<name>`; with several `-p` or none, in the packages that have `tests/<name>.rs` |
+| `./test -p <pkg> --lib` | `:<pkg>-unit` |
+| `./test -- <name>` or `./test <name>` | the same targets, with `--test_arg=<name>` |
+| `./test -- --ignored`, `--nocapture`, `--exact`, `--test-threads=1`, … | `--test_arg` for each |
+
+- Every call is one `bazel test --keep_going --test_output=all --test_tag_filters=-nonhermetic`, written to
+  `.verify-result.txt`; the exit status is Bazel's. A name that matched no test anywhere fails, because Bazel passes a
+  test binary that was told to run nothing. A test that matched and is `#[ignore]`d counts as matched.
+- **What it leaves out**: targets tagged `nonhermetic` (run them by label with their `--config`,
+  [§ Non-hermetic tests](#non-hermetic-tests)) and the files a `BUILD.bazel` lists in `excluded_tests`, which have no
+  target. `--test` naming one fails, and says which of the two it is, with the `--config` command for the first. A test
+  name that only those hold matches nothing. CI's cargo jobs still run the excluded files.
+- Tests run in parallel, as on CI; cargo's `./test` passed `--test-threads=1`. An unchanged target that passed is
+  reported `(cached)`, with its log, and the last line says how many ran (`Executed 0 out of 6 tests`).
+  `scripts/bazel-run.sh test --nocache_test_results <label>` runs one again. `RUST_LOG` and `RUST_BACKTRACE` reach the
+  tests; other variables of the shell do not.
+- No nix and no cargo: `TDDY_BAZEL` names a launcher kept off the default `PATH`.
+
+`./web-dev`, `./desktop-dev` and `./run-index-daemon` stage what they start into `target/debug` with
+`scripts/bazel-bins.sh`: `./web-dev` builds `BUILD_TARGETS` (binary names of `bazel/binaries.tsv`, or Cargo
+packages) and `--build` adds the `dev` set, `./desktop-dev` builds the `dev` set, and `./run-index-daemon` builds
+`tddy-index-daemon` (with `tddy-tools` under `--warm`). The daemon, Vite, `tauri dev` and rust-analyzer still run
+in the nix dev shell. `./claude-sandbox` stages `tddy-sandbox-app`, `tddy-tools` and `tddy-sandbox-runner` into
+`target/debug`, or `target/release` with `--release`.
+
+In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel-run.sh` and
+`scripts/bazel-acceptance.sh` refuse with the same error as cargo.
 
 ## Lint
 
@@ -111,6 +151,7 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
 | `bazel/binaries.tsv`, `scripts/bazel-bins.sh` | The shipped binaries and the script that builds and stages them |
+| `scripts/bazel-test.sh`, `scripts/bazel-package.sh` | `./test` with cargo's arguments; the Bazel package of a Cargo package |
 | `.github/actions/bazel-setup` | What a CI job that builds binaries needs: `pkg-config`, the Bazel cache, the `ci` config |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
 | `bazel/linux_desktop_sysroot.bzl`, `bazel/linux-desktop-packages.json` | `tddy-desktop`'s own Linux sysroot ([The desktop sysroot](#the-desktop-sysroot)) |

@@ -26,7 +26,7 @@ outside `std`.
 
 Not a human: `tddy-spawn`'s `plan_supervised_clone` names it, resolved beside the daemon. The helper
 must sit under the supervisor's `exec_roots`. It ships with `./release`, `./install`, `./publish.sh`
-and `scripts/dev-runtime-binaries.sh` next to `tddy-daemon`. It is not part of `./install --desktop`,
+and the `dev` set of `bazel/binaries.tsv` next to `tddy-daemon`. It is not part of `./install --desktop`,
 because Tddy Desktop runs no supervisor.
 
 The daemon's side: [`tddy-spawn/docs/clone-run.md`](../tddy-spawn/docs/clone-run.md#supervised-clones).

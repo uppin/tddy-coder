@@ -16,7 +16,8 @@
 # flag meant the common case was a stack missing a sibling — surfacing much later as a session that
 # will not start, or as a dev run silently driving whatever ./install last put on PATH. The build is
 # incremental and costs nothing when the binaries are current, so it is no longer opt-in.
-# See scripts/dev-runtime-binaries.sh.
+# They are the `dev` set of bazel/binaries.tsv, built with Bazel (scripts/bazel-bins.sh) and copied
+# into target/debug; tddy-desktop itself is still built by `tauri dev`.
 #
 #        ./desktop-dev --build           # the default; accepted so an existing habit or script
 #                                          keeps working, and to say the build is wanted explicitly.
@@ -60,12 +61,12 @@ export VITE_URL="${VITE_URL:-http://localhost:${VITE_PORT}}"
 
 cd "$PROJECT_ROOT"
 
-# The toolchain — bun, cargo, tauri — comes from the nix dev shell, and every other root script
-# wraps itself in it (./test and ./verify via `nix develop -c bash -c`, ./release via exec). This one
-# did not, so a plain `./desktop-dev` from an ordinary shell died on `bun: command not found` at the
-# first Vite line, which is not what its own usage block promises. Re-exec through the same GC-rooted
-# profile the siblings use, unless the toolchain is already on PATH — so running it from inside
-# `./dev` costs nothing, and a `nix`-less machine still gets bun's own error rather than nix's.
+# The toolchain `tauri dev` and Vite need — bun, cargo, tauri — comes from the nix dev shell. This
+# script did not always enter it, so a plain `./desktop-dev` from an ordinary shell died on `bun:
+# command not found` at the first Vite line, which is not what its own usage block promises. Re-exec
+# through the GC-rooted profile ./dev uses, unless the toolchain is already on PATH — so running it
+# from inside `./dev` costs nothing, and a `nix`-less machine still gets bun's own error rather than
+# nix's.
 #
 # The sentinel makes the re-exec once-only: if the shell comes up still missing bun, fail with that
 # error instead of spawning nix forever.
@@ -91,10 +92,6 @@ for arg in "$@"; do
 done
 set -- "${filtered_args[@]+"${filtered_args[@]}"}"
 
-# DEV_RUNTIME_PACKAGES + dev_runtime_cargo_args() — the one list of runtime-invocable packages,
-# shared with ./web-dev so the two launchers cannot drift apart.
-# shellcheck source=scripts/dev-runtime-binaries.sh
-source "$PROJECT_ROOT/scripts/dev-runtime-binaries.sh"
 # Snapshot-only mode (#snapshot-only 1/3): marker check and the TDDY_WORKSPACE_BIN_DIR the
 # snapshot cache is staged as.
 # shellcheck source=./snapshot-mode
@@ -129,7 +126,7 @@ mkdir -p "$TDDY_DATA_DIR"
 # which this never overwrites.
 if [[ -z "${TDDY_DAEMON_CONFIG:-}" ]] && [[ -f "$PROJECT_ROOT/dev.desktop.yaml" ]]; then
   export TDDY_DAEMON_CONFIG="$PROJECT_ROOT/dev.desktop.yaml"
-  printf -- '- github_user: "testuser"\n  os_user: "%s"\n' "${USER}" > "$PROJECT_ROOT/users.yaml"
+  printf -- '- github_user: "testuser"\n  os_user: "%s"\n' "${USER:-$(id -un)}" > "$PROJECT_ROOT/users.yaml"
 fi
 
 VITE_PID=""
@@ -170,21 +167,20 @@ if [[ "$RESOLVE_PRIVATE_REPO" == true ]]; then
 fi
 
 # Snapshot-only mode (#snapshot-only 1/3): with a marker, the siblings the hosted daemon resolves
-# come from the snapshot cache and the cargo build below is skipped — the snapshot already
+# come from the snapshot cache and the Bazel build below is skipped — the snapshot already
 # contains them. TDDY_WORKSPACE_BIN_DIR is exported before anything starts, so the app's own
 # test fixtures resolve the same set.
 snapshot_sha=""
 if snapshot_sha="$(snapshot_mode_read_sha "$PROJECT_ROOT")"; then
   export TDDY_WORKSPACE_BIN_DIR="$(snapshot_mode_cache_dir "$snapshot_sha")"
-  echo "Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); cargo builds are refused"
+  echo "Snapshot mode: Rust binaries from ${TDDY_WORKSPACE_BIN_DIR} (snapshot ${snapshot_sha}); Rust builds are refused"
 fi
 
 if [[ "$WANT_BUILD" == true && -z "$snapshot_sha" ]]; then
   # tddy-desktop itself is left to `tauri dev`, which owns its build; these are the siblings it
   # resolves at runtime and never builds.
-  dev_runtime_cargo_args
-  echo "Building (debug): ${DEV_RUNTIME_CARGO_PACKAGES[*]} ..."
-  cargo build "${DEV_RUNTIME_CARGO_ARGS[@]}"
+  echo "Building (debug): the dev set of bazel/binaries.tsv ..."
+  "$PROJECT_ROOT/scripts/bazel-bins.sh" --profile debug --set dev --out "${CARGO_TARGET_DIR:-target}/debug"
 fi
 
 echo "Starting tddy-web Vite dev server on port ${VITE_PORT} ..."

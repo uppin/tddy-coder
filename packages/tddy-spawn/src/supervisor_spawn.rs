@@ -236,7 +236,7 @@ pub async fn clone_repo_via_supervisor(
 }
 
 /// The clone helper (`tddy-git-clone`), from the tddy toolchain beside this process — the install
-/// contract `./install`, `./release` and `scripts/dev-runtime-binaries.sh` keep. Not found is a
+/// contract `./install`, `./release` and the `dev` set of `bazel/binaries.tsv` keep. Not found is a
 /// refusal naming where it looked: a bare name could never pass the supervisor's exec gate, which
 /// takes only an absolute path under `exec_roots`.
 fn clone_helper_path() -> anyhow::Result<PathBuf> {

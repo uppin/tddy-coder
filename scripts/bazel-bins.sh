@@ -131,10 +131,17 @@ for row in "${chosen[@]}"; do
 done
 
 # A copy beside the destination, then a rename over it: a binary that is running keeps its old file.
+# One that has not changed is left alone, as cargo leaves it, because replacing the file under a running
+# process turns its own executable path into a deleted one, which it can no longer start again. The copy
+# is named after this run, so two runs staging at once do not write into each other's.
 for index in "${!chosen[@]}"; do
   destination="$out/${names[${chosen[$index]}]}"
   mkdir -p "$(dirname "$destination")"
-  cp -L "${files[$index]}" "$destination.staging"
-  chmod 755 "$destination.staging"
-  mv -f "$destination.staging" "$destination"
+  if [[ ! -L "$destination" && -x "$destination" && -w "$destination" ]] &&
+    cmp -s "${files[$index]}" "$destination"; then
+    continue
+  fi
+  cp -L "${files[$index]}" "$destination.staging.$$"
+  chmod 755 "$destination.staging.$$"
+  mv -f "$destination.staging.$$" "$destination"
 done
