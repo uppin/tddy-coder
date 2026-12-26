@@ -9,6 +9,8 @@ description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools b
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+# `#fs-port`: `tool_session_host_socket` hands the daemon it builds the disk adapter.
+tddy-fs = { path = "../../../tddy-fs" }
 anyhow = "1"
 axum = "0.8"
 tempfile = "3"
