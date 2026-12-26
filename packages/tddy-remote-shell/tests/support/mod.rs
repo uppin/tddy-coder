@@ -2,7 +2,6 @@
 //! client, so no suite opens a connection.
 #![allow(dead_code)]
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
 use tddy_remote_shell::SshShell;
@@ -61,27 +60,12 @@ impl StandInSsh {
     fn running(body: &str) -> Self {
         let dir = tempfile::tempdir().expect("a temp dir for the stand-in ssh");
         let path = dir.path().join("ssh");
-        // The warm-up guard is the script's first line and it is run once, guarded, here: a
-        // freshly written executable pays a first-execution scan on this OS (~2.4 s measured
-        // on macOS, against ~20 ms afterwards), and a stand-in timed from its first real exec
-        // would spend that scan inside whatever window its test measures. Guarded, the
-        // warm-up records no call and runs nothing.
-        std::fs::write(
+        // Written through a child process, so no write fd to the stand-in ever exists here for a
+        // sibling test's fork to inherit (Linux would then refuse its exec with ETXTBSY), and
+        // warmed once, guarded, so the first-execution scan is not paid inside a timed window.
+        tddy_sandbox_fixtures::executable_script::write_executable_script(
             &path,
-            format!("#!/bin/sh\nif [ -n \"$TDDY_FIXTURE_WARMUP\" ]; then exit 0; fi\n{body}"),
-        )
-        .expect("the stand-in ssh is written");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            .expect("the stand-in ssh is made executable");
-        let warmed = std::process::Command::new(&path)
-            .env("TDDY_FIXTURE_WARMUP", "1")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .expect("the freshly written stand-in warms up");
-        assert!(
-            warmed.status.success(),
-            "the warm-up of the stand-in ssh exited {}",
-            warmed.status
+            &format!("#!/bin/sh\n{body}"),
         );
         Self { dir }
     }

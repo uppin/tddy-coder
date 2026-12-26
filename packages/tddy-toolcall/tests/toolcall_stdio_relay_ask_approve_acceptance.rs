@@ -14,6 +14,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 /// `ToolCallRequest` channel, and the answer comes back over the new transport unchanged.
 #[tokio::test]
 async fn ask_and_approve_round_trip_over_the_stdio_rpc_transport() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real toolcall listener, with a stand-in "presenter" answering questions/approvals
     // exactly as `Presenter::poll_tool_calls` would
     let tddy_data_dir =

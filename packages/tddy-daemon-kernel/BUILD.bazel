@@ -14,11 +14,11 @@ tddy_rust_crate(
         "//packages/tddy-sandbox",
         "//packages/tddy-service",
         "//packages/tddy-ssh-key",
-        "//packages/tddy-stdio",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-task",
         "//packages/tddy-users-file",
     ],
     # telegram_extraction_shape scans other crates' sources (tddy-session-lifecycle is not on Bazel yet).
     test_data = ["//:workspace-cargo-files"],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = ["//packages/tddy-stdio-testing", "//packages/tddy-fs-testing"],
 )

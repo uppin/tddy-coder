@@ -1699,6 +1699,7 @@ jobs:
           ./scripts/bazel-affected.test.ts
           ./scripts/bazel-capabilities.test.ts
           ./scripts/bazel-ci.test.ts
+          ./scripts/forcebazel.test.ts
           ./scripts/bazel-cache.test.ts
           ./scripts/bazel-cache-ci.test.ts
           ./scripts/bazel-shards.test.ts

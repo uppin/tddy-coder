@@ -33,12 +33,13 @@ tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 tddy-session-activity = { path = "../tddy-session-activity" }
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
 
 [dev-dependencies]
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"

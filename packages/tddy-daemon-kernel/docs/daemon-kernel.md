@@ -531,7 +531,8 @@ the inherited-socket adoption, `acquire_agent_tool_socket_on`, `bind_embedded_so
 through the `pub use` facades `agent_tool_sockets.rs` keeps for the callers in `tddy-daemon` and
 `tddy-session-lifecycle`.
 
-`AgentToolSockets::new(AgentToolSocketPlacement)`:
+`AgentToolSockets::new(AgentToolSocketPlacement, Framing)` — the framing is what speaks RPC over each
+accepted connection, chosen by the composition root:
 
 - **`Embedded`** (Tddy Desktop) — one socket per application **instance**,
   `$TMPDIR/tddy-agent-tools-<pid>-<n>.sock` (`next_embedded_socket_path`, `agent_tool_socket.rs`), so
@@ -569,7 +570,7 @@ restarting the supervisor does.
 
 | Method | What it does |
 |---|---|
-| `install_roster(entries)` | the daemon's finished RPC roster, read at every `accept`: a socket bound before the roster exists serves it once it does. Each connection gets its own `StdioEndpoint` (`RequestTransport::UnixSocket`) over a `MultiRpcService` |
+| `install_roster(entries)` | the daemon's finished RPC roster, read at every `accept`: a socket bound before the roster exists serves it once it does. Each connection is opened with that framing (`RequestTransport::UnixSocket`) over a `MultiRpcService` |
 | `install_user_scoped_service(service)` | a `UserScopedService` served beside the roster on every user's socket, made per socket for that user (`entry_for(os_user)`) — the host-session service |
 | `ensure_bound(user, data_dir)` / `ensure_bound_blocking` | the socket path, binding or adopting and serving it first. A server this daemon bound whose file was removed or replaced (`(dev, ino)` changed) is dropped and the socket bound again; a handed one is never statted, and one that stopped accepting is refused — only restarting the supervisor recreates it |
 | `stop_serving()` | stops every server and removes the files **this daemon bound** (still the same `(dev, ino)`); a socket the supervisor made is left for the supervisor, which hands it to the next daemon. Called last in `DaemonSessionHost::shut_down_children`, after the CLI sessions and workspace jails stop, so an agent still reporting while they stop is answered |
@@ -578,8 +579,7 @@ restarting the supervisor does.
 bounded run of syscalls (`getpwnam`, `mkdir`, `bind`, `chown`, a `connect` refused at once), never
 across an `.await`. Only a user's first session pays for it; later ones `stat` the file the daemon
 bound, or, for a handed socket, look only at whether its serve task is alive. It must
-run inside a tokio runtime, which serves the socket — hence `tddy-stdio` as a normal dependency of this
-crate.
+run inside a tokio runtime, which serves the socket.
 
 Tests: `src/agent_tool_sockets_tests.rs` (owner-only path and modes, the roster served, one socket per
 user, inherited adoption, descriptor parsing, path refusals, every placement,

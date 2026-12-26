@@ -88,6 +88,7 @@ const THE_AGENTS_ANSWER: &str = "main lives in src/main.rs";
 /// accepted for the conversation that open created.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_in_jail_agent_holds_a_conversation_on_the_new_coordinate() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon serving one session with one local agent attached, and a real Seatbelt jail
     // bridged to it by the production `dial_and_bridge` with the daemon's own host RPC handler
     let model = a_model_answering(THE_AGENTS_ANSWER).await;

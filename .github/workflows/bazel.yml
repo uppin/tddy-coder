@@ -1,8 +1,12 @@
 name: Bazel
 
-# Builds the Bazel targets a PR reaches, plus every target that depends on them, and runs the
-# tests among them — the hermetic ones, then the host-tools, host-root and cgroups ones — through
-# scripts/bazel-acceptance.sh, the runner developers use. qemu and seatbelt tests are not run here.
+# Builds every Bazel target and runs the tests among them — the hermetic ones, then the host-tools,
+# host-root and cgroups ones — through scripts/bazel-acceptance.sh, the runner developers use. qemu and
+# seatbelt tests are not run here.
+#
+# Runs on every push to master, and on a pull request only when someone comments `#forcebazel` on it
+# (forcebazel.yml), which dispatches this workflow on the PR's head branch. It is not started by pull
+# requests themselves (operator decision, 2026-12-26): beside the cargo checks it jammed CI.
 #
 #   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
 #   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
@@ -12,9 +16,7 @@ name: Bazel
 #   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
 #
 # Not a required check: cargo stays the build of record, a red run blocks no merge, and the
-# snapshot release (snapshot.yml) waits only on CI and Web. Like ci.yml, the `gate` job skips a
-# draft until it is marked ready for review or carries a `#forcebuild` comment (build-gate.yml,
-# forcebuild.yml). See docs/dev/guides/ci.md § Bazel check.
+# snapshot release (snapshot.yml) waits only on CI and Web. See docs/dev/guides/ci.md § Bazel check.
 #
 # Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
 # GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369), so this check needs #1369 on its base; the
@@ -36,14 +38,10 @@ on:
   # Every target, and the only runs that save the cache.
   push:
     branches: [master]
-  pull_request:
-    # The defaults plus `ready_for_review`, which is when a draft first builds.
-    types: [opened, synchronize, reopened, ready_for_review]
-  # A dispatch (and #forcebuild) builds every target.
+  # A dispatch, which is also what a `#forcebazel` comment sends, builds every target.
   workflow_dispatch:
 
-# One run per PR; a new push cancels the one in flight. `ref_name`, not `ref`: a `#forcebuild`
-# dispatch runs on refs/heads/<branch> while the PR's own runs report `head_ref` = <branch>.
+# One run per branch: a second `#forcebazel` on a PR replaces the run in flight.
 #
 # A master push is never cancelled: each one is the run that saves the cache, and cancelling it for
 # the next push would leave a busy master never saving. Master runs queue instead.
@@ -135,6 +133,8 @@ jobs:
           scripts/bazel-run.sh query //... --output=streamed_jsonproto > "$RUNNER_TEMP/bazel-query.jsonl"
           echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
 
+      # Pushes and dispatches build everything. The pull_request half has no trigger while the check runs
+      # on request only; it stays for the day Bazel is the build of record and runs on every PR again.
       # A pull_request's checkout is the merge commit; the diff runs from the merge-base with
       # origin/master to the PR head — cumulative, so a stacked PR builds its parents' changes too.
       - name: Select affected targets

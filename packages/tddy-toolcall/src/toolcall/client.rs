@@ -12,8 +12,6 @@
 
 use std::path::Path;
 
-use tddy_rpc::RpcClientTransport;
-
 /// The relay never initiates calls into `tddy-tools` over this connection — any inbound request
 /// here would be a bug, so it fails loudly rather than silently no-op'ing.
 struct NoCallbackToolcallService;
@@ -70,13 +68,14 @@ pub async fn dispatch_toolcall(
         .await
         .map_err(|e| format!("failed to connect to TDDY_SOCKET: {e}"))?;
     let (read_half, write_half) = tokio::io::split(stream);
-    let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        read_half,
-        write_half,
-        NoCallbackToolcallService,
+    let framing = crate::toolcall::stdio_framing().map_err(|e| e.to_string())?;
+    let tddy_stdio_contract::StdioConnection { client, run, .. } = framing.open(
+        Box::new(read_half),
+        Box::new(write_half),
+        std::sync::Arc::new(NoCallbackToolcallService),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(endpoint.run());
+    tokio::spawn(run);
 
     let payload = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
     let response_bytes = client

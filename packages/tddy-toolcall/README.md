@@ -1,6 +1,6 @@
 # tddy-toolcall
 
-The tool-call protocol between an agent's `tddy-tools` process and the host running its session: the relay listener (`ToolcallRpcService` over `tddy-rpc`/`tddy-stdio`), its client, and the channels submit results and transitions travel through.
+The tool-call protocol between an agent's `tddy-tools` process and the host running its session: the relay listener (`ToolcallRpcService` over `tddy-rpc` and the `StdioFraming` port), its client, and the channels submit results and transitions travel through.
 
 ## Quick Start
 
@@ -15,7 +15,8 @@ cargo test -p tddy-toolcall
 |---|---|
 | `tddy-workflow` | `ClarificationQuestion`, `QuestionOption` |
 | `tddy-session-actions` | `ListActions` / `InvokeAction` are answered in the listener |
-| `tddy-rpc`, `tddy-stdio` | framing and dispatch |
+| `tddy-rpc` | dispatch |
+| `tddy-stdio-contract` | the framing port, installed by the binary with `install_stdio_framing` |
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
 dependency order of every crate carved out of `tddy-core` and holds each at or under 10,000

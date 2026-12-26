@@ -393,6 +393,7 @@ async fn token_over(socket: &Path, session_id: &str) -> Result<String, String> {
 
 #[tokio::test]
 async fn a_tool_session_is_given_the_host_session_socket_whatever_its_recipe() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given recipes that spawn conversations and plain ones
     for recipe in ["grill-me", "review", "tdd", "bugfix"] {
         let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
@@ -412,6 +413,7 @@ async fn a_tool_session_is_given_the_host_session_socket_whatever_its_recipe() {
 
 #[tokio::test]
 async fn the_socket_a_session_is_given_is_owner_only_in_an_owner_only_directory() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a started tool session
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.start(ADA_PROJECT, "tdd").await;
@@ -436,6 +438,7 @@ async fn the_socket_a_session_is_given_is_owner_only_in_an_owner_only_directory(
 
 #[tokio::test]
 async fn a_resumed_session_is_given_the_same_socket_it_had() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a project, a session started on it, and another recorded for resume
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.start(ADA_PROJECT, "tdd").await;
@@ -456,6 +459,7 @@ async fn a_resumed_session_is_given_the_same_socket_it_had() {
 
 #[tokio::test]
 async fn the_socket_answers_the_started_sessions_project_account() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a project assigned to ada's account
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.start(ADA_PROJECT, "tdd").await;
@@ -470,6 +474,7 @@ async fn the_socket_answers_the_started_sessions_project_account() {
 
 #[tokio::test]
 async fn two_sessions_of_one_user_share_the_socket_and_are_answered_by_their_own_accounts() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given two projects of one owner, assigned to ada's and grace's accounts, one session each
     let world = a_world_with(&[
         (ADA_PROJECT, Some("acct-ada")),
@@ -498,6 +503,7 @@ async fn two_sessions_of_one_user_share_the_socket_and_are_answered_by_their_own
 
 #[tokio::test]
 async fn one_sessions_token_is_never_returned_for_another_sessions_id() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given ada's session, and grace's session on the same socket
     let world = a_world_with(&[
         (ADA_PROJECT, Some("acct-ada")),
@@ -521,6 +527,7 @@ async fn one_sessions_token_is_never_returned_for_another_sessions_id() {
 
 #[tokio::test]
 async fn an_unassigned_and_an_unknown_account_are_refused_distinctly_and_verbatim() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given one project assigning no account, and one assigning an account this host does not hold
     let world = a_world_with(&[(ADA_PROJECT, None), (GRACE_PROJECT, Some("acct-unknown"))]);
     world.start(ADA_PROJECT, "tdd").await;
@@ -550,6 +557,7 @@ async fn an_unassigned_and_an_unknown_account_are_refused_distinctly_and_verbati
 
 #[tokio::test]
 async fn a_github_token_in_the_daemons_environment_rescues_an_unassigned_project_from_nothing() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given GITHUB_TOKEN exported where the daemon runs, and a project assigning no account
     std::env::set_var("GITHUB_TOKEN", "ghp_from_the_daemons_environment");
     std::env::set_var("GH_TOKEN", "ghp_from_the_daemons_environment");
@@ -570,6 +578,7 @@ async fn a_github_token_in_the_daemons_environment_rescues_an_unassigned_project
 
 #[tokio::test]
 async fn a_deleted_session_is_no_longer_answered() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a started session that gets a token
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     let response = world
@@ -643,6 +652,7 @@ async fn tools_token_request_to_a_coder_started_with(
 #[tokio::test]
 async fn a_tools_token_request_reaches_the_assigned_account_through_the_coder_and_the_host_socket()
 {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a started tool session whose project is assigned ada's account, and the coder's own
     // listener built from the flags that session's coder was given
     let _turn = ONE_COMMUNICATING_LISTENER_AT_A_TIME.lock().await;
@@ -661,6 +671,7 @@ async fn a_tools_token_request_reaches_the_assigned_account_through_the_coder_an
 
 #[tokio::test]
 async fn a_coder_given_no_host_socket_refuses_a_token_request_as_having_no_credential_handler() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a coder started without --host-session-socket
     let _turn = ONE_COMMUNICATING_LISTENER_AT_A_TIME.lock().await;
 
@@ -706,6 +717,7 @@ async fn reaped(pid: libc::pid_t) {
 
 #[tokio::test]
 async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a started session whose coder stays alive until released, and which has a record on disk
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.hold_tools_until_released();
@@ -730,6 +742,7 @@ async fn a_tool_session_whose_process_has_stopped_is_no_longer_answered() {
 
 #[tokio::test]
 async fn a_resumed_session_stays_answered_when_its_earlier_process_stops() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a session started, then resumed, each coder held alive until released
     let world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.hold_each_tool_until_released();
@@ -752,6 +765,7 @@ async fn a_resumed_session_stays_answered_when_its_earlier_process_stops() {
 
 #[tokio::test]
 async fn after_a_daemon_restart_a_running_session_is_told_to_resume_and_then_is_answered() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a session that started before a restart and is still running
     let mut world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.start(ADA_PROJECT, "tdd").await;
@@ -781,6 +795,7 @@ async fn after_a_daemon_restart_a_running_session_is_told_to_resume_and_then_is_
 
 #[tokio::test]
 async fn after_a_daemon_restart_a_session_that_never_existed_is_not_told_to_resume() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a restarted daemon with a session of its own running
     let mut world = a_world_with(&[(ADA_PROJECT, Some("acct-ada"))]);
     world.restart_daemon().await;
@@ -838,6 +853,7 @@ fn serve_the_socket_of(
 
 #[tokio::test]
 async fn one_os_users_socket_cannot_fetch_another_os_users_session_token() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given two OS users' sockets over one registry, and a session registered as alice's
     // (a daemon cannot bind a socket for a second real OS user without privilege, so the two
     // services here are the daemon's own, over real sockets, with the owners named directly)
