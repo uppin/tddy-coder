@@ -37,9 +37,9 @@ the caller passes the port. The port is described in
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 550 | 547 |
-| `T` rows | 68 | 68 |
-| Deep fan-in of `tddy-fs` | 32 | 29 |
+| `P` rows | 530 | 527 |
+| `T` rows | 55 | 55 |
+| Deep fan-in of `tddy-fs` | 31 | 28 |
 
 | File (production lines) | Before | With the port | After |
 | --- | --- | --- | --- |
