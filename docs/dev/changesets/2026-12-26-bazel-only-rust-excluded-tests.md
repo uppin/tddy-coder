@@ -11,7 +11,9 @@ Bazel; the other eight already ran and were only still listed as `excluded`.
 
 - **`tddy-web`, `tddy-session-create-web`, `tddy-workqueue-web`**: file-only `BUILD.bazel` packages export what
   `tddy-tool-engine`'s tests read. `//:js-package-manifests` gives `work_queue_vocabulary` the other JavaScript
-  packages, without which its "must be absent" half passes on an empty runfiles tree.
+  packages, without which its "must be absent" half passes on an empty runfiles tree. A package that
+  has its own `BUILD.bazel` is outside that glob, so `scripts/bazel-excluded-tests.test.ts` asserts on the
+  checkout that the forbidden names are absent.
 - **`tddy-subagent-worktree`**: `run_in_conversation_acceptance` lives in the tests-only part
   `whole/wiring-tests`, because it drives the crate with `tddy-tool-engine`'s executor and a deep module may not
   depend on another, even in tests.

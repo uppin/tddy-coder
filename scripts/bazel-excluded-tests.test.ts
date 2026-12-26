@@ -47,6 +47,14 @@ describe("the web packages", () => {
   );
 });
 
+describe("the names from before the work queue", () => {
+  // `tddy-tool-engine`'s `work_queue_vocabulary` asserts these directories are absent. Under Bazel it sees
+  // only the packages with no BUILD.bazel of their own, so one that came back with one would pass it.
+  test.each(["tddy-pr-stack", "tddy-prstack-web"])("%s is not a package of the checkout", (pkg) => {
+    expect(existsSync(join(ROOT, "packages", pkg))).toBe(false);
+  });
+});
+
 describe("tddy-session-activity", () => {
   test("skips no in-crate test under Bazel", () => {
     // When

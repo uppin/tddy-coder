@@ -37,6 +37,8 @@ filegroup(
 # The manifest of every JavaScript package that has no BUILD.bazel of its own, for a test that asserts which
 # packages exist (`tddy-tool-engine`'s `work_queue_vocabulary`): without them a directory that must be absent
 # is absent from the runfiles whether or not the checkout has it.
+# A package with a BUILD.bazel is a Bazel package of its own, which this glob does not enter:
+# `scripts/bazel-excluded-tests.test.ts` asks the checkout itself that the forbidden names are not there.
 filegroup(
     name = "js-package-manifests",
     testonly = True,
