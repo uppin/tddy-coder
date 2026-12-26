@@ -6,10 +6,10 @@
 //! `fake_lsp` through a load the test ends itself, by creating a file.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_code_restructuring::backends::rust::{discard, RustBackend, SilenceBounds};
+use tddy_code_restructuring::backends::rust::{ProgressSink, RustBackend, SilenceBounds};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::{
     client_capabilities, server_settings, ItemPath, Overlay, RefactorOp, Resolution,
@@ -19,16 +19,37 @@ use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
 use tddy_task::TaskRegistry;
 
-/// How long a survey of a loading server is watched before the load is ended.
-const WHILE_LOADING: Duration = Duration::from_secs(1);
-
 /// How long a survey that has nothing left to wait for may take.
 const AN_ANSWER: Duration = Duration::from_secs(10);
+
+/// How often a backend under test says what it is waiting for, so that a test learns it is waiting.
+const A_SHORT_HEARTBEAT: Duration = Duration::from_millis(20);
+
+/// What the backends over one server have said while they worked.
+#[derive(Clone, Default)]
+struct Narration(Arc<Mutex<Vec<String>>>);
+
+impl Narration {
+    fn sink(&self) -> ProgressSink {
+        let lines = Arc::clone(&self.0);
+        Arc::new(move |line: &str| lines.lock().unwrap().push(line.to_string()))
+    }
+
+    /// Whether a wait in `stage` has said that the server is still loading.
+    fn says_it_waits_on_a_load_in(&self, stage: &str) -> bool {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.contains(stage) && line.contains("is still loading"))
+    }
+}
 
 struct AFakeServer {
     client: Arc<LspClient>,
     /// Creating this file ends the server's load.
     loaded: PathBuf,
+    narration: Narration,
     /// Holds the server's task for as long as the test runs.
     _registry: LspRegistry,
 }
@@ -48,7 +69,28 @@ impl AFakeServer {
     }
 
     fn a_backend(&self) -> RustBackend {
-        RustBackend::from_lsp_client(Arc::clone(&self.client), None, discard())
+        RustBackend::from_lsp_client(Arc::clone(&self.client), None, self.narration.sink())
+            .with_wait_heartbeat(A_SHORT_HEARTBEAT)
+    }
+
+    /// Until a backend says it is waiting out the server's load in `stage`, or `work` has ended
+    /// without doing so, which the test then reports.
+    async fn until_it_waits_on_the_load<T>(&self, stage: &str, work: &tokio::task::JoinHandle<T>) {
+        tokio::time::timeout(AN_ANSWER, async {
+            while !work.is_finished() && !self.narration.says_it_waits_on_a_load_in(stage) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("nothing was said about waiting in `{stage}`"));
+    }
+
+    /// The server exits with a request unanswered, as one that panics does.
+    async fn dies(&self) {
+        let _ = self
+            .client
+            .request_raw("tddy/dies", serde_json::Value::Null)
+            .await;
     }
 }
 
@@ -74,6 +116,7 @@ async fn a_server(root: &Path, args: &[&str]) -> AFakeServer {
     AFakeServer {
         client: Arc::clone(&service.client),
         loaded: root.join("loaded"),
+        narration: Narration::default(),
         _registry: registry,
     }
 }
@@ -189,9 +232,11 @@ async fn a_survey_waits_out_a_server_that_outlines_nothing_while_loading() {
     let workspace = a_workspace_with_a_caller_of_foo();
     let server = a_server_still_loading(workspace.path(), &[]).await;
 
-    // When the callers of the module are asked for, and the load ends a while later
+    // When the callers of the module are asked for, and the load ends once that is being waited out
     let survey = surveying_the_callers_of_the_module(server.a_backend(), workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("the outline of src/lib.rs", &survey)
+        .await;
     let answered_while_loading = survey.is_finished();
     server.finishes_loading();
     let callers = the_end_of(survey).await;
@@ -213,9 +258,11 @@ async fn a_module_that_declares_nothing_is_surveyed_once_the_server_has_loaded()
     let workspace = a_workspace_with_a_caller_of_foo();
     let server = a_server_still_loading(workspace.path(), &["--outlines-nothing"]).await;
 
-    // When the callers of the module are asked for, and the load ends a while later
+    // When the callers of the module are asked for, and the load ends once that is being waited out
     let survey = surveying_the_callers_of_the_module(server.a_backend(), workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("the outline of src/lib.rs", &survey)
+        .await;
     let answered_while_loading = survey.is_finished();
     server.finishes_loading();
     let callers = the_end_of(survey).await;
@@ -318,9 +365,11 @@ async fn a_document_gone_from_disk_is_closed_only_once_the_server_has_loaded() {
     .await;
     until_it_says_it_is_loading(&server).await;
 
-    // When an item of the file is resolved, and the load ends a while later
+    // When an item of the file is resolved, and the load ends once the close is being held
     let resolution = resolving_an_item_of_the_module(server.a_backend());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("before closing", &resolution)
+        .await;
     let sent_while_loading = document_sync_of_the_module(&server).await;
     server.finishes_loading();
     tokio::time::timeout(AN_ANSWER, resolution)
@@ -392,9 +441,11 @@ async fn a_rename_asks_a_loading_server_for_no_type_until_it_has_loaded() {
     )
     .await;
 
-    // When a function is renamed, and the load ends a while later
+    // When a function is renamed, and the load ends once that is being waited out
     let rename = renaming_foo(server.a_backend(), workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("warming the crate index", &rename)
+        .await;
     server.finishes_loading();
     let (_backend, outcome) = the_end_of_the_rename(rename).await;
 
@@ -416,9 +467,11 @@ async fn a_document_opened_during_the_load_leaves_the_server_able_to_rename_in_i
     )
     .await;
 
-    // When a function is renamed, and the load ends a while later
+    // When a function is renamed, and the load ends once that is being waited out
     let rename = renaming_foo(server.a_backend(), workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("warming the crate index", &rename)
+        .await;
     server.finishes_loading();
     let (_backend, outcome) = the_end_of_the_rename(rename).await;
 
@@ -443,9 +496,11 @@ async fn a_rename_after_a_manifest_edit_asks_for_no_type_until_the_server_has_re
     server.edits_the_manifest();
     until_it_says_it_is(&server, Load::UnderWay).await;
 
-    // When the function is renamed again, and the reload ends a while later
+    // When the function is renamed again, and the reload ends once that is being waited out
     let rename = renaming_foo(backend, workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("type inference", &rename)
+        .await;
     server.finishes_reloading();
     let (_backend, outcome) = the_end_of_the_rename(rename).await;
 
@@ -469,12 +524,40 @@ async fn a_rename_the_server_drops_to_reload_is_asked_again_only_once_it_has_rel
     server.finishes_loading();
     until_it_says_it_is(&server, Load::Over).await;
 
-    // When a function is renamed, and the reload ends a while later
+    // When a function is renamed, and the reload ends once that is being waited out
     let rename = renaming_foo(server.a_backend(), workspace.path());
-    tokio::time::sleep(WHILE_LOADING).await;
+    server
+        .until_it_waits_on_the_load("before asking textDocument/rename", &rename)
+        .await;
     server.finishes_reloading();
     let (_backend, outcome) = the_end_of_the_rename(rename).await;
 
     // Then the server renamed it
     outcome.expect("the rename resolves");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_waiting_out_the_load_of_a_server_that_exits_is_refused_with_its_exit() {
+    // Given a rename waiting out a server's load, with a bound on silence far past this test's
+    let workspace = a_workspace_declaring_foo();
+    let server = a_loading_server_that_outlines(workspace.path(), &["--answers-rename"]).await;
+    let backend = server.a_backend().with_silence_bounds(SilenceBounds {
+        loading: AN_ANSWER * 3,
+        ..SilenceBounds::default()
+    });
+    let rename = renaming_foo(backend, workspace.path());
+    server
+        .until_it_waits_on_the_load("warming the crate index", &rename)
+        .await;
+
+    // When the server exits
+    server.dies().await;
+    let (_backend, outcome) = the_end_of_the_rename(rename).await;
+
+    // Then the rename is refused as the server's defect, saying how it ended
+    let refusal = outcome.expect_err("nothing will answer");
+    assert!(
+        matches!(&refusal, RestructureError::ServerDefect(said) if said.contains("exit status: 101")),
+        "{refusal}"
+    );
 }
