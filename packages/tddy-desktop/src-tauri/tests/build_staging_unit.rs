@@ -12,7 +12,7 @@ use tddy_desktop::build_staging::{
 };
 
 struct ManifestFixture {
-    _root: tempfile::TempDir,
+    root: tempfile::TempDir,
     manifest_dir: PathBuf,
     out_dir: PathBuf,
 }
@@ -45,7 +45,7 @@ fn a_manifest_fixture() -> ManifestFixture {
         .expect("write icons/icon.png");
 
     ManifestFixture {
-        _root: root,
+        root,
         manifest_dir,
         out_dir,
     }
@@ -152,6 +152,23 @@ fn stages_manifest_config_capabilities_and_icons_into_a_writable_build_layout() 
             b"{\"identifier\": \"default\", \"windows\": [\"main\"]}\n",
         )
         .assert_staged_file_matches("icons/icon.png", b"png-bytes");
+}
+
+#[test]
+fn stages_the_workspace_manifest_above_the_staged_manifest_that_inherits_from_it() {
+    // Given a package in a workspace whose manifest holds the versions the package inherits
+    let fixture = a_manifest_fixture();
+    let workspace_manifest =
+        b"[workspace]\nmembers = [\"src-tauri\"]\n\n[workspace.dependencies]\nrstest = \"0.24\"\n";
+    fs::write(fixture.root.path().join("Cargo.toml"), workspace_manifest)
+        .expect("write the workspace manifest");
+
+    // When staging the manifest directory for tauri-build
+    let staged = stage_manifest_dir(&fixture.manifest_dir, &fixture.out_dir)
+        .expect("stage_manifest_dir succeeds");
+
+    // Then the workspace manifest sits above the staged one, where `workspace = true` is resolved from
+    staged.assert_staged_file_matches("../Cargo.toml", workspace_manifest);
 }
 
 #[test]

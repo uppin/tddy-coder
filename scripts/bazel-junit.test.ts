@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { junitOf, readTestlogs, type TargetLog } from "./bazel-junit";
+import { junitOf, parseCliArgs, readTestlogs, summaryOf, type TargetLog } from "./bazel-junit";
 
 /** The Bazel check's report names Rust tests, as the cargo jobs' reports do. */
 
@@ -167,6 +167,50 @@ function testlogsOfOneTarget({ errors }: { errors: number }): string {
   writeFileSync(join(target, "test.xml"), `<testsuites>\n  <testsuite name="t" failures="0" errors="${errors}">`);
   return testlogs;
 }
+
+describe("summaryOf", () => {
+  const aLog = (target: string, passed: boolean, lines: string[]): TargetLog => ({ target, passed, log: lines.join("\n") });
+
+  test("opens with the counts of every target together", () => {
+    const summary = summaryOf([
+      aLog("//a:one", true, ["test works ... ok", "test later ... ignored, needs a jail", "test result: ok."]),
+      aLog("//b:two", true, ["test also_works ... ok", "test result: ok."]),
+    ]);
+
+    expect(summary).toBe("3 tests run, 2 passed, 0 failed, 1 skipped\n");
+  });
+
+  test("names each failed test with its target and what it panicked with", () => {
+    const summary = summaryOf([
+      aLog("//a:one", false, [
+        "test adds ... FAILED",
+        "",
+        "failures:",
+        "",
+        "---- adds stdout ----",
+        "some logging",
+        "thread 'adds' panicked at a.rs:3:5:",
+        "one is not two",
+        "",
+        "failures:",
+        "test result: FAILED.",
+      ]),
+    ]);
+
+    expect(summary.split("\n").slice(0, 4)).toEqual([
+      "1 tests run, 0 passed, 1 failed, 0 skipped",
+      "✗ //a:one adds",
+      "    thread 'adds' panicked at a.rs:3:5:",
+      "    one is not two",
+    ]);
+    expect(summary).not.toContain("some logging");
+  });
+
+  test("the command takes a summary file beside the report, and does without one", () => {
+    expect(parseCliArgs(["--testlogs", "logs", "--out", "junit.xml", "--summary", "s.txt"]).summary).toBe("s.txt");
+    expect(parseCliArgs(["--testlogs", "logs", "--out", "junit.xml"]).summary).toBeUndefined();
+  });
+});
 
 describe("readTestlogs", () => {
   test("names each log's target and takes its verdict from test.xml", () => {
