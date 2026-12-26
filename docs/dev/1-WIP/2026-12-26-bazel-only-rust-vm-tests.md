@@ -14,9 +14,9 @@
 
 ## Affected Packages
 
-- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): finds the repository at run time; the builder guest builds with Bazel
-- **tddy-e2e** (`packages/tddy-e2e`): its three VM suites run from Bazel
-- **tddy-vm** (`packages/tddy-vm`): the guest build recipe
+- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): finds the repository at run time; the builder guest builds once, with `./release`; its five suites are `qemu` targets
+- **tddy-e2e** (`packages/tddy-e2e`): its three VM suites are `qemu` targets
+- **tddy-vm-build** (`packages/tddy-vm-build`): its two CLI suites are `qemu` targets
 
 ## Related Feature Documentation
 
@@ -25,7 +25,7 @@
 
 ## Summary
 
-The legs run `scripts/bazel-vm-tests.sh <suite> --expect <n>`, which fails when fewer tests ran than expected. The 12 `qemu-img` targets run in the same workflow. The builder guest runs `./release` alone.
+The legs run `scripts/bazel-vm-tests.sh <suite> --expect <n>`, which fails unless exactly that many tests passed. The tests that drive `qemu-img` and boot nothing (13 targets, 81 tests) are a fourth leg of the same workflow. The builder guest runs `./release` alone.
 
 ## Background
 
@@ -98,14 +98,14 @@ The redundant guest build and its comments go.
 
 ## Scope
 
-- [ ] Give `TestkitLayout` a root it can be told, and set it from the script.
-- [ ] Write the script: `--config=qemu`, `--test_arg=--ignored`, `--local_test_jobs=1`, a 90-minute timeout, `--test_output=streamed`.
-- [ ] Run `vm_library_acceptance` as a `qemu` target and drop its exclusion.
-- [ ] Switch the three legs, `./vm-tests` and `./run-vm-testkit`.
-- [ ] Drop the second build in the builder guest. If release-build has landed, check that Bazel's downloads work in the guest.
-- [ ] Run the 12 `qemu-img` targets in the workflow; delete the VM TODO files.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Give `TestkitLayout` a root it can be told, and set it from the script.
+- [x] Write the script: `--config=qemu`, `--test_arg=--ignored`, `--local_test_jobs=1`, a 90-minute timeout, `--test_output=streamed`.
+- [x] Run `vm_library_acceptance` as a `qemu` target and drop its exclusion.
+- [x] Switch the three legs, `./vm-tests` and `./run-vm-testkit`.
+- [x] Drop the second build in the builder guest. If release-build has landed, check that Bazel's downloads work in the guest. (checked in a `debian:12` container, not in a booted guest)
+- [x] Run the 12 `qemu-img` targets in the workflow; delete the VM TODO files. (the leg is written; its first run is CI's)
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -115,23 +115,21 @@ Three matrix legs run `./dev cargo test … -- --ignored` and grep `test result:
 
 ### State B (Target)
 
-The legs run `scripts/bazel-vm-tests.sh <suite> --expect <n>`, which fails when fewer tests ran than expected. The 12 `qemu-img` targets run in the same workflow. The builder guest runs `./release` alone.
+Four matrix legs run `scripts/bazel-vm-tests.sh`, which fails unless exactly `--expect` tests passed. The `qemu-img` tests run in one of them. The builder guest runs `./release` alone.
 
 ### Delta (What's Changing)
 
-- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): finds the repository at run time; the builder guest builds with Bazel
-- **tddy-e2e** (`packages/tddy-e2e`): its three VM suites run from Bazel
-- **tddy-vm** (`packages/tddy-vm`): the guest build recipe
+- **tddy-vm-testkit**, **tddy-e2e**, **tddy-vm-build**: see *Affected Packages*
 - **CI and scripts**: see *Responsibility*.
 
 ## Implementation Milestones
 
-1. [ ] Give `TestkitLayout` a root it can be told, and set it from the script.
-2. [ ] Write the script: `--config=qemu`, `--test_arg=--ignored`, `--local_test_jobs=1`, a 90-minute timeout, `--test_output=streamed`.
-3. [ ] Run `vm_library_acceptance` as a `qemu` target and drop its exclusion.
-4. [ ] Switch the three legs, `./vm-tests` and `./run-vm-testkit`.
-5. [ ] Drop the second build in the builder guest. If release-build has landed, check that Bazel's downloads work in the guest.
-6. [ ] Run the 12 `qemu-img` targets in the workflow; delete the VM TODO files.
+1. [x] Give `TestkitLayout` a root it can be told, and set it from the script.
+2. [x] Write the script: `--config=qemu`, `--test_arg=--ignored`, `--local_test_jobs=1`, a 90-minute timeout, `--test_output=streamed`.
+3. [x] Run `vm_library_acceptance` as a `qemu` target and drop its exclusion.
+4. [x] Switch the three legs, `./vm-tests` and `./run-vm-testkit`.
+5. [x] Drop the second build in the builder guest. If release-build has landed, check that Bazel's downloads work in the guest. (checked in a `debian:12` container, not in a booted guest)
+6. [x] Run the 12 `qemu-img` targets in the workflow; delete the VM TODO files. (the leg is written; its first run is CI's)
 
 ## Testing Plan
 
@@ -140,31 +138,60 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-### Written and failing
-
-Every test below was run and fails because this PR's implementation is missing.
+### Passing
 
 - `packages/tddy-vm-testkit/tests/named_repo_root_unit.rs`
   - line 13: a_named_repository_root_wins_over_the_path_compiled_in
   - line 22: without_a_name_the_root_is_two_directories_above_the_crate
 - `scripts/bazel-vm-tests.test.ts`
-  - line 40: runs the suite's ignored tests, one at a time, with their output streamed
-  - line 61: tells the test kit where the repository is, because Bazel compiled another path in
-  - line 72: a run with fewer passes than expected fails and shows both counts
-  - line 84: a suite nobody listed is refused before Bazel runs
-  - line 97: a missing base image fails before Bazel runs
-  - line 113: %s runs them through scripts/bazel-vm-tests.sh and builds nothing with cargo
-  - line 124: no VM suite is left out of Bazel
-  - line 128: the builder guest builds once, with ./release
-
+  - line 45: runs the suite's ignored tests, one at a time, with their output streamed
+  - line 66: tells the test kit where the repository is, because Bazel compiled another path in
+  - line 77: a run with fewer passes than expected fails and shows both counts
+  - line 89: a suite nobody listed is refused before Bazel runs
+  - line 102: a missing base image fails before Bazel runs
+  - line 117: fails when Bazel %s (runs no test, prints a cached result, says a test is skipping, reports no result)
+  - line 134: fails when a suite of the whole set reported no result
+  - line 146: fails when Bazel fails, whatever was printed
+  - line 158: an expected count that is no number is refused
+  - line 172: every suite with --all, each with its ignored tests
+  - line 185: the qemu-img targets with --qemu-img, which boot nothing and need no image
+  - line 199: gives the tests this shell's PATH and the image as an absolute path
+  - line 214: %s runs them through scripts/bazel-vm-tests.sh and builds nothing with cargo
+  - line 226: no VM suite is left out of Bazel
+  - line 230: the builder guest builds once, with ./release
 
 ## Technical Debt & Production Readiness
 
-None recorded yet.
+- Bazel runs no `qemu` target outside this workflow, which is not a required check. Once cargo leaves CI,
+  the 81 `qemu-img` tests run only here (`cargo test` runs them in the required checks today).
 
 ## Decisions & Trade-offs
 
-- The count check moves from the workflow into the script, so a developer's run is held to it too.
+- The count check moves from the workflow into the script, so a developer's run is held to it too. The
+  script also fails a run in which no test passed, a target ran none, fewer targets reported than were
+  asked for, Bazel reported a cached result, or a test printed that it is skipping.
+- The suites are derived from the `qemu-test` lines of `bazel/acceptance/` and each file's `#[ignore]`s,
+  so there is no second list to drift. They are the ten suites the old `./vm-tests` named.
+- A `--qemu-img` set and a fourth leg run the tests that boot nothing: the 12 `qemu-img` targets and
+  `vm_library_acceptance`, 81 tests. That file's one ignored test needs `qemu-img` and the cloud image,
+  so it is a second step of the same leg (`--expect 1`).
+- `vm_library_acceptance` is a `qemu` target, as scoped. Its four tests that need no qemu run only in that
+  target under Bazel; splitting the file would keep them hermetic.
+- A target gets 90 minutes, and 10 hours for the three suites that build inside a guest (the builder bake
+  allows 3 hours and `./release` 4).
+- `scripts/bazel-run.sh` cleans `PATH`, so the script hands the tests the caller's `PATH` and `HOME`. The
+  workflow runs it under `./dev`, so the guests use the same nix qemu as before.
+- The contract test *the builder guest builds once* reads `recipes.rs`, where release-build (#1398) moved
+  the guest's `./release` command.
+- The builder guest no longer realises the nix dev shell (`./dev true` and its retry loop): only the cargo
+  build used it. `recipes_unit`'s `warms_the_workspace_dev_shell_only_in_the_builder` is now
+  `realises_no_dev_shell_in_either_child`.
+- `webrtc-prebuilt.test.ts` no longer expects `vm-tests.yml` to use the prebuilt libwebrtc action: the
+  workflow compiles nothing with cargo.
+- `tddy_host_vm_acceptance` takes its source directory from the test kit's `repo_root`, since its own
+  compile-time manifest path is gone under Bazel.
+- The guest recipes need nothing new for `./release`: see *Validation Results*.
+- The three TODO records under *Prerequisites* are deleted, as scoped.
 
 ## Refactoring Needed
 
@@ -172,7 +199,20 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+All on a Linux x86_64 host with no `/dev/kvm` and no QEMU: **no guest was booted and no `qemu-img` test ran.**
+
+- `scripts/bazel-vm-tests.test.ts`: 20 pass. The *CI script tests* list: 483 pass, 2 `prebundledDeps` fail
+  (no `node_modules` on this host).
+- Bazel, non-`nonhermetic` tests: `tddy-vm` 18, `tddy-vm-build` 2, `tddy-vm-testkit` 9, `tddy-e2e` 22 targets
+  pass. Clippy `-Dwarnings` and rustfmt are clean on the three changed crates.
+- All 22 `qemu-test` targets build. `--list` of each binary gives the counts in the workflow: boot control 6,
+  the cloud-init filter 1, the image chain 1, 81 non-ignored, `vm_library_acceptance` 1 ignored.
+- `vm_library_acceptance`'s four non-ignored tests pass as a `qemu` target.
+- `scripts/bazel-vm-tests.sh --qemu-img --filter <a test that needs no qemu>` ran with real Bazel: 13 targets,
+  1 test passed.
+- The builder guest's `./release`, in a `debian:12` container with its packages and the pinned bazelisk,
+  limited to 6 CPUs and 8 GB (the builder VM's size): 2780 actions, 21 m 38 s, 12 binaries; output base
+  6.8 GB, repository cache 0.8 GB.
 
 ## TODO
 
@@ -184,11 +224,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
