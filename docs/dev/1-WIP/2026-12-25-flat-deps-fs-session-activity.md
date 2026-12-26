@@ -126,10 +126,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any): none new
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green (7 of 8; `P500` restored, see § Decisions)
+- [x] Guide § Allowlist numbers updated (`P` rows 537 → 530; § Metrics is the dated baseline, unchanged)
 
 ## Technical Changes
 
@@ -160,6 +160,20 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-session-activity.txt` (
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+- **`P500` kept** (`tddy-sandbox-qemu` → `tddy-fs`): own program, cut by the program-whole-parts node. The row and its
+  `MAY_STAY` line are restored exactly; the library takes the port and only `src/main.rs` builds `DiskFs`.
+- **Seam**: a struct that outlives the call takes `fs` at construction; a free function takes it as a parameter. A
+  convenience form that built `DiskFs` is deleted and its callers use the port form (`open_on`,
+  `list_sessions_in_dir_on`, `delete_session_directory_on`, `record_answer_wait_on`, ...).
+- **Callers in crates that still hold a `tddy-fs` row pass `tddy_fs::DiskFs`** until their own node.
+- **`start_agent_tmux_session` / `start_agent_tmux_session_via_shell` take `AgentTmuxStart`**: the added `fs` parameter
+  passed clippy's argument limit, and the struct already held every argument. Their two tests build the struct.
+- **Off-Bazel crates** (`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-daemon`, `tddy-telegram-control`,
+  `tddy-e2e`, `tddy-livekit-compat-tests`) were typechecked and clippied through temporary BUILD files, since deleted;
+  their tests did not run here. `tddy-desktop` was not compiled (one call site, `quit_flow.rs`): CI is its first build.
+- **Left on `std::fs`**: `tddy-host-roster`'s `session_source.rs` sessions-dir listing and `session_owners.rs`
+  `is_dir`, as before this change; they are not part of the cut edge.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -167,6 +181,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-session-activity.txt` (
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge (except `P500`, see § Decisions)
 - [ ] Validate changes
 - [ ] Wrap docs
