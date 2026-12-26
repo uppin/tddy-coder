@@ -288,6 +288,11 @@ modules' production edges went 21 → 15.
 586 → 577 `P` rows; the `T` rows stay at 68. It added the contract part `tddy-fs-contract` and the library part
 `tddy-fs-mem`, and `tddy-fs`'s fan-in from other deep modules' production edges went 68 → 59.
 
+`#flat-deps 6/15` (`#1376`) deleted 9 rows (`P412`, `P429`, `P450`, `P470`, `P481`, `P485`, `P496`, `P510`, `P538`):
+577 → 568 `P` rows; the `T` rows stay at 68. `tddy-fs`'s fan-in from other deep modules' production edges went
+59 → 50. `tddy-supervisor` keeps `P552`: it is its own program, so its row is cut by the node that moves program
+binaries into wiring parts.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
