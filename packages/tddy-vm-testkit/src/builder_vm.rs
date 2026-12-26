@@ -21,9 +21,9 @@ use crate::env_file::configured_base_image;
 use crate::guest::{read_only_share, writable_share, BootedGuest};
 use crate::layout::{TestkitLayout, BUILDER_IMAGE_NAME, NIX_BASE_IMAGE_NAME};
 use crate::recipes::{
-    builder_user_data, deployed_binaries, install_bundle_paths, nix_base_user_data, DIST_MOUNT_TAG,
-    GUEST_CHECKOUT_DIR, GUEST_DIST_MOUNT, GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, SOURCE_NIX_PROFILE,
-    TDDY_SERVICE_USERNAME,
+    builder_release_commands, builder_sync_command, builder_user_data, deployed_binaries,
+    install_bundle_paths, nix_base_user_data, DIST_MOUNT_TAG, GUEST_CHECKOUT_DIR, GUEST_DIST_MOUNT,
+    GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, SOURCE_NIX_PROFILE, TDDY_SERVICE_USERNAME,
 };
 
 /// The name the developer-supplied cloud image is imported under.
@@ -60,12 +60,13 @@ pub struct BuiltBinaries {
     /// A tarball of the `/nix/store` paths these binaries were linked against, unpacked at
     /// `/` in the guest before anything execs them.
     ///
-    /// `Some` when the binaries were built somewhere the guest does not share a store with
-    /// — a CI runner, say. Their ELF interpreter and RPATH are absolute store paths, so a
+    /// `Some` when the dist directory carries one: binaries linked in a nix shell the guest
+    /// shares no store with. Their ELF interpreter and RPATH are absolute store paths, so a
     /// guest missing them cannot `execve` the binary at all: the kernel returns ENOENT for
     /// the *interpreter*, and systemd reports `203/EXEC` on a file that is plainly there.
     ///
-    /// `None` when the guest built them itself and already has every path they name.
+    /// `None` when there is nothing to bring: binaries Bazel links name the system loader,
+    /// and binaries the guest built itself already have every path they name.
     pub loader_closure: Option<PathBuf>,
 }
 
@@ -75,17 +76,16 @@ impl BuiltBinaries {
     ///
     /// The builder guest exists because a macOS host cannot emit Linux ELF. That is not a
     /// universal constraint: on a Linux x86_64 machine — a CI runner, say — `./release`
-    /// produces exactly the same binaries in minutes, and paying for a guest to rebuild
-    /// them buys nothing. This is the seam for that case, and it validates rather than
+    /// produces Linux binaries directly, and paying for a guest to rebuild them buys
+    /// nothing. This is the seam for that case, and it validates rather than
     /// trusts: a dist directory missing a binary would otherwise fail much later, inside a
     /// guest, as an install that cannot find its own payload.
     ///
     /// The directory is flat and named the way [`BuilderVm::build_release`] leaves it —
     /// [`deployed_binaries`] by their own names, [`install_bundle_paths`] by their staged
-    /// ones.
+    /// ones. A [`LOADER_CLOSURE_FILENAME`] beside them is carried along when it is there.
     pub fn from_dist_dir(dist_dir: impl Into<PathBuf>) -> Result<Self> {
         let dist_dir = dist_dir.into();
-        let loader_closure = dist_dir.join(LOADER_CLOSURE_FILENAME);
         let binaries = deployed_binaries()
             .into_iter()
             .map(|name| dist_dir.join(name))
@@ -98,7 +98,6 @@ impl BuiltBinaries {
         let missing = binaries
             .iter()
             .chain(install_bundle.iter())
-            .chain(std::iter::once(&loader_closure))
             .filter(|path| !path.exists())
             .map(|path| path.display().to_string())
             .collect::<Vec<_>>();
@@ -110,11 +109,13 @@ impl BuiltBinaries {
             ));
         }
 
+        let loader_closure = Some(dist_dir.join(LOADER_CLOSURE_FILENAME)).filter(|p| p.exists());
+
         Ok(Self {
             dist_dir,
             binaries,
             install_bundle,
-            loader_closure: Some(loader_closure),
+            loader_closure,
         })
     }
 
@@ -130,8 +131,8 @@ impl BuiltBinaries {
     }
 }
 
-/// The tarball `BuiltBinaries::from_dist_dir` expects beside the binaries, holding the
-/// `/nix/store` closure they were linked against.
+/// The tarball a dist directory holds beside binaries linked in a nix shell: the `/nix/store`
+/// closure they were linked against.
 pub const LOADER_CLOSURE_FILENAME: &str = "nix-closure.tar.gz";
 
 /// The builder guest.
@@ -231,32 +232,22 @@ impl BuilderVm {
             .run_on_console(&mount_dist, Duration::from_secs(120))
             .await?;
 
-        // Re-sync rather than re-bake: this is what makes a code change cost a boot. The
-        // exclusions keep host build state out — `target` in particular holds Mach-O
-        // objects that would poison the guest's own `target`.
+        // Re-sync rather than re-bake: this is what makes a code change cost a boot.
         progress("syncing the working copy into the guest");
         guest
-            .run_on_console(
-                &format!(
-                    "sudo rsync -a --delete --exclude=/.nix-profile --exclude=/target \
-                     --exclude=/node_modules --exclude=/tmp --exclude=/.git \
-                     {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/ && sudo chown -R \
-                     {TDDY_SERVICE_USERNAME}: {GUEST_CHECKOUT_DIR}"
-                ),
-                Duration::from_secs(900),
-            )
+            .run_on_console(&builder_sync_command(), Duration::from_secs(900))
             .await?;
 
-        progress("running ./release in the guest (incremental against the kept target/)");
+        let [prerequisites, release] = builder_release_commands();
+        progress("checking that the guest has what ./release needs");
         guest
-            .run_on_console(
-                &format!("cd {GUEST_CHECKOUT_DIR} && {SOURCE_NIX_PROFILE} && ./release"),
-                RELEASE_TIMEOUT,
-            )
+            .run_on_console(&prerequisites, Duration::from_secs(900))
             .await?;
 
-        // `./release` does not build the jailed payload, but a sandbox spawn execs it, so
-        // a jail fails without it on disk.
+        progress("running ./release in the guest (incremental against the kept Bazel output base)");
+        guest.run_on_console(&release, RELEASE_TIMEOUT).await?;
+
+        // A sandbox spawn execs the jailed payload, so a jail fails without it on disk.
         progress("building tddy-sandbox-runner");
         guest
             .run_on_console(

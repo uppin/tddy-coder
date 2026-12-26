@@ -9,7 +9,9 @@
 
 use std::path::PathBuf;
 
-use tddy_e2e::dev_script_contract::{read_repo_file, shell_code_lines, RUNTIME_BINARIES_SCRIPT};
+use tddy_e2e::dev_script_contract::{
+    read_repo_file, release_builds, shell_code_lines, RUNTIME_BINARIES_SCRIPT,
+};
 
 const HELPER: &str = "tddy-git-clone";
 
@@ -39,7 +41,7 @@ fn install_ships_the_clone_helper_beside_the_daemon() {
 #[test]
 fn release_builds_the_clone_helper() {
     assert!(
-        the_script("release").contains(&format!("-p {HELPER}")),
+        release_builds(&repo_root(), HELPER),
         "`./release` does not build {HELPER}, so there is nothing for install to ship"
     );
 }

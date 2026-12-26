@@ -23,6 +23,11 @@ def _without(files, removed):
 
 _GIT_STUB = "//packages/tddy-git-stub:bin-tddy-git-stub"
 
+# The version every workspace manifest declares, compiled in as `CARGO_PKG_VERSION` as cargo does (rules_rust's
+# default is "0.0.0", which the shipped binaries would report). `scripts/release-build-ci.test.ts` holds it to
+# the manifests.
+_VERSION = "0.1.0"
+
 # What a `cargo check` and the `rustfmt` after it need, all from the one toolchain repository: `bin/{cargo,rustc,rustfmt}` and
 # the libraries `rustc` finds relative to itself.
 _TOOLCHAIN = [
@@ -59,6 +64,7 @@ def tddy_rust_api(crate_name, crates = [], deps = [], proc_macro_crates = [], ed
         deps = ["@crates//:" + name for name in crates] + deps,
         proc_macro_deps = ["@crates//:" + name for name in proc_macro_crates],
         edition = edition,
+        version = _VERSION,
         visibility = ["//visibility:public"],
     )
 
@@ -70,6 +76,7 @@ def tddy_rust_crate(
         proc_macro_deps = [],
         crate_features = [],
         bins = {},
+        examples = {},
         lib = True,
         excluded_tests = [],
         nonhermetic_tests = [],
@@ -105,6 +112,8 @@ def tddy_rust_crate(
     - `name` — the `rust_library` (crate name with `_`); for a bin-only package (`lib = False`), the
       `rust_binary` of its single `[[bin]]`. A package with neither (`lib = False`, no `bins`) has only its `test-<stem>` targets.
     - `bin-<bin>` — a `rust_binary` per entry of `bins` (Cargo `[[bin]]` name → its source file).
+    - `example-<name>` — a `rust_binary` per entry of `examples` (`examples/<name>.rs`), with the dev-dependencies
+      cargo gives an example, so `testonly`.
     - `<name>-unit` — the in-crate `#[cfg(test)]` tests (`cargo test --lib`).
     - `test-<stem>` — one `rust_test` per `tests/<stem>.rs` (`cargo test --test <stem>`); files under
       `tests/<dir>/` are support modules shared by every integration test.
@@ -124,6 +133,7 @@ def tddy_rust_crate(
         crate_features: the package's own features as cargo resolves them for the workspace.
         bins: Cargo `[[bin]]` name → source file, for a package that has a library too.
         lib: False for a bin-only package; `bins` then holds its one binary.
+        examples: Cargo example name → source file. The package needs a library.
         excluded_tests: `tests/<stem>.rs` files left out of Bazel; each is named in a TODO.
         nonhermetic_tests: `tests/<stem>.rs` files that require host capabilities Bazel's sandbox
             cannot provide (e.g. `qemu-img` / `qemu-system-*` from the nix dev shell, a real
@@ -247,6 +257,7 @@ def tddy_rust_crate(
             build_script_env = {"PROTOC": "$(execpath //bazel:protoc)"} if protoc else {},
             crate_features = crate_features,
             edition = edition,
+            version = _VERSION,
             rustc_env = rustc_env,
             target_compatible_with = target_compatible_with,
         )
@@ -302,6 +313,7 @@ def tddy_rust_crate(
 
     common = dict(
         edition = edition,
+        version = _VERSION,
         crate_features = crate_features,
         compile_data = compile_data,
         rustc_env = rustc_env,
@@ -333,6 +345,7 @@ def tddy_rust_crate(
                 args = unit_test_args,
                 env = run_env,
                 edition = edition,
+                version = _VERSION,
                 crate_features = crate_features,
                 rustc_env = test_env,
                 testonly = True,
@@ -348,6 +361,7 @@ def tddy_rust_crate(
                     args = ["--exact"] + nonhermetic_unit_tests,
                     env = run_env,
                     edition = edition,
+                    version = _VERSION,
                     crate_features = crate_features,
                     rustc_env = test_env,
                     tags = [
@@ -385,6 +399,27 @@ def tddy_rust_crate(
             **common
         )
 
+    # Cargo builds an example against the library with the dev-dependencies too, so it is `testonly` like a test.
+    if examples and not lib:
+        fail("examples need lib = True")
+    for example_name, example_src in examples.items():
+        rust_binary(
+            name = "example-" + example_name,
+            crate_name = example_name.replace("-", "_"),
+            srcs = [example_src],
+            crate_root = example_src,
+            deps = lib_deps + normal_deps + test_deps,
+            proc_macro_deps = normal_proc_macros + test_proc_macros,
+            edition = edition,
+            version = _VERSION,
+            crate_features = crate_features,
+            compile_data = _without(package_files, [example_src]) + lib_compile_data,
+            rustc_env = rustc_env,
+            testonly = True,
+            target_compatible_with = target_compatible_with,
+            visibility = visibility,
+        )
+
     # A dict names each file's own capability (or capabilities); a list gives every file `nonhermetic_tag`.
     if type(nonhermetic_tests) != "dict":
         nonhermetic_tests = {test_src: nonhermetic_tag for test_src in nonhermetic_tests}
@@ -411,6 +446,7 @@ def tddy_rust_crate(
             data = package_files + test_data + extra_data + bin_data,
             env = run_env,
             edition = edition,
+            version = _VERSION,
             # cargo builds a package's integration tests with the package's features on.
             crate_features = crate_features,
             compile_data = _without(package_files, test_srcs) + test_compile_data,
@@ -443,6 +479,7 @@ def tddy_rust_crate(
             data = package_files + test_data + extra_data + bin_data,
             env = run_env,
             edition = edition,
+            version = _VERSION,
             crate_features = crate_features,
             compile_data = _without(package_files, test_srcs) + test_compile_data,
             rustc_env = test_env,

@@ -6,6 +6,7 @@ load(":linux_sysroot.bzl", "linux_sysroot")
 load(":protoc.bzl", "protoc")
 
 exports_files([
+    "binaries.tsv",
     "khronos-api-relative-paths.patch",
     "khronos-egl-no-pkg-config.patch",
     "libspa-sys-manifest-dir.patch",
