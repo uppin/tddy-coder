@@ -31,6 +31,7 @@ pub(super) mod scope;
 pub(super) mod sites;
 pub(super) mod text;
 pub(super) mod use_path;
+mod users;
 
 use std::collections::BTreeMap;
 

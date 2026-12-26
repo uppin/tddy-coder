@@ -23,8 +23,9 @@ use super::preflight::names_declared_in;
 use super::reach;
 use super::rebase::{self, Modules};
 use super::scope::Scope;
-use super::sites::{edits_for_file, module_of_file, Context, Qualifiers, Site};
+use super::sites::{edits_for_file, Context, Qualifiers, Site};
 use super::text::{applied, enclosing_modules, line_end, line_start, use_insertion, Edit};
+use super::users::users_of;
 use super::Reach;
 use crate::edit::VisibilityChange;
 use crate::plan::Reexport;
@@ -311,31 +312,6 @@ fn widen_reached_items(
         }
     }
     Ok(())
-}
-
-/// The modules that name the item from outside the lines that move, or `None` when a file outside
-/// the crate does, which only a `pub` item can have.
-pub(super) fn users_of(
-    moving: &Moving<'_>,
-    texts: &BTreeMap<String, String>,
-    region: &Range<usize>,
-    name: &str,
-) -> Option<Vec<Vec<String>>> {
-    let mut users = Vec::new();
-    for site in moving.sites.iter().filter(|site| site.name == name) {
-        if site.path == moving.source_file && region.contains(&site.offset) {
-            continue;
-        }
-        let base = module_of_file(
-            moving.workspace.fs,
-            moving.workspace.root,
-            &moving.package.crate_name,
-            &site.path,
-        )?;
-        let inside = enclosing_modules(&texts[&site.path], site.offset);
-        users.push(base.into_iter().chain(inside).collect());
-    }
-    Some(users)
 }
 
 fn repoint_callers(

@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::super::module_reparent::declaration;
-use super::assemble::{users_of, Moving};
+use super::assemble::Moving;
 use super::creation;
 use super::destination::{find_module, Lookup, Package};
 use super::scope::Scope;
 use super::text::{identifiers_in, Edit};
+use super::users::users_of;
 use crate::crate_move::source_scan::{items_of_module, UseLeaf};
 use crate::registry::Workspace;
 use crate::Result;

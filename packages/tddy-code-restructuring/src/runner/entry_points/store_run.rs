@@ -477,8 +477,7 @@ pub fn refuse_a_stale_pending_op(
                 plan: key.to_string(),
                 op: id.to_string(),
                 reason: found.reason.to_string(),
-                written_by: resume::written_by_run(store.fs(), &journal, store.root(), &paths)?
-                    .map(Box::new),
+                written_by: resume::written_by(store, &journal, &paths)?,
             });
         }
     }
