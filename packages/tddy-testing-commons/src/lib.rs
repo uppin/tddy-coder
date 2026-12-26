@@ -13,6 +13,8 @@ pub mod fs;
 #[cfg(unix)]
 pub mod gh_cli;
 pub mod git_stub;
+#[cfg(unix)]
+pub mod os_user;
 pub mod process_env;
 #[cfg(unix)]
 pub mod remote_target;
