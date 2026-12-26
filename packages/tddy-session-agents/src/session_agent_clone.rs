@@ -26,7 +26,6 @@ use std::time::Duration;
 use prost::Message as _;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel::peer_forwarding::{daemon_rpc_identity, session_room_name, CommonRoom};
-use tddy_fs::Fs as _;
 use tddy_room_client::{RoomConnector, RoomSession};
 
 use crate::room_access::clone_room_join;
@@ -441,6 +440,7 @@ impl HostedAgentClones {
 
 /// Everything the owning daemon needs to turn a fresh `workspace` checkout into a live mirror.
 pub struct CloneMirrorSpec {
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The facilitating daemon's session this checkout mirrors.
     pub session_id: String,
     pub facilitating_daemon_instance_id: String,
@@ -832,6 +832,7 @@ struct CloneMirror {
     /// facilitating daemon (PRD AC37). `None` → fetch reads `project_repo_path` on a shared
     /// filesystem.
     ssh_command: Option<String>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl CloneMirror {
@@ -853,9 +854,7 @@ impl CloneMirror {
         let marker_path = spec
             .worktree_path
             .join(tddy_session_sync::mirror::MARKER_FILENAME);
-        // `DiskFs`, not a port parameter: the mirror below is opened on the real disk by
-        // `tddy-session-sync`, so the marker must land on the same filesystem it reads.
-        tddy_fs::DiskFs
+        spec.fs
             .write(
                 &marker_path,
                 &serde_json::to_vec_pretty(&marker)
@@ -867,7 +866,7 @@ impl CloneMirror {
                     spec.worktree_path.display()
                 ))
             })?;
-        let mirror = Mirror::open_or_create(&tddy_fs::DiskFs, &spec.worktree_path, marker)
+        let mirror = Mirror::open_or_create(&*spec.fs, &spec.worktree_path, marker)
             .map_err(|e| Status::internal(e.to_string()))?;
         // The transport-shim env var, only when this checkout was provisioned from the facilitating
         // daemon. `tddy-remote-git-repo` takes its daemon URL and session token as `--long` flags on
@@ -880,6 +879,7 @@ impl CloneMirror {
             )
         });
         Ok(Self {
+            fs: spec.fs.clone(),
             mirror,
             worktree_path: spec.worktree_path.clone(),
             project_repo_path: spec.project_repo_path.clone(),
@@ -964,7 +964,7 @@ impl CloneMirror {
         // that was — so the applied sequence stays where it is. Claiming a tick this restore did not
         // demonstrably include would skip the next delta and drift with nothing reporting it.
         self.mirror
-            .record_restored(&tddy_fs::DiskFs, applied)
+            .record_restored(&*self.fs, applied)
             .map_err(|e| e.to_string())?;
         self.restored_at_seq = applied;
         Ok(())
@@ -1029,7 +1029,7 @@ impl CloneMirror {
         let delta = self.fetch_delta(link, &call_id).await?;
         match self
             .mirror
-            .apply(&tddy_fs::DiskFs, &delta)
+            .apply(&*self.fs, &delta)
             .map_err(|e| e.to_string())?
         {
             ApplyOutcome::Applied => {

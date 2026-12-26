@@ -42,6 +42,7 @@ pub(crate) enum ConversationStatus {
 /// A failure to append is logged and not returned, and nothing is published for it: the row is what a reader sees
 /// while a turn waits, and the turn itself is not affected by it, so no caller treats it as fatal.
 pub(crate) fn record(
+    fs: &dyn tddy_fs_contract::Fs,
     activity: &AgentActivityHub,
     session_dir: &Path,
     session_id: &str,
@@ -49,7 +50,7 @@ pub(crate) fn record(
     status: ConversationStatus,
 ) {
     let row = status_row(conversation_id, status);
-    match append_agent_activity_on(&tddy_fs::DiskFs, session_dir, &row) {
+    match append_agent_activity_on(fs, session_dir, &row) {
         Ok(()) => activity.publish(session_id, row),
         Err(e) => log::warn!(
             target: "tddy_session_agents::conversation_status",

@@ -28,6 +28,7 @@ use crate::seed_codebase::read_session_metadata;
 /// `coding_agents` declares with a transport, then its `allowed_agents` ids `coding_agents` declares
 /// ACP agents (`tddy_coding_subagent::coding_agent_defs_from`).
 pub fn coding_agent_defs_for(
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     config: &DaemonConfig,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
@@ -37,12 +38,7 @@ pub fn coding_agent_defs_for(
         .iter()
         .map(|agent| (agent.id.clone(), agent.label.clone()))
         .collect();
-    coding_agent_defs_in(
-        &tddy_fs::DiskFs,
-        coding_agents,
-        &tddy_data_dir.join("agents"),
-        &allowed,
-    )
+    coding_agent_defs_in(fs, coding_agents, &tddy_data_dir.join("agents"), &allowed)
 }
 
 /// The roster entry attaching `def` produces. A coding agent replaces no tool and carries no tool
@@ -162,13 +158,14 @@ pub(crate) fn session_worktree(
 /// Start the coding agent `launch` names through `launcher` and open its conversation: a headless
 /// conversation for a headless harness, an ACP session for any other.
 pub async fn start_coding_agent_session(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     launcher: &dyn CodingAgentLauncher,
     launch: &CodingAgentLaunch,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Result<CodingAgentSession, Status> {
     match harness_transport(coding_agents, &launch.def.harness) {
-        Some(Transport::Headless) => start_headless_session(launcher, launch).await,
-        Some(Transport::Acp) | None => start_acp_session(launcher, launch, coding_agents).await,
+        Some(Transport::Headless) => start_headless_session(fs, launcher, launch).await,
+        Some(Transport::Acp) | None => start_acp_session(fs, launcher, launch, coding_agents).await,
     }
 }
 
@@ -203,6 +200,7 @@ fn acp_usage_tap(
 
 /// A headless conversation: the launcher's CLI command, run once per turn on the def's model.
 async fn start_headless_session(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     launcher: &dyn CodingAgentLauncher,
     launch: &CodingAgentLaunch,
 ) -> Result<CodingAgentSession, Status> {
@@ -214,18 +212,15 @@ async fn start_headless_session(
         .map_err(refused)?;
     // The CLI runs the model the session reports, whatever model the launcher named.
     command.model = Some(launch.def.model.clone());
-    CodingAgentSession::start_headless(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        command,
-        launch.def.model.clone(),
-    )
-    .await
-    .map_err(refused)
+    CodingAgentSession::start_headless(fs, command, launch.def.model.clone())
+        .await
+        .map_err(refused)
 }
 
 /// An ACP session: the agent's command, its MCP servers, and the session opened over it. The MCP
 /// servers are settled first, so a refusal there never leaves a process started as another user.
 async fn start_acp_session(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     launcher: &dyn CodingAgentLauncher,
     launch: &CodingAgentLaunch,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
@@ -252,24 +247,10 @@ async fn start_acp_session(
     let model = launch.def.model.clone();
     match transport {
         AgentTransport::Command(command) => {
-            CodingAgentSession::start(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                command,
-                open,
-                model,
-                hooks,
-            )
-            .await
+            CodingAgentSession::start(fs, command, open, model, hooks).await
         }
         AgentTransport::Stream(stream) => {
-            CodingAgentSession::start_over(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                stream,
-                open,
-                model,
-                hooks,
-            )
-            .await
+            CodingAgentSession::start_over(fs, stream, open, model, hooks).await
         }
     }
     .map_err(refused)
@@ -287,7 +268,7 @@ impl AgentRoster {
             return;
         }
         if let Err(e) = tddy_coding_subagent::launcher::close_headless_conversation_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.tddy_data_dir,
             conversation_id,
         ) {
@@ -299,9 +280,14 @@ impl AgentRoster {
 
     /// The coding agent this daemon offers under `name`, if any.
     pub(crate) fn coding_agent_def(&self, name: &str) -> Option<CodingAgentDef> {
-        coding_agent_defs_for(&self.tddy_data_dir, &self.config, &self.coding_agents)
-            .into_iter()
-            .find(|def| def.name == name)
+        coding_agent_defs_for(
+            &*self.fs,
+            &self.tddy_data_dir,
+            &self.config,
+            &self.coding_agents,
+        )
+        .into_iter()
+        .find(|def| def.name == name)
     }
 
     /// The GitHub user `session_token` authenticates.
@@ -338,7 +324,7 @@ impl AgentRoster {
                 record.agent_id
             ))
         })?;
-        let metadata = read_session_metadata(session_id, session_dir)?;
+        let metadata = read_session_metadata(&*self.fs, session_id, session_dir)?;
         let managed = metadata.managed_codebase;
         refuse_in_managed_session(
             session_id,
@@ -386,6 +372,7 @@ impl AgentRoster {
             tddy_core::AgentPlacementRecord::Shared => None,
             tddy_core::AgentPlacementRecord::Clone => {
                 let worktree = crate::clone_placement::open_conversation_worktree(
+                    self.fs.clone(),
                     &launch.worktree,
                     session_id,
                     conversation_id,
@@ -398,9 +385,15 @@ impl AgentRoster {
                 Some(worktree)
             }
         };
-        let session =
-            start_coding_agent_session(launcher.as_ref(), &launch, &self.coding_agents).await?;
+        let session = start_coding_agent_session(
+            self.fs.clone(),
+            launcher.as_ref(),
+            &launch,
+            &self.coding_agents,
+        )
+        .await?;
         let session = match register_usage_conversation(
+            &self.fs,
             &self.coding_agents,
             session_dir,
             &launch,
@@ -442,6 +435,7 @@ impl AgentRoster {
 /// `aggregate: last` would not answer it either (`#usage-binding 4/5`); it needs a per-record input
 /// read the binding has no field for.
 fn register_usage_conversation(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
     session_dir: &Path,
     launch: &CodingAgentLaunch,
@@ -451,8 +445,7 @@ fn register_usage_conversation(
 ) -> Option<tddy_coding_subagent::UsageReading> {
     let spec_id = launch.def.harness.as_str();
     let section = coding_agents.get(spec_id)?.agent.usage.clone()?;
-    let parent_id =
-        tddy_usage::read_usage_context_on(&tddy_fs::DiskFs, session_dir)?.conversation_id?;
+    let parent_id = tddy_usage::read_usage_context_on(&**fs, session_dir)?.conversation_id?;
     let registered = tddy_usage::RegisteredConversation {
         spec_id: spec_id.to_string(),
         conversation_id: conversation_id.to_string(),
@@ -461,13 +454,12 @@ fn register_usage_conversation(
         parent_id,
         agent_label: agent_name.to_string(),
     };
-    if let Err(e) = tddy_usage::register_conversation_on(&tddy_fs::DiskFs, session_dir, &registered)
-    {
+    if let Err(e) = tddy_usage::register_conversation_on(&**fs, session_dir, &registered) {
         log::warn!("usage: could not register conversation {conversation_id}: {e}");
         return None;
     }
     Some(tddy_coding_subagent::UsageReading {
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs: fs.clone(),
         section,
         ctx: tddy_usage::UsageContext {
             agent_home,
@@ -510,7 +502,7 @@ mod usage_registration_tests {
 
     fn a_session_with_a_main_conversation(session_dir: &Path, spec_id: &str) {
         write_usage_context_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             session_dir,
             &UsageContextFile {
                 spec_id: spec_id.to_string(),
@@ -551,6 +543,7 @@ mod usage_registration_tests {
 
         // When
         let reading = register_usage_conversation(
+            &tddy_fs_testing::disk_fs(),
             &registry,
             session_dir.path(),
             &a_launch(&spec_id, session_dir.path()),
@@ -558,9 +551,10 @@ mod usage_registration_tests {
             "fix-the-parser",
             SUBAGENT_CONVERSATION,
         );
-        let rows = gather_session_usage_for_on(&tddy_fs::DiskFs, session_dir.path(), &|id| {
-            registry.get(id).and_then(|s| s.agent.usage.clone())
-        });
+        let rows =
+            gather_session_usage_for_on(&tddy_fs_testing::DiskFs, session_dir.path(), &|id| {
+                registry.get(id).and_then(|s| s.agent.usage.clone())
+            });
 
         // Then
         assert!(reading.is_some(), "a binding was attached to the session");
@@ -580,6 +574,7 @@ mod usage_registration_tests {
         let session_dir = tempfile::tempdir().unwrap();
 
         let reading = register_usage_conversation(
+            &tddy_fs_testing::disk_fs(),
             &registry,
             session_dir.path(),
             &a_launch(&spec_id, session_dir.path()),
@@ -589,9 +584,10 @@ mod usage_registration_tests {
         );
 
         assert!(reading.is_none());
-        assert!(
-            tddy_usage::registered_conversations_on(&tddy_fs::DiskFs, session_dir.path())
-                .is_empty()
-        );
+        assert!(tddy_usage::registered_conversations_on(
+            &tddy_fs_testing::DiskFs,
+            session_dir.path()
+        )
+        .is_empty());
     }
 }

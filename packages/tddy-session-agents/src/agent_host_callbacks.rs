@@ -120,12 +120,15 @@ pub struct AgentRoster {
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn AgentHostCallbacks>,
+    /// Where session, project and agent-def files are read and written.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl AgentRoster {
     /// The fields as the borrowed view the functions in `tddy-session-agents` take.
     pub(crate) fn state(&self) -> AgentRosterState<'_> {
         AgentRosterState {
+            fs: &self.fs,
             config: &self.config,
             tddy_data_dir: &self.tddy_data_dir,
             user_resolver: &self.user_resolver,

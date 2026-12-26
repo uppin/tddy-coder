@@ -257,7 +257,7 @@ impl AgentRoster {
         codebase_session_id: &str,
     ) -> Result<(), Status> {
         let session_dir = session_dir_lookup::session_dir_for(&self.tddy_data_dir, session_id)?;
-        if !records_a_session(&session_dir)? {
+        if !records_a_session_on(&*self.fs, &session_dir)? {
             return Ok(());
         }
         let forgot = self
@@ -350,11 +350,11 @@ impl AgentRoster {
     /// error.
     fn recorded_agent_clones_of(&self, session_id: &str) -> Result<Vec<(String, String)>, Status> {
         let session_dir = session_dir_lookup::session_dir_for(&self.tddy_data_dir, session_id)?;
-        if !records_a_session(&session_dir)? {
+        if !records_a_session_on(&*self.fs, &session_dir)? {
             return Ok(Vec::new());
         }
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
-            .map_err(|error| {
+        let metadata =
+            tddy_core::read_session_metadata_on(&*self.fs, &session_dir).map_err(|error| {
                 Status::internal(format!(
                 "the record of session {session_id} cannot be read, so the agent clones it names \
                  are unknown: {error}"
@@ -501,12 +501,10 @@ mod clone_host_precheck_tests;
 
 /// Whether `session_dir` holds a session's record (`.session.yaml`). Only "no such file" is none: a
 /// record that cannot be looked at is the error.
-fn records_a_session(session_dir: &Path) -> Result<bool, Status> {
-    records_a_session_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`records_a_session`] through the filesystem port.
-pub fn records_a_session_on(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Result<bool, Status> {
+pub fn records_a_session_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Result<bool, Status> {
     let record = session_dir.join(tddy_core::SESSION_METADATA_FILENAME);
     // `metadata`, not `metadata_follow`: what matters is the record itself, as before.
     match fs.metadata(&record) {

@@ -279,6 +279,8 @@ pub trait AgentConversationPeers: Send + Sync {
 
 /// Everything the nine handlers need from the host they run on.
 pub struct SessionAgentPorts {
+    /// Where the handlers read and write session files.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// `(session_token, session_id)` to the session directory this host will serve it out of. All
     /// nine handlers start here.
     ///

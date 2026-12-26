@@ -79,6 +79,7 @@ impl SessionAgentServiceImpl {
         session: Box<dyn SubagentSession>,
     ) -> Result<AgentConversation, Status> {
         let recorder = ConversationRecorder::open(
+            self.ports.fs.clone(),
             session_dir,
             session_id,
             conversation_id,
@@ -243,6 +244,7 @@ impl SessionAgentServiceImpl {
                 Some(answer),
             ) => Some(claim_for_answer(session, &**answering, answer, || {
                 conversation_status::record(
+                    &*self.ports.fs,
                     &self.ports.activity,
                     &session_dir,
                     turn.session_id(),
@@ -1351,6 +1353,7 @@ impl tddy_service::proto::session_agents_svc::SessionAgentService for SessionAge
             .map_err(Status::failed_precondition)?;
         // The turn holding the request is no longer waiting on the user: its status row says so.
         conversation_status::record(
+            &*self.ports.fs,
             &self.ports.activity,
             &session_dir,
             &req.session_id,

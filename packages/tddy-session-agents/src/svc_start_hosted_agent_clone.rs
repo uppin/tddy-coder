@@ -67,6 +67,7 @@ impl AgentRoster {
             ))
         })?;
         let worktree_path = crate::peer_session_answer::resolve_worktree_root_for_session(
+            &*self.fs,
             sessions_base,
             codebase_session_id,
         )?;
@@ -190,6 +191,7 @@ impl AgentRoster {
             tddy_core::AgentPlacementRecord::Shared => None,
             tddy_core::AgentPlacementRecord::Clone => Some(
                 crate::clone_placement::open_session_clone(
+                    &self.fs,
                     session_id,
                     conversation_id,
                     session_dir,
@@ -362,6 +364,7 @@ impl AgentRoster {
                     conversation_id,
                 };
                 let answer = match peer_session_answer::resolve_exec_tool_worktree_for_user(
+                    &*service.fs,
                     &service.config,
                     &service.user_resolver,
                     &service.tddy_data_dir,

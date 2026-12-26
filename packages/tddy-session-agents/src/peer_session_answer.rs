@@ -49,31 +49,34 @@ pub fn split_pairing(meta: &tddy_core::SessionMetadata) -> Option<(&str, &str)> 
 
 /// Resolve the worktree root for a session by reading `.session.yaml`.
 pub fn resolve_worktree_root_for_session(
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, Status> {
-    resolve_worktree_root_in_session_dir(&tddy_core::session_lifecycle::unified_session_dir_path(
-        sessions_base,
-        session_id,
-    ))
+    resolve_worktree_root_in_session_dir(
+        fs,
+        &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id),
+    )
 }
 
 /// Resolve, on this daemon, the sessions base and the worktree an exec tool runs in — for a
 /// caller [`authorize_exec_tool_caller`] has already accepted.
 pub fn resolve_exec_tool_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     user_resolver: &SessionUserResolver,
     tddy_data_dir: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(PathBuf, PathBuf), Status> {
     let (_, sessions_base, worktree_root) =
-        resolve_exec_tool_worktree_for_user(config, user_resolver, tddy_data_dir, req)?;
+        resolve_exec_tool_worktree_for_user(fs, config, user_resolver, tddy_data_dir, req)?;
     Ok((sessions_base, worktree_root))
 }
 
 /// Like [`resolve_exec_tool_worktree`], also returning the authenticated OS user the session
 /// belongs to so cross-user tool execution can route through that user's shell.
 pub fn resolve_exec_tool_worktree_for_user(
+    fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     user_resolver: &SessionUserResolver,
     tddy_data_dir: &Path,
@@ -94,6 +97,7 @@ pub fn resolve_exec_tool_worktree_for_user(
         tddy_daemon_kernel::user_paths::sessions_base_for_user(&os_user, Some(tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
     let worktree_root = crate::peer_session_answer::resolve_worktree_root_for_session(
+        fs,
         &sessions_base,
         &req.session_id,
     )?;
@@ -101,8 +105,11 @@ pub fn resolve_exec_tool_worktree_for_user(
 }
 
 /// The worktree root the `.session.yaml` in `session_dir` records.
-pub fn resolve_worktree_root_in_session_dir(session_dir: &Path) -> Result<PathBuf, Status> {
-    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+pub fn resolve_worktree_root_in_session_dir(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Result<PathBuf, Status> {
+    let meta = tddy_core::read_session_metadata_on(fs, session_dir)
         .map_err(|_| Status::failed_precondition("session not found or .session.yaml missing"))?;
     meta.repo_path
         .as_ref()

@@ -67,7 +67,7 @@ fn a_session_directory_with(agent: SessionAgentRecord) -> tempfile::TempDir {
         .with_session_id(A_SESSION)
         .with_agents(1, [agent])
         .build();
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir.path(), &metadata)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
         .expect("write .session.yaml");
     dir
 }
@@ -332,6 +332,7 @@ fn a_daemon_holding_the_conversation(
     let session_dir: PathBuf = session_dir.to_path_buf();
     let clones = Arc::new(SessionAgentCloneStore::new());
     SessionAgentServiceImpl::new(SessionAgentPorts {
+        fs: tddy_fs_testing::disk_fs(),
         session_dirs: Arc::new(move |_token, _session_id| Ok(session_dir.clone())),
         local_instance_id: THIS_DAEMON.to_string(),
         roster_keepalive: Duration::from_secs(60),
@@ -339,6 +340,7 @@ fn a_daemon_holding_the_conversation(
             Arc::clone(&clones),
             Arc::new(SessionAgentActivityStore::new()),
             Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            tddy_fs_testing::disk_fs(),
         )),
         clones,
         conversations: Arc::new(OpenAgentConversations::new()),

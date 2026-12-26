@@ -44,19 +44,21 @@ pub struct ConversationTranscript {
     conversation_id: String,
     session_dir: PathBuf,
     frames: Arc<ConversationFrames>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     next_seq: Mutex<u64>,
 }
 
 impl ConversationTranscript {
     /// The transcript of `conversation_id`, positioned after the frames it already holds.
     pub fn open(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
         session_id: &str,
         conversation_id: &str,
         frames: Arc<ConversationFrames>,
     ) -> io::Result<Self> {
         let existing = read_acp_transcript_on(
-            &tddy_fs::DiskFs,
+            &*fs,
             &conversation_transcript_dir(session_dir, conversation_id),
         )?;
         Ok(Self {
@@ -64,6 +66,7 @@ impl ConversationTranscript {
             conversation_id: conversation_id.to_string(),
             session_dir: session_dir.to_path_buf(),
             frames,
+            fs,
             next_seq: Mutex::new(existing.len() as u64),
         })
     }
@@ -71,12 +74,7 @@ impl ConversationTranscript {
     /// Append `frame` to the transcript, then publish it to the conversation's live channel.
     pub fn append(&self, frame: AcpAgentMessage) -> io::Result<()> {
         let mut next_seq = self.next_seq.lock().unwrap_or_else(|e| e.into_inner());
-        append_conversation_frame(
-            &tddy_fs::DiskFs,
-            &self.session_dir,
-            &self.conversation_id,
-            &frame,
-        )?;
+        append_conversation_frame(&*self.fs, &self.session_dir, &self.conversation_id, &frame)?;
         let seq = *next_seq;
         *next_seq += 1;
         self.frames.publish(
@@ -111,6 +109,7 @@ impl ConversationRecorder {
     /// streams. Called once, when the conversation opens, before any turn runs: a subscriber taken later would
     /// miss the updates of the turns before it.
     pub fn open(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,
         session_id: &str,
         conversation_id: &str,
@@ -119,6 +118,7 @@ impl ConversationRecorder {
         session: &dyn SubagentSession,
     ) -> io::Result<Self> {
         let transcript = Arc::new(ConversationTranscript::open(
+            fs,
             session_dir,
             session_id,
             conversation_id,
@@ -174,6 +174,7 @@ impl ConversationRecorder {
     /// Write this conversation's status row. See [`conversation_status::record`]: a failure does not fail the turn.
     pub(crate) fn note_status(&self, status: ConversationStatus) {
         conversation_status::record(
+            &*self.transcript.fs,
             &self.activity,
             &self.transcript.session_dir,
             &self.transcript.session_id,

@@ -20,7 +20,7 @@ pub fn start_hosted_agent_clone(
     projects_dir: PathBuf,
     state: crate::AgentRosterState<'_>,
 ) -> Result<(), Status> {
-    let project = project_storage::find_project_on(&tddy_fs::DiskFs, &projects_dir, project_id)
+    let project = project_storage::find_project_on(&**state.fs, &projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| {
             Status::not_found(format!(
@@ -39,6 +39,7 @@ pub fn start_hosted_agent_clone(
     let is_facilitator_clone = project.git_url.starts_with(&facilitator_origin_prefix);
 
     let spec = crate::session_agent_clone::CloneMirrorSpec {
+        fs: state.fs.clone(),
         session_id: session_id.to_string(),
         facilitating_daemon_instance_id: facilitating.to_string(),
         owning_daemon_instance_id: local_instance_id_for_config(state.config),

@@ -59,8 +59,12 @@ impl SeedCodebase {
 
     /// The codebase of a session already on disk — every path but a co-located start, which has no
     /// `.session.yaml` to read at the point it seeds.
-    pub fn read(session_id: &str, session_dir: &Path) -> Result<Self, Status> {
-        let meta = read_session_metadata(session_id, session_dir)?;
+    pub fn read(
+        fs: &dyn tddy_fs_contract::Fs,
+        session_id: &str,
+        session_dir: &Path,
+    ) -> Result<Self, Status> {
+        let meta = read_session_metadata(fs, session_id, session_dir)?;
         Ok(Self::of_session_metadata(session_dir, &meta))
     }
 
@@ -78,10 +82,11 @@ impl SeedCodebase {
 
 /// A session's `.session.yaml`, or `not_found` naming the session and where it was looked for.
 pub fn read_session_metadata(
+    fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     session_dir: &Path,
 ) -> Result<tddy_core::SessionMetadata, Status> {
-    tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|e| {
+    tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()

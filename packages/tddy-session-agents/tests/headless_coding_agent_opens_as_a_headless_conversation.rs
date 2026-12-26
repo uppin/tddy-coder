@@ -217,6 +217,7 @@ async fn a_headless_coding_agent_opens_as_a_headless_conversation() {
 
     // When
     let mut session = start_coding_agent_session(
+        tddy_fs_testing::disk_fs(),
         &launcher,
         &launch,
         tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
@@ -245,7 +246,7 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
     // Given — a session whose main conversation is recorded, and a subagent whose CLI reports a cost
     let session_dir = tempfile::tempdir().expect("session dir");
     tddy_usage::write_usage_context_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &tddy_usage::UsageContextFile {
             spec_id: "claude".to_string(),
@@ -282,12 +283,13 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
     };
 
     // When — one turn runs, and the conversation is registered under the main one
-    let mut session = start_coding_agent_session(&launcher, &launch, registry)
-        .await
-        .expect("the headless conversation opens");
+    let mut session =
+        start_coding_agent_session(tddy_fs_testing::disk_fs(), &launcher, &launch, registry)
+            .await
+            .expect("the headless conversation opens");
     within_deadline(session.prompt("Run it.")).await;
     tddy_usage::register_conversation_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &tddy_usage::RegisteredConversation {
             spec_id: "claude".to_string(),
@@ -299,10 +301,11 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
         },
     )
     .expect("registered");
-    let rows =
-        tddy_usage::gather_session_usage_for_on(&tddy_fs::DiskFs, session_dir.path(), &|id| {
-            registry.get(id).and_then(|spec| spec.agent.usage.clone())
-        });
+    let rows = tddy_usage::gather_session_usage_for_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        &|id| registry.get(id).and_then(|spec| spec.agent.usage.clone()),
+    );
 
     // Then
     let row = rows

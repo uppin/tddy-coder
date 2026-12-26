@@ -51,7 +51,12 @@ impl AgentRoster {
     pub async fn resolvable_agent_defs(
         &self,
     ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
-        resolvable_agent_defs(&self.tddy_data_dir, self.model_registry.as_deref()).await
+        resolvable_agent_defs(
+            &*self.fs,
+            &self.tddy_data_dir,
+            self.model_registry.as_deref(),
+        )
+        .await
     }
 
     /// The def a session started as `agent` must actually be built from, for `caller`.
@@ -178,11 +183,12 @@ use crate::spawn_agent_def;
 /// session start and a roster attach resolve against here, without holding the host — one
 /// resolver, so what a picker is offered and what it can attach cannot drift apart.
 pub async fn resolvable_agent_defs(
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &std::path::Path,
     model_registry: Option<&tddy_model_registry::ModelRegistryStore>,
 ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
     let agents_dir = tddy_data_dir.join("agents");
-    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(&tddy_fs::DiskFs, &agents_dir);
+    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(fs, &agents_dir);
     for def in registry_agent_defs(model_registry).await? {
         match defs.iter_mut().find(|d| d.name == def.name) {
             Some(existing) => {
