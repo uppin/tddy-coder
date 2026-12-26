@@ -2452,7 +2452,9 @@ mod tests {
     /// `spawn_conversation` refuses to act when there is no `TDDY_SOCKET` to relay over — a plain
     /// (non-managed) session cannot spawn a follow-up conversation. In test builds the socket is
     /// disabled unless `TDDY_TOOLS_TEST_ALLOW_SOCKET=1`, so this exercises the guard deterministically.
+    /// `#[serial]` because other tests set both variables while they run.
     #[tokio::test]
+    #[serial]
     async fn spawn_conversation_errors_when_tddy_socket_is_unset() {
         // Given a permission server with no relay socket
         let server = PermissionServer::new();
@@ -2766,14 +2768,6 @@ mod tests {
 
     // ─── Opening a conversation under the caller's own system prompt ──────────
 
-    /// The roster snapshot these tests publish. The registry is process-wide and only moves
-    /// forward, so a literal revision would make them depend on the order they run in.
-    fn next_roster_rev() -> u64 {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static NEXT_REV: AtomicU64 = AtomicU64::new(1_000);
-        NEXT_REV.fetch_add(1, Ordering::SeqCst)
-    }
-
     /// The variables a remote route to the daemon is configured through. A test run inside a
     /// tddy session inherits them, and the transport then exists where the test expects none.
     const REMOTE_ROUTE_VARS: [&str; 5] = [
@@ -2821,7 +2815,7 @@ mod tests {
         crate::session_agents::session_agent_roster().apply_snapshot(
             tddy_service::proto::session_agents_svc::SessionAgentRoster {
                 session_id: "1790497976955-remote-roster".to_string(),
-                rev: next_roster_rev(),
+                rev: crate::next_roster_rev(),
                 agents: vec![tddy_service::proto::session_agents_svc::SessionAgentEntry {
                     agent_id: agent_id.to_string(),
                     name: name.to_string(),

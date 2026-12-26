@@ -97,11 +97,11 @@ fn an_envelope() -> SessionToolEnvelope {
 const AGENT_ID: &str = "explorer@mac";
 
 /// Open `conversation_id` with [`AGENT_ID`] on the process roster, as `subagent_new_session` does.
-fn open_on_the_roster(conversation_id: &str, revision: u64) {
+fn open_on_the_roster(conversation_id: &str) {
     let roster = session_agent_roster();
     roster.apply_snapshot(SessionAgentRoster {
         session_id: "1780828020298-keep".to_string(),
-        rev: revision,
+        rev: crate::next_roster_rev(),
         agents: vec![SessionAgentEntry {
             agent_id: AGENT_ID.to_string(),
             name: "explorer".to_string(),
@@ -119,9 +119,8 @@ fn a_daemon_run_conversation(
     daemon: &Arc<RecordingDaemon>,
     tool_id: &str,
     conversation_id: &str,
-    revision: u64,
 ) {
-    open_on_the_roster(conversation_id, revision);
+    open_on_the_roster(conversation_id);
     let link = Arc::new(AgentConversationLink::new(
         Arc::clone(daemon) as Arc<dyn RpcClientTransport>,
         an_envelope(),
@@ -146,7 +145,7 @@ fn a_daemon_run_conversation(
 async fn subagent_end_closes_the_conversation_on_the_daemon_rather_than_cancelling_its_turn() {
     // Given a conversation with a daemon-run loop, whose daemon would keep it on a turn cancel
     let daemon = Arc::new(RecordingDaemon::default());
-    a_daemon_run_conversation(&daemon, "sub-end-1", "conv-end-1", 9_201);
+    a_daemon_run_conversation(&daemon, "sub-end-1", "conv-end-1");
 
     // When the main agent ends it
     let reply: serde_json::Value =
