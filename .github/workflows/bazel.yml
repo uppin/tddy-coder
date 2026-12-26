@@ -10,12 +10,14 @@ name: Bazel
 #
 #   Bazel selection       picks the targets (scripts/bazel-affected.ts) and hands the list on
 #   Bazel shard i/N       builds and tests its share of the list (scripts/bazel-shards.ts) and
-#                         publishes a JUnit report with one case per Rust test (scripts/bazel-junit.ts)
+#                         reports one case per Rust test on the job and in its bazel-report artifact
+#                         (scripts/bazel-junit.ts)
 #   Bazel release build   builds the list's libraries and binaries with `-c opt`, the configuration
 #                         master ships (scripts/bazel-release-check.sh)
 #   Bazel                 the check: passes only when none of the jobs above failed or was cancelled
 #   Bazel result          on a dispatch off the default branch: posts that outcome on the commit as the
-#                         status `Bazel`, which is how a #forcebazel run shows on its pull request
+#                         status `Bazel`, which is how a #forcebazel run shows on its pull request, and
+#                         each shard's as `Bazel / tests shard i/N`
 #
 # Not a required check: cargo stays the build of record, a red run blocks no merge, and the
 # snapshot release (snapshot.yml) waits only on CI and Web. See docs/dev/guides/ci.md § Bazel check.
@@ -177,9 +179,6 @@ jobs:
     if: needs.bazel-select.outputs.mode != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
-    permissions:
-      contents: read
-      checks: write # action-junit-report publishes this shard's test check run
     strategy:
       fail-fast: false # a red shard must not hide the others' results
       matrix:
@@ -263,16 +262,30 @@ jobs:
       # Bazel's own test.xml has one case per target; this one names the Rust tests.
       - name: Convert the test logs to JUnit
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
-        run: bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+        run: >-
+          bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
+          --summary "$RUNNER_TEMP/bazel-report/shard-${{ matrix.shard }}.txt"
 
-      # One check run per shard, which scripts/ci-status.sh reads the counts and the failing test
-      # names from. No `require_tests`: a shard may hold libraries and binaries only.
-      - name: Publish test report
+      # The counts and the failed tests, which scripts/ci-status.sh and `Bazel result` read.
+      - name: Keep the shard's report
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/bazel-report/shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its own report
+          retention-days: 14
+
+      # Annotations and a summary on this job, not a check run: GitHub files a check run made with the
+      # workflow token under whichever workflow's suite it picks, and showed these as `Storybook`'s.
+      # No `require_tests`: a shard may hold libraries and binaries only.
+      - name: Annotate the failed tests
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         uses: mikepenz/action-junit-report@v6
         with:
           report_paths: junit.xml
-          check_name: Bazel tests shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          annotate_only: true
           detailed_summary: true
           fail_on_failure: true
 
@@ -393,10 +406,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read # the runs of the same commit
-      statuses: write # the `Bazel` status
+      actions: read # the runs of the same commit, and this run's jobs
+      statuses: write # the `Bazel` statuses
     steps:
+      # A status of the steps' own: they run in a cancelled run too.
+      - name: Fetch the shards' reports
+        if: always()
+        uses: actions/download-artifact@v7
+        with:
+          pattern: bazel-report-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+
       - name: Post the result on the commit
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -404,6 +427,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
           CONCLUSION: ${{ needs.bazel.result }}
+          REPORTS: ${{ runner.temp }}/reports
         run: |
           set -euo pipefail
           # A second request cancels the first run, whose end must not overwrite the second one's status.
@@ -413,12 +437,33 @@ jobs:
             echo "Run $newest replaced run $RUN_ID on $SHA: it reports."
             exit 0
           fi
+          post() { # context, state, description, url
+            gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
+              -f context="$1" -f state="$2" -f description="$3" -f target_url="$4"
+            echo "$1 on $SHA: $2 ($3)"
+          }
           # Only a success is posted as one: a `skipped` check ran nothing.
           state=failure
           if [ "$CONCLUSION" = success ]; then state=success; fi
-          gh api --silent -X POST "repos/$REPO/statuses/$SHA" \
-            -f context=Bazel -f state="$state" -f description="Bazel run: $CONCLUSION" -f target_url="$RUN_URL"
-          echo "Bazel on $SHA: $CONCLUSION"
+          post Bazel "$state" "Bazel run: $CONCLUSION" "$RUN_URL"
+
+          # One status a shard. A commit status cannot be filed under another workflow.
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("Bazel shard ")) | [.name, .conclusion // "unfinished", .html_url] | @tsv' |
+          while IFS=$'\t' read -r name conclusion url; do
+            share="${name#Bazel shard }" # 1/4
+            report="$REPORTS/shard-${share%/*}.txt"
+            counts=""
+            if [ -f "$report" ]; then counts="$(head -n 1 "$report")"; fi
+            case "$conclusion" in
+              success)
+                # A shard that ran no test is not posted as passed, nor as anything.
+                case "$counts" in "" | "0 tests run,"*) ;; *) post "Bazel / tests shard $share" success "$counts" "$url" ;; esac ;;
+              skipped) ;;
+              failure) post "Bazel / tests shard $share" failure "${counts:-failed with no test report}" "$url" ;;
+              *) post "Bazel / tests shard $share" error "the shard was $conclusion" "$url" ;;
+            esac
+          done
 
   # Deletes the older master entries of the prefix just saved, and any bazel- entry on another ref,
   # so one entry per os/arch remains. Its own job so that no step running the tree's build holds
