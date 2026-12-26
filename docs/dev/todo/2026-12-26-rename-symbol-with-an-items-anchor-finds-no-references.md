@@ -25,8 +25,9 @@ tddy-tools restructure apply plan.jsonl
 `item_anchor::lower` turns an `items` anchor into a range that starts where the first item starts
 (`pub`, `fn` or a doc comment), and `rename_symbol` renames at the range's start. There is no name
 there, so rust-analyzer refuses. It is not a server still loading: the run has waited for the index,
-and the refusal is the same on every try. An `item` anchor is lowered differently and is not affected
-by this.
+and the refusal is the same on every try. An `item` anchor with no `start` and `end` is lowered to the
+item's whole range too, so it is expected to fail the same way (not run); one whose `start` points at
+the name renames there.
 
 ## What it needs
 
