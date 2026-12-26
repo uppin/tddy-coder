@@ -273,7 +273,7 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   `uid 65534` (`nobody`), which the supervisor must refuse. Needs neither nix nor root:
   `bazel test --config=host-root //packages/tddy-supervisor:nonhermetic-tddy-supervisor-unit …`.
 - **`--config=cgroups`** (`nonhermetic_tag = "cgroups"`): Linux rootless jail tests
-  (`tddy-sandbox-cgroups`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
+  (`tddy-sandbox-cgroups`, `tddy-daemon-sandbox`, `tddy-session-lifecycle`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
   root) plus user/net/mount namespaces (`linux-sandbox` mounts `/sys/fs/cgroup` read-only):
   `bazel test --config=cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke …`.
   A test makes its scopes under its own cgroup, which it inherits from the Bazel **server**: run

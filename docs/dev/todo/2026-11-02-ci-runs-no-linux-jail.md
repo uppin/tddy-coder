@@ -17,12 +17,15 @@ cgroup subtree and runs the `cgroups` set, which holds `tddy-sandbox-cgroups`' `
 `stdio_piping_acceptance` and `tddy-daemon-sandbox`'s `action_sandbox_acceptance` and
 `hermetic_build_action_acceptance`; one of those that skips itself fails the check. It is not a required check.
 
-The jail tests of `tddy-session-lifecycle` (`cursor_cli_session_acceptance`, `sandbox_shell_tab_jail_linux`,
-`sandboxed_claude_cli_acceptance`, `sandboxed_cli_harness_acceptance`, `sandboxed_cursor_cli_acceptance`) are
-plain `test` targets, in no capability set. The `Bazel` check runs them with the restriction lifted, and one
-that skips itself there still passes.
+It holds the jail suites of `tddy-session-lifecycle` too (`sandbox_shell_tab_jail_linux`,
+`sandboxed_claude_cli_acceptance`, `sandboxed_cli_harness_acceptance`, `sandboxed_cursor_cli_acceptance`) and
+`tddy-sandbox-cgroups`' `bind_mount_acceptance`. Two kinds of jail test there still do not run: those marked
+`#[cfg_attr(target_os = "linux", ignore = ...)]` in `sandboxed_codebase_placement_acceptance` and
+`sandboxed_codebase_lifecycle_acceptance`, whose reason (no CI runner can build a jail) no longer holds for this
+check, and `a_jailed_shell_tab_cannot_write_outside_its_grants`, which fails until Linux confines writes
+([pivot_root](2026-06-28-tddy-sandbox-cgroups.md)).
 
 ## What would close it
 
-The cargo test jobs going (`#bazel-only-rust` 15/16), and the `tddy-session-lifecycle` jail tests either
-seen to run in the `Bazel` check or moved into the `cgroups` set, where a skip fails it.
+The cargo test jobs going (`#bazel-only-rust` 15/16), and the Linux-ignored codebase-jail tests run or
+removed.

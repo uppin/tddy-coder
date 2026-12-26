@@ -330,9 +330,13 @@ gh pr comment <N> --body '#forcebazel'
 ```
 
 `.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
-`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head,
-pending until the run ends and then its result, because GitHub does not list a dispatched run among a PR's checks.
-The shards' own checks stay on the run's page. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head as
+pending, because GitHub does not list a dispatched run among a PR's checks; the run's last job, `Bazel result`,
+posts the outcome when the run ends, failed and cancelled runs included. The shards' own checks stay on the run's
+page, and their results are posted beside `Bazel` as `Bazel / tests shard i/4`. The run reports itself because a `workflow_run` listener was not told about run 51953621325, which
+`GITHUB_TOKEN` had dispatched (by our reading of GitHub's rule that the token's events start no workflow).
+**A dispatch runs the branch's own `bazel.yml`**, so a branch that has not merged `master` since `Bazel result` was
+added keeps its status at pending: read its run instead. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
 comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
 forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
 `BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
@@ -340,10 +344,11 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
 | Job | What it does |
 |---|---|
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
-| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`) and publishes `Bazel tests shard i/4` |
+| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
 | `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
 | **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`, and each shard's as `Bazel / tests shard i/4`. The one job with `statuses: write` |
 
 - **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
   `#forcebuild` does not start it.
@@ -369,9 +374,18 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
   fails the run, which names it: the runner reads the targets' logs.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
-  one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
+  one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
+  from the `bazel-report-i` artifacts of the newest Bazel run on the head.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
   target that does not build has no log and no case: the shard's build step names it.
+- **No check run of their own**: the shards used to publish one each (`action-junit-report`). A check run made with
+  the workflow token goes into whichever workflow's check suite GitHub picks, and on #1399 they were listed under
+  `Storybook`, where they read as its failures. So a shard only annotates its own job (at most ten failed tests,
+  GitHub's limit per step; the artifact has them all), and the results are commit statuses, which belong to no
+  workflow. They appear when the whole run has ended, not shard by shard, and only on a dispatch off `master`: on
+  `master` the shard jobs already show under `Bazel`. A shard that ran no test, or was skipped, gets no status; a
+  cancelled or timed-out one is `error`. A status the earlier run posted on the same commit stays until a later
+  run posts that shard again.
 - **No retries**: a test that fails once fails the check, unlike under nextest's `ci` profile. A flaky test is red
   and gets a real fix ([Flaky tests](#flaky-tests)).
 - **Release build**: master ships `-c opt`, where debug assertions are off, and code under
@@ -392,7 +406,8 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   instead, since each is the one that saves.
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
-`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts` and `scripts/bazel-release-check.test.ts`; the
+`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`,
+`scripts/ci-status.test.ts` and `scripts/bazel-release-check.test.ts`; the
 splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
 *CI script tests*.
 
@@ -466,9 +481,10 @@ scripts/ci-status.sh 396          # a specific PR
 
 On a **draft** PR, check first that it is being built at all — see [Draft PRs](#draft-prs).
 
-The counts and the failing test names come from check runs published by
+The counts and the failing test names of `CI` and `Web` come from check runs published by
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
-download, no log scraping. The underlying calls, if you want them directly:
+download, no log scraping. The `Bazel` shards publish none ([Bazel check](#bazel-check)): the script downloads their
+`bazel-report-*` artifacts. The underlying calls, if you want them directly:
 
 ```bash
 gh pr checks                                     # per-check status
