@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-05 | 495 → 552 | PR #1125 added the run-record write/remove on `start`/`stop` plus `run_record_path` / `write_run_record` / `remove_run_record` (57 lines). `tddy-tools restructure check --deep` on a `move_impl_members` plan (those three methods → `tddy_vm::run_record`) refused the seam: the members use `VmRunRecord`, `VmHandle` and `Storage`, all private to the `registry` module, and the engine does not widen a private field or method of a type it splits. Per the PR's instructions the split was not done by hand; this record is the deferral. |
+| 2026-12-26 | 549 | **better** by 3 (552 → 549): `#flat-deps` 12/15 (#1382), the registry takes the `Fs` port. Still over budget |
 
 ## What the tool found
 

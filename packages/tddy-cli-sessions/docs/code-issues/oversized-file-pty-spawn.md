@@ -17,6 +17,7 @@ operator, 2026-12-19 (PR #1253 wrap); unclaimed
 |---|---|---|
 | 2026-12-11 | 530 → 540 | first detection, at the gate; #1189 grew it by 10 lines |
 | 2026-12-19 | 540 → 615 | #1253: supervised cross-user PTY routing (`SpawnBackendChoice`, `SupervisorPtyBroker` + `adopt_with_exit_hook` path). Touched, not closed; the split stays deferred by operator decision (2026-12-19, PR #1253 wrap) |
+| 2026-12-26 | 592 | **worse** by 1 (591 → 592): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

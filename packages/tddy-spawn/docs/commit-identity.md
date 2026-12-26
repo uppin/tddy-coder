@@ -25,7 +25,7 @@ resolution). An old daemon talking to a new worker omits the field, which deseri
 
 ## No credential on this wire
 
-The field's contract is the four pairs. `plan_session_child` refuses any other key
+The field's contract is the four pairs. `plan_session_child_on` refuses any other key
 (`SESSION_GIT_ENVIRONMENT_KEYS`) before any I/O, naming the key and never the value, because the
 supervisor wire's `env` is a generic map that a future caller could otherwise put a credential on. The
 account's token reaches a session's tools only by being asked for, per call.
@@ -38,7 +38,7 @@ operator's configuration and is not touched here.
 
 A Local gh session carries one more entry beside the pairs: `TDDY_GITHUB_SOURCE=local-gh:<host>`,
 telling the child's processes which host's `gh` to ask for a token. It is not a credential, so
-`plan_session_child` admits it (`require_commit_identity_only` allows `GITHUB_SOURCE_ENV`), and only
+`plan_session_child_on` admits it (`require_commit_identity_only` allows `GITHUB_SOURCE_ENV`), and only
 that key beyond the four pairs. The token itself is read from `gh` in the process that needs it.
 
 `spawn_as_user` removes `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` as well, since `gh`

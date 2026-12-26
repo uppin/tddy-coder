@@ -158,7 +158,7 @@ tddy-vm-build --spec <path-to-.config> --output <path> --format qcow2|raw
 - **Output:** `--format qcow2` (default) runs `qemu-img convert` as today; `--format raw`
   writes the Buildroot rootfs image unconverted.
 - **Core logic is shared, not duplicated:** the CLI calls a new pure
-  `tddy_vm::build::build_image(spec, output, format, progress)` function. The existing
+  `tddy_vm::build::build_image_on(fs, spec, output, format, progress)` function. The existing
   `build_vm_image_from_spec` (used by the `BuildVmImage` RPC) is refactored to call the
   same core with its gRPC progress channel as the `progress` sink — no behavior change to
   the RPC path.
@@ -166,7 +166,7 @@ tddy-vm-build --spec <path-to-.config> --output <path> --format qcow2|raw
 - **macOS builds route through Docker.** Buildroot's own dependency checker
   (`support/dependencies/dependencies.sh`) rejects Apple Clang's `gcc` trampoline and
   expects several Linux-only host tools. On macOS, `run_buildroot_pipeline` (shared by
-  `build_image` and `build_vm_image_from_spec`) transparently runs `make olddefconfig`/
+  `build_image_on` and `build_vm_image_from_spec`) transparently runs `make olddefconfig`/
   `make -j<nproc>` inside a small Linux container instead of natively, building the image
   from `packages/tddy-vm/docker/buildroot-host/Dockerfile` on first use (cached
   thereafter via `docker image inspect`). `BUILDROOT_DIR`/the download cache/the build
@@ -214,7 +214,7 @@ reference the VM & Image Library's own chaining was modelled on.
 
 Because every layer is a delta, the shared Nix parent saves both bake time *and* disk.
 
-> `cloud_init::build_cloud_init_image` implements this for every layer alike: it chains a
+> `cloud_init::build_cloud_init_image_on` implements this for every layer alike: it chains a
 > delta directly onto whatever image it is given, whether that is the pristine import or an
 > already-provisioned layer. The backing reference is computed by `relative_backing_path`,
 > and the overlay is created at its final path — a relative reference resolves against the
@@ -390,7 +390,7 @@ primitives instead of duplicating them:
   as pure, unit-testable builder functions (`relative_backing_path`, `overlay_create_argv`,
   `render_user_data`, `render_meta_data`, `completion_token`, `seed_iso_argv`,
   `iso_tool_command`, `cloud_init_boot_argv`, `classify_serial_line`), composed by an
-  async orchestrator `build_cloud_init_image`.
+  async orchestrator `build_cloud_init_image_on`.
 
 ### Migration note
 
@@ -484,7 +484,7 @@ intermediate.)
   relative backing reference. (Updated: 2026-08-14 — there is no second, flattened half;
   the overlay is created at this final path and never moved, because a relative reference
   resolves against the directory holding the image.) `tddy-vm-build
-  cloud-init` points the existing `build_cloud_init_image` pipeline at a per-image scratch
+  cloud-init` points the existing `build_cloud_init_image_on` pipeline at a per-image scratch
   subdirectory, `02-prepared-base/<name>/`, so every artifact it produces (seed ISO,
   `seed/nocloud/` sources, generated SSH keypair, boot log) lands there; once baking
   succeeds, only the finished qcow2 pair is moved out to the flat `02-prepared-base/`
@@ -492,7 +492,7 @@ intermediate.)
   stays valid), leaving the scratch artifacts behind in the subdirectory instead of
   cluttering `02-prepared-base/` with non-image files.
 - **Filesystem protection** — files placed into `01-base`/`02-prepared-base` are chmod
-  `0o444` (read-only) via `set_readonly_file`; the two directories stay `0755`. No
+  `0o444` (read-only) via `set_readonly_file_on`; the two directories stay `0755`. No
   download of any image is performed by this feature — tests reuse an already-built base
   image supplied via `TDDY_CLOUDINIT_BASE_IMAGE` (e.g. makers-lt's `debian-12-base.qcow2`).
 

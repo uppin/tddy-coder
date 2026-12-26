@@ -166,7 +166,7 @@ Telegram's own and the daemon's wiring names a Telegram crate — is the ratchet
 ### `users_file` — where the mapping is read from
 
 The GitHub → OS-user mapping lives in **`users.yaml`**, never in `daemon.yaml`
-(`src/users_file.rs`). `DaemonConfig::load` refuses a `users:` key on disk before typed parsing
+(`src/users_file.rs`). `DaemonConfig::load_on` refuses a `users:` key on disk before typed parsing
 (`refuse_users_key` in `config/daemon_methods.rs`), with an error naming `users.yaml`, the way it
 refuses `supervisor:`; then it fills `DaemonConfig.users` from the file:
 
@@ -176,7 +176,7 @@ refuses `supervisor:`; then it fills `DaemonConfig.users` from the file:
 | `BesideConfig(path)` | otherwise (desktop, `--user`, dev) | `users.yaml` (`USERS_FILE_NAME`) beside the daemon's config | the first login writes it |
 
 `UsersFileSource::resolve(config_path, handed)` decides; `from_environment` reads this process's
-environment; `load_users_file(source)` reads the rows — an empty file maps nobody, a mapping to `root`
+environment; `load_users_file_on(fs, source)` reads the rows — an empty file maps nobody, a mapping to `root`
 and a login mapped to two OS users are refused. **A missing file is an error naming it, never an empty
 mapping**: every installer and dev script renders one, so a daemon that finds none was not set up the
 way this system renders it. `USERS_FILE_ENV`'s spelling is pinned against the supervisor's
@@ -193,7 +193,7 @@ them at once, with no restart.
 
 The field stays deserializable, so an in-memory config built from a YAML literal in a test can still
 carry `users:`; it is **never serialised** (`skip_serializing`), so no rewrite of `daemon.yaml` ever
-writes the mapping into it. Only `DaemonConfig::load` refuses the key on disk.
+writes the mapping into it. Only `DaemonConfig::load_on` refuses the key on disk.
 
 | Method | What it does |
 |---|---|
@@ -201,7 +201,7 @@ writes the mapping into it. Only `DaemonConfig::load` refuses the key on disk.
 | `mapping_for_os_user(os_user)` | the row for the local peer-trust path that starts from a uid |
 | `first_github_user()`, `is_empty()` | whether, and to whom, the deployment is enrolled |
 | `owned_by_supervisor(rows)`, `is_owned_by_supervisor()` | a holder over rows `tddy-supervisor` owns: lookups as usual, enrolment refused `OwnedBySupervisor` |
-| `enrol_first_login(config_path, github_user, os_user)` | the one mutation, into the `users.yaml` beside `config_path` — below |
+| `enrol_first_login_on(fs, config_path, github_user, os_user)` | the one mutation, into the `users.yaml` beside `config_path` — below |
 | `while_rewriting_config_file(rewrite)` | runs a rewrite of the daemon's config file under the same lock as enrolment |
 
 `DaemonConfig::os_user_for_github` delegates to it. Its **behaviour is unchanged** — a linear
@@ -219,20 +219,20 @@ rewrites `daemon.yaml` under `file_writes` and enrolment writes `users.yaml` und
 writers never interleave. `UpdateConfig` writes no `users.yaml`: its wire message carries no mapping,
 so enrolment is that file's one writer.
 
-### `enrol_first_login` — the one-time write
+### `enrol_first_login_on` — the one-time write
 
 A desktop install has nobody to write `users.yaml`. Its first login, from its own window, is written
 down instead (`tddy-daemon-auth`'s `FirstLoginEnrolment` decides *when* —
 [auth-service.md](../../tddy-daemon-auth/docs/auth-service.md#first-login-enrolment)). The kernel
 owns *how*:
 
-- **`LiveUsers::enrol_first_login`** refuses `OwnedBySupervisor` on a supervised holder, derives the
+- **`LiveUsers::enrol_first_login_on`** refuses `OwnedBySupervisor` on a supervised holder, derives the
   `users.yaml` beside the daemon's config (a config path with no parent directory is a
   `ConfigNotWritable` refusal, never a guess relative to the working directory), takes `file_writes`,
   re-checks that no row exists inside it, writes the file, and only then pushes the row into memory.
   Of two first logins racing, exactly one is enrolled and the other is refused `AlreadyEnrolled`.
   When the write fails nothing is applied, so a daemon never admits a login it could not record.
-- **`first_login_enrolment::enrol_first_login(users_path, …)`** is the file half. It re-reads
+- **`first_login_enrolment::enrol_first_login_on(fs, users_path, …)`** is the file half. It re-reads
   `users.yaml` from disk (the file, not the caller's snapshot, decides whether somebody is already
   enrolled) and writes the one row back atomically (`write_atomic_labelled`) — a half-written mapping is
   a daemon that will not start. **A missing `users.yaml` is refused `ConfigNotWritable`**, never read
@@ -259,8 +259,8 @@ second account deliberately is `#keyring` 8/9 ([#515](https://github.com/uppin/t
   do not survive a save; it needs a comment-aware YAML editor, tracked in the backlog
   (`docs/dev/todo/2026-09-05-from-2026-09-05-tauri-desktop-single-process-daemon.md`). Enrolment
   rewrites only `users.yaml`, whose one row it writes whole.
-- The free function `first_login_enrolment::enrol_first_login` is public and does **not** take
-  `LiveUsers`' file lock. Its only production caller is `LiveUsers::enrol_first_login`; call that.
+- The free function `first_login_enrolment::enrol_first_login_on` is public and does **not** take
+  `LiveUsers`' file lock. Its only production caller is `LiveUsers::enrol_first_login_on`; call that.
 - The file write is synchronous, on whatever task calls it. It happens once per deployment.
 
 `tests/first_login_enrolment_acceptance.rs` pins the first login written to `users.yaml` with
@@ -519,10 +519,10 @@ user, or adopted from `tddy-supervisor`. It lives in this crate because its cons
 | Item | What it does |
 |---|---|
 | `OwnerSocketKind { setting, noun }` | which kind a refusal is about: `USER_DAEMON` (`users.yaml`, the user's daemon socket) or `HOST_SESSION` (`host_sockets`, the embedded host's host-session socket) |
-| `bind_owner_only(path, os_user, kind)` | `<data dir>/run/<user>/<file>`: the run dir `0711`, the user's dir narrowed to `0700` **before** the socket exists in it, the socket `0600`, then `chown` of socket and directory to the user. A daemon not privileged to `chown` to another uid **refuses** — naming `kind.setting` — and `undo` removes what it created; nothing is ever served wider than the user's own access |
-| `ensure_dir`, `clear_stale_socket`, `chown`, `undo` | its steps. A stale file is replaced only if it is a socket owned by the daemon or the user and nothing listens on it |
+| `bind_owner_only_on(fs, path, os_user, kind)` | `<data dir>/run/<user>/<file>`: the run dir `0711`, the user's dir narrowed to `0700` **before** the socket exists in it, the socket `0600`, then `chown` of socket and directory to the user. A daemon not privileged to `chown` to another uid **refuses** — naming `kind.setting` — and `undo` removes what it created; nothing is ever served wider than the user's own access |
+| `ensure_dir_on`, `clear_stale_socket_on`, `chown`, `undo_on` | its steps. A stale file is replaced only if it is a socket owned by the daemon or the user and nothing listens on it |
 | `descriptors_named(prefix, pid, LISTEN_PID, LISTEN_FDS, LISTEN_FDNAMES)` | `(user, fd)` for each descriptor named `<prefix><user>`, from fd 3; nothing unless `LISTEN_PID` is this process and the names count exactly `LISTEN_FDS` (at most 16) — a descriptor adopted for the wrong user would serve one user's sessions on another's socket |
-| `adopt_descriptor(user, fd, kind)`, `vet`, `require_listening` | adopt an inherited descriptor only if it is an open, listening (Linux) unix socket bound to a path whose file is a socket owned by that user with no group or other bits; anything else is closed |
+| `adopt_descriptor_on(fs, user, fd, kind)`, `vet_on`, `require_listening` | adopt an inherited descriptor only if it is an open, listening (Linux) unix socket bound to a path whose file is a socket owned by that user with no group or other bits; anything else is closed |
 
 ### `agent_tool_sockets` — the user daemon socket
 
@@ -531,19 +531,21 @@ the inherited-socket adoption, `acquire_agent_tool_socket_on`, `bind_embedded_so
 through the `pub use` facades `agent_tool_sockets.rs` keeps for the callers in `tddy-daemon` and
 `tddy-session-lifecycle`.
 
-`AgentToolSockets::new(AgentToolSocketPlacement)`:
+`AgentToolSockets::new(AgentToolSocketPlacement, Arc<dyn Fs>)` — the handle holds the filesystem port
+(`tddy_fs_contract::Fs`; the wiring passes `tddy_fs::DiskFs`) it binds, checks and removes socket files
+through:
 
 - **`Embedded`** (Tddy Desktop) — one socket per application **instance**,
   `$TMPDIR/tddy-agent-tools-<pid>-<n>.sock` (`next_embedded_socket_path`, `agent_tool_socket.rs`), so
   two instances on one data dir each serve their own. Bound lazily on the first session like a
   per-user socket, `0600`, and bound afresh at a new path when its file is gone or replaced (macOS
-  clears `$TMPDIR`). Before binding, `clear_dead_instances_sockets` removes the sockets of instances
-  whose process is gone (`kill(pid, 0)` → `ESRCH`) through `clear_stale_socket` — never a live
+  clears `$TMPDIR`). Before binding, `clear_dead_instances_sockets_on` removes the sockets of instances
+  whose process is gone (`kill(pid, 0)` → `ESRCH`) through `clear_stale_socket_on` — never a live
   process's, another account's, or one something listens on. Under `$TMPDIR` because the ~104-byte
   `AF_UNIX` limit leaves no room under a checkout path.
 - **`PerOsUser`** (the `tddy-daemon` binary, unsupervised) — `<data dir>/run/<user>/daemon.sock`
   (`user_socket_path_for_user`), bound lazily on the user's first session through
-  `bind_owner_only(…, USER_DAEMON)`. The user name must be one plain path segment and the path at most
+  `bind_owner_only_on(…, USER_DAEMON)`. The user name must be one plain path segment and the path at most
   **103 bytes** (macOS `sun_path` is 104 including the NUL, Linux's 108; a macOS temporary directory
   alone spends ~65), else a refusal.
 - **`Supervised`** (the binary with `TDDY_USERS_FILE` set, chosen in `runtime/build_context.rs`) — only
@@ -556,7 +558,7 @@ stays where it is); dropping `AgentToolSockets` does the same, so no file outliv
 served it.
 
 The handed-over sockets are read by `adopt_user_sockets_from_environment` → `user_socket_fds`
-(prefix `USER_SOCKET_FD_NAME_PREFIX` = `user.`) → `adopt_user_descriptors`, before the daemon's own
+(prefix `USER_SOCKET_FD_NAME_PREFIX` = `user.`) → `adopt_user_descriptors_on`, before the daemon's own
 listener adoption clears `LISTEN_*`, and passed to `adopt_inherited`; each is served where it is.
 
 **A handed socket's path is never statted.** It sits in the user's `0700` directory, which the daemon's
@@ -612,7 +614,7 @@ About 440 production lines (production code excluding `#[cfg(test)]` items). Nin
 | Module | Holds |
 |---|---|
 | `agent_cli` | What is left of the agent binaries after `#agent-tools` 19/19 deleted `ClaudeCliConfig`, `CursorCliConfig`, `CliHarnessConfig`, the `DaemonConfig.{claude_cli, cursor_cli, cli_harnesses}` fields and every reader of them: `is_wrapper_shim_dir` (the `~/.superset/bin`-style shim test the daemon's tool host skips), `resolve_harness_binary_name`, `find_real_harness_in` / `find_real_harness_on_host` (`~/.local/bin`, then `PATH` without shims). The kernel has no agent type; an agent's binary is its spec's, resolved by `tddy_agent_launch::host_coding_agents::daemon_tool_host` |
-| `removed_agent_keys` | `refuse_removed_agent_keys(&serde_yaml::Value)`, called by `DaemonConfig::load` on the untyped document: a top-level `claude_cli:`, `cursor_cli:` or `cli_harnesses:` is refused with a `RemovedAgentConfigError` — one `RemovedAgentKey { key, tool, moved }` per section, naming `<tddyhome>/tools/<id>.yaml` and where each field went (`binary_path` → `binary.command`, `claude_home_dir` → `home: { kind: path, path: <dir> }`, `cursor_home_dir` → `home.key`, `fullscreen` → `run.env`, `answer_wait_secs` → `coding_agent.answer_wait_secs`, `tddy_tools_path` → `tools/tddy-tools.yaml binary.command`, `daemon_url` → `listen.advertise_url`); a `cli_harnesses.<type>` entry names its session type's tool (`opencode-cli` → `opencode`) |
+| `removed_agent_keys` | `refuse_removed_agent_keys(&serde_yaml::Value)`, called by `DaemonConfig::load_on` on the untyped document: a top-level `claude_cli:`, `cursor_cli:` or `cli_harnesses:` is refused with a `RemovedAgentConfigError` — one `RemovedAgentKey { key, tool, moved }` per section, naming `<tddyhome>/tools/<id>.yaml` and where each field went (`binary_path` → `binary.command`, `claude_home_dir` → `home: { kind: path, path: <dir> }`, `cursor_home_dir` → `home.key`, `fullscreen` → `run.env`, `answer_wait_secs` → `coding_agent.answer_wait_secs`, `tddy_tools_path` → `tools/tddy-tools.yaml binary.command`, `daemon_url` → `listen.advertise_url`); a `cli_harnesses.<type>` entry names its session type's tool (`opencode-cli` → `opencode`) |
 | `daemon_methods` | the second `impl DaemonConfig`: `load`, the accessors, `apply_*_env_override(s)`, `validate_for_relay` |
 | `sections` | `RelayConfig`, `LocalConfig`, `KeyringConfig`, `GitConfig`, `SandboxCgroupConfig`, `IndexDaemonConfig`, `ProjectHomeConfig` with their defaults. `ProjectHomeConfig` holds only the retired `idle_stop_secs: Option<u64>` |
 | `env_overrides` | `merge_timing_env`, `merge_telegram_env` and their parsers |
@@ -631,7 +633,7 @@ with them.
 
 **There is no `supervisor:` section.** Whether a daemon spawns through `tddy-supervisor` follows from how it
 was started (`TDDY_SUPERVISOR_SOCKET`, read by `tddy_spawn::supervisor_client::SpawnBackendChoice`), not from
-config. `DaemonConfig::load` checks the untyped YAML before typed deserialization and refuses a top-level
+config. `DaemonConfig::load_on` checks the untyped YAML before typed deserialization and refuses a top-level
 `supervisor:` key with a message naming the block as obsolete and saying to delete it, rather than serde's bare
 `unknown field` (`daemon_methods.rs`; pinned by `a_daemon_yaml_with_a_supervisor_block_is_refused_as_obsolete`).
 `./install` removes the block from an existing `daemon.yaml` on upgrade.

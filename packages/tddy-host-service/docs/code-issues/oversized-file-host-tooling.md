@@ -15,6 +15,7 @@ eligibility/routing helpers, a `/code-restructuring` job of its own
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-19 | 542 → 544 | first detection, at the gate; #1250 grew it by 2 lines |
+| 2026-12-26 | 542 | **better** by 2 (544 → 542): `#flat-deps` 12/15 (#1382), the three program lookups share one closure over the `Fs` port. Still over budget |
 
 ## What the tool found
 

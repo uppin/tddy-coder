@@ -14,6 +14,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-09-22 | 1139 | 1139 → 1139 in #493 — a one-line doc-comment path fix; not grown |
+| 2026-12-26 | 1173 | **better** by 5 (1178 → 1173): `#flat-deps` 12/15 (#1382), the `DiskFs` wrappers are deleted and the port is passed in. Still over budget |
 
 ## What would close it — candidate seams (not proven)
 

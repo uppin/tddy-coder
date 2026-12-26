@@ -26,6 +26,7 @@
 | 2026-11-26 | 579 → 567 (−12) | **better** by 12 in #1047 (`#fs-port` 3/13): `probe_writable` and `ensure_owner_only_dir` collapse into one `probe_writable_on` through `create_dir_all_with_mode`. Improved, still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 | 2026-12-06, #1177 gate | 567 → 566 (−1) | #1177 (optional `github:`): the two no-sign-in exits share one `AuthBuildResult::without_sign_in` constructor, the dead `unauthenticated()` is deleted, and `build_auth_entries` loads its key unconditionally (D1) — the session identity moved to `session_identity.rs` and the token-service gate to `mapped_login.rs`. Improved, still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 | 2026-12-21, #1274 gate | 566 → 576 (+10) | #1274 (`#vault-prompt` 3/5): the daemon's one shared `UnlockThrottle` (`unlock_throttle: Arc<UnlockThrottle>` field, `with_unlock_throttle` seam, threading through the entries build) so the start's vault prompt and `UnlockVault` share one backoff. Planned scope; the split stays deferred — the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
+| 2026-12-26 | 579 | **worse** by 3 (576 → 579): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## Why it grew, and why it is not split in #510
 

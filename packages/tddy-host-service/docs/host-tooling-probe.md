@@ -127,7 +127,7 @@ not rely on the machine's `gh`: it uses the `a_gh_cli` stub builder from `tddy-t
 ## Resolving `git` and `gh`
 
 Both programs are resolved to absolute paths **before** anything is spawned, via
-`spawner::find_program_on_spawn_child_path`.
+`tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path` (over the `Fs` port).
 
 This is not incidental. `spawner`'s `resolve_tool_path` anchors a *relative* program name to the
 **daemon's own process cwd** and never consults `PATH` — deliberately, so an operator's configured

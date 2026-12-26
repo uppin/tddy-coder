@@ -200,7 +200,7 @@ that refuses every peer rather than none.
 
 What `credential_sync::build` assembles:
 
-- **The transport key** (`VaultTransportKey::load_or_generate`), persisted beside the signing key
+- **The transport key** (`VaultTransportKey::load_or_generate_on`), persisted beside the signing key
   under the same directory `signing_key_path` resolves.
 - **`KeyDirectoryIdentityVerifier`**, bridging `#keyring` 1/9's async `KeyDirectory` into
   `tddy_credential_sync::IdentityVerifier`'s synchronous port with the same

@@ -111,6 +111,14 @@ and `PlanTask`, `SpecializedAgentBackend::from_def(def, fs)`, `CodebaseAccess::l
 `CodingAgentSession::start*`, `UsageReading` and `DeferredTurn`. `tddy-demo-vm-service` takes the
 port it reads `demo-plan.md` through from its host (`DemoVmState::fs`).
 
+`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-spawn`, `tddy-telegram`, `tddy-model-registry` and
+`tddy-vm` depend on the contract only as well, their tests on `tddy-fs-testing`, and have no
+`DiskFs` convenience form. Long-lived values hold `Arc<dyn Fs>` from their constructor
+(`AgentToolSockets`, `OsUserShell`, `BackendUserRunner`, `FirstLoginEnrolment`), and
+`spawn_worker_for(choice, fs)` takes it. `tddy-sandbox-runner`'s library takes the port at its
+entry points (`run_sandbox_runner`, `run_exec_plan`, `run_workspace_tool_runner`,
+`connect_sandbox_client`); its own binary builds `DiskFs`.
+
 `tddy-session-files`, `tddy-session-sync`, `tddy-subagent-worktree`, `tddy-session-worktree` and
 `tddy-worktree-service` do theirs through the port too: guards in each crate's `tests/fs_port.rs`,
 `MemFs` behaviour tests where the contract names them, and the readers, listings, measurements and

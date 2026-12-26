@@ -15,6 +15,7 @@ exists beside it; move the remaining builders there or into per-suite helpers)
 |---|---|---|
 | 2026-12-11 | 531 → 544 | first detection, at the gate; #1189's `held_agents` stub wiring grew it by 13 lines |
 | 2026-12-20 | 544 → 554 | **worse** by 10 in #1275 (`#start-tab` 3/8): the test host's `dismiss_session_start` forwarding stub. Still open; the split below is unchanged |
+| 2026-12-26 | 559 | unchanged (559 → 559): `#flat-deps` 12/15 (#1382) passed the `Fs` port through a call here and did not grow the file |
 
 ## What the tool found
 
