@@ -61,6 +61,9 @@
 //! - `--outlines-nothing` — answer `textDocument/documentSymbol` with an empty list, the way a
 //!   server does for a file that declares nothing. With `--outlines-nothing-while-loading` it is
 //!   what the server says once loaded.
+//! - `--removes-the-document-it-outlines` — delete the file from disk before answering
+//!   `textDocument/documentSymbol` for it, as a checkout or a move does to a file a client holds
+//!   open.
 //! - `--requests-configuration <section>` — on `initialized`, ask the client `workspace/configuration`
 //!   for one item, `{ section: <section> }`, the way a server that reads its settings from the
 //!   client does. `tddy/configurationAnswers` replays what the client answered, held until the
@@ -159,6 +162,11 @@ fn main() {
         .and_then(|at| args.get(at + 1))
         .map(std::path::PathBuf::from);
     NEVER_QUIESCENT.store(never_quiescent, std::sync::atomic::Ordering::SeqCst);
+    REMOVES_THE_DOCUMENT_IT_OUTLINES.store(
+        args.iter()
+            .any(|a| a == "--removes-the-document-it-outlines"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
     OUTLINES_NOTHING.store(
         args.iter().any(|a| a == "--outlines-nothing"),
         std::sync::atomic::Ordering::SeqCst,
@@ -274,6 +282,17 @@ static ANSWERS_IN_ITS_WORKSPACE: std::sync::atomic::AtomicBool =
 /// Set by `--loads-crate-graph-on-signal <path>`: the file whose appearance ends the crate-graph load.
 static LOADS_CRATE_GRAPH_ON_SIGNAL: std::sync::Mutex<Option<std::path::PathBuf>> =
     std::sync::Mutex::new(None);
+
+/// Set by `--removes-the-document-it-outlines`: an outlined document leaves the disk.
+static REMOVES_THE_DOCUMENT_IT_OUTLINES: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// What `--removes-the-document-it-outlines` does before an outline is answered.
+fn remove_the_document_if_told_to(message: &Value) {
+    if REMOVES_THE_DOCUMENT_IT_OUTLINES.load(std::sync::atomic::Ordering::SeqCst) {
+        let _ = std::fs::remove_file(notified_uri(message).trim_start_matches("file://"));
+    }
+}
 
 /// Set by `--outlines-nothing`: every outline is empty.
 static OUTLINES_NOTHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1076,7 +1095,10 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         {
             reply(id, json!([]))
         }
-        "textDocument/documentSymbol" => reply(id, document_symbol_result()),
+        "textDocument/documentSymbol" => {
+            remove_the_document_if_told_to(message);
+            reply(id, document_symbol_result())
+        }
         "textDocument/diagnostic" => reply(id, pull_diagnostic_result(&notified_uri(message))),
         // rust-analyzer answers a request issued against a document it has since seen change
         // with `ContentModified` rather than a result. The client must surface it as an error.

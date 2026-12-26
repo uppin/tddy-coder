@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use tddy_code_restructuring::backends::rust::{discard, RustBackend, SilenceBounds};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
-use tddy_code_restructuring::{client_capabilities, server_settings, Overlay, RestructureError};
+use tddy_code_restructuring::{
+    client_capabilities, server_settings, ItemPath, Overlay, RestructureError,
+};
 use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
 use tddy_task::TaskRegistry;
@@ -77,6 +79,11 @@ async fn a_server_still_loading(root: &Path, after: &[&str]) -> AFakeServer {
     ];
     args.extend_from_slice(after);
     let server = a_server(root, &args).await;
+    until_it_says_it_is_loading(&server).await;
+    server
+}
+
+async fn until_it_says_it_is_loading(server: &AFakeServer) {
     tokio::time::timeout(AN_ANSWER, async {
         while server.client.server_status().is_none() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -84,7 +91,6 @@ async fn a_server_still_loading(root: &Path, after: &[&str]) -> AFakeServer {
     })
     .await
     .expect("the fake server says it is loading");
-    server
 }
 
 /// A module declaring `foo` where the fake server outlines it, and a file naming it where the fake
@@ -220,5 +226,75 @@ async fn a_survey_of_a_server_gone_silent_while_loading_says_it_never_loaded() {
     assert!(
         matches!(refusal, RestructureError::ServerStalled { .. }),
         "expected the load to be reported as stalled, got: {refusal}"
+    );
+}
+
+/// The `textDocument/didOpen` and `didClose` notifications the server has received for
+/// `src/lib.rs`, in order.
+async fn document_sync_of_the_module(server: &AFakeServer) -> Vec<String> {
+    let log = server
+        .client
+        .request_raw("tddy/documentSyncLog", serde_json::Value::Null)
+        .await
+        .expect("the fake server replays what it received");
+    log.as_object()
+        .expect("a log per document")
+        .iter()
+        .filter(|(uri, _)| uri.ends_with("/src/lib.rs"))
+        .flat_map(|(_, entries)| entries.as_array().expect("the entries").clone())
+        .map(|entry| entry["method"].as_str().expect("a method").to_string())
+        .collect()
+}
+
+/// Resolve `fixture::foo` in `src/lib.rs`, which opens the file, reads its outline and closes it.
+fn resolving_an_item_of_the_module(
+    mut backend: RustBackend,
+) -> tokio::task::JoinHandle<Result<(), RestructureError>> {
+    tokio::task::spawn_blocking(move || {
+        backend
+            .item_resolver()
+            .expect("the Rust backend resolves items")
+            .resolve_item("src/lib.rs", &ItemPath::parse("fixture::foo")?)
+            .map(|_| ())
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_document_gone_from_disk_is_closed_only_once_the_server_has_loaded() {
+    // Given a loading server that outlines the file, which leaves the disk as it does so
+    let workspace = a_workspace_with_a_caller_of_foo();
+    std::fs::write(
+        workspace.path().join("Cargo.toml"),
+        "[package]\nname = \"fixture\"\n",
+    )
+    .expect("the manifest");
+    let loaded = workspace.path().join("loaded").display().to_string();
+    let server = a_server(
+        workspace.path(),
+        &[
+            "--loads-crate-graph-on-signal",
+            loaded.as_str(),
+            "--removes-the-document-it-outlines",
+        ],
+    )
+    .await;
+    until_it_says_it_is_loading(&server).await;
+
+    // When an item of the file is resolved, and the load ends a while later
+    let resolution = resolving_an_item_of_the_module(server.a_backend());
+    tokio::time::sleep(WHILE_LOADING).await;
+    let sent_while_loading = document_sync_of_the_module(&server).await;
+    server.finishes_loading();
+    tokio::time::timeout(AN_ANSWER, resolution)
+        .await
+        .expect("the resolution ends")
+        .expect("the blocking half joins")
+        .expect("the item resolves");
+
+    // Then the close was held until the load ended, and sent
+    assert_eq!(sent_while_loading, ["textDocument/didOpen"]);
+    assert_eq!(
+        document_sync_of_the_module(&server).await,
+        ["textDocument/didOpen", "textDocument/didClose"]
     );
 }
