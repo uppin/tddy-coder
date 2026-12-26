@@ -15,7 +15,6 @@ use std::sync::{Arc, OnceLock};
 
 use nix::mount::MsFlags;
 use nix::sched::{unshare, CloneFlags};
-use tddy_fs_contract::Fs as _;
 use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
 
 /// Map a plan's read grants to read-only bind-mount operations applied inside the rootless jail.
