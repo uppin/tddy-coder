@@ -1,0 +1,12 @@
+# One target per kind of code the lint must be able to see. Each holds a single known violation, so
+# scripts/bazel-lint.sh expects every one of them to be rejected and stops when one is not.
+# A warning in a library:
+//tools/lint-canary:library
+# A warning in an integration test:
+//tools/lint-canary:integration-test
+# A warning in code only the host's platform compiles (`cfg(target_os = …)`):
+//tools/lint-canary:platform-code
+# A warning in code behind `cfg(tddy_bazel_api)`:
+//tools/lint-canary:dual-api-code
+# Code rustfmt would rewrite:
+//tools/lint-canary:unformatted

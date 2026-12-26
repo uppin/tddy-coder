@@ -110,3 +110,18 @@ E2E = packages/tddy-e2e. `target/debug` and `target/release` stay as staging dir
 - flake.nix: rustToolchain (:17, stable.latest; Bazel pins 1.94.1), rust-analyzer (:91), cargo-nextest (:94), cargo-tauri (:98).
 - Macro facts: no target for `examples/*.rs`; tddy-sandbox-darwin declares no `bins`; the emulator binary is
   `//packages/tddy-ios-emulator/whole`.
+
+
+## Exploration 2: the lint miss of #1376, reproduced (2026-12-26)
+
+An unused `use std::fmt::Write as _;` was added to `packages/tddy-sandbox-cgroups/src/lib.rs` in a scratch copy, on Linux, and
+`bazel build --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect` run on the crate:
+
+| Flags | Result |
+|---|---|
+| `clippy_flags=-Dwarnings`, `--output_groups=clippy_checks` | rejected: `error: unused import` |
+| `clippy_flags=-Dwarnings`, no output group | **passes**; only rustc's warning is printed |
+| another `clippy_flags` value, `--output_groups=clippy_checks` | **passes**: naming flags replaces the default `-Dwarnings` |
+
+So the aspect can see the violation, and two ways of calling it cannot. Which one #1376's run used is not recorded. A third is
+possible there: the file is `#![cfg(target_os = "linux")]`, so a lint on macOS compiles it empty.

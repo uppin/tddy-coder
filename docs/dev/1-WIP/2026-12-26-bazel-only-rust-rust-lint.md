@@ -6,6 +6,7 @@
 **Complexity**: 3 — one CI job, a script and two Bazel configs; the fix-up of whatever it finds
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 6/16
+**PR:** [#1402](https://github.com/uppin/tddy-coder/pull/1402)
 
 ## Initial Discovery
 
@@ -62,10 +63,9 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/bazel-lint.sh [--fix-format] [<label>…]`
-- `.bazelrc` configs `lint` (clippy, `-Dwarnings`) and `format` (rustfmt)
-- the `Rust lint` job
-- `tools/lint-canary`: crates with one known violation each, which the lint must reject
+- `scripts/bazel-lint.sh [--fix-format] [<label>…]`: usage, exit statuses; body to implement
+- `tools/lint-canary/canaries.txt`: the violations the lint must see; the crates are still to write
+- `scripts/bazel-run.sh`: complete
 
 ## Green wave
 
@@ -125,15 +125,19 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-lint.test.ts`
+### Written and failing
 
-- lints every target when no label is given
-- denies every warning
-- checks formatting in the same run
-- a violation makes the script fail
-- --fix-format rewrites instead of checking
-- runs the canaries before the workspace, and a canary that passes fails the run
-- the Rust lint job runs scripts/bazel-lint.sh and no cargo
+Every test below was run and fails because this PR's implementation is missing.
+
+- `scripts/bazel-lint.test.ts`
+  - line 37: lints and format-checks every target in one build when none is named
+  - line 49: lints only the targets it is given
+  - line 62: a finding fails the run
+  - line 73: a canary the lint accepts fails the run, is named, and nothing else is linted
+  - line 87: --fix-format rewrites the sources with the toolchain's rustfmt
+  - line 101: the lint config denies every clippy warning
+  - line 107: runs scripts/bazel-lint.sh and no cargo
+
 
 ## Technical Debt & Production Readiness
 
@@ -157,10 +161,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
