@@ -11,7 +11,6 @@ tddy_rust_crate(
         "//packages/tddy-lsp-executor",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
-        "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-service",
         "//packages/tddy-session-activity",
@@ -24,7 +23,6 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes",
     ],
     dev_deps = [
-        "//packages/tddy-changeset",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-fs-testing",
         "//packages/tddy-github",

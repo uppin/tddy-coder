@@ -353,31 +353,6 @@
       "to": "tddy-build"
     },
     {
-      "row": "P71",
-      "from": "tddy-coder",
-      "to": "tddy-build-buildroot"
-    },
-    {
-      "row": "P72",
-      "from": "tddy-coder",
-      "to": "tddy-build-docker"
-    },
-    {
-      "row": "P73",
-      "from": "tddy-coder",
-      "to": "tddy-build-qemu"
-    },
-    {
-      "row": "P74",
-      "from": "tddy-coder",
-      "to": "tddy-build-rust"
-    },
-    {
-      "row": "P75",
-      "from": "tddy-coder",
-      "to": "tddy-build-typescript"
-    },
-    {
       "row": "P76",
       "from": "tddy-coder",
       "to": "tddy-coding-agent-specs"
@@ -496,11 +471,6 @@
       "row": "P99",
       "from": "tddy-credential-sync",
       "to": "tddy-credentials"
-    },
-    {
-      "row": "P100",
-      "from": "tddy-daemon-auth",
-      "to": "tddy-core"
     },
     {
       "row": "P101",
@@ -1156,11 +1126,6 @@
       "to": "tddy-core"
     },
     {
-      "row": "P229",
-      "from": "tddy-sandbox-runner",
-      "to": "tddy-agent-backend"
-    },
-    {
       "row": "P230",
       "from": "tddy-sandbox-runner",
       "to": "tddy-core"
@@ -1787,11 +1752,6 @@
       "row": "P347",
       "from": "tddy-ssh-key",
       "to": "tddy-remote-shell"
-    },
-    {
-      "row": "P348",
-      "from": "tddy-telegram",
-      "to": "tddy-core"
     },
     {
       "row": "P349",
@@ -2865,11 +2825,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P565",
-      "from": "tddy-tools",
-      "to": "tddy-sandbox"
-    },
-    {
       "row": "P566",
       "from": "tddy-tools",
       "to": "tddy-stdio"
@@ -2883,11 +2838,6 @@
       "row": "P568",
       "from": "tddy-vm",
       "to": "tddy-task"
-    },
-    {
-      "row": "P569",
-      "from": "tddy-work-queue",
-      "to": "tddy-fs"
     },
     {
       "row": "P570",
@@ -3031,16 +2981,6 @@
       "to": "tddy-changeset"
     },
     {
-      "row": "T2",
-      "from": "tddy-coder",
-      "to": "tddy-changeset"
-    },
-    {
-      "row": "T3",
-      "from": "tddy-core",
-      "to": "tddy-session-catalog"
-    },
-    {
       "row": "T4",
       "from": "tddy-daemon-auth",
       "to": "tddy-accounts"
@@ -3102,29 +3042,9 @@
       "to": "tddy-session-tool-client"
     },
     {
-      "row": "T16",
-      "from": "tddy-github",
-      "to": "tddy-git"
-    },
-    {
-      "row": "T17",
-      "from": "tddy-github",
-      "to": "tddy-session-worktree"
-    },
-    {
       "row": "T18",
       "from": "tddy-host-service",
       "to": "tddy-credentials"
-    },
-    {
-      "row": "T19",
-      "from": "tddy-livekit",
-      "to": "tddy-core"
-    },
-    {
-      "row": "T20",
-      "from": "tddy-livekit",
-      "to": "tddy-workflow-recipes"
     },
     {
       "row": "T21",
@@ -3209,11 +3129,6 @@
       "waits_for": "#1343"
     },
     {
-      "row": "T36",
-      "from": "tddy-session-worktree",
-      "to": "tddy-remote-shell"
-    },
-    {
       "row": "T37",
       "from": "tddy-spawn",
       "to": "tddy-coder"
@@ -3263,11 +3178,6 @@
       "to": "tddy-work-queue"
     },
     {
-      "row": "T46",
-      "from": "tddy-tools",
-      "to": "tddy-changeset"
-    },
-    {
       "row": "T47",
       "from": "tddy-tools",
       "to": "tddy-coding-agent-specs"
@@ -3314,29 +3224,9 @@
       "waits_for": "#1343"
     },
     {
-      "row": "T56",
-      "from": "tddy-agent-backend",
-      "to": "tddy-sandbox"
-    },
-    {
       "row": "T58",
       "from": "tddy-coding-subagent",
       "to": "tddy-actions"
-    },
-    {
-      "row": "T59",
-      "from": "tddy-core",
-      "to": "tddy-actions"
-    },
-    {
-      "row": "T60",
-      "from": "tddy-core",
-      "to": "tddy-fs"
-    },
-    {
-      "row": "T61",
-      "from": "tddy-core",
-      "to": "tddy-task"
     },
     {
       "row": "T62",

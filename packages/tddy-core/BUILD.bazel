@@ -19,20 +19,18 @@ tddy_rust_crate(
         "//packages/tddy-workflow-engine",
     ],
     # The architecture tests read the manifests and sources of sibling crates through CARGO_MANIFEST_DIR/..
+    # Crates this one does not depend on come through the root group: their `-cargo-files` label would be an edge.
     test_data = [
-        "//packages/tddy-actions:tddy-actions-cargo-files",
+        "//:workspace-cargo-files",
         "//packages/tddy-agent-backend:tddy-agent-backend-cargo-files",
         "//packages/tddy-agent-skills:tddy-agent-skills-cargo-files",
         "//packages/tddy-changeset:tddy-changeset-cargo-files",
-        "//packages/tddy-fs:tddy-fs-cargo-files",
         "//packages/tddy-fs-testing:tddy-fs-testing-cargo-files",
         "//packages/tddy-log:tddy-log-cargo-files",
         "//packages/tddy-presenter:tddy-presenter-cargo-files",
         "//packages/tddy-session-actions:tddy-session-actions-cargo-files",
-        "//packages/tddy-session-catalog:tddy-session-catalog-cargo-files",
         "//packages/tddy-session-store:tddy-session-store-cargo-files",
         "//packages/tddy-session-worktree:tddy-session-worktree-cargo-files",
-        "//packages/tddy-task:tddy-task-cargo-files",
         "//packages/tddy-toolcall:tddy-toolcall-cargo-files",
         "//packages/tddy-workflow:tddy-workflow-cargo-files",
         "//packages/tddy-workflow-engine:tddy-workflow-engine-cargo-files",
