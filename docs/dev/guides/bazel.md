@@ -528,7 +528,10 @@ or dependency is not found), and the four rules are re-copied from the generated
 
 The e2e binary is **`:bin-tddy-desktop-wdio`** (set `desktop-e2e`, staged as
 `target/debug/tddy-desktop-e2e` by `bun run e2e:build`): a development build of the same sources
-with the crate's own `wdio` feature on, which compiles the WebDriver plugin into the app.
+with the crate's own `wdio` feature on, which compiles the WebDriver plugin into the app. The
+plugin is `tddy-desktop`'s optional dependency behind that feature, and — because no workspace
+member enables the feature, so the resolution would otherwise have no target for it — its
+dev-dependency as well; only the wdio-featured targets link it.
 
 `scripts/bundle-desktop.sh --binary <file> --bundles app|dmg|deb|appimage[,…] --out <dir>` wraps the
 production binary in the installable bundles, where `tauri build` put them, and compiles nothing:
