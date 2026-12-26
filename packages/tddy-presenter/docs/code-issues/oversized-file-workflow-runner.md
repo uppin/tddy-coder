@@ -17,6 +17,7 @@
 | 2026-09-23 | 1015 | first detection, at the file's new home. The size is inherited from `tddy-core`, not grown: one line changed: the Cut 2 call path `crate::changeset::start_goal_for_session_continue` → `crate::workflow::…` |
 | 2026-10-08 | 1036 | 1,015 on `origin/master` → 1,036 after `#keyring` 9/9 (#516); split deferred with the developer's consent — see the backlog entry "`#keyring` 9/9 left files over the 500-production-line budget" (2026-10-08): +21, seeding `github_pr_tools_available` into each run's context |
 | 2026-12-26 | 1049 | **worse** by 8 (1041 → 1049): `#flat-deps` 1/15 (#1371) passes `DiskFs` to the crates that now take the port; a later `#flat-deps` node edits this file. Split deferred, see the PR |
+| 2026-12-26 | 1052 | **worse** by 3 (1049 → 1052): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it — candidate seams (not proven)
 
