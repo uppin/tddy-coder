@@ -4,3 +4,15 @@ exports_files(
     ["cypress/support/fixtures/worktree-sort-order.json"],
     visibility = ["//packages/tddy-tool-engine:__pkg__"],
 )
+
+# The built dashboard (`bun run --filter tddy-web build`, or the Web workflow's artifact), which the
+# production Tddy Desktop binary embeds at compile time (`generate_context!` reads `dist/` through
+# tauri.conf.json's `frontendDist`). Empty is allowed so the development targets, which take none of
+# it, build without the bundle; the production library's compile then fails naming the path it was
+# configured to embed — never a binary with an empty window. The glob must live in this package:
+# the root package's globs stop at this BUILD.bazel.
+filegroup(
+    name = "dist",
+    srcs = glob(["dist/**"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

@@ -15,9 +15,11 @@ exports_files([
 # by bun (`./release --desktop`, the Snapshot desktop jobs). Empty is allowed so the development
 # targets, which take none of it, build without the bundle; the production library's compile then
 # fails naming the path it was configured to embed — never a binary with an empty window.
-filegroup(
+# The glob lives in //packages/tddy-web: `dist/` is inside that package (its BUILD.bazel ends the
+# root package), so a root-package glob stopped seeing the files when the package got one.
+alias(
     name = "tddy-web-dist",
-    srcs = glob(["packages/tddy-web/dist/**"], allow_empty = True),
+    actual = "//packages/tddy-web:dist",
     visibility = ["//visibility:public"],
 )
 
