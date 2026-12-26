@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
@@ -49,12 +48,13 @@ printf '%s\n' '{"args":["/bin/sh","-c","echo mapper_ok"],"env":{"MAPPER":"1"}}'
 "#,
     )
     .expect("write mapper");
-    fs::set_permissions(&mapper, fs::Permissions::from_mode(0o755)).expect("chmod mapper");
 
     // When
     let channels = sample_channels(&session);
     let input = json!({"tool": "probe", "n": 1});
-    let mapper_cmd = vec![mapper.to_string_lossy().into_owned()];
+    // Run through `/bin/sh`: exec'ing the file just written races with sibling tests' forks, which
+    // briefly hold its write descriptor (`ETXTBSY`).
+    let mapper_cmd = vec!["/bin/sh".into(), mapper.to_string_lossy().into_owned()];
     let got = run_input_mapper_for_envelope(&mapper_cmd, &input, &channels);
 
     // Then
