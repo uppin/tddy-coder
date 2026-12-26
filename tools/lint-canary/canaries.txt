@@ -1,0 +1,16 @@
+# One target per kind of code the lint must be able to see, each with a single known violation.
+# scripts/bazel-lint.sh lints every one alone and stops unless Bazel rejects it with that one finding.
+#
+# <label><TAB><text the finding holds>
+# A warning in a library:
+//tools/lint-canary:library	unused import
+# A warning only clippy raises, which rustc alone accepts:
+//tools/lint-canary:clippy-lint	length comparison to zero
+# A warning in an integration test:
+//tools/lint-canary:integration-test	unused variable: `unused_in_a_test`
+# A warning in code only the host's platform compiles (`cfg(target_os = …)`):
+//tools/lint-canary:platform-code	unused variable: `unused_on_
+# A warning in code behind `cfg(tddy_bazel_api)`:
+//tools/lint-canary:dual-api-code	unused variable: `unused_under_bazel`
+# Code rustfmt would rewrite:
+//tools/lint-canary:unformatted	Diff in

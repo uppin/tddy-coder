@@ -4,8 +4,9 @@ Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped c
 `./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
 and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
 `./run-index-daemon` start, and `./snapshot-mode build-local`
-([§ Tests and launchers](#tests-and-launchers)). Cargo still builds the desktop application (`tauri build`,
-`tauri dev`) and runs CI's tests and lint. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+([§ Tests and launchers](#tests-and-launchers)). Bazel lints too ([§ Lint](#lint)). Cargo still builds the desktop
+application (`tauri build`, `tauri dev`) and runs CI's tests and the required lint. `Cargo.toml` and `Cargo.lock`
+stay the source of the crate graph
 (crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
@@ -92,6 +93,52 @@ in the nix dev shell. `./claude-sandbox` stages `tddy-sandbox-app`, `tddy-tools`
 
 In a [snapshot-mode worktree](ci.md#snapshot-only-worktree-mode), `scripts/bazel-run.sh` and
 `scripts/bazel-acceptance.sh` refuse with the same error as cargo.
+
+## Lint
+
+```bash
+scripts/bazel-lint.sh                             # clippy and rustfmt over everything
+scripts/bazel-lint.sh //packages/tddy-core/...    # over part of it
+scripts/bazel-lint.sh --fix-format [<label>...]   # rewrite the formatting, then lint
+scripts/bazel-lint.sh --list-uncovered            # the files clippy cannot see (no Bazel run)
+```
+
+`.bazelrc` defines the two configs the script builds with: `lint` (the clippy aspect, `-Dwarnings`) and `format`
+(the rustfmt aspect). The `Bazel lint` job runs the script over everything ([ci.md § Bazel check](ci.md#bazel-check)).
+
+**A lint by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
+`--output_groups=clippy_checks` (or `rustfmt_checks`) Bazel applies the aspect, never runs the tool, and reports
+success. Passing any `clippy_flags` replaces the aspect's default `-Dwarnings`. So use the script, which guards
+against each way of passing on nothing:
+
+- **Canaries.** `tools/lint-canary` holds one violation each, listed in `canaries.txt`: a rustc warning in a
+  library, a warning only clippy raises, one in a test, one in `cfg(target_os)` code, one in `cfg(tddy_bazel_api)`
+  code, and an unformatted file. Each is linted alone first and must be rejected for that one finding.
+- **No wildcard build.** The script builds the Rust rules `bazel cquery` lists, the canaries apart. `//...` skips
+  `manual` targets, and every `cargo_build_script`'s binary is one.
+- **Targets this host cannot build** (`target_compatible_with`) are named and left out. Bazel skips them and
+  reports success, so a run that can build none of its targets fails.
+- **Skipping tags.** rules_rust's aspects pass over a target tagged `no-clippy`, `no-lint`, `no-rustfmt` or
+  `no-format`. `scripts/bazel-lint.test.ts` fails on such a tag.
+- **rustfmt over the crate roots.** A run over everything also format-checks every workspace member's
+  `tests/*.rs`, `examples/*.rs`, `benches/*.rs` and `build.rs`, following their modules, so a test file no target
+  declares is checked too.
+
+`--fix-format` rewrites the `srcs` of the targets, not the files they only hold as data. `tests/fixtures/` is such
+data: it is left out of the test targets' `srcs`, and `cargo fmt` does not format it either. Do not use
+`@rules_rust//:rustfmt` here: it rewrites data too.
+
+**Not linted:**
+
+- Files no target declares: the `excluded_tests` of the BUILD files, and support modules only they reach. The run
+  prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package.
+- Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's CI
+  lint runs on Linux only too.
+- `cfg(not(tddy_bazel_api))`: the cargo branch of an `:api` dispatch.
+
+rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
+
+A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compiles those tests.
 
 ## Files
 
