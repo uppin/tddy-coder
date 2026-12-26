@@ -8,7 +8,7 @@ mod common;
 
 use std::sync::Arc;
 
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::build_context_header;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
@@ -43,7 +43,8 @@ async fn artifacts_subdir_used_for_new_sessions() {
         Some(common::tdd_recipe().create_hooks(None)),
     );
 
-    let session_dir = create_session_dir_in(&base).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let session_id = session_dir
         .file_name()
         .and_then(|n| n.to_str())

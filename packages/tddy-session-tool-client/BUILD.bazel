@@ -10,10 +10,11 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox",
         "//packages/tddy-service",
-        "//packages/tddy-stdio",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-connectrpc",
     ],
 )

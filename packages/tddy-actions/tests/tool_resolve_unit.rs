@@ -12,7 +12,12 @@ use support::{a_host, a_tool_yaml, a_tools_dir};
 use tddy_actions::tool::{resolve_sibling, ResolvedTool, ToolBinary, ToolError, ToolRegistry};
 
 fn a_registry_with(tools: &support::AToolsDir) -> ToolRegistry {
-    ToolRegistry::load(ToolRegistry::builtin().unwrap(), tools.path()).expect("the tools load")
+    ToolRegistry::load_on(
+        &tddy_fs_testing::DiskFs,
+        ToolRegistry::builtin().unwrap(),
+        tools.path(),
+    )
+    .expect("the tools load")
 }
 
 #[test]

@@ -46,4 +46,4 @@ pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The on-demand GitHub test stands up a session host on a unix socket, as `tddy-toolcall`'s own
 # acceptance suite does, to count the requests a GitHub REST call makes of it.
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }

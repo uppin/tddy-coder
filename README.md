@@ -61,7 +61,7 @@ The daemon serves the pre-built web bundle from `packages/tddy-web/dist` (set `w
 ### 3. Production install (systemd)
 
 ```bash
-./release                          # build optimized binaries
+./release                          # build optimized binaries (needs bazelisk, docs/dev/guides/bazel.md)
 bun run build                      # build web bundle
 sudo ./install --systemd           # install daemon + web bundle + systemd unit
 ```

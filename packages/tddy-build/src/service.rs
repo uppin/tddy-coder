@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::capabilities::BuildMode;
-use crate::discovery::discover_build_manifests;
+use crate::discovery::discover_build_manifests_on;
 use crate::error::BuildError;
 use crate::executor::{execute_target, execute_target_with_tools, BuildTools, ExecuteOptions};
 use crate::graph::BuildGraph;
@@ -24,8 +24,12 @@ pub struct BuildListQuery {
 
 /// Discover and list build targets across the repo as
 /// `{"targets":[…],"total":N,"offset":X,"limit":Y}`.
-pub fn build_list_json(repo_root: &Path, query: &BuildListQuery) -> Result<Value, BuildError> {
-    let manifests = discover_build_manifests(repo_root)?;
+pub fn build_list_json(
+    fs: &dyn tddy_fs_contract::Fs,
+    repo_root: &Path,
+    query: &BuildListQuery,
+) -> Result<Value, BuildError> {
+    let manifests = discover_build_manifests_on(fs, repo_root)?;
     let mut summaries: Vec<Value> = manifests
         .iter()
         .flat_map(|(_, manifest)| manifest.targets.iter())
@@ -62,6 +66,7 @@ pub fn build_list_json(repo_root: &Path, query: &BuildListQuery) -> Result<Value
 
 /// Build `target` in `mode` and return the build record as JSON (`status`, `target`, `actions`).
 pub async fn build_json(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     repo_root: &Path,
     target: &str,
     no_cache: bool,
@@ -69,7 +74,7 @@ pub async fn build_json(
     mode: BuildMode,
     registry: &PluginRegistry,
 ) -> Result<Value, BuildError> {
-    let manifests = discover_build_manifests(repo_root)?
+    let manifests = discover_build_manifests_on(fs.as_ref(), repo_root)?
         .into_iter()
         .map(|(_, manifest)| manifest)
         .collect();
@@ -77,7 +82,7 @@ pub async fn build_json(
     let opts = ExecuteOptions {
         no_cache,
         dry_run,
-        ..ExecuteOptions::default()
+        ..ExecuteOptions::on(fs)
     };
     let record = execute_target(repo_root, &graph, target, &opts, mode, registry).await?;
 
@@ -99,7 +104,7 @@ pub async fn build_json_with_tools(
     registry: &PluginRegistry,
     tools: &BuildTools,
 ) -> Result<Value, BuildError> {
-    let manifests = discover_build_manifests(repo_root)?
+    let manifests = discover_build_manifests_on(opts.fs.as_ref(), repo_root)?
         .into_iter()
         .map(|(_, manifest)| manifest)
         .collect();

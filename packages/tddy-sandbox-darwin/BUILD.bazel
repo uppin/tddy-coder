@@ -9,6 +9,7 @@ tddy_rust_crate(
         "//packages/tddy-service",
     ],
     dev_deps = [
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-sandbox-recipes",

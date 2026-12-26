@@ -195,7 +195,11 @@ fn a_launcher_resolving_routes_by(
     let registry = load_agent_registry(tools_dir).expect("the agent registry loads");
     let agents = Arc::new(HostCodingAgents::new(
         registry,
-        Arc::new(a_tool_host().with_envs(env).build()),
+        Arc::new(
+            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                .with_envs(env)
+                .build(),
+        ),
     ));
     let launcher = DaemonCodingAgentLauncher::with_identity(
         the_daemons_own_identity(),

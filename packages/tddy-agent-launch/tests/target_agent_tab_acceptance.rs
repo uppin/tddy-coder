@@ -136,7 +136,7 @@ fn binary_variable_of(id: &str) -> String {
 /// the agent resolves on this host.
 fn a_host_holding(id: &str, agent: &AnAgentOnThisHost) -> HostCodingAgents {
     the_builtin_agents_on(
-        a_tool_host()
+        a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
             .with_envs(BTreeMap::from([
                 (
                     binary_variable_of(id),
@@ -153,7 +153,7 @@ fn a_host_holding(id: &str, agent: &AnAgentOnThisHost) -> HostCodingAgents {
 
 /// A daemon whose host holds no coding agent at all.
 fn a_host_without_any_agent() -> HostCodingAgents {
-    the_builtin_agents_on(a_tool_host().build())
+    the_builtin_agents_on(a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs)).build())
 }
 
 // ---------------------------------------------------------------------------

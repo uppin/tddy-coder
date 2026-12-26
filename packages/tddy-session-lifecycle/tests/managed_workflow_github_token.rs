@@ -55,6 +55,7 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
 
 #[tokio::test]
 async fn a_session_socket_answers_github_token_from_its_credential_handler() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a managed session whose project resolves to a token
     let session = a_managed_session_whose_credential_is(Some(Ok("ghp_project_account".into())));
 
@@ -73,6 +74,7 @@ async fn a_session_socket_answers_github_token_from_its_credential_handler() {
 
 #[tokio::test]
 async fn a_session_socket_relays_the_refusal_of_its_credential_handler() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a managed session whose project assigns no account
     let session = a_managed_session_whose_credential_is(Some(Err("no account assigned".into())));
 
@@ -91,6 +93,7 @@ async fn a_session_socket_relays_the_refusal_of_its_credential_handler() {
 
 #[tokio::test]
 async fn a_session_socket_without_a_credential_handler_refuses() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a managed session started with no credential handler
     let session = a_managed_session_whose_credential_is(None);
 

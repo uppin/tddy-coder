@@ -24,7 +24,8 @@ impl BuildExecutor for TddyBuildExecutor {
             limit: query.limit,
             offset: query.offset,
         };
-        tddy_build::service::build_list_json(repo_dir, &q).map_err(|e| e.to_string())
+        tddy_build::service::build_list_json(&tddy_fs::DiskFs, repo_dir, &q)
+            .map_err(|e| e.to_string())
     }
 
     fn build(
@@ -38,6 +39,7 @@ impl BuildExecutor for TddyBuildExecutor {
         let registry = plugin_registry();
         tokio::runtime::Handle::current()
             .block_on(tddy_build::service::build_json(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 repo_dir,
                 target,
                 opts.no_cache,

@@ -16,6 +16,7 @@ use tddy_session_tool_client::reset_conversation_worktree;
 #[tokio::test]
 #[serial]
 async fn a_reset_whose_reply_carries_no_result_json_is_an_error_naming_the_missing_result() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon on a real port whose reply carries no result_json, and a session that reaches it
     // over HTTP
     let daemon = ADaemonOnARealPort::serving(
@@ -40,6 +41,7 @@ async fn a_reset_whose_reply_carries_no_result_json_is_an_error_naming_the_missi
 #[tokio::test]
 #[serial]
 async fn a_reset_whose_reply_carries_a_result_json_returns_it_verbatim() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon on a real port whose reply carries a reset result, and a session that reaches it
     // over HTTP
     let result = r#"{"reset":{"to":"3f9c2ab","droppedCommits":0}}"#;
@@ -63,6 +65,7 @@ async fn a_reset_whose_reply_carries_a_result_json_returns_it_verbatim() {
 #[tokio::test]
 #[serial]
 async fn the_reset_reaches_conversation_worktree_as_one_decoded_request_naming_the_commit() {
+    let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a daemon on a real port, and a session that reaches it over HTTP
     let daemon = ADaemonOnARealPort::serving(
         ExecToolsDaemon::answering(Default::default(), &[]).with_conversation_answer(

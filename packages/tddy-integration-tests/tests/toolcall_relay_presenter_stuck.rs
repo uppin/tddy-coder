@@ -41,6 +41,7 @@ impl tddy_rpc::RpcService for NoCallbackService {
 #[tokio::test]
 #[cfg(unix)]
 async fn relay_accepts_submit_when_presenter_never_polls() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-toolcall-relay-{}", std::process::id()));

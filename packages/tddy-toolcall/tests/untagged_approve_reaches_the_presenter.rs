@@ -17,6 +17,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 /// and input the caller named, and its denial — not a default — comes back.
 #[tokio::test]
 async fn an_untagged_approve_is_decided_by_the_presenter() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a plain listener (no conversation handler of any kind), and a stand-in presenter that
     // records what it was asked and denies it
     let tddy_data_dir = std::env::temp_dir().join(format!(

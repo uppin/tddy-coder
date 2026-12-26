@@ -123,7 +123,7 @@ fn prepare_locally(
     };
     match release(&bytes) {
         LegacyRelease::Keep => return Ok(()),
-        LegacyRelease::Rewrite(bytes) => tddy_core::atomic_file::write_atomic(legacy, bytes),
+        LegacyRelease::Rewrite(bytes) => tddy_fs::write_atomic(legacy, bytes),
         LegacyRelease::Remove => fs.remove_file(legacy),
     }
     .map_err(|e| {

@@ -5,8 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 use tddy_session_actions::session_actions::{
-    ensure_action_architecture, list_action_summaries, parse_action_manifest_yaml,
-    parse_test_summary_from_process_output, resolve_allowlisted_path, run_manifest_command,
+    ensure_action_architecture, list_action_summaries_on, parse_action_manifest_yaml,
+    parse_test_summary_from_process_output, resolve_allowlisted_path_on, run_manifest_command,
     validate_action_arguments_json, ActionManifest, DiscoveryQuery, TestSummary,
 };
 
@@ -47,7 +47,8 @@ fn list_action_summaries_must_be_sorted_ascending_by_id() {
     );
 
     // When
-    let result = list_action_summaries(
+    let result = list_action_summaries_on(
+        &tddy_fs::DiskFs,
         Some(session),
         None,
         &std::env::temp_dir(),
@@ -121,7 +122,13 @@ fn resolve_allowlisted_path_must_accept_destination_inside_session_tree() {
     fs::create_dir_all(session.join("out")).expect("mkdir");
 
     // When
-    let got = resolve_allowlisted_path(session, None, "out/artifact.txt", "output_binding");
+    let got = resolve_allowlisted_path_on(
+        &tddy_fs::DiskFs,
+        session,
+        None,
+        "out/artifact.txt",
+        "output_binding",
+    );
 
     // Then
     assert!(

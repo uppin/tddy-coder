@@ -26,7 +26,8 @@ fn a_week() -> StoreConfig {
 }
 
 fn a_store_in(dir: &Path, now: SystemTime) -> MetricsStore {
-    MetricsStore::open(Arc::new(tddy_fs::DiskFs), dir, a_week(), now).expect("the store opens")
+    MetricsStore::open(Arc::new(tddy_fs_testing::DiskFs), dir, a_week(), now)
+        .expect("the store opens")
 }
 
 fn rss(bytes: f64) -> Sample {
@@ -142,7 +143,7 @@ fn opening_the_store_deletes_day_files_older_than_the_retention_and_keeps_the_re
     let dir = tempfile::tempdir().expect("tempdir");
     {
         let keeping_all = MetricsStore::open(
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
             dir.path(),
             StoreConfig { retention_days: 30 },
             at(-9, 0, 0),

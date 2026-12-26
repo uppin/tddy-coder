@@ -15,10 +15,10 @@ common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 build --@rules_rust//rust/settings:extra_rustc_flag=--cfg=tddy_bazel_api
 
 # One disk cache for every worktree on the host: a second worktree reuses the first one's actions.
-# Bazel collects it in the background so it stays under 10 GB and drops entries unused for 30 days.
+# It is collected by age, not size: entries unused for 2 days go. Bazel does so only while a server is
+# idle, so `scripts/bazel-cache-gc.sh` applies the same age where agents keep every server busy.
 common --disk_cache=~/.cache/bazel-disk-cache
-common --experimental_disk_cache_gc_max_size=10G
-common --experimental_disk_cache_gc_max_age=30d
+common --experimental_disk_cache_gc_max_age=2d
 
 # One repository cache for every worktree too: the Rust toolchain and every crate archive are
 # downloaded once per host, checksum-verified, so a new worktree's first fetch is local.

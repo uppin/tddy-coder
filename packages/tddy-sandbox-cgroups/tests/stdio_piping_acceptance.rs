@@ -11,7 +11,7 @@
 use std::io::Write;
 
 use tddy_sandbox::{EnvSpec, NetworkSpec, PolicySpec, ResourceLimits, SandboxPlan, SandboxSpec};
-use tddy_sandbox_cgroups::{spawn_plan, unprivileged_userns_available};
+use tddy_sandbox_cgroups::{spawn_plan_on, unprivileged_userns_available};
 
 /// **spawn_plan_pipes_stdin_and_stdout_when_stdio_flag_is_present**: a runner command containing
 /// the literal `--stdio` token gets its stdin/stdout piped back to the caller — instead of
@@ -65,7 +65,8 @@ fn spawn_plan_pipes_stdin_and_stdout_when_stdio_flag_is_present() {
     };
 
     // When
-    let mut handle = spawn_plan(plan).expect("spawn cgroups jail with --stdio");
+    let mut handle = spawn_plan_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), plan)
+        .expect("spawn cgroups jail with --stdio");
 
     // Then
     let (mut stdin, mut stdout) = handle

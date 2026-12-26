@@ -1,7 +1,7 @@
 //! The real-disk adapter.
 //!
 //! [`DiskFs`] is [`Fs`] over the process's filesystem, including the crash-safe atomic write —
-//! moved here from `tddy-session-store/src/atomic_file.rs`, which re-exports it at its old path.
+//! moved here from `tddy-session-store/src/atomic_file.rs`, which re-exported it until its callers named this crate.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};

@@ -16,6 +16,8 @@ name = "tddy-coder"
 path = "src/main.rs"
 
 [dependencies]
+tddy-core = { path = "../tddy-core" }
+tddy-stdio = { path = "../tddy-stdio" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 tddy-fs = { path = "../tddy-fs" }
 async-trait = "0.1"

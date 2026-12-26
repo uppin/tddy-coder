@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use crate::BspServiceImpl;
 use async_trait::async_trait;
+use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::bsp::{
     BspService, BuildTargetActionRequest, BuildTargetActionResponse, BuildTargetOutputPathsRequest,
@@ -30,13 +31,15 @@ pub type SessionPathsResolver =
 
 /// A `bsp.BspService` that dispatches each request to the session it names.
 pub struct DaemonBspService {
+    fs: Arc<dyn Fs>,
     resolver: SessionPathsResolver,
     tddy_data_dir: PathBuf,
 }
 
 impl DaemonBspService {
-    pub fn new(resolver: SessionPathsResolver, tddy_data_dir: PathBuf) -> Self {
+    pub fn new(fs: Arc<dyn Fs>, resolver: SessionPathsResolver, tddy_data_dir: PathBuf) -> Self {
         Self {
+            fs,
             resolver,
             tddy_data_dir,
         }
@@ -46,6 +49,7 @@ impl DaemonBspService {
     fn session_impl(&self, token: &str, session_id: &str) -> Result<BspServiceImpl, Status> {
         let (session_dir, repo_root) = (self.resolver)(token, session_id)?;
         Ok(BspServiceImpl::new(
+            Arc::clone(&self.fs),
             session_dir,
             repo_root,
             self.tddy_data_dir.clone(),
@@ -159,7 +163,7 @@ targets:
     #[tokio::test]
     async fn a_valid_session_lists_that_sessions_build_targets() {
         // Given — a repo with one target, reachable via the resolver for token "good".
-        crate::register_catalog_provider();
+        crate::register_catalog_provider(tddy_fs_testing::disk_fs());
         let repo = tempfile::tempdir().expect("repo tempdir");
         std::fs::create_dir_all(repo.path().join("packages/foo")).expect("mkdir");
         std::fs::write(repo.path().join("packages/foo/BUILD.yaml"), A_RUST_LIBRARY)
@@ -167,6 +171,7 @@ targets:
         let session = tempfile::tempdir().expect("session tempdir");
         let data = tempfile::tempdir().expect("data tempdir");
         let svc = DaemonBspService::new(
+            tddy_fs_testing::disk_fs(),
             a_resolver_for(session.path().to_path_buf(), repo.path().to_path_buf()),
             data.path().to_path_buf(),
         );
@@ -194,6 +199,7 @@ targets:
     async fn an_invalid_session_token_is_rejected_as_unauthenticated() {
         // Given
         let svc = DaemonBspService::new(
+            tddy_fs_testing::disk_fs(),
             a_resolver_for(PathBuf::from("/unused"), PathBuf::from("/unused")),
             PathBuf::from("/unused"),
         );

@@ -10,6 +10,7 @@ pub mod build;
 mod client;
 mod client_wire;
 mod conversation_wire;
+mod framing;
 mod github_token_client;
 mod listener;
 pub mod lsp;
@@ -25,6 +26,9 @@ pub use client_wire::{
     AskQuestionItem, AskRequest, AskResponse, InvokeActionRelayRequest, InvokeActionRelayResponse,
     ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest, SubmitResponse,
     TransitionRequest,
+};
+pub use framing::{
+    install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
 };
 pub use github_token_client::{
     local_gh_source_value, parse_github_source, request_github_token, request_github_token_from,

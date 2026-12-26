@@ -45,9 +45,8 @@ tddy-service = { path = "../tddy-service" }
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "net", "time", "process", "io-util"] }
 tddy-task = { path = "../tddy-task" }
 # `AgentToolSockets` serves the daemon's roster over each user's socket, one endpoint per
-# connection. An internal crate (`tddy-stdio` depends on `tddy-rpc` alone): no cycle, nothing new in
-# Cargo.lock. Approved by the developer 2026-11-07 (`#agent-tools` 26/28).
-tddy-stdio = { path = "../tddy-stdio" }
+# connection, through the framing port the composition root passes in (`tddy-stdio` implements it).
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-github = { path = "../tddy-github" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 
@@ -55,6 +54,7 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 libc = "0.2"
 
 [dev-dependencies]
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `test-util`: `tokio::time::pause` drives the stream idle timeout without waiting it out.

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tddy_core::backend::MockBackend;
 use tddy_core::changeset::{write_changeset, Changeset};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::runner::FlowRunner;
 use tddy_core::workflow::session::{FileSessionStorage, Session, SessionStorage};
@@ -112,7 +112,8 @@ async fn tdd_interview_handoff_populates_plan_context() {
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).expect("repo root");
     let session_base = dir.join("session_base");
-    let session_dir = create_session_dir_in(&session_base).expect("session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &session_base).expect("session dir");
     let init_cs = Changeset {
         initial_prompt: Some("feature blurb SKIP_QUESTIONS".to_string()),
         ..Changeset::default()

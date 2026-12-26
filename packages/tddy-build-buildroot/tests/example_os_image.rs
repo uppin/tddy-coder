@@ -47,7 +47,7 @@ async fn buildroot_defconfig_action_creates_config_file() {
         dir.path(),
         &graph,
         "my-os:rootfs",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -77,7 +77,7 @@ async fn buildroot_build_action_creates_rootfs_image() {
         dir.path(),
         &graph,
         "my-os:rootfs",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -100,7 +100,7 @@ async fn buildroot_build_action_creates_rootfs_image() {
 async fn buildroot_cache_hits_on_rerun() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     let graph = load_graph("build/br-out");
     execute_target(
@@ -134,7 +134,7 @@ async fn buildroot_cache_hits_on_rerun() {
 async fn buildroot_cache_miss_after_makefile_edit() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     // Use srcs to track the Makefile
     let yaml = "schema_version: 1\ntargets:\n  - id: \"my-os:rootfs\"\n    config:\n      type: buildroot_image\n      defconfig: qemu_x86_64_defconfig\n      buildroot_dir: external/buildroot\n      output_dir: build/br-out\n      srcs: [\"external/buildroot/Makefile\"]\n";

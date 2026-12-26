@@ -46,6 +46,7 @@ test  //packages/tddy-session-activity:test-answer_refusal_messages
 test  //packages/tddy-session-activity:test-answer_wait_unit
 test  //packages/tddy-session-activity:test-antigravity_hooks_activity_acceptance
 test  //packages/tddy-session-activity:test-antigravity_orchestrator_guard_acceptance
+test  //packages/tddy-session-activity:test-bazel_cache_release_acceptance
 test  //packages/tddy-session-activity:test-claude_cli_transcript_messages
 test  //packages/tddy-session-activity:test-clear_answered_question_unit
 test  //packages/tddy-session-activity:test-codebase_connection_acceptance

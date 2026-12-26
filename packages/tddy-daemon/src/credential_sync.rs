@@ -33,7 +33,7 @@ use tddy_daemon_livekit::LiveKitPeerTransport;
 use tddy_github::session_token_v2::KeyId;
 
 /// The file [`tddy_credential_sync::VaultTransportKey`] persists at, beside this daemon's signing
-/// key. Not `.pem` like [`tddy_daemon_auth::SIGNING_KEY_FILE`]: `VaultTransportKey::load_or_generate`
+/// key. Not `.pem` like [`tddy_daemon_auth::SIGNING_KEY_FILE`]: `VaultTransportKey::load_or_generate_on`
 /// writes the raw 32-byte secret, not a PEM envelope, so a `.pem` name here would misdescribe it.
 const TRANSPORT_KEY_FILE: &str = "credential_sync_transport_key.bin";
 
@@ -76,7 +76,8 @@ pub fn build(
     local_instance_id: &str,
 ) -> anyhow::Result<CredentialSyncWiring> {
     let transport_key_path = transport_key_path(config)?;
-    let transport_key = tddy_credential_sync::VaultTransportKey::load_or_generate(
+    let transport_key = tddy_credential_sync::VaultTransportKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
         &transport_key_path,
     )
     .map_err(|e| {

@@ -35,6 +35,7 @@ use std::sync::Arc;
 
 use anyhow::{bail, Context};
 use tddy_rpc::{MultiRpcService, ServiceEntry};
+use tddy_stdio_contract::Framing;
 use tokio::task::JoinHandle;
 
 /// Longest socket path accepted: `sun_path` is 104 bytes on macOS (the smaller of the two; Linux's is
@@ -156,6 +157,8 @@ impl Drop for BoundServer {
 /// the supervisor), or the one an embedded host serves.
 pub struct AgentToolSockets {
     placement: AgentToolSocketPlacement,
+    /// Speaks RPC over each accepted connection; chosen by the composition root.
+    framing: Framing,
     /// The daemon's finished roster; empty until [`Self::install_roster`]. Read at every accept, so
     /// a socket bound before the roster exists still serves it once it does.
     roster: Arc<std::sync::Mutex<Vec<ServiceEntry>>>,
@@ -173,9 +176,10 @@ pub struct AgentToolSockets {
 
 impl AgentToolSockets {
     /// Sockets placed as `placement`, serving no roster until [`Self::install_roster`].
-    pub fn new(placement: AgentToolSocketPlacement) -> Self {
+    pub fn new(placement: AgentToolSocketPlacement, framing: Framing) -> Self {
         Self {
             placement,
+            framing,
             roster: Arc::default(),
             servers: std::sync::Mutex::default(),
             inherited: std::sync::Mutex::default(),
@@ -322,6 +326,7 @@ impl AgentToolSockets {
             Arc::clone(&self.roster),
             Arc::clone(&self.user_scoped),
             self.metrics.get().cloned(),
+            Arc::clone(&self.framing),
         ));
         servers.insert(
             os_user.to_string(),
@@ -357,6 +362,7 @@ async fn serve(
     roster: Arc<std::sync::Mutex<Vec<ServiceEntry>>>,
     user_scoped: Arc<std::sync::Mutex<Vec<Arc<dyn UserScopedService>>>>,
     metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
+    framing: Framing,
 ) {
     loop {
         let stream = match listener.accept().await {
@@ -402,13 +408,13 @@ async fn serve(
             }
             None => Arc::new(multi),
         };
-        let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
+        let connection = framing.open(
+            Box::new(reader),
+            Box::new(writer),
             dispatch,
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        tokio::spawn(endpoint.run());
+        tokio::spawn(connection.run);
     }
 }
 

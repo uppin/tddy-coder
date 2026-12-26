@@ -378,8 +378,8 @@ fn compact<'a>(ops: &mut [Op], a: &[Line<'a>], b: &[Line<'a>]) {
 
 /// Every op consumes in-bounds lines, equals pair identical lines, and consumption is
 /// consecutive from (0, 0). Debug-only: slides permute annotations, and drift here would
-/// silently misplace hunks or panic on indexing.
-#[cfg(debug_assertions)]
+/// silently misplace hunks or panic on indexing. Compiled in every profile: `debug_assert!`
+/// type-checks its argument even where debug assertions are off, and only skips the call.
 fn check_ops(ops: &[Op], a: &[Line], b: &[Line]) -> bool {
     let (mut oa, mut na) = (0, 0);
     for op in ops {

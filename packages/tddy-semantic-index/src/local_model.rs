@@ -42,13 +42,19 @@ pub fn embedding_model_dir(data_dir: &Path) -> PathBuf {
 /// weights on first use. Without the feature there is no embedder to produce, so this is an error
 /// rather than a silent stub — a build that must index has to be built with the feature.
 #[cfg(feature = "local-model")]
-pub fn production_embedder(data_dir: &Path) -> anyhow::Result<Box<dyn Embedder>> {
-    Ok(Box::new(LocalEmbedder::load(data_dir)?))
+pub fn production_embedder(
+    fs: &dyn tddy_fs_contract::Fs,
+    data_dir: &Path,
+) -> anyhow::Result<Box<dyn Embedder>> {
+    Ok(Box::new(LocalEmbedder::load_on(fs, data_dir)?))
 }
 
 /// Without the `local-model` feature, no local model is compiled in, so no embedder can be produced.
 #[cfg(not(feature = "local-model"))]
-pub fn production_embedder(_data_dir: &Path) -> anyhow::Result<Box<dyn Embedder>> {
+pub fn production_embedder(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _data_dir: &Path,
+) -> anyhow::Result<Box<dyn Embedder>> {
     anyhow::bail!("semantic index requires the 'local-model' build feature")
 }
 
@@ -86,13 +92,10 @@ mod inference {
 
     impl LocalEmbedder {
         /// Load (fetching+caching on first use) the model weights under [`embedding_model_dir`].
-        pub fn load(data_dir: &Path) -> anyhow::Result<Self> {
-            Self::load_on(&tddy_fs::DiskFs, data_dir)
-        }
-
-        /// [`LocalEmbedder::load`] through the filesystem port (the hub fetch itself
-        /// stays the hub client's, on the disk cache directory it manages).
-        pub fn load_on(fs: &dyn tddy_fs::Fs, data_dir: &Path) -> anyhow::Result<Self> {
+        ///
+        /// `fs` is the filesystem port it goes through; the hub fetch itself stays the hub
+        /// client's, on the disk cache directory it manages.
+        pub fn load_on(fs: &dyn tddy_fs_contract::Fs, data_dir: &Path) -> anyhow::Result<Self> {
             let cache_dir = embedding_model_dir(data_dir);
             fs.create_dir_all(&cache_dir)
                 .with_context(|| format!("create model cache dir {}", cache_dir.display()))?;

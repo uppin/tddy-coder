@@ -140,7 +140,7 @@ impl ARepo {
         let yaml = std::fs::read_to_string(self.path("BUILD.yaml")).expect("BUILD.yaml");
         let graph = BuildGraph::from_manifests(vec![load_build_manifest(&yaml).expect("manifest")])
             .expect("graph");
-        let tools = BuildTools::load(&self.tools_dir, Arc::new(host))
+        let tools = BuildTools::load(&tddy_fs::DiskFs, &self.tools_dir, Arc::new(host))
             .expect("the tools load")
             .with_sandbox(Arc::new(DaemonActionSandbox::new(self.jail_work.clone())));
         let mut record = execute_target_with_tools(
@@ -149,7 +149,7 @@ impl ARepo {
             target,
             &ExecuteOptions {
                 no_cache: true,
-                ..ExecuteOptions::default()
+                ..ExecuteOptions::on(std::sync::Arc::new(tddy_fs::DiskFs))
             },
             BuildMode::Compile,
             &PluginRegistry::new(),

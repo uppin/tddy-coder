@@ -29,6 +29,7 @@ tddy_rust_crate(
         "//packages/tddy-vm-testkit",
         "//packages/tddy-workspace-bins",
     ],
+    examples = {"rpc_demo": "examples/rpc_demo.rs"},
     # The PTY tests start `tddy-demo`, the stdio one `tddy-coder` (`CARGO_BIN_EXE_tddy-coder`; another package's binary).
     test_bins = {
         "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",

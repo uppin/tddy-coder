@@ -135,7 +135,7 @@ fn a_headless_claude_launch(worktree: &Path) -> CodingAgentLaunch {
 fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonCodingAgentLauncher {
     let tools = data_dir.join("tools");
     let registry = load_agent_registry(&tools).expect("the agent registry loads");
-    let host = a_tool_host()
+    let host = a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
         .with_envs(BTreeMap::from([
             (
                 "TDDY_CLAUDE_BINARY".to_string(),

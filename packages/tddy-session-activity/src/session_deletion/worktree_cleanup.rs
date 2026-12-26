@@ -118,6 +118,7 @@ pub(super) fn remove_session_worktree(
             if is_daemon_managed_worktree(&worktree) {
                 match remove_managed_worktree_dir(fs, &worktree, session_id) {
                     FallbackRemovalOutcome::Removed | FallbackRemovalOutcome::AlreadyGone => {
+                        tddy_worktree_service::bazel_cache::release_on_this_host(&worktree);
                         prune_worktree_registration(
                             projects_dir,
                             metadata.as_ref(),
