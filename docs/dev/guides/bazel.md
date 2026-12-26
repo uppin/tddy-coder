@@ -64,35 +64,41 @@ scripts/bazel-lint.sh --list-uncovered            # the files clippy cannot see 
 ```
 
 `.bazelrc` defines the two configs the script builds with: `lint` (the clippy aspect, `-Dwarnings`) and `format`
-(the rustfmt aspect).
+(the rustfmt aspect). The `Bazel lint` job runs the script over everything ([ci.md § Bazel check](ci.md#bazel-check)).
 
-**An aspect run by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
+**A lint by hand can pass while checking nothing.** An aspect's checks are outputs of their own. Without
 `--output_groups=clippy_checks` (or `rustfmt_checks`) Bazel applies the aspect, never runs the tool, and reports
-success; rustc's own warnings still print. That is how an unused import passed a Bazel clippy run that cargo's lint
-rejected (`#1376`). Passing any `clippy_flags` also replaces the aspect's default `-Dwarnings`. So:
+success. Passing any `clippy_flags` replaces the aspect's default `-Dwarnings`. So use the script, which guards
+against each way of passing on nothing:
 
-- **The canaries** (`tools/lint-canary`, listed in `canaries.txt`) each hold one violation: a library, a test,
-  `cfg(target_os)` code, `cfg(tddy_bazel_api)` code and an unformatted file. The script lints each alone first and
-  stops unless it is rejected for that one finding and nothing else.
-- **No wildcard build.** The script builds what `bazel query` lists as Rust rules, the canaries apart. `//...` skips
+- **Canaries.** `tools/lint-canary` holds one violation each, listed in `canaries.txt`: a rustc warning in a
+  library, a warning only clippy raises, one in a test, one in `cfg(target_os)` code, one in `cfg(tddy_bazel_api)`
+  code, and an unformatted file. Each is linted alone first and must be rejected for that one finding.
+- **No wildcard build.** The script builds the Rust rules `bazel cquery` lists, the canaries apart. `//...` skips
   `manual` targets, and every `cargo_build_script`'s binary is one.
-- **rustfmt also runs over the crate roots** cargo knows by convention (`tests/*.rs`, `examples/*.rs`,
-  `benches/*.rs`, `build.rs`) of every workspace member, following their modules, so a test file no target declares
-  is still format-checked. `tests/fixtures/` is data, left out of the test targets' sources, as `cargo fmt` never
-  formats it.
+- **Targets this host cannot build** (`target_compatible_with`) are named and left out. Bazel skips them and
+  reports success, so a run that can build none of its targets fails.
+- **Skipping tags.** rules_rust's aspects pass over a target tagged `no-clippy`, `no-lint`, `no-rustfmt` or
+  `no-format`. `scripts/bazel-lint.test.ts` fails on such a tag.
+- **rustfmt over the crate roots.** A run over everything also format-checks every workspace member's
+  `tests/*.rs`, `examples/*.rs`, `benches/*.rs` and `build.rs`, following their modules, so a test file no target
+  declares is checked too.
 
-**What it does not lint**, each of which drop-cargo has to settle before cargo's lint goes:
+`--fix-format` rewrites the `srcs` of the targets, not the files they only hold as data. `tests/fixtures/` is such
+data: it is left out of the test targets' `srcs`, and `cargo fmt` does not format it either. Do not use
+`@rules_rust//:rustfmt` here: it rewrites data too.
 
-- **Files no target declares**: the `excluded_tests` of the BUILD files, and support modules only they reach. The
-  run prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package, which only falls.
-- **`tddy-desktop` off macOS**: its targets are incompatible there, and Bazel skips them with a notice.
-- **Code for another platform** (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's
-  CI lint runs on Linux only too.
-- **`cfg(not(tddy_bazel_api))`**: the cargo branch of an `:api` dispatch.
+**Not linted:**
+
+- Files no target declares: the `excluded_tests` of the BUILD files, and support modules only they reach. The run
+  prints the count. `scripts/bazel-lint.test.ts` holds a ceiling per package.
+- Code for another platform (`cfg(target_os = "macos")`, `windows`): a Linux lint compiles it empty. cargo's CI
+  lint runs on Linux only too.
+- `cfg(not(tddy_bazel_api))`: the cargo branch of an `:api` dispatch.
 
 rustfmt is the one `rules_rust` pins (a dated nightly), not cargo's stable one.
 
-A package with `#[cfg(test)]` code in a binary names it in `bin_unit_tests`, or nothing compiles those tests.
+A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compiles those tests.
 
 ## Files
 
