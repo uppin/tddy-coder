@@ -1,9 +1,9 @@
 //! Spawn worker — child process that performs fork+exec for the daemon, serving each request on a
 //! thread of its own.
 //!
-//! Fork from a multi-threaded tokio process can deadlock (pthread/malloc locks).
-//! We fork this worker before tokio starts, so the forking thread is the only one it inherits and
-//! nothing it needs from tokio can be held by a thread that did not survive the fork.
+//! The worker is the daemon's own binary started again with `--spawn-worker` ([`process`]): an exec,
+//! not a bare fork, so it can be started at any time from the multi-threaded daemon — and started
+//! again when it dies, which [`SpawnClient`] does on the next request.
 
 use std::os::unix::io::FromRawFd;
 use std::path::Path;
@@ -94,10 +94,14 @@ mod clone_request;
 pub use clone_request::CloneRequest;
 mod client;
 pub use client::{client_over, spawn_worker_over, SpawnClient};
+mod process;
+pub use process::{
+    serve_if_worker_invocation, WorkerCommand, REQUEST_FD, RESPONSE_FD, WORKER_MODE_ARG,
+};
 
 mod serve;
 mod wire;
-pub use wire::{RequestId, WorkerEnvelope, WorkerEvent, WorkerLine};
+pub use wire::{RequestId, WorkerEnvelope, WorkerEvent, WorkerLine, WorkerLogLevel};
 
 fn default_spawn_mouse() -> bool {
     true
@@ -109,8 +113,8 @@ pub struct SpawnRequest {
     pub os_user: String,
     pub tool_path: String,
     /// Daemon's own resolved `tddy_data_dir` (see `ConnectionService::tddy_data_dir` /
-    /// `DaemonConfig::tddy_data_dir`) — passed through verbatim so the worker process (forked
-    /// before tokio starts, its own cwd unchanged) resolves it the same way `spawn_as_user`
+    /// `DaemonConfig::tddy_data_dir`) — passed through verbatim so the worker process (started
+    /// by exec in the daemon's working directory) resolves it the same way `spawn_as_user`
     /// would in-process, never against `repo_path`.
     pub tddy_data_dir: String,
     pub repo_path: String,
@@ -184,8 +188,8 @@ pub struct SpawnRequest {
     #[serde(default)]
     pub coder_log_config_yaml: Option<String>,
     /// How long the worker watches the spawned child for an immediate exit (daemon
-    /// `spawn_startup_grace_period_ms`). It travels with the request because the worker is forked
-    /// before the daemon's config is even env-overridden, so it cannot read it. Omit in JSON for
+    /// `spawn_startup_grace_period_ms`). It travels with the request because the worker never
+    /// reads the daemon's config. Omit in JSON for
     /// legacy clients.
     #[serde(default = "default_startup_grace_period_ms")]
     pub startup_grace_period_ms: u64,
@@ -242,76 +246,18 @@ pub enum WorkerResponse {
     },
 }
 
-/// Fork the spawn worker before tokio starts. Returns (SpawnClient, worker_pid).
-/// On non-Unix, returns None and spawns will use spawn_as_user directly (may deadlock).
+/// Start the spawn worker — this binary again, in [`WORKER_MODE_ARG`] — and a [`SpawnClient`] that
+/// supervises it. Returns the client and the first worker's pid.
 #[cfg(unix)]
-pub fn fork_spawn_worker(git: GitProgram) -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
-    use std::os::unix::io::RawFd;
-
-    let mut request_pipe: [RawFd; 2] = [0; 2];
-    if unsafe { libc::pipe(request_pipe.as_mut_ptr()) } != 0 {
-        anyhow::bail!("pipe() failed");
-    }
-    set_close_on_exec(request_pipe);
-    let mut response_pipe: [RawFd; 2] = [0; 2];
-    if unsafe { libc::pipe(response_pipe.as_mut_ptr()) } != 0 {
-        unsafe {
-            libc::close(request_pipe[0]);
-            libc::close(request_pipe[1]);
-        }
-        anyhow::bail!("pipe() failed");
-    }
-    set_close_on_exec(response_pipe);
-
-    let pid = unsafe { libc::fork() };
-    match pid {
-        -1 => {
-            unsafe {
-                libc::close(request_pipe[0]);
-                libc::close(request_pipe[1]);
-                libc::close(response_pipe[0]);
-                libc::close(response_pipe[1]);
-            }
-            anyhow::bail!("fork() failed");
-        }
-        0 => {
-            // Child: spawn worker
-            unsafe {
-                libc::close(request_pipe[1]);
-                libc::close(response_pipe[0]);
-            }
-            let request_reader = unsafe { PipeEnd::from_raw_fd(request_pipe[0]) };
-            let response_writer = unsafe { PipeEnd::from_raw_fd(response_pipe[1]) };
-            serve::serve(git, request_reader, response_writer);
-            std::process::exit(0);
-        }
-        _ => {
-            // Parent
-            unsafe {
-                libc::close(request_pipe[0]);
-                libc::close(response_pipe[1]);
-            }
-            let request_tx = unsafe { PipeEnd::from_raw_fd(request_pipe[1]) };
-            let response_rx = unsafe { PipeEnd::from_raw_fd(response_pipe[0]) };
-            let client = client_over(request_tx, response_rx, pid as u32);
-            Ok(Some((client, pid)))
-        }
-    }
+pub fn start_spawn_worker(git: GitProgram) -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
+    let client = SpawnClient::start(WorkerCommand::of_this_binary(git)?)?;
+    let pid = client.worker_pid() as libc::pid_t;
+    Ok(Some((client, pid)))
 }
 
 #[cfg(not(unix))]
-pub fn fork_spawn_worker(_git: GitProgram) -> anyhow::Result<Option<(SpawnClient, i32)>> {
+pub fn start_spawn_worker(_git: GitProgram) -> anyhow::Result<Option<(SpawnClient, i32)>> {
     Ok(None)
-}
-
-/// Mark both ends of a pipe close-on-exec. A child the worker or the daemon execs then inherits
-/// neither end, so the response pipe reaches EOF the moment the worker dies, however many children
-/// it spawned and however long they run.
-#[cfg(unix)]
-fn set_close_on_exec(fds: [std::os::unix::io::RawFd; 2]) {
-    for fd in fds {
-        unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
-    }
 }
 
 /// The LiveKit credentials a spawn request carries.

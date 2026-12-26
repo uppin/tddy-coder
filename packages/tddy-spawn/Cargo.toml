@@ -8,6 +8,13 @@ description = "Spawning a session's process — the unprivileged spawn worker fo
 name = "tddy_spawn"
 path = "src/lib.rs"
 
+# Test support only, never shipped: a host binary that serves as the spawn worker the way
+# `tddy-daemon` and `tddy-desktop` do, so this crate's tests run the worker as a real process (and
+# can kill it). Exposes CARGO_BIN_EXE_spawn_worker_host to the tests.
+[[bin]]
+name = "spawn_worker_host"
+path = "tests/bin/spawn_worker_host.rs"
+
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }

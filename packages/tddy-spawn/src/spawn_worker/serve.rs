@@ -21,8 +21,18 @@ pub(super) fn serve(
     request_reader: super::PipeEnd,
     response_writer: super::PipeEnd,
 ) {
+    serve_on(git, request_reader, Arc::new(Mutex::new(response_writer)));
+}
+
+/// [`serve`], writing to a response pipe something else writes to as well: the worker process's
+/// logger ([`super::process`]) writes its records under the same lock, so they never interleave
+/// with a request's lines.
+pub(super) fn serve_on(
+    git: GitProgram,
+    request_reader: super::PipeEnd,
+    response_writer: Arc<Mutex<super::PipeEnd>>,
+) {
     log::info!("spawn_worker: started, waiting for requests");
-    let response_writer = Arc::new(Mutex::new(response_writer));
     let git = &git;
     std::thread::scope(|scope| {
         for line in BufReader::new(request_reader).lines() {
@@ -154,12 +164,23 @@ fn line_id(line: &str) -> Option<RequestId> {
 
 /// Write one line and flush it, holding the response pipe's write lock for the whole line.
 fn write_line(out: &Mutex<super::PipeEnd>, line: &WorkerLine) {
-    let json = serde_json::to_string(line).expect("a worker line always serializes");
-    let mut writer = out.lock().expect("the response pipe's write lock");
-    let written = writer
-        .write_all(format!("{json}\n").as_bytes())
-        .and_then(|()| writer.flush());
-    if let Err(e) = written {
+    // Logged only once the lock is released: in a worker process the logger writes to this pipe.
+    if let Err(e) = write_line_quietly(out, line) {
         log::error!("spawn_worker: failed to write a response line: {}", e);
     }
+}
+
+/// [`write_line`] without logging a failure — what the worker process's logger writes with, since
+/// logging its own failure would call it again.
+pub(super) fn write_line_quietly(
+    out: &Mutex<super::PipeEnd>,
+    line: &WorkerLine,
+) -> std::io::Result<()> {
+    let json = serde_json::to_string(line).expect("a worker line always serializes");
+    let mut writer = out
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    writer
+        .write_all(format!("{json}\n").as_bytes())
+        .and_then(|()| writer.flush())
 }

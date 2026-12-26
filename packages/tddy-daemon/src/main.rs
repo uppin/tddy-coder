@@ -5,7 +5,7 @@
 //!
 //! The bootstrap itself lives in [`tddy_daemon::runtime`]: this binary is one of its hosts, and a
 //! process that embeds the daemon is another. What is left here is what only a binary owns — the
-//! argument parsing, the pre-tokio fork of the spawn worker, the HTTP listener, and the signals a
+//! argument parsing, starting the spawn worker (and serving as one), the HTTP listener, and the signals a
 //! service manager sends it.
 
 use std::path::PathBuf;
@@ -28,6 +28,10 @@ struct Args {
 }
 
 fn main() -> anyhow::Result<()> {
+    // First of all: this binary started again as its own spawn worker serves as one and exits here,
+    // before it parses arguments meant for the daemon or starts anything.
+    tddy_spawn::spawn_worker::serve_if_worker_invocation();
+
     // Ignore SIGPIPE — writing to spawn worker pipe after it dies would otherwise crash the daemon
     #[cfg(unix)]
     unsafe {
@@ -60,9 +64,9 @@ fn main() -> anyhow::Result<()> {
 
     log::info!("tddy-daemon loaded config from {}", config_path.display());
 
-    // Fork spawn worker before tokio — fork() from multi-threaded process can deadlock. Skipped
-    // entirely on a supervised host: there, `tddy-supervisor` spawns sessions, and a worker the
-    // daemon could reach for would be a way to spawn one with less isolation than it asked for.
+    // Start the spawn worker (this binary again, with `--spawn-worker`). Skipped entirely on a
+    // supervised host: there, `tddy-supervisor` spawns sessions, and a worker the daemon could reach
+    // for would be a way to spawn one with less isolation than it asked for.
     let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(
         tddy_git_exec::resolved_git_program()?,
         &spawn_backend,

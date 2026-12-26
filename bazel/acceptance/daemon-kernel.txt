@@ -92,6 +92,7 @@ test  //packages/tddy-spawn:test-supervised_clone_plan
 test  //packages/tddy-spawn:test-supervisor_routing
 test  //packages/tddy-spawn:test-usage_context_spawn
 test  //packages/tddy-spawn:test-worker_concurrency_acceptance
+test  //packages/tddy-spawn:test-worker_respawn_acceptance
 build //packages/tddy-telegram:tddy-telegram
 test  //packages/tddy-telegram:tddy-telegram-unit
 test  //packages/tddy-telegram:test-fs_port

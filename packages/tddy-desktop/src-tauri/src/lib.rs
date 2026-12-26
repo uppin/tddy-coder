@@ -6,9 +6,10 @@
 //! that is the point: the dashboard reaches the daemon over a channel no other local process can
 //! address.
 //!
-//! The startup order is load-bearing. The spawn worker is forked before any async runtime exists,
-//! because `fork` from a multi-threaded process can deadlock, and Tauri's runtime is
-//! multi-threaded from the moment it is touched.
+//! The startup order is load-bearing. The spawn worker is this binary started again with
+//! `--spawn-worker`, so [`run`] first asks `tddy_spawn::spawn_worker::serve_if_worker_invocation`
+//! whether this process is that worker — before it reads its arguments as the app's or touches
+//! Tauri, whose runtime is multi-threaded from the moment it is touched.
 
 pub mod app_debug_evaluator;
 mod bounded_shutdown;
@@ -63,6 +64,10 @@ struct DaemonShutdown {
 
 /// Start the application: assemble the daemon, host it for the webview, and open the dashboard.
 pub fn run() -> anyhow::Result<()> {
+    // First of all: this binary started again as the hosted daemon's spawn worker serves as one and
+    // exits here — before its arguments are read as the app's, so it never opens a second instance.
+    tddy_spawn::spawn_worker::serve_if_worker_invocation();
+
     // Before anything else: a command line asking for help must not open a second instance.
     match invocation::from_args(std::env::args_os().skip(1)).map_err(anyhow::Error::msg)? {
         invocation::Invocation::Run => {}
@@ -105,9 +110,8 @@ pub fn run() -> anyhow::Result<()> {
         source.workspace_root.display()
     );
 
-    // Fork the spawn worker before anything starts a runtime: `fork` from a multi-threaded process
-    // can deadlock, and every line below this one may touch Tauri's. Skipped on a supervised host,
-    // where `tddy-supervisor` spawns sessions instead.
+    // Start the spawn worker (this binary again, with `--spawn-worker`). Skipped on a supervised
+    // host, where `tddy-supervisor` spawns sessions instead.
     let spawn_client = tddy_spawn::supervisor_client::spawn_worker_for(
         tddy_git_exec::resolved_git_program()?,
         &spawn_backend,

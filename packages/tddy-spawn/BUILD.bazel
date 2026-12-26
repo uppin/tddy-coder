@@ -19,6 +19,10 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
+    # The tests start the spawn worker as a real process through `CARGO_BIN_EXE_spawn_worker_host`.
+    bins = {"spawn_worker_host": "tests/bin/spawn_worker_host.rs"},
+    testonly_bins = ["spawn_worker_host"],
+    test_bins = {"spawn_worker_host": ":bin-spawn_worker_host"},
     # `pre_exec_safety` and `spawn_session_id_uuid_v7` read `tddy-daemon-kernel`'s and `tddy-coder`'s sources with a relative `include_str!`.
     test_compile_data = [
         "//packages/tddy-coder:tddy-coder-cargo-files",
