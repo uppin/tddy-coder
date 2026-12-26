@@ -72,7 +72,7 @@ pub(super) fn baseline_packages(
 /// The package `to`'s manifest declares, `None` when `to` has no manifest yet.
 ///
 /// Only a missing manifest is passed over: one that cannot be read or declares no `[package] name`
-/// is [`Destination::read`]'s refusal, not a destination to leave out of the baseline.
+/// is [`Destination::read_on`]'s refusal, not a destination to leave out of the baseline.
 fn destination_package(
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,

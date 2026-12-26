@@ -34,12 +34,12 @@ impl Destination {
         Destination::from_manifest(dir, &manifest.display().to_string(), text)
     }
 
-    /// [`Destination::read`] through `workspace`'s overlay rather than from disk, so an operation
+    /// [`Destination::read_on`] through `workspace`'s overlay rather than from disk, so an operation
     /// reads the crate an earlier operation of the same plan created the way `apply` reads it.
     ///
     /// # Errors
     ///
-    /// Refuses as [`Destination::read`] does; a missing manifest's refusal says that `name` creates
+    /// Refuses as [`Destination::read_on`] does; a missing manifest's refusal says that `name` creates
     /// the crate.
     pub fn read_in(workspace: &Workspace<'_>, dir: &str) -> Result<Destination> {
         let manifest = format!("{dir}/Cargo.toml");
