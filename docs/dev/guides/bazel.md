@@ -64,12 +64,45 @@ triples (aarch64/x86_64 × darwin/linux) are resolved.
   its repo contents cache in it (`contents/`, the *extracted* toolchain and crates, ~2 GB with the
   tddy-fs set), so a new worktree does not even re-extract them.
 - `--disk_cache=~/.cache/bazel-disk-cache` — action outputs and test results. A second worktree reuses
-  the first one's compiled crates. Bazel garbage-collects it in the background to **10 GB** and drops
-  entries unused for **30 days** (`--experimental_disk_cache_gc_max_size/_age`).
+  the first one's compiled crates. It is collected **by age**: an entry unused for **2 days** goes, and a
+  hit makes it fresh again (`--experimental_disk_cache_gc_max_age`).
 
-Each worktree still has its own **output base** (under `~/Library/Caches/bazel/_bazel_$USER/<hash>` on
-macOS). Before deleting a worktree, run `bazel clean --expunge` in it, or that output base is left
-behind. After a host toolchain upgrade (Xcode/CLT), delete `~/.cache/bazel-disk-cache`.
+Each worktree still has its own **output base**, 10–65 GB, under
+`~/.cache/bazel/_bazel_$USER/<hash>` (`~/Library/Caches/bazel/…` on macOS). After a host toolchain
+upgrade (Xcode/CLT), delete `~/.cache/bazel-disk-cache`.
+
+### Keeping them from filling the disk
+
+`scripts/bazel-cache-gc.sh` deletes what nobody needs. The worst case is a cache miss: the next build
+runs the action again.
+
+| Command | Deletes |
+|---|---|
+| `release <worktree>` | the output base of a worktree that was removed or cleared (absolute path). Its idle Bazel server is stopped first; the output base of a running build is kept |
+| `sweep` | every output base whose workspace is gone and which no Bazel server uses. An existing worktree's is never touched |
+| `trim` | disk-cache entries unused for longer than the maximum age |
+| `gc` | `sweep`, then `trim` |
+| `watch` | `gc` every five minutes, until stopped |
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TDDY_BAZEL_DISK_CACHE_MAX_AGE_HOURS` | `48` | the disk cache's maximum age |
+| `TDDY_BAZEL_FREE_DISK_FLOOR_GB` | `20` | emergency backstop: with less than this free, `trim` keeps only what the last 10 minutes used. `0` turns it off |
+| `TDDY_BAZEL_DISK_CACHE` | `~/.cache/bazel-disk-cache` | the disk cache to trim, when `user.bazelrc` moves it |
+
+Who runs it:
+
+- **The daemon** runs `release` after every worktree delete or clear, and after a session delete or close
+  that removes a worktree, on the machine that holds the worktree: its own host, another OS user's
+  account, or a session target. It also runs `gc` every hour on its own host.
+- **You, or a skill**, run `release` after a plain `git worktree remove`, which the daemon never sees.
+- **A streak or an orchestrator** keeps `watch` running where the workers build. Bazel's own collection
+  runs only while a server is idle, and with agents building in parallel none is. A session target runs
+  no daemon either, so there `watch` is the only thing that trims.
+
+An orphan whose Bazel server is still up is kept until the server exits, at most 3 hours after its last
+build. An output base outside Bazel's default place (`--output_user_root`, `--output_base`) is not
+found. The repository cache is never touched.
 
 ### A `~/.bazelrc` overrides the repository's
 

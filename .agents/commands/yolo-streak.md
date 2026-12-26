@@ -263,7 +263,8 @@ A node is **ready** when all of these hold:
 
 **Lane caps: `[G]` 1, serial `[F]` 1**, unless the user set other numbers in this request. A node's
 `[W]` follows its own `[G]` in the same per-node worktree, so it adds no lane. Each worktree builds its
-own Rust `target/` (several GB per worktree, more with `tddy-web` deps), every green that lands on a
+own Rust `target/` (several GB per worktree, more with `tddy-web` deps) and, where it builds with Bazel,
+its own output base (10–65 GB, outside the worktree), every green that lands on a
 stacked node makes the layers above it stale (`/plan-streak` Step 10 § *What concurrency costs*), and
 parallel cargo builds compete for the machine. Dispatch is **proactive**: `[G]` always takes the next
 ready node in **streak order**, blockers first, as dependencies deliver, so its lane never idles while
@@ -272,6 +273,13 @@ its `## Decisions` entry; the user may change them at any time, nothing waits fo
 appended at the tail of each stack that leaves debris (see *The sweep node*), with its scope unknown
 until the streak has been implemented. Nodes that are ready beyond the cap queue in streak order,
 blockers first.
+
+**Disk, while the streak runs.** On a host where the pipelines build with Bazel, start
+`scripts/bazel-cache-gc.sh watch` as a background task before the first `[G]`, and stop it by its task id
+once the pipelines have drained. It deletes output bases whose worktree is gone and disk-cache entries
+unused for 2 days, and never a running build's or an existing worktree's. Bazel's own collection waits
+for an idle server, which a streak never gives it
+([bazel.md](../../docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk)).
 
 **Lineage after parallel greens.** Greens and wraps rewrite stacked branches, so every next stage on a
 stacked node starts with the single-mode rebase onto the predecessor's current head
@@ -582,6 +590,7 @@ condition above and `F ✅`. From the **orchestrator**:
 git -C "$W" status --porcelain | grep -v '^?? '                        # must be empty — untracked build artifacts are expected
 git -C "$W" rev-list --count "origin/feature/<slug>/<node>..HEAD"      # must be 0 — nothing unpushed
 git worktree remove --force "$W" && git worktree prune
+scripts/bazel-cache-gc.sh release "$W"                                 # its Bazel output base; absolute path
 ```
 
 If anything is uncommitted or unpushed, do not remove: push it, or stop and ask. **Never delete the
