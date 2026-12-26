@@ -10,6 +10,7 @@ description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools b
 [dev-dependencies]
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 anyhow = "1"
+axum = "0.8"
 tempfile = "3"
 futures-util = "0.3"
 async-trait = "0.1"
@@ -37,6 +38,7 @@ tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-livekit = { path = "../../../tddy-livekit" }
 tddy-livekit-testkit = { path = "../../../tddy-livekit-testkit" }
 tddy-projects = { path = "../../../tddy-projects" }
+tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-session-lifecycle = { path = "../.." }

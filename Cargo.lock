@@ -14991,6 +14991,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "axum 0.8.9",
  "bytes",
  "futures-util",
  "libc",
@@ -15007,6 +15008,7 @@ dependencies = [
  "tddy-agent-launch",
  "tddy-coder",
  "tddy-coding-agent-specs",
+ "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
  "tddy-daemon-auth",
