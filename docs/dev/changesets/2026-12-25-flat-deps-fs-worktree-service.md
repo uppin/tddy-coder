@@ -33,8 +33,8 @@ no filesystem: the caller passes the port. The port is described in
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 513 | 509 |
-| `T` rows | 54 | 54 |
+| `P` rows | 502 | 498 |
+| `T` rows | 53 | 53 |
 | Deep fan-in of `tddy-fs` | 22 | 18 |
 
 | File (production lines) | Before | After |
