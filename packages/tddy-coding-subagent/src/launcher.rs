@@ -9,11 +9,6 @@ use tddy_discovery::subagent::SubagentError;
 
 use crate::catalog::CodingAgentDef;
 
-/// The filesystem the drivers this host starts read and write through.
-pub(crate) fn disk() -> Arc<dyn tddy_fs::Fs> {
-    Arc::new(tddy_fs::DiskFs)
-}
-
 /// The `name` the `tddy-tools` MCP server is registered under in a managed coding agent's session,
 /// and the binary it runs.
 pub const TDDY_TOOLS_SERVER: &str = "tddy-tools";

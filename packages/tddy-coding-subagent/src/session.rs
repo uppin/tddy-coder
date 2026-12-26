@@ -22,7 +22,6 @@ use tddy_discovery::subagent::{
 use tokio::sync::broadcast;
 use tokio::sync::Mutex as AsyncMutex;
 
-use crate::launcher::disk;
 use crate::parked_permissions::{nothing_pending_to_defer, ParkedPermissions};
 use crate::permission_records::record_answer;
 use crate::session::cancel::CancelHandle;
