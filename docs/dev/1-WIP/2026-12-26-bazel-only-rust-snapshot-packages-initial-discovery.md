@@ -110,3 +110,17 @@ E2E = packages/tddy-e2e. `target/debug` and `target/release` stay as staging dir
 - flake.nix: rustToolchain (:17, stable.latest; Bazel pins 1.94.1), rust-analyzer (:91), cargo-nextest (:94), cargo-tauri (:98).
 - Macro facts: no target for `examples/*.rs`; tddy-sandbox-darwin declares no `bins`; the emulator binary is
   `//packages/tddy-ios-emulator/whole`.
+
+
+## Exploration 2: an optimised Bazel build, measured (2026-12-26)
+
+`bazel build -c opt` of `tddy-askpass` and `tddy-tools-cli` on Ubuntu, x86_64, Bazel 9.3.3 (583 s, 2,596 actions, a third from
+the disk cache), read with `readelf`:
+
+| Binary | Loader | Needed libraries | Newest glibc symbol | Size |
+|---|---|---|---|---|
+| tddy-askpass | `/lib64/ld-linux-x86-64.so.2` | libgcc_s, libpthread, libc | 2.18 | 0.4 MB |
+| tddy-tools | `/lib64/ld-linux-x86-64.so.2` | libdl, libpthread, libm, libgcc_s, libutil, libc | 2.25 | 95 MB |
+
+No nix path and no RPATH, so there is nothing to patch and no loader closure to ship. `tddy-coder` and `tddy-daemon`, which link
+libwebrtc, were not measured. Bazel's outputs are read-only (mode 555), so staging has to set the mode.
