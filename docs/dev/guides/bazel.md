@@ -392,7 +392,8 @@ ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
   whole program is compiled and linked against one glibc. The library takes no transition: compiling it links nothing.
 - **`pkg-config`**: the GTK and WebKit `-sys` build scripts run the sysroot's own `pkgconf`, over the sysroot's `.pc`
   files (`//bazel:desktop_pkg_config`, `PKG_CONFIG` in `MODULE.bazel`). The host's `pkg-config` and `.pc` files are
-  never read, whether or not the host has GTK development packages.
+  never read, whether or not the host has GTK development packages. `x11-dl` gets no `pkg-config` at all: it `dlopen`s, and would compile the
+  sandbox's `libdir` into the binary.
 - **Tests** run on the host: a toolchain of `default_test_toolchain_type` (`bazel/BUILD.bazel`) lets Bazel run what
   was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
   tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host

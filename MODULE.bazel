@@ -406,9 +406,16 @@ crate.annotation(
         "soup3-sys",
         "webkit2gtk-sys",
         "x11",
-        "x11-dl",
     ]
 ]
+
+# `x11-dl` `dlopen`s the X libraries and asks `pkg-config` only for each one's `libdir`, which it compiles in as a
+# second place to look. A sysroot's `libdir` is a path of the build's sandbox, gone at run time and different in every
+# build: with no `pkg-config` it compiles in none and loads by soname, as the system loader finds it.
+crate.annotation(
+    crate = "x11-dl",
+    build_script_env = {"PKG_CONFIG": "/nonexistent"},
+)
 
 # `cxx`: crate_universe compiles `src/cxx.cc` with a native `cc_library` (`cxx_cc`), and Bazel's include check rejects that compile on
 # a host whose active Xcode SDK is not the Command Line Tools one: clang lists `<sdk>/SDKSettings.json` in the dependency file, an
