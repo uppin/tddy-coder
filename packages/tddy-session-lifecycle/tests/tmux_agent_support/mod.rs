@@ -406,8 +406,9 @@ impl TmuxAgentDaemon {
     }
 }
 
+/// Whether `pid` names a running process. A zombie is not one.
 pub fn a_process_is_alive(pid: u32) -> bool {
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    tddy_cli_sessions::process_start::live_process_start(pid).is_some()
 }
 
 /// Kills `pid` when dropped — so an agent a test expects to survive does not outlive the test,

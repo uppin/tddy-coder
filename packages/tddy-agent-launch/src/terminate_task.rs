@@ -27,6 +27,8 @@ use tddy_task::{
 use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
 
+mod exit;
+
 /// The task kind every session stop runs as.
 pub const TERMINATE_TASK_KIND: &str = "terminate_session";
 
@@ -231,7 +233,7 @@ impl TerminateAgent {
             tokio::select! {
                 () = cancel.cancelled() => {
                     self.log(ctx, format!("{}: cancelled; SIGKILL now", self.session_id));
-                    self.kill_now(ctx).await;
+                    self.kill_and_await_exit(ctx).await;
                     return TerminationOutcome::KilledOnCancel;
                 }
                 () = tokio::time::sleep_until(deadline) => {
@@ -262,11 +264,11 @@ impl TerminateAgent {
             CaptureEnd::Captured(dir) => Some(dir),
             CaptureEnd::Uncaptured => None,
             CaptureEnd::Cancelled => {
-                self.kill_now(ctx).await;
+                self.kill_and_await_exit(ctx).await;
                 return TerminationOutcome::KilledOnCancel;
             }
         };
-        self.kill_now(ctx).await;
+        self.kill_and_await_exit(ctx).await;
         TerminationOutcome::KilledAfterGrace {
             grace: self.grace,
             capture,
