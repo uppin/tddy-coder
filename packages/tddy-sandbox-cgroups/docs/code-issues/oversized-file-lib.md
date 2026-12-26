@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-11-03 | 756 | first record. It was 746 at PR #799's merge-base (`f649e3702`), already over budget. PR #799 added 10: `stdio_mode_of(plan)`, which reads `SandboxPlan.stdio` where the backend used to sniff `--stdio` from the argv, plus the `TODO(jail-agnostic)` note that `plan.context_dir` adds no bind here. Not split: the developer deferred every restructure in `#agent-tools` to the sweep node |
+| 2026-12-26 | 806 | **worse** by 6 (800 → 806): `#flat-deps` 1/15 (#1371) passes the filesystem port; the next node of its stack edits this file. Split deferred, see the PR |
 
 ## What the tool found
 
