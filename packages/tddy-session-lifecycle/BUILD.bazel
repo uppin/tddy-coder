@@ -21,6 +21,7 @@ tddy_rust_crate(
         "//packages/tddy-discovery",
         "//packages/tddy-fs",
         "//packages/tddy-git-exec",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github",
         "//packages/tddy-github-inbox",
         "//packages/tddy-host-service",
