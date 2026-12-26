@@ -85,7 +85,7 @@ impl AHost {
             daemon_instance_id: "the-serving-host".to_string(),
             context_scopes: Arc::new(NoContextScope),
             context_read_deadline: std::time::Duration::from_secs(300),
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
         }
     }
 
@@ -326,7 +326,8 @@ fn refuses_a_path_whose_symlinked_directory_leaves_the_scope_root() {
     std::os::unix::fs::symlink(&outside, scope_root.join("escape")).expect("the symlink");
 
     // When
-    let outcome = contained_in_scope_root(&scope_root, "escape/id_rsa");
+    let outcome =
+        contained_in_scope_root_on(&tddy_fs_testing::DiskFs, &scope_root, "escape/id_rsa");
 
     // Then
     assert_eq!(
@@ -346,8 +347,8 @@ fn resolves_a_contained_path_to_its_canonical_file() {
     std::fs::write(scope_root.join("docs/PRD.md"), b"# the plan").expect("the document");
 
     // When
-    let resolved =
-        contained_in_scope_root(&scope_root, "docs/PRD.md").expect("a contained path must resolve");
+    let resolved = contained_in_scope_root_on(&tddy_fs_testing::DiskFs, &scope_root, "docs/PRD.md")
+        .expect("a contained path must resolve");
 
     // Then
     assert_eq!(
@@ -370,7 +371,8 @@ fn refuses_a_staged_file_whose_upload_never_completed() {
     host.with_an_interrupted_staged_upload("staging-1", "big.patch");
 
     // When
-    let outcome = host_documents::resolve_host_document(
+    let outcome = host_documents::resolve_host_document_on(
+        &tddy_fs_testing::DiskFs,
         OS_USER,
         &host.tddy_data_dir,
         &host.staging_base_dir,
@@ -401,7 +403,8 @@ fn serves_a_staged_file_once_its_upload_completed() {
     .expect("the completeness marker");
 
     // When
-    let resolved = host_documents::resolve_host_document(
+    let resolved = host_documents::resolve_host_document_on(
+        &tddy_fs_testing::DiskFs,
         OS_USER,
         &host.tddy_data_dir,
         &host.staging_base_dir,
@@ -430,7 +433,13 @@ async fn frames_a_document_at_the_kernels_host_document_size() {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Result<(Vec<u8>, u64), Status>>();
 
     // When
-    host_documents::stream_document_frames(&path, total as u64, |data, size| (data, size), &tx);
+    host_documents::stream_document_frames_on(
+        &tddy_fs_testing::DiskFs,
+        &path,
+        total as u64,
+        |data, size| (data, size),
+        &tx,
+    );
     drop(tx);
 
     // Then
@@ -464,7 +473,13 @@ async fn frames_an_empty_document_as_one_empty_frame() {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Result<(Vec<u8>, u64), Status>>();
 
     // When
-    host_documents::stream_document_frames(&path, 0, |data, size| (data, size), &tx);
+    host_documents::stream_document_frames_on(
+        &tddy_fs_testing::DiskFs,
+        &path,
+        0,
+        |data, size| (data, size),
+        &tx,
+    );
     drop(tx);
 
     // Then

@@ -39,7 +39,10 @@ async fn a_host() -> Host {
 
 async fn a_host_whose_prompts_wait(window: Option<Duration>) -> Host {
     let keys = tempfile::tempdir().expect("a directory for the host keypair");
-    let keypair = Arc::new(FileHostKeypair::new(keys.path()));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        keys.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
     let mut endpoint = AskpassEndpoint::new(prompts.clone(), keypair.clone());
     if let Some(window) = window {

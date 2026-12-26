@@ -139,7 +139,10 @@ fn a_daemon_that_stamps_its_runs(peers: &[(&str, &str)]) -> ADaemon {
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
     let config = a_config_that_stamps_its_runs();
     let room = ARoom::with(peers);
-    let registry = Arc::new(FileHostRegistry::new(host_registry_dir(tddy_data.path())));
+    let registry = Arc::new(FileHostRegistry::with_fs(
+        host_registry_dir(tddy_data.path()),
+        tddy_fs_testing::disk_fs(),
+    ));
     for (durable, _) in peers {
         registry
             .record_sighting(
@@ -153,10 +156,15 @@ fn a_daemon_that_stamps_its_runs(peers: &[(&str, &str)]) -> ADaemon {
             )
             .expect("the peer is recorded");
     }
-    let service = HostServiceImpl::new(config.clone(), tddy_data.path(), test_user_resolver())
-        .with_host_user_files(Arc::new(AnOperatorHome { home }))
-        .with_host_registry(registry)
-        .with_eligible_daemon_source(Arc::clone(&room) as Arc<dyn EligibleDaemonSource>);
+    let service = HostServiceImpl::new(
+        config.clone(),
+        tddy_data.path(),
+        test_user_resolver(),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_host_user_files(Arc::new(AnOperatorHome { home }))
+    .with_host_registry(registry)
+    .with_eligible_daemon_source(Arc::clone(&room) as Arc<dyn EligibleDaemonSource>);
     ADaemon {
         config,
         service,

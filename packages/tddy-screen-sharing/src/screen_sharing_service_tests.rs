@@ -505,8 +505,14 @@ fn a_daemon_configured(
     let config = Arc::new(config);
 
     let sessions_base = storage.path().to_path_buf();
-    let keypair = Arc::new(FileHostKeypair::new(storage.path()));
-    let targets = Arc::new(FileHostDesktopTargetStore::new(storage.path()));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        storage.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
+    let targets = Arc::new(FileHostDesktopTargetStore::with_fs(
+        storage.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
     let operator = Arc::new(AnOperatorAtTheKeyboard::new(
         behaviour,
         Arc::clone(&keypair),

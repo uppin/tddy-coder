@@ -294,6 +294,7 @@ fn a_codebase_with_no_guidance(root: &Path, spec: &CodingAgentSpec) -> LocalWork
         spec.agent.context_globs.clone(),
         spec.agent.instructions.files.clone(),
         64 * 1024 * 1024,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
 }
 

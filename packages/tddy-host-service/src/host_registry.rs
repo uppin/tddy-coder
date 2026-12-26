@@ -229,7 +229,7 @@ pub trait HostRegistry: Send + Sync {
 /// registry that silently fails to persist is indistinguishable from a working one until the
 /// restart that loses everything.
 pub struct FileHostRegistry {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     registry_path: PathBuf,
     /// The document, once loaded, and the lock serialising every read-modify-write.
     ///
@@ -251,12 +251,10 @@ pub struct FileHostRegistry {
 
 impl FileHostRegistry {
     /// Keep the registry in `REGISTRY_FILE` under `storage_dir`.
-    pub fn new(storage_dir: impl AsRef<Path>) -> Self {
-        Self::with_fs(storage_dir, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`FileHostRegistry::new`] with the filesystem port the registry file runs through.
-    pub fn with_fs(storage_dir: impl AsRef<Path>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn with_fs(
+        storage_dir: impl AsRef<Path>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             fs,
             registry_path: storage_dir.as_ref().join(REGISTRY_FILE),
@@ -513,13 +511,13 @@ mod tests {
     fn a_host_recorded_once_is_still_listed_after_the_store_is_reopened() {
         // Given a host recorded by a store that is then dropped
         let dir = tempfile::tempdir().unwrap();
-        let before_restart = FileHostRegistry::new(dir.path());
+        let before_restart = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         before_restart
             .record_sighting(&a_sighting_of(A_HOST), 1_000)
             .expect("recording a sighting");
 
         // When a new store opens over the same directory
-        let after_restart = FileHostRegistry::new(dir.path());
+        let after_restart = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let hosts = after_restart.known_hosts(&a_roster_of(&[]), &a_serving_daemon(), 2_000);
 
         // Then the host is still there, and offline — which is the whole point: gone is not
@@ -536,7 +534,7 @@ mod tests {
     fn reopening_the_store_preserves_the_original_first_seen_timestamp() {
         // Given a host seen once, then seen again with a changed label
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_sighting(&a_sighting_of(A_HOST), 1_000)
             .expect("first sighting");
@@ -547,7 +545,7 @@ mod tests {
             .expect("later sighting");
 
         // When the store is reopened
-        let hosts = FileHostRegistry::new(dir.path()).known_hosts(
+        let hosts = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs()).known_hosts(
             &a_roster_of(&[]),
             &a_serving_daemon(),
             9_000,
@@ -570,7 +568,7 @@ mod tests {
     fn a_host_that_goes_away_keeps_its_entry_and_updates_last_seen() {
         // Given a recorded host
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_sighting(&a_sighting_of(A_HOST), 1_000)
             .expect("sighting");
@@ -597,7 +595,7 @@ mod tests {
     fn a_corrupt_registry_file_reads_as_an_empty_registry() {
         // Given a registry file that is not JSON
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         std::fs::write(dir.path().join(REGISTRY_FILE), b"{ this is not json").unwrap();
 
         // When the hosts are listed against a live roster
@@ -626,7 +624,7 @@ mod tests {
         std::fs::write(&blocked, b"not a directory").unwrap();
 
         // When a sighting is recorded
-        let registry = FileHostRegistry::new(&blocked);
+        let registry = FileHostRegistry::with_fs(&blocked, tddy_fs_testing::disk_fs());
         let result = registry.record_sighting(&a_sighting_of(A_HOST), 1_000);
 
         // Then
@@ -642,7 +640,7 @@ mod tests {
     fn a_live_host_with_no_record_yet_is_still_reported_as_online() {
         // Given an empty registry
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
         // When a host answers the roster without ever having been recorded
         let hosts = registry.known_hosts(&a_roster_of(&[ANOTHER_HOST]), &a_serving_daemon(), 1_000);
@@ -659,7 +657,7 @@ mod tests {
     fn the_serving_daemon_is_marked_as_the_local_host() {
         // Given a recorded host that happens to be the serving daemon
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_sighting(&a_sighting_of(THE_SERVING_HOST), 1_000)
             .expect("sighting");
@@ -679,7 +677,7 @@ mod tests {
     fn the_serving_daemon_is_listed_even_when_nothing_has_been_recorded() {
         // Given an empty registry and an empty roster
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
         // When the hosts are listed
         let local = HostSighting {
@@ -706,7 +704,7 @@ mod tests {
     fn a_snapshot_that_changes_nothing_does_not_rewrite_the_file() {
         // Given a recorded host, and the file taken away afterwards so any write is visible
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_snapshot(&[a_sighting_of(A_HOST)], &[], 1_000)
             .expect("first snapshot");
@@ -730,7 +728,7 @@ mod tests {
     fn a_snapshot_with_an_arrival_and_a_departure_is_written_once() {
         // Given a host recorded, and the file taken away so the next write is visible
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_snapshot(&[a_sighting_of(A_HOST)], &[], 1_000)
             .expect("first snapshot");
@@ -746,7 +744,7 @@ mod tests {
             .expect("a changed snapshot");
 
         // Then both transitions are on disk, from that one write
-        let reopened = FileHostRegistry::new(dir.path());
+        let reopened = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let hosts = reopened.known_hosts(&a_roster_of(&[]), &a_serving_daemon(), 9_000);
         assert_eq!(
             host_named(&hosts, A_HOST).host.last_seen_unix_ms,
@@ -767,7 +765,7 @@ mod tests {
     fn a_host_still_present_after_the_refresh_floor_has_its_last_seen_written() {
         // Given a host recorded, and the file taken away so any write is visible
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_snapshot(&[a_sighting_of(A_HOST)], &[], 1_000)
             .expect("first snapshot");
@@ -789,7 +787,7 @@ mod tests {
             .expect("a snapshot past the refresh floor");
 
         // Then the stamp on disk has caught up
-        let reopened = FileHostRegistry::new(dir.path());
+        let reopened = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let hosts = reopened.known_hosts(&a_roster_of(&[]), &a_serving_daemon(), past_the_floor);
         assert_eq!(
             host_named(&hosts, A_HOST).host.last_seen_unix_ms,
@@ -806,7 +804,7 @@ mod tests {
     fn a_full_registry_refuses_a_new_host_and_still_updates_a_known_one() {
         // Given a registry filled exactly to its ceiling, in one batch
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let ids: Vec<String> = (0..MAX_KNOWN_HOSTS)
             .map(|n| format!("host-{n}.test.invalid"))
             .collect();
@@ -852,7 +850,7 @@ mod tests {
     fn a_host_id_over_the_length_limit_is_refused_rather_than_truncated() {
         // Given a peer declaring an absurd id
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let huge = "h".repeat(MAX_INSTANCE_ID_BYTES + 1);
 
         // When it is recorded alongside a well-formed peer
@@ -878,7 +876,7 @@ mod tests {
     fn a_host_id_with_unexpected_characters_is_refused() {
         // Given a peer declaring an id with markup in it
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
         // When it is recorded
         registry
@@ -899,7 +897,7 @@ mod tests {
     fn an_over_long_label_is_truncated_and_the_host_is_still_recorded() {
         // Given a peer with an enormous label
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let mut sighting = a_sighting_of(A_HOST);
         sighting.label = "L".repeat(MAX_LABEL_BYTES * 4);
 
@@ -923,7 +921,7 @@ mod tests {
     fn a_roster_only_sighting_keeps_the_repos_base_path_a_richer_one_recorded() {
         // Given a host recorded from a full sighting
         let dir = tempfile::tempdir().unwrap();
-        let registry = FileHostRegistry::new(dir.path());
+        let registry = FileHostRegistry::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         registry
             .record_sighting(&a_sighting_of(A_HOST), 1_000)
             .expect("full sighting");

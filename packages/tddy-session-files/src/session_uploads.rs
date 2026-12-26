@@ -36,7 +36,7 @@ fn uploads_root(sessions_base: &Path, session_id: &str) -> PathBuf {
 
 /// The file's modification time in unix milliseconds; `0` when the port reports no mtime, or
 /// it predates the epoch (neither is expected for a just-written upload).
-fn mtime_ms(metadata: &tddy_fs::FsMetadata) -> i64 {
+fn mtime_ms(metadata: &tddy_fs_contract::FsMetadata) -> i64 {
     metadata
         .modified
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -48,13 +48,8 @@ fn mtime_ms(metadata: &tddy_fs::FsMetadata) -> i64 {
 /// sorted newest-first by modification time. Walks `uploads/{upload_id}/` one level deep, emitting
 /// one entry per regular file. A missing uploads root yields an empty list (a session that never
 /// had an upload is a normal case), not an error.
-pub fn list_uploads(sessions_base: &Path, session_id: &str) -> Result<Vec<UploadEntry>, Status> {
-    list_uploads_on(&tddy_fs::DiskFs, sessions_base, session_id)
-}
-
-/// [`list_uploads`] through the filesystem port.
 pub fn list_uploads_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<Vec<UploadEntry>, Status> {
@@ -75,7 +70,7 @@ pub fn list_uploads_on(
             Ok(m) => m,
             Err(_) => continue,
         };
-        if upload_meta.kind != tddy_fs::FsKind::Dir {
+        if upload_meta.kind != tddy_fs_contract::FsKind::Dir {
             continue;
         }
         let upload_id = upload_path
@@ -91,7 +86,7 @@ pub fn list_uploads_on(
             // `metadata_follow`, as before: the walk follows a link, and a link to nothing
             // holds nothing.
             let metadata = match fs.metadata_follow(&path) {
-                Ok(m) if m.kind == tddy_fs::FsKind::File => m,
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::File => m,
                 Ok(_) => continue,
                 Err(e) => {
                     log::warn!("list_uploads: metadata {path:?} failed: {e}");
@@ -122,24 +117,8 @@ pub fn list_uploads_on(
 /// folder is left empty it is pruned so the uploads root does not accumulate stale directories. A
 /// file that does not exist yields [`Status::not_found`]; an unsafe segment yields
 /// [`Status::invalid_argument`] and removes nothing.
-pub fn delete_upload(
-    sessions_base: &Path,
-    session_id: &str,
-    upload_id: &str,
-    file_name: &str,
-) -> Result<(), Status> {
-    delete_upload_on(
-        &tddy_fs::DiskFs,
-        sessions_base,
-        session_id,
-        upload_id,
-        file_name,
-    )
-}
-
-/// [`delete_upload`] through the filesystem port.
 pub fn delete_upload_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
     upload_id: &str,
@@ -159,7 +138,7 @@ pub fn delete_upload_on(
     let canonical_dir = contained_canonical_dir_on(fs, &root, &dir)?;
     let target = canonical_dir.join(safe_name);
     match fs.metadata_follow(&target) {
-        Ok(m) if m.kind == tddy_fs::FsKind::File => {}
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::File => {}
         _ => return Err(Status::not_found("uploaded file not found")),
     }
 

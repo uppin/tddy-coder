@@ -42,7 +42,10 @@ pub struct CloneRig {
 /// A rig whose operator will type `answer` when asked for a passphrase.
 pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
     let keys = tempfile::tempdir().expect("a directory for the host keypair");
-    let keypair = Arc::new(FileHostKeypair::new(keys.path()));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        keys.path(),
+        tddy_fs_testing::disk_fs(),
+    ));
     let prompts: Arc<dyn HostPromptRegistry> = Arc::new(InMemoryHostPromptRegistry::new());
     let operator = an_operator_answering(answer, OPERATOR, Arc::clone(&prompts), keypair.clone());
     let endpoint = AskpassEndpoint::new(prompts, keypair);

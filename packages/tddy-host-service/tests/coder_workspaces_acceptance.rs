@@ -136,7 +136,7 @@ fn a_host_with(
     deployment: &Arc<ADeployment>,
 ) -> (tempfile::TempDir, HostServiceImpl) {
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(tddy_data.path())
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs())
         .with_coder_credentials(Arc::clone(vault) as Arc<dyn CoderCredentialSource>)
         .with_coder_workspaces(Arc::clone(deployment) as Arc<dyn CoderWorkspaceSource>);
     (tddy_data, service)
@@ -388,8 +388,8 @@ async fn the_coder_cli_reported_by_a_host_where_it_is(
     status: CoderCliStatus,
 ) -> Option<HostCoderCli> {
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service =
-        test_service(tddy_data.path()).with_host_tooling(Arc::new(AHostWhoseCoderCliIs(status)));
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs())
+        .with_host_tooling(Arc::new(AHostWhoseCoderCliIs(status)));
     service
         .get_host_tooling(Request::direct(GetHostToolingRequest {
             session_token: TEST_TOKEN.to_string(),

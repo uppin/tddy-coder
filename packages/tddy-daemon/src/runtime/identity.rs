@@ -164,8 +164,9 @@ impl Keys {
         // and the `ListKnownHosts` handler reads it back. Two instances over the same directory would
         // each hold their own write lock, so a sighting and an RPC-time read could disagree.
         let host_registry: Arc<dyn tddy_session_lifecycle::host_registry::HostRegistry> = Arc::new(
-            tddy_session_lifecycle::host_registry::FileHostRegistry::new(
+            tddy_session_lifecycle::host_registry::FileHostRegistry::with_fs(
                 tddy_session_lifecycle::host_registry::host_registry_dir(&tddy_data_dir),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         );
         // The common room this daemon joins, if any, and its roster. Built before the identity because

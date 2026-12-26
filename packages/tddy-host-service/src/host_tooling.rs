@@ -282,6 +282,8 @@ const PROBED_PROTOCOLS: [DesktopProtocol; 2] = [DesktopProtocol::Vnc, DesktopPro
 /// layer holds [`HostToolingProbe`] as one: what a connect finds depends on what happens to be
 /// listening on the machine running the suite, and a test may not depend on that.
 pub struct SubprocessHostToolingProbe {
+    /// The filesystem port programs, sockets and displays are looked up through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The brokered runner probes go through on a supervised host; `None` spawns directly.
     user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
     remote_desktop: Arc<dyn RemoteDesktopProbe>,
@@ -299,20 +301,16 @@ struct IosSimulatorListing {
     bridge: std::path::PathBuf,
 }
 
-impl Default for SubprocessHostToolingProbe {
-    /// The default configuration's bridge paths — what a daemon with no `screen_sharing:` block
-    /// resolves. A daemon that has its configuration in hand uses [`Self::for_config`] instead.
-    fn default() -> Self {
-        Self::for_config(&tddy_daemon_kernel::config::DaemonConfig::default())
-    }
-}
-
 impl SubprocessHostToolingProbe {
     /// Probe this host's desktops against the bridge binaries `config` would actually spawn, so an
     /// operator's explicit `screen_sharing` paths are the ones checked for existence.
     #[must_use]
-    pub fn for_config(config: &tddy_daemon_kernel::config::DaemonConfig) -> Self {
+    pub fn for_config(
+        config: &tddy_daemon_kernel::config::DaemonConfig,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
+            fs,
             user_runner: None,
             remote_desktop: Arc::new(
                 crate::remote_desktop_probe::TcpRemoteDesktopProbe::for_config(config),
@@ -328,8 +326,12 @@ impl SubprocessHostToolingProbe {
 
     /// Fill the desktop block from `remote_desktop` instead of connecting for real.
     #[must_use]
-    pub fn probing_desktops_with(remote_desktop: Arc<dyn RemoteDesktopProbe>) -> Self {
+    pub fn probing_desktops_with(
+        remote_desktop: Arc<dyn RemoteDesktopProbe>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
+            fs,
             user_runner: None,
             remote_desktop,
             x11_channels: None,
@@ -397,6 +399,7 @@ impl SubprocessHostToolingProbe {
         match &self.x11_channels {
             None => endpoints,
             Some(screen_sharing) => crate::x11_displays::with_x11_channels(
+                self.fs.as_ref(),
                 endpoints,
                 screen_sharing,
                 &self.remote_desktop,
@@ -413,7 +416,7 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // toolchain root and never consults `PATH` (see `spawner::resolve_tool_path`), so a bare
         // "git" would exec `<daemon-cwd>/git` and every host would report a probe failure.
         use tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path as find_program;
-        let find = |name| find_program(&tddy_fs::DiskFs, name);
+        let find = |name| find_program(self.fs.as_ref(), name);
         let (git_program, gh_program, coder_program) = (find("git"), find("gh"), find("coder"));
 
         // One deadline for the whole probe, with every command started before any is collected.
@@ -424,7 +427,7 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // Started before the others for the same reason they are started together: the agent probe
         // carries its own, shorter bound, and running it last would add that bound to whatever `gh`
         // took.
-        let ssh_agent = start_agent_probe(os_user);
+        let ssh_agent = start_agent_probe(std::sync::Arc::clone(&self.fs), os_user);
         // Started with the others for the same reason again: each connect carries its own
         // `CONNECT_TIMEOUT`, and a block collected by connecting to one port and then the next
         // would put both of those bounds after whatever `gh` took — on a screen that probes every
@@ -581,8 +584,11 @@ mod tests {
     /// spawned child, resolved to the absolute path `start_probe` requires.
     #[cfg(unix)]
     fn a_program_on_the_spawn_child_path(name: &str) -> std::path::PathBuf {
-        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(&tddy_fs::DiskFs, name)
-            .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
+        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(
+            &tddy_fs_testing::DiskFs,
+            name,
+        )
+        .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
     }
 
     /// The pid of a probe that started — read before it is collected, since collecting consumes it.
@@ -695,11 +701,13 @@ mod tests {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
                 socket_path: "/nonexistent/tddy-supervisor.sock".into(),
             },
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![]))
-                .with_user_runner(runner);
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_desktop_probe_reporting(vec![]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_user_runner(runner);
 
         // When the probe runs as another user
         let tooling = probe.probe("root", None);
@@ -721,11 +729,13 @@ mod tests {
     fn host_tooling_reports_bridge_availability_separately_from_reachability() {
         // Given — VNC: a desktop is up, and this daemon has no bridge for it.
         //         RDP: the bridge is there, and nothing is serving.
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_desktop_probe_reporting(vec![
                 serving_with_no_bridge(DesktopProtocol::Vnc),
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
-            ]));
+            ]),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);
@@ -763,11 +773,13 @@ mod tests {
     #[test]
     fn host_tooling_still_reports_git_gh_and_the_ssh_agent_alongside_the_desktop_block() {
         // Given
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_desktop_probe_reporting(vec![
                 serving_with_no_bridge(DesktopProtocol::Vnc),
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
-            ]));
+            ]),
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);
@@ -857,12 +869,14 @@ mod tests {
         let sockets = crate::test_util::an_x11_socket_dir()
             .with_a_running_display(0)
             .with_a_running_display(1);
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_vnc_server_listening_on(&[5900]))
-                .listing_x11_displays_for(&a_config_listing_x11_displays_in(
-                    sockets.path(),
-                    std::path::Path::new("/nonexistent/x11vnc"),
-                ));
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_vnc_server_listening_on(&[5900]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .listing_x11_displays_for(&a_config_listing_x11_displays_in(
+            sockets.path(),
+            std::path::Path::new("/nonexistent/x11vnc"),
+        ));
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);
@@ -886,12 +900,14 @@ mod tests {
         // Given
         let sockets = crate::test_util::an_x11_socket_dir().with_a_running_display(1);
         let missing_x11vnc = sockets.path().join("x11vnc-is-not-installed");
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_vnc_server_listening_on(&[]))
-                .listing_x11_displays_for(&a_config_listing_x11_displays_in(
-                    sockets.path(),
-                    &missing_x11vnc,
-                ));
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_vnc_server_listening_on(&[]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .listing_x11_displays_for(&a_config_listing_x11_displays_in(
+            sockets.path(),
+            &missing_x11vnc,
+        ));
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);
@@ -1102,12 +1118,14 @@ mod tests {
     fn host_tooling_lists_the_booted_simulators_bridgeable_by_a_present_bridge() {
         // Given
         let bridge = tempfile::NamedTempFile::new().unwrap();
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_desktop_probe_reporting(vec![
                 serving_with_no_bridge(DesktopProtocol::Vnc),
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
-            ]))
-            .listing_ios_simulators_from(Arc::new(ListingOneIphone), bridge.path().to_path_buf());
+            ]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .listing_ios_simulators_from(Arc::new(ListingOneIphone), bridge.path().to_path_buf());
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);
@@ -1123,15 +1141,17 @@ mod tests {
     #[test]
     fn host_tooling_marks_the_simulators_unbridgeable_when_the_bridge_is_missing() {
         // Given
-        let probe =
-            SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![
+        let probe = SubprocessHostToolingProbe::probing_desktops_with(
+            a_desktop_probe_reporting(vec![
                 serving_with_no_bridge(DesktopProtocol::Vnc),
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
-            ]))
-            .listing_ios_simulators_from(
-                Arc::new(ListingOneIphone),
-                "/nonexistent/tddy-ios-emulator".into(),
-            );
+            ]),
+            tddy_fs_testing::disk_fs(),
+        )
+        .listing_ios_simulators_from(
+            Arc::new(ListingOneIphone),
+            "/nonexistent/tddy-ios-emulator".into(),
+        );
 
         // When
         let tooling = probe.probe(&the_current_os_user(), None);

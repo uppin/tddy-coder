@@ -106,12 +106,20 @@ struct APeerDaemon {
 fn a_peer_daemon() -> APeerDaemon {
     let dir = TempDir::new().unwrap();
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let keypair = Arc::new(FileHostKeypair::new(dir.path().join("keys")));
+    let keypair = Arc::new(FileHostKeypair::with_fs(
+        dir.path().join("keys"),
+        tddy_fs_testing::disk_fs(),
+    ));
     let (logins, callers) = callers();
-    let service = HostServiceImpl::new(config_of(PEER), dir.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(prompts.clone())
-        .with_host_keypair(keypair.clone());
+    let service = HostServiceImpl::new(
+        config_of(PEER),
+        dir.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts.clone())
+    .with_host_keypair(keypair.clone());
     APeerDaemon {
         service: Arc::new(service),
         prompts,
@@ -295,16 +303,21 @@ fn the_serving_daemon(room: &Arc<TheCommonRoom>) -> TheServingDaemon {
     let dir = TempDir::new().unwrap();
     let config = config_of(THIS_DAEMON);
     let (logins, callers) = callers();
-    let pins = Arc::new(HostKeyPins::open(dir.path()));
-    let service = HostServiceImpl::new(config.clone(), dir.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(Arc::new(InMemoryHostPromptRegistry::new()))
-        .with_host_key_pins(Arc::clone(&pins))
-        .with_eligible_daemon_source(Arc::new(ThePeerIsOnline))
-        .with_common_room(CommonRoom::new(
-            Arc::clone(room) as Arc<dyn PeerForwarder>,
-            &config,
-        ));
+    let pins = Arc::new(HostKeyPins::with_fs(dir.path(), tddy_fs_testing::disk_fs()));
+    let service = HostServiceImpl::new(
+        config.clone(),
+        dir.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(Arc::new(InMemoryHostPromptRegistry::new()))
+    .with_host_key_pins(Arc::clone(&pins))
+    .with_eligible_daemon_source(Arc::new(ThePeerIsOnline))
+    .with_common_room(CommonRoom::new(
+        Arc::clone(room) as Arc<dyn PeerForwarder>,
+        &config,
+    ));
     TheServingDaemon {
         service,
         pins,

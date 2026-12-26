@@ -367,15 +367,18 @@ impl LaunchSessions {
         // Where the OS user's agent is. "Looked, found none" is not a refusal here: a key without
         // a passphrase needs no agent, and a locked one is refused by the settle, naming the
         // missing agent. A lookup that could not be made is the daemon's own fault, and is.
-        let agent_socket =
-            match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
-                Ok(socket) => socket,
-                Err(reason) => {
-                    return Err(Status::unavailable(format!(
-                        "the daemon could not look for {os_user}'s ssh-agent: {reason}"
-                    )));
-                }
-            };
+        let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .socket_for(os_user)
+        {
+            Ok(socket) => socket,
+            Err(reason) => {
+                return Err(Status::unavailable(format!(
+                    "the daemon could not look for {os_user}'s ssh-agent: {reason}"
+                )));
+            }
+        };
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             os_user.to_string(),
             self.spawn_backend.clone(),

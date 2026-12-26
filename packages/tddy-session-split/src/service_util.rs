@@ -448,7 +448,11 @@ pub fn write_initial_changeset(
 /// naming the remote, the way it did before.
 pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
     use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-    match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
+    match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ))
+    .socket_for(os_user)
+    {
         Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
         Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
         Err(reason) => {

@@ -251,6 +251,7 @@ async fn relay_forwards_list_exec_tools_to_remote_peer() {
         config_a.clone(),
         sessions_a.path(),
         valid_user_resolver(),
+        tddy_fs_testing::disk_fs(),
     )
     .with_eligible_daemon_source(Arc::clone(&eligible));
     let service_a = TestDaemon::from_host(DaemonSessionHost::new(

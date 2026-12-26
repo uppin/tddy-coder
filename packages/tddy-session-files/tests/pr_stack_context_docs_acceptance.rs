@@ -15,7 +15,7 @@ use std::fs;
 use std::path::Path;
 
 use tddy_session_files::session_context_docs::{
-    context_docs_for_session, ContextDoc, ContextDocKind,
+    context_docs_for_session_on, ContextDoc, ContextDocKind,
 };
 
 // ── Builders ────────────────────────────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ impl OrchestratorSession {
     }
 
     fn context_docs(&self) -> Vec<ContextDoc> {
-        context_docs_for_session("bugfix", self.path())
+        context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "bugfix", self.path())
     }
 }
 

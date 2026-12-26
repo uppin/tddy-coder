@@ -32,7 +32,7 @@ pub struct AttachmentState<'a> {
     pub staging_base_dir: &'a Path,
     pub peer_routing: &'a tddy_host_service::peer_routing::PeerRouting,
     /// The filesystem attachments materialize through — `DiskFs` in production.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a dyn tddy_fs_contract::Fs,
 }
 
 impl AttachmentState<'_> {
@@ -102,7 +102,7 @@ impl AttachmentState<'_> {
         // `metadata_follow`, as before: `is_file` follows a link.
         if !matches!(
             fs.metadata_follow(&staged_path),
-            Ok(m) if m.kind == tddy_fs::FsKind::File
+            Ok(m) if m.kind == tddy_fs_contract::FsKind::File
         ) {
             return Err(Status::invalid_argument("staged attachment file not found"));
         }

@@ -164,13 +164,18 @@ impl DaemonBuilder {
         });
         let config = a_config_named(RELAY_HOST, &self.mapped_github_user, &self.mapped_os_user);
         let common_room = CommonRoom::new(Arc::new(NoPeerForwarding), &config);
-        HostServiceImpl::new(config, temp.path(), user_resolver)
-            .with_eligible_daemon_source(Arc::new(FakeEligibleDaemons(self.peers)))
-            // The common room is present but unconnected: this daemon is *configured* for a common
-            // room, so a forward is attempted and fails on the transport rather than being refused
-            // for a missing configuration.
-            .with_common_room(common_room)
-            .with_host_tooling(self.probe)
+        HostServiceImpl::new(
+            config,
+            temp.path(),
+            user_resolver,
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_eligible_daemon_source(Arc::new(FakeEligibleDaemons(self.peers)))
+        // The common room is present but unconnected: this daemon is *configured* for a common
+        // room, so a forward is attempted and fails on the transport rather than being refused
+        // for a missing configuration.
+        .with_common_room(common_room)
+        .with_host_tooling(self.probe)
     }
 }
 
@@ -188,7 +193,7 @@ fn a_config_named(
         format!("- github_user: \"{github_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// Ask `service` what `host` has installed, as the holder of `session_token`.

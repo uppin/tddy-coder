@@ -96,7 +96,7 @@ fn a_daemon_reaching_buildbox_and_adas_workspaces() -> ADaemon {
         CoderAccountRef::new(WORK, "Work"),
         CoderCredentials::new(WORK_URL, SecretString::new("token-for-work".to_string())),
     ));
-    let service = test_service(tddy_data.path())
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs())
         .with_host_user_files(Arc::new(AnOperatorHome { home }))
         .with_host_tooling(Arc::new(AHostWithTheCoderCli))
         .with_coder_accounts(Arc::clone(&vault) as Arc<dyn CoderAccountSource>)

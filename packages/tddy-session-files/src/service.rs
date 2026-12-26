@@ -111,7 +111,7 @@ pub struct SessionFilesPorts {
     pub context_read_deadline: Duration,
     /// The filesystem this host reads and writes through — `DiskFs` in production, `MemFs` in a
     /// test that drives the service without touching disk.
-    pub fs: Arc<dyn tddy_fs::Fs>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// The `session_files.SessionFilesService` implementation.
@@ -308,11 +308,13 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
                 .context_scopes
                 .scope_for(&req.session_token, &req.session_id, &req.agent)?;
         let max_bytes = self.ports.max_attachment_bytes;
+        let fs = Arc::clone(&self.ports.fs);
         let entries = read_within_deadline(
             "StreamContextManifest",
             self.ports.context_read_deadline,
             move || {
                 crate::context_files::context_manifest(
+                    fs.as_ref(),
                     &scope.worktree_root,
                     &scope.globs.iter().map(String::as_str).collect::<Vec<_>>(),
                     &scope.guidance_files,
@@ -359,7 +361,7 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
     type StreamReadContextFileBatchStream = MpscResultStream<ContextFileBatchChunk>;
 
     /// One refusal fails the whole batch, before any bytes are read
-    /// ([`crate::context_files::read_context_files_bytes`]): serving what it can would leave the
+    /// ([`crate::context_files::read_context_files_bytes_on`]): serving what it can would leave the
     /// caller unable to tell "the project does not ship that file" from "this host would not serve
     /// it", and the setup sync this exists for must fail loudly rather than start an agent against
     /// guidance with a hole in it.
@@ -471,7 +473,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
     ) -> Result<Response<UploadStagedAttachmentChunkResponse>, Status> {
         let req = request.into_inner();
         let staging_root = self.staging_root(&req.session_token)?;
-        let host_path = crate::session_attachment_staging::write_staged_chunk(
+        let host_path = crate::session_attachment_staging::write_staged_chunk_on(
+            &*self.ports.fs,
             &staging_root,
             &req.staging_id,
             &req.file_name,
@@ -490,7 +493,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
     ) -> Result<Response<ListStagedAttachmentsResponse>, Status> {
         let req = request.into_inner();
         let staging_root = self.staging_root(&req.session_token)?;
-        let files = crate::session_attachment_staging::list_staged_attachments(
+        let files = crate::session_attachment_staging::list_staged_attachments_on(
+            &*self.ports.fs,
             &staging_root,
             &req.staging_id,
         )?;
@@ -515,7 +519,8 @@ impl tddy_service::proto::session_files::SessionFilesService for SessionFilesSer
     ) -> Result<Response<DeleteStagedAttachmentResponse>, Status> {
         let req = request.into_inner();
         let staging_root = self.staging_root(&req.session_token)?;
-        crate::session_attachment_staging::delete_staged_attachment(
+        crate::session_attachment_staging::delete_staged_attachment_on(
+            &*self.ports.fs,
             &staging_root,
             &req.staging_id,
             &req.file_name,

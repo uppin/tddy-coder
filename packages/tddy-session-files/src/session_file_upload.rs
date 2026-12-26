@@ -31,28 +31,8 @@ pub fn upload_dir_for(sessions_base: &Path, session_id: &str, upload_id: &str) -
 /// Appends one ordered chunk of an uploaded file. Returns `None` for a non-final chunk, and
 /// `Some(absolute_path)` on the final (`last`) chunk. Rejects an unsafe `upload_id` or `file_name`
 /// with [`Status::invalid_argument`] and writes nothing in that case.
-pub fn write_upload_chunk(
-    sessions_base: &Path,
-    session_id: &str,
-    upload_id: &str,
-    file_name: &str,
-    data: &[u8],
-    last: bool,
-) -> Result<Option<PathBuf>, Status> {
-    write_upload_chunk_on(
-        &tddy_fs::DiskFs,
-        sessions_base,
-        session_id,
-        upload_id,
-        file_name,
-        data,
-        last,
-    )
-}
-
-/// [`write_upload_chunk`] through the filesystem port.
 pub fn write_upload_chunk_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
     upload_id: &str,
@@ -129,7 +109,7 @@ pub fn validate_segment(value: &str) -> Result<&str, Status> {
 ///
 /// Through the filesystem port.
 pub fn contained_canonical_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     uploads_root: &Path,
     dir: &Path,
 ) -> Result<PathBuf, Status> {

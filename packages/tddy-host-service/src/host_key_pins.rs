@@ -48,7 +48,7 @@ struct PinState {
 /// The peers' pinned prompt keys, persisted.
 pub struct HostKeyPins {
     path: PathBuf,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     state: Mutex<PinState>,
 }
 
@@ -56,13 +56,9 @@ impl HostKeyPins {
     /// The pins kept under `tddy_data_dir`, read now if they exist.
     ///
     /// Reads only: a daemon whose operator never answers a peer's prompt writes no file.
-    pub fn open(tddy_data_dir: impl AsRef<Path>) -> Self {
-        Self::with_fs(tddy_data_dir, Arc::new(tddy_fs::DiskFs))
-    }
-
     /// The pins kept under `tddy_data_dir` on `fs` — the seam the tests hold a memory
     /// filesystem behind.
-    pub fn with_fs(tddy_data_dir: impl AsRef<Path>, fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn with_fs(tddy_data_dir: impl AsRef<Path>, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         let path = tddy_data_dir.as_ref().join(PIN_FILE_NAME);
         let pins = fs
             .read_to_string(&path)
@@ -189,7 +185,7 @@ mod tests {
 
     /// The pins on a memory filesystem standing in for the tddy data dir: `with_fs` reads what
     /// an earlier `HostKeyPins` on the same filesystem wrote, the way a restart reads the disk.
-    fn pins_on(fs: &Arc<dyn tddy_fs::Fs>) -> HostKeyPins {
+    fn pins_on(fs: &Arc<dyn tddy_fs_testing::Fs>) -> HostKeyPins {
         HostKeyPins::with_fs("tddy-data", Arc::clone(fs))
     }
 
@@ -197,13 +193,14 @@ mod tests {
     fn pins_survive_a_restart_and_a_first_sighting_is_recorded() {
         // Given a peer's published prompt key, and its replacement after the peer regenerated it
         let keys = tempfile::tempdir().unwrap();
-        let first = FileHostKeypair::new(keys.path().join("first"))
+        let first = FileHostKeypair::with_fs(keys.path().join("first"), tddy_fs_testing::disk_fs())
             .published()
             .unwrap();
-        let second = FileHostKeypair::new(keys.path().join("second"))
-            .published()
-            .unwrap();
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::MemFs::new());
+        let second =
+            FileHostKeypair::with_fs(keys.path().join("second"), tddy_fs_testing::disk_fs())
+                .published()
+                .unwrap();
+        let fs: Arc<dyn tddy_fs_testing::Fs> = Arc::new(tddy_fs_testing::MemFs::new());
 
         // When this daemon sees the first key, restarts, and sees both
         let first_sighting = pins_on(&fs).sight(PEER, &first.spki_der, &first.fingerprint);
@@ -230,13 +227,14 @@ mod tests {
     #[test]
     fn a_change_is_pinned_only_by_both_confirmations_in_order() {
         let keys = tempfile::tempdir().unwrap();
-        let first = FileHostKeypair::new(keys.path().join("first"))
+        let first = FileHostKeypair::with_fs(keys.path().join("first"), tddy_fs_testing::disk_fs())
             .published()
             .unwrap();
-        let second = FileHostKeypair::new(keys.path().join("second"))
-            .published()
-            .unwrap();
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::MemFs::new());
+        let second =
+            FileHostKeypair::with_fs(keys.path().join("second"), tddy_fs_testing::disk_fs())
+                .published()
+                .unwrap();
+        let fs: Arc<dyn tddy_fs_testing::Fs> = Arc::new(tddy_fs_testing::MemFs::new());
         let pins = pins_on(&fs);
         pins.sight(PEER, &first.spki_der, &first.fingerprint);
         pins.sight(PEER, &second.spki_der, &second.fingerprint);
@@ -267,8 +265,10 @@ mod tests {
     #[test]
     fn a_fingerprint_that_is_not_the_keys_own_is_mismatched_and_pins_nothing() {
         let keys = tempfile::tempdir().unwrap();
-        let published = FileHostKeypair::new(keys.path()).published().unwrap();
-        let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::MemFs::new());
+        let published = FileHostKeypair::with_fs(keys.path(), tddy_fs_testing::disk_fs())
+            .published()
+            .unwrap();
+        let fs: Arc<dyn tddy_fs_testing::Fs> = Arc::new(tddy_fs_testing::MemFs::new());
         let pins = pins_on(&fs);
 
         assert_eq!(

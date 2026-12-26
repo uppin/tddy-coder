@@ -25,8 +25,24 @@ fn write_staged_chunk_appends_ordered_chunks_and_returns_the_path_on_the_final_c
     let (_data, root) = a_staging_root();
 
     // When — a file arrives as two ordered chunks, the second marked final
-    let first = write_staged_chunk(&root, STAGING_ID, SESSION_FILE, b"Hel", false).unwrap();
-    let last = write_staged_chunk(&root, STAGING_ID, SESSION_FILE, b"lo!", true).unwrap();
+    let first = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        SESSION_FILE,
+        b"Hel",
+        false,
+    )
+    .unwrap();
+    let last = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        SESSION_FILE,
+        b"lo!",
+        true,
+    )
+    .unwrap();
 
     // Then — no path until the final chunk, then the absolute path, holding the reassembled bytes
     assert_eq!(first, None, "non-final chunk returns no path");
@@ -43,11 +59,28 @@ fn write_staged_chunk_rejects_an_unsafe_staging_id_or_file_name_as_invalid_argum
     let (_data, root) = a_staging_root();
 
     // When / Then — a traversal staging_id, a nested file_name, and an empty file_name are all refused
-    let trav = write_staged_chunk(&root, "../escape", SESSION_FILE, b"x", true).unwrap_err();
+    let trav = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        "../escape",
+        SESSION_FILE,
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(trav.code, Code::InvalidArgument);
-    let nested = write_staged_chunk(&root, STAGING_ID, "sub/evil.txt", b"x", true).unwrap_err();
+    let nested = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        "sub/evil.txt",
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(nested.code, Code::InvalidArgument);
-    let empty = write_staged_chunk(&root, STAGING_ID, "", b"x", true).unwrap_err();
+    let empty = write_staged_chunk_on(&tddy_fs_testing::DiskFs, &root, STAGING_ID, "", b"x", true)
+        .unwrap_err();
     assert_eq!(empty.code, Code::InvalidArgument);
     assert!(
         !root.join(STAGING_ID).exists(),
@@ -60,10 +93,26 @@ fn write_staged_chunk_rejects_an_unsafe_staging_id_or_file_name_as_invalid_argum
 fn write_staged_chunk_refuses_to_overwrite_an_existing_file_name_within_a_batch() {
     // Given — a batch already holding "report.pdf"
     let (_data, root) = a_staging_root();
-    write_staged_chunk(&root, STAGING_ID, SESSION_FILE, b"first", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        SESSION_FILE,
+        b"first",
+        true,
+    )
+    .unwrap();
 
     // When / Then — a second upload of the same name into the same batch is rejected
-    let err = write_staged_chunk(&root, STAGING_ID, SESSION_FILE, b"second", true).unwrap_err();
+    let err = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        SESSION_FILE,
+        b"second",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
     assert_eq!(
         std::fs::read(root.join(STAGING_ID).join(SESSION_FILE)).unwrap(),
@@ -78,12 +127,28 @@ fn write_staged_chunk_refuses_to_overwrite_an_existing_file_name_within_a_batch(
 fn list_staged_attachments_returns_one_batch_newest_first_when_staging_id_is_set() {
     // Given — one batch with two files written at slightly different mtimes
     let (_data, root) = a_staging_root();
-    write_staged_chunk(&root, STAGING_ID, "a.txt", b"a", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        "a.txt",
+        b"a",
+        true,
+    )
+    .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(20));
-    write_staged_chunk(&root, STAGING_ID, "b.txt", b"b", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        "b.txt",
+        b"b",
+        true,
+    )
+    .unwrap();
 
     // When
-    let files = list_staged_attachments(&root, STAGING_ID).unwrap();
+    let files = list_staged_attachments_on(&tddy_fs_testing::DiskFs, &root, STAGING_ID).unwrap();
 
     // Then — newest first (b before a), both under the requested batch
     assert_eq!(files.len(), 2);
@@ -98,12 +163,28 @@ fn list_staged_attachments_returns_every_batch_for_the_caller_when_staging_id_is
     // Given — two batches, the second written later
     let (_data, root) = a_staging_root();
     let older = "22222222-2222-7222-8222-222222222222";
-    write_staged_chunk(&root, older, "old.txt", b"o", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        older,
+        "old.txt",
+        b"o",
+        true,
+    )
+    .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(20));
-    write_staged_chunk(&root, STAGING_ID, "new.txt", b"n", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        "new.txt",
+        b"n",
+        true,
+    )
+    .unwrap();
 
     // When
-    let files = list_staged_attachments(&root, "").unwrap();
+    let files = list_staged_attachments_on(&tddy_fs_testing::DiskFs, &root, "").unwrap();
 
     // Then — the newer batch's file sorts first
     assert_eq!(files.len(), 2);
@@ -116,16 +197,26 @@ fn list_staged_attachments_returns_every_batch_for_the_caller_when_staging_id_is
 fn delete_staged_attachment_removes_one_file_and_rejects_an_unsafe_segment() {
     // Given — a batch with one file
     let (_data, root) = a_staging_root();
-    write_staged_chunk(&root, STAGING_ID, SESSION_FILE, b"x", true).unwrap();
+    write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        STAGING_ID,
+        SESSION_FILE,
+        b"x",
+        true,
+    )
+    .unwrap();
 
     // When
-    delete_staged_attachment(&root, STAGING_ID, SESSION_FILE).unwrap();
+    delete_staged_attachment_on(&tddy_fs_testing::DiskFs, &root, STAGING_ID, SESSION_FILE).unwrap();
 
     // Then — the file is gone
     assert!(!root.join(STAGING_ID).join(SESSION_FILE).exists());
 
     // When / Then — a traversal delete is refused (no weaker gate than the writer)
-    let err = delete_staged_attachment(&root, "../escape", SESSION_FILE).unwrap_err();
+    let err =
+        delete_staged_attachment_on(&tddy_fs_testing::DiskFs, &root, "../escape", SESSION_FILE)
+            .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -138,6 +229,14 @@ fn a_staging_directory_symlinked_outside_the_staging_root_is_refused() {
     std::os::unix::fs::symlink(outside.path(), root.join("evil")).unwrap();
 
     // When / Then — writing through the symlinked batch dir is refused
-    let err = write_staged_chunk(&root, "evil", SESSION_FILE, b"x", true).unwrap_err();
+    let err = write_staged_chunk_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        "evil",
+        SESSION_FILE,
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }

@@ -374,6 +374,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
         config_a.clone(),
         sessions_a.path(),
         Arc::clone(&user_resolver),
+        tddy_fs_testing::disk_fs(),
     )
     .with_eligible_daemon_source(Arc::clone(&eligible));
     let service_a = DaemonSessionHost::new(

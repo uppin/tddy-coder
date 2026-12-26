@@ -1580,6 +1580,7 @@ fn the_owners_locked_vault() -> TheOwnersVault {
         tddy_host_service::test_util::test_config(),
         host.path(),
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| OWNER_LOGIN.to_string())),
+        tddy_fs_testing::disk_fs(),
     )
     .with_caller_resolver(callers)
     .with_host_prompts(prompts.clone());
@@ -1598,8 +1599,9 @@ impl TheOwnersVault {
     fn settle(&self) -> tddy_agent_launch::session_vault_settle::SessionVaultSettle {
         let endpoint = tddy_host_service::askpass::AskpassEndpoint::new(
             self.prompts.clone(),
-            Arc::new(tddy_host_service::host_keypair::FileHostKeypair::new(
+            Arc::new(tddy_host_service::host_keypair::FileHostKeypair::with_fs(
                 self._keys.path(),
+                tddy_fs_testing::disk_fs(),
             )),
         );
         tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(

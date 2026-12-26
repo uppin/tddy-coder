@@ -533,6 +533,7 @@ fn a_host_service_over(
             config.clone(),
             sessions_base,
             Arc::new(|token: &str| (token == TEST_TOKEN).then(|| TEST_USER.to_string())),
+            tddy_fs_testing::disk_fs(),
         )
         .with_host_user_files(Arc::new(AnOperatorHome {
             home: operator_home,

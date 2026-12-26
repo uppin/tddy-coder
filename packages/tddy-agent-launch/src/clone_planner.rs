@@ -79,7 +79,9 @@ impl ClonePlanner {
             user_resolver,
             session_token: session_token.to_string(),
             failure: Arc::default(),
-            agents: Arc::new(WellKnownAgentSockets),
+            agents: Arc::new(WellKnownAgentSockets::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
             spawn_backend,
             lifetime,
         }

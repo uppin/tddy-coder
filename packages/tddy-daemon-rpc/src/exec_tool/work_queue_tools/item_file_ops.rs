@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
 use tddy_fs::Fs;
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_session_files::host_documents::resolve_host_document;
+use tddy_session_files::host_documents::resolve_host_document_on;
 use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
 use tddy_work_queue::item_ops::item_files;
 
@@ -172,7 +172,8 @@ fn read_source(
             relative_path.clone(),
         ),
     };
-    let resolved = resolve_host_document(
+    let resolved = resolve_host_document_on(
+        &tddy_fs::DiskFs,
         &files.os_user,
         &files.tddy_data_dir,
         &files.staging_base_dir,

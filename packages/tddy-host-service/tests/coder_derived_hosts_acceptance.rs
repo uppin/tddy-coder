@@ -142,7 +142,7 @@ fn a_daemon(setup: ADaemonSetup) -> ADaemon {
     std::fs::write(home.join(".ssh").join("config"), setup.ssh_config).expect("ssh config");
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
     let vault = Arc::new(setup.vault);
-    let service = test_service(tddy_data.path())
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs())
         .with_host_user_files(Arc::new(AnOperatorHome { home }))
         .with_host_tooling(Arc::new(AHostWhoseCoderCliIs(setup.coder_cli)))
         .with_coder_accounts(Arc::clone(&vault) as Arc<dyn CoderAccountSource>)

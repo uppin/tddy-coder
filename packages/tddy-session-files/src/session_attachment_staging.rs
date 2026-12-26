@@ -58,7 +58,7 @@ pub struct StagedAttachmentFile {
     pub staged_at_ms: i64,
 }
 
-fn mtime_ms(metadata: &tddy_fs::FsMetadata) -> i64 {
+fn mtime_ms(metadata: &tddy_fs_contract::FsMetadata) -> i64 {
     metadata
         .modified
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -77,7 +77,7 @@ pub fn staged_complete_marker(canonical_dir: &Path, file_name: &str) -> PathBuf 
 /// final chunk carries the same timestamp a later listing reports for it. Two derivations would be
 /// two answers to "when was this staged", and the form would sort by one and display the other.
 #[must_use]
-pub fn staged_at_ms_on(fs: &dyn tddy_fs::Fs, host_path: &Path) -> i64 {
+pub fn staged_at_ms_on(fs: &dyn tddy_fs_contract::Fs, host_path: &Path) -> i64 {
     fs.metadata_follow(host_path)
         .map(|m| mtime_ms(&m))
         .unwrap_or(0)
@@ -90,26 +90,8 @@ fn is_staged_complete_marker_name(name: &str) -> bool {
 /// Appends one ordered chunk of a staged file. Returns `None` for a non-final chunk and
 /// `Some(absolute_path)` on the final (`last`) chunk. Rejects an unsafe `staging_id` or
 /// `file_name` with [`Status::invalid_argument`] and writes nothing in that case.
-pub fn write_staged_chunk(
-    staging_root: &Path,
-    staging_id: &str,
-    file_name: &str,
-    data: &[u8],
-    last: bool,
-) -> Result<Option<PathBuf>, Status> {
-    write_staged_chunk_on(
-        &tddy_fs::DiskFs,
-        staging_root,
-        staging_id,
-        file_name,
-        data,
-        last,
-    )
-}
-
-/// [`write_staged_chunk`] through the filesystem port.
 pub fn write_staged_chunk_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staging_root: &Path,
     staging_id: &str,
     file_name: &str,
@@ -174,7 +156,7 @@ pub fn write_staged_chunk_on(
 }
 
 fn collect_batch_files(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staging_id: &str,
     batch_path: &Path,
     out: &mut Vec<StagedAttachmentFile>,
@@ -194,7 +176,7 @@ fn collect_batch_files(
         // `metadata_follow`, as before: the walk follows a link, and a link to nothing holds
         // nothing.
         let metadata = match fs.metadata_follow(&path) {
-            Ok(m) if m.kind == tddy_fs::FsKind::File => m,
+            Ok(m) if m.kind == tddy_fs_contract::FsKind::File => m,
             Ok(_) => continue,
             Err(e) => {
                 log::warn!("list_staged_attachments: metadata {path:?} failed: {e}");
@@ -214,16 +196,8 @@ fn collect_batch_files(
 
 /// Lists staged files for a batch (or every batch for the caller when `staging_id` is empty),
 /// newest-first by modification time. A missing staging root yields an empty list, not an error.
-pub fn list_staged_attachments(
-    staging_root: &Path,
-    staging_id: &str,
-) -> Result<Vec<StagedAttachmentFile>, Status> {
-    list_staged_attachments_on(&tddy_fs::DiskFs, staging_root, staging_id)
-}
-
-/// [`list_staged_attachments`] through the filesystem port.
 pub fn list_staged_attachments_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staging_root: &Path,
     staging_id: &str,
 ) -> Result<Vec<StagedAttachmentFile>, Status> {
@@ -246,7 +220,7 @@ pub fn list_staged_attachments_on(
         // `metadata_follow`, as before: `is_dir` follows a link.
         if matches!(
             fs.metadata_follow(&batch_path),
-            Ok(m) if m.kind == tddy_fs::FsKind::Dir
+            Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
         ) {
             let canonical_dir = contained_canonical_dir_on(fs, staging_root, &batch_path)?;
             collect_batch_files(fs, safe_staging, &canonical_dir, &mut files)?;
@@ -256,7 +230,7 @@ pub fn list_staged_attachments_on(
             // `metadata`, as before: the walk does not follow a link, and a link holds no batch.
             if !matches!(
                 fs.metadata(&batch_path),
-                Ok(m) if m.kind == tddy_fs::FsKind::Dir
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
             ) {
                 continue;
             }
@@ -278,17 +252,8 @@ pub fn list_staged_attachments_on(
 
 /// Removes one staged file. A delete is never a weaker gate than a write — same `validate_segment`
 /// + canonicalize-and-contain guards as the writer.
-pub fn delete_staged_attachment(
-    staging_root: &Path,
-    staging_id: &str,
-    file_name: &str,
-) -> Result<(), Status> {
-    delete_staged_attachment_on(&tddy_fs::DiskFs, staging_root, staging_id, file_name)
-}
-
-/// [`delete_staged_attachment`] through the filesystem port.
 pub fn delete_staged_attachment_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staging_root: &Path,
     staging_id: &str,
     file_name: &str,
@@ -306,7 +271,7 @@ pub fn delete_staged_attachment_on(
     // `metadata_follow`, as before: `is_file` follows a link.
     if !matches!(
         fs.metadata_follow(&target),
-        Ok(m) if m.kind == tddy_fs::FsKind::File
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::File
     ) {
         return Err(Status::not_found("staged file not found"));
     }

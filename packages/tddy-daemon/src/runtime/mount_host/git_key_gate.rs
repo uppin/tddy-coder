@@ -32,7 +32,10 @@ impl BuildContext {
         let gate = Arc::new(tddy_daemon_rpc::git_key_gate::SettlingGitKeyGate {
             backend: self.options.spawn_backend.clone(),
             agent_socket_for: Arc::new(|os_user| {
-                tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user)
+                tddy_host_service::ssh_agent::WellKnownAgentSockets::new(std::sync::Arc::new(
+                    tddy_fs::DiskFs,
+                ))
+                .socket_for(os_user)
             }),
             asker: Arc::clone(&askpass_endpoint) as Arc<dyn tddy_ssh_key::OperatorPassphrase>,
             loading: tddy_ssh_key::KeyLoading {

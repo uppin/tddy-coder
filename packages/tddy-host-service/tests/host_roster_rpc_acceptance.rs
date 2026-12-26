@@ -214,7 +214,8 @@ async fn list_host_roster_asks_the_port_with_the_callers_subject_and_os_user() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
     let port = Arc::new(ARecordingRoster::default());
-    let service = test_service(data.path()).with_host_roster(port.clone());
+    let service =
+        test_service(data.path(), tddy_fs_testing::disk_fs()).with_host_roster(port.clone());
 
     // When
     let hosts = service
@@ -247,7 +248,8 @@ async fn watch_host_roster_sends_the_snapshot_then_each_change() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
     let port = Arc::new(ARecordingRoster::default());
-    let service = test_service(data.path()).with_host_roster(port.clone());
+    let service =
+        test_service(data.path(), tddy_fs_testing::disk_fs()).with_host_roster(port.clone());
 
     // When
     let mut stream = service
@@ -291,7 +293,8 @@ async fn watch_host_roster_sends_the_snapshot_then_each_change() {
 async fn an_unknown_token_cannot_read_a_roster() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path()).with_host_roster(Arc::new(ARecordingRoster::default()));
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs())
+        .with_host_roster(Arc::new(ARecordingRoster::default()));
 
     // When
     let refused = service
@@ -312,7 +315,8 @@ async fn put_host_launch_script_asks_the_port_and_answers_the_script() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
     let port = Arc::new(ARecordingRoster::default());
-    let service = test_service(data.path()).with_host_roster(port.clone());
+    let service =
+        test_service(data.path(), tddy_fs_testing::disk_fs()).with_host_roster(port.clone());
 
     // When
     let script = service
@@ -348,7 +352,8 @@ async fn put_host_launch_script_asks_the_port_and_answers_the_script() {
 async fn get_host_launch_scripts_answers_what_the_port_holds() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path()).with_host_roster(Arc::new(ARecordingRoster::default()));
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs())
+        .with_host_roster(Arc::new(ARecordingRoster::default()));
 
     // When
     let scripts = service
@@ -371,7 +376,8 @@ async fn get_host_launch_scripts_answers_what_the_port_holds() {
 async fn get_host_launch_script_example_answers_the_ports_example() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path()).with_host_roster(Arc::new(ARecordingRoster::default()));
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs())
+        .with_host_roster(Arc::new(ARecordingRoster::default()));
 
     // When
     let example = service
@@ -395,7 +401,8 @@ async fn install_host_launch_scripts_asks_the_port_and_answers_its_outcome() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
     let port = Arc::new(ARecordingRoster::default());
-    let service = test_service(data.path()).with_host_roster(port.clone());
+    let service =
+        test_service(data.path(), tddy_fs_testing::disk_fs()).with_host_roster(port.clone());
 
     // When
     let outcome = service
@@ -429,7 +436,8 @@ async fn probe_host_launch_scripts_asks_the_port_and_answers_its_output() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
     let port = Arc::new(ARecordingRoster::default());
-    let service = test_service(data.path()).with_host_roster(port.clone());
+    let service =
+        test_service(data.path(), tddy_fs_testing::disk_fs()).with_host_roster(port.clone());
 
     // When
     let outcome = service
@@ -461,7 +469,7 @@ async fn probe_host_launch_scripts_asks_the_port_and_answers_its_output() {
 async fn a_daemon_with_no_host_roster_refuses_the_launch_script_rpcs() {
     // Given a service with no roster attached
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path());
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs());
 
     // When a launch script is put
     let refused = service
@@ -507,7 +515,7 @@ async fn a_daemon_with_no_host_roster_refuses_the_launch_script_rpcs() {
 async fn get_host_disk_answers_this_daemons_free_and_total_disk() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path());
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs());
 
     // When
     let disk = service

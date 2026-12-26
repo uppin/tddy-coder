@@ -491,6 +491,7 @@ pub async fn wait_until_peer_discovered(
         config,
         std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
         user_resolver,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
     .with_eligible_daemon_source(eligible);
 

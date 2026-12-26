@@ -35,14 +35,9 @@ pub struct X11Display {
 ///
 /// A directory that does not exist is a host with no X server, and lists nothing. Entries whose
 /// name is not `X` followed by a number, and sockets nothing answers on, are skipped.
-pub fn list_x11_displays(socket_dir: &Path) -> std::io::Result<Vec<X11Display>> {
-    list_x11_displays_on(&tddy_fs::DiskFs, socket_dir)
-}
-
-/// [`list_x11_displays`] through the filesystem port (the connection probe itself
 /// stays a socket act).
 pub fn list_x11_displays_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     socket_dir: &Path,
 ) -> std::io::Result<Vec<X11Display>> {
     let entries = match fs.read_dir(socket_dir) {
@@ -97,12 +92,13 @@ fn accepts_connections(_socket: &Path) -> bool {
 /// desktop is never offered twice — once as an endpoint and once as a display. `can_bridge` on an
 /// X11 channel requires `x11vnc` (`resolve_x11vnc_binary_path`) as well as the VNC bridge.
 pub(crate) fn with_x11_channels(
+    fs: &dyn tddy_fs_contract::Fs,
     endpoints: Vec<DesktopReachability>,
     screen_sharing: &ScreenSharingConfig,
     probe: &Arc<dyn RemoteDesktopProbe>,
 ) -> Vec<DesktopReachability> {
     let socket_dir = socket_dir_of(screen_sharing);
-    let displays = match list_x11_displays(Path::new(socket_dir)) {
+    let displays = match list_x11_displays_on(fs, Path::new(socket_dir)) {
         Ok(displays) => displays,
         Err(e) => {
             log::warn!("could not list X11 displays in {socket_dir}: {e}");
@@ -191,7 +187,8 @@ mod tests {
             .with_a_running_display(0);
 
         // When
-        let displays = list_x11_displays(sockets.path()).expect("a readable socket directory");
+        let displays = list_x11_displays_on(&tddy_fs_testing::DiskFs, sockets.path())
+            .expect("a readable socket directory");
 
         // Then
         assert_eq!(displays, vec![display(0, &sockets), display(1, &sockets)]);
@@ -205,7 +202,8 @@ mod tests {
             .with_a_dead_display(2);
 
         // When
-        let displays = list_x11_displays(sockets.path()).expect("a readable socket directory");
+        let displays = list_x11_displays_on(&tddy_fs_testing::DiskFs, sockets.path())
+            .expect("a readable socket directory");
 
         // Then
         assert_eq!(displays, vec![display(0, &sockets)]);
@@ -221,7 +219,8 @@ mod tests {
             .with_a_listening_socket_named("Xabc");
 
         // When
-        let displays = list_x11_displays(sockets.path()).expect("a readable socket directory");
+        let displays = list_x11_displays_on(&tddy_fs_testing::DiskFs, sockets.path())
+            .expect("a readable socket directory");
 
         // Then
         assert_eq!(displays, vec![display(0, &sockets)]);
@@ -234,7 +233,8 @@ mod tests {
         let missing = sockets.path().join("no-x-server-here");
 
         // When
-        let displays = list_x11_displays(&missing).expect("a missing directory is not an error");
+        let displays = list_x11_displays_on(&tddy_fs_testing::DiskFs, &missing)
+            .expect("a missing directory is not an error");
 
         // Then
         assert_eq!(displays, Vec::<X11Display>::new());

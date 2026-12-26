@@ -231,7 +231,9 @@ impl TelegramWorkflowSpawn {
             git_environment: telegram_git_environment(
                 &project,
                 &self.os_user,
-                &tddy_host_service::GithubCli::on_spawn_child_path(),
+                &tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
+                    tddy_fs::DiskFs,
+                )),
             ),
         })
     }

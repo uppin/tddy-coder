@@ -439,7 +439,8 @@ pub fn apply_session_list_status_to_proto(
     entry.branch = status.branch;
     entry.pending_elicitation =
         crate::pending_elicitation::pending_elicitation_for_session_dir(session_dir);
-    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session(
+    entry.context_docs = tddy_session_files::session_context_docs::context_docs_for_session_on(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         &status.recipe,
         session_dir,
     )
@@ -1827,7 +1828,7 @@ recipe: bugfix
     use tddy_service::proto::session::{
         SessionContextDoc as ProtoContextDoc, SessionContextDocKind,
     };
-    use tddy_session_files::session_attachments::copy_attachment_into_session;
+    use tddy_session_files::session_attachments::copy_attachment_into_session_on;
     use tddy_session_files::session_context_docs::ATTACHMENT_DOC_DESCRIPTION;
     use tddy_workflow::session_attachments_root;
     use tempfile::TempDir;
@@ -1907,7 +1908,7 @@ state:
         fn with_attachment(self, basename: &str, contents: &str) -> Self {
             let source = self.sources.path().join(basename);
             fs::write(&source, contents).unwrap();
-            copy_attachment_into_session(self.path(), &source, basename)
+            copy_attachment_into_session_on(&tddy_fs::DiskFs, self.path(), &source, basename)
                 .expect("attaching a document must succeed");
             self
         }

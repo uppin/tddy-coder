@@ -88,7 +88,7 @@ struct TargetsFile {
 /// A [`HostDesktopTargetStore`] persisted under one directory, alongside — never inside — the
 /// credential store a session's own desktops live in.
 pub struct FileHostDesktopTargetStore {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     targets_path: PathBuf,
     /// Held across each read-modify-write. Two RPCs attaching a desktop at the same moment both
     /// read, both write, and the second silently drops the first's target without it.
@@ -96,12 +96,10 @@ pub struct FileHostDesktopTargetStore {
 }
 
 impl FileHostDesktopTargetStore {
-    pub fn new(storage_dir: impl AsRef<Path>) -> Self {
-        Self::with_fs(storage_dir, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`FileHostDesktopTargetStore::new`] with the filesystem port the store runs through.
-    pub fn with_fs(storage_dir: impl AsRef<Path>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn with_fs(
+        storage_dir: impl AsRef<Path>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             fs,
             targets_path: storage_dir.as_ref().join("host-desktop-targets.json"),
@@ -129,7 +127,7 @@ impl FileHostDesktopTargetStore {
 
     /// Replace the file with `contents`.
     ///
-    /// Plain [`tddy_fs::write_atomic`], deliberately: a target is a label, a host, a
+    /// Plain [`tddy_fs_contract::write_atomic`], deliberately: a target is a label, a host, a
     /// port, a protocol and a username — an address, not a credential. The session-scoped vault's
     /// encrypted-file pattern exists because it stores a password; this store never sees one (a
     /// host desktop password is prompted, decrypted, used and dropped), so copying that pattern
@@ -220,7 +218,10 @@ mod tests {
     /// A store over a fresh directory, plus the directory so a test can inspect what was written.
     fn a_target_store() -> (FileHostDesktopTargetStore, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        (FileHostDesktopTargetStore::new(dir.path()), dir)
+        (
+            FileHostDesktopTargetStore::with_fs(dir.path(), tddy_fs_testing::disk_fs()),
+            dir,
+        )
     }
 
     fn labels_for(store: &FileHostDesktopTargetStore, host: &str) -> Vec<String> {

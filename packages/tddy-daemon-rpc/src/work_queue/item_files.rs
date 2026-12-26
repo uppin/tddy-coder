@@ -21,7 +21,9 @@ use tddy_service::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, WorkItemLinksResponse,
     WorkQueueFileSource,
 };
-use tddy_session_files::session_attachment_staging::{delete_staged_attachment, staging_root_for};
+use tddy_session_files::session_attachment_staging::{
+    delete_staged_attachment_on, staging_root_for,
+};
 use tddy_work_queue::item_ops::item_files::{self, WorkItemFileError};
 
 fn file_refusal(error: WorkItemFileError) -> Status {
@@ -113,7 +115,12 @@ impl WorkQueueRpcHandler {
                 || staged.daemon_instance_id.trim() == self.local_instance_id();
             if local {
                 let root = staging_root_for(&call.os_user, &self.staging_base_dir);
-                let _ = delete_staged_attachment(&root, &staged.staging_id, &staged.file_name);
+                let _ = delete_staged_attachment_on(
+                    &tddy_fs::DiskFs,
+                    &root,
+                    &staged.staging_id,
+                    &staged.file_name,
+                );
             }
         }
 
@@ -285,7 +292,8 @@ impl WorkQueueRpcHandler {
         let ref_daemon = read.ref_daemon.trim();
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
-            let resolved = tddy_session_files::host_documents::resolve_host_document(
+            let resolved = tddy_session_files::host_documents::resolve_host_document_on(
+                &tddy_fs::DiskFs,
                 &call.os_user,
                 &self.tddy_data_dir,
                 &self.staging_base_dir,

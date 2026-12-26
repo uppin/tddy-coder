@@ -140,11 +140,12 @@ pub fn context_agent_for_session(meta: &tddy_core::SessionMetadata) -> SessionCo
 /// the reader then refuses. A symlink travels as a link, its `symlink_target` set; one whose target
 /// escapes the root or is withheld is skipped there, so it is absent here too.
 ///
-/// `max_bytes` is the same `max_attachment_bytes` [`read_context_file_bytes`] refuses over, and is
+/// `max_bytes` is the same `max_attachment_bytes` [`read_context_file_bytes_on`] refuses over, and is
 /// passed for exactly that reason: a manifest advertising a path this host's own reader would then
 /// refuse is a setup fetch that cannot complete, so an over-cap file is left out of the manifest
 /// rather than promised and denied.
 pub fn context_manifest(
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     globs: &[&str],
     guidance_files: &[PathBuf],
@@ -155,7 +156,7 @@ pub fn context_manifest(
     );
     let manifest = ContextManifest::of_worktree_on(
         &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-        &tddy_fs::DiskFs,
+        fs,
         worktree_root,
         globs,
         guidance_files,
@@ -203,30 +204,12 @@ pub fn context_entry_from_wire(entry: ContextManifestEntry) -> ContextEntry {
 
 /// The raw bytes of one allow-listed path, or why it may not be read.
 ///
-/// Mirrors [`tddy_worktree_service::worktree_files::read_worktree_file_bytes`] in everything but the gate, including
+/// Mirrors [`tddy_worktree_service::worktree_files::read_worktree_file_bytes_on`] in everything but the gate, including
 /// the size refusal: `max_bytes` is measured with a `stat` and refused **before** the read, because
 /// a caller cannot tell a truncated file from a whole one once the frames have started, and a
 /// truncated `CLAUDE.md` is a wrong `CLAUDE.md` — it silently drops the project's last rule.
-pub fn read_context_file_bytes(
-    worktree_root: &Path,
-    rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[PathBuf],
-    max_bytes: u64,
-) -> Result<Vec<u8>, Status> {
-    read_context_file_bytes_on(
-        &tddy_fs::DiskFs,
-        worktree_root,
-        rel_path,
-        globs,
-        guidance_files,
-        max_bytes,
-    )
-}
-
-/// [`read_context_file_bytes`] through the filesystem port.
 pub fn read_context_file_bytes_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -243,37 +226,17 @@ pub fn read_context_file_bytes_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::of(worktree_root, globs, guidance_files),
+        &mut WorktreeReach::of(fs, worktree_root, globs, guidance_files),
     )
 }
 
-/// [`read_context_file_bytes`], answered from a walk already taken — the one the caller's manifest
+/// [`read_context_file_bytes_on`], answered from a walk already taken — the one the caller's manifest
 /// came from — rather than a fresh one. A source serving a tick calls this once per file it fetches,
 /// so the tick costs one walk instead of one per file, and its reads can reach nothing the manifest
 /// it is serving did not.
-pub fn read_context_file_bytes_within(
-    worktree_root: &Path,
-    rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[PathBuf],
-    max_bytes: u64,
-    reach: &ContextReach,
-) -> Result<Vec<u8>, Status> {
-    read_context_file_bytes_within_on(
-        &tddy_fs::DiskFs,
-        worktree_root,
-        rel_path,
-        globs,
-        guidance_files,
-        max_bytes,
-        reach,
-    )
-}
-
-/// [`read_context_file_bytes_within`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
 pub fn read_context_file_bytes_within_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -287,12 +250,12 @@ pub fn read_context_file_bytes_within_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::already_walked(worktree_root, globs, guidance_files, reach),
+        &mut WorktreeReach::already_walked(fs, worktree_root, globs, guidance_files, reach),
     )
 }
 
 fn read_one_context_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -322,7 +285,7 @@ fn read_one_context_file(
 /// seconds of dead time on a 150 ms link, and 121 separate chances to trip `PEER_FORWARD_TIMEOUT`,
 /// where an ordinary split start used to make no extra peer calls at all.
 ///
-/// Every gate [`read_context_file_bytes`] applies is applied here per path, in the same order and
+/// Every gate [`read_context_file_bytes_on`] applies is applied here per path, in the same order and
 /// with the same statuses — this is that function's loop body, not a second reader with its own
 /// idea of what may be read.
 ///
@@ -337,26 +300,8 @@ fn read_one_context_file(
 ///   file by `max_bytes`; a batch could otherwise ask for a thousand files just under it and name
 ///   this host's allocation size. The sum is checked against the same cap the split client applies
 ///   to the manifest it derived these paths from, so both ends refuse the same set.
-pub fn read_context_files_bytes(
-    worktree_root: &Path,
-    rel_paths: &[String],
-    globs: &[&str],
-    guidance_files: &[PathBuf],
-    max_bytes: u64,
-) -> Result<Vec<(String, Vec<u8>)>, Status> {
-    read_context_files_bytes_on(
-        &tddy_fs::DiskFs,
-        worktree_root,
-        rel_paths,
-        globs,
-        guidance_files,
-        max_bytes,
-    )
-}
-
-/// [`read_context_files_bytes`] through the filesystem port.
 pub fn read_context_files_bytes_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     rel_paths: &[String],
     globs: &[&str],
@@ -389,7 +334,7 @@ pub fn read_context_files_bytes_on(
     let mut resolved: Vec<(&String, PathBuf)> = Vec::with_capacity(rel_paths.len());
     let mut total_bytes: u64 = 0;
     // One walk for the whole batch.
-    let mut reach = WorktreeReach::of(worktree_root, globs, guidance_files);
+    let mut reach = WorktreeReach::of(fs, worktree_root, globs, guidance_files);
     for rel_path in rel_paths {
         let canonical_file =
             resolve_allow_listed_context_file(fs, worktree_root, rel_path, globs, &mut reach)?;
@@ -443,7 +388,7 @@ pub fn read_context_files_bytes_on(
 /// Shared by the single read and the batch so the two cannot drift: same "not a regular file"
 /// refusal, same cap, same statuses, and the cap measured with a `stat` before any bytes are held.
 fn sized_context_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     canonical_file: &Path,
     rel_path: &str,
     max_bytes: u64,
@@ -457,7 +402,7 @@ fn sized_context_file(
     // by a glob like `.agents/*`, so "allow-listed and inside the root" does not imply "a file".
     // Asked for one, a read fails with `Is a directory`, which would surface as an
     // INTERNAL — a request the caller got wrong reported as a fault on this host.
-    if metadata.kind != tddy_fs::FsKind::File {
+    if metadata.kind != tddy_fs_contract::FsKind::File {
         log::warn!("sized_context_file: refused {rel_path:?}: not a regular file");
         return Err(Status::invalid_argument(format!(
             "{rel_path} is not a regular file"

@@ -69,7 +69,7 @@ fn a_config_naming_this_daemon(
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 /// A service over a real, empty, temp-dir-backed registry.
@@ -85,8 +85,10 @@ fn a_service_with(
     let _base = temp.path().to_path_buf();
     // The registry outlives the tempdir handle, which the service also holds; leaking the
     // handle keeps the directory alive for the whole test without threading it through.
-    let registry: Arc<dyn HostRegistry> =
-        Arc::new(FileHostRegistry::new(temp.path().join("hosts")));
+    let registry: Arc<dyn HostRegistry> = Arc::new(FileHostRegistry::with_fs(
+        temp.path().join("hosts"),
+        tddy_fs_testing::disk_fs(),
+    ));
     let user_resolver: SessionUserResolver = Arc::new(|token| {
         if token == "valid" {
             Some("u".to_string())
@@ -94,8 +96,13 @@ fn a_service_with(
             None
         }
     });
-    let service = HostServiceImpl::new(config, temp.path(), user_resolver)
-        .with_host_registry(Arc::clone(&registry));
+    let service = HostServiceImpl::new(
+        config,
+        temp.path(),
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_host_registry(Arc::clone(&registry));
     std::mem::forget(temp);
     (service, registry)
 }

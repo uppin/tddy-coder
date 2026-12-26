@@ -66,10 +66,12 @@ fn a_daemon_over(ssh_config: &str, config_readable: bool) -> ADaemon {
     std::fs::create_dir_all(home.join(".ssh")).expect("the operator has ~/.ssh");
     std::fs::write(home.join(".ssh").join("config"), ssh_config).expect("ssh config");
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(tddy_data.path()).with_host_user_files(Arc::new(AnOperatorHome {
-        home,
-        config_readable,
-    }));
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs()).with_host_user_files(
+        Arc::new(AnOperatorHome {
+            home,
+            config_readable,
+        }),
+    );
     ADaemon {
         service,
         _home: home_storage,

@@ -112,8 +112,13 @@ fn a_daemon_with_no_vault() -> ADaemon {
     let keys = TempDir::new().unwrap();
     let host = TempDir::new().unwrap();
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let endpoint =
-        AskpassEndpoint::new(prompts.clone(), Arc::new(FileHostKeypair::new(keys.path())));
+    let endpoint = AskpassEndpoint::new(
+        prompts.clone(),
+        Arc::new(FileHostKeypair::with_fs(
+            keys.path(),
+            tddy_fs_testing::disk_fs(),
+        )),
+    );
     let callers: SessionCallerResolver = Arc::new(|token: &str| {
         (token == OWNER_TOKEN).then(|| SessionCaller {
             login: OWNER.to_string(),
@@ -122,9 +127,14 @@ fn a_daemon_with_no_vault() -> ADaemon {
     });
     let logins: SessionUserResolver =
         Arc::new(|token: &str| (token == OWNER_TOKEN).then(|| OWNER.to_string()));
-    let service = HostServiceImpl::new(test_config(), host.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(prompts.clone());
+    let service = HostServiceImpl::new(
+        test_config(),
+        host.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts.clone());
     ADaemon {
         vaults: SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path()),
         throttle: UnlockThrottle::default(),

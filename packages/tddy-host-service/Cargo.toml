@@ -9,7 +9,8 @@ name = "tddy_host_service"
 path = "src/lib.rs"
 
 [dependencies]
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
+tddy-fs-mem = { path = "../tddy-fs/mem" }
 # `test_util` is ungated, as `tddy-daemon`'s is, so the integration suites can reach it.
 tempfile = "3"
 anyhow = "1"

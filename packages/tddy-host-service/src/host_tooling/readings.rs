@@ -18,6 +18,7 @@ use crate::host_tooling::PROBE_TIMEOUT;
 /// own.
 #[cfg(unix)]
 pub(super) fn start_agent_probe(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
 ) -> std::sync::mpsc::Receiver<crate::ssh_agent::AgentStatus> {
     use crate::ssh_agent::SshAgentProbe;
@@ -25,8 +26,9 @@ pub(super) fn start_agent_probe(
     let owned_user = os_user.to_string();
     let (tx, outcome) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let probe =
-            crate::ssh_agent::WireProtocolAgentProbe::new(crate::ssh_agent::WellKnownAgentSockets);
+        let probe = crate::ssh_agent::WireProtocolAgentProbe::new(
+            crate::ssh_agent::WellKnownAgentSockets::new(fs),
+        );
         let _ = tx.send(probe.identities(&owned_user));
     });
     outcome

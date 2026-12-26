@@ -61,7 +61,7 @@ pub trait HostKeypair: Send + Sync {
 /// never adds a key never pays for an RSA keygen, and a daemon that cannot write its data directory
 /// fails at the prompt that needs the key rather than at boot.
 pub struct FileHostKeypair {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     private_key_path: PathBuf,
     /// The parsed key, so a stream forwarding prompts does not re-read and re-parse a PEM per
     /// event. `None` until the first [`Self::published`] or [`Self::decrypt`].
@@ -70,12 +70,10 @@ pub struct FileHostKeypair {
 
 impl FileHostKeypair {
     /// Keep the private half in `storage_dir`, owner-only.
-    pub fn new(storage_dir: impl AsRef<Path>) -> Self {
-        Self::with_fs(storage_dir, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`FileHostKeypair::new`] with the filesystem port the key file runs through.
-    pub fn with_fs(storage_dir: impl AsRef<Path>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn with_fs(
+        storage_dir: impl AsRef<Path>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             fs,
             private_key_path: storage_dir.as_ref().join(PRIVATE_KEY_FILE),
@@ -195,7 +193,7 @@ mod tests {
     #[test]
     fn derives_a_stable_fingerprint_for_a_published_public_key() {
         let dir = tempfile::tempdir().unwrap();
-        let keypair = FileHostKeypair::new(dir.path());
+        let keypair = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
         let first = keypair
             .published()
@@ -221,11 +219,11 @@ mod tests {
     #[test]
     fn republishes_the_key_it_persisted_when_the_host_starts_again() {
         let dir = tempfile::tempdir().unwrap();
-        let before_restart = FileHostKeypair::new(dir.path())
+        let before_restart = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs())
             .published()
             .expect("a keypair is generated on first use");
 
-        let after_restart = FileHostKeypair::new(dir.path())
+        let after_restart = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs())
             .published()
             .expect("and read back from disk by the next process");
 
@@ -240,7 +238,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let dir = tempfile::tempdir().unwrap();
-        let keypair = FileHostKeypair::new(dir.path());
+        let keypair = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs());
 
         keypair.published().expect("a keypair is generated");
 
@@ -257,7 +255,7 @@ mod tests {
     #[test]
     fn decrypts_a_payload_encrypted_against_its_published_public_key() {
         let dir = tempfile::tempdir().unwrap();
-        let keypair = FileHostKeypair::new(dir.path());
+        let keypair = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let published = keypair.published().expect("published key");
 
         let ciphertext = encrypt_for_test(&published.spki_der, b"correct horse battery staple");
@@ -273,8 +271,8 @@ mod tests {
     fn refuses_a_payload_encrypted_for_a_different_host() {
         let ours = tempfile::tempdir().unwrap();
         let theirs = tempfile::tempdir().unwrap();
-        let our_keypair = FileHostKeypair::new(ours.path());
-        let their_keypair = FileHostKeypair::new(theirs.path());
+        let our_keypair = FileHostKeypair::with_fs(ours.path(), tddy_fs_testing::disk_fs());
+        let their_keypair = FileHostKeypair::with_fs(theirs.path(), tddy_fs_testing::disk_fs());
 
         let their_key = their_keypair.published().expect("their published key");
         let for_them = encrypt_for_test(&their_key.spki_der, b"not ours to read");

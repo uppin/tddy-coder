@@ -171,20 +171,23 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let os_user = self.os_user.clone();
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-            let ssh_env =
-                match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(&os_user) {
-                    Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
-                    Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
-                    // A restore does not necessarily fetch over ssh at all, so a lookup that could
-                    // not be made falls back to the ambient environment rather than refusing it.
-                    Err(reason) => {
-                        log::warn!(
-                            "restore_worktree: could not look for {os_user}'s ssh-agent \
+            let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .socket_for(&os_user)
+            {
+                Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
+                Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+                // A restore does not necessarily fetch over ssh at all, so a lookup that could
+                // not be made falls back to the ambient environment rather than refusing it.
+                Err(reason) => {
+                    log::warn!(
+                        "restore_worktree: could not look for {os_user}'s ssh-agent \
                          ({reason}); fetching with the ambient environment"
-                        );
-                        tddy_core::GitRemoteSshEnv::ambient()
-                    }
-                };
+                    );
+                    tddy_core::GitRemoteSshEnv::ambient()
+                }
+            };
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,

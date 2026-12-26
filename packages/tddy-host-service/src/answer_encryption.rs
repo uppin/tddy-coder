@@ -53,7 +53,7 @@ mod tests {
     fn encryption_round_trips_with_the_hosts_own_keypair() {
         // Given a host's keypair and the key it publishes
         let dir = tempfile::tempdir().unwrap();
-        let keypair = FileHostKeypair::new(dir.path());
+        let keypair = FileHostKeypair::with_fs(dir.path(), tddy_fs_testing::disk_fs());
         let published = keypair.published().unwrap();
 
         // When an answer is encrypted for it

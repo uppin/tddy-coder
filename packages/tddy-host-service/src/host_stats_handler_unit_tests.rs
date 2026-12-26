@@ -60,7 +60,7 @@ fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
+    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_service() -> HostServiceImpl {
@@ -72,7 +72,12 @@ fn make_unit_service() -> HostServiceImpl {
             None
         }
     });
-    HostServiceImpl::new(make_unit_config(), temp.path(), user_resolver)
+    HostServiceImpl::new(
+        make_unit_config(),
+        temp.path(),
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
 }
 
 // --- StreamHostStats: single server-streaming host-info feed ---

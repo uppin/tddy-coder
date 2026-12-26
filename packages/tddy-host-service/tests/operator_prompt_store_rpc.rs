@@ -67,9 +67,14 @@ fn a_daemon() -> ADaemon {
     });
     let logins: SessionUserResolver =
         Arc::new(move |token: &str| caller_of(token).map(|(login, _)| login.to_string()));
-    let service = HostServiceImpl::new(test_config(), dir.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(prompts.clone());
+    let service = HostServiceImpl::new(
+        test_config(),
+        dir.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts.clone());
     ADaemon {
         service,
         prompts,

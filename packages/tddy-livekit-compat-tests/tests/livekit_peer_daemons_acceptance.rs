@@ -102,9 +102,14 @@ fn host_service_with_livekit_discovery(
             room_slot.clone(),
         ),
     );
-    let service = HostServiceImpl::new(config, sessions_tmp.path(), user_resolver)
-        .with_eligible_daemon_source(eligible)
-        .with_common_room(common_room);
+    let service = HostServiceImpl::new(
+        config,
+        sessions_tmp.path(),
+        user_resolver,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_eligible_daemon_source(eligible)
+    .with_common_room(common_room);
     (service, sessions_tmp)
 }
 

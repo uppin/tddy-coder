@@ -205,7 +205,9 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
                 tddy_data_dir: self.launch.tddy_data_dir.clone(),
                 tab_target_shell: self.launch.tab_target_shell(),
                 spawn_backend: self.launch.spawn_backend.clone(),
-                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets),
+                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
                 asker: self
                     .launch
                     .askpass

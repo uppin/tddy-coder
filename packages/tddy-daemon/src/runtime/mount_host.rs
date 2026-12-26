@@ -114,6 +114,7 @@ impl BuildContext {
                 config.clone(),
                 tddy_data_dir,
                 Arc::clone(user_resolver),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
             .with_host_registry(Arc::clone(host_registry))
             .with_host_prompts(Arc::clone(host_prompts))
@@ -134,12 +135,17 @@ impl BuildContext {
             );
             host_service = host_service
                 .with_host_tooling(Arc::new(
-                    tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(config)
-                        .with_user_runner(Arc::clone(&user_runner)),
+                    tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
+                        config,
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                    )
+                    .with_user_runner(Arc::clone(&user_runner)),
                 ))
                 .with_host_user_files(Arc::new(
-                    tddy_host_service::host_private_key::SpawnedHostUserFiles::default()
-                        .with_user_runner(Arc::clone(&user_runner)),
+                    tddy_host_service::host_private_key::SpawnedHostUserFiles::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                    )
+                    .with_user_runner(Arc::clone(&user_runner)),
                 ));
             if let Some(ref handles) = livekit_discovery {
                 host_service = host_service

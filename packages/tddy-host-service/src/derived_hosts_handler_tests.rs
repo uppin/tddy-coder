@@ -29,7 +29,7 @@ async fn refusal_of(
 async fn refuses_a_listing_without_a_session() {
     // Given
     let temp = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(temp.path());
+    let service = test_service(temp.path(), tddy_fs_testing::disk_fs());
 
     // When
     let refused = refusal_of(
@@ -49,7 +49,7 @@ async fn refuses_a_listing_without_a_session() {
 async fn refuses_a_listing_addressed_to_a_daemon_this_one_does_not_know() {
     // Given
     let temp = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(temp.path());
+    let service = test_service(temp.path(), tddy_fs_testing::disk_fs());
 
     // When
     let refused = refusal_of(

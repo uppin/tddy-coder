@@ -600,6 +600,7 @@ impl Fleet {
             config,
             std::path::Path::new("/nonexistent-list-eligible-daemons-reads-no-files"),
             user_resolver,
+            tddy_fs_testing::disk_fs(),
         )
         .with_eligible_daemon_source(eligible);
         tokio::time::timeout(Duration::from_secs(45), async {

@@ -32,14 +32,17 @@ impl BuildContext {
         let ss_host_targets: Arc<
             dyn tddy_session_lifecycle::host_desktop_targets::HostDesktopTargetStore,
         > = Arc::new(
-            tddy_session_lifecycle::host_desktop_targets::FileHostDesktopTargetStore::new(
+            tddy_session_lifecycle::host_desktop_targets::FileHostDesktopTargetStore::with_fs(
                 tddy_session_lifecycle::host_registry::host_registry_dir(tddy_data_dir),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         );
-        let ss_host_keypair: Arc<dyn tddy_session_lifecycle::host_keypair::HostKeypair> =
-            Arc::new(tddy_session_lifecycle::host_keypair::FileHostKeypair::new(
+        let ss_host_keypair: Arc<dyn tddy_session_lifecycle::host_keypair::HostKeypair> = Arc::new(
+            tddy_session_lifecycle::host_keypair::FileHostKeypair::with_fs(
                 tddy_session_lifecycle::host_registry::host_registry_dir(tddy_data_dir),
-            ));
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
+        );
         let ss_svc = tddy_screen_sharing::ScreenSharingServiceImpl::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
             ss_user_resolver,

@@ -43,13 +43,8 @@ fn validate_workflow_basename(basename: &str) -> Result<(), Status> {
 ///
 /// Only regular files (or symlinks to files) whose canonical path stays under the canonical session
 /// directory are returned. Sensitive files such as `.env` are never allowlisted.
-pub fn list_allowlisted_workflow_basenames(session_dir: &Path) -> Result<Vec<String>, Status> {
-    list_allowlisted_workflow_basenames_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`list_allowlisted_workflow_basenames`] through the filesystem port.
 pub fn list_allowlisted_workflow_basenames_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<Vec<String>, Status> {
     log::debug!(
@@ -59,7 +54,7 @@ pub fn list_allowlisted_workflow_basenames_on(
     // `metadata_follow`, as before: `is_dir` follows a link.
     if !matches!(
         fs.metadata_follow(session_dir),
-        Ok(m) if m.kind == tddy_fs::FsKind::Dir
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
     ) {
         log::debug!("list_allowlisted_workflow_basenames: session_dir is not a directory");
         return Err(Status::failed_precondition(
@@ -111,7 +106,7 @@ pub fn list_allowlisted_workflow_basenames_on(
                 continue;
             }
         };
-        if meta.kind == tddy_fs::FsKind::File {
+        if meta.kind == tddy_fs_contract::FsKind::File {
             out.push((*name).to_string());
         }
     }
@@ -126,16 +121,8 @@ pub fn list_allowlisted_workflow_basenames_on(
 
 /// Reads an allowlisted workflow file as UTF-8 text. Basename is validated against the allowlist
 /// and path traversal; the resolved path must remain under the canonical session directory.
-pub fn read_allowlisted_workflow_file_utf8(
-    session_dir: &Path,
-    basename: &str,
-) -> Result<String, Status> {
-    read_allowlisted_workflow_file_utf8_on(&tddy_fs::DiskFs, session_dir, basename)
-}
-
-/// [`read_allowlisted_workflow_file_utf8`] through the filesystem port.
 pub fn read_allowlisted_workflow_file_utf8_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     basename: &str,
 ) -> Result<String, Status> {
@@ -149,7 +136,7 @@ pub fn read_allowlisted_workflow_file_utf8_on(
     // `metadata_follow`, as before: `is_dir` follows a link.
     if !matches!(
         fs.metadata_follow(session_dir),
-        Ok(m) if m.kind == tddy_fs::FsKind::Dir
+        Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
     ) {
         return Err(Status::failed_precondition(
             "session directory does not exist or is not a directory",
@@ -192,7 +179,7 @@ pub fn read_allowlisted_workflow_file_utf8_on(
         );
         Status::not_found("workflow file not found")
     })?;
-    if meta.kind != tddy_fs::FsKind::File {
+    if meta.kind != tddy_fs_contract::FsKind::File {
         return Err(Status::failed_precondition("not a regular file"));
     }
 
@@ -223,7 +210,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("changeset.yaml"), "g: 1\n").unwrap();
         fs::write(dir.path().join(".env"), "SECRET=x").unwrap();
-        let basenames = list_allowlisted_workflow_basenames(dir.path()).expect("expected Ok");
+        let basenames =
+            list_allowlisted_workflow_basenames_on(&tddy_fs_testing::DiskFs, dir.path())
+                .expect("expected Ok");
         assert!(
             basenames.iter().any(|b| b == "changeset.yaml"),
             "must list changeset.yaml when present"
@@ -239,7 +228,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let golden = "root: from-unit-test\n";
         fs::write(dir.path().join("changeset.yaml"), golden).unwrap();
-        let got = read_allowlisted_workflow_file_utf8(dir.path(), "changeset.yaml").unwrap();
+        let got = read_allowlisted_workflow_file_utf8_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            "changeset.yaml",
+        )
+        .unwrap();
         assert_eq!(got, golden);
     }
 }

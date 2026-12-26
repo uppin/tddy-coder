@@ -38,9 +38,10 @@ fn operator_home_with_config(config: &str) -> (tempfile::TempDir, PathBuf) {
 
 fn service_for_operator_home(home: &Path) -> (tempfile::TempDir, crate::service::HostServiceImpl) {
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(tddy_data.path()).with_host_user_files(Arc::new(
-        crate::host_private_key::UserFilesUnder::home(home).and_the_home_of("testdev", home),
-    ));
+    let service =
+        test_service(tddy_data.path(), tddy_fs_testing::disk_fs()).with_host_user_files(Arc::new(
+            crate::host_private_key::UserFilesUnder::home(home).and_the_home_of("testdev", home),
+        ));
     (tddy_data, service)
 }
 
@@ -72,7 +73,7 @@ impl HostUserFiles for SshConfigUnreadable {
 async fn refuses_a_listing_without_a_session() {
     // Given
     let temp = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(temp.path());
+    let service = test_service(temp.path(), tddy_fs_testing::disk_fs());
 
     // When
     let refused = listed(
@@ -95,7 +96,7 @@ async fn refuses_a_listing_without_a_session() {
 async fn refuses_a_listing_addressed_to_a_host_this_daemon_does_not_know() {
     // Given
     let temp = tempfile::tempdir().expect("tddy data dir");
-    let service = test_service(temp.path());
+    let service = test_service(temp.path(), tddy_fs_testing::disk_fs());
 
     // When
     let refused = listed(
@@ -149,11 +150,12 @@ async fn reports_an_unreadable_config_as_a_failure_not_as_zero_aliases() {
     // Given — the parser/handler distinguish unread from empty
     let (_home_storage, home) = operator_home_with_config("Host buildbox\n");
     let tddy_data = tempfile::tempdir().expect("tddy data dir");
-    let service =
-        test_service(tddy_data.path()).with_host_user_files(Arc::new(SshConfigUnreadable {
+    let service = test_service(tddy_data.path(), tddy_fs_testing::disk_fs()).with_host_user_files(
+        Arc::new(SshConfigUnreadable {
             files: crate::host_private_key::UserFilesUnder::home(&home)
                 .and_the_home_of("testdev", &home),
-        }));
+        }),
+    );
 
     // When
     let listed = listed(

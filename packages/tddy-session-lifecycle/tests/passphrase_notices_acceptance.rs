@@ -292,7 +292,10 @@ async fn a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon() {
     let keys = tempfile::tempdir().unwrap();
     let endpoint = AskpassEndpoint::new(
         host.prompts.clone(),
-        Arc::new(FileHostKeypair::new(keys.path())),
+        Arc::new(FileHostKeypair::with_fs(
+            keys.path(),
+            tddy_fs_testing::disk_fs(),
+        )),
     );
 
     // When the session's start asks ada for her locked vault's passphrase (and nobody answers

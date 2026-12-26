@@ -403,6 +403,7 @@ mod tests {
             host.config().clone(),
             host.tddy_data_dir(),
             host.user_resolver(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )));
         assert!(handler.host_service().is_ok());
     }

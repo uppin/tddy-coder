@@ -60,6 +60,7 @@ impl HostServiceImpl {
         config: DaemonConfig,
         tddy_data_dir: &std::path::Path,
         user_resolver: SessionUserResolver,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let registry_dir = crate::host_registry::host_registry_dir(tddy_data_dir);
         Self {
@@ -68,11 +69,17 @@ impl HostServiceImpl {
             eligible_daemon_source: Arc::new(LocalOnlyEligibleDaemonSource::for_config(&config)),
             common_room_livekit_room: None,
             idle_tracker: None,
-            host_registry: Arc::new(FileHostRegistry::new(registry_dir.clone())),
+            host_registry: Arc::new(FileHostRegistry::with_fs(
+                registry_dir.clone(),
+                Arc::clone(&fs),
+            )),
             // Given this daemon's own configuration, not a default one: the desktop block's
             // bridge-availability flag is an existence check on the path `screen_sharing` resolves
             // to, and an operator who set that path explicitly must have it checked.
-            host_tooling: Arc::new(SubprocessHostToolingProbe::for_config(&config)),
+            host_tooling: Arc::new(SubprocessHostToolingProbe::for_config(
+                &config,
+                Arc::clone(&fs),
+            )),
             host_tooling_cache: Arc::new(ToolingCache::new(
                 HOST_TOOLING_CACHE_TTL,
                 Arc::new(SystemClock),
@@ -80,14 +87,24 @@ impl HostServiceImpl {
             host_prompts: Arc::new(crate::host_prompts::InMemoryHostPromptRegistry::new()),
             // Alongside the host registry, so the pin file the store answers peers' prompts
             // under survives with the rest of this daemon's data (`#vault-prompt` 4/5).
-            host_key_pins: Arc::new(crate::host_key_pins::HostKeyPins::open(tddy_data_dir)),
+            host_key_pins: Arc::new(crate::host_key_pins::HostKeyPins::with_fs(
+                tddy_data_dir,
+                Arc::clone(&fs),
+            )),
             peer_prompts: Arc::new(crate::peer_prompt_follow::PeerPromptCache::default()),
             peer_key_releases: tokio::sync::broadcast::channel(16).0,
             // Alongside the host registry, and generated on first use rather than here: a host
             // whose operator never adds a key never pays for an RSA keygen.
-            host_keypair: Arc::new(crate::host_keypair::FileHostKeypair::new(registry_dir)),
-            ssh_agent_key_adder: Arc::new(crate::ssh_agent_add::WireProtocolAgentKeyAdder),
-            host_user_files: Arc::new(crate::host_private_key::SpawnedHostUserFiles::default()),
+            host_keypair: Arc::new(crate::host_keypair::FileHostKeypair::with_fs(
+                registry_dir,
+                Arc::clone(&fs),
+            )),
+            ssh_agent_key_adder: Arc::new(crate::ssh_agent_add::WireProtocolAgentKeyAdder::new(
+                Arc::clone(&fs),
+            )),
+            host_user_files: Arc::new(crate::host_private_key::SpawnedHostUserFiles::new(
+                Arc::clone(&fs),
+            )),
             prompt_pumps: Arc::new(AtomicUsize::new(0)),
             host_stats: Arc::new(SysinfoHostStats::new(
                 crate::host_stats::resolve_default_project_dir(&config),

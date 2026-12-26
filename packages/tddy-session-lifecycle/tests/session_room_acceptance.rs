@@ -165,6 +165,7 @@ fn a_codebase_holding_no_agent_guidance() -> (
             std::path::PathBuf::from("AGENTS.md"),
         ],
         A_GENEROUS_CONTEXT_CAP,
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     (repo, source)
 }
@@ -585,7 +586,8 @@ impl FacilitatingDaemon {
             &os_user,
             &self.staging_base,
         );
-        tddy_session_files::session_attachment_staging::write_staged_chunk(
+        tddy_session_files::session_attachment_staging::write_staged_chunk_on(
+            &tddy_fs::DiskFs,
             &staging_root,
             STAGING_ID,
             basename,

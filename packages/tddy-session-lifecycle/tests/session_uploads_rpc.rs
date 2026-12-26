@@ -20,8 +20,8 @@ use tddy_service::proto::session_files::{
     DeleteSessionUploadRequest, ListSessionUploadsRequest,
     SessionFilesService as SessionFilesServiceTrait,
 };
-use tddy_session_files::session_file_upload::write_upload_chunk;
-use tddy_session_files::session_uploads::{delete_upload, list_uploads};
+use tddy_session_files::session_file_upload::write_upload_chunk_on;
+use tddy_session_files::session_uploads::{delete_upload_on, list_uploads_on};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
@@ -42,9 +42,17 @@ fn expected_upload_dir(base: &Path, session_id: &str, upload_id: &str) -> PathBu
 
 /// Write a completed one-chunk upload and return its absolute host path.
 fn upload_one(base: &Path, upload_id: &str, file_name: &str, bytes: &[u8]) -> PathBuf {
-    write_upload_chunk(base, SESSION_ID, upload_id, file_name, bytes, true)
-        .unwrap()
-        .unwrap()
+    write_upload_chunk_on(
+        &tddy_fs::DiskFs,
+        base,
+        SESSION_ID,
+        upload_id,
+        file_name,
+        bytes,
+        true,
+    )
+    .unwrap()
+    .unwrap()
 }
 
 /// Pin a file's modification time so listing order (newest first) is deterministic.
@@ -71,7 +79,7 @@ fn lists_uploaded_files_across_upload_folders_newest_first() {
     set_mtime(&newer, at_secs(2_000));
 
     // When
-    let uploads = list_uploads(base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — one flat list, newest mtime first, with the mtime surfaced in milliseconds
     let names: Vec<&str> = uploads.iter().map(|u| u.file_name.as_str()).collect();
@@ -87,7 +95,7 @@ fn reports_each_files_absolute_host_path_and_size() {
     upload_one(base.path(), UPLOAD_A, "report.pdf", b"Hello!");
 
     // When
-    let uploads = list_uploads(base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — the entry carries the absolute host path and exact byte size
     assert_eq!(uploads.len(), 1);
@@ -108,7 +116,7 @@ fn returns_an_empty_list_when_no_uploads_directory_exists() {
     let base = tempfile::tempdir().unwrap();
 
     // When
-    let uploads = list_uploads(base.path(), SESSION_ID).unwrap();
+    let uploads = list_uploads_on(&tddy_fs::DiskFs, base.path(), SESSION_ID).unwrap();
 
     // Then — empty, not an error
     assert!(uploads.is_empty());
@@ -126,7 +134,14 @@ fn delete_upload_removes_the_file() {
     assert!(path.exists());
 
     // When
-    delete_upload(base.path(), SESSION_ID, UPLOAD_A, "report.pdf").unwrap();
+    delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "report.pdf",
+    )
+    .unwrap();
 
     // Then — the file is gone
     assert!(!path.exists());
@@ -140,7 +155,14 @@ fn delete_upload_prunes_the_emptied_upload_folder() {
     let dir = expected_upload_dir(base.path(), SESSION_ID, UPLOAD_A);
 
     // When — that file is deleted
-    delete_upload(base.path(), SESSION_ID, UPLOAD_A, "only.txt").unwrap();
+    delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "only.txt",
+    )
+    .unwrap();
 
     // Then — the now-empty drop folder is pruned
     assert!(!dir.exists(), "emptied upload_id folder should be pruned");
@@ -155,7 +177,14 @@ fn delete_upload_keeps_sibling_files_in_the_same_folder() {
     let kept = expected_upload_dir(base.path(), SESSION_ID, UPLOAD_A).join("keep.txt");
 
     // When — one is deleted
-    delete_upload(base.path(), SESSION_ID, UPLOAD_A, "drop.txt").unwrap();
+    delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "drop.txt",
+    )
+    .unwrap();
 
     // Then — the sibling and its folder remain
     assert!(!removed.exists());
@@ -169,7 +198,14 @@ fn delete_upload_of_a_missing_file_reports_not_found() {
     upload_one(base.path(), UPLOAD_A, "present.txt", b"p");
 
     // When / Then — deleting a name that was never uploaded is NotFound
-    let err = delete_upload(base.path(), SESSION_ID, UPLOAD_A, "absent.txt").unwrap_err();
+    let err = delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "absent.txt",
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::NotFound);
 }
 
@@ -179,7 +215,14 @@ fn delete_upload_rejects_a_file_name_with_a_path_separator() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then — a nested name could escape the flat per-drop folder
-    let err = delete_upload(base.path(), SESSION_ID, UPLOAD_A, "sub/evil.txt").unwrap_err();
+    let err = delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "sub/evil.txt",
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -189,7 +232,14 @@ fn delete_upload_rejects_a_parent_traversal_upload_id() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then — the upload_id is untrusted client input and must be a safe basename
-    let err = delete_upload(base.path(), SESSION_ID, "../escape", "note.txt").unwrap_err();
+    let err = delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        "../escape",
+        "note.txt",
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -203,7 +253,14 @@ fn delete_upload_writes_nothing_and_removes_nothing_outside_the_uploads_dir_when
     std::fs::write(&outside, b"keep me").unwrap();
 
     // When — a traversal file_name is rejected
-    let err = delete_upload(base.path(), SESSION_ID, UPLOAD_A, "../../../outside.txt").unwrap_err();
+    let err = delete_upload_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_A,
+        "../../../outside.txt",
+    )
+    .unwrap_err();
 
     // Then — rejected, and nothing outside the uploads root was removed
     assert_eq!(err.code, Code::InvalidArgument);

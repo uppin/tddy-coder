@@ -25,7 +25,7 @@ use tddy_work_queue::docs::{NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_
 use tddy_workflow::{session_artifacts_root, SESSION_ATTACHMENTS_SUBDIR};
 use tddy_workflow_recipes::{workflow_recipe_and_manifest_from_cli_name, SessionArtifactManifest};
 
-use crate::session_attachments::list_session_attachments;
+use crate::session_attachments::list_session_attachments_on;
 
 /// Whether a context doc is recipe-owned (from the session's recipe manifest) or user-attached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,15 +62,15 @@ pub struct ContextDoc {
 ///
 /// Docs are surfaced only when the recipe is known — a blank name never falls back to a default
 /// recipe (the resolver maps `""` to tdd, so the blank case is guarded here before calling it).
-fn manifest_for_recipe(recipe_name: &str) -> Option<Arc<dyn SessionArtifactManifest>> {
+fn manifest_for_recipe(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    recipe_name: &str,
+) -> Option<Arc<dyn SessionArtifactManifest>> {
     if recipe_name.trim().is_empty() {
         log::debug!("session_context_docs: blank recipe name — no context docs");
         return None;
     }
-    match workflow_recipe_and_manifest_from_cli_name(
-        recipe_name,
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    ) {
+    match workflow_recipe_and_manifest_from_cli_name(recipe_name, std::sync::Arc::clone(fs)) {
         Ok((_, manifest)) => Some(manifest),
         Err(e) => {
             log::debug!("session_context_docs: unknown recipe {recipe_name:?}: {e}");
@@ -86,7 +86,7 @@ fn manifest_for_recipe(recipe_name: &str) -> Option<Arc<dyn SessionArtifactManif
 /// basenames and a stack has N nodes. Only the two authored basenames are surfaced: a node
 /// directory is somewhere an agent can write, so listing whatever turns up there would let an
 /// editor backup or a scratch note present itself as a recipe-authored document.
-fn per_pr_context_docs(fs: &dyn tddy_fs::Fs, artifacts_root: &Path) -> Vec<ContextDoc> {
+fn per_pr_context_docs(fs: &dyn tddy_fs_contract::Fs, artifacts_root: &Path) -> Vec<ContextDoc> {
     let Ok(entries) = fs.read_dir(&artifacts_root.join(NODE_DOCS_SUBDIR)) else {
         // No docs pass has run (or this recipe writes no per-PR documents at all).
         return Vec::new();
@@ -97,7 +97,7 @@ fn per_pr_context_docs(fs: &dyn tddy_fs::Fs, artifacts_root: &Path) -> Vec<Conte
         .filter(|path| {
             matches!(
                 fs.metadata_follow(path),
-                Ok(m) if m.kind == tddy_fs::FsKind::Dir
+                Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir
             )
         })
         .filter_map(|path| {
@@ -129,7 +129,7 @@ fn per_pr_context_docs(fs: &dyn tddy_fs::Fs, artifacts_root: &Path) -> Vec<Conte
             let Some(file_metadata) = fs
                 .metadata_follow(&path)
                 .ok()
-                .filter(|m| m.kind == tddy_fs::FsKind::File)
+                .filter(|m| m.kind == tddy_fs_contract::FsKind::File)
             else {
                 continue;
             };
@@ -157,19 +157,14 @@ fn per_pr_context_docs(fs: &dyn tddy_fs::Fs, artifacts_root: &Path) -> Vec<Conte
 ///
 /// The manifest half is empty for a blank or unknown recipe (manifest docs are surfaced only when
 /// the recipe is known); attachments are listed either way.
-pub fn context_docs_for_session(recipe_name: &str, session_dir: &Path) -> Vec<ContextDoc> {
-    context_docs_for_session_on(&tddy_fs::DiskFs, recipe_name, session_dir)
-}
-
-/// [`context_docs_for_session`] through the filesystem port.
 pub fn context_docs_for_session_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     recipe_name: &str,
     session_dir: &Path,
 ) -> Vec<ContextDoc> {
     let mut docs: Vec<ContextDoc> = Vec::new();
 
-    if let Some(manifest) = manifest_for_recipe(recipe_name) {
+    if let Some(manifest) = manifest_for_recipe(fs, recipe_name) {
         let artifacts_root = session_artifacts_root(session_dir);
         let descriptions = manifest.artifact_doc_descriptions();
 
@@ -180,7 +175,7 @@ pub fn context_docs_for_session_on(
             let file_metadata = fs
                 .metadata_follow(&path)
                 .ok()
-                .filter(|m| m.kind == tddy_fs::FsKind::File);
+                .filter(|m| m.kind == tddy_fs_contract::FsKind::File);
             ContextDoc {
                 key: (*key).to_string(),
                 basename: (*basename).to_string(),
@@ -196,13 +191,13 @@ pub fn context_docs_for_session_on(
 
         // Not gated on the recipe name: a recipe that authors no per-PR documents has no `prs/`
         // directory, so the scan finds nothing rather than needing to be told not to look.
-        docs.extend(per_pr_context_docs(fs, &artifacts_root));
+        docs.extend(per_pr_context_docs(fs.as_ref(), &artifacts_root));
     }
 
     let manifest_doc_count = docs.len();
 
     docs.extend(
-        list_session_attachments(session_dir)
+        list_session_attachments_on(fs.as_ref(), session_dir)
             .into_iter()
             .map(|file| ContextDoc {
                 key: file.basename.clone(),
@@ -234,21 +229,12 @@ pub fn context_docs_for_session_on(
 /// root.
 ///
 /// Attachments are deliberately **not** readable here, even though
-/// [`context_docs_for_session`] lists them: an attachment may be an image or another binary, so a
+/// [`context_docs_for_session_on`] lists them: an attachment may be an image or another binary, so a
 /// UTF-8 reader is the wrong shape for it. An attachment basename is therefore refused like any
 /// other non-manifest name; clients render attachments from the listing (name, size, path) until a
 /// type-aware content fetch exists.
-pub fn read_session_context_doc_utf8(
-    recipe_name: &str,
-    session_dir: &Path,
-    basename: &str,
-) -> Result<String, Status> {
-    read_session_context_doc_utf8_on(&tddy_fs::DiskFs, recipe_name, session_dir, basename)
-}
-
-/// [`read_session_context_doc_utf8`] through the filesystem port.
 pub fn read_session_context_doc_utf8_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     recipe_name: &str,
     session_dir: &Path,
     basename: &str,
@@ -265,7 +251,7 @@ pub fn read_session_context_doc_utf8_on(
         ));
     }
 
-    let Some(manifest) = manifest_for_recipe(recipe_name) else {
+    let Some(manifest) = manifest_for_recipe(fs, recipe_name) else {
         return Err(Status::permission_denied(
             "no context docs are available for this recipe",
         ));
@@ -308,7 +294,7 @@ pub fn read_session_context_doc_utf8_on(
         log::debug!("read_session_context_doc_utf8: metadata failed: {e}");
         Status::not_found("context doc not found")
     })?;
-    if meta.kind != tddy_fs::FsKind::File {
+    if meta.kind != tddy_fs_contract::FsKind::File {
         return Err(Status::failed_precondition("not a regular file"));
     }
 
@@ -327,10 +313,10 @@ pub fn read_session_context_doc_utf8_on(
 #[cfg(test)]
 mod tests {
     use super::{
-        context_docs_for_session, read_session_context_doc_utf8, ContextDoc, ContextDocKind,
+        context_docs_for_session_on, read_session_context_doc_utf8_on, ContextDoc, ContextDocKind,
         ATTACHMENT_DOC_DESCRIPTION,
     };
-    use crate::session_attachments::copy_attachment_into_session;
+    use crate::session_attachments::copy_attachment_into_session_on;
 
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -352,7 +338,7 @@ mod tests {
         let sources = tempfile::tempdir().expect("create sources dir");
         let source = sources.path().join(basename);
         fs::write(&source, contents).expect("write source file");
-        copy_attachment_into_session(session_dir, &source, basename)
+        copy_attachment_into_session_on(&tddy_fs_testing::DiskFs, session_dir, &source, basename)
             .expect("attaching a document must succeed");
     }
 
@@ -460,8 +446,13 @@ mod tests {
         fs::write(artifacts.join("exploration.md"), golden).unwrap();
 
         // When — reading it by its allowlisted basename
-        let content = read_session_context_doc_utf8("bugfix", session.path(), "exploration.md")
-            .expect("an allowlisted context doc must be readable");
+        let content = read_session_context_doc_utf8_on(
+            &tddy_fs_testing::disk_fs(),
+            "bugfix",
+            session.path(),
+            "exploration.md",
+        )
+        .expect("an allowlisted context doc must be readable");
 
         // Then — the exact bytes come back
         assert_eq!(content, golden);
@@ -475,7 +466,12 @@ mod tests {
         fs::write(artifacts.join(".env"), "SECRET=x\n").unwrap();
 
         // When — attempting to read it through the context-doc surface
-        let result = read_session_context_doc_utf8("bugfix", session.path(), ".env");
+        let result = read_session_context_doc_utf8_on(
+            &tddy_fs_testing::disk_fs(),
+            "bugfix",
+            session.path(),
+            ".env",
+        );
 
         // Then — the read is refused
         assert_permission_denied(result);
@@ -488,7 +484,12 @@ mod tests {
         artifacts_dir_in(session.path());
 
         // When — a traversal basename tries to escape the artifacts root
-        let result = read_session_context_doc_utf8("bugfix", session.path(), "../../secret");
+        let result = read_session_context_doc_utf8_on(
+            &tddy_fs_testing::disk_fs(),
+            "bugfix",
+            session.path(),
+            "../../secret",
+        );
 
         // Then — the read is refused
         assert_permission_denied(result);
@@ -504,7 +505,8 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs =
+            context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "bugfix", session.path());
 
         // Then — the recipe's manifest docs keep their order and precede the attachment
         assert_eq!(
@@ -525,7 +527,8 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs =
+            context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "bugfix", session.path());
 
         // Then — the attachment is keyed by its basename and describes a file that is on disk
         find_doc_of_kind(&docs, ContextDocKind::Attachment, "notes.md")
@@ -545,7 +548,7 @@ mod tests {
         attach_document(session.path(), "spec.md", "# Spec\n");
 
         // When
-        let docs = context_docs_for_session("", session.path());
+        let docs = context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "", session.path());
 
         // Then — no manifest docs, but the attachment is still surfaced
         assert_eq!(
@@ -562,7 +565,11 @@ mod tests {
         attach_document(session.path(), "spec.md", "# Spec\n");
 
         // When
-        let docs = context_docs_for_session("not-a-real-recipe", session.path());
+        let docs = context_docs_for_session_on(
+            &tddy_fs_testing::disk_fs(),
+            "not-a-real-recipe",
+            session.path(),
+        );
 
         // Then — no manifest docs, but the attachment is still surfaced
         assert_eq!(
@@ -579,7 +586,8 @@ mod tests {
         fs::write(artifacts.join("exploration.md"), "# Exploration\n").unwrap();
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs =
+            context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "bugfix", session.path());
 
         // Then — the present doc reports its byte size
         find_doc_of_kind(&docs, ContextDocKind::Manifest, "exploration")
@@ -594,7 +602,8 @@ mod tests {
         artifacts_dir_in(session.path());
 
         // When
-        let docs = context_docs_for_session("bugfix", session.path());
+        let docs =
+            context_docs_for_session_on(&tddy_fs_testing::disk_fs(), "bugfix", session.path());
 
         // Then — the missing doc reports zero size
         find_doc_of_kind(&docs, ContextDocKind::Manifest, "fix_plan")
@@ -610,7 +619,12 @@ mod tests {
         attach_document(session.path(), "notes.md", "meeting notes\n");
 
         // When — the manifest-only reader is asked for it
-        let result = read_session_context_doc_utf8("bugfix", session.path(), "notes.md");
+        let result = read_session_context_doc_utf8_on(
+            &tddy_fs_testing::disk_fs(),
+            "bugfix",
+            session.path(),
+            "notes.md",
+        );
 
         // Then — refused: attachments may be binary, so they are listed but not read here
         assert_permission_denied(result);

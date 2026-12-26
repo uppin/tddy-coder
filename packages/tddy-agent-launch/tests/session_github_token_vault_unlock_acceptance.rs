@@ -144,8 +144,13 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
         .create(OWNER, &SecretString::new(THE_PASSPHRASE))
         .unwrap();
     let prompts = Arc::new(InMemoryHostPromptRegistry::new());
-    let endpoint =
-        AskpassEndpoint::new(prompts.clone(), Arc::new(FileHostKeypair::new(keys.path())));
+    let endpoint = AskpassEndpoint::new(
+        prompts.clone(),
+        Arc::new(FileHostKeypair::with_fs(
+            keys.path(),
+            tddy_fs_testing::disk_fs(),
+        )),
+    );
     let throttle = Arc::new(UnlockThrottle::default());
     let settle = SessionVaultSettle::new(
         Arc::clone(&vaults),
@@ -161,9 +166,14 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
     });
     let logins: SessionUserResolver =
         Arc::new(|token: &str| (token == OWNER_TOKEN).then(|| OWNER.to_string()));
-    let service = HostServiceImpl::new(test_config(), host.path(), logins)
-        .with_caller_resolver(callers)
-        .with_host_prompts(prompts.clone());
+    let service = HostServiceImpl::new(
+        test_config(),
+        host.path(),
+        logins,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_caller_resolver(callers)
+    .with_host_prompts(prompts.clone());
     assert_eq!(vaults.state(OWNER), VaultState::Open);
     ADaemon {
         vaults,
