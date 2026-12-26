@@ -6,6 +6,7 @@
 **Complexity**: 4 — five root scripts with shared helpers, and the tddy-e2e contracts that pin them
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 11/16
+**PR:** [#1408](https://github.com/uppin/tddy-coder/pull/1408)
 
 ## Initial Discovery
 
@@ -67,10 +68,8 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `scripts/bazel-test.sh`: cargo-style arguments (`-p`, `--test`, `-- <name>`) mapped to Bazel targets
-- `scripts/bazel-package.sh <cargo package>`: the Bazel package of a Cargo package name
-- `./test`, `./verify`, `./web-dev`, `./run-index-daemon`, and the sibling binaries `./desktop-dev --build` stages
-- `./snapshot-mode build-local` and its refusal of Rust builds
+- `scripts/bazel-test.sh`: usage, exit statuses; body to implement
+- `scripts/bazel-package.sh`: usage, exit statuses; body to implement
 
 ## Green wave
 
@@ -140,20 +139,27 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-test-script.test.ts`
+### Written and failing
 
-- -p runs every hermetic test of that package
-- two -p flags run both packages in one Bazel call
-- --test picks one integration test
-- a name after -- filters tests in every selected target
-- a package no Cargo.toml names is refused before Bazel runs
-- the output is written to .verify-result.txt and the exit status is Bazel's
+Every test below was run and fails because this PR's implementation is missing.
 
-`scripts/dev-scripts-bazel.test.ts`
+- `scripts/bazel-test-script.test.ts`
+  - line 27: maps Cargo packages to Bazel packages, in the order asked
+  - line 36: refuses a package no manifest declares
+  - line 47: -p runs every test of each package, in one Bazel call
+  - line 61: leaves out the tests that need a host capability
+  - line 72: --test runs one integration test of the package
+  - line 84: a name after -- picks tests by name
+  - line 95: a name that matches no test fails
+  - line 107: a package no manifest declares is refused before Bazel runs
+  - line 119: returns Bazel's status and writes what it printed to .verify-result.txt
+- `scripts/dev-scripts-bazel.test.ts`
+  - line 16: ./%s builds nothing with cargo
+  - line 22: ./%s runs its tests through scripts/bazel-test.sh
+  - line 27: ./%s stages the binaries it starts through scripts/bazel-bins.sh
+  - line 35: refuses a Bazel build of Rust, as it refuses a cargo one
+  - line 39: counts a changed Bazel file as a Rust change
 
-- no developer script calls cargo
-- web-dev and run-index-daemon stage their binaries through scripts/bazel-bins.sh
-- snapshot mode refuses a Bazel build of Rust
 
 ## Technical Debt & Production Readiness
 
@@ -177,10 +183,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
