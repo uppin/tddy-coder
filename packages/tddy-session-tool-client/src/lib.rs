@@ -32,6 +32,10 @@ mod exec_catalog;
 mod room_transport;
 mod rpc_transports;
 pub mod session_token;
+mod stdio_framing;
+pub use stdio_framing::{
+    install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
+};
 
 pub use approval::{
     request_approval, request_approval_via_rpc_transport, request_approval_within,

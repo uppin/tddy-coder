@@ -8,6 +8,8 @@
 
 mod client;
 mod endpoint;
+mod framing;
 
 pub use client::{StdioBidiSender, StdioRpcClient};
 pub use endpoint::{spawn_child_endpoint, ChildEndpoint, StdioEndpoint};
+pub use framing::framing;

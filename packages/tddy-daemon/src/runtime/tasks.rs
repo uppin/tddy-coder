@@ -325,6 +325,9 @@ impl RuntimeTasks {
             self.common_room
                 .map(|supervisor| tokio::spawn(supervisor.run())),
         );
+        handles.push(tokio::spawn(
+            tddy_worktree_service::bazel_cache::collect_periodically(),
+        ));
         RuntimeTaskHandles {
             handles,
             freeze_watchdog,

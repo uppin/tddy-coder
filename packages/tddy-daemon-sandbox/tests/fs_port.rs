@@ -2,6 +2,7 @@
 
 #[test]
 fn production_code_reaches_disk_only_through_the_fs_port() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let hits = tddy_fs_testing::direct_disk_io_in(std::path::Path::new(env!("CARGO_MANIFEST_DIR")));
     assert!(
         hits.is_empty(),
@@ -12,6 +13,7 @@ fn production_code_reaches_disk_only_through_the_fs_port() {
 
 #[test]
 fn workspace_jail_tree_is_prepared_through_the_fs_port() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a session dir on the port's filesystem
     let fs = tddy_fs::MemFs::new();
     let session = std::path::Path::new("/sessions/s1");

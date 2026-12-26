@@ -38,7 +38,7 @@ fn bugfix_reproduce_stub_sets_worktree_dir_from_output_dir() {
         ..Default::default()
     };
     write_changeset(&session_dir, &cs).unwrap();
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", base.clone());
@@ -116,7 +116,7 @@ fn bugfix_reproduce_creates_git_worktree_when_backend_not_stub() {
         ..Default::default()
     };
     write_changeset(&session_dir, &cs).unwrap();
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", repo.clone());
@@ -241,7 +241,7 @@ fn bugfix_reproduce_reuses_existing_linked_worktree_when_branch_tip_matches_sugg
     };
     write_changeset(&session_dir, &cs).unwrap();
 
-    let hooks = BugfixWorkflowHooks::new(None);
+    let hooks = BugfixWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), None);
     let ctx = Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
     ctx.set_sync("output_dir", repo.clone());

@@ -89,22 +89,23 @@ impl RpcService for NoCallbackService {
 async fn a_transport_to_an_echoing_peer() -> Arc<dyn RpcClientTransport> {
     let (client_side, server_side) = tokio::io::duplex(64 * 1024);
     let (server_read, server_write) = tokio::io::split(server_side);
-    let (_server_client, server_endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        server_read,
-        server_write,
-        EnvelopeEchoingExecuteTool,
+    let connection = tddy_stdio_testing::framing().open(
+        Box::new(server_read),
+        Box::new(server_write),
+        std::sync::Arc::new(EnvelopeEchoingExecuteTool),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(server_endpoint.run());
+    tokio::spawn(connection.run);
 
     let (client_read, client_write) = tokio::io::split(client_side);
-    let (client, client_endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        client_read,
-        client_write,
-        NoCallbackService,
+    let client_connection = tddy_stdio_testing::framing().open(
+        Box::new(client_read),
+        Box::new(client_write),
+        std::sync::Arc::new(NoCallbackService),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(client_endpoint.run());
+    let client = client_connection.client;
+    tokio::spawn(client_connection.run);
     client
 }
 

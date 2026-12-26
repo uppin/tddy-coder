@@ -24,15 +24,15 @@ pub use session_chain::{
 #[allow(deprecated)]
 pub use worktree::DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF;
 pub use worktree::{
-    create_worktree, detect_default_remote_name, fetch_chain_pr_integration_base_with_ssh_env,
+    create_worktree_on, detect_default_remote_name, fetch_chain_pr_integration_base_with_ssh_env,
     fetch_integration_base, fetch_integration_base_with_ssh_env, fetch_origin_master,
     fetch_origin_master_with_ssh_env, fetch_ref_for_workflow_with_ssh_env,
     fetch_selected_branch_before_checkout_with_ssh_env, home_checkout_session_id, is_home_checkout,
     list_recent_remote_branches, list_recent_remote_branches_skip, list_worktrees,
     local_branch_name, local_branch_name_for_remote, push_new_branch_to_origin,
     push_new_branch_to_origin_with_ssh_env, push_new_branch_to_remote,
-    push_new_branch_to_remote_with_ssh_env, remove_worktree, resolve_default_integration_base_ref,
-    resolve_default_integration_base_ref_with_remote,
+    push_new_branch_to_remote_with_ssh_env, remove_worktree_on,
+    resolve_default_integration_base_ref, resolve_default_integration_base_ref_with_remote,
     resolve_default_integration_base_ref_with_remote_and_ssh_env,
     resolve_default_integration_base_ref_with_ssh_env,
     resolve_persisted_worktree_integration_base_for_session,

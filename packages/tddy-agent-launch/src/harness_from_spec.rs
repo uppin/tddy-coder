@@ -845,10 +845,10 @@ mod tests {
                 Vec::new()
             }
             fn is_executable_file(&self, path: &std::path::Path) -> bool {
-                ProcessToolHost.is_executable_file(path)
+                ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).is_executable_file(path)
             }
             fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-                ProcessToolHost.canonicalize(path)
+                ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).canonicalize(path)
             }
         }
         let bin_dir = tempfile::tempdir().expect("a bin directory");

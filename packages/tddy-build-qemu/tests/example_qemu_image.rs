@@ -36,7 +36,7 @@ async fn qemu_disk_image_converts_raw_to_qcow2() {
         dir.path(),
         &load_graph(),
         "my-os:qcow2",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -64,7 +64,7 @@ async fn qemu_disk_image_converts_raw_to_qcow2() {
 async fn qemu_disk_image_cache_hits_on_rerun() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     let graph = load_graph();
     execute_target(
@@ -98,7 +98,7 @@ async fn qemu_disk_image_cache_hits_on_rerun() {
 async fn qemu_disk_image_cache_miss_after_input_change() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     let graph = load_graph();
     execute_target(

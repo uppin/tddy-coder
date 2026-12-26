@@ -35,10 +35,12 @@ pub use service::BspServiceImpl;
 /// the daemon's token/user/sessions-base machinery, which is wiring rather than build-server
 /// behaviour.
 pub fn build_bsp_service_entry(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service::BspServiceServer::new(bsp_service::DaemonBspService::new(
+        fs,
         session_paths,
         tddy_data_dir,
     ));
@@ -65,6 +67,7 @@ mod unbundle_service_entry_tests {
     fn names_the_service_the_wiring_layer_registers() {
         // Given — the entry the daemon's wiring layer builds
         let entry = super::build_bsp_service_entry(
+            tddy_fs_testing::disk_fs(),
             an_unused_session_path_resolver(),
             std::path::PathBuf::from("/unused"),
         );

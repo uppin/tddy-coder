@@ -197,6 +197,7 @@ impl BuildContext {
         // a session room is family C and stays in this crate.
         let worktree_service_impl = {
             let mut worktree_service = tddy_worktree_service::WorktreeServiceImpl::new(
+                self.git.clone(),
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
@@ -509,7 +510,7 @@ impl BuildContext {
         // Register the build-catalog provider so a populated session catalog includes the
         // repository's `BUILD.yaml` targets (discovery lives in `tddy-bsp` on top of
         // `tddy-build`; `tddy-core` owns only the port).
-        tddy_bsp::register_catalog_provider();
+        tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,
         // so `Lsp*` tool calls (relayed through tddy-tool-engine) resolve to a real, reused

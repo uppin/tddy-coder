@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use tddy_build::discovery::discover_build_manifests;
+use tddy_build::discovery::discover_build_manifests_on;
 
 const MANIFEST: &str =
     "schema_version: 1\ntargets:\n  - id: linked\n    config:\n      type: script\n      command: [\"true\"]\n";
@@ -25,7 +25,7 @@ fn a_repository_with_a_symlinked_manifest() -> tempfile::TempDir {
 }
 
 fn target_ids(root: &Path) -> Vec<String> {
-    discover_build_manifests(root)
+    discover_build_manifests_on(&tddy_fs_testing::DiskFs, root)
         .expect("discover")
         .into_iter()
         .flat_map(|(_, manifest)| manifest.targets)

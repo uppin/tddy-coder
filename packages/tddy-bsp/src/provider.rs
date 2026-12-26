@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use tddy_build::capabilities::BuildMode;
 use tddy_build::lower::lower_target;
+use tddy_fs_contract::Fs;
 use tddy_session_catalog::{
     register_build_catalog_provider, BuildCatalogProvider, BuildTargetCatalogEntry,
     CatalogCapabilities,
@@ -16,12 +17,15 @@ use tddy_session_catalog::{
 
 use crate::plugins::plugin_registry;
 
-struct TddyBuildCatalogProvider;
+struct TddyBuildCatalogProvider {
+    fs: Arc<dyn Fs>,
+}
 
 impl BuildCatalogProvider for TddyBuildCatalogProvider {
     fn discover(&self, repo_root: &Path) -> Result<Vec<BuildTargetCatalogEntry>, String> {
-        let manifests = tddy_build::discovery::discover_build_manifests(repo_root)
-            .map_err(|e| e.to_string())?;
+        let manifests =
+            tddy_build::discovery::discover_build_manifests_on(self.fs.as_ref(), repo_root)
+                .map_err(|e| e.to_string())?;
         let registry = plugin_registry();
         let mut entries = Vec::new();
         for (manifest_path, manifest) in manifests {
@@ -103,8 +107,8 @@ fn collect_sources_outputs(
 }
 
 /// Register the build-catalog provider (idempotent — first registration wins).
-pub fn register_catalog_provider() {
-    register_build_catalog_provider(Arc::new(TddyBuildCatalogProvider));
+pub fn register_catalog_provider(fs: Arc<dyn Fs>) {
+    register_build_catalog_provider(Arc::new(TddyBuildCatalogProvider { fs }));
 }
 
 #[cfg(test)]
@@ -130,7 +134,7 @@ mod tests {
         .expect("write BUILD.yaml");
 
         // When
-        let entries = TddyBuildCatalogProvider
+        let entries = a_provider()
             .discover(repo.path())
             .expect("discover must succeed");
 
@@ -144,6 +148,13 @@ mod tests {
             "source_path must point at the BUILD.yaml, was {}",
             entries[0].source_path
         );
+    }
+
+    /// The provider the daemon registers, over the real disk.
+    fn a_provider() -> TddyBuildCatalogProvider {
+        TddyBuildCatalogProvider {
+            fs: tddy_fs_testing::disk_fs(),
+        }
     }
 
     /// The provider projects the full BSP metadata per target: `config.type`, resolved
@@ -171,7 +182,7 @@ mod tests {
         .expect("write BUILD.yaml");
 
         // When
-        let entries = TddyBuildCatalogProvider
+        let entries = a_provider()
             .discover(repo.path())
             .expect("discover must succeed");
         let lib = entries

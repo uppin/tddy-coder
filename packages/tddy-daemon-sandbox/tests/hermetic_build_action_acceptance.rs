@@ -28,8 +28,9 @@ use tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox;
 
 /// Linux cgroups sandbox requires unprivileged user namespaces; macOS sandboxing does not.
 /// Mirrors the self-skip contract in `action_sandbox_acceptance.rs` and
-/// `tddy-sandbox-cgroups/tests/jail_smoke.rs`. CI's ubuntu runners forbid them, so there these tests
-/// skip: see `docs/dev/todo/2026-11-02-ci-runs-no-linux-jail.md`.
+/// `tddy-sandbox-cgroups/tests/jail_smoke.rs`. The cargo test jobs leave CI's ubuntu runners forbidding
+/// them, so there these tests skip: see `docs/dev/todo/2026-11-02-ci-runs-no-linux-jail.md`. The `Bazel`
+/// check allows them, and `scripts/bazel-acceptance.sh --capabilities cgroups` fails on a skip.
 #[cfg(target_os = "linux")]
 fn sandbox_userns_available() -> bool {
     tddy_sandbox_cgroups::unprivileged_userns_available()
@@ -140,7 +141,7 @@ impl ARepo {
         let yaml = std::fs::read_to_string(self.path("BUILD.yaml")).expect("BUILD.yaml");
         let graph = BuildGraph::from_manifests(vec![load_build_manifest(&yaml).expect("manifest")])
             .expect("graph");
-        let tools = BuildTools::load(&self.tools_dir, Arc::new(host))
+        let tools = BuildTools::load(&tddy_fs::DiskFs, &self.tools_dir, Arc::new(host))
             .expect("the tools load")
             .with_sandbox(Arc::new(DaemonActionSandbox::new(self.jail_work.clone())));
         let mut record = execute_target_with_tools(
@@ -149,7 +150,7 @@ impl ARepo {
             target,
             &ExecuteOptions {
                 no_cache: true,
-                ..ExecuteOptions::default()
+                ..ExecuteOptions::on(std::sync::Arc::new(tddy_fs::DiskFs))
             },
             BuildMode::Compile,
             &PluginRegistry::new(),

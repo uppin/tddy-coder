@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 
 use tddy_service::proto::session::CloneProgress;
 use tddy_spawn::clone_run::CloneHandle;
@@ -27,6 +28,7 @@ pub(crate) fn clone_progress_event(progress: GitProgress) -> CloneProgress {
 
 /// Everything a clone needs besides the URL, the destination and its environment.
 pub(crate) struct CloneBackend {
+    pub git: GitResolver,
     pub choice: SpawnBackendChoice,
     pub spawn_client: Option<Arc<spawn_worker::SpawnClient>>,
     pub os_user: String,
@@ -103,12 +105,16 @@ impl CloneBackend {
             None => {
                 let pairs: Vec<(&str, &str)> =
                     env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+                let git = (self.git)().map_err(|e| e.to_string())?;
                 clone_run::clone_with_progress(
+                    &git,
                     &tddy_fs::DiskFs,
-                    &self.os_user,
-                    git_url,
-                    dest,
-                    &pairs,
+                    &clone_run::CloneSpec {
+                        os_user: &self.os_user,
+                        git_url,
+                        destination: dest,
+                        env: &pairs,
+                    },
                     on_started,
                     on_progress,
                 )

@@ -11,6 +11,7 @@ use tddy_core::toolcall::start_toolcall_listener;
 #[test]
 #[cfg(unix)]
 fn submit_exits_ok_when_presenter_never_polls() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-submit-relay-{}", std::process::id()));

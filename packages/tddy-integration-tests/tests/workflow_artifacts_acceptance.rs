@@ -8,7 +8,7 @@ mod common;
 
 use std::sync::Arc;
 
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::build_context_header;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
@@ -43,7 +43,8 @@ async fn artifacts_subdir_used_for_new_sessions() {
         Some(common::tdd_recipe().create_hooks(None)),
     );
 
-    let session_dir = create_session_dir_in(&base).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("pre-create session dir");
     let session_id = session_dir
         .file_name()
         .and_then(|n| n.to_str())
@@ -108,7 +109,7 @@ fn approval_content_matches_recipe_primary_artifact() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("artifacts")).unwrap();
 
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let basename = recipe
         .primary_document_basename()
         .expect("TddRecipe primary document basename");
@@ -147,7 +148,7 @@ fn approval_content_matches_recipe_primary_artifact() {
 #[test]
 fn context_header_uses_recipe_artifact_basenames() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
     let basenames: Vec<&str> = recipe.context_header_filenames();
 
     let dir = std::env::temp_dir().join(format!("tddy-ctx-header-recipe-{}", std::process::id()));

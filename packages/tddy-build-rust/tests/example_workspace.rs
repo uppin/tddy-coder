@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_build::discovery::discover_build_manifests;
+use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
@@ -53,7 +53,7 @@ fn copy_dir(src: &std::path::Path, dst: &std::path::Path) {
 }
 
 fn load(root: &std::path::Path) -> BuildGraph {
-    let manifests = discover_build_manifests(root)
+    let manifests = discover_build_manifests_on(&tddy_fs_testing::DiskFs, root)
         .expect("discover")
         .into_iter()
         .map(|(_, m)| m)
@@ -108,7 +108,7 @@ async fn rust_workspace_builds_with_real_cargo() {
         dir.path(),
         &graph,
         "mathapp:bin",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -136,7 +136,7 @@ async fn rust_cache_hits_then_misses_after_source_edit() {
 
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let reg = registry();
     let graph = load(dir.path());
 

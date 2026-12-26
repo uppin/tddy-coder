@@ -22,7 +22,7 @@ use std::time::Duration;
 use crate::agent_tool_sockets::bind::user_socket_fds;
 use crate::agent_tool_sockets::bind::InheritedAgentToolSocket;
 use tddy_rpc::bridge::{RpcResult, RpcService};
-use tddy_rpc::{RpcClientTransport, RpcMessage, ServiceEntry, Status};
+use tddy_rpc::{RpcMessage, ServiceEntry, Status};
 
 /// A session's connect gives up after this, rather than the test hanging on a socket nobody serves.
 const A_CALL_ANSWERS_WITHIN: Duration = Duration::from_secs(10);
@@ -80,7 +80,10 @@ impl RpcService for NoService {
 
 /// Per-OS-user sockets serving [`ARosterService`].
 fn sockets_serving_a_roster() -> AgentToolSockets {
-    let sockets = AgentToolSockets::new(AgentToolSocketPlacement::PerOsUser);
+    let sockets = AgentToolSockets::new(
+        AgentToolSocketPlacement::PerOsUser,
+        tddy_stdio_testing::framing(),
+    );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
         service: Arc::new(ARosterService),
@@ -95,13 +98,14 @@ async fn a_call_over(path: &Path) -> Result<String, String> {
             .await
             .map_err(|e| format!("connect {}: {e}", path.display()))?;
         let (reader, writer) = tokio::io::split(stream);
-        let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            NoService,
-            tddy_rpc::RequestTransport::UnixSocket,
-        );
-        tokio::spawn(endpoint.run());
+        let tddy_stdio_contract::StdioConnection { client, run, .. } =
+            tddy_stdio_testing::framing().open(
+                Box::new(reader),
+                Box::new(writer),
+                Arc::new(NoService),
+                tddy_rpc::RequestTransport::UnixSocket,
+            );
+        tokio::spawn(run);
         client
             .call_unary(A_ROSTER_SERVICE, "Anything", Vec::new())
             .await
@@ -344,7 +348,10 @@ fn a_data_dir_too_deep_for_a_unix_socket_names_no_socket() {
 
 /// One Tddy Desktop instance's sockets, serving [`ARosterService`].
 fn an_embedded_host_serving_a_roster() -> AgentToolSockets {
-    let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Embedded);
+    let sockets = AgentToolSockets::new(
+        AgentToolSocketPlacement::Embedded,
+        tddy_stdio_testing::framing(),
+    );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
         service: Arc::new(ARosterService),
@@ -554,7 +561,10 @@ fn reads_each_user_socket_among_the_handed_over_ones() {
 async fn a_supervised_daemon_derives_no_socket_path_of_its_own() {
     // Given a supervised daemon handed no socket for this account — which it could bind for itself
     let data = a_data_dir();
-    let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Supervised);
+    let sockets = AgentToolSockets::new(
+        AgentToolSocketPlacement::Supervised,
+        tddy_stdio_testing::framing(),
+    );
     sockets.install_roster(Vec::new());
 
     // When a session of this account asks for its socket
@@ -665,7 +675,10 @@ impl tddy_fs::Fs for UnstattableUnder {
 fn a_supervised_daemon_blind_to_its_handed_socket(
     root: &Path,
 ) -> (AgentToolSockets, UnstattableUnder, PathBuf) {
-    let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Supervised);
+    let sockets = AgentToolSockets::new(
+        AgentToolSocketPlacement::Supervised,
+        tddy_stdio_testing::framing(),
+    );
     sockets.install_roster(vec![ServiceEntry {
         name: A_ROSTER_SERVICE,
         service: Arc::new(ARosterService),
@@ -826,7 +839,10 @@ mod a_daemon_that_cannot_search_the_users_directory {
     }
 
     fn a_supervised_daemon_handed(socket: InheritedAgentToolSocket) -> AgentToolSockets {
-        let sockets = AgentToolSockets::new(AgentToolSocketPlacement::Supervised);
+        let sockets = AgentToolSockets::new(
+            AgentToolSocketPlacement::Supervised,
+            tddy_stdio_testing::framing(),
+        );
         sockets.install_roster(vec![ServiceEntry {
             name: A_ROSTER_SERVICE,
             service: Arc::new(ARosterService),

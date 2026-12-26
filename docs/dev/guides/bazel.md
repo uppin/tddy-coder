@@ -1,9 +1,10 @@
 # Bazel build of the Rust crates
 
-Bazel builds the Rust workspace **beside** nix + cargo. cargo stays the build of record: nothing in
-`Cargo.toml`, `Cargo.lock`, `flake.nix`, `./test` or `.cargo/config.toml` depends on Bazel, and the one CI job
-that runs Bazel — the non-required `Bazel` PR check, [§ CI](#ci) — gates nothing a cargo job gates. Bazel needs
-no nix shell.
+Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped command-line binaries** — in
+`./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
+while cargo still builds the desktop application (`tauri build`) and runs the tests, the lint and the dev
+launchers. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
+(crate_universe reads them). Bazel needs no nix shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -22,6 +23,37 @@ version the nix shell resolves), Linux uses a hermetic Clang + Debian Bullseye s
 `libpipewire-0.3-dev`, `libspa-0.2-dev`, `libglib2.0-dev`, or `pkg-config` needed), and macOS uses the
 host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 
+## Building binaries
+
+`bazel/binaries.tsv` is the one table of the binaries this repository builds: the Cargo name, the Bazel label and
+the sets each belongs to (`release`: what `./release` leaves; `dist`: what `./install` ships plus the supervisor;
+`dev`: what a development stack starts; `fixtures`: what tests start). `scripts/bazel-bins.sh` builds from it and
+stages the result:
+
+```
+scripts/bazel-bins.sh --profile release --set release --out target/release
+scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_server --out target/debug
+```
+
+`release` is `bazel build -c opt`. Each output is **copied**, mode 755, to its Cargo name, so `./install`,
+`publish.sh`, the dev configs and the test fixtures read `target/<profile>` as before. A symlink would not do:
+on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. The script runs
+Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed version); `TDDY_BAZEL` names a
+`bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
+
+The binaries link against the Bullseye sysroot and the system loader: no nix store path, no RPATH, nothing to
+`patchelf` and no loader closure to ship. `-c opt` matches cargo's release profile (this workspace sets no
+`[profile.release]`): optimisation level 3, no debuginfo, unwinding panics, no LTO.
+
+What differs from a binary cargo builds, and matters to product code:
+
+- **There is no source tree at run time.** `CARGO_MANIFEST_DIR` names a directory of the build sandbox. Embed a
+  file with `include_str!` / `include_dir!`; never read it through that path.
+- **`CARGO_PKG_NAME` is the target's name** (`bin-tddy-coder`), so a clap command that prints a version needs an
+  explicit `name`.
+- **Features are the union `crate_features` lists**, test-support features included, as in a
+  `cargo build --workspace`.
+
 ## Files
 
 | File | What it holds |
@@ -32,6 +64,8 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `REPO.bazel` | Directories Bazel never loads: `target`, `node_modules`, `.worktrees`, nix profiles, `tmp` |
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
+| `bazel/binaries.tsv`, `scripts/bazel-bins.sh` | The shipped binaries and the script that builds and stages them |
+| `.github/actions/bazel-setup` | What a CI job that builds binaries needs: `pkg-config`, the Bazel cache, the `ci` config |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
 | `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
 | `bazel/libclang.bzl`, `//bazel:libclang` | Pinned Debian Bullseye `libclang1-11` `.deb` bundle for `bindgen` on Linux (pure Python stdlib extractor; empty on macOS) |
@@ -39,7 +73,7 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
 | `scripts/bazel-affected.ts` | Selects the targets a PR reaches plus their dependents, for the `Bazel` check ([§ CI](#ci)) |
-| `.github/workflows/bazel.yml` | The `Bazel` PR check |
+| `.github/workflows/bazel.yml` | The `Bazel` check: `master` pushes, and a PR on a `#forcebazel` comment |
 
 Bazel files are always named `BUILD.bazel`: macOS is case-insensitive, so a `BUILD` file would collide
 with a `build/` directory (`packages/tddy-service/build/` exists).
@@ -64,12 +98,45 @@ triples (aarch64/x86_64 × darwin/linux) are resolved.
   its repo contents cache in it (`contents/`, the *extracted* toolchain and crates, ~2 GB with the
   tddy-fs set), so a new worktree does not even re-extract them.
 - `--disk_cache=~/.cache/bazel-disk-cache` — action outputs and test results. A second worktree reuses
-  the first one's compiled crates. Bazel garbage-collects it in the background to **10 GB** and drops
-  entries unused for **30 days** (`--experimental_disk_cache_gc_max_size/_age`).
+  the first one's compiled crates. It is collected **by age**: an entry unused for **2 days** goes, and a
+  hit makes it fresh again (`--experimental_disk_cache_gc_max_age`).
 
-Each worktree still has its own **output base** (under `~/Library/Caches/bazel/_bazel_$USER/<hash>` on
-macOS). Before deleting a worktree, run `bazel clean --expunge` in it, or that output base is left
-behind. After a host toolchain upgrade (Xcode/CLT), delete `~/.cache/bazel-disk-cache`.
+Each worktree still has its own **output base**, 10–65 GB, under
+`~/.cache/bazel/_bazel_$USER/<hash>` (`~/Library/Caches/bazel/…` on macOS). After a host toolchain
+upgrade (Xcode/CLT), delete `~/.cache/bazel-disk-cache`.
+
+### Keeping them from filling the disk
+
+`scripts/bazel-cache-gc.sh` deletes what nobody needs. The worst case is a cache miss: the next build
+runs the action again.
+
+| Command | Deletes |
+|---|---|
+| `release <worktree>` | the output base of a worktree that was removed or cleared (absolute path). Its idle Bazel server is stopped first; the output base of a running build is kept |
+| `sweep` | every output base whose workspace is gone and which no Bazel server uses. An existing worktree's is never touched |
+| `trim` | disk-cache entries unused for longer than the maximum age |
+| `gc` | `sweep`, then `trim` |
+| `watch` | `gc` every five minutes, until stopped |
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TDDY_BAZEL_DISK_CACHE_MAX_AGE_HOURS` | `48` | the disk cache's maximum age |
+| `TDDY_BAZEL_FREE_DISK_FLOOR_GB` | `20` | emergency backstop: with less than this free, `trim` keeps only what the last 10 minutes used. `0` turns it off |
+| `TDDY_BAZEL_DISK_CACHE` | `~/.cache/bazel-disk-cache` | the disk cache to trim, when `user.bazelrc` moves it |
+
+Who runs it:
+
+- **The daemon** runs `release` after every worktree delete or clear, and after a session delete or close
+  that removes a worktree, on the machine that holds the worktree: its own host, another OS user's
+  account, or a session target. It also runs `gc` every hour on its own host.
+- **You, or a skill**, run `release` after a plain `git worktree remove`, which the daemon never sees.
+- **A streak or an orchestrator** keeps `watch` running where the workers build. Bazel's own collection
+  runs only while a server is idle, and with agents building in parallel none is. A session target runs
+  no daemon either, so there `watch` is the only thing that trims.
+
+An orphan whose Bazel server is still up is kept until the server exits, at most 3 hours after its last
+build. An output base outside Bazel's default place (`--output_user_root`, `--output_base`) is not
+found. The repository cache is never touched.
 
 ### A `~/.bazelrc` overrides the repository's
 
@@ -118,40 +185,50 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 
 ## CI
 
-The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
-whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
+The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on every push to `master`, on a manual dispatch, and on a
+pull request only when a `#forcebazel` comment asks for it. Every run builds every target. It is **not** a
 required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
-runner (`ubuntu-24.04`, operator decision 2026-12-25). The job installs **no C toolchain and no `-dev`
-packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
+runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, four shards that build and test, a
+job that builds with `-c opt`, and `Bazel` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
+**no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
 Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK stack either: under Bazel
 `tddy-desktop` is macOS-only (#1348, below), and `--config=ci` sets `--skip_incompatible_explicit_targets`, because the
 selection lists the labels `bazel query` reports — query does not evaluate `target_compatible_with`, so the list names
 `tddy-desktop`'s Linux-incompatible targets explicitly, and an explicit incompatible label fails analysis where a
-wildcard skips it. From apt the job adds only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
+wildcard skips it. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
 back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 
 1. `bazel query //... --output=streamed_jsonproto` writes the main repository's rules with their inputs.
-2. `scripts/bazel-affected.ts` takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
+2. `scripts/bazel-affected.ts` lists every target. It can also narrow the list to a PR, which no run asks for while
+   the check runs on request only: it takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
    a stacked PR builds the stack below it) and selects:
    - **everything**, when a changed path can change how every target builds: `MODULE.bazel`, `.bazelversion`,
      `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`, `bazel/` (not `bazel/acceptance/`), any
      `*.bzl`, `Cargo.lock`, any `Cargo.toml`, or the check's own files — and on a dispatch;
    - otherwise the targets that read a changed file, every target of a package whose `BUILD.bazel` changed
      or that lost a file, and every target that depends on those, transitively;
-   - **nothing**, when no changed path is an input of a target: the job passes with a notice.
+   - **nothing**, when no changed path is an input of a target: the check passes with a notice.
 3. The selection becomes an acceptance list — `build`, `test`, and `qemu-test` / `nonhermetic-test` for the
    non-hermetic tests, which are built but not run — and `scripts/bazel-acceptance.sh` runs it exactly as on a
    developer host (`env -i`, the committed `.bazelversion`, `--nohome_rc`). `manual` targets are left out.
+4. `scripts/bazel-shards.ts` splits that list by package, and each shard runs the acceptance runner on its
+   share. `scripts/bazel-junit.ts` then reads the shard's `test.log`s into a JUnit report with a case per Rust test.
+5. `scripts/bazel-release-check.sh` builds the list's `build` lines with `-c opt`, the configuration master ships,
+   after proving on `//tools/release-canary` that code which only breaks there fails.
 
-The job writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
+The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the committed version, an empty
+environment, no nix directory on `PATH`, no `~/.bazelrc`.
+
+Each job that runs Bazel writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
 plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
 crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
+It does not retry tests: a test that fails once fails the check.
 
-**The cache**: `master` pushes run the check over every target and save one repository-cache entry (Bazel's
-downloads), trimmed to the run's working set and capped at 4 GB; every run restores the newest one, and a separate job
-deletes the older entries after each save. CI keeps no disk cache (`--config=ci` sets `--disk_cache=`): it is a second
+**The cache**: on a `master` push one job fetches what every target needs (`build --nobuild //...`) and saves one
+repository-cache entry (Bazel's downloads), trimmed to what it read and capped at 4 GB; every job of every run restores
+the newest one, and a separate job deletes the older entries after each save. CI keeps no disk cache (`--config=ci` sets `--disk_cache=`): it is a second
 copy of every output, and with it the full selection filled the runner's disk, so every action is rebuilt on each run. Key, ceiling and retention: [ci.md § Caching and the 10 GB budget](ci.md#caching-and-the-10-gb-budget).
 `--config=ci` sets `--repo_contents_cache=` so the entry holds downloads, not extracted repositories.
 
@@ -175,8 +252,19 @@ Tests that require host capabilities Bazel's sandbox cannot provide are declared
 `nonhermetic_tests = […]` (whole `tests/<stem>.rs` files → `nonhermetic-test-<stem>`) or
 `nonhermetic_unit_tests = […]` (exact in-crate test names skipped from `<name>-unit` and run with
 `--exact` in `nonhermetic-<name>-unit`), tagged `external` (never cached), `no-sandbox`,
-`nonhermetic`, and `nonhermetic_tag` (default `"qemu"`). Each capability has its own `.bazelrc`
-config:
+`nonhermetic`, and a capability tag: `nonhermetic_tag` (default `"qemu"`) for every file of a list.
+`nonhermetic_tests` also takes a dict of file → capability, for a crate whose files need different
+ones, and a list of capabilities for a file that needs a different one per platform:
+
+```python
+nonhermetic_tests = {
+    "tests/tmux_reattach.rs": "host-tools",
+    "tests/hermetic_build_action_acceptance.rs": ["cgroups", "seatbelt"],  # Linux jail, macOS jail
+},
+```
+
+Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
+and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
   from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
@@ -190,6 +278,12 @@ config:
   (`tddy-sandbox-cgroups`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
   root) plus user/net/mount namespaces (`linux-sandbox` mounts `/sys/fs/cgroup` read-only):
   `bazel test --config=cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke …`.
+  A test makes its scopes under its own cgroup, which it inherits from the Bazel **server**: run
+  `bazel shutdown`, then Bazel inside a delegated unit (`systemd-run -p Delegate=yes …`, as
+  `.github/workflows/bazel.yml` does). Where unprivileged user namespaces are refused (Ubuntu 24.04's
+  `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and return, which libtest
+  **reports as passed**. The acceptance runner fails on that for a capability you name (below); after a bare
+  `bazel test`, read the `test.log` (with `--test_arg=--show-output`) before counting them as run.
 
 - **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
   their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
@@ -200,7 +294,7 @@ config:
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
 - **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
-  `ssh-agent` or `rg` from the host (`tddy-session-lifecycle`, `tddy-daemon-rpc`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+  `ssh-agent` or `rg` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
@@ -208,11 +302,32 @@ config:
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
 
-A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
-and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did
-not execute it, naming the exact command above. The one exception is `nonhermetic-test seatbelt <label>`:
-on macOS the runner runs those itself, in a separate `bazel test --config=seatbelt` after the hermetic
-run (they need no nix); elsewhere they are built, not run.
+A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
+target hermetically. The runner then **runs** the capabilities the caller names, each in a
+`bazel test --config=<tag>` of its own after the hermetic run, and reports the rest as built and not run,
+naming the command:
+
+```bash
+scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups bazel/acceptance/<node>.txt
+```
+
+**Naming a capability says the host offers it, so each of its tests has to run there.** A test that finds its
+host unsuitable and returns says so on a line starting `SKIP:` or `Skipping:`, and libtest counts it as
+passed. The runner therefore runs a named capability with `--test_arg=--show-output` (libtest drops a passing
+test's output otherwise), reads each target's `test.log` and fails on such a line, naming the target, the
+test and the reason. A target that passed and wrote no log fails the run too: nothing then says it ran. A
+test that skips itself has to announce it this way; one that returns without a word passes unseen. Tests in
+no named set, the hermetic run and the `seatbelt` tests macOS runs unasked are not held to this.
+
+A non-hermetic target is not tagged `manual`, so a wildcard runs it: `bazel test //packages/<crate>:all`
+includes the crate's `nonhermetic-*` targets, `host-root` ones among them, without any `--config`. Pass
+`--test_tag_filters=-nonhermetic` for the hermetic ones only. None of them runs as root: they run as the
+caller, on temporary directories.
+
+Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
+names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`). qemu tests are never run by the runner. `seatbelt`
+needs no naming: on macOS the runner runs those itself (they need no nix).
 
 ## Conventions of `tddy_rust_crate`
 
@@ -222,10 +337,14 @@ For a package `name` (its Cargo name, dashes kept):
 |---|---|
 | `name` | the library (`rust_library`, crate name with `_`); for a bin-only package, its binary |
 | `bin-<bin>` | a `[[bin]]` of a package that also has a library |
+| `example-<name>` | `cargo build --example <name>` (the `examples` argument); `testonly`, since it takes the dev-dependencies |
 | `<name>-unit` | `cargo test --lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
 | `nonhermetic-<name>-unit` | `nonhermetic_unit_tests` run with `--exact` outside the sandbox (`--config=<nonhermetic_tag>`) |
 | `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
-| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<nonhermetic_tag>` |
+| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<its capability>` |
+
+Every target compiles with the version the workspace manifests declare as `CARGO_PKG_VERSION`
+(`_VERSION` in `bazel/rust.bzl`; rules_rust's default is `0.0.0`).
 
 `crate_features` lists the features cargo resolves for the package across the workspace (a
 dev-dependency on itself with features turns those on). Tests run from the runfiles root with the

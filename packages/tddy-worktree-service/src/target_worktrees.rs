@@ -214,7 +214,9 @@ pub async fn force_remove_worktree_via_shell(
         .await?;
     }
     run_on_target(shell, format!("git -C {} worktree prune", quoted(repo))).await?;
-    target_worktree_is_gone(shell, repo, worktree).await
+    target_worktree_is_gone(shell, repo, worktree).await?;
+    crate::bazel_cache::release_via_shell(shell, worktree).await;
+    Ok(())
 }
 
 /// Remove a session's worktree on delete / cancelled start through `shell`.
@@ -222,7 +224,21 @@ pub async fn force_remove_worktree_via_shell(
 /// Tries `git -C <repo> worktree remove <worktree>` first when `repo` is known. If that declines
 /// and `allow_rm_fallback` is true, checks presence, runs `rm -rf <worktree>` verifying exit 0
 /// and post-condition absence (never succeeding silently on failure), then prunes registrations.
+/// A worktree that is gone has its Bazel output base deleted too.
 pub async fn remove_session_worktree_via_shell(
+    shell: &dyn RemoteShell,
+    repo: Option<&str>,
+    worktree: &str,
+    allow_rm_fallback: bool,
+) -> Result<WorktreeRemovalOutcome, String> {
+    let outcome = remove_worktree_or_leave_it(shell, repo, worktree, allow_rm_fallback).await?;
+    if outcome != WorktreeRemovalOutcome::LeftIntact {
+        crate::bazel_cache::release_via_shell(shell, worktree).await;
+    }
+    Ok(outcome)
+}
+
+async fn remove_worktree_or_leave_it(
     shell: &dyn RemoteShell,
     repo: Option<&str>,
     worktree: &str,
@@ -353,9 +369,11 @@ async fn target_worktree_is_gone(
     Ok(())
 }
 
-/// Clean a target session's worktree on its target: untracked and ignored files go.
+/// Clean a target session's worktree on its target: untracked and ignored files go, and so does its
+/// Bazel output base.
 pub async fn clean_target_worktree(shell: &dyn RemoteShell, worktree: &str) -> Result<(), Status> {
     run_on_target(shell, format!("git -C {} clean -fdx", quoted(worktree))).await?;
+    crate::bazel_cache::release_via_shell(shell, worktree).await;
     Ok(())
 }
 
@@ -604,5 +622,122 @@ mod tests {
             !shell.commands_run().iter().any(|c| c.contains("rm -rf")),
             "must never rm -rf an unmanaged checkout"
         );
+    }
+
+    /// The `release` commands run on `shell`: what deletes a worktree's Bazel output base there.
+    fn bazel_releases_on(shell: &InMemoryShell) -> Vec<String> {
+        shell
+            .commands_run()
+            .into_iter()
+            .filter(|command| command.contains(" release "))
+            .collect()
+    }
+
+    /// A target whose worktree is there until git removes it.
+    fn a_target_holding_the_worktree() -> InMemoryShell {
+        let target = InMemoryShell::new("coder.remote-dev");
+        let removed = std::sync::atomic::AtomicBool::new(false);
+        target.answers_when(move |request| {
+            use std::sync::atomic::Ordering;
+            if request.command.contains("worktree remove --force") {
+                removed.store(true, Ordering::SeqCst);
+            }
+            let answer = if !request.command.contains("echo present") {
+                ""
+            } else if removed.load(Ordering::SeqCst) {
+                "absent\n"
+            } else {
+                "present\n"
+            };
+            Some(ExecOutput::succeeded(answer))
+        });
+        target
+    }
+
+    #[tokio::test]
+    async fn removing_a_target_worktree_releases_its_bazel_output_base_on_the_target() {
+        // Given
+        let target = a_target_holding_the_worktree();
+
+        // When
+        remove_target_worktree(&target, WORKTREE)
+            .await
+            .expect("the removal succeeds");
+
+        // Then
+        assert_eq!(
+            bazel_releases_on(&target),
+            vec![format!("sh -s -- release '{WORKTREE}'")]
+        );
+    }
+
+    #[tokio::test]
+    async fn clearing_a_target_worktree_releases_its_bazel_output_base_on_the_target() {
+        // Given
+        let target = a_target_holding_the_worktree();
+
+        // When
+        super::clean_target_worktree(&target, WORKTREE)
+            .await
+            .expect("the clear succeeds");
+
+        // Then
+        assert_eq!(
+            bazel_releases_on(&target),
+            vec![format!("sh -s -- release '{WORKTREE}'")]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_users_removed_worktree_releases_its_bazel_output_base_as_that_user() {
+        // Given `git worktree remove` succeeds in the user's shell
+        let shell = InMemoryShell::new("alice");
+        shell.answers_when(|_| Some(ExecOutput::succeeded("")));
+
+        // When
+        super::remove_session_worktree_via_shell(&shell, Some(ROOT), WORKTREE, true)
+            .await
+            .expect("git removal succeeds");
+
+        // Then
+        assert_eq!(
+            bazel_releases_on(&shell),
+            vec![format!("sh -s -- release '{WORKTREE}'")]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_worktree_left_intact_keeps_its_bazel_output_base() {
+        // Given a checkout the daemon does not manage, which git declines to remove
+        let shell = InMemoryShell::new("alice");
+        shell.answers_when(|_| Some(ExecOutput::exited(128, "fatal: not a working tree")));
+
+        // When
+        super::remove_session_worktree_via_shell(&shell, Some(ROOT), "/home/alice/mine", false)
+            .await
+            .expect("the checkout is left intact");
+
+        // Then
+        assert_eq!(bazel_releases_on(&shell), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn a_failed_bazel_release_does_not_fail_the_removal() {
+        // Given a shell that removes the worktree and cannot run the release
+        let shell = InMemoryShell::new("alice");
+        shell.answers_when(|request| {
+            Some(if request.command.contains(" release ") {
+                ExecOutput::exited(2, "sh: syntax error")
+            } else {
+                ExecOutput::succeeded("")
+            })
+        });
+
+        // When
+        let outcome =
+            super::remove_session_worktree_via_shell(&shell, Some(ROOT), WORKTREE, true).await;
+
+        // Then
+        assert_eq!(outcome, Ok(super::WorktreeRemovalOutcome::RemovedByGit));
     }
 }

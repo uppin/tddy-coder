@@ -176,8 +176,9 @@ where the host can read them instead of vanishing into a captured stderr.
 
 ## Testing
 
-19 test suites here test the library in process, plus the `execute-tool-stdio-fixture` binary that
-`session_tool_stdio_rpc_dispatch.rs` drives. The 35 suites that drive the built binary from outside —
+The test suites here test the library in process. The one suite that talks to a real child process
+over its pipes, `session_tool_stdio_rpc_dispatch.rs`, and the `execute-tool-stdio-fixture` binary it
+drives, are in the tests-only part [`whole/`](./whole/README.md). The 35 suites that drive the built binary from outside —
 `assert_cmd` over the real `--mcp` stdio wire, or the real CLI — live in `tddy-tools-cli/tests/`,
 because `cargo_bin_cmd!` resolves only in the package that builds the binary. They prove the surface
 regardless of which crate implements it.

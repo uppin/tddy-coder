@@ -1279,6 +1279,7 @@ Then:
 ```bash
 git worktree remove --force <worktree-path>   # --force: untracked build artifacts are expected
 git worktree prune
+scripts/bazel-cache-gc.sh release <worktree-path>   # its Bazel output base, 10–65 GB outside the worktree
 ```
 
 Removal can take minutes while `target/` is deleted — reasonable to run in the background.

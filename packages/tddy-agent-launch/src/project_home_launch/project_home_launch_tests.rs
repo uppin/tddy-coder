@@ -59,7 +59,11 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
     let empty_tools_dir = tempfile::tempdir().unwrap();
     let agents = HostCodingAgents::new(
         tddy_coding_agent_specs::load_agent_registry(empty_tools_dir.path()).unwrap(),
-        Arc::new(a_tool_host().with_path([stub_dir.clone()]).build()),
+        Arc::new(
+            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                .with_path([stub_dir.clone()])
+                .build(),
+        ),
     );
     let config = DaemonConfig::default();
     let data_dir = tempfile::tempdir().unwrap();

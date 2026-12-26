@@ -107,6 +107,20 @@ Reuses the existing **`RemoveWorktree`** RPC / `remove_worktree_under_repo` (mem
 refuses primary, invalidates cache). UI: two-step **Delete → Confirm delete**. After deletion the
 matching row disappears, so the tab flips to the **missing** state offering **Restore**.
 
+### The worktree's Bazel output base
+
+Bazel keeps one output base per workspace path, outside the worktree and often larger than it. **Clear**
+and **Delete** both delete the worktree's, on the machine that holds the worktree, and so does a session
+delete or close that removes a worktree:
+
+- An idle Bazel server of that worktree is stopped first. A server that is **building** is left alone, and
+  so is its output base; it is collected later, once the worktree is gone and the server has exited.
+- No other worktree's output base is touched, and neither are the caches worktrees share.
+- The action succeeds whether or not the output base could be deleted. The daemon's log says what was
+  deleted, kept or failed.
+
+What else is collected, and when: [bazel.md § Keeping them from filling the disk](../../dev/guides/bazel.md#keeping-them-from-filling-the-disk).
+
 ### Restore (recreate from persisted changeset)
 
 New daemon RPC **`RestoreSessionWorktree`**:

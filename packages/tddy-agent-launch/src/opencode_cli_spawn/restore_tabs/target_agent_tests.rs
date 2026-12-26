@@ -27,7 +27,10 @@ const CHAT: &str = "c0ffee00-e154-41d0-ae72-0000000a7a26";
 fn the_builtin_agents_on_a_host_without_any() -> HostCodingAgents {
     let registry = tddy_coding_agent_specs::load_agent_registry(Path::new("/nonexistent/tools"))
         .expect("the built-in coding agents load");
-    HostCodingAgents::new(registry, Arc::new(a_tool_host().build()))
+    HostCodingAgents::new(
+        registry,
+        Arc::new(a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs)).build()),
+    )
 }
 
 fn strings(argv: &[&str]) -> Vec<String> {

@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tddy_e2e::dev_script_contract::shell_code_lines;
+use tddy_e2e::dev_script_contract::{release_builds, shell_code_lines};
 
 /// The binary under discussion.
 const RUNNER: &str = "tddy-sandbox-runner";
@@ -38,21 +38,21 @@ fn read_script(name: &str) -> String {
 // ./release — the runner has to be built before anything can ship it
 // ---------------------------------------------------------------------------
 
-/// `./install --build` and `publish.sh --build` both delegate here, so a runner missing from this
-/// one line is a runner missing from every downstream artifact.
+/// `./install --build` and `publish.sh --build` both delegate here, so a runner missing from the
+/// `release` set is a runner missing from every downstream artifact.
 #[test]
 fn the_release_script_builds_the_sandbox_runner_every_jail_spawns() {
     // Given
-    let release = read_script("release");
+    let repo = repo_root();
 
     // When
-    let builds_runner = release.contains(&format!("-p {RUNNER}"));
+    let builds_runner = release_builds(&repo, RUNNER);
 
     // Then
     assert!(
         builds_runner,
         "`./release` must build {RUNNER}: every sandboxed session spawns it inside its jail, \
-         and nothing downstream can ship a binary that was never built.\n{release}"
+         and nothing downstream can ship a binary that was never built."
     );
 }
 

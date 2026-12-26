@@ -155,6 +155,7 @@ fn a_codebase_holding_no_agent_guidance() -> (
 ) {
     let repo = tempfile::tempdir().expect("tempdir");
     let source = tddy_session_files::context_sync::LocalWorktreeSource::new(
+        tddy_workspace_bins::git_stub::git_program(),
         repo.path().to_path_buf(),
         CLAUDE_CONTEXT_GLOBS
             .iter()
@@ -465,7 +466,9 @@ impl FacilitatingDaemon {
         // Wired as the daemon wires it: one room registry shared by the host and the plugin, the
         // plugin installed as the host's reach before the RPC families, and its own service built
         // over the finished host.
-        let rooms = Arc::new(SessionRoomRegistry::new());
+        let rooms = Arc::new(SessionRoomRegistry::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        ));
         let integrations = IntegrationStatusBoard::new();
         let reach = LiveKitSessionReach::new(
             config.clone(),
@@ -491,7 +494,9 @@ impl FacilitatingDaemon {
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::clone(&agents),
             tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-                tddy_actions::testing::a_tool_host_with_envs,
+                tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(
+                    tddy_fs::DiskFs,
+                )),
                 &[("claude", claude_stub.as_path())],
             ),
         )

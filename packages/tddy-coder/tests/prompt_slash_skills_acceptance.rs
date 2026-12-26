@@ -50,7 +50,12 @@ fn write_skill_md(
 fn presenter_with_recipe() -> Presenter {
     let tmp = std::env::temp_dir().join(format!("tddy-slash-skills-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).expect("create tmp");
-    Presenter::new("stub", "default", Arc::new(TddRecipe), tmp)
+    Presenter::new(
+        "stub",
+        "default",
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        tmp,
+    )
 }
 
 /// **skill_discovery_loads_agents_skills_directories**

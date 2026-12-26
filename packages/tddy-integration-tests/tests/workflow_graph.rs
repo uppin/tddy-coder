@@ -12,7 +12,7 @@ use tddy_core::backend::{
     ClarificationQuestion, CodingBackend, MockBackend, QuestionOption, StubBackend,
 };
 use tddy_core::changeset::{merge_persisted_workflow_into_context, write_changeset, Changeset};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::action_cache::action_cache_file_path;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::graph::{ExecutionStatus, GraphBuilder};
@@ -548,7 +548,8 @@ async fn plan_task_run_writes_parsed_planning_to_context() {
         std::env::temp_dir().join(format!("tddy-plan-task-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
-    let session_dir = create_session_dir_in(&output_dir).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
 
     let backend = Arc::new(StubBackend::new());
     let task = PlanTask::new(backend, common::tdd_recipe());
@@ -595,7 +596,8 @@ async fn flow_runner_tdd_full_sequence_completes() {
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).expect("create repo root");
     let session_base = dir.join("session_base");
-    let session_dir = create_session_dir_in(&session_base).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &session_base).expect("pre-create session dir");
     let init_cs = Changeset {
         initial_prompt: Some("Add a feature SKIP_QUESTIONS".to_string()),
         ..Changeset::default()

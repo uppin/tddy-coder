@@ -13,7 +13,7 @@ Where the shipped set is stated:
 | Site | Kind | Pinned to `install`? |
 |---|---|---|
 | `install:561` `INSTALLED_BINARIES` | **source of truth** | — |
-| `release:15` `cargo build --release -p …` | production | no |
+| `bazel/binaries.tsv`, sets `release` and `dist` (replaced `release`'s package list and the lists in CI's builds) | production | **yes** (`scripts/bazel-bins.test.ts`) |
 | `scripts/package-deb.sh` (was `publish.sh:64` and `:120`; #1115 moved the packaging there and it reads `INSTALLED_BINARIES`, closing the row) | production | **yes** |
 | `packages/tddy-vm-testkit/src/recipes.rs` `deployed_binaries()` | production | **yes** |
 | `packages/tddy-e2e/tests/install_script.rs:140` `write_fake_release_binaries` | fixture | no |

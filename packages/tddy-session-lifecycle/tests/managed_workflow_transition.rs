@@ -38,7 +38,11 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
     // An initial changeset must exist for the controller's persist step to read/update it.
     write_changeset(session_dir.path(), &Changeset::default()).unwrap();
 
-    let recipe = resolve_workflow_recipe_from_cli_name(recipe_name).expect("recipe must resolve");
+    let recipe = resolve_workflow_recipe_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        recipe_name,
+    )
+    .expect("recipe must resolve");
     let workflow = set_up_managed_workflow(
         "test-session",
         recipe,
@@ -65,6 +69,7 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
 /// AC11: the managed workflow's controller is positioned at the recipe's start goal.
 #[tokio::test]
 async fn managed_workflow_starts_at_the_recipe_start_goal() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given / When
     let harness = a_managed_workflow("tdd");
 
@@ -80,6 +85,7 @@ async fn managed_workflow_starts_at_the_recipe_start_goal() {
 /// AC11: a committed transition persists the new state into the session's changeset.yaml.
 #[tokio::test]
 async fn a_committed_transition_persists_the_new_state_to_changeset() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given
     let harness = a_managed_workflow("tdd");
 
@@ -105,6 +111,7 @@ async fn a_committed_transition_persists_the_new_state_to_changeset() {
 /// AC11: an illegal transition is rejected and leaves the persisted state unchanged.
 #[tokio::test]
 async fn an_illegal_transition_is_rejected_and_leaves_the_state_unchanged() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given
     let harness = a_managed_workflow("tdd");
     let state_before = read_changeset(&harness.session_dir_path)

@@ -278,6 +278,12 @@ pipeline and verification as any task.
 
 - **Disk is the usual bottleneck**: a build per worktree is 20–40 GiB. Keep a **free-space floor**
   (e.g. 15 GiB) and check it at **every transition**.
+- **Bazel's caches fill it from outside the worktrees**: 10–65 GB of output base per worktree, plus the
+  disk cache they share. On every host where workers build with Bazel, keep one
+  `scripts/bazel-cache-gc.sh watch` running in the background for as long as the queue runs, and stop it
+  by its task id at the end. It deletes orphaned output bases and disk-cache entries unused for 2 days;
+  a running build and an existing worktree's output base are never touched
+  ([bazel.md](../../../docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk)).
 - Scoped builds and tests, cheaper build settings, clean a package after its tests pass; delete
   idle workers' build outputs.
 - **Never touch worktrees outside your queue** without the agreement of the session that owns them,
@@ -285,7 +291,9 @@ pipeline and verification as any task.
   **Waiting on you** (§9); meanwhile have the worker shrink its own footprint and push to CI instead
   of verifying locally.
 - **Per finished task**: end the worker session, then delete its worktree — only when it is clean
-  and pushed. Never clear a worktree in use or with uncommitted/untracked files.
+  and pushed. Never clear a worktree in use or with uncommitted/untracked files. After a plain
+  `git worktree remove`, run `scripts/bazel-cache-gc.sh release <worktree>` on that host; the daemon's own
+  delete and clear already do it.
 - Delete stray artifacts (test screenshots) before committing.
 
 ## 9. Operator protocol

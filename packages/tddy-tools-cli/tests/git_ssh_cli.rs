@@ -140,6 +140,7 @@ fn git_runs_the_wrapper(
 
 #[test]
 fn once_the_host_answers_ready_ssh_runs_in_batch_mode_with_gits_arguments() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a session host whose key is ready
     let ssh = a_stand_in_ssh();
 
@@ -155,6 +156,7 @@ fn once_the_host_answers_ready_ssh_runs_in_batch_mode_with_gits_arguments() {
 
 #[test]
 fn a_refused_key_exits_non_zero_with_the_hosts_reason_and_ssh_never_runs() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given a session host that cannot make the key usable
     let ssh = a_stand_in_ssh();
 
@@ -170,6 +172,7 @@ fn a_refused_key_exits_non_zero_with_the_hosts_reason_and_ssh_never_runs() {
 
 #[test]
 fn with_no_session_to_ask_the_wrapper_fails_without_running_ssh() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     // Given neither a toolcall socket nor the session's own-session credentials
     let ssh = a_stand_in_ssh();
 
@@ -188,6 +191,7 @@ fn with_no_session_to_ask_the_wrapper_fails_without_running_ssh() {
 
 #[test]
 fn a_slow_answer_prints_one_waiting_line_and_a_fast_one_prints_none() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     use std::io::{BufRead as _, BufReader};
     use std::process::Stdio;
 
