@@ -19,7 +19,8 @@
 - Snapshot mode refuses every Bazel invocation, as it refuses cargo: `scripts/bazel-run.sh`,
   `scripts/bazel-acceptance.sh`, `./dev` and the wrappers. A Bazel file counts as a Rust change.
 - `./web-dev` and `./desktop-dev` take the user name from the process when `USER` is not set.
-- `./test` no longer passes `--test-threads=1`. Two `tddy-tools` lib tests that only a serial run kept apart are fixed.
+- `./test` no longer passes `--test-threads=1`. The `tddy-tools` lib tests that only a
+  serial run kept apart are fixed in #1425.
 - `./test` no longer sources `scripts/ssh-exec-test-fixture.sh`.
 - The missing-binary hints of the web tests name `scripts/bazel-bins.sh`; `examples/echo_terminal` is a row of the
   `fixtures` set, which both `Rust build` jobs build.
@@ -36,8 +37,6 @@ writes them.
   Bazel's status through its `tee` (`scripts/bazel-test-script.test.ts`), and a suite's binaries are declared in its
   `test_bins`, so Bazel builds them.
 - *`./test` hides every target after the first failure* (2026-08-02): every run is `bazel test --keep_going`.
-- *`spawn_conversation_errors_when_tddy_socket_is_unset` races an env-setting test* (2026-10-25): the test is
-  `#[serial]`.
 
 ## Not proven when this was written
 

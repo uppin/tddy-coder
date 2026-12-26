@@ -53,13 +53,3 @@ pub use tddy_session_tool_client as session_tool_client;
 /// It is `tddy_discovery::roster` now: every type it manipulates is that crate's, and it needs
 /// `tddy-service`'s roster protos, which `tddy-discovery` can depend on and `tddy-core` cannot.
 pub use tddy_discovery::roster as session_agents;
-
-/// The next revision a test publishes on the agent roster. The roster is process-wide and drops a
-/// snapshot older than the one it holds, so every test that publishes takes its revision here: with a
-/// number of its own, a test run after one that used a higher number would publish nothing.
-#[cfg(test)]
-pub(crate) fn next_roster_rev() -> u64 {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT_REV: AtomicU64 = AtomicU64::new(1_000);
-    NEXT_REV.fetch_add(1, Ordering::SeqCst)
-}
