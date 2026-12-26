@@ -3,8 +3,9 @@
  * Rust jobs on a web-only PR (docs/dev/1-WIP/2026-12-12-ci-web-only-snapshot.md, #ci-web-only 1/1).
  *
  * Modes:
- *   web-only   every changed path is a JS workspace package or a web CI input; Rust jobs skip and
- *              the web shards stage their Rust binaries from the rolling snapshot release
+ *   web-only   every changed path is a JS workspace package or a web CI input, and none is a file a
+ *              Rust test reads (`RUST_TEST_INPUTS`) or a `BUILD.bazel`; Rust jobs skip and the web
+ *              shards stage their Rust binaries from the rolling snapshot release
  *   docs-only  every changed path is documentation; only Generated code and Web lint run
  *   full       anything else — including an unknown path and an empty diff (fail-closed)
  *
@@ -26,8 +27,8 @@ import { readWorkspace, type Workspace } from "./web-affected";
 
 export type CiMode = "web-only" | "docs-only" | "full";
 
-/** How one changed path can move CI. `unknown` forces the full run — fail-closed. */
-type PathKind = "web" | "docs" | "unknown";
+/** How one changed path can move CI. `rust` and `unknown` force the full run — the latter fail-closed. */
+type PathKind = "web" | "docs" | "rust" | "unknown";
 
 /**
  * Repo-relative paths whose change only ever affects the web checks. `scripts/web-affected.ts`'s
@@ -48,6 +49,16 @@ const WEB_CI_INPUTS: readonly string[] = [
 ];
 
 /**
+ * Files of web packages that a Rust test reads. Each is a Rust input: a change to one runs the Rust jobs. Every
+ * file a web package's `BUILD.bazel` exports belongs here, and `ci-web-only.test.ts` fails when one is missing.
+ */
+export const RUST_TEST_INPUTS: readonly string[] = [
+  "packages/tddy-session-create-web/cypress/support/fixtures/start-session-tool-fields.json",
+  "packages/tddy-web/cypress/support/fixtures/worktree-sort-order.json",
+  "packages/tddy-workqueue-web/package.json",
+];
+
+/**
  * The script tests the `Web lint` job runs (`web.yml`'s "Web rule tests" step), file by file. A
  * test the gate itself depends on — `ci-web-only*.test.ts` — is deliberately absent: changing it
  * must force the full run it guards.
@@ -63,6 +74,10 @@ const WEB_LINT_RULE_TESTS: readonly string[] = [
 
 /** Classify one repo-relative changed path for the repository `workspace` describes. */
 function classifyPath(filePath: string, workspace: Workspace): PathKind {
+  // Before the package rule below: these sit in web packages. A `BUILD.bazel` says what Rust tests see there.
+  if (RUST_TEST_INPUTS.includes(filePath) || filePath.endsWith("/BUILD.bazel")) {
+    return "rust";
+  }
   if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
     return "docs";
   }
@@ -100,7 +115,7 @@ export function classifyChangedFiles(
   if (changedFiles.length === 0) return "full";
   const kinds = changedFiles.map((filePath) => classifyPath(filePath, workspace));
   // Fail closed: any path this allowlist does not recognise runs everything.
-  if (kinds.some((kind) => kind === "unknown")) return "full";
+  if (kinds.some((kind) => kind === "rust" || kind === "unknown")) return "full";
   if (kinds.every((kind) => kind === "docs")) return "docs-only";
   if (kinds.some((kind) => kind === "web")) return "web-only";
   return "full";
