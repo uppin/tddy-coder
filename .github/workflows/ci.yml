@@ -1698,6 +1698,8 @@ jobs:
           ./scripts/ci-web-only-ci.test.ts
           ./scripts/bazel-affected.test.ts
           ./scripts/bazel-ci.test.ts
+          ./scripts/bazel-cache.test.ts
+          ./scripts/bazel-cache-ci.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check

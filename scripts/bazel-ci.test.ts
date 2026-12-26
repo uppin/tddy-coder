@@ -178,13 +178,13 @@ describe("the Bazel workflow", () => {
     expect(select?.run).toContain("--master origin/master");
   });
 
-  test("keeps one run per PR, cancelling the superseded one", () => {
+  test("keeps one run per PR, cancelling the superseded one (master pushes queue instead)", () => {
     // When
     const { concurrency } = bazel();
 
     // Then
     expect(concurrency?.group).toContain("github.head_ref || github.ref_name");
-    expect(concurrency?.["cancel-in-progress"]).toBe(true);
+    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
   test("asks for no more than read access", () => {
@@ -195,12 +195,16 @@ describe("the Bazel workflow", () => {
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
   });
 
-  test("keeps no cache between runs (the cache is #bazel-rust-3 12/12)", () => {
+  test("pull requests and dispatches only restore; nothing but a master push saves", () => {
     // When
-    const caching = steps(bazelJob()).filter((step) => (step.uses ?? "").startsWith("actions/cache"));
+    const saves = steps(bazelJob()).filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
 
     // Then
-    expect(caching).toEqual([]);
+    expect(saves.length).toBeGreaterThan(0);
+    for (const save of saves) {
+      expect(save.if ?? "").toContain("github.event_name == 'push'");
+      expect(save.if ?? "").toContain("refs/heads/master");
+    }
   });
 });
 
