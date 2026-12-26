@@ -13585,6 +13585,7 @@ dependencies = [
  "tddy-daemon",
  "tddy-daemon-kernel",
  "tddy-fs",
+ "tddy-git-exec",
  "tddy-metrics",
  "tddy-rpc",
  "tddy-session-activity",

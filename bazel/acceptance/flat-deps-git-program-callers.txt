@@ -339,7 +339,6 @@ test //packages/tddy-worktree-service:test-cut_base_acceptance
 test //packages/tddy-worktree-service:test-filesystem_space_unit
 test //packages/tddy-worktree-service:test-fs_port
 test //packages/tddy-worktree-service:test-pull_request_view_acceptance
-test //packages/tddy-worktree-service:test-real_git_interop
 test //packages/tddy-worktree-service:test-remote_git_service_acceptance
 test //packages/tddy-worktree-service:test-remote_git_ssh_clone_acceptance
 test //packages/tddy-worktree-service:test-remote_pack_over_shell_acceptance
