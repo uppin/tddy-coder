@@ -89,19 +89,23 @@ The streak's dependency edges (all of them behaviour needs):
 
 ### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-livekit-compat-tests.md](../todo/2026-12-22-bazel-tests-tddy-livekit-compat-tests.md)
 
-All 25 files run.
+All 25 files run. The TODO file is deleted.
 
 ### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-livekit-testkit.md](../todo/2026-12-22-bazel-tests-tddy-livekit-testkit.md)
 
-The file runs.
+The file runs. The TODO file is deleted.
 
 ### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-daemon.md](../todo/2026-12-22-bazel-tests-tddy-daemon.md)
 
-All seven files run.
+All seven files run. The TODO file is deleted.
 
 ### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-worktree-service.md](../todo/2026-12-22-bazel-tests-tddy-worktree-service.md)
 
-The last two files run.
+The last two files run. The TODO file is deleted.
+
+### ✅ RESOLVED HERE (the LiveKit half) — [2026-12-22-bazel-tests-tddy-session-lifecycle.md](../todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md)
+
+Both files run; the LiveKit rows are gone from the TODO, which keeps its `host-tools` half.
 
 ### ⚠ DURING — [2026-10-04-rust-e2e-leg-shared-livekit-and-deadline-waits.md](../todo/2026-10-04-rust-e2e-leg-shared-livekit-and-deadline-waits.md)
 
@@ -109,14 +113,14 @@ The shared-server half is what this node does for Bazel; the deadline waits stay
 
 ## Scope
 
-- [ ] Add `test:livekit` to `.bazelrc` (forward `LIVEKIT_TESTKIT_WS_URL`, limit parallel jobs as nextest did) and `livekit` to the known capabilities.
-- [ ] Write `scripts/bazel-livekit.sh`.
-- [ ] Tag the 25 compat files and the testkit's, then the daemon's seven, the lifecycle's two and the worktree-service's two; stage the binaries they start.
-- [ ] Carry over nextest's three permanently skipped LiveKit tests by name with their reasons, or fix them.
-- [ ] Swap the CI leg, keeping its name and its report.
-- [ ] Delete the exclusions and TODO files.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Add `test:livekit` to `.bazelrc` (forward `LIVEKIT_TESTKIT_WS_URL`, limit parallel jobs as nextest did) and `livekit` to the known capabilities.
+- [x] Write `scripts/bazel-livekit.sh`.
+- [x] Tag the 25 compat files and the testkit's, then the daemon's seven, the lifecycle's two and the worktree-service's two; stage the binaries they start.
+- [x] Carry over nextest's three permanently skipped LiveKit tests by name with their reasons, or fix them.
+- [x] Swap the CI leg, keeping its name and its report.
+- [x] Delete the exclusions and TODO files.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -139,12 +143,12 @@ All 37 files are `livekit` targets sharing the server `LIVEKIT_TESTKIT_WS_URL` n
 
 ## Implementation Milestones
 
-1. [ ] Add `test:livekit` to `.bazelrc` (forward `LIVEKIT_TESTKIT_WS_URL`, limit parallel jobs as nextest did) and `livekit` to the known capabilities.
-2. [ ] Write `scripts/bazel-livekit.sh`.
-3. [ ] Tag the 25 compat files and the testkit's, then the daemon's seven, the lifecycle's two and the worktree-service's two; stage the binaries they start.
-4. [ ] Carry over nextest's three permanently skipped LiveKit tests by name with their reasons, or fix them.
-5. [ ] Swap the CI leg, keeping its name and its report.
-6. [ ] Delete the exclusions and TODO files.
+1. [x] Add `test:livekit` to `.bazelrc` (forward `LIVEKIT_TESTKIT_WS_URL`, limit parallel jobs as nextest did) and `livekit` to the known capabilities.
+2. [x] Write `scripts/bazel-livekit.sh`.
+3. [x] Tag the 25 compat files and the testkit's, then the daemon's seven, the lifecycle's two and the worktree-service's two; stage the binaries they start.
+4. [x] Carry over nextest's three permanently skipped LiveKit tests by name with their reasons, or fix them.
+5. [x] Swap the CI leg, keeping its name and its report.
+6. [x] Delete the exclusions and TODO files.
 
 ## Testing Plan
 
@@ -173,6 +177,12 @@ None recorded yet.
 ## Decisions & Trade-offs
 
 - This reverses the 2026-12-23 exclusion because its reason, that cargo still runs them, ends with this streak.
+- **The `livekit` config limits a run to four tests against the one server** (`--local_test_jobs=4`, `--test-threads=1`), nextest's width on a four-core runner (one test per process, four at a time). Alternatives: Bazel's unlimited default (37 libtest processes beside each other) or a wider lane; both buy speed with the load-sensitive-server risk the nextest profile documents.
+- **`bazel-capabilities.sh require livekit` checks `docker` and `curl`** — the tools starting or probing the server need. There is no check for "a server is reachable": `scripts/bazel-livekit.sh` starts one, and a test whose server dies fails loudly.
+- **The suite's common room is named per fixture, not per process** (`session_room_cross_host_acceptance`): Bazel runs the `#[serial]` tests of one binary in one process, so daemon generations reused one lobby and fought over the same two fixed instance ids — the duplicate-identity fight the peer registry reads as the peer's departure. nextest never saw it (process-per-test names a fresh room); the change extends the suite's own fresh-per-run protection one level in. `remote_managed_worktree_cross_host_acceptance` and `split_session_resume_acceptance` share the `OnceLock` pattern and passed; if the collision ever bites them, the same change applies.
+- **The three tests nextest permanently skipped are covered, none carried as a Bazel skip**: the testkit's two lib unit tests (`claimed_ports_are_quarantined_until_the_window_passes`, `fresh_ports_skip_quarantined_and_already_used_ones`) were filtered out of the LiveKit leg by its `kind(test)` filterset and already run hermetically on Bazel in `tddy-livekit-testkit-unit`; `clones_a_large_repository_with_every_byte_intact` (`real_git_interop.rs`) is `#[ignore = "throughput probe: seeds and transfers tens of MB on demand"]` — nextest skips ignored tests, libtest does the same, and it stays runnable on demand with `--test_arg=--ignored`.
+- **The e2e leg's LiveKit entries move to the LiveKit filterset** (`rust-e2e.filterset` loses the ten daemon/session/worktree binaries; the LiveKit filterset gains them and `real_git_interop`): the ten ran twice otherwise — under nextest in the e2e shards and under Bazel in this leg — and the e2e shards start no LiveKit server any more. The `kill_livekit_after_seconds` drill input went with the server steps it drove; `scripts/livekit-ci-server.sh stop-after` keeps its own test.
+- **The `Rust LiveKit e2e tests` job runs on ubuntu-24.04 through the Bazel check's recipe** (bazelisk, repository-cache restore, `--config=ci`): Bazel delivers the C/C++ toolchain and media sysroot hermetically (#1369), so the leg needs no nix and no `webrtc-prebuilt` action; the runner's docker starts the server.
 
 ## Refactoring Needed
 
@@ -180,7 +190,13 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+### Acceptance tests and the full LiveKit set (this PR, 2026-12-26)
+
+- `scripts/bazel-livekit.test.ts`: 6/6 pass (Bun). The CI script tests list: 580 pass across four parts; the failures are host-environment ones only — the two known `prebundledDeps` (no `node_modules` here) and five `generated-code` drift-gate tests (`buf` is not on this host's PATH; they pass in the `Generated code` job).
+- **All 37 `livekit` targets ran against a real LiveKit server** (container `tddy-livekit-testkit`, `ws://127.0.0.1:7880`) through `scripts/bazel-livekit.sh`: **37/37 pass, 188 tests, no suite skipped itself and nothing came from a cache** (the targets are tagged `external`, and the run used `--disk_cache=`). Per-suite counts equal the cargo files' non-ignored test functions — nothing silently missing.
+- The cargo leg's own JUnit (master run 51437904496): 83 tests across the 26 compat/testkit suites — the same 26 suites now run the same counts under Bazel. The other 11 suites ran in the e2e/unit shards; the sampled JUnit predates #1325's split of `real_git_interop.rs` out of `remote_git_livekit_acceptance.rs` (12 → 8 + 4), which is why two counts differ from that sample — against the current files, Bazel runs every non-ignored test of all 37.
+- Scoped Bazel gates, one crate at a time, `--jobs=8`: `//packages/tddy-worktree-service:all --test_tag_filters=-nonhermetic` 27/27 (its support module changed); clippy `-Dwarnings` + rustfmt aspects clean on its changed targets; `//tools/flat-dependencies/...` 3/3; `bz query 'kind("rust_test", //packages/...)'` loads with 1865 targets (1828 before, +37 livekit).
+- Only CI can prove: the rewritten `Rust LiveKit e2e tests` job's own behaviour on a runner (docker, the Bazel cache restore, the JUnit publish), arm64, and macOS.
 
 ## TODO
 
@@ -192,11 +208,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
