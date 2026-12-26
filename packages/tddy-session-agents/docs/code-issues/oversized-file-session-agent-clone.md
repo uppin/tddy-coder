@@ -16,6 +16,7 @@
 | 2026-10-04 | 1,157 | 1,158 → 1,157 after `#e2e-leg` 2/5 (#579): `SessionAgentCloneSpec.common_room_slot` becomes `common_room` and holds a `CommonRoom`. Not grown; unchanged class |
 | 2026-10-20 | 1,156 | 1,157 → 1,156 after `#satellite` 11/13 (#633): the clone joins through `RoomConnector` and self-mints through `RoomTokenMinter`, and the join builder `clone_room_join` lives in `room_access.rs`. Not grown. The module names no LiveKit crate; the two-sides split is still open, and #633's Boundaries forbid it |
 | 2026-11-27 | 1,160 | 1,156 → 1,160 by #1048 (`#fs-port` 4/13): the mirror-marker write goes through `tddy_fs::DiskFs` (+4/−1: the `use tddy_fs::Fs as _` line, the two-line justifying comment, and the longer `DiskFs.write` call — the mirror below is opened on the real disk by `tddy-session-sync`, so the marker must land on the same filesystem; `cargo fmt` in the same stage +1). Incidental port growth, not logic; the lifecycle-vs-hosted-clone seam is still undesigned. Deferred to the `#fs-port` sweep node (see `docs/dev/todo/2026-11-27-fs-port-oversized-files-grown-while-over.md`) |
+| 2026-12-26 | 1,164 → 1,169 | **worse** by 5: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 
 ## What the tool found
 
