@@ -3,7 +3,7 @@
 **Date**: 2026-12-25
 **Status**: 🚧 In Progress
 **Type**: Refactor
-**Complexity**: 4 — 13 crate(s), 13 allowlist row(s) cut, constructor/port threading across crate boundaries
+**Complexity**: 4 — 13 crate(s), 12 allowlist row(s) cut, constructor/port threading across crate boundaries
 **Snapshot mode:** full
 **PR**: [#1377](https://github.com/uppin/tddy-coder/pull/1377) · **Branch**: `feature/flat-deps/git-program-callers` · **Title**: `refactor(git-exec): pass the git program to projects, work-queue, worktree-service, agent-launch and nine more (#flat-deps 7/15)`
 
@@ -32,7 +32,7 @@ Full codebase exploration that grounded this plan: [initial-discovery.md](./2026
 
 ## Summary
 
-Cuts 13 deep → deep edge(s) of the flat-dependency allowlist ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour. Same move as n2 for the thirteen crates; the wiring nodes resolve the program once. `tddy-session-lifecycle` (P528) and `tddy-daemon-rpc` (P462) wait for `#1343`/`#1345`.
+Cuts 12 deep → deep edge(s) (planned 13; `P541` kept, see § Decisions) of the flat-dependency allowlist ([`docs/dev/guides/flat-dependencies.md`](../guides/flat-dependencies.md) § The rule) without changing behaviour. Same move as n2 for the thirteen crates; the wiring nodes resolve the program once. `tddy-session-lifecycle` (P528) and `tddy-daemon-rpc` (P462) wait for `#1343`/`#1345`.
 
 ## Background
 
@@ -128,10 +128,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors (the git stub of `tddy-workspace-bins`)
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -161,6 +161,15 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-git-program-callers.txt` (
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **P541 kept; 12 rows cut, not 13 (orchestrator, 2026-12-25).** `tddy-session-sync` is its own program, so nothing above it can resolve git for it. A later node moves it and `tddy-index-daemon` into whole parts and cuts `P439` with `P541`. Alternative: resolve inside the crate, which keeps the edge.
+- **`T63` cut through the test stub**: `tddy-daemon-sandbox`'s tests take `tddy_workspace_bins::git_stub::git_program()`.
+- **The contract part gained `GitResolver` and `GIT_BIN_ENV`.** Port structs take a lazy resolver where the previous code resolved git only when it ran it; constructors and free functions take `&GitProgram`. Alternative: resolve eagerly everywhere, which would make ports fail where nothing runs git.
+- **`tddy-daemon-livekit` and the workflow recipe structs take the program at construction**, so the recipes are no longer `Copy`/`Default`.
+- **One change of failure timing**: an invalid `TDDY_GIT_BIN` is now refused when the daemon or desktop app starts (and where a service is wired), not at the first git call. Best-effort paths that now resolve first (tear-down, session listing, chain health, default remote) report the failure as they reported a failed git call. No fallback is added.
+- **`tddy-session-lifecycle` (`P528`) and `tddy-daemon-rpc` (`P462`) keep their rows** and resolve through `tddy_git_exec`.
+- **Spawn guards** of `tddy-worktree-service`, `tddy-tool-engine` and `tddy-work-queue` also match `.command()` / `.tokio_command()`, so the sites they allow stay guarded after the rename.
+- **Acceptance list**: the `tddy-worktree-service:test-real_git_interop` line is removed, because `#1392` (in master) excluded that target from Bazel.
+- **Rebase onto master (orchestrator, 2026-12-25)**: after `#1372` landed, the branch was restacked onto master; `origin/master..HEAD` holds this node's commits only.
 
 ## TODO
 
@@ -169,6 +178,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-git-program-callers.txt` (
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
