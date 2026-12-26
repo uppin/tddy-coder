@@ -58,13 +58,11 @@ in the leg (~38–41 s) is one of these: `extract_method_signature_acceptance::n
 - `common_room_set_metadata_handshake_repro` spends 12 s on purpose: a **negative** assertion that the
   room slot stays populated for 12 s after the initial fill (the SDK's signalling timeout is 5 s). It is
   the property under test. Leave it, or shorten the window with a stated margin over 5 s.
-- The LiveKit override in `.config/nextest.toml` (`slow-timeout` only) still lists seven
-  `package(tddy-daemon) and binary(…)` pairs for binaries that moved to `tddy-daemon-livekit`,
-  `tddy-worktree-service` and `tddy-session-lifecycle`. The package-less `binary(…)` entries keep the
-  match correct, but rewrite those pairs under their real owners. Since [#1410](https://github.com/uppin/tddy-coder/pull/1410)
-  the override matches nothing that runs — every suite it names is a `livekit` Bazel target and none
-  runs under nextest any more — so the override and its pin test
-  (`the_livekit_override_kills_a_stuck_test`) can be deleted together in a nextest-cleanup change.
+- ~~The LiveKit override in `.config/nextest.toml` (`slow-timeout` only) still lists seven
+  `package(tddy-daemon) and binary(…)` pairs for binaries that moved~~ — resolved by removal: since
+  [#1410](https://github.com/uppin/tddy-coder/pull/1410) no suite it names runs under nextest any
+  more (every one is a `livekit` Bazel target), so the override matched nothing and was deleted with
+  its pin test (`the_livekit_override_kills_a_stuck_test`).
 - `session_agent_remote_acceptance::restores_a_clone_that_diverged_and_says_so` (`FIXME(flaky)`)
   reads the divergences as soon as it sees the restored file. The mirror sends the divergence report
   only after restoring it (`tddy-session-agents/src/session_agent_clone.rs`). Wait, within a bound,

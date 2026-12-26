@@ -172,7 +172,12 @@ process**; a test that builds the same thing in process does not. A test belongs
 only through its package: it is a suite in `tddy-livekit-compat-tests` (or the testkit's own suite
 in `tddy-livekit-testkit`) whose job is to prove a LiveKit adapter connects and honours the RPC
 contract — or one of the daemon, session-lifecycle and worktree-service suites named there
-individually, the last crates whose LiveKit suites run against a server. Logic suites never go
+individually, the last crates whose LiveKit suites run against a server. The package terms carry
+`not binary(…)` exclusions for the suites of those two packages that need no server
+(`livekit_test_placement`, `livekit_tests_use_unique_rooms`, `unique_room`): they run in
+`Rust tests`, and a new serverless suite of either package must join a `not` term or it runs in no
+cargo leg — the script test `scripts/bazel-livekit.test.ts` ("and no other suite are selected by the
+LiveKit filterset") fails when the filterset selects anything but the 37. Logic suites never go
 there — they run in the crate that owns the logic, over a cheap
 transport, in `Rust tests`. The logic suites still converting onto those transports are named in
 `tddy-livekit-compat-tests`' placement test. The `tddy-e2e` package is named for its purpose, but
@@ -183,7 +188,9 @@ When you add a test that uses the restructuring harness or spawns one of those b
 binary to the e2e filterset. When you add a LiveKit contract suite, add it to
 `tddy-livekit-compat-tests` — the package term in the LiveKit filterset selects it, and its Bazel
 target (a `nonhermetic_tests` entry of the crate's `BUILD.bazel`) is what `scripts/bazel-livekit.sh`
-runs. LiveKit tests run in parallel; none belongs in a
+runs. A `binary()` term is package-qualified whenever the binary name exists in more than one
+package (`real_git_interop` is `tddy-worktree-service`'s, not `tddy-agent-launch`'s; a bare term
+would drop the other package's suite from the cargo legs). LiveKit tests run in parallel; none belongs in a
 serial test-group (any group with `max-threads = 1`). The script test
 `scripts/nextest-serial-groups.test.ts` checks it, in the `Generated code` job: it fails if a binary that starts the
 LiveKit testkit is put in a serial group, or if a serial group's filter names a binary or package
@@ -216,7 +223,7 @@ made required, a red `Rust e2e tests` does not block a merge.
 - **Per shard**, on each shard's step summary: the run's wall time, each test binary with its time and
   test count, the 20 slowest tests, and the `rust-analyzer` group's serial sum against the run's wall
   time. A shard whose wall time is much above its group's serial sum is waiting on something other than
-  the group (CPU, or a slow LiveKit test); a shard at about 100% is bound by the group, and more shards
+  the group (CPU, or a slow test outside the group); a shard at about 100% is bound by the group, and more shards
   would help. Read from the JUnit nextest already wrote (`scripts/ci-e2e-timing.ts junit`), so it adds
   no run time.
 - **Across shards**, on the `Rust e2e tests` summary: the same tables merged

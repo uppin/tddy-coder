@@ -128,6 +128,35 @@ describe("the LiveKit suites", () => {
     // Then
     expect(suites).toHaveLength(37);
   });
+
+  test("and no other suite are selected by the LiveKit filterset, so every suite runs in one place", async () => {
+    // Given the LiveKit filterset, the workspace's integration-test binaries, and each acceptance
+    // label's package name read from the workspace.
+    const { parseFilterset, matches } = await import("./nextest-filterset");
+    const { testBinaries, workspacePackages } = await import("./nextest-serial-groups");
+
+    const packageOf = new Map(
+      workspacePackages(ROOT).map(({ name, dir }) => [dir.slice(ROOT.length + 1), name]),
+    );
+    const labels = acceptanceLines()
+      .filter(([directive, tag]) => directive === "nonhermetic-test" && tag === "livekit")
+      .map(([, , label]) => label);
+    const expected = labels.map((label) => {
+      const [, path, binary] = label.match(/^\/\/(packages\/[^:]+):nonhermetic-test-(.+)$/)!;
+      return `${packageOf.get(path)}::${binary}`;
+    });
+
+    // When the filterset is evaluated against the real workspace.
+    const filter = parseFilterset(await Bun.file(join(ROOT, ".config/rust-livekit-e2e.filterset")).text());
+    const selected = testBinaries(ROOT)
+      .filter((binary) => matches(filter, binary))
+      .map((binary) => `${binary.package}::${binary.binary}`);
+
+    // Then it names exactly the 37 suites the acceptance lists run through scripts/bazel-livekit.sh —
+    // no guard suite that needs no server (it runs in `Rust tests`), no same-named suite of another
+    // package (a bare binary() term would drop it from the cargo legs).
+    expect(selected.sort()).toEqual([...expected].sort());
+  });
 });
 
 describe("the Rust LiveKit e2e tests check", () => {

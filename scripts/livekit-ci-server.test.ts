@@ -3,9 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const REPO_ROOT = join(import.meta.dir, "..");
 const SERVER_SCRIPT = join(import.meta.dir, "livekit-ci-server.sh");
-const NEXTEST_CONFIG = join(REPO_ROOT, ".config", "nextest.toml");
 
 /**
  * A sandbox in which `docker` and `curl` are stubs that record what they were asked and answer as
@@ -118,17 +116,5 @@ describe("stopping the server", () => {
     expect(first.docker).toMatch(/rm -f/);
     expect(first.status).toBe(0);
     expect(second.status).toBe(0);
-  });
-});
-
-describe("hang protection", () => {
-  test("the_livekit_override_kills_a_stuck_test", () => {
-    const config = readFileSync(NEXTEST_CONFIG, "utf8");
-
-    const overrides = config.split("[[profile.ci.overrides]]").slice(1);
-    const livekitOverride = overrides.find((block) => /package\(tddy-livekit-testkit\)/.test(block));
-
-    expect(livekitOverride).toBeDefined();
-    expect(livekitOverride).toMatch(/slow-timeout\s*=\s*\{[^}]*terminate-after/);
   });
 });
