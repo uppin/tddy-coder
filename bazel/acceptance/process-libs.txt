@@ -38,11 +38,4 @@ test //packages/tddy-subagent-worktree:test-fs_port
 build //packages/tddy-acp-stub:tddy-acp-stub
 build //packages/tddy-git-clone:tddy-git-clone
 test //packages/tddy-git-clone:test-fs_port
-excluded packages/tddy-sandbox/tests/context_manifest_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-sandbox.md
-excluded packages/tddy-subagent-worktree/tests/caller_sync_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/conversation_worktree_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/diff_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/range_pull_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/reset_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/run_in_conversation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
-excluded packages/tddy-subagent-worktree/tests/subagent_lineage_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-subagent-worktree.md
+test //packages/tddy-subagent-worktree:test-run_in_conversation_acceptance
