@@ -15,12 +15,13 @@ if [[ $# -eq 0 ]]; then
   exit 2
 fi
 
-# The directories of the root manifest's `members` list, comments removed.
+# The directories of the root manifest's `members` list. Comments go first: a `]` in one does not end
+# the list.
 members=()
 while IFS= read -r member; do
   members+=("$ROOT/$member/Cargo.toml")
-done < <(sed -n '/^members[[:space:]]*=[[:space:]]*\[/,/]/p' "$ROOT/Cargo.toml" |
-  sed 's/#.*//' | grep -o '"[^"]*"' | tr -d '"')
+done < <(sed 's/#.*//' "$ROOT/Cargo.toml" |
+  sed -n '/^members[[:space:]]*=[[:space:]]*\[/,/]/p' | grep -o '"[^"]*"' | tr -d '"')
 
 # `<package name><TAB><directory>` of every member, in the order of the list.
 table="$(awk -v root="$ROOT/" '

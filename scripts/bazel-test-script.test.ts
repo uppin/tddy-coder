@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
 
@@ -40,6 +41,23 @@ describe("bazel-package.sh", () => {
     // Then
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("tddy-nonesuch");
+  });
+
+  test("reads past a bracket in a comment of the members list", () => {
+    // Given
+    const checkout = mkdtempSync(join(tmpdir(), "bazel-package-"));
+    mkdirSync(join(checkout, "scripts"));
+    mkdirSync(join(checkout, "packages", "last"), { recursive: true });
+    copyFileSync(join(import.meta.dir, "bazel-package.sh"), join(checkout, "scripts", "bazel-package.sh"));
+    writeFileSync(join(checkout, "Cargo.toml"), '[workspace]\nmembers = [\n    # [excluded]\n    "packages/last",\n]\n');
+    writeFileSync(join(checkout, "packages", "last", "Cargo.toml"), '[package]\nname = "the-last"\n');
+
+    // When
+    const result = spawnSync("bash", [join(checkout, "scripts", "bazel-package.sh"), "the-last"], { encoding: "utf8" });
+    rmSync(checkout, { recursive: true, force: true });
+
+    // Then
+    expect(result.stdout).toBe("//packages/last\n");
   });
 });
 
@@ -102,6 +120,61 @@ describe("bazel-test.sh", () => {
     // Then
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("parses_a_plam");
+  });
+
+  test("a name that matches only an ignored test is a match", () => {
+    // Given
+    const bazel = aFakeBazel({ prints: { test: "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured\n" } });
+
+    // When
+    const result = run("bazel-test.sh", ["-p", "tddy-core", "--", "an_ignored_test"], bazel);
+
+    // Then
+    expect(result.status).toBe(0);
+  });
+
+  test("a name that matches nothing says which tests are not in the run", () => {
+    // Given
+    const bazel = aBazelRunning(0);
+
+    // When
+    const result = run("bazel-test.sh", ["-p", "tddy-vm", "--", "a_test_that_needs_qemu"], bazel);
+
+    // Then
+    expect(result.stderr).toContain("host capability");
+  });
+
+  test("--test naming a test that needs a host capability says how to run it", () => {
+    // Given
+    const bazel = aFakeBazel({
+      prints: {
+        test: "ERROR: no such target '//packages/tddy-vm:test-library_unit': not declared in package\n",
+        query: 'rust_test(\n  name = "nonhermetic-test-library_unit",\n  tags = ["external", "no-sandbox", "nonhermetic", "qemu"],\n)\n',
+      },
+      exits: { test: 1 },
+    });
+
+    // When
+    const result = run("bazel-test.sh", ["-p", "tddy-vm", "--test", "library_unit"], bazel);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("--config=qemu //packages/tddy-vm:nonhermetic-test-library_unit");
+  });
+
+  test("--test naming a test Bazel does not build says so", () => {
+    // Given
+    const bazel = aFakeBazel({
+      prints: { test: "ERROR: no such target '//packages/tddy-vm:test-library_unit': not declared in package\n" },
+      exits: { test: 1, query: 7 },
+    });
+
+    // When
+    const result = run("bazel-test.sh", ["-p", "tddy-vm", "--test", "library_unit"], bazel);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("excluded_tests");
   });
 
   test("a package no manifest declares is refused before Bazel runs", () => {

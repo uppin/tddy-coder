@@ -13,8 +13,9 @@
 # Bazel has cached is printed, not run again.
 #
 # Output goes to the terminal and to .verify-result.txt. The exit status is Bazel's, except that a name
-# filter which matched no test anywhere fails: a green run of nothing is the wrong answer. Exit 2 for an
-# argument this does not take or a package or test that does not exist (Bazel not run).
+# filter which matched no test anywhere fails: a green run of nothing is the wrong answer. `--test`
+# naming a file this leaves out also says why, and how to run it. Exit 2 for an argument this does not
+# take or a package or test that does not exist (Bazel not run).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -131,6 +132,29 @@ if [[ ${#targets[@]} -eq 0 ]]; then
   fi
 fi
 
+# `--test` asks for `:test-<name>`. A file that needs a host capability has `:nonhermetic-test-<name>`
+# instead, and one in `excluded_tests` has no target: Bazel only says "no such target" of either.
+explain_left_out() {
+  local target package name rule tag
+  for target in "${targets[@]}"; do
+    [[ "$target" == *:test-* ]] || continue
+    package="${target%%:*}"
+    name="${target#*:test-}"
+    [[ -f "$ROOT/${package#//}/tests/$name.rs" ]] || continue
+    grep -qF "no such target '$target'" "$RESULT" || continue
+    rule="$("$ROOT/scripts/bazel-run.sh" query --output=build "$package:nonhermetic-test-$name" 2>/dev/null)" || rule=""
+    tag="$(grep -o 'tags = \[[^]]*\]' <<<"$rule" | grep -o '"[^"]*"' | tr -d '"' |
+      grep -vxE 'external|no-sandbox|nonhermetic' | head -n 1 || true)"
+    if [[ -n "$tag" ]]; then
+      echo "bazel-test: tests/$name.rs of $package needs a host capability, so it is not in this run." \
+        "Run it with: bazel test --config=$tag $package:nonhermetic-test-$name" \
+        "(docs/dev/guides/bazel.md, Non-hermetic tests)"
+    else
+      echo "bazel-test: tests/$name.rs of $package is not built by Bazel (excluded_tests in its BUILD.bazel)"
+    fi
+  done
+}
+
 environment=()
 for name in RUST_LOG RUST_BACKTRACE; do
   [[ -z "${!name:-}" ]] || environment+=("--test_env=$name=${!name}")
@@ -143,15 +167,20 @@ status=0
   status=${PIPESTATUS[0]}
   [[ "$status" -ne 0 ]] || status=1
 }
-[[ "$status" -eq 0 ]] || exit "$status"
+if [[ "$status" -ne 0 ]]; then
+  explain_left_out | tee -a "$RESULT" >&2
+  exit "$status"
+fi
 
-# Bazel passes a test target whose binary was told to run nothing, so a mistyped name is green.
+# Bazel passes a test target whose binary was told to run nothing, so a mistyped name is green. A test
+# that matched and is ignored counts: it exists, and the output says it did not run.
 if [[ ${#filters[@]} -gt 0 && "$listing" == false ]]; then
-  ran="$(awk '/^test result: / {
-    for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") count += $(i - 1)
+  matched="$(awk '/^test result: / {
+    for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;" || $i == "ignored;") count += $(i - 1)
   } END { print count + 0 }' "$RESULT")"
-  if [[ "$ran" -eq 0 ]]; then
-    echo "bazel-test: no test matched '${filters[*]}' in ${targets[*]}: nothing ran" |
+  if [[ "$matched" -eq 0 ]]; then
+    echo "bazel-test: no test matched '${filters[*]}' in ${targets[*]}: nothing ran. Tests that need a" \
+      "host capability, and files in a BUILD.bazel's excluded_tests, are not in this run." |
       tee -a "$RESULT" >&2
     exit 1
   fi

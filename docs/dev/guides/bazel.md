@@ -39,7 +39,8 @@ scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_serve
 
 `release` is `bazel build -c opt`. Each output is **copied**, mode 755, to its Cargo name, so `./install`,
 `publish.sh`, the dev configs and the test fixtures read `target/<profile>` as before. A symlink would not do:
-on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. The script runs
+on Linux `current_exe()` resolves it into Bazel's output tree, where a binary has no siblings. A binary that has
+not changed is left in place, so a process started from it can still start itself again. The script runs
 Bazel through `scripts/bazel-run.sh` (empty environment, no nix, the committed version); `TDDY_BAZEL` names a
 `bazel` or `bazelisk` kept off that `PATH`. It needs neither nix nor bun. To add a shipped binary, add its row.
 
@@ -70,14 +71,16 @@ What differs from a binary cargo builds, and matters to product code:
 | `./test -- --ignored`, `--nocapture`, `--exact`, `--test-threads=1`, … | `--test_arg` for each |
 
 - Every call is one `bazel test --keep_going --test_output=all --test_tag_filters=-nonhermetic`, written to
-  `.verify-result.txt`; the exit status is Bazel's. A name that ran no test anywhere fails, because Bazel passes a
-  test binary that was told to run nothing.
+  `.verify-result.txt`; the exit status is Bazel's. A name that matched no test anywhere fails, because Bazel passes a
+  test binary that was told to run nothing. A test that matched and is `#[ignore]`d counts as matched.
 - **What it leaves out**: targets tagged `nonhermetic` (run them by label with their `--config`,
   [§ Non-hermetic tests](#non-hermetic-tests)) and the files a `BUILD.bazel` lists in `excluded_tests`, which have no
-  target — `--test` naming one is Bazel's `no such target`. CI's cargo jobs still run those.
+  target. `--test` naming one fails, and says which of the two it is, with the `--config` command for the first. A test
+  name that only those hold matches nothing. CI's cargo jobs still run the excluded files.
 - Tests run in parallel, as on CI; cargo's `./test` passed `--test-threads=1`. An unchanged target that passed is
-  reported `(cached)`, with its log. `RUST_LOG` and `RUST_BACKTRACE` reach the tests; other variables of the shell
-  do not.
+  reported `(cached)`, with its log, and the last line says how many ran (`Executed 0 out of 6 tests`).
+  `scripts/bazel-run.sh test --nocache_test_results <label>` runs one again. `RUST_LOG` and `RUST_BACKTRACE` reach the
+  tests; other variables of the shell do not.
 - No nix and no cargo: `TDDY_BAZEL` names a launcher kept off the default `PATH`.
 
 `./web-dev`, `./desktop-dev` and `./run-index-daemon` stage what they start into `target/debug` with

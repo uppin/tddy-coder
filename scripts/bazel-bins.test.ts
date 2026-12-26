@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
@@ -26,8 +26,7 @@ function aBazelThatBuilds(outputs: Record<string, string>): FakeBazel {
   });
 }
 
-function stage(bazel: FakeBazel, args: string[]) {
-  const out = mkdtempSync(join(tmpdir(), "bazel-bins-"));
+function stage(bazel: FakeBazel, args: string[], out = mkdtempSync(join(tmpdir(), "bazel-bins-"))) {
   const run = spawnSync("bash", [SCRIPT, ...args, "--out", out], {
     cwd: ROOT,
     env: { PATH: process.env.PATH, HOME: process.env.HOME, ...bazel.env },
@@ -163,6 +162,51 @@ describe("bazel-bins.sh", () => {
     // Then
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("tddy-askpass");
+  });
+});
+
+describe("bazel-bins.sh over what is already staged", () => {
+  const ASKPASS_OUTPUT = "bazel-out/k8-fastbuild/bin/packages/tddy-askpass/bin-tddy-askpass";
+  const ONE_BINARY = ["--profile", "debug", "--bin", "tddy-askpass"];
+
+  test("leaves an unchanged binary's file alone, so a process started from it still has its path", () => {
+    // Given
+    const bazel = aBazelThatBuilds({ [ASKPASS]: ASKPASS_OUTPUT });
+    const first = stage(bazel, ONE_BINARY);
+    const inode = statSync(join(first.out, "tddy-askpass")).ino;
+
+    // When
+    const second = stage(bazel, ONE_BINARY, first.out);
+
+    // Then
+    expect(second.status).toBe(0);
+    expect(statSync(join(first.out, "tddy-askpass")).ino).toBe(inode);
+  });
+
+  test("replaces a binary that changed", () => {
+    // Given
+    const out = mkdtempSync(join(tmpdir(), "bazel-bins-"));
+    writeFileSync(join(out, "tddy-askpass"), "an older build", { mode: 0o755 });
+
+    // When
+    stage(aBazelThatBuilds({ [ASKPASS]: ASKPASS_OUTPUT }), ONE_BINARY, out);
+
+    // Then
+    expect(readFileSync(join(out, "tddy-askpass"), "utf8")).toBe(ASKPASS);
+  });
+
+  test("copies through a file of its own, not one another run may be writing", () => {
+    // Given
+    const out = mkdtempSync(join(tmpdir(), "bazel-bins-"));
+    const anotherRuns = join(mkdtempSync(join(tmpdir(), "bazel-bins-other-")), "half-written");
+    writeFileSync(anotherRuns, "another run's copy");
+    symlinkSync(anotherRuns, join(out, "tddy-askpass.staging"));
+
+    // When
+    stage(aBazelThatBuilds({ [ASKPASS]: ASKPASS_OUTPUT }), ONE_BINARY, out);
+
+    // Then
+    expect(readFileSync(anotherRuns, "utf8")).toBe("another run's copy");
   });
 });
 
