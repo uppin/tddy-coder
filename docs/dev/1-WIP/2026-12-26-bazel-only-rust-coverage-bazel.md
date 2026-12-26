@@ -204,7 +204,7 @@ Scoped, with Bazel and Bun on a Linux x86_64 host; no cargo.
   pass. clippy and rustfmt aspects with `-Dwarnings` on both packages: clean.
 - Script tests of the Bazel check: pass.
 - Real captures with the built `tddy-tools`: `tddy-askpass` 2 tests, 1 file; `tddy-code-analysis` 76 tests,
-  14 files, 362 functions of which 288 entered, report join 71.5% (259 of 362); `tddy-supervisor` 340 tests,
+  15 files, 363 functions of which 289 entered, report join 71.6% (260 of 363); `tddy-supervisor` 340 tests,
   56 files, none failed.
 - Not checked: that a Bazel capture reports the same functions as a cargo capture of the same crate (no cargo
   here); macOS; the step on a GitHub runner.
