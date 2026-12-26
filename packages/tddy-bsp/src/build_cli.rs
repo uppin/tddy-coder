@@ -22,6 +22,7 @@ use tddy_build::executor::{BuildTools, ExecuteOptions};
 use tddy_build::service::{build_json_with_tools, build_list_json, BuildListQuery};
 use tddy_core::toolcall::dispatch_toolcall;
 use tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox;
+use tddy_fs_contract::Fs;
 
 use crate::plugins::plugin_registry;
 
@@ -82,7 +83,7 @@ pub struct BuildArgs {
     pub hermetic: bool,
 }
 
-pub async fn run_build_list(args: BuildListArgs) -> Result<()> {
+pub async fn run_build_list(fs: Arc<dyn Fs>, args: BuildListArgs) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         return relay_build_list(Path::new(&socket_path), &args, &repo_dir).await;
@@ -92,12 +93,13 @@ pub async fn run_build_list(args: BuildListArgs) -> Result<()> {
         limit: args.limit,
         offset: args.offset,
     };
-    let value = build_list_json(&repo_dir, &query).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let value = build_list_json(fs.as_ref(), &repo_dir, &query)
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     println!("{}", serde_json::to_string(&value)?);
     Ok(())
 }
 
-pub async fn run_build(args: BuildArgs) -> Result<()> {
+pub async fn run_build(fs: Arc<dyn Fs>, args: BuildArgs) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         // The relayed build runs in the session's process, which does not take this flag: running
@@ -110,12 +112,12 @@ pub async fn run_build(args: BuildArgs) -> Result<()> {
         return relay_build(Path::new(&socket_path), &args, &repo_dir).await;
     }
     let registry = plugin_registry();
-    let tools = local_build_tools()?;
+    let tools = local_build_tools(Arc::clone(&fs))?;
     let opts = ExecuteOptions {
         no_cache: args.no_cache,
         dry_run: args.dry_run,
         hermetic: args.hermetic,
-        ..ExecuteOptions::default()
+        ..ExecuteOptions::on(fs)
     };
     let value = build_json_with_tools(
         &repo_dir,
@@ -134,10 +136,14 @@ pub async fn run_build(args: BuildArgs) -> Result<()> {
 /// The tools a local build resolves against: the built-ins with `<tddyhome>/tools` overrides, read
 /// against this process. A `sandbox: true` action, or every action of a `--hermetic` run, is jailed
 /// under `<tddyhome>/build-jails`.
-fn local_build_tools() -> Result<BuildTools> {
+fn local_build_tools(fs: Arc<dyn Fs>) -> Result<BuildTools> {
     let home = tddy_home()?;
-    let tools = BuildTools::load(&home.join("tools"), Arc::new(ProcessToolHost))
-        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let tools = BuildTools::load(
+        fs.as_ref(),
+        &home.join("tools"),
+        Arc::new(ProcessToolHost::new(Arc::clone(&fs))),
+    )
+    .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     Ok(tools.with_sandbox(Arc::new(DaemonActionSandbox::new(home.join("build-jails")))))
 }
 

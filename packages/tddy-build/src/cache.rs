@@ -146,24 +146,10 @@ pub fn compute_run_cache_key(
 
 /// Load the cache entry for `{target_id}/{action_id}`, returning it only when its
 /// recorded key matches `expected_key` and every output path still exists.
-pub fn lookup_cache(
-    repo_root: &Path,
-    target_id: &str,
-    action_id: &str,
-    expected_key: &str,
-) -> Option<ActionCacheEntry> {
-    lookup_cache_on(
-        &tddy_fs::DiskFs,
-        repo_root,
-        target_id,
-        action_id,
-        expected_key,
-    )
-}
-
-/// [`lookup_cache`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn lookup_cache_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     target_id: &str,
     action_id: &str,
@@ -184,19 +170,10 @@ pub fn lookup_cache_on(
     Some(entry)
 }
 
-/// Atomically persist `entry` for `target_id`.
-pub fn persist_cache(
-    repo_root: &Path,
-    target_id: &str,
-    entry: &ActionCacheEntry,
-) -> Result<(), BuildError> {
-    persist_cache_on(&tddy_fs::DiskFs, repo_root, target_id, entry)
-}
-
-/// [`persist_cache`] through the filesystem port: the port's atomic write is the
+/// [`persist_cache_on`] through the filesystem port: the port's atomic write is the
 /// same create-temp-then-rename this persisted with by hand.
 pub fn persist_cache_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     target_id: &str,
     entry: &ActionCacheEntry,
@@ -437,8 +414,8 @@ mod tests {
         };
 
         // When
-        persist_cache(root, "pkg:bin", &entry).expect("persist");
-        let hit = lookup_cache(root, "pkg:bin", &action.id, &key);
+        persist_cache_on(&tddy_fs_testing::DiskFs, root, "pkg:bin", &entry).expect("persist");
+        let hit = lookup_cache_on(&tddy_fs_testing::DiskFs, root, "pkg:bin", &action.id, &key);
 
         // Then
         assert!(hit.is_some(), "matching key with existing output is a hit");
@@ -467,16 +444,23 @@ mod tests {
             target_id: "pkg:bin".to_string(),
             ..Default::default()
         };
-        persist_cache(root, "pkg:bin", &entry).unwrap();
+        persist_cache_on(&tddy_fs_testing::DiskFs, root, "pkg:bin", &entry).unwrap();
 
         // When / Then
         assert!(
-            lookup_cache(root, "pkg:bin", &action.id, "sha256:deadbeef").is_none(),
+            lookup_cache_on(
+                &tddy_fs_testing::DiskFs,
+                root,
+                "pkg:bin",
+                &action.id,
+                "sha256:deadbeef"
+            )
+            .is_none(),
             "stale key must miss"
         );
         std::fs::remove_file(root.join("out/bin")).unwrap();
         assert!(
-            lookup_cache(root, "pkg:bin", &action.id, &key).is_none(),
+            lookup_cache_on(&tddy_fs_testing::DiskFs, root, "pkg:bin", &action.id, &key).is_none(),
             "missing declared output must miss"
         );
     }

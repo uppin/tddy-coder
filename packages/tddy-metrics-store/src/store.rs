@@ -122,7 +122,7 @@ impl std::error::Error for StoreError {}
 
 /// The day files under one directory.
 pub struct MetricsStore {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     dir: PathBuf,
     config: StoreConfig,
     writer: std::sync::Mutex<Option<(String, rusqlite::Connection)>>,
@@ -132,7 +132,7 @@ impl MetricsStore {
     /// Open the store in `dir` (created if missing), deleting day files past the retention as of
     /// `now`.
     pub fn open(
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         dir: &Path,
         config: StoreConfig,
         now: SystemTime,

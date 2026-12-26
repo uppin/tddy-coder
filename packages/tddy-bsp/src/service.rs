@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_build::capabilities::BuildMode;
+use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::bsp::{
     ActionOutcome, BspService as BspServiceTrait, BuildTarget, BuildTargetActionRequest,
@@ -54,6 +55,8 @@ pub struct BspServiceImpl {
     pub repo_root: PathBuf,
     /// The tddy data dir (action-manifest store root) the populate scan reads.
     pub tddy_data_dir: PathBuf,
+    /// The filesystem port the builds go through.
+    fs: Arc<dyn Fs>,
     /// The task registry the populate scan is spawned on.
     task_registry: TaskRegistry,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
@@ -61,11 +64,17 @@ pub struct BspServiceImpl {
 }
 
 impl BspServiceImpl {
-    pub fn new(session_dir: PathBuf, repo_root: PathBuf, tddy_data_dir: PathBuf) -> Self {
+    pub fn new(
+        fs: Arc<dyn Fs>,
+        session_dir: PathBuf,
+        repo_root: PathBuf,
+        tddy_data_dir: PathBuf,
+    ) -> Self {
         Self {
             session_dir,
             repo_root,
             tddy_data_dir,
+            fs,
             task_registry: TaskRegistry::new(),
             catalog: Mutex::new(None),
         }
@@ -173,6 +182,7 @@ impl BspServiceImpl {
         // Compile (a pure artifact producer) is safely cacheable.
         let no_cache = request.no_cache || mode != BuildMode::Compile;
         match tddy_build::service::build_json(
+            Arc::clone(&self.fs),
             &self.repo_root,
             target_id,
             no_cache,

@@ -55,7 +55,14 @@ fn coding_agents_with_stubs(dir: &Path) -> HostCodingAgents {
             (var, stub.to_string_lossy().into_owned())
         })
         .collect::<Vec<(String, String)>>();
-    HostCodingAgents::new(registry, Arc::new(a_tool_host().with_envs(env).build()))
+    HostCodingAgents::new(
+        registry,
+        Arc::new(
+            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                .with_envs(env)
+                .build(),
+        ),
+    )
 }
 
 fn a_sandboxed_claude_session() -> ASandboxedSession {

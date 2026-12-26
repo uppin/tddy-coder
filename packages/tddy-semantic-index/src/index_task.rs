@@ -24,7 +24,7 @@ pub struct SemanticIndexTask<E: Embedder> {
     /// The embedder used to vectorize chunks (same one the query is embedded with at search time).
     pub embedder: E,
     /// The filesystem port the walk and the store's parent directory run through.
-    pub fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl<E: Embedder> SemanticIndexTask<E> {

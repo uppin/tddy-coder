@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use tddy_sandbox::SandboxSpec;
-use tddy_sandbox_cgroups::{spawn, unprivileged_userns_available};
+use tddy_sandbox_cgroups::{spawn_on, unprivileged_userns_available};
 
 #[test]
 fn runs_as_root_in_an_isolated_user_and_network_namespace() {
@@ -48,7 +48,9 @@ fn runs_as_root_in_an_isolated_user_and_network_namespace() {
     };
 
     // When
-    let mut child = spawn(spec).expect("spawn rootless jail").into_child();
+    let mut child = spawn_on(std::sync::Arc::new(tddy_fs_testing::DiskFs), spec)
+        .expect("spawn rootless jail")
+        .into_child();
     let status = child.wait().expect("await jailed process");
 
     // Then

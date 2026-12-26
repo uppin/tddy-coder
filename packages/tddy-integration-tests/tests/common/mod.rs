@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use tddy_core::backend::InvokeRequest;
 use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::{ExecutionResult, ExecutionStatus};
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::{GoalId, SharedBackend, WorkflowEngine, WorkflowRecipe};
@@ -109,7 +109,7 @@ pub fn bugfix_stub_invoke_request(prompt: impl Into<String>, goal_id: &str) -> I
 pub fn session_dir_for_new_session() -> PathBuf {
     let base = unique_tddy_data_dir_for_test();
     std::fs::create_dir_all(&base).expect("sessions base");
-    create_session_dir_in(&base).expect("create_session_dir_in")
+    create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("create_session_dir_in")
 }
 
 /// Create a temp directory with a git repo (init, commit, origin/master) for worktree tests.

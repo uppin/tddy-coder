@@ -12,19 +12,10 @@ const MANIFEST_GLOBS: &[&str] = &[
     "**/build.yml",
 ];
 
-/// Glob `**/{BUILD,build}.{yaml,yml}` under `repo_root` and parse each match into
-/// a [`BuildManifest`], returning the manifest paired with its source path. Paths
-/// are returned sorted for determinism.
-pub fn discover_build_manifests(
-    repo_root: &Path,
-) -> Result<Vec<(PathBuf, BuildManifest)>, BuildError> {
-    discover_build_manifests_on(&tddy_fs::DiskFs, repo_root)
-}
-
-/// [`discover_build_manifests`] through the filesystem port: the glob is matched
+/// [`discover_build_manifests_on`] through the filesystem port: the glob is matched
 /// against the port's walk of the tree rather than `glob`'s own disk walk.
 pub fn discover_build_manifests_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
 ) -> Result<Vec<(PathBuf, BuildManifest)>, BuildError> {
     let mut paths: Vec<PathBuf> = Vec::new();
@@ -36,18 +27,18 @@ pub fn discover_build_manifests_on(
         while let Some(dir) = pending.pop() {
             for entry in fs.read_dir(&dir).unwrap_or_default() {
                 match fs.metadata(&entry).map(|m| m.kind) {
-                    Ok(tddy_fs::FsKind::Dir) => pending.push(entry),
-                    Ok(tddy_fs::FsKind::File) => {
+                    Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
+                    Ok(tddy_fs_contract::FsKind::File) => {
                         if matcher.matches_path(&entry) {
                             paths.push(entry);
                         }
                     }
                     // A symlink to a file is a file here (a tree of links, such as Bazel's runfiles, holds
                     // its manifests that way); a symlink to a directory is not followed: it may loop.
-                    Ok(tddy_fs::FsKind::Symlink) => {
+                    Ok(tddy_fs_contract::FsKind::Symlink) => {
                         let is_file = matches!(
                             fs.metadata_follow(&entry).map(|m| m.kind),
-                            Ok(tddy_fs::FsKind::File)
+                            Ok(tddy_fs_contract::FsKind::File)
                         );
                         if is_file && matcher.matches_path(&entry) {
                             paths.push(entry);

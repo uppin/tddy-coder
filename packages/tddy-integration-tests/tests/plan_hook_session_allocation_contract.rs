@@ -7,7 +7,7 @@ mod common;
 use std::sync::Arc;
 
 use tddy_core::changeset::{write_changeset, Changeset};
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::session::workflow_engine_storage_dir;
 use tddy_core::{GoalId, MockBackend, SharedBackend};
@@ -30,7 +30,8 @@ async fn plan_goal_does_not_allocate_second_session_dir_under_sessions_root() {
     let sessions_root = base.join("sessions");
     std::fs::create_dir_all(&sessions_root).unwrap();
 
-    let pre_created = create_session_dir_in(&base).expect("common code creates session dir");
+    let pre_created =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &base).expect("common code creates session dir");
 
     // Then
     assert_eq!(

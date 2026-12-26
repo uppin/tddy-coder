@@ -36,6 +36,7 @@ pub fn semantic_index_env(session_dir: &Path) -> (String, String) {
 /// Returns the DB path on success, or an error message if indexing failed or was cancelled — the
 /// caller aborts the session start on `Err` (no fallback).
 pub async fn run_semantic_index_blocking<E: crate::Embedder + 'static>(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     worktree_root: &Path,
     session_dir: &Path,
     embedder: E,
@@ -48,7 +49,7 @@ pub async fn run_semantic_index_blocking<E: crate::Embedder + 'static>(
         worktree_root: worktree_root.to_path_buf(),
         db_path: db_path.clone(),
         embedder,
-        fs: std::sync::Arc::new(tddy_fs::DiskFs),
+        fs,
     };
 
     let handle = registry

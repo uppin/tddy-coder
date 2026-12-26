@@ -314,8 +314,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::PersistChangesetWorkflow(s)) => cli::run_persist_changeset_workflow(s)?,
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(s).await?,
-        Some(Subcommand::BuildList(s)) => tddy_bsp::build_cli::run_build_list(s).await?,
-        Some(Subcommand::Build(s)) => tddy_bsp::build_cli::run_build(s).await?,
+        Some(Subcommand::BuildList(s)) => {
+            tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+        }
+        Some(Subcommand::Build(s)) => {
+            tddy_bsp::build_cli::run_build(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+        }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(s).await?,
         Some(Subcommand::SessionHook(s)) => session_hook::run_session_hook(s).await,

@@ -323,7 +323,7 @@ pub fn a_harness_daemon(spec: ADaemonSpec) -> AHarnessDaemon {
         .with_coding_agents(Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host()
+                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                     .with_path(vec![stub_bin.clone()])
                     .with_home(host_home.clone())
                     .build(),

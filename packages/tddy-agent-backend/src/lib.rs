@@ -25,7 +25,7 @@ pub mod usage_tap;
 
 // The storage layer and the tool-call channels a backend reports through, named at the `crate::`
 // paths these modules used inside `tddy-core`.
-use tddy_session_store::{atomic_file, error};
+use tddy_session_store::error;
 use tddy_toolcall::toolcall;
 
 pub use backend::acp_driver::{

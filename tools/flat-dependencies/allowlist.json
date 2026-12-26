@@ -1968,11 +1968,6 @@
       "to": "tddy-lsp"
     },
     {
-      "row": "P412",
-      "from": "tddy-actions",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P413",
       "from": "tddy-actions",
       "to": "tddy-task"
@@ -2036,11 +2031,6 @@
       "row": "P428",
       "from": "tddy-build",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P429",
-      "from": "tddy-build",
-      "to": "tddy-fs"
     },
     {
       "row": "P430",
@@ -2138,11 +2128,6 @@
       "to": "tddy-session-store"
     },
     {
-      "row": "P450",
-      "from": "tddy-credential-sync",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P452",
       "from": "tddy-daemon-auth",
       "to": "tddy-fs"
@@ -2223,11 +2208,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P470",
-      "from": "tddy-git",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P472",
       "from": "tddy-github",
       "to": "tddy-fs"
@@ -2273,11 +2253,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P481",
-      "from": "tddy-lsp",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P482",
       "from": "tddy-lsp",
       "to": "tddy-task"
@@ -2291,11 +2266,6 @@
       "row": "P484",
       "from": "tddy-lsp-executor",
       "to": "tddy-task"
-    },
-    {
-      "row": "P485",
-      "from": "tddy-metrics-store",
-      "to": "tddy-fs"
     },
     {
       "row": "P487",
@@ -2331,11 +2301,6 @@
       "row": "P493",
       "from": "tddy-pty",
       "to": "tddy-task"
-    },
-    {
-      "row": "P496",
-      "from": "tddy-sandbox-cgroups",
-      "to": "tddy-fs"
     },
     {
       "row": "P497",
@@ -2401,11 +2366,6 @@
       "row": "P509",
       "from": "tddy-sandbox-runner",
       "to": "tddy-task"
-    },
-    {
-      "row": "P510",
-      "from": "tddy-semantic-index",
-      "to": "tddy-fs"
     },
     {
       "row": "P511",
@@ -2541,11 +2501,6 @@
       "row": "P537",
       "from": "tddy-session-store",
       "to": "tddy-actions"
-    },
-    {
-      "row": "P538",
-      "from": "tddy-session-store",
-      "to": "tddy-fs"
     },
     {
       "row": "P539",

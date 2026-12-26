@@ -130,14 +130,14 @@ impl SampleSource for TaskSource {
 
 /// The data directory's filesystem, and the metrics directory's own size.
 pub struct DiskSource {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     data_dir: PathBuf,
     metrics_dir: PathBuf,
 }
 
 impl DiskSource {
     #[must_use]
-    pub fn new(fs: Arc<dyn tddy_fs::Fs>, data_dir: PathBuf, metrics_dir: PathBuf) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, data_dir: PathBuf, metrics_dir: PathBuf) -> Self {
         Self {
             fs,
             data_dir,

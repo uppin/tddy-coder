@@ -45,7 +45,7 @@ fn around_noon() -> TimeRange {
 fn a_store_in(dir: &Path) -> Arc<MetricsStore> {
     Arc::new(
         MetricsStore::open(
-            Arc::new(tddy_fs::DiskFs),
+            Arc::new(tddy_fs_testing::DiskFs),
             dir,
             StoreConfig { retention_days: 7 },
             noon(),
@@ -342,7 +342,7 @@ fn with_session_processes_off_no_session_series_is_recorded() {
     // Given
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (store, sampler) = daemon_store(
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
         SampledSources {
@@ -391,7 +391,7 @@ fn with_session_processes_on_the_daemon_store_records_the_sessions_its_provider_
     };
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (store, sampler) = daemon_store(
-        Arc::new(tddy_fs::DiskFs),
+        Arc::new(tddy_fs_testing::DiskFs),
         data_dir.path(),
         StoreConfig { retention_days: 7 },
         SampledSources {

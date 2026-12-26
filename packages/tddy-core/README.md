@@ -19,7 +19,7 @@ cargo test -p tddy-core      # the facade shape and path guards
 | [`tddy-workflow`](../tddy-workflow/README.md) | the shared vocabulary (`GoalId`, `WorkflowState`, `GoalHints`, `PermissionHint`, questions, progress, events) and artifact paths |
 | [`tddy-log`](../tddy-log/README.md) | `log_backend`, `stdio_safety` |
 | [`tddy-agent-skills`](../tddy-agent-skills/README.md) | `agent_skills`, `feature_start_slash` |
-| [`tddy-session-store`](../tddy-session-store/README.md) | `atomic_file`, `error`, `output` (through one-line facade modules) |
+| [`tddy-session-store`](../tddy-session-store/README.md) | `error`, `output` (through one-line facade modules) |
 | [`tddy-changeset`](../tddy-changeset/README.md) | `changeset`, `branch_worktree_intent`, `session_lifecycle`, `session_metadata`, `session_agent`, `session_activity`, `session_label`, `session_participant_metadata`, `session_context`, `agent_activity`, `elapsed_format`, `source_path` |
 | [`tddy-session-worktree`](../tddy-session-worktree/README.md) | `worktree`, `base_sync`, `session_chain`, `git_head` |
 | [`tddy-session-actions`](../tddy-session-actions/README.md) | `session_actions`, `session_action_jobs`, `session_action_pipeline` |
@@ -33,7 +33,7 @@ The per-session SQLite catalog lives in [`tddy-session-catalog`](../tddy-session
 and has **no facade here**, so `tddy-core` never pulls `sqlx` into a dependent's build.
 
 What this crate still holds: `lib.rs` (nine `pub use tddy_<crate>::*;` lines, plus root re-exports
-from `tddy-workflow`, `tddy-session-store` and `ssh_exec`), four facade modules and `ssh_exec.rs` —
+from `tddy-workflow`, `tddy-session-store` and `ssh_exec`), three facade modules and `ssh_exec.rs` —
 54 production lines by the shape test's count. See [docs/architecture.md](docs/architecture.md) for the dependency order and
 the guards that hold it.
 

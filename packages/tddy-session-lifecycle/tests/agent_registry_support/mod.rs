@@ -605,7 +605,7 @@ fn a_running_daemon(
     let host = host.with_coding_agents(Arc::new(HostCodingAgents::new(
         registry.tools().clone(),
         Arc::new(
-            a_tool_host()
+            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                 .with_path(vec![stub_bin.to_path_buf()])
                 .with_home(host_home)
                 .build(),

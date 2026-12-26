@@ -4,6 +4,7 @@ tddy_rust_crate(
     name = "tddy-metrics-store-whole",
     dev_deps = [
         "//packages/tddy-fs",
+        "//packages/tddy-fs-testing",
         "//packages/tddy-limits",
         "//packages/tddy-metrics",
         "//packages/tddy-metrics-store",

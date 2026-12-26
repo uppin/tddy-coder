@@ -54,7 +54,7 @@ struct BspHarness {
 }
 
 fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
-    tddy_bsp::register_catalog_provider();
+    tddy_bsp::register_catalog_provider(tddy_fs_testing::disk_fs());
 
     let repo = tempfile::tempdir().expect("repo tempdir");
     std::fs::create_dir_all(repo.path().join("packages/foo/src")).expect("mkdir packages/foo/src");
@@ -65,6 +65,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
     let data = tempfile::tempdir().expect("data tempdir");
 
     let server = BspServiceServer::new(BspServiceImpl::new(
+        tddy_fs_testing::disk_fs(),
         session.path().to_path_buf(),
         repo.path().to_path_buf(),
         data.path().to_path_buf(),

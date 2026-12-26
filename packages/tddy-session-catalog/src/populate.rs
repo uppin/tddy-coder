@@ -11,7 +11,7 @@ use tddy_task::{TaskBody, TaskContext, TaskStatus};
 use super::entry::{project_package, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind};
 use super::provider::BuildCatalogProvider;
 use super::store;
-use tddy_session_store::session_actions::{list_action_summaries, DiscoveryQuery};
+use tddy_session_store::session_actions::{list_action_summaries_on, DiscoveryQuery};
 
 /// The `kind` label recorded on the populate task in the registry.
 pub const POPULATE_TASK_KIND: &str = "session_catalog_populate";
@@ -38,7 +38,8 @@ impl TaskBody for PopulateCatalogTask {
         let mut build_targets: Vec<BuildTargetCatalogEntry> = Vec::new();
 
         // 1. Action manifests, via the existing glob-based discovery.
-        let manifests = list_action_summaries(
+        let manifests = list_action_summaries_on(
+            &tddy_fs::DiskFs,
             Some(&self.session_dir),
             self.repo_root.as_deref(),
             &self.tddy_data_dir,

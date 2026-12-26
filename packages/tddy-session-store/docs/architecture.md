@@ -2,7 +2,7 @@
 
 ## Overview
 
-Session storage on disk: atomic file writes, session directories, the workflow error type and
+Session storage on disk: session directories, the workflow error type and
 declarative session actions. Nothing here knows about the workflow engine, the backends or the
 presenter. The session-aware layer that reads a changeset sits above it, in
 [`tddy-session-actions`](../../tddy-session-actions/docs/architecture.md), and
@@ -29,7 +29,7 @@ crate reaches `tddy-core`, whether directly or through another workspace crate.
 
 ### Who builds on it
 
-- **`tddy_core::{atomic_file, error, output}`** are pure glob facades.
+- **`tddy_core::{error, output}`** are pure glob facades.
 - **`tddy_session_actions::session_actions`** (reachable as `tddy_core::session_actions`)
   re-exports this crate's `session_actions` and adds `session_dir.rs`, with
   `list_actions_in_session_dir`, `invoke_action_in_session_dir` and `ListActionsResponse`. Those
@@ -47,11 +47,15 @@ New code should name `tddy_session_store::…` directly.
 
 ## Modules
 
-### Atomic file writes (`atomic_file`)
+Every function here that touches disk takes the filesystem port (`tddy_fs_contract::Fs`) from its
+caller; the crate builds no filesystem of its own.
 
-The single way session and daemon state reaches disk — implemented by the filesystem port
-(`tddy_fs::Fs::write_atomic` on `DiskFs`) and re-exported here at its long-standing path, so
-every existing caller keeps compiling. `std::fs::write` opens the target with
+### Atomic file writes
+
+The single way session and daemon state reaches disk is the filesystem port's atomic write
+(`tddy_fs_contract::Fs::write_atomic`; the free functions below are that write on `tddy-fs`'s
+`DiskFs`). This crate takes the port from its caller and neither implements nor re-exports the
+write: it has no `atomic_file` module. `std::fs::write` opens the target with
 `O_TRUNC`, discarding the previous contents before the first replacement byte lands. A write that
 fails part-way (`ENOSPC` mid-write, or at writeback after a short `write`) therefore leaves a
 **truncated or empty** file where the state used to be. A 0-byte `.session.yaml` does not read as
@@ -75,38 +79,8 @@ process is still running and healthy.
 - **write_atomic_labelled(path, contents)**: `write_atomic` with the target path folded into the
   error string, since a bare `ENOSPC` names no file.
 
-Consumers reach it as `tddy_core::atomic_file` or `tddy_session_store::atomic_file`: everything
-that persists session or daemon state. That covers `tddy-changeset` (`session_metadata`,
-`session_context`, `changeset`), `tddy-workflow-engine` (`workflow/action_cache`),
-`tddy-session-actions` (`session_action_jobs/runner`), `tddy-agent-backend` (`backend/{codex,cursor}`)
-and `tddy-presenter`, and in this crate `session_actions/runtime.rs` (`output/writer.rs`
-reaches the same writer through the port's `_on` forms). Beyond those it covers
-`tddy-workflow-recipes`, `tddy-projects`,
-`tddy-worktree-service`, `tddy-session-lifecycle`, `tddy-telegram`, `tddy-host-service`,
-`tddy-daemon-auth`, `tddy-screen-sharing` and `tddy-sandbox-recipes`.
-
-These writes deliberately do **not** go through it:
-
-- `/proc`, `/sys` and cgroup control files. These are kernel interfaces, where a rename is
-  meaningless and a plain write is the contract.
-- Ready markers, empty completion markers and short-lived curl body files. Nothing reads them after
-  a failed write.
-- `tddy-build`'s action cache. The crate is deliberately standalone (no `tddy-*` dependencies), and
-  it already writes a uniquely named temp file, syncs it and renames it.
-- `tddy-tool-engine`'s writes. They target arbitrary repository files, where replacing a symlink
-  with a regular file would change behaviour.
-
-Atomic replacement changes the file's **inode**. Nothing in the repo watches session files through
-`notify`/inotify (the daemon's usage pollers, `tddy-session-activity`'s `usage_pollers.rs`, poll by
-design), so no reader depends
-on the inode surviving. Swap files are dotfiles ending in `.swap`, so directory scans that filter on
-`.md` (`inject_cross_references`) or skip hidden files never pick one up.
-
-### Errors (`error`)
-
-`BackendError`, `WorkflowError` and `ParseError`, the error vocabulary every layer above shares.
-The module's one import from elsewhere in the workspace is `tddy_workflow::ClarificationQuestion`,
-which serves `WorkflowError::ClarificationNeeded { questions, session_id }`.
+A caller that holds a `tddy-fs` dependency names `tddy_fs::write_atomic*`. In this crate
+`session_actions/runtime.rs` and `output/writer.rs` write through the port handed to them.
 
 ### Session directories (`output`)
 
@@ -114,18 +88,18 @@ Goal-agnostic session directory and path helpers. Structured-response parsing an
 writers live in `tddy-workflow-recipes`, not here.
 
 - **create_session_dir_with_id(base, id)**: creates `{base}/sessions/{id}/`
-  (`SESSIONS_SUBDIR` = `sessions`). **create_session_dir_in(base)** does the same with a fresh
-  UUIDv7 id. **create_session_dir_under** is an alias kept for call sites that once treated `base`
+  (`SESSIONS_SUBDIR` = `sessions`). **create_session_dir_in_on(fs, base)** does the same with a fresh
+  UUIDv7 id. **create_session_dir_under_on** is an alias kept for call sites that once treated `base`
   as the sessions folder; the contract is always `{base}/sessions/<id>/`.
 - **default_tddy_data_dir** / **default_tddy_data_dir_for(debug)**: the profile-aware data-dir
   default. A debug build uses the repo-local `tmp/.tddy`, and a release build returns `None`, so
   callers resolve the per-user `$HOME/.tddy`.
-- **write_session_file** / **read_session_file** (`.session`), **write_impl_session_file** /
-  **read_impl_session_file** (`.impl-session`): the session's recorded backend session ids,
-  written through `write_atomic_labelled`.
+- **write_session_file_on** / **read_session_file_on** (`.session`), **write_impl_session_file_on** /
+  **read_impl_session_file_on** (`.impl-session`): the session's recorded backend session ids,
+  written through the port's atomic write.
 - **plan_artifacts_root(session_dir)**: `<session_dir>/artifacts/`, delegating to
   `tddy_workflow::session_artifacts_root`.
-- **inject_cross_references(content, session_dir, self_name)**: appends a "Related Documents"
+- **inject_cross_references_on(fs, content, session_dir, self_name)**: appends a "Related Documents"
   section linking the directory's other `.md` files.
 - **slugify_directory_name**: `YYYY-MM-DD-<slug>` directory names.
 
@@ -139,8 +113,8 @@ Library support for declarative **`actions/*.yaml`** manifests (see
 **`list-actions`**, **`invoke-action`** and their JSON output on top of this module.
 
 - **ActionManifest**: versioned YAML (**`serde`**, **`deny_unknown_fields`**).
-  **`parse_action_manifest_file`** / **`parse_action_manifest_yaml`** load a single manifest.
-- **list_action_summaries**: discovers, filters and pages manifests across two roots. The first is
+  **`parse_action_manifest_file_on`** / **`parse_action_manifest_yaml`** load a single manifest.
+- **list_action_summaries_on**: discovers, filters and pages manifests across two roots. The first is
   the per-repo store, **`<tddy_data_dir>/actions/<repo_key>/`**. The second is the session overlay,
   **`<session_dir>/actions/`**. Overlay entries win when both roots share a relative path, and
   manifests that fail to parse are skipped with a warning. **`derive_repo_key`** /
@@ -159,7 +133,7 @@ Library support for declarative **`actions/*.yaml`** manifests (see
   **`MAX_AUTHOR_ATTEMPTS`**, **`MAX_MANIFEST_BYTES`**): the rules an authored manifest must satisfy,
   and the retry guidance returned when it does not. The rules live here, not in the crate that
   advertises `request_action` or the one that establishes it, so those two cannot drift.
-- **resolve_allowlisted_path**: resolves **`output_path_arg`** string fields inside the canonical
+- **resolve_allowlisted_path_on**: resolves **`output_path_arg`** string fields inside the canonical
   session directory, or inside the optional repo root. Traversal outside those roots fails closed.
 - **ensure_action_architecture**: enforces **`architecture`** (**`native`**, or a rustc-style
   prefix match on **`std::env::consts::ARCH`**) before spawn.
@@ -208,7 +182,7 @@ runtime otherwise.
 
 ## Tests
 
-The in-module unit tests moved with the code (`atomic_file`, `output/writer.rs`,
+The in-module unit tests moved with the code (`output/writer.rs`,
 `session_actions/{authoring,tool_gate}.rs`). The integration suite lives in `tddy-session-actions`, where
 **`session_actions_acceptance`** exercises the code through that crate's `session_actions` module. The crate's dependency shape is pinned by
 **`tddy-core/tests/session_store_shape.rs`**.
