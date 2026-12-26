@@ -62,14 +62,28 @@ const DAEMON = { name: "tddy-daemon", label: "//packages/tddy-daemon:bin-tddy-da
 /** What the daemon Bazel "built" says when a launcher starts it: that it ran, and as which user. */
 const A_DAEMON = '#!/bin/sh\necho stub-daemon\ncat "$(dirname "$2")/users.yaml"\n';
 
-/** A Bazel that builds the daemon and the whole `dev` set. */
+/** The development binary `desktop-dev` stages by label (`--label`), beside the `dev` set. */
+const DESKTOP_APP = {
+  name: "tddy-desktop",
+  label: "//packages/tddy-desktop/src-tauri:bin-tddy-desktop",
+};
+
+/** A Bazel that builds the daemon, the whole `dev` set and the desktop development binary. */
 function aBazelThatBuildsTheStack(exits: Record<string, number> = {}): FakeBazel {
-  const rows = [DAEMON, ...rowsOfSet("dev")];
+  const rows = [DAEMON, DESKTOP_APP, ...rowsOfSet("dev")];
   const pathOf = (name: string) => `bazel-out/k8-fastbuild/bin/${name}`;
   return aFakeBazel({
     exits,
     prints: { cquery: rows.map(({ name, label }) => `@@${label}\t${pathOf(name)}\n`).join("") },
-    built: Object.fromEntries(rows.map(({ name }) => [pathOf(name), name === DAEMON.name ? A_DAEMON : name])),
+    built: Object.fromEntries(
+      rows.map(({ name }) => [
+        pathOf(name),
+        name === DAEMON.name
+          ? A_DAEMON
+          : // The desktop app is started, like the daemon: it must run and leave the shell.
+            '#!/bin/sh\necho started "$0" "$@"\n',
+      ]),
+    ),
   });
 }
 
@@ -224,7 +238,7 @@ describe("./web-dev", () => {
 });
 
 describe("./desktop-dev", () => {
-  test("stages the dev set in target/debug before it starts the app, with no USER", () => {
+  test("stages the dev set and the app binary in target/debug before it starts the app, with no USER", () => {
     // Given
     const wt = aCheckout();
     const bazel = aBazelThatBuildsTheStack();
@@ -234,8 +248,14 @@ describe("./desktop-dev", () => {
 
     // Then
     expect(run.status).toBe(0);
-    expect(builtLabels(bazel)).toEqual(labelsOf(rowsOfSet("dev")));
-    expect(rowsOfSet("dev").filter(({ name }) => !wt.has(`target/debug/${name}`))).toEqual([]);
+    expect(builtLabels(bazel)).toEqual(
+      labelsOf([...rowsOfSet("dev"), DESKTOP_APP].filter(
+        (row, index, rows) => rows.findIndex(({ label }) => label === row.label) === index,
+      )),
+    );
+    expect(
+      [...rowsOfSet("dev"), DESKTOP_APP].filter(({ name }) => !wt.has(`target/debug/${name}`)),
+    ).toEqual([]);
     expect(wt.read("users.yaml")).toContain(`os_user: "${THE_USER}"`);
   }, SCRIPT_TIMEOUT);
 });

@@ -4,9 +4,14 @@ Bazel builds the Rust workspace beside nix + cargo. **Bazel builds the shipped c
 `./release`, the `Rust build` CI jobs and the web shards' fixtures ([§ Building binaries](#building-binaries)) —
 and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, `./desktop-dev` and
 `./run-index-daemon` start, and `./snapshot-mode build-local`
-([§ Tests and launchers](#tests-and-launchers)). Cargo still builds the desktop application (`tauri build`,
-`tauri dev`) and runs CI's tests and lint. `Cargo.toml` and `Cargo.lock` stay the source of the crate graph
-(crate_universe reads them). Bazel needs no nix shell.
+([§ Tests and launchers](#tests-and-launchers)) — **including the Tauri application itself**: the
+production binary `tddy-desktop-production` (set `desktop`) and the development binary
+`./desktop-dev` starts are Bazel targets, and `scripts/bundle-desktop.sh` wraps the production
+binary in the installable bundles ([§ The desktop application](#the-desktop-application)). Cargo
+still runs CI's tests and lint, and `tauri build` / `tauri dev` remain the cargo path (the build of
+record until `#bazel-only-rust` 15/16), but nothing in the repository calls them. `Cargo.toml` and
+`Cargo.lock` stay the source of the crate graph (crate_universe reads them). Bazel needs no nix
+shell.
 
 The playbook for moving a crate onto Bazel, with every lesson learned so far, is the
 [`migration-to-bazel`](../../../.agents/skills/migration-to-bazel/SKILL.md) skill. This guide is the
@@ -85,8 +90,10 @@ What differs from a binary cargo builds, and matters to product code:
 
 `./web-dev`, `./desktop-dev` and `./run-index-daemon` stage what they start into `target/debug` with
 `scripts/bazel-bins.sh`: `./web-dev` builds `BUILD_TARGETS` (binary names of `bazel/binaries.tsv`, or Cargo
-packages) and `--build` adds the `dev` set, `./desktop-dev` builds the `dev` set, and `./run-index-daemon` builds
-`tddy-index-daemon` (with `tddy-tools` under `--warm`). The daemon, Vite, `tauri dev` and rust-analyzer still run
+packages) and `--build` adds the `dev` set, `./desktop-dev` builds the `dev` set plus
+`//packages/tddy-desktop/src-tauri:bin-tddy-desktop` (`--label`, the development application binary
+itself), and `./run-index-daemon` builds
+`tddy-index-daemon` (with `tddy-tools` under `--warm`). The daemon and Vite still run
 in the nix dev shell. `./claude-sandbox` stages `tddy-sandbox-app`, `tddy-tools` and `tddy-sandbox-runner` into
 `target/debug`, or `target/release` with `--release`.
 
@@ -492,8 +499,43 @@ excluded tests (LiveKit-container suites and the like).
 Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
 Cargo-shaped copy of the manifest under `OUT_DIR` when `OUT_DIR` has no `build` ancestor (`src/build_staging.rs`) and
 copies its outputs back, and `tddy_rust_crate(build_script_link_crates = […])` hands it the `DEP_TAURI_DEV` and plugin
-permission files that cargo gives a direct dependent of a `links` crate. `tauri build` packaging, signing and the
-embedded `tddy-web/dist` stay on cargo (`./release --desktop`).
+permission files that cargo gives a direct dependent of a `links` crate.
+
+## The desktop application
+
+The production binary is **`//packages/tddy-desktop/src-tauri:tddy-desktop-production`** (set
+`desktop` of `bazel/binaries.tsv`): the same sources as the development targets, compiled against
+the `custom-protocol` variants of Tauri — the feature that makes `generate_context!` embed
+`packages/tddy-web/dist` (declared as the filegroup `//:tddy-web-dist`, an input of the library
+compile at the path tauri.conf.json's `frontendDist` resolves to) and makes `tauri::is_dev()`
+false. Its `rustc_env` carries `TDDY_DESKTOP_MODE=production`, which compiles the
+`tddy-desktop-mode=production` marker `scripts/bundle-desktop.sh` reads with `strings` to refuse
+wrapping a development binary (one would bundle, install and show a blank window: it loads a Vite
+server that is not there). A missing web bundle fails the build at analysis time, naming the glob
+that found nothing — never a binary with an empty window.
+
+The feature cannot be an annotation on the crate itself: crate_universe resolves features across
+the whole workspace, so flipping it there would make every consumer of `tauri` embed the bundle.
+Instead the annotations in `MODULE.bazel` define a second target **inside each generated Tauri
+repository** — `tauri-macros` (whose compiled proc macro decides dev or production),
+`tauri`, and the two plugins, which must link the production `tauri` or its types would not match
+the builder's — and `packages/tddy-desktop/src-tauri/BUILD.bazel` swaps to them with
+`bazel/tauri_production.bzl`'s `swap_to_production_tauri`. Every other crate keeps the resolved
+target, so the development and production builds share one compilation of everything else. The
+dependency lists in those annotations are copied from the rules crate_universe generates for the
+versions `Cargo.lock` pins; a dependency bump that moves them fails the build loudly (a repository
+or dependency is not found), and the four rules are re-copied from the generated BUILD files.
+
+The e2e binary is **`:bin-tddy-desktop-wdio`** (set `desktop-e2e`, staged as
+`target/debug/tddy-desktop-e2e` by `bun run e2e:build`): a development build of the same sources
+with the crate's own `wdio` feature on, which compiles the WebDriver plugin into the app.
+
+`scripts/bundle-desktop.sh --binary <file> --bundles app|dmg|deb|appimage[,…] --out <dir>` wraps the
+production binary in the installable bundles, where `tauri build` put them, and compiles nothing:
+`./release --desktop` and the Snapshot desktop jobs call it. The `.deb` is `dpkg-deb`; the `.app`
+and `.dmg` are written directly (`hdiutil` for the latter); the AppImage is `linuxdeploy` with its
+GTK plugin, downloaded on first use from the releases tauri's own bundler fetches and cached under
+the output directory.
 
 ## The desktop sysroot
 

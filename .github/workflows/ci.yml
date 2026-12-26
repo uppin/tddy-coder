@@ -1310,37 +1310,11 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      # Tauri's documented Linux build prerequisites: the WebKitGTK 4.1 API the app links and the
-      # GTK stack it draws with. apt's packages, not nix's — option A, see the job comment above.
-      - name: Install the WebKitGTK build stack
-        run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
-          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-21 \
-            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
-            build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2 xdg-utils
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      # Ubuntu 22.04's protobuf-compiler is protoc 3.12, which rejects proto3
-      # optional fields; prost-build needs >= 3.15. Install a current release.
-      - name: Install a current protoc
-        run: |
-          set -euo pipefail
-          case "${{ env.TRIPLE }}" in
-            x86_64-*) protoc_zip="protoc-29.3-linux-x86_64.zip" ;;
-            aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
-          esac
-          curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local
-          protoc --version
-
-      # LiveKit's prebuilt libwebrtc from the Actions cache (webrtc-sys reads LK_CUSTOM_WEBRTC).
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      - uses: oven-sh/setup-bun@v2
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target (its hermetic Linux toolchain and the desktop sysroot bring clang, the
+      # WebKitGTK/GTK development libraries and pkg-config; no Rust toolchain, no -dev packages and
+      # no protoc/cmake are installed), and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
 
       # The app embeds the web bundle at build time — tauri.conf.json's frontendDist reads
       # packages/tddy-web/dist — and one coherent commit per snapshot is the contract: the
@@ -1377,28 +1351,20 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: bun install --frozen-lockfile
-
-      # AppImage's tooling cannot mount a FUSE loopback on a runner, so it extracts and runs
-      # instead. The bundles land under target/release/bundle and are renamed to the snapshot's
-      # stable names — asset names never contain the commit.
-      - name: tauri build (deb + AppImage)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-          PROTOC: /usr/local/bin/protoc
-          CC: clang-21
-          CXX: clang++-21
+      # The bundles land where `tauri build` put them and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
         run: |
           set -euo pipefail
-          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
-            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-            tail -50 /tmp/tauri-build.log
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
             exit 1
           fi
-          cat /tmp/tauri-build.log
+          cat /tmp/bundle-desktop.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
@@ -1437,34 +1403,11 @@ jobs:
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
           df -h /
 
-      - name: Install the WebKitGTK build stack
-        run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
-          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-21 \
-            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev \
-            build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
-            librsvg2-dev libdbus-1-dev pkg-config cmake patchelf libfuse2 xdg-utils
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      # Ubuntu 22.04's protobuf-compiler is protoc 3.12, which rejects proto3
-      # optional fields; prost-build needs >= 3.15. Install a current release.
-      - name: Install a current protoc
-        run: |
-          set -euo pipefail
-          case "${{ env.TRIPLE }}" in
-            x86_64-*) protoc_zip="protoc-29.3-linux-x86_64.zip" ;;
-            aarch64-*) protoc_zip="protoc-29.3-linux-aarch_64.zip" ;;
-          esac
-          curl -sSfL -o /tmp/protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/$protoc_zip"
-          sudo unzip -o /tmp/protoc.zip -d /usr/local
-          protoc --version
-
-      - uses: ./.github/actions/webrtc-prebuilt
-
-      - uses: oven-sh/setup-bun@v2
+      # The binary and the bundles are built the way every other shipped binary is: Bazel builds the
+      # production target (its hermetic Linux toolchain and the desktop sysroot bring clang, the
+      # WebKitGTK/GTK development libraries and pkg-config; no Rust toolchain, no -dev packages and
+      # no protoc/cmake are installed), and scripts/bundle-desktop.sh wraps it, compiling nothing.
+      - uses: ./.github/actions/bazel-setup
 
       - name: Wait for the Web run and download its bundle
         id: web-dist
@@ -1493,25 +1436,20 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      - name: bun install
-        env:
-          CYPRESS_INSTALL_BINARY: "0" # nothing here launches a browser
-        run: bun install --frozen-lockfile
-
-      - name: tauri build (deb + AppImage)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-          PROTOC: /usr/local/bin/protoc
-          CC: clang-21
-          CXX: clang++-21
+      # The bundles land where `tauri build` put them and are renamed to the snapshot's stable
+      # names — asset names never contain the commit.
+      - name: Build the production binary and bundle it
         run: |
           set -euo pipefail
-          if ! bun run desktop:build --bundles deb,appimage > /tmp/tauri-build.log 2>&1; then
-            echo "::error::tauri build failed: $(tail -15 /tmp/tauri-build.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
-            tail -50 /tmp/tauri-build.log
+          scripts/bazel-bins.sh --profile release --set desktop --out target/release
+          if ! scripts/bundle-desktop.sh --binary target/release/tddy-desktop \
+                 --bundles deb,appimage --out target/release/bundle \
+              > /tmp/bundle-desktop.log 2>&1; then
+            echo "::error::bundle-desktop failed: $(tail -15 /tmp/bundle-desktop.log | sed -e 's/%/%25/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g')"
+            tail -50 /tmp/bundle-desktop.log
             exit 1
           fi
-          cat /tmp/tauri-build.log
+          cat /tmp/bundle-desktop.log
           deb="$(ls target/release/bundle/deb/*.deb)"
           appimage="$(ls target/release/bundle/appimage/*.AppImage)"
           appimage_arch="${TRIPLE%%-*}"
@@ -1667,6 +1605,8 @@ jobs:
           ./scripts/bazel-test-script.test.ts
           ./scripts/dev-scripts-bazel.test.ts
           ./scripts/release-build-ci.test.ts
+          ./scripts/bundle-desktop.test.ts
+          ./scripts/desktop-bazel.test.ts
           ./scripts/master-jobs-on-a-branch.test.ts
           ./scripts/snapshot-mode.test.ts
           ./scripts/snapshot-mode.e2e.test.ts

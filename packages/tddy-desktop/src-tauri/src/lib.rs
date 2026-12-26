@@ -15,6 +15,7 @@ mod bounded_shutdown;
 pub mod build_staging;
 mod config_source;
 mod daemon_host;
+mod dev_url;
 mod file_drop;
 mod invocation;
 mod ipc;
@@ -38,6 +39,16 @@ use tokio::sync::Notify;
 
 /// The window the dashboard is loaded into.
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
+
+/// Which build this binary is: `tddy-desktop-mode=production` in the production target
+/// (`rustc_env` on `tddy-desktop-production-lib` in BUILD.bazel), `tddy-desktop-mode=development`
+/// everywhere else. Logged at startup, so `strings` on a built binary tells the two apart — the
+/// check `scripts/bundle-desktop.sh` makes before wrapping one: a development binary bundled and
+/// installed would open a blank window, because it loads a Vite server that is not there.
+const MODE_MARKER: &str = match option_env!("TDDY_DESKTOP_MODE") {
+    Some(mode) => concat!("tddy-desktop-mode=", mode),
+    None => "tddy-desktop-mode=development",
+};
 
 /// What the application has to stop when it exits: the daemon's own children, and the tasks its
 /// runtime started. The `tddy-daemon` binary does exactly this on `SIGTERM` — a claude-cli session
@@ -100,9 +111,10 @@ pub fn run() -> anyhow::Result<()> {
         .unwrap_or_else(|| tddy_core::default_log_config(None, None));
     tddy_core::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
     log::info!(
-        "[tddy-desktop] hosting tddy-daemon from {} (workspace {})",
+        "[tddy-desktop] hosting tddy-daemon from {} (workspace {}, {})",
         source.config_path.display(),
-        source.workspace_root.display()
+        source.workspace_root.display(),
+        MODE_MARKER
     );
 
     // Fork the spawn worker before anything starts a runtime: `fork` from a multi-threaded process
@@ -122,7 +134,20 @@ pub fn run() -> anyhow::Result<()> {
     tddy_core::set_git_ssh_command(config.git.as_ref().and_then(|g| g.ssh_command.clone()));
     tddy_core::set_git_network_timeout(config.git_network_timeout());
 
-    let dashboard = dashboard_url()?;
+    // The Tauri context is created before the app so a development run can point it at the Vite
+    // server of its own checkout (TDDY_DESKTOP_DEV_URL, `./desktop-dev`), which
+    // `dashboard_url` below then reads. A production binary compiles with `custom-protocol` on, so
+    // `is_dev()` is false there and the variable is ignored entirely — an installed app always
+    // loads its embedded dashboard.
+    let mut context = tauri::generate_context!();
+    if tauri::is_dev() {
+        let raw_dev_url = std::env::var(dev_url::DEV_URL_ENV_VAR).ok();
+        if let Some(url) = dev_url::dev_server_url(raw_dev_url.as_deref())? {
+            context.config_mut().build.dev_url = Some(url);
+        }
+    }
+
+    let dashboard = dashboard_url(context.config());
     let config_path = source.config_path;
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -152,7 +177,7 @@ pub fn run() -> anyhow::Result<()> {
             open_dashboard_window(app, dashboard)?;
             Ok(())
         })
-        .build(tauri::generate_context!())?;
+        .build(context)?;
 
     app.run(|app, event| {
         match event {
@@ -281,7 +306,7 @@ fn complete_sign_in_when_the_browser_comes_back(
             log::error!("[tddy-desktop] a sign-in came back with no window to complete it in");
             return;
         };
-        match callback_route(&params) {
+        match callback_route(&params, handle.config()) {
             Ok(route) => match window.navigate(route) {
                 Ok(()) => {
                     log::info!("[tddy-desktop] sign-in came back; completing it in the window")
@@ -296,8 +321,8 @@ fn complete_sign_in_when_the_browser_comes_back(
 }
 
 /// The dashboard's own callback route, carrying what the browser brought back.
-fn callback_route(params: &oauth_callback::CallbackParams) -> anyhow::Result<Url> {
-    let base = match dashboard_url()? {
+fn callback_route(params: &oauth_callback::CallbackParams, config: &tauri::utils::Config) -> anyhow::Result<Url> {
+    let base = match dashboard_url(config) {
         WebviewUrl::External(url) => url.to_string(),
         _ => "tauri://localhost/".to_string(),
     };
@@ -328,31 +353,18 @@ fn this_process_os_user() -> anyhow::Result<String> {
     anyhow::bail!("Tddy Desktop's native notifications need a unix OS user")
 }
 
-/// Where the dashboard is loaded from: a Vite dev server when `VITE_URL` names one, otherwise the
-/// built `tddy-web` bundle over Tauri's asset protocol. No HTTP listener either way.
+/// Where the dashboard is loaded from.
 ///
-/// A debug build embeds no bundle (`tauri.conf.json`'s `devUrl` stands in for it, which is what
-/// keeps `cargo build --workspace` from requiring `packages/tddy-web/dist`), so `WebviewUrl::App`
-/// resolves against that dev server there and against the asset protocol in a bundled build.
-fn dashboard_url() -> anyhow::Result<WebviewUrl> {
-    match vite_url()? {
-        Some(url) => Ok(WebviewUrl::External(url)),
-        None => Ok(WebviewUrl::App("index.html".into())),
+/// A development build loads the Vite server its `build.devUrl` names — the config's own default in
+/// `tauri dev`, or the one `TDDY_DESKTOP_DEV_URL` put into the context above. A production build
+/// embeds the dashboard and serves it over Tauri's asset protocol. No HTTP listener either way.
+fn dashboard_url(config: &tauri::utils::Config) -> WebviewUrl {
+    if tauri::is_dev() {
+        if let Some(url) = config.build.dev_url.clone() {
+            return WebviewUrl::External(url);
+        }
     }
-}
-
-/// The dev server this application was told to load, if any.
-fn vite_url() -> anyhow::Result<Option<Url>> {
-    let Ok(value) = std::env::var("VITE_URL") else {
-        return Ok(None);
-    };
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    let url = Url::parse(trimmed)
-        .map_err(|error| anyhow::anyhow!("VITE_URL is not a URL: {trimmed}: {error}"))?;
-    Ok(Some(url))
+    WebviewUrl::App("index.html".into())
 }
 
 /// Open the dashboard window, sending links that leave it to the operator's browser.

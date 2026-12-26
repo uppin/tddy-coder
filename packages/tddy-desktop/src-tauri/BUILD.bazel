@@ -1,4 +1,7 @@
+load("@crates//:defs.bzl", "all_crate_deps")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
 load("//bazel:rust.bzl", "tddy_rust_crate")
+load("//bazel:tauri_production.bzl", "swap_to_production_tauri")
 
 # Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. `tauri build` packaging
 # (bundles, signing, the embedded `tddy-web/dist`) stays on cargo (`./release --desktop`).
@@ -14,6 +17,25 @@ _LINUX_PLATFORM = select({
     "//bazel:linux_x64": "//bazel:desktop_x86_64",
     "//conditions:default": None,
 })
+
+# The Tauri crates as the production build reaches them: the `custom-protocol` variants the
+# annotations in MODULE.bazel define inside crate_universe's generated repositories (canonical
+# labels: the main repository's mapping exposes only `@crates`). Everything else keeps the resolved
+# target, so the development and production builds share one compilation of every other crate.
+# (`bazel/tauri_production.bzl`.)
+
+# Sources and non-source package files, the way `tddy_rust_crate` computes them for the library.
+_DESKTOP_SRCS = glob(["src/**/*.rs"])
+_PACKAGE_FILES = glob(
+    ["**"],
+    exclude = [
+        "BUILD.bazel",
+        "THIRD_PARTY_NOTICES",
+        "target/**",
+        "node_modules/**",
+    ],
+)
+_LIB_COMPILE_DATA = [f for f in _PACKAGE_FILES if f not in _DESKTOP_SRCS]
 
 tddy_rust_crate(
     name = "tddy-desktop",
@@ -46,4 +68,104 @@ tddy_rust_crate(
         "//packages/tddy-tauri-rpc",
     ],
     dev_deps = ["//packages/tddy-testing-commons"],
+)
+
+# The production binary (`//packages/tddy-desktop/src-tauri:tddy-desktop-production`): the same
+# sources compiled against the `custom-protocol` Tauri, which is what makes `generate_context!`
+# embed the web bundle (`//:tddy-web-dist`, an input of the library compile at the path
+# tauri.conf.json's `frontendDist` resolves to) and `tauri::is_dev()` false. The compile-time
+# `TDDY_DESKTOP_MODE` is the marker `scripts/bundle-desktop.sh` reads with `strings` to refuse
+# bundling a development binary, whose window would be blank: it looks for a Vite server. Built by
+# `./release --desktop` and the Snapshot desktop jobs (`bazel/binaries.tsv`, set `desktop`); the
+# development targets above keep the dev-mode Tauri and need no web bundle.
+_PRODUCTION_DEPS = swap_to_production_tauri(all_crate_deps(normal = True)) + [
+    "//packages/tddy-app-debug",
+    "//packages/tddy-core",
+    "//packages/tddy-daemon",
+    "//packages/tddy-daemon-kernel",
+    "//packages/tddy-fs",
+    "//packages/tddy-git-exec",
+    "//packages/tddy-metrics",
+    "//packages/tddy-rpc",
+    "//packages/tddy-session-activity",
+    "//packages/tddy-session-lifecycle",
+    "//packages/tddy-spawn",
+    "//packages/tddy-tauri-rpc",
+    ":tddy-desktop-build-script",
+]
+
+rust_library(
+    name = "tddy-desktop-production-lib",
+    crate_name = "tddy_desktop",
+    srcs = _DESKTOP_SRCS,
+    crate_root = "src/lib.rs",
+    deps = _PRODUCTION_DEPS,
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    compile_data = _LIB_COMPILE_DATA + ["//:tddy-web-dist"],
+    rustc_env = {"TDDY_DESKTOP_MODE": "production"},
+    edition = "2021",
+    version = "0.1.0",
+    visibility = ["//visibility:public"],
+)
+
+rust_binary(
+    name = "tddy-desktop-production",
+    crate_name = "tddy_desktop",
+    srcs = ["src/main.rs"],
+    crate_root = "src/main.rs",
+    deps = [":tddy-desktop-production-lib"],
+    platform = _LINUX_PLATFORM,
+    edition = "2021",
+    version = "0.1.0",
+    visibility = ["//visibility:public"],
+)
+
+# The WebDriver e2e binary (`bun run e2e:build`): a development build of the same sources with the
+# crate's own `wdio` feature on, which compiles the WebDriver plugin into the app (`lib.rs`). An e2e
+# fixture like the `example-*` targets: nothing shipped depends on it, and it is never bundled — a
+# listening WebDriver server inside the app is strictly worse than the IPC bridge.
+_WDIO_DEPS = all_crate_deps(normal = True) + [
+    "@crates//:tauri-plugin-wdio-webdriver",
+] + [
+    "//packages/tddy-app-debug",
+    "//packages/tddy-core",
+    "//packages/tddy-daemon",
+    "//packages/tddy-daemon-kernel",
+    "//packages/tddy-fs",
+    "//packages/tddy-git-exec",
+    "//packages/tddy-metrics",
+    "//packages/tddy-rpc",
+    "//packages/tddy-session-activity",
+    "//packages/tddy-session-lifecycle",
+    "//packages/tddy-spawn",
+    "//packages/tddy-tauri-rpc",
+    ":tddy-desktop-build-script",
+]
+
+rust_library(
+    name = "tddy-desktop-wdio-lib",
+    crate_name = "tddy_desktop",
+    srcs = _DESKTOP_SRCS,
+    crate_root = "src/lib.rs",
+    deps = _WDIO_DEPS,
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    compile_data = _LIB_COMPILE_DATA,
+    crate_features = ["wdio"],
+    edition = "2021",
+    version = "0.1.0",
+    testonly = True,
+    visibility = ["//visibility:public"],
+)
+
+rust_binary(
+    name = "bin-tddy-desktop-wdio",
+    crate_name = "tddy_desktop",
+    srcs = ["src/main.rs"],
+    crate_root = "src/main.rs",
+    deps = [":tddy-desktop-wdio-lib"],
+    platform = _LINUX_PLATFORM,
+    edition = "2021",
+    version = "0.1.0",
+    testonly = True,
+    visibility = ["//visibility:public"],
 )

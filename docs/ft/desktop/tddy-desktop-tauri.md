@@ -315,13 +315,22 @@ once and exits. An outer deadline still bounds the whole quit, and a SIGTERM to 
 through the same flow.
 
 `./release --desktop` builds everything the install ships, in the one order that works: the CLI
-binaries, then the `tddy-web` bundle, then `tauri build`. The application *embeds* the bundle, so
-building the app first produces a stale dashboard and no error. `--build` runs that same script, and
-without it the install preflights for the artifacts and fails naming it.
+binaries, then the `tddy-web` bundle, then the application — the production binary
+`//packages/tddy-desktop/src-tauri:tddy-desktop-production`, built with Bazel, which *embeds* the
+bundle at compile time. Building the app first produces a stale dashboard and no error.
+`scripts/bundle-desktop.sh` then wraps the built binary in the installable bundles and compiles
+nothing. `--build` runs that same script, and without it the install preflights for the artifacts
+and fails naming it.
 
-A `tauri build` that fails **after** producing the `.app` says so and names the bundle — on macOS the
-`dmg` target drives Finder over AppleScript and times out without Automation permission, long after
-the application itself is complete. `./install --desktop` then installs what is already built.
+A bundle step that fails says which bundle and why — on macOS the `dmg` is `hdiutil`'s, wrapping an
+`.app` this script (or a previous run) already wrote, so `./install --desktop` can install what is
+already built.
+
+A development run (`./desktop-dev`) is the Bazel-built development binary
+(`//packages/tddy-desktop/src-tauri:bin-tddy-desktop`) plus Vite: the binary reads the Vite origin
+from `TDDY_DESKTOP_DEV_URL` at start and loads the dashboard from there. `tauri dev` remains the
+cargo path (cargo stays the build of record until `#bazel-only-rust` 15/16), but nothing in the
+repository calls it.
 
 The configuration is rendered from `desktop.yaml.production` and an existing one is **never**
 overwritten, so a reinstall keeps every choice the operator made. Beside it the install writes an empty

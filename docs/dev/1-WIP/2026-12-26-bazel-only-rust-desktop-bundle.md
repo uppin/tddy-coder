@@ -52,10 +52,9 @@ This PR does not touch:
 ## Placement
 
 **Streak:** `#bazel-only-rust` — 14 of 16
-**Unit:** stack `desktop-linux` — position 2 of 2 (3/16 · **14/16**)
-**Base:** `feature/bazel-only-rust/desktop-linux`
+**Standalone:** its planned base, `feature/bazel-only-rust/desktop-linux` (#1400), is on `master`, as are 1/16 release-build (#1398) and 11/16 dev-scripts (#1408) — this PR is cut from `master` and nothing is based on it.
 **Snapshot mode:** full — the worktree builds Rust
-**Why stacked:** desktop-linux: the Linux bundles wrap that binary.
+**Why it could be planned stacked:** the Linux bundles wrap desktop-linux's binary; that work landed before this PR started.
 
 ## Dependencies
 
@@ -63,7 +62,9 @@ What each node this PR depends on delivers that this PR consumes. These surfaces
 
 | Node | What it delivers | How this PR consumes it | This PR does NOT |
 |---|---|---|---|
-| 3/16 desktop-linux (#1400) | a Linux build of `tddy-desktop` | the Linux bundles wrap that binary (behaviour) | change the sysroot |
+| 3/16 desktop-linux (#1400, on `master`) | a Linux build of `tddy-desktop` | the Linux bundles wrap that binary (behaviour) | change the sysroot |
+
+No open PR delivers a surface this PR consumes: it is implementable against `master` alone.
 
 ## Draft PR contract
 
@@ -74,8 +75,8 @@ The first push of this PR carries the surface below and the failing tests under 
 ## Green wave
 
 **Wave:** 2 of 4
-**Greenable independently:** no — it needs 3/16 desktop-linux (#1400) to deliver a Linux build of `tddy-desktop`
-**Concurrent with:** 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409), 13/16 livekit-tests (#1410)
+**Greenable independently:** yes — it needs 3/16 desktop-linux (#1400), which is on `master`
+**Was concurrent with:** 11/16 dev-scripts (#1408), 12/16 snapshot-packages (#1409), 13/16 livekit-tests (#1410) — all standalone PRs off `master` now
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):

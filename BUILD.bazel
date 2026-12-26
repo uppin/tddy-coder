@@ -10,6 +10,16 @@ exports_files([
     "supervisor.yaml.production",
 ])
 
+# The built `tddy-web` dashboard, which the production Tddy Desktop binary embeds at compile time
+# (`generate_context!` reads `packages/tddy-web/dist` through tauri.conf.json's `frontendDist`). Made
+# by bun (`./release --desktop`, the Snapshot desktop jobs); a missing bundle is a compile error
+# naming the path, never a binary with an empty window.
+filegroup(
+    name = "tddy-web-dist",
+    srcs = glob(["packages/tddy-web/dist/**"]),
+    visibility = ["//visibility:public"],
+)
+
 # What `tddy-e2e`'s script-contract tests read from the repository root (`CARGO_MANIFEST_DIR/../..`).
 filegroup(
     name = "e2e-root-files",

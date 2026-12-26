@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "e2e:build": "cargo build -p tddy-desktop --features wdio",
+    "e2e:build": "bash ../../scripts/bazel-bins.sh --profile debug --set desktop-e2e --out ../../target/debug",
     "e2e": "bun run e2e:build && wdio run ./wdio.conf.ts"
   },
   "dependencies": {

@@ -14,8 +14,9 @@ import {
 
 /**
  * The rolling `snapshot` pre-release carries the Linux desktop app: a `.deb` and an AppImage per
- * platform, built by `tauri build` on master's release runs as `Snapshot desktop (<triple>)` checks,
- * which the publisher requires like every other packaging check.
+ * platform, built by Bazel and `scripts/bundle-desktop.sh` on master's release runs as
+ * `Snapshot desktop (<triple>)` checks, which the publisher requires like every other packaging
+ * check.
  *
  * Plan: docs/dev/changesets/2026-12-04-snapshot-desktop-linux.md (#snapshot 4/4)
  */
@@ -96,14 +97,18 @@ describe("desktop snapshot workflows", () => {
       // Then
       expect(job?.if ?? "").toContain("needs.gate.outputs.profile == 'release'");
       expect(text(job)).toContain("tddy-web-dist");
+      // The app is built the way every other shipped binary is (bazel/binaries.tsv, set
+      // `desktop`), and the bundles are wrapped from the built binary — the job compiles nothing
+      // of its own and runs no tauri build.
+      expect(text(job)).toContain("scripts/bazel-bins.sh");
       expect(text(job)).toMatch(/--bundles deb,appimage/);
-      // The job runs outside nix, so it must install every host tool the build
-      // shells out to — a current protoc (prost/tonic build scripts; Ubuntu
-      // 22.04's 3.12 rejects proto3 optional), pkg-config (webkit/soup sys
-      // crates) and cmake (aws-lc-sys) included.
-      expect(text(job)).toContain("Install a current protoc");
-      expect(text(job)).toContain("pkg-config");
-      expect(text(job)).toContain("cmake");
+      expect(text(job)).toContain("scripts/bundle-desktop.sh");
+      // Bazel's hermetic Linux toolchain and the desktop sysroot bring clang, the WebKitGTK/GTK
+      // development libraries and pkg-config, so the job installs no Rust toolchain, no -dev
+      // packages, and none of the protoc / cmake the old cargo build probed the host for.
+      expect(text(job)).toContain("./.github/actions/bazel-setup");
+      expect(text(job)).not.toMatch(/dtolnay\/rust-toolchain|webrtc-prebuilt/);
+      expect(text(job)).not.toMatch(/libwebkit2gtk-4\.1-dev|clang-21|protobuf|cmake/);
     }
   });
 
