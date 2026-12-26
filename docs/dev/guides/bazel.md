@@ -515,6 +515,11 @@ comes from the host, and no test needs the network:
 
 Raising the toolchain version means raising `RUST_ANALYZER_VERSION` and recomputing the five checksums in that file.
 
+**What a live suite reserves.** A rust-analyzer suite runs one test at a time and is tagged `cpu:2` and
+`resources:memory:3000` (`per_test_attrs` in the crate's `BUILD.bazel`), so a machine of four CPUs runs two at a time.
+The list there records the longest each suite was seen to take on four CPUs, and a suite's timeout is at least four times
+that (`moderate`, else `long`). A new live suite joins the list with its own measurement.
+
 **Cargo files of sibling crates.** `tddy_rust_crate` declares `<name>-cargo-files` for every crate (its `Cargo.toml`,
 `build.rs` and the `src`, `tests`, `benches` and `examples` trees). The root `BUILD.bazel` lists the workspace members twice:
 `_ON_BAZEL` (crates with a `BUILD.bazel`, each contributing its own filegroup) and `_OFF_BAZEL` (a root glob over the crates

@@ -104,7 +104,7 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 - [x] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
 - [x] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
 - [x] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
-- [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
+- [x] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
 - [x] Delete the 58 `excluded` lines and the TODO file.
 - [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [x] Guides and feature docs describe the new state
@@ -143,7 +143,7 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 2. [x] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
 3. [x] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
 4. [x] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
-5. [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
+5. [x] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
 6. [x] Delete the 58 `excluded` lines and the TODO file.
 
 ## Testing Plan
@@ -211,6 +211,11 @@ None recorded yet.
   anchors against a cold server is no slower.
 - Every suite runs `--test-threads=1`: the harness holds one server at a time, and some tests assert wall-clock
   bounds.
+- Each suite reserves `cpu:2` and `resources:memory:3000`, so four CPUs run two at a time; its timeout is `moderate`
+  when four times its longest measured run fits in 300 s, else `long` (8 of 58). Measured 2026-12-26, all 58 three
+  times (174 runs, all passed) two at a time on four CPUs of a developer host other sessions were also loading (load
+  4-24): longest run 109 s, 1815 s of suite time a round, about 15 minutes a round of wall time, peak 2880 MB for one
+  suite with its server and cargo.
 - Left as they are, because neither can write a wrong edit: an assist a busy server does not offer (the
   operation is refused) and semantic tokens for lost imports (asked after the warm-up wait).
 
