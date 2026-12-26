@@ -930,7 +930,7 @@ its loading is taken at its word.
 
 **Nothing that needs types is asked of a loading server.** rust-analyzer 1.94.1 cancels what is in
 flight when a load ends, and a type query cancelled inside a cycle is then refused with
-`ContentModified` until a file it depends on changes, however long the client waits. So hover, rename,
+`ContentModified` until the next edit, however long the client waits. So hover, rename,
 code actions, references, semantic tokens and pull diagnostics are held while the server says it is
 loading, before every send, which covers a reload after an edited manifest as well as the first load.
 The wait is narrated and bounded by the loading silence above.
