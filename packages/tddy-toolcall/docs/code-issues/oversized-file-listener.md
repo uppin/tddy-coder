@@ -20,6 +20,7 @@
 | 2026-10-26 | 879 | **regressed.** 766 at the base of #758 (`#start-parity` 9/9) → 879 (+113): the three universal-start methods on `ConversationSpawnHandler` (default bodies refusing), `json_answer`, and `impl ToolcallRpcService`'s `StartConversation` / `ConversationStartStatus` / `ConversationStartCancel` dispatch and handlers (seam B). Split deferred by developer instruction (code issues recorded, not solved, in the `#start-parity` stack) |
 | 2026-11-22 | 881 → 833 | **better, not clean** in #1002 (`#workqueue` 1/14): the `ChildSpawnHandler` trait, the `SpawnChild` dispatch arm and handler, and the `with_child_spawn_handler` builder deleted with the spawn-child seam |
 | 2026-12-10 | 828 → 868 | #1191 (`#key-unlock` 4/7): the `ssh-key` verb beside `github-token` — the `ListenerHandlers.ssh_key` field, the `SshKey` dispatch arm, `handle_ssh_key`, and the `with_ssh_key_handler` builder (+40, measured to the first `#[cfg(test)]` on this branch). Still over budget; the split stays deferred — a dependent of this PR (n5, the daemon's own git) acts on the same listener, so a restructure here would cascade through its diff |
+| 2026-12-26 | 875 | **worse** by 7 (868 → 875): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
 
 ## What would close it — candidate seams (not proven)
 

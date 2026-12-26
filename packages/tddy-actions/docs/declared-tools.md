@@ -9,7 +9,7 @@ Product contract: [Sandbox builder § Declared tools](../../../docs/ft/coder/san
 | `tool/template.rs` | `TemplateParams` (`with`, `with_opt`, `with_flag`, `with_list`) and `render_argv(&RunSection, &ResolvedTool, &TemplateParams)` |
 | `tool/extensions.rs` | `ExtensionOwner` — `name()` and `validate(tool_id, section)` |
 | `tool/registry.rs` | `ToolRegistry` — `builtin()` (embedded `BUILTIN_TOOLS`), `from_embedded(sources)`, `load(builtin, overrides_dir)`, `load_with_owners(builtin, overrides_dir, owners)`, `get`, `origin`, `ids`, `resolve_closure(ids, host)`; `BUILTIN_SUPPORT_TOOLS` (`tddy-tools.yaml`) |
-| `tool/resolve.rs` | `ToolHost` (env, `PATH` dirs, executable check, canonicalize, `target_output(&TargetBinary) -> Option<PathBuf>` — a default answering `None`), `ProcessToolHost`, `ResolvedTool { id, command, binary, reads }` |
+| `tool/resolve.rs` | `ToolHost` (env, `PATH` dirs, executable check, canonicalize, `target_output(&TargetBinary) -> Option<PathBuf>` — a default answering `None`), `ProcessToolHost::new(fs)`, `ResolvedTool { id, command, binary, reads }` |
 | `tool/home.rs` | `HomeSection::{Persistent { key }, Path { path }, Session}` (tag `kind`, lowercase; default `Session`). `Path` (`#agent-tools 19/19`) is an operator's own absolute directory, mounted read-write; `ToolDef::parse` refuses a relative one, naming the file and the path |
 | `tool/files.rs` | `FileItem::{SeedOnce { from_host, to }, Mirror { from_host, to }, Overlay { env, value }}` (tag `kind`, kebab-case). `from_host` is relative to the host user's home, `to` to the tool's; an overlay `value` may name `{home}` and `{tmp}` |
 | `tool/secrets.rs` | `SecretItem { env, source: SecretItemSource, when: Option<RouteGuard> }`, `SecretItemSource::{HostEnv { var }, HostFile { path }}` (tag `kind`, kebab-case), `RouteGuard::{Unrouted, Routed}` |
@@ -28,7 +28,9 @@ Product contract: [Sandbox builder § Declared tools](../../../docs/ft/coder/san
   `DuplicateCommand`: both would claim one link in the jail's `bin/`.
 - **Binary source** order: a `binary.target` (another `tddy-build` target's output) first — resolved by `ToolHost::target_output`, which only `tddy-build`'s run host answers, so such a tool is `Unresolvable` anywhere else; a target output that is not executable is refused — then the `env` override, then — for a `binary.sibling_of: <dep id>` tool — `command` in the directory of that dep's resolved binary (`resolve_sibling`; absent there is `Unresolvable` naming both, and `PATH` is not searched; the dep must be in `deps`), else the first `PATH` directory holding `command`.
 - **`ProcessToolHost`** drops relative and empty `PATH` entries (they name the daemon's working
-  directory). An unset `PATH` is an empty search, reported as `PATH (empty)`, and refuses the tool.
+  directory). An unset `PATH` is an empty search, reported as `PATH (empty)`, and refuses the tool. It checks and
+  canonicalises paths through the filesystem port it was built over (`tddy_fs_contract::Fs`), as
+  `ToolRegistry::load_on` / `load_with_owners_on` read the overrides through theirs.
 - **Render** emits one argv entry per literal, with `{name}` replaced and `{binary}` bound to the
   resolved binary. A brace pair that does not enclose an identifier stays literal, and a substituted
   value is never re-scanned. A `When` renders `then` when its parameter is bound to a non-empty

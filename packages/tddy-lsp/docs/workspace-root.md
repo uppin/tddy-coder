@@ -4,7 +4,7 @@
 decides which running server — and so which tree — answers for it. The product contract is
 [Reusable LSP](../../../docs/ft/coder/reusable-lsp.md); this page is how the root is found.
 
-## `registry::workspace_root_for`
+## `registry::workspace_root_for_on`
 
 It follows `cargo locate-project --workspace`, bounded by the repository. Walking outward from the
 target directory:
@@ -20,13 +20,14 @@ rooted at its own workspace and served its own tree. Without that bound the encl
 workspace manifest would win, and every request from the worktree would be answered, checked and
 applied against another branch's files.
 
-## `registry::workspace_root_within` and `RustSupport`
+## `registry::workspace_root_within_on` and `RustSupport`
 
 The restructure engine finds a Rust file's root through `RustSupport::workspace_root`
 (`tddy-code-restructuring/src/backends/rust/support.rs`), the Cargo rule as a language support
-provides it. It calls `workspace_root_within(directory, root)`: the same walk, but **bounded by the
+provides it. It calls `workspace_root_within_on(fs, directory, root)`: the same walk, but **bounded by the
 run's root** as well as by `.git`, and a directory outside `root` is an error rather than a root
-picked for it. `workspace_root_for` is unchanged for its other callers.
+picked for it. `workspace_root_for_on` serves its other callers. Both read the manifests
+through the filesystem port their caller hands in.
 
 **An unreadable manifest on the walk is an error** (`LspError::Io`, naming the file), not a manifest
 skipped. `tddy-index-daemon` reports it as `FailedPrecondition`; `tddy-lsp-executor`, which resolves
