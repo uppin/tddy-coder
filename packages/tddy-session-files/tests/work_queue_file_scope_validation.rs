@@ -14,7 +14,7 @@ use std::path::Path;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Code;
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_session_files::host_documents::{resolve_host_document, validate_relative_path};
+use tddy_session_files::host_documents::{resolve_host_document_on, validate_relative_path};
 
 const OWNER_SESSION: &str = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa";
 const ITEM: &str = "n1";
@@ -110,8 +110,9 @@ fn resolves_under_the_owning_sessions_work_queue_files_directory() {
     std::fs::write(item_dir.join("spec.md"), b"# the spec\n").expect("file");
 
     // When
-    let resolved = resolve_host_document(
+    let resolved = resolve_host_document_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         tddy_session_files::host_documents::HostDocumentRoots {
             os_user: std::env::var("USER").expect("USER").as_str(),
             tddy_data_dir: data.path(),
@@ -144,8 +145,9 @@ fn a_file_outside_the_scope_root_is_refused_even_when_it_exists() {
     std::fs::write(session_dir.join("secrets").join("spec.md"), b"no").expect("file");
 
     // When
-    let err = resolve_host_document(
+    let err = resolve_host_document_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         tddy_session_files::host_documents::HostDocumentRoots {
             os_user: std::env::var("USER").expect("USER").as_str(),
             tddy_data_dir: data.path(),

@@ -50,7 +50,7 @@ impl SessionFilePort for DaemonSessionFiles {
         args: WriteSessionFileArgs,
     ) -> Result<SessionFileEntry, String> {
         self.store_of(caller)
-            .write(&args.name, &args.content)
+            .write_on(&tddy_fs::DiskFs, &args.name, &args.content)
             .map(entry_of)
             .map_err(|e| e.to_string())
     }
@@ -60,7 +60,7 @@ impl SessionFilePort for DaemonSessionFiles {
         caller: &HomeCaller,
     ) -> Result<Vec<SessionFileEntry>, String> {
         self.store_of(caller)
-            .list()
+            .list_on(&tddy_fs::DiskFs)
             .map(|files| files.into_iter().map(entry_of).collect())
             .map_err(|e| format!("session files could not be listed: {e}"))
     }

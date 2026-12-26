@@ -120,18 +120,21 @@ impl super::DaemonSessionHost {
         };
         // `Ok(None)` and `Err` alike leave the handler without a socket: the settle then refuses
         // readably naming the machine, rather than the session starting without a handler.
-        let agent_socket =
-            match tddy_host_service::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
-                Ok(socket) => socket,
-                Err(error) => {
-                    log::warn!(
-                        target: "tddy_daemon::connection_service",
-                        "session {session_id}'s ssh-key handler gets no agent socket for \
-                         {os_user}: {error}"
-                    );
-                    None
-                }
-            };
+        let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
+        .socket_for(os_user)
+        {
+            Ok(socket) => socket,
+            Err(error) => {
+                log::warn!(
+                    target: "tddy_daemon::connection_service",
+                    "session {session_id}'s ssh-key handler gets no agent socket for \
+                     {os_user}: {error}"
+                );
+                None
+            }
+        };
         Some(std::sync::Arc::new(
             tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
                 owner,

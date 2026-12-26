@@ -82,15 +82,10 @@ impl SessionFileStore {
         }
     }
 
-    /// Write `content` as `name`, replacing a file of that name. Written atomically.
-    pub fn write(&self, name: &str, content: &str) -> Result<SessionFile, SessionFileError> {
-        self.write_on(&tddy_fs::DiskFs, name, content)
-    }
-
     /// [`SessionFileStore::write`] through the filesystem port.
     pub fn write_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         name: &str,
         content: &str,
     ) -> Result<SessionFile, SessionFileError> {
@@ -124,13 +119,8 @@ impl SessionFileStore {
         Ok(describe(name, &metadata))
     }
 
-    /// Every session file, by name; none when the directory does not exist.
-    pub fn list(&self) -> std::io::Result<Vec<SessionFile>> {
-        self.list_on(&tddy_fs::DiskFs)
-    }
-
     /// [`SessionFileStore::list`] through the filesystem port.
-    pub fn list_on(&self, fs: &dyn tddy_fs::Fs) -> std::io::Result<Vec<SessionFile>> {
+    pub fn list_on(&self, fs: &dyn tddy_fs_contract::Fs) -> std::io::Result<Vec<SessionFile>> {
         let entries = match fs.read_dir(&self.files_dir()) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -148,7 +138,7 @@ impl SessionFileStore {
             // `metadata_follow`, as before: the walk follows a link.
             let metadata = fs.metadata_follow(&path)?;
             // Dot-files are temporaries of a write in flight; they are never a session file.
-            if metadata.kind != tddy_fs::FsKind::File || name.starts_with('.') {
+            if metadata.kind != tddy_fs_contract::FsKind::File || name.starts_with('.') {
                 continue;
             }
             files.push(describe(&name, &metadata));
@@ -176,7 +166,7 @@ fn refuse_a_bad_name(name: &str) -> Result<(), SessionFileError> {
     }
 }
 
-fn describe(name: &str, metadata: &tddy_fs::FsMetadata) -> SessionFile {
+fn describe(name: &str, metadata: &tddy_fs_contract::FsMetadata) -> SessionFile {
     let modified_unix_ms = metadata
         .modified
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
@@ -197,10 +187,12 @@ mod tests {
         let session = tempfile::tempdir().unwrap();
         let store = SessionFileStore::open(session.path());
 
-        store.write("brief.md", "# Brief\n").unwrap();
+        store
+            .write_on(&tddy_fs_testing::DiskFs, "brief.md", "# Brief\n")
+            .unwrap();
 
         let listed: Vec<(String, u64)> = store
-            .list()
+            .list_on(&tddy_fs_testing::DiskFs)
             .unwrap()
             .into_iter()
             .map(|f| (f.name, f.size_bytes))
@@ -217,16 +209,20 @@ mod tests {
     fn writing_a_name_again_replaces_the_file() {
         let session = tempfile::tempdir().unwrap();
         let store = SessionFileStore::open(session.path());
-        store.write("brief.md", "first").unwrap();
+        store
+            .write_on(&tddy_fs_testing::DiskFs, "brief.md", "first")
+            .unwrap();
 
-        store.write("brief.md", "second").unwrap();
+        store
+            .write_on(&tddy_fs_testing::DiskFs, "brief.md", "second")
+            .unwrap();
 
         assert_eq!(
             std::fs::read_to_string(session.path().join(SESSION_FILES_DIR).join("brief.md"))
                 .unwrap(),
             "second"
         );
-        assert_eq!(store.list().unwrap().len(), 1);
+        assert_eq!(store.list_on(&tddy_fs_testing::DiskFs).unwrap().len(), 1);
     }
 
     #[test]
@@ -237,7 +233,12 @@ mod tests {
 
         let refused: Vec<bool> = ["../escape.md", "dir/brief.md", ".hidden", "", long.as_str()]
             .iter()
-            .map(|name| matches!(store.write(name, "x"), Err(SessionFileError::BadName(_))))
+            .map(|name| {
+                matches!(
+                    store.write_on(&tddy_fs_testing::DiskFs, name, "x"),
+                    Err(SessionFileError::BadName(_))
+                )
+            })
             .collect();
 
         assert_eq!(refused, vec![true; 5]);
@@ -248,7 +249,11 @@ mod tests {
         let session = tempfile::tempdir().unwrap();
         let store = SessionFileStore::open(session.path());
 
-        let refused = store.write("big.md", &"x".repeat(MAX_SESSION_FILE_BYTES + 1));
+        let refused = store.write_on(
+            &tddy_fs_testing::DiskFs,
+            "big.md",
+            &"x".repeat(MAX_SESSION_FILE_BYTES + 1),
+        );
 
         assert!(
             matches!(refused, Err(SessionFileError::TooLarge { .. })),
@@ -261,7 +266,9 @@ mod tests {
         let session = tempfile::tempdir().unwrap();
 
         assert_eq!(
-            SessionFileStore::open(session.path()).list().unwrap(),
+            SessionFileStore::open(session.path())
+                .list_on(&tddy_fs_testing::DiskFs)
+                .unwrap(),
             Vec::new()
         );
     }

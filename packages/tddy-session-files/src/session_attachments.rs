@@ -3,7 +3,7 @@
 //! artifacts. Attachments are addressed by basename in a single flat level, so no client-supplied
 //! value ever becomes more than one path segment.
 //!
-//! Writes go through [`copy_attachment_into_session`] (from a local file) or
+//! Writes go through [`copy_attachment_into_session_on`] (from a local file) or
 //! [`write_attachment_bytes`] (from bytes already in memory). Both validate the basename with the
 //! same `validate_segment` guard the uploads path uses, confirm the attachments directory resolves
 //! inside the canonical `artifacts/` root, and create the target exclusively so an existing
@@ -23,16 +23,11 @@ pub use tddy_workflow::artifact_paths::SessionAttachmentFile;
 /// Lists the session's attachments, sorted by basename so a listing is deterministic across
 /// filesystems. Regular files only — subdirectories and other non-regular entries are skipped. A
 /// session with no attachments directory (the common case) yields an empty list, not an error.
-pub fn list_session_attachments(session_dir: &Path) -> Vec<SessionAttachmentFile> {
-    list_session_attachments_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`list_session_attachments`] through the filesystem port.
 pub fn list_session_attachments_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Vec<SessionAttachmentFile> {
-    tddy_workflow::session_attachments_from(tddy_fs::regular_files_in(
+    tddy_workflow::session_attachments_from(tddy_fs_contract::regular_files_in(
         fs,
         &session_attachments_root(session_dir),
     ))
@@ -50,7 +45,10 @@ pub fn validate_attachment_basename(basename: &str) -> Result<&str, Status> {
 }
 
 /// Confirms `source` is an existing regular file, through the filesystem port.
-fn validate_attachment_source_on(fs: &dyn tddy_fs::Fs, source: &Path) -> Result<(), Status> {
+fn validate_attachment_source_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    source: &Path,
+) -> Result<(), Status> {
     let source_metadata = fs.metadata_follow(source).map_err(|e| {
         log::warn!(
             "copy_attachment_into_session: source {} is not accessible: {e}",
@@ -58,7 +56,7 @@ fn validate_attachment_source_on(fs: &dyn tddy_fs::Fs, source: &Path) -> Result<
         );
         Status::invalid_argument("attachment source file does not exist")
     })?;
-    if source_metadata.kind != tddy_fs::FsKind::File {
+    if source_metadata.kind != tddy_fs_contract::FsKind::File {
         log::warn!(
             "copy_attachment_into_session: source {} is not a regular file",
             source.display()
@@ -73,7 +71,7 @@ fn validate_attachment_source_on(fs: &dyn tddy_fs::Fs, source: &Path) -> Result<
 /// Creates the attachments directory on demand and confirms it resolves inside the canonical
 /// `artifacts/` root, through the filesystem port.
 fn ensure_contained_attachments_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<PathBuf, Status> {
     let attachments_dir = session_attachments_root(session_dir);
@@ -100,8 +98,8 @@ fn ensure_contained_attachments_dir_on(
 }
 
 /// Best-effort removal of a partial attachment file after a failed write, so a retry is not
-/// blocked by bytes a failed [`tddy_fs::Fs::create_new`] left behind.
-fn remove_partial_attachment_on(fs: &dyn tddy_fs::Fs, target: &Path) {
+/// blocked by bytes a failed [`tddy_fs_contract::Fs::create_new`] left behind.
+fn remove_partial_attachment_on(fs: &dyn tddy_fs_contract::Fs, target: &Path) {
     if let Err(e) = fs.remove_file(target) {
         log::warn!(
             "session_attachments: failed to remove partial attachment {}: {e}",
@@ -112,13 +110,13 @@ fn remove_partial_attachment_on(fs: &dyn tddy_fs::Fs, target: &Path) {
 
 /// Exclusively creates `canonical_dir/<safe_basename>` holding `data`, returning its path.
 ///
-/// [`tddy_fs::Fs::create_new`] makes the existence check and the creation a single atomic step,
+/// [`tddy_fs_contract::Fs::create_new`] makes the existence check and the creation a single atomic step,
 /// so a concurrent writer cannot slip in between them. An existing target — a regular file or a
 /// symlink planted in the attachments directory — is refused with [`Status::failed_precondition`]
 /// rather than followed or truncated, and the stored bytes stay untouched. Shared by both write
 /// entry points so neither is a weaker gate than the other.
 fn store_bytes_exclusively_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     canonical_dir: &Path,
     safe_basename: &str,
     data: &[u8],
@@ -151,7 +149,7 @@ fn store_bytes_exclusively_on(
 /// The source is read before anything is created, so a failure opening or reading it writes
 /// nothing — there is no partial target for a retry to trip over.
 fn store_attachment_bytes_exclusively_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     canonical_dir: &Path,
     safe_basename: &str,
     source: &Path,
@@ -183,23 +181,8 @@ fn store_attachment_bytes_exclusively_on(
 /// `attachments` pointing out of the session tree is refused rather than followed. An existing
 /// target is never overwritten: a second copy under the same basename is refused with
 /// [`Status::failed_precondition`], leaving the stored bytes untouched.
-pub fn copy_attachment_into_session(
-    session_dir: &Path,
-    source: &Path,
-    basename: &str,
-) -> Result<PathBuf, Status> {
-    log::debug!(
-        "copy_attachment_into_session: session_dir={} source={} basename={basename:?}",
-        session_dir.display(),
-        source.display()
-    );
-
-    copy_attachment_into_session_on(&tddy_fs::DiskFs, session_dir, source, basename)
-}
-
-/// [`copy_attachment_into_session`] through the filesystem port.
 pub fn copy_attachment_into_session_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     source: &Path,
     basename: &str,
@@ -223,7 +206,7 @@ pub fn copy_attachment_into_session_on(
 /// exclusively so an existing attachment is refused with [`Status::failed_precondition`] rather than
 /// truncated, and a failed write removes the partial file so a retry is not blocked.
 pub fn write_attachment_bytes_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     basename: &str,
     data: &[u8],
@@ -245,7 +228,9 @@ pub fn write_attachment_bytes_on(
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_attachment_into_session, list_session_attachments, SessionAttachmentFile};
+    use super::{
+        copy_attachment_into_session_on, list_session_attachments_on, SessionAttachmentFile,
+    };
 
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -318,7 +303,7 @@ mod tests {
         }
 
         fn attach(&self, source: &Path, basename: &str) -> Result<PathBuf, Status> {
-            copy_attachment_into_session(self.path(), source, basename)
+            copy_attachment_into_session_on(&tddy_fs_testing::DiskFs, self.path(), source, basename)
         }
 
         /// Attaches a source written on the spot under the same basename.
@@ -329,7 +314,7 @@ mod tests {
         }
 
         fn attachments(&self) -> Vec<SessionAttachmentFile> {
-            list_session_attachments(self.path())
+            list_session_attachments_on(&tddy_fs_testing::DiskFs, self.path())
         }
     }
 
@@ -613,10 +598,10 @@ mod tests {
 
     #[test]
     fn listing_on_memfs_returns_sorted_basenames_and_sizes() {
-        use tddy_fs::Fs;
+        use tddy_fs_testing::Fs;
 
         // Given — three attachments written out of alphabetical order in MemFs
-        let fs = tddy_fs::MemFs::new();
+        let fs = tddy_fs_testing::MemFs::new();
         let session_dir = Path::new("/session");
         let dir = session_attachments_root(session_dir);
         fs.create_dir_all(&dir).unwrap();
@@ -641,7 +626,7 @@ mod tests {
     #[test]
     fn listing_on_memfs_returns_empty_when_attachments_dir_is_missing() {
         // Given — an empty MemFs with no attachments directory
-        let fs = tddy_fs::MemFs::new();
+        let fs = tddy_fs_testing::MemFs::new();
         let session_dir = Path::new("/session");
 
         // When
@@ -653,10 +638,10 @@ mod tests {
 
     #[test]
     fn listing_on_memfs_skips_subdirectories() {
-        use tddy_fs::Fs;
+        use tddy_fs_testing::Fs;
 
         // Given — one regular attachment and a subdirectory beside it in MemFs
-        let fs = tddy_fs::MemFs::new();
+        let fs = tddy_fs_testing::MemFs::new();
         let session_dir = Path::new("/session");
         let dir = session_attachments_root(session_dir);
         fs.create_dir_all(&dir.join("stray-dir")).unwrap();

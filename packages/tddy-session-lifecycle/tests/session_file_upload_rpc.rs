@@ -16,7 +16,7 @@ use tddy_rpc::{Code, Request};
 use tddy_service::proto::session_files::{
     SessionFilesService as SessionFilesServiceTrait, UploadSessionFileChunkRequest,
 };
-use tddy_session_files::session_file_upload::write_upload_chunk;
+use tddy_session_files::session_file_upload::write_upload_chunk_on;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
@@ -51,7 +51,8 @@ fn appends_chunks_in_order_and_returns_the_absolute_host_path_on_the_last_chunk(
     let base = tempfile::tempdir().unwrap();
 
     // When — a file arrives as two ordered chunks, the second marked final
-    let first = write_upload_chunk(
+    let first = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -60,7 +61,8 @@ fn appends_chunks_in_order_and_returns_the_absolute_host_path_on_the_last_chunk(
         false,
     )
     .unwrap();
-    let last = write_upload_chunk(
+    let last = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -89,7 +91,8 @@ fn keeps_each_drops_files_in_its_own_upload_id_folder() {
     let other_upload = "33333333-3333-7333-8333-333333333333";
 
     // When
-    let a = write_upload_chunk(
+    let a = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -99,7 +102,8 @@ fn keeps_each_drops_files_in_its_own_upload_id_folder() {
     )
     .unwrap()
     .unwrap();
-    let b = write_upload_chunk(
+    let b = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         other_upload,
@@ -122,7 +126,8 @@ fn rejects_a_file_name_containing_a_path_separator() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then — a nested name would escape the flat per-drop folder
-    let err = write_upload_chunk(
+    let err = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -140,7 +145,8 @@ fn rejects_a_parent_traversal_file_name() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then
-    let err = write_upload_chunk(
+    let err = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,
@@ -158,8 +164,16 @@ fn rejects_a_parent_traversal_upload_id() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then — the upload_id is untrusted client input and must be a safe basename
-    let err = write_upload_chunk(base.path(), SESSION_ID, "../escape", "note.txt", b"x", true)
-        .unwrap_err();
+    let err = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        "../escape",
+        "note.txt",
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -169,8 +183,16 @@ fn rejects_an_upload_id_containing_a_path_separator() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then
-    let err =
-        write_upload_chunk(base.path(), SESSION_ID, "a/b", "note.txt", b"x", true).unwrap_err();
+    let err = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        "a/b",
+        "note.txt",
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -180,7 +202,16 @@ fn rejects_an_empty_file_name() {
     let base = tempfile::tempdir().unwrap();
 
     // When / Then
-    let err = write_upload_chunk(base.path(), SESSION_ID, UPLOAD_ID, "", b"x", true).unwrap_err();
+    let err = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
+        base.path(),
+        SESSION_ID,
+        UPLOAD_ID,
+        "",
+        b"x",
+        true,
+    )
+    .unwrap_err();
     assert_eq!(err.code, Code::InvalidArgument);
 }
 
@@ -190,7 +221,8 @@ fn writes_nothing_outside_the_uploads_dir_when_the_name_is_rejected() {
     let base = tempfile::tempdir().unwrap();
 
     // When — a traversal name is rejected
-    let _ = write_upload_chunk(
+    let _ = write_upload_chunk_on(
+        &tddy_fs::DiskFs,
         base.path(),
         SESSION_ID,
         UPLOAD_ID,

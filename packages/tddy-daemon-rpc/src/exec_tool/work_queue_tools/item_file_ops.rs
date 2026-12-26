@@ -13,7 +13,7 @@ use tddy_core::changeset::WorkItemFile;
 use tddy_fs::Fs;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_session_files::host_documents::resolve_host_document;
+use tddy_session_files::host_documents::resolve_host_document_on;
 use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
 use tddy_work_queue::item_ops::item_files;
 
@@ -179,8 +179,9 @@ fn read_source(
             relative_path.clone(),
         ),
     };
-    let resolved = resolve_host_document(
+    let resolved = resolve_host_document_on(
         git,
+        &tddy_fs::DiskFs,
         tddy_session_files::host_documents::HostDocumentRoots {
             os_user: &files.os_user,
             tddy_data_dir: &files.tddy_data_dir,

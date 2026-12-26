@@ -47,7 +47,18 @@ pub trait SshAgentKeyAdder: Send + Sync {
 /// one agent and have a key added to another. Its limits are that resolver's: on a supervised host
 /// the daemon's service account may resolve a socket it is not allowed to open, which is reported
 /// as the refusal it is rather than as a missing agent.
-pub struct WireProtocolAgentKeyAdder;
+pub struct WireProtocolAgentKeyAdder {
+    /// The filesystem port the socket lookup runs through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl WireProtocolAgentKeyAdder {
+    /// An adder finding the agent's socket through `fs`.
+    #[must_use]
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 /// How long the agent may take to accept a key.
 ///
@@ -62,18 +73,21 @@ impl SshAgentKeyAdder for WireProtocolAgentKeyAdder {
     fn add_identity(&self, os_user: &str, identity: &PrivateKey) -> Result<(), AgentAddFailure> {
         use crate::ssh_agent::AgentSocketResolver;
 
-        let socket = match crate::ssh_agent::WellKnownAgentSockets.socket_for(os_user) {
-            Ok(Some(socket)) => socket,
-            // Nowhere to send it — the same negative finding the probe reports as "no agent".
-            Ok(None) => return Err(AgentAddFailure::Unreachable),
-            // A lookup that could not be made establishes nothing about this user's agent, so it is
-            // never reported as one being absent.
-            Err(reason) => {
-                return Err(AgentAddFailure::Refused(format!(
-                    "could not look for {os_user}'s ssh-agent socket: {reason}"
-                )))
-            }
-        };
+        let socket =
+            match crate::ssh_agent::WellKnownAgentSockets::new(std::sync::Arc::clone(&self.fs))
+                .socket_for(os_user)
+            {
+                Ok(Some(socket)) => socket,
+                // Nowhere to send it — the same negative finding the probe reports as "no agent".
+                Ok(None) => return Err(AgentAddFailure::Unreachable),
+                // A lookup that could not be made establishes nothing about this user's agent, so it is
+                // never reported as one being absent.
+                Err(reason) => {
+                    return Err(AgentAddFailure::Refused(format!(
+                        "could not look for {os_user}'s ssh-agent socket: {reason}"
+                    )))
+                }
+            };
         let stream = match std::os::unix::net::UnixStream::connect(&socket) {
             Ok(stream) => stream,
             Err(e)
