@@ -36,18 +36,6 @@ build //packages/tddy-session-store:tddy-session-store
 test //packages/tddy-session-store:tddy-session-store-unit
 test //packages/tddy-session-store:test-fs_port
 excluded packages/tddy-code-restructuring/tests/move_facades_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_beyond_the_basics_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_creates_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_into_an_existing_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_of_an_item_the_destination_imports_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_outside_facade_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_path_attribute_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_item_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_module_to_crate_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_paths_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/move_to_crate_widening_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/multi_seam_extract_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/nested_module_move_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/plan_store_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/plan_store_resume_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md

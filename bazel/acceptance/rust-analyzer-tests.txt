@@ -23,4 +23,16 @@ test  //packages/tddy-code-restructuring:test-item_anchor_acceptance
 test  //packages/tddy-code-restructuring:test-live_plans_acceptance
 test  //packages/tddy-code-restructuring:test-move_fidelity_acceptance
 test  //packages/tddy-code-restructuring:test-move_impl_members_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_beyond_the_basics_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_creates_module_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_into_an_existing_module_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_of_an_item_the_destination_imports_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_outside_facade_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_path_attribute_acceptance
+test  //packages/tddy-code-restructuring:test-move_item_paths_acceptance
+test  //packages/tddy-code-restructuring:test-move_module_to_crate_acceptance
+test  //packages/tddy-code-restructuring:test-move_paths_acceptance
+test  //packages/tddy-code-restructuring:test-move_to_crate_widening_acceptance
+test  //packages/tddy-code-restructuring:test-multi_seam_extract_acceptance
 test  //packages/tddy-code-restructuring:test-rename_cross_file_acceptance
