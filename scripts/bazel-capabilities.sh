@@ -3,12 +3,41 @@
 #
 #   scripts/bazel-capabilities.sh require <capability>...
 #
-# Capabilities: host-tools (tmux, ssh, sshd, ssh-keygen and rg on PATH), host-root, cgroups, seatbelt,
-# qemu. Exit 0 when every tool the named capabilities need is there; 1 with one line per missing tool;
-# 2 for a capability nobody defined. It uses shell builtins only, so it works with any PATH: the tools
-# are looked up on the caller's, which is the PATH `--config=host-tools` gives the tests.
+# Capabilities: host-tools (tmux, ssh, sshd, ssh-keygen, ssh-agent, ssh-add and rg on PATH), host-root,
+# cgroups, seatbelt (sandbox-exec), qemu (qemu-img). `host-root` and `cgroups` are properties of the
+# host that no tool on PATH tells, so nothing is checked for them: their tests fail loudly without them.
+# Exit 0 when every tool the named capabilities need is there; 1 with one line per missing tool; 2 for
+# a capability nobody defined. It uses shell builtins only, so it works with any PATH: the tools are
+# looked up on the caller's, which is the PATH `--config=host-tools` gives the tests.
 set -euo pipefail
 
-# TODO(capability-tests): implement
-echo "bazel-capabilities: not implemented" >&2
-exit 70
+usage() {
+  echo "usage: bazel-capabilities.sh require <capability>..." >&2
+  exit 2
+}
+
+[[ $# -ge 2 && "$1" == require ]] || usage
+shift
+
+tools=()
+for capability in "$@"; do
+  case "$capability" in
+    host-tools) tools+=(tmux ssh sshd ssh-keygen ssh-agent ssh-add rg) ;;
+    host-root | cgroups) ;;
+    seatbelt) tools+=(sandbox-exec) ;;
+    qemu) tools+=(qemu-img) ;;
+    *)
+      echo "bazel-capabilities: unknown capability '$capability' (expected host-tools, host-root, cgroups, seatbelt or qemu)" >&2
+      exit 2
+      ;;
+  esac
+done
+
+missing=0
+for tool in ${tools[@]+"${tools[@]}"}; do
+  if ! type -P "$tool" >/dev/null 2>&1; then
+    echo "bazel-capabilities: $tool is not on PATH ($PATH)" >&2
+    missing=1
+  fi
+done
+exit "$missing"

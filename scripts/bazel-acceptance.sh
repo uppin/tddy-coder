@@ -2,8 +2,13 @@
 # scripts/bazel-acceptance.sh — check a #bazel-rust acceptance list with Bazel, outside nix.
 #
 # Usage:
-#   scripts/bazel-acceptance.sh bazel/acceptance/<node>.txt [more lists...]
-#   scripts/bazel-acceptance.sh --all        # every list under bazel/acceptance/
+#   scripts/bazel-acceptance.sh [--capabilities <tag,...>] bazel/acceptance/<node>.txt [more lists...]
+#   scripts/bazel-acceptance.sh [--capabilities <tag,...>] --all   # every list under bazel/acceptance/
+#
+# `--capabilities` names what this host offers (`scripts/bazel-capabilities.sh`): the `nonhermetic-test`
+# targets of each named tag run after the hermetic ones, each tag in a `bazel test --config=<tag>` of
+# its own; a tag not named is built and not run. A host tool a named tag needs that is missing fails the
+# run before Bazel starts.
 #
 # A list holds one directive per line (blank lines and `#` comments are ignored):
 #   build    <label>                 the target must build
@@ -12,19 +17,18 @@
 #                                    run in this hermetic check (its qemu comes from the nix dev
 #                                    shell); run it with `./dev bazel test --config=qemu <label>`
 #   nonhermetic-test <tag> <label>   a non-hermetic target requiring host capability `<tag>` (e.g.
-#                                    `host-root`, `cgroups`): it must build here, and it is NOT run
-#                                    in this hermetic check; run it with `bazel test --config=<tag> <label>`.
-#                                    One tag is run here on macOS: `seatbelt` (the target applies its own
-#                                    seatbelt profile, which macOS refuses inside Bazel's sandbox, and
-#                                    needs nothing from nix) runs in a separate `bazel test --config=seatbelt`
-#                                    after the hermetic run; elsewhere it is built, not run
+#                                    `host-root`, `cgroups`): it must build here, and it is run only
+#                                    when `--capabilities` names `<tag>`. `seatbelt` (the target applies
+#                                    its own seatbelt profile, which macOS refuses inside Bazel's sandbox,
+#                                    and needs nothing from nix) is also run on macOS without being named
 #   macos-build <label>              `build` on macOS; elsewhere named and NOT built: the target is
 #   macos-test <label>               `test` on macOS; incompatible with the host's platform
 #                                    (`tddy-desktop` on Linux: no WebKitGTK for the sysroot)
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
-# Bazel runs under `env -i` with a PATH that holds no nix directory, so a pass proves the build needs
-# no nix shell. A `bazel` that resolves under /nix is refused. Exit 0 only when every list passes.
+# Bazel runs through `scripts/bazel-run.sh`: `env -i` with a PATH that holds no nix directory, so a pass
+# proves the build needs no nix shell. A `bazel` that resolves under /nix is refused. Exit 0 only when
+# every list passes.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,9 +40,19 @@ die() {
 }
 
 usage() {
-  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
+
+capabilities=()
+if [[ $# -gt 0 && "$1" == "--capabilities" ]]; then
+  [[ $# -ge 2 && -n "$2" ]] || usage
+  IFS=, read -r -a capabilities <<<"$2"
+  shift 2
+  # The tools are looked for on the PATH the tests get (CLEAN_PATH, through bazel-run.sh), not the caller's.
+  PATH="$CLEAN_PATH" "$ROOT/scripts/bazel-capabilities.sh" require "${capabilities[@]}" ||
+    die "this host does not offer the capabilities ${capabilities[*]}"
+fi
 
 [[ $# -gt 0 ]] || usage
 
@@ -131,32 +145,13 @@ if [[ ${#macos_only_labels[@]} -gt 0 ]]; then
 fi
 [[ $((${#build_labels[@]} + ${#test_labels[@]})) -gt 0 ]] || die "the list(s) name no label this host builds"
 
-bazel_bin="$(PATH="$CLEAN_PATH" command -v bazel || PATH="$CLEAN_PATH" command -v bazelisk || true)"
+bazel_bin="${TDDY_BAZEL:-$(PATH="$CLEAN_PATH" command -v bazel || PATH="$CLEAN_PATH" command -v bazelisk || true)}"
 [[ -n "$bazel_bin" ]] || die "neither bazel nor bazelisk is on $CLEAN_PATH (see docs/dev/guides/bazel.md)"
 case "$(cd "$(dirname "$bazel_bin")" && pwd -P)/$(basename "$bazel_bin")" in
   /nix/*) die "$bazel_bin resolves under /nix; the Bazel build must not depend on nix" ;;
 esac
 
-# The Bazel version is the committed .bazelversion, passed explicitly: a bazelisk older than 1.20 only
-# finds .bazelversion beside a WORKSPACE file, never beside MODULE.bazel, and would run the newest Bazel.
-bazel_version="$(tr -d '[:space:]' <"$ROOT/.bazelversion")"
-[[ -n "$bazel_version" ]] || die ".bazelversion is empty"
-
-# Bazel outside nix: an empty environment apart from what a login shell would carry. CC is not set,
-# so Bazel's C toolchain detection finds the host compiler, never a nix one from a direnv shell.
-# --nohome_rc: the check is the repository's .bazelrc alone. A ~/.bazelrc is read after it and wins, so
-# a host-wide `build --repository_cache=…` or `startup --macos_qos_class=utility` would change the run.
-run_bazel() {
-  (cd "$ROOT" && env -i \
-    HOME="$HOME" \
-    USER="${USER:-$(id -un)}" \
-    LOGNAME="${LOGNAME:-$(id -un)}" \
-    TMPDIR="${TMPDIR:-/tmp}" \
-    TERM="${TERM:-dumb}" \
-    PATH="$CLEAN_PATH" \
-    USE_BAZEL_VERSION="$bazel_version" \
-    "$bazel_bin" --nohome_rc "$@")
-}
+run_bazel() { TDDY_BAZEL="$bazel_bin" "$ROOT/scripts/bazel-run.sh" "$@"; }
 
 mapfile_unique() { printf '%s\n' "$@" | awk 'NF && !seen[$0]++'; }
 
@@ -169,20 +164,25 @@ echo "bazel-acceptance: ${#lists[@]} list(s), ${#all_labels[@]} label(s) to buil
 if [[ ${#qemu_labels[@]} -gt 0 ]]; then
   echo "bazel-acceptance: ${#qemu_labels[@]} non-hermetic qemu test(s) are built here but NOT run: their qemu comes from the nix dev shell — run them with ./dev bazel test --config=qemu ${qemu_labels[*]}"
 fi
-seatbelt_run_labels=()
+# The tags whose tests run here: the ones the caller names, in that order, and `seatbelt` on macOS.
+run_tags=(${capabilities[@]+"${capabilities[@]}"})
+$on_macos && run_tags+=(seatbelt)
+
+# The labels of one tag, each once.
+labels_of_tag() {
+  printf '%s\n' "${nonhermetic_entries[@]+"${nonhermetic_entries[@]}"}" | awk -v t="$1" '$1 == t && !seen[$2]++ {print $2}'
+}
+
 if [[ ${#nonhermetic_entries[@]} -gt 0 ]]; then
-  nonhermetic_tags=()
-  while IFS= read -r tag; do nonhermetic_tags+=("$tag"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk '{print $1}' | awk 'NF && !seen[$0]++')
-  for tag in "${nonhermetic_tags[@]}"; do
+  while IFS= read -r tag; do
     tag_labels=()
-    while IFS= read -r label; do tag_labels+=("$label"); done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk -v t="$tag" '$1 == t {print $2}' | awk 'NF && !seen[$0]++')
-    if [[ "$tag" == seatbelt && "$(uname -s)" == Darwin ]]; then
-      seatbelt_run_labels=("${tag_labels[@]}")
-      echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic seatbelt test(s) run after the hermetic ones, outside Bazel's sandbox (--config=seatbelt)"
-      continue
+    while IFS= read -r label; do tag_labels+=("$label"); done < <(labels_of_tag "$tag")
+    if printf '%s\n' "${run_tags[@]+"${run_tags[@]}"}" | grep -qxF -- "$tag"; then
+      echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic ${tag} test(s) run after the hermetic ones (--config=${tag})"
+    else
+      echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic ${tag} test(s) are built here but NOT run — name the capability (--capabilities ${tag}) or run them with bazel test --config=${tag} ${tag_labels[*]}"
     fi
-    echo "bazel-acceptance: ${#tag_labels[@]} non-hermetic ${tag} test(s) are built here but NOT run — run them with bazel test --config=${tag} ${tag_labels[*]}"
-  done
+  done < <(printf '%s\n' "${nonhermetic_entries[@]}" | awk 'NF && !seen[$1]++ {print $1}')
 fi
 
 build_rc=0
@@ -192,9 +192,12 @@ if [[ ${#unique_tests[@]} -gt 0 ]]; then
   # A missing target fails the build above without failing the ones that exist: still run them.
   run_bazel test --keep_going -- "${unique_tests[@]}" || test_rc=$?
 fi
-if [[ ${#seatbelt_run_labels[@]} -gt 0 ]]; then
-  run_bazel test --config=seatbelt --keep_going -- "${seatbelt_run_labels[@]}"
-fi
+while IFS= read -r tag; do
+  tag_labels=()
+  while IFS= read -r label; do tag_labels+=("$label"); done < <(labels_of_tag "$tag")
+  [[ ${#tag_labels[@]} -gt 0 ]] || continue
+  run_bazel test --config="$tag" --keep_going -- "${tag_labels[@]}" || test_rc=$?
+done < <(printf '%s\n' "${run_tags[@]+"${run_tags[@]}"}" | awk 'NF && !seen[$0]++')
 
 if [[ $build_rc -ne 0 || $test_rc -ne 0 ]]; then
   echo "bazel-acceptance: ✗ ${#lists[@]} list(s) checked (build rc=$build_rc, test rc=$test_rc)" >&2

@@ -1704,6 +1704,7 @@ jobs:
           ./scripts/bazel-junit.test.ts
           ./scripts/bazel-shards-ci.test.ts
           ./scripts/bazel-release-check.test.ts
+          ./scripts/bazel-capabilities.test.ts
 
       - name: Check committed generated code
         run: ./dev bash scripts/generated-code.sh check
