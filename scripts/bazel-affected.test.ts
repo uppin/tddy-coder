@@ -92,6 +92,8 @@ describe("full-rebuild triggers", () => {
     "scripts/bazel-shards.ts",
     "scripts/bazel-junit.ts",
     "scripts/bazel-release-check.sh",
+    "tools/release-canary/BUILD.bazel",
+    "tools/release-canary/debug_only_call.rs",
     "scripts/real-git.ts",
     ".github/workflows/bazel.yml",
     ".github/workflows/build-gate.yml",

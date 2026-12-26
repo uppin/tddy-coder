@@ -237,20 +237,22 @@ jobs:
           df -h /
           scripts/bazel-acceptance.sh "$RUNNER_TEMP/bazel-shard.txt"
 
+      # The three steps below run after a red build too, but only when this shard got as far as its
+      # share: a skipped `shard` step leaves no `targets`, which is not `'0'`.
       - name: Disk after the build
-        if: ${{ !cancelled() && steps.shard.outputs.targets != '0' }}
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         run: df -h /
 
       # Bazel's own test.xml has one case per target; this one names the Rust tests, and warns about
       # a target that passed only on a retry (`test:ci --flaky_test_attempts`).
       - name: Convert the test logs to JUnit
-        if: ${{ !cancelled() && steps.shard.outputs.targets != '0' }}
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         run: bun scripts/bazel-junit.ts --testlogs "$(scripts/bazel-run.sh info bazel-testlogs)" --out junit.xml
 
       # One check run per shard, which scripts/ci-status.sh reads the counts and the failing test
       # names from. No `require_tests`: a shard may hold libraries and binaries only.
       - name: Publish test report
-        if: ${{ !cancelled() && steps.shard.outputs.targets != '0' }}
+        if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
         uses: mikepenz/action-junit-report@v6
         with:
           report_paths: junit.xml

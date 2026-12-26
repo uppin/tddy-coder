@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /** The `Bazel` check is the sum of its shards, and each shard says which Rust tests it ran. */
 
-type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
+type Step = { id?: string; if?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = {
   name?: string;
   if?: string;
@@ -56,6 +56,19 @@ describe("the Bazel check", () => {
     // Then
     expect(stepsOf(job).map((step) => step.run ?? "").join("\n")).toContain("scripts/bazel-junit.ts");
     expect(report?.with?.require_tests).not.toBe(true); // an empty shard has no tests to report
+  });
+
+  test("reports on a red shard, and not on one that never took its share", () => {
+    // Given
+    const [, job] = shards();
+    const split = stepsOf(job).findIndex((step) => step.id === "shard");
+
+    // When
+    const after = stepsOf(job).slice(split + 1).filter((step) => (step.if ?? "").includes("!cancelled()"));
+
+    // Then: a step that never ran has no outputs, and no output is not '0'
+    expect(after.length).toBeGreaterThan(0);
+    for (const step of after) expect(step.if).toContain("steps.shard.outcome == 'success'");
   });
 
   test("saves the Bazel cache from one place", () => {
