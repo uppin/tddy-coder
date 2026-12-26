@@ -28,7 +28,6 @@
 #                                    and needs nothing from nix) is also run on macOS without being named
 #   macos-build <label>              `build` on macOS; elsewhere named and NOT built: the target is
 #   macos-test <label>               `test` on macOS; incompatible with the host's platform
-#                                    (`tddy-desktop` on Linux: no WebKitGTK for the sysroot)
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs through `scripts/bazel-run.sh`: `env -i` with a PATH that holds no nix directory, so a pass
