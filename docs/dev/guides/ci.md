@@ -368,6 +368,12 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
   otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
   fails the run, which names it: the runner reads the targets' logs.
+- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
+  real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
+  both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
+  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
+  84 s cold and 17 s of tests on a developer host with 8 jobs (2026-12-26); not yet measured on a runner. Pinned
+  by `scripts/bazel-coverage-check.test.ts`, in *CI script tests*.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
@@ -380,12 +386,6 @@ forks, and it runs the branch as it is, not merged into its base. Use it where B
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
   an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
   every target instead.
-- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
-  real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
-  both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
-  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
-  84 s cold and 17 s of tests on a developer host with 8 jobs (2026-12-26); not yet measured on a runner. Pinned
-  by `scripts/bazel-coverage-check.test.ts`, in *CI script tests*.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
   `seatbelt` tests are built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
