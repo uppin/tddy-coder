@@ -219,6 +219,21 @@ describe("around the Bazel workflow", () => {
     expect(bazelrc).toMatch(/^common:ci --experimental_repository_downloader_retries=\d+$/m);
   });
 
+  test("the cxx runtime webrtc-sys's Linux build script compiles is the cxx version in Cargo.lock", () => {
+    // Given
+    const lock = readFileSync(join(ROOT, "Cargo.lock"), "utf8");
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+    const locked = lock.match(/^name = "cxx"\nversion = "([^"]+)"$/m)?.[1];
+
+    // When
+    const pinned = [...module.matchAll(/@crates__cxx-([0-9][^/]*)\/\//g)].map((match) => match[1]);
+
+    // Then
+    expect(locked).toBeDefined();
+    expect(pinned.length).toBeGreaterThan(0);
+    for (const version of pinned) expect(version).toBe(locked);
+  });
+
   test("the ci config makes Bazel's C toolchain clang 21, which webrtc-sys requires (it rejects GCC)", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
