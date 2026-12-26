@@ -21,6 +21,8 @@ use tddy_daemon_kernel::SessionUserResolver;
 
 /// Implementation of the `actions.ActionService` RPC service.
 pub struct ActionServiceImpl {
+    /// The filesystem sandboxed actions go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     registry: TaskRegistry,
     catalog: ActionCatalog,
     user_resolver: SessionUserResolver,
@@ -28,11 +30,13 @@ pub struct ActionServiceImpl {
 
 impl ActionServiceImpl {
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         registry: TaskRegistry,
         catalog: ActionCatalog,
         user_resolver: SessionUserResolver,
     ) -> Self {
         Self {
+            fs,
             registry,
             catalog,
             user_resolver,
@@ -260,6 +264,7 @@ fn spec_for_session_action(params: &Value) -> Result<ActionSpec, Status> {
 }
 
 fn spec_from_start_request(
+    fs: &dyn tddy_fs_contract::Fs,
     kind: &str,
     params_json: &str,
     sandbox: bool,
@@ -281,7 +286,7 @@ fn spec_from_start_request(
         let recipe = optional_string(&params, "sandbox_recipe");
         let extra_read_paths = parse_extra_read_paths(&params)?;
         let stdin = optional_string(&params, "stdin");
-        spec = attach_sandbox_request(spec, output_dir, recipe, extra_read_paths, stdin);
+        spec = attach_sandbox_request(fs, spec, output_dir, recipe, extra_read_paths, stdin);
     }
     spec.validate()
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
@@ -324,9 +329,9 @@ impl ActionService for ActionServiceImpl {
             )));
         }
 
-        let spec = spec_from_start_request(&req.kind, &req.params_json, req.sandbox)?;
+        let spec = spec_from_start_request(&*self.fs, &req.kind, &req.params_json, req.sandbox)?;
         let handle = if req.sandbox {
-            SandboxRuntime::spawn(&self.registry, spec, req.session_id)
+            SandboxRuntime::spawn(self.fs.clone(), &self.registry, spec, req.session_id)
                 .await
                 .map_err(|e| Status::internal(e.to_string()))?
         } else {

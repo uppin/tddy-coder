@@ -18,7 +18,8 @@ pub fn sessions_of(data_dir: &Path, os_user: &str) -> PathBuf {
 pub fn a_log_over(data_dir: &Path) -> (Arc<ProjectNotificationLog>, SessionNotificationBus) {
     let root = data_dir.to_path_buf();
     let log = Arc::new(
-        ProjectNotificationLog::open(
+        ProjectNotificationLog::open_on(
+            tddy_fs_testing::disk_fs(),
             data_dir,
             Arc::new(move |os_user: &str| Some(sessions_of(&root, os_user))),
         )
@@ -73,6 +74,6 @@ pub fn write_session(data_dir: &Path, os_user: &str, session_id: &str, project_i
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("the session's .session.yaml");
 }

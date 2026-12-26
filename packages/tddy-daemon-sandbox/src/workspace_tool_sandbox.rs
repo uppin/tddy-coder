@@ -162,6 +162,7 @@ pub struct WorkspaceToolPlanRequest {
 /// path (`jail: None`) because a path the daemon resolved outside the jail has to name the same
 /// file inside it — a remapped root would make every tool argument mean two different things.
 pub fn build_workspace_tool_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     request: WorkspaceToolPlanRequest,
 ) -> Result<SandboxPlan, SandboxError> {
     let WorkspaceToolPlanRequest {
@@ -178,7 +179,7 @@ pub fn build_workspace_tool_plan(
     let grants = tddy_sandbox_recipes::lower_tools(
         &tools,
         &layout.scratch_dir.join("bin"),
-        &tddy_sandbox_recipes::HostBinaryLibraries(std::sync::Arc::new(tddy_fs::DiskFs)),
+        &tddy_sandbox_recipes::HostBinaryLibraries(fs.clone()),
     );
     // The declared tools' network (`#agent-tools 3/12`): one policy for the whole jail, the union of
     // their `network:` sections. A `none` jail starts no shim, so it picks no port for one.
@@ -238,7 +239,7 @@ pub fn build_workspace_tool_plan(
 
     let plan_worktree = worktree_path.clone();
     let mut plan = tddy_sandbox_recipes::build_runner_plan(
-        &tddy_fs::DiskFs,
+        &*fs,
         tddy_sandbox_recipes::RunnerPlanRequest {
             project_root: layout.sandbox_root.clone(),
             scratch_dir: layout.scratch_dir.clone(),
@@ -334,6 +335,8 @@ pub const WORKSPACE_JAIL_TOOLS: &[&str] = &["rg"];
 /// start**, so an `rg` installed after the daemon started is picked up and a missing one refuses
 /// only the jails that need it, naming the tool.
 pub struct JailedWorkspaceSandboxProvisioner {
+    /// The filesystem the jail tree and its plan go through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: PathBuf,
     host: Arc<dyn ToolHost>,
 }
@@ -348,23 +351,29 @@ impl std::fmt::Debug for JailedWorkspaceSandboxProvisioner {
 
 impl JailedWorkspaceSandboxProvisioner {
     /// Resolve tools from `tools_dir` overrides against `host`.
-    pub fn new(tools_dir: PathBuf, host: Arc<dyn ToolHost>) -> Self {
-        Self { tools_dir, host }
+    pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tools_dir: PathBuf,
+        host: Arc<dyn ToolHost>,
+    ) -> Self {
+        Self {
+            fs,
+            tools_dir,
+            host,
+        }
     }
 
     /// The daemon's provisioner: overrides from `<tddy_home>/tools`, resolved against this process.
-    pub fn for_tddy_home(tddy_home: &Path) -> Self {
-        Self::new(
-            tddy_home.join("tools"),
-            Arc::new(ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs))),
-        )
+    pub fn for_tddy_home(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, tddy_home: &Path) -> Self {
+        let host = Arc::new(ProcessToolHost::new(fs.clone()));
+        Self::new(fs, tddy_home.join("tools"), host)
     }
 
     /// The jail's declared tools, resolved — or the refusal naming the tool the host lacks.
     pub fn resolve_jail_tools(&self) -> Result<Vec<ResolvedTool>, SandboxError> {
         let builtin = ToolRegistry::builtin().map_err(tool_refusal)?;
-        let registry = ToolRegistry::load_on(&tddy_fs::DiskFs, builtin, &self.tools_dir)
-            .map_err(tool_refusal)?;
+        let registry =
+            ToolRegistry::load_on(&*self.fs, builtin, &self.tools_dir).map_err(tool_refusal)?;
         registry
             .resolve_closure(WORKSPACE_JAIL_TOOLS, &*self.host)
             .map_err(tool_refusal)
@@ -382,26 +391,35 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
         // the start without leaving anything of the jail behind.
         let tools = self.resolve_jail_tools()?;
 
-        let layout = prepare_jail_tree(&spec.session_dir)?;
+        let layout = prepare_jail_tree_on(&*self.fs, &spec.session_dir)?;
         // Seatbelt matches its rules against fully symlink-resolved paths (`/var` →
         // `/private/var`), so the mount the jail is built around is named the way the kernel will
         // report it.
-        let worktree_path = canonical(&spec.worktree_path);
-        let plan = build_workspace_tool_plan(WorkspaceToolPlanRequest {
-            layout: layout.clone(),
-            worktree_path: worktree_path.clone(),
-            session_id: spec.session_id.clone(),
-            runner_path: canonical_exec(&crate::sandbox_session::resolve_sandbox_runner_path()),
-            tddy_tools_path: canonical_exec(&crate::sandbox_session::resolve_tddy_tools_path(None)),
-            cgroup: CgroupConfig::default(),
-            tools,
-        })?;
+        let worktree_path = canonical_on(&*self.fs, &spec.worktree_path);
+        let plan = build_workspace_tool_plan(
+            self.fs.clone(),
+            WorkspaceToolPlanRequest {
+                layout: layout.clone(),
+                worktree_path: worktree_path.clone(),
+                session_id: spec.session_id.clone(),
+                runner_path: canonical_exec(
+                    &*self.fs,
+                    &crate::sandbox_session::resolve_sandbox_runner_path(),
+                ),
+                tddy_tools_path: canonical_exec(
+                    &*self.fs,
+                    &crate::sandbox_session::resolve_tddy_tools_path(None),
+                ),
+                cgroup: CgroupConfig::default(),
+                tools,
+            },
+        )?;
 
-        let mut handle = crate::sandbox_session::spawn_sandbox_plan(plan)?;
+        let mut handle = crate::sandbox_session::spawn_sandbox_plan(self.fs.clone(), plan)?;
         // From here on the child exists, so a failure has to take it with it: a provision that
         // answered with an error but left a jail running would leave a confined process behind for
         // a session that never came up.
-        let started = start_jail_channel(&mut handle, &layout).await;
+        let started = start_jail_channel(&*self.fs, &mut handle, &layout).await;
         let (out_tx, inbound) = match started {
             Ok(channel) => channel,
             Err(e) => {
@@ -412,16 +430,14 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
         };
 
         let pid = handle.pid();
-        write_runner_pid_on(&tddy_fs::DiskFs, &layout.sandbox_root, &pid.to_string()).map_err(
-            |e| {
-                let _ = handle.child_mut().kill();
-                let _ = handle.child_mut().wait();
-                SandboxError::Io(format!(
-                    "write runner pid under {}: {e}",
-                    layout.sandbox_root.display()
-                ))
-            },
-        )?;
+        write_runner_pid_on(&*self.fs, &layout.sandbox_root, &pid.to_string()).map_err(|e| {
+            let _ = handle.child_mut().kill();
+            let _ = handle.child_mut().wait();
+            SandboxError::Io(format!(
+                "write runner pid under {}: {e}",
+                layout.sandbox_root.display()
+            ))
+        })?;
 
         log::info!(
             target: "tddy_daemon_sandbox::workspace_tool_sandbox",
@@ -445,6 +461,7 @@ impl WorkspaceSandboxProvisioner for JailedWorkspaceSandboxProvisioner {
 /// The jail is driven over its own piped stdio: the daemon hosts no service the runner can call
 /// back into, it only sends frames within the `SessionChannel` opened here.
 async fn start_jail_channel(
+    fs: &dyn tddy_fs_contract::Fs,
     handle: &mut tddy_sandbox::SandboxHandle,
     layout: &WorkspaceSandboxLayout,
 ) -> Result<
@@ -455,6 +472,7 @@ async fn start_jail_channel(
     SandboxError,
 > {
     crate::sandbox_session::wait_for_sandbox_ready(
+        fs,
         handle,
         &layout.ready_marker,
         JAIL_READY_TIMEOUT,
@@ -478,14 +496,9 @@ async fn start_jail_channel(
 }
 
 /// Create the jail's own tree and return the layout naming it in the canonical spelling the
-/// kernel will report accesses under.
-fn prepare_jail_tree(session_dir: &Path) -> Result<WorkspaceSandboxLayout, SandboxError> {
-    prepare_jail_tree_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`prepare_jail_tree`] through the filesystem port.
+/// kernel will report accesses under, through the filesystem port.
 pub fn prepare_jail_tree_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<WorkspaceSandboxLayout, SandboxError> {
     let layout = WorkspaceSandboxLayout::under_session_dir(session_dir);
@@ -508,28 +521,26 @@ pub fn prepare_jail_tree_on(
 
 /// Record the runner's pid for the session through the filesystem port.
 fn write_runner_pid_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sandbox_root: &Path,
     pid: &str,
 ) -> std::io::Result<()> {
     fs.write(&sandbox_root.join(RUNNER_PID_FILE), pid.as_bytes())
 }
 
-fn canonical(path: &Path) -> PathBuf {
-    canonical_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`canonical`] through the filesystem port: resolved when the path still exists, else the path
+/// Resolved through the filesystem port when the path still exists, else the path
 /// as spelled.
-fn canonical_on(fs: &dyn tddy_fs::Fs, path: &Path) -> PathBuf {
+fn canonical_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> PathBuf {
     fs.canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Canonicalize a binary path the jail will exec, since its read allow-list is built from the
 /// symlink-resolved parent directory. A bare PATH-resolved name has no directory to resolve.
-fn canonical_exec(binary: &str) -> String {
+fn canonical_exec(fs: &dyn tddy_fs_contract::Fs, binary: &str) -> String {
     if binary.contains('/') {
-        canonical(Path::new(binary)).to_string_lossy().into_owned()
+        canonical_on(fs, Path::new(binary))
+            .to_string_lossy()
+            .into_owned()
     } else {
         binary.to_string()
     }

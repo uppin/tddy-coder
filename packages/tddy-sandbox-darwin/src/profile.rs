@@ -22,11 +22,14 @@ use tddy_sandbox::{MachPolicy, NetworkSpec, ReadKind, ReadSpec, SandboxError, Sa
 /// **last matching rule wins**. That is why the blanket `(deny file-write*)` can be followed by
 /// targeted allows, and equally why the agent context-dir carve-out below must be emitted *after*
 /// the project-root allow it overrides.
-pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
+pub fn render_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    plan: &SandboxPlan,
+) -> Result<String, SandboxError> {
     let spec = &plan.spec;
-    let project_root = canonical_rule_path(&spec.project_root);
-    let scratch_dir = canonical_rule_path(&spec.scratch_dir);
-    let egress_dir = canonical_rule_path(&spec.egress_dir);
+    let project_root = canonical_rule_path(fs, &spec.project_root);
+    let scratch_dir = canonical_rule_path(fs, &spec.scratch_dir);
+    let egress_dir = canonical_rule_path(fs, &spec.egress_dir);
     let writable_tree = [
         project_root.clone(),
         scratch_dir.clone(),
@@ -50,7 +53,7 @@ pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
         if m.writable {
             out.push_str(&format!(
                 "  (subpath \"{}\")\n",
-                canonical_rule_path(&m.host)
+                canonical_rule_path(fs, &m.host)
             ));
         }
     }
@@ -76,7 +79,7 @@ pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
         );
         out.push_str(&format!(
             "(deny file-write* (subpath \"{}\"))\n\n",
-            canonical_rule_path(&context_dir)
+            canonical_rule_path(fs, &context_dir)
         ));
     }
 
@@ -86,16 +89,19 @@ pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
         out.push_str(&format!("  (subpath \"{p}\")\n"));
     }
     for r in plan.reads.iter().filter(|r| r.kind != ReadKind::Metadata) {
-        out.push_str(&render_read_rule(r));
+        out.push_str(&render_read_rule(fs, r));
     }
     for sec in &plan.env.secrets {
         let path = spec.scratch_dir.join(".secrets").join(&sec.env_name);
-        out.push_str(&format!("  (literal \"{}\")\n", canonical_rule_path(&path)));
+        out.push_str(&format!(
+            "  (literal \"{}\")\n",
+            canonical_rule_path(fs, &path)
+        ));
     }
     for m in &plan.mounts {
         out.push_str(&format!(
             "  (subpath \"{}\")\n",
-            canonical_rule_path(&m.host)
+            canonical_rule_path(fs, &m.host)
         ));
     }
     out.push_str(")\n\n");
@@ -116,7 +122,7 @@ pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
     if !metadata_reads.is_empty() {
         out.push_str("(allow file-read-metadata\n");
         for r in metadata_reads {
-            out.push_str(&render_read_rule(r));
+            out.push_str(&render_read_rule(fs, r));
         }
         out.push_str(")\n\n");
     }
@@ -153,25 +159,29 @@ pub fn render_plan(plan: &SandboxPlan) -> Result<String, SandboxError> {
     out.push_str("(allow process-exec*\n");
     out.push_str(&format!("  (subpath \"{project_root}\")\n"));
     for p in &plan.policy.exec_paths {
-        out.push_str(&format!("  (subpath \"{}\")\n", canonical_rule_path(p)));
+        out.push_str(&format!("  (subpath \"{}\")\n", canonical_rule_path(fs, p)));
     }
     for r in plan
         .reads
         .iter()
         .filter(|r| r.exec && matches!(r.kind, ReadKind::Subpath | ReadKind::Literal))
     {
-        out.push_str(&render_read_rule(r));
+        out.push_str(&render_read_rule(fs, r));
     }
     // Mounted working dirs may hold scripts/binaries the agent runs.
     for m in &plan.mounts {
         out.push_str(&format!(
             "  (subpath \"{}\")\n",
-            canonical_rule_path(&m.host)
+            canonical_rule_path(fs, &m.host)
         ));
     }
     out.push_str(")\n");
 
-    out.push_str(&render_network(&plan.network, spec.ipc_socket.as_deref()));
+    out.push_str(&render_network(
+        fs,
+        &plan.network,
+        spec.ipc_socket.as_deref(),
+    ));
 
     Ok(out)
 }
@@ -194,11 +204,11 @@ fn context_dir_of(plan: &SandboxPlan) -> Option<PathBuf> {
 /// block's business. That is why [`ReadKind::Metadata`] renders the same `(literal …)` filter as
 /// [`ReadKind::Literal`] — the two differ in the operation they are granted (`file-read-metadata`
 /// vs `file-read*`), and [`render_plan`] emits each in its own block.
-fn render_read_rule(r: &ReadSpec) -> String {
+fn render_read_rule(fs: &dyn tddy_fs_contract::Fs, r: &ReadSpec) -> String {
     match &r.kind {
-        ReadKind::Subpath => format!("  (subpath \"{}\")\n", canonical_rule_path(&r.host)),
+        ReadKind::Subpath => format!("  (subpath \"{}\")\n", canonical_rule_path(fs, &r.host)),
         ReadKind::Literal | ReadKind::Metadata => {
-            format!("  (literal \"{}\")\n", canonical_rule_path(&r.host))
+            format!("  (literal \"{}\")\n", canonical_rule_path(fs, &r.host))
         }
         ReadKind::Regex(pattern) => format!("  (regex #\"{pattern}\")\n"),
     }
@@ -206,7 +216,11 @@ fn render_read_rule(r: &ReadSpec) -> String {
 
 /// Render the loopback network policy: AF_UNIX always; loopback TCP per declared port; ephemeral
 /// inbound for the Claude OAuth callback when requested.
-fn render_network(network: &NetworkSpec, ipc_socket: Option<&Path>) -> String {
+fn render_network(
+    fs: &dyn tddy_fs_contract::Fs,
+    network: &NetworkSpec,
+    ipc_socket: Option<&Path>,
+) -> String {
     let mut out = String::new();
     out.push_str("(deny network*)\n");
     out.push_str("(allow network-bind (local unix-socket))\n");
@@ -227,7 +241,7 @@ fn render_network(network: &NetworkSpec, ipc_socket: Option<&Path>) -> String {
         ));
     }
     if let Some(sock) = ipc_socket {
-        let p = canonical_rule_path(sock);
+        let p = canonical_rule_path(fs, sock);
         out.push_str(&format!("(allow file-read* (literal \"{p}\"))\n"));
         out.push_str(&format!("(allow file-write* (literal \"{p}\"))\n"));
     }
@@ -242,12 +256,7 @@ fn render_network(network: &NetworkSpec, ipc_socket: Option<&Path>) -> String {
 /// This bit creating an AF_UNIX socket file under a `/tmp` project root: the write was
 /// denied even though the project subpath was "allowed". Canonicalize best-effort and
 /// fall back to the original spelling when the path does not yet exist (e.g. unit tests).
-fn canonical_rule_path(path: &std::path::Path) -> String {
-    canonical_rule_path_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`canonical_rule_path`] through the filesystem port.
-fn canonical_rule_path_on(fs: &dyn tddy_fs::Fs, path: &std::path::Path) -> String {
+fn canonical_rule_path(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path) -> String {
     fs.canonicalize(path)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| path.to_string_lossy().into_owned())
@@ -278,7 +287,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(
@@ -305,7 +314,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         let read_block = profile
@@ -330,7 +339,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(profile.contains("(deny file-write*)"));
@@ -354,7 +363,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(
@@ -408,7 +417,7 @@ mod tests {
         plan.mounts = vec![tddy_sandbox::MountSpec::read_write("/Users/me/proj")];
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — the mount is writable (appears before the file-read* block) and readable
         let write_section = profile.split("(allow file-read*").next().unwrap();
@@ -429,7 +438,7 @@ mod tests {
         plan.mounts = vec![tddy_sandbox::MountSpec::read_only("/Users/me/ro-proj")];
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — readable but not in the write block
         let write_section = profile.split("(allow file-read*").next().unwrap();
@@ -452,7 +461,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — the standalone blanket allow is gone (explicit rules only)
         assert!(
@@ -474,7 +483,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — each kind renders as its explicit SBPL rule
         assert!(
@@ -497,7 +506,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(profile.contains("(literal \"/\")"), "{profile}");
@@ -535,7 +544,7 @@ mod tests {
         let plan = a_runner_plan_told_its_context_dir();
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(
@@ -554,7 +563,7 @@ mod tests {
         let plan = a_runner_plan_told_its_context_dir();
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         let project_root_allow = profile
@@ -580,7 +589,7 @@ mod tests {
         let plan = a_runner_plan_told_its_context_dir();
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         let write_grants = profile
@@ -604,7 +613,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(
@@ -631,7 +640,7 @@ mod tests {
         ]);
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then
         assert!(
@@ -649,7 +658,7 @@ mod tests {
         plan.context_dir = None;
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — the project root is still written (positive control), and no carve-out is
         assert!(
@@ -675,7 +684,7 @@ mod tests {
         );
 
         // When
-        let profile = render_plan(&plan).expect("render must succeed");
+        let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render must succeed");
 
         // Then — the Claude OAuth callback (ephemeral loopback port) is permitted to listen
         assert!(

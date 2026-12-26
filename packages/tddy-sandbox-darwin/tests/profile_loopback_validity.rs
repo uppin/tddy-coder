@@ -44,7 +44,7 @@ fn loopback_network_profile_is_accepted_by_sandbox_exec() {
     .build()
     .expect("plan must build");
 
-    let profile = render_plan(&plan).expect("render profile");
+    let profile = render_plan(&tddy_fs_testing::DiskFs, &plan).expect("render profile");
     std::fs::create_dir_all(profile_path.parent().expect("profile parent")).expect("mkdir");
     std::fs::write(&profile_path, profile).expect("write profile");
 

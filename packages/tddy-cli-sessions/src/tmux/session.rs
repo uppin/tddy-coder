@@ -33,6 +33,7 @@ use tddy_daemon_kernel::privilege_drop::{resolve_pty_os_user, EffectiveIdentity}
 /// exit hook can read it with [`capture_final_screen`] (`#tmux-agent` 3/3); the hook's owner then
 /// ends the session with [`kill_tmux_session`].
 pub fn start_agent_tmux_session(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     name: &str,
     worktree: &Path,
@@ -46,7 +47,8 @@ pub fn start_agent_tmux_session(
         uid: account.uid,
         gid: account.gid,
     });
-    let env_file = write_pane_env_file(session_dir, owner, &pane_environment(&account, env))?;
+    let env_file =
+        write_pane_env_file(fs, session_dir, owner, &pane_environment(fs, &account, env))?;
     let started = create_tddy_tmux_session(
         os_user,
         name,
@@ -55,7 +57,7 @@ pub fn start_agent_tmux_session(
         remain_on_exit,
     );
     if let Err(error) = started {
-        remove_pane_env_file(&env_file);
+        remove_pane_env_file(fs, &env_file);
         return Err(error);
     }
     // A session whose clipboard cannot be enabled still runs its agent: copies from its programs
@@ -72,6 +74,8 @@ pub fn start_agent_tmux_session(
 /// An agent to start in tmux session `name` as `os_user`, in `worktree`; `session_dir` holds its
 /// pane environment file when this host writes it.
 pub struct AgentTmuxStart<'a> {
+    /// The filesystem the pane's environment file is written through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub os_user: &'a str,
     pub name: &'a str,
     pub worktree: &'a Path,
@@ -93,6 +97,7 @@ impl AgentTmuxStart<'_> {
     ) -> Result<u32, TmuxError> {
         if let Some(shell) = users_shell {
             return start_agent_tmux_session_via_shell(
+                &*self.fs,
                 shell,
                 self.os_user,
                 self.name,
@@ -109,10 +114,12 @@ impl AgentTmuxStart<'_> {
             self.worktree.to_path_buf(),
             self.session_dir.to_path_buf(),
         );
+        let fs = self.fs.clone();
         let (env, argv, remain_on_exit) =
             (self.env.to_vec(), self.argv.to_vec(), self.remain_on_exit);
         tokio::task::spawn_blocking(move || {
             start_agent_tmux_session(
+                &*fs,
                 &os_user,
                 &name,
                 &worktree,
@@ -132,6 +139,7 @@ impl AgentTmuxStart<'_> {
 /// daemon is an unprivileged service user that may not change ownership. Secrets travel over the
 /// shell's stdin, never on an argv. A start that fails removes the file through the shell itself.
 pub async fn start_agent_tmux_session_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn tddy_remote_shell::RemoteShell,
     os_user: &str,
     name: &str,
@@ -142,7 +150,7 @@ pub async fn start_agent_tmux_session_via_shell(
 ) -> Result<u32, TmuxError> {
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
     let env_file =
-        write_pane_env_file_via_shell(shell, name, &pane_environment(&account, env)).await?;
+        write_pane_env_file_via_shell(shell, name, &pane_environment(fs, &account, env)).await?;
     let started = create_tddy_tmux_session(
         os_user,
         name,

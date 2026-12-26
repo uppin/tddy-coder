@@ -24,11 +24,12 @@ use crate::streams::acp_replay_frame;
 /// `conversation_id`'s recorded transcript. A conversation that recorded nothing — an in-jail loop, or
 /// an id this session never ran — is `NOT_FOUND`, naming it.
 pub(crate) fn recorded_transcript(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
     conversation_id: &str,
 ) -> Result<Vec<AcpAgentMessage>, Status> {
-    read_conversation_transcript(&tddy_fs::DiskFs, session_dir, conversation_id)
+    read_conversation_transcript(fs, session_dir, conversation_id)
         .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         .ok_or_else(|| {
             Status::not_found(format!(
@@ -44,6 +45,7 @@ pub(crate) fn recorded_transcript(
 /// on the channel, and a frame recorded before it is in the transcript. The relay drops the live frames
 /// the replay already covered, so a frame that falls in both is delivered once.
 pub(crate) fn stream_conversation(
+    fs: &dyn tddy_fs_contract::Fs,
     frames: &ConversationFrames,
     session_dir: &Path,
     session_id: &str,
@@ -52,7 +54,7 @@ pub(crate) fn stream_conversation(
     page_size: u32,
 ) -> Result<Response<MpscResultStream<AcpReplayFrame>>, Status> {
     let live = frames.subscribe(session_id, conversation_id);
-    let transcript = recorded_transcript(session_dir, session_id, conversation_id)?;
+    let transcript = recorded_transcript(fs, session_dir, session_id, conversation_id)?;
     if mode == StreamMode::CountThenLive {
         // A count carries no transcript payload, and it does not follow the conversation live.
         return Ok(streamed(vec![AcpReplayFrame {

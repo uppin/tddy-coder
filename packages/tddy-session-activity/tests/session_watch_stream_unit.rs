@@ -51,7 +51,8 @@ impl AHost {
             write_session(data_dir.path(), ADA, session, PROJECT);
         }
         let (log, bus) = a_log_over(data_dir.path());
-        let watches = SessionWatchStore::open(data_dir.path()).expect("the store opens");
+        let watches = SessionWatchStore::open_on(tddy_fs_testing::disk_fs(), data_dir.path())
+            .expect("the store opens");
         Self {
             _data_dir: data_dir,
             log,

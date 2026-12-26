@@ -60,7 +60,7 @@ impl AnActivityHost {
         let agent_home = tempfile::tempdir().expect("an agent home");
         write_session(data_dir.path(), session_type, agent, model);
         write_usage_context_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &data_dir.path().join("sessions").join(SESSION_ID),
             &UsageContextFile {
                 spec_id: agent.to_string(),
@@ -77,7 +77,7 @@ impl AnActivityHost {
         );
         let bindings = Arc::clone(&agents);
         let service = ActivityServiceImpl::new(ActivityPorts {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: Arc::new(tddy_fs_testing::DiskFs),
             os_users: Arc::new(|_token: &str| {
                 Err(Status::unauthenticated(
                     "no session token is presented on the hook path",
@@ -166,7 +166,7 @@ impl AnActivityHost {
 
     /// The model `.session.yaml` records, which a resume relaunches the agent with.
     fn recorded_model(&self) -> Option<String> {
-        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir())
             .expect("the session's .session.yaml")
             .model
     }
@@ -214,7 +214,8 @@ fn write_session(data_dir: &Path, session_type: &str, agent: &str, model: &str) 
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta).expect("the session record");
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
+        .expect("the session record");
 }
 
 // ── Cursor: every hook event names the model ─────────────────────────────────────────────────

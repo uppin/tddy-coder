@@ -40,6 +40,7 @@ impl ActionTaskHarness {
         let registry = TaskRegistry::new();
         let resolver = test_resolver();
         let action_bridge = RpcBridge::new(ActionServiceServer::new(ActionServiceImpl::new(
+            tddy_fs_testing::disk_fs(),
             registry.clone(),
             ActionCatalog::new(),
             resolver.clone(),

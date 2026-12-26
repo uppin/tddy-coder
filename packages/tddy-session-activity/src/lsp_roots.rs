@@ -25,17 +25,12 @@ pub struct AddedLspRoot {
 #[derive(Debug, Clone)]
 pub struct SessionLspRoots {
     session_dir: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SessionLspRoots {
     /// The roots of the session whose directory is `session_dir`. Opening never touches disk.
-    pub fn open(session_dir: &Path) -> Self {
-        Self::open_on(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-    }
-
-    /// [`SessionLspRoots::open`] through the filesystem port.
-    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs::Fs>, session_dir: &Path) -> Self {
+    pub fn open_on(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, session_dir: &Path) -> Self {
         Self {
             session_dir: session_dir.to_path_buf(),
             fs,
@@ -106,14 +101,16 @@ mod tests {
     #[test]
     fn added_roots_are_listed_oldest_first_and_survive_reopening() {
         let session = tempfile::tempdir().unwrap();
-        SessionLspRoots::open(session.path())
+        SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path())
             .add(a_root("/w/a"))
             .unwrap();
-        SessionLspRoots::open(session.path())
+        SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path())
             .add(a_root("/w/b"))
             .unwrap();
 
-        let roots = SessionLspRoots::open(session.path()).roots().unwrap();
+        let roots = SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path())
+            .roots()
+            .unwrap();
 
         assert_eq!(roots, vec![a_root("/w/a"), a_root("/w/b")]);
     }
@@ -121,7 +118,7 @@ mod tests {
     #[test]
     fn adding_a_root_twice_keeps_one() {
         let session = tempfile::tempdir().unwrap();
-        let roots = SessionLspRoots::open(session.path());
+        let roots = SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path());
         roots.add(a_root("/w/a")).unwrap();
 
         roots.add(a_root("/w/a")).unwrap();
@@ -132,7 +129,7 @@ mod tests {
     #[test]
     fn removing_an_added_root_drops_it() {
         let session = tempfile::tempdir().unwrap();
-        let roots = SessionLspRoots::open(session.path());
+        let roots = SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path());
         roots.add(a_root("/w/a")).unwrap();
 
         let removed = roots.remove(Path::new("/w/a")).unwrap();
@@ -144,7 +141,7 @@ mod tests {
     #[test]
     fn removing_a_root_never_added_changes_nothing() {
         let session = tempfile::tempdir().unwrap();
-        let roots = SessionLspRoots::open(session.path());
+        let roots = SessionLspRoots::open_on(tddy_fs_testing::disk_fs(), session.path());
         roots.add(a_root("/w/a")).unwrap();
 
         let removed = roots.remove(Path::new("/w/other")).unwrap();

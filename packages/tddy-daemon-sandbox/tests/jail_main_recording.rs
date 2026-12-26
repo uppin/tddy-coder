@@ -55,7 +55,7 @@ async fn recording_ending_with(path: &Path, text: &str) -> CaptureRecording {
         "the recording to end with the expected output",
         OBSERVE,
         || {
-            let recording = CaptureRecording::read_on(&tddy_fs::DiskFs, path)
+            let recording = CaptureRecording::read_on(&tddy_fs_testing::DiskFs, path)
                 .map_err(|e| format!("{} is not a readable recording yet: {e}", path.display()))?;
             if recording.data.ends_with(text.as_bytes()) {
                 Ok(recording)
@@ -81,7 +81,9 @@ async fn a_running_jailed_main_is_recorded_on_the_interval() {
     capture.lock().unwrap().append(b"first");
 
     // When its main terminal is registered for recording
-    manager.record_main_capture(SESSION, path.clone()).await;
+    manager
+        .record_main_capture(tddy_fs_testing::disk_fs(), SESSION, path.clone())
+        .await;
 
     // Then what it printed reaches the disk, and so does what it prints next
     recording_ending_with(&path, "first").await;
@@ -97,7 +99,9 @@ async fn removing_the_state_writes_the_last_output_before_it_returns() {
     let path = dir.path().join("terminals/main.capture");
     let manager = SandboxSessionManager::new().with_recording_interval(Duration::from_secs(3600));
     let capture = a_registered_jail(&manager).await;
-    manager.record_main_capture(SESSION, path.clone()).await;
+    manager
+        .record_main_capture(tddy_fs_testing::disk_fs(), SESSION, path.clone())
+        .await;
     capture.lock().unwrap().append(b"the last words");
 
     // When its sandbox state is removed
@@ -105,8 +109,8 @@ async fn removing_the_state_writes_the_last_output_before_it_returns() {
 
     // Then the recording already holds the last output, at its offsets
     assert!(removed.is_some());
-    let recording =
-        CaptureRecording::read_on(&tddy_fs::DiskFs, &path).expect("removal wrote the recording");
+    let recording = CaptureRecording::read_on(&tddy_fs_testing::DiskFs, &path)
+        .expect("removal wrote the recording");
     assert_eq!(recording.data, b"the last words");
     assert_eq!(recording.end_offset, 14);
 }
@@ -120,7 +124,9 @@ async fn a_session_without_sandbox_state_is_never_recorded() {
     let manager = SandboxSessionManager::new().with_recording_interval(INTERVAL);
 
     // When a recording is registered for it and several intervals pass
-    manager.record_main_capture("nobody", path.clone()).await;
+    manager
+        .record_main_capture(tddy_fs_testing::disk_fs(), "nobody", path.clone())
+        .await;
     tokio::time::sleep(INTERVAL * 4).await;
 
     // Then nothing is written

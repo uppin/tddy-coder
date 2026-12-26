@@ -25,7 +25,7 @@ tddy-actions = { path = "../tddy-actions" }
 tddy-build = { path = "../tddy-build" }
 tddy-core = { path = "../tddy-core" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `AgentActivityHub` and `now_unix_ms` — the only two symbols this subsystem ever reached
 # `connection_service` for, and the whole reason it can live outside `tddy-daemon`.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }

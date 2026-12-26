@@ -26,6 +26,7 @@ use crate::sandbox_session::{
 
 /// Spawn a sandboxed action as a registered task using platform `spawn_plan`.
 pub async fn spawn_sandbox_action(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     registry: &TaskRegistry,
     spec: ActionSpec,
     session_id: impl Into<String>,
@@ -38,6 +39,7 @@ pub async fn spawn_sandbox_action(
     let session_id = session_id.into();
     let (channels, pty_stdin_rx) = build_channels(&spec);
     let body = SandboxActionBody {
+        fs,
         spec,
         session_id: session_id.clone(),
         pty_stdin_rx,
@@ -80,6 +82,7 @@ fn build_channels(
 }
 
 struct SandboxActionBody {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     spec: ActionSpec,
     session_id: String,
     pty_stdin_rx: Option<mpsc::UnboundedReceiver<Bytes>>,
@@ -101,6 +104,7 @@ impl TaskBody for SandboxActionBody {
 
         if self.spec.channel_mode == ChannelMode::Pty {
             return run_pty_confined_action(
+                &self.fs,
                 &self.spec,
                 &layout,
                 &self.session_id,
@@ -112,6 +116,7 @@ impl TaskBody for SandboxActionBody {
         }
 
         let plan = match build_action_sandbox_plan(
+            &*self.fs,
             &self.spec,
             &layout,
             &self.session_id,
@@ -136,9 +141,10 @@ impl TaskBody for SandboxActionBody {
 
         let cancel = ctx.cancel_token();
         let pid_slot = ctx.pid_slot();
+        let fs = std::sync::Arc::clone(&self.fs);
         let result = tokio::task::spawn_blocking(move || {
             run_confined_plan_on(
-                &tddy_fs::DiskFs,
+                fs,
                 plan,
                 egress_dir,
                 stdout_ch,
@@ -161,6 +167,7 @@ impl TaskBody for SandboxActionBody {
 }
 
 async fn run_pty_confined_action(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     spec: &ActionSpec,
     layout: &ActionSandboxLayout,
     session_id: &str,
@@ -168,20 +175,21 @@ async fn run_pty_confined_action(
     pty_stdin_rx: Option<mpsc::UnboundedReceiver<Bytes>>,
     ctx: &TaskContext,
 ) -> TaskStatus {
-    let artifacts = match build_action_runner_plan(spec, layout, session_id, spec.env.clone()) {
-        Ok(a) => a,
-        Err(e) => {
-            return TaskStatus::Failed {
-                message: format!("sandbox runner plan: {e}"),
-            };
-        }
-    };
+    let artifacts =
+        match build_action_runner_plan(&**fs, spec, layout, session_id, spec.env.clone()) {
+            Ok(a) => a,
+            Err(e) => {
+                return TaskStatus::Failed {
+                    message: format!("sandbox runner plan: {e}"),
+                };
+            }
+        };
 
     let ready_marker = artifacts.ready_marker.clone();
     let grpc_socket = artifacts.grpc_socket.clone();
     let egress = artifacts.egress_dir.clone();
 
-    let mut handle = match spawn_confined_plan(artifacts.plan) {
+    let mut handle = match spawn_confined_plan(fs.clone(), artifacts.plan) {
         Ok(h) => h,
         Err(e) => {
             return TaskStatus::Failed {
@@ -194,6 +202,7 @@ async fn run_pty_confined_action(
     ctx.register_child_pid(pid);
 
     if let Err(e) = wait_for_sandbox_ready(
+        &**fs,
         &mut handle,
         &ready_marker,
         Duration::from_secs(120),
@@ -206,7 +215,7 @@ async fn run_pty_confined_action(
         return TaskStatus::Failed { message: e };
     }
 
-    let client = match connect_sandbox_session_client(&ready_marker, &grpc_socket).await {
+    let client = match connect_sandbox_session_client(&**fs, &ready_marker, &grpc_socket).await {
         Ok(c) => c,
         Err(e) => {
             terminate_sandbox_process(pid);
@@ -352,7 +361,7 @@ impl ConfinedOutcome {
 /// Run `plan` confined, streaming its logs, through the filesystem port.
 #[allow(clippy::too_many_arguments)]
 fn run_confined_plan_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
     egress_dir: PathBuf,
     stdout_ch: Option<Arc<TaskChannel>>,
@@ -361,7 +370,8 @@ fn run_confined_plan_on(
     cancel: tokio_util::sync::CancellationToken,
     pid_slot: std::sync::Arc<std::sync::Mutex<Vec<u32>>>,
 ) -> Result<ConfinedOutcome, String> {
-    let mut handle = spawn_confined_plan(plan).map_err(|e| e.to_string())?;
+    let mut handle = spawn_confined_plan(fs.clone(), plan).map_err(|e| e.to_string())?;
+    let fs = &*fs;
     let pid = handle.pid();
     pid_slot.lock().unwrap().push(pid);
 
@@ -420,7 +430,7 @@ fn run_confined_plan_on(
 
 /// Pump newly appended bytes of the log at `path` into the channels through the filesystem port.
 fn pump_log_tail_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     mut offset: usize,
     primary_ch: &Option<Arc<TaskChannel>>,
@@ -443,28 +453,37 @@ fn pump_log_tail_on(
 }
 
 /// Read `path` through the filesystem port; anything unreadable reads as empty, as before.
-fn read_bytes_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Vec<u8> {
+fn read_bytes_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Vec<u8> {
     fs.read(path).unwrap_or_default()
 }
 
 #[cfg(target_os = "macos")]
-fn spawn_confined_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
+fn spawn_confined_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<SandboxHandle, SandboxError> {
     if crate::sandbox_session::qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(plan);
+        return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_darwin::spawn_plan(plan)
+    tddy_sandbox_darwin::spawn_plan(&*fs, plan)
 }
 
 #[cfg(target_os = "linux")]
-fn spawn_confined_plan(plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
+fn spawn_confined_plan(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plan: SandboxPlan,
+) -> Result<SandboxHandle, SandboxError> {
     if crate::sandbox_session::qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(plan);
+        return tddy_sandbox_qemu::spawn_plan(fs, plan);
     }
-    tddy_sandbox_cgroups::spawn_plan_on(std::sync::Arc::new(tddy_fs::DiskFs), plan)
+    tddy_sandbox_cgroups::spawn_plan_on(fs, plan)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn spawn_confined_plan(_plan: SandboxPlan) -> Result<SandboxHandle, SandboxError> {
+fn spawn_confined_plan(
+    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    _plan: SandboxPlan,
+) -> Result<SandboxHandle, SandboxError> {
     Err(SandboxError::Unsupported {
         platform: std::env::consts::OS.to_string(),
         message: "sandbox action execution requires macOS or Linux".to_string(),

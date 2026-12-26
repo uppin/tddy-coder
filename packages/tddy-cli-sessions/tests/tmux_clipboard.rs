@@ -98,6 +98,7 @@ fn this_os_user() -> String {
 /// A shell running in `name` as an agent session would: what [`start_agent_tmux_session`] starts.
 fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str) {
     start_agent_tmux_session(
+        &tddy_fs_testing::DiskFs,
         &this_os_user(),
         name,
         worktree,
@@ -116,7 +117,7 @@ struct AttachedClient {
 }
 
 async fn a_client_attached_to(worktree: &Path, name: &str) -> AttachedClient {
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let user = this_os_user();
     let handle = manager
         .attach_main_to_tmux(SESSION_ID, worktree.to_path_buf(), &user, "agent-cli", name)

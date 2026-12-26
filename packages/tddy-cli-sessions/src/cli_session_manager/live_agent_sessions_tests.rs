@@ -55,7 +55,7 @@ async fn with_an_agent_tab(
 #[tokio::test]
 async fn a_session_with_a_running_main_agent_is_live() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     with_a_main_agent(&manager, "main-session", worktree.path()).await;
 
@@ -70,7 +70,7 @@ async fn a_session_with_a_running_main_agent_is_live() {
 #[tokio::test]
 async fn a_session_with_only_an_agent_tab_is_live() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     with_an_agent_tab(&manager, "tab-session", worktree.path()).await;
 
@@ -85,7 +85,7 @@ async fn a_session_with_only_an_agent_tab_is_live() {
 #[tokio::test]
 async fn a_session_with_only_a_shell_is_not_live() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     manager
         .start_terminal(
@@ -108,7 +108,7 @@ async fn a_session_with_only_a_shell_is_not_live() {
 #[tokio::test]
 async fn a_session_whose_agent_tab_was_stopped_is_not_live() {
     // Given
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     let tab = with_an_agent_tab(&manager, "stopped-session", worktree.path()).await;
 
@@ -125,7 +125,7 @@ async fn a_session_whose_agent_tab_was_stopped_is_not_live() {
 #[tokio::test]
 async fn a_session_whose_agent_tab_exited_on_its_own_stops_being_live() {
     // Given an agent tab that exits by itself
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let worktree = tempfile::tempdir().unwrap();
     manager
         .start_agent_terminal(
