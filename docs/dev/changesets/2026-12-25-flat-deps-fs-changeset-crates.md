@@ -23,6 +23,9 @@ described in [`filesystem-port.md`](../../../packages/tddy-fs/docs/filesystem-po
 - `tddy-app-debug`'s `SessionsDirSource` and `tddy-screen-sharing`'s `ScreenSharingServiceImpl` take `Arc<dyn Fs>` from
   the wiring (new `tddy-fs-contract` dependency). `PopulateCatalogTask` has an `fs` field.
 - Callers that keep a `tddy-fs` row pass `DiskFs` until their own node.
+- **`tddy-work-queue` takes the port too.** The dead-edge node (`#flat-deps 3/15`) removed its `tddy-fs` row, so it
+  depends on `tddy-fs-contract`: a session's stack is named as `SessionWorkQueue { fs, session_dir }` (`Path` and
+  `PathBuf` are no longer a `WorkQueueHome`), and `assemble_views` and `assemble_views_through_inbox` take the port.
 - **New modules**, so that no file over the length budget grows by more than five lines:
   `changeset/work_queue/session_stack.rs`, `tddy-session-worktree/src/persisted_integration_base.rs` and
   `toolcall/log_file.rs`. Public paths are unchanged.
@@ -37,9 +40,9 @@ described in [`filesystem-port.md`](../../../packages/tddy-fs/docs/filesystem-po
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 567 | 561 |
-| `T` rows | 68 | 68 |
-| Deep fan-in of `tddy-fs` | 49 | 43 |
+| `P` rows | 553 | 547 |
+| `T` rows | 55 | 55 |
+| Deep fan-in of `tddy-fs` | 48 | 42 |
 
 | File (production lines) | Before | With the port | After |
 | --- | --- | --- | --- |
