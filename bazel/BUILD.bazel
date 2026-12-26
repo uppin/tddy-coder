@@ -2,12 +2,16 @@
 load(":cmake.bzl", "cmake")
 load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
+load(":linux_desktop_sysroot.bzl", "linux_desktop_runtime")
 load(":linux_sysroot.bzl", "linux_sysroot")
+load(":pkg_config.bzl", "pkg_config")
 load(":protoc.bzl", "protoc")
 
 exports_files([
     "khronos-api-relative-paths.patch",
     "khronos-egl-no-pkg-config.patch",
+    "linux-desktop-packages.json",
+    "linux_desktop_sysroot_prune.py",
     "libspa-sys-manifest-dir.patch",
     "rust.bzl",
     "wayland-sys-no-pkg-config.patch",
@@ -43,11 +47,13 @@ config_setting(
 config_setting(
     name = "linux_arm64",
     constraint_values = ["@platforms//os:linux", "@platforms//cpu:arm64"],
+    visibility = ["//visibility:public"],
 )
 
 config_setting(
     name = "linux_x64",
     constraint_values = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    visibility = ["//visibility:public"],
 )
 
 libwebrtc_dir(
@@ -84,6 +90,62 @@ libclang_dir(
     archive = select({
         ":linux_arm64": "@libclang_linux_arm64//:files",
         ":linux_x64": "@libclang_linux_x64//:files",
+        "//conditions:default": None,
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# `tddy-desktop`'s own Linux sysroot (`linux_desktop_sysroot.bzl`): the platforms that name its constraint are the
+# only ones its C/C++ toolchain is compatible with. Each also names the `cc.target`'s own constraint value, so the
+# Bullseye toolchain, which any platform of that os and cpu matches, is not a candidate on it.
+constraint_setting(name = "sysroot")
+
+constraint_value(
+    name = "ubuntu_desktop_sysroot",
+    constraint_setting = ":sysroot",
+    # The desktop toolchains, in `@cc_toolchains`, name it.
+    visibility = ["//visibility:public"],
+)
+
+platform(
+    name = "desktop_x86_64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        ":ubuntu_desktop_sysroot",
+        "@cc_toolchains//:target_linux_x86_64_desktop",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+platform(
+    name = "desktop_aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        ":ubuntu_desktop_sysroot",
+        "@cc_toolchains//:target_linux_aarch64_desktop",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# The desktop sysroot's `pkg-config`, for the GTK and WebKit `-sys` build scripts. Empty on macOS.
+pkg_config(
+    name = "desktop_pkg_config",
+    files = select({
+        ":linux_arm64": "@linux_desktop_sysroot_arm64//:pkg_config_files",
+        ":linux_x64": "@linux_desktop_sysroot_amd64//:pkg_config_files",
+        "//conditions:default": None,
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# The desktop sysroot's shared libraries, which `tddy-desktop`'s tests load. Empty on macOS.
+linux_desktop_runtime(
+    name = "desktop_runtime",
+    libraries = select({
+        ":linux_arm64": "@linux_desktop_sysroot_arm64//:runtime_libraries",
+        ":linux_x64": "@linux_desktop_sysroot_amd64//:runtime_libraries",
         "//conditions:default": None,
     }),
     visibility = ["//visibility:public"],
