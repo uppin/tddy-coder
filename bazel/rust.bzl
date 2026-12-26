@@ -417,7 +417,7 @@ def tddy_rust_crate(
                 crate_features = crate_features,
                 rustc_env = test_env,
                 testonly = True,
-                target_compatible_with = target_compatible_with,
+                platform = platform,
             )
 
     # Cargo builds an example against the library with the dev-dependencies too, so it is `testonly` like a test.
