@@ -2,6 +2,7 @@ use crate::project_storage::find_project;
 use crate::project_storage::read_projects;
 use crate::project_storage::write_projects;
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 /// Resolves the default remote name for a registered project.
 ///
@@ -13,6 +14,7 @@ use std::path::Path;
 ///    (detached HEAD, fresh repo without upstream set).
 /// 3. **`origin`** — last-resort fallback when neither signal is available.
 pub fn effective_remote_name_for_project(
+    git: &GitProgram,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
@@ -22,10 +24,7 @@ pub fn effective_remote_name_for_project(
         project_id,
         repo_root.display()
     );
-    if let Some(detected) = tddy_git_exec::resolved_git_program()
-        .ok()
-        .and_then(|git| tddy_core::worktree::detect_default_remote_name(&git, repo_root))
-    {
+    if let Some(detected) = tddy_core::worktree::detect_default_remote_name(git, repo_root) {
         log::debug!(
             "effective_remote_name_for_project: project_id={} detected remote={}",
             project_id,
@@ -63,6 +62,7 @@ pub fn effective_remote_name_for_project(
 /// [`effective_remote_name_for_project`] (main worktree → project config → `origin`). The probe is
 /// legacy-only and loses effect once a default is stored.
 pub fn effective_integration_base_ref_for_project(
+    git: &GitProgram,
     projects_dir: &Path,
     project_id: &str,
 ) -> anyhow::Result<String> {
@@ -89,9 +89,10 @@ pub fn effective_integration_base_ref_for_project(
                 project_id
             );
             let repo_root = std::path::Path::new(&project.main_repo_path);
-            let remote = effective_remote_name_for_project(projects_dir, project_id, repo_root)?;
+            let remote =
+                effective_remote_name_for_project(git, projects_dir, project_id, repo_root)?;
             tddy_core::resolve_default_integration_base_ref_with_remote(
-                &tddy_git_exec::resolved_git_program()?,
+                git,
                 repo_root,
                 Some(&remote),
             )

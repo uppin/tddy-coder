@@ -18,6 +18,7 @@ per-cause dispatch, a `/code-restructuring` job of its own
 | 2026-12-11 | 680 → 740 | re-measured at #1192's (`#hard-stop` 2/5) wrap gate: +60 for the capture step (`CaptureStep` build, `announce`, `capture: None` for caller SIGKILL). Worse, still deferred — n3 touches this file, so the split waits for the post-stack follow-up |
 | 2026-12-18 | 740 → 736 | **better by 4** in #1246 (`#session-isolation` 4/5): exit/delete removal takes the pointer and wrapper from the session dir instead of the worktree. Better, not clean — the file stays over budget and the split still waits for the post-stack follow-up (the dependent #1247 touches it too) |
 | 2026-12-26 | 742 → 744 | grew by 2 in #1375 (`#flat-deps` 5/15): `OsCapturer` carries the process reader. Not split: this host has no cargo for the restructure engine |
+| 2026-12-26 | 744 → 745 | **worse** by 1: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 
 ## What the tool found
 

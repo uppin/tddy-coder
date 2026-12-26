@@ -34,6 +34,8 @@ async-trait = "0.1"
 tddy-daemon-kernel = { path = "../../tddy-daemon-kernel" }
 # The daemon this application is a host for: one process, one service roster.
 tddy-daemon = { path = "../../tddy-daemon" }
+# The git the spawn worker runs, resolved once before it is forked.
+tddy-git-exec = { path = "../../tddy-git-exec" }
 # `#app-debug` n5: the native evaluator port the hosted daemon calls for a desktop eval.
 tddy-app-debug = { path = "../../tddy-app-debug" }
 # `wrapper_script` embeds the run request id as a JSON string, so a quote in it cannot close the

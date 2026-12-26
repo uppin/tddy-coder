@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitResolver;
 
 use crate::seed_codebase;
 use crate::seed_codebase::SeededAgentClones;
@@ -120,6 +121,8 @@ pub struct AgentRoster {
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn AgentHostCallbacks>,
+    /// The git a clone's checkout, mirror and conversation worktrees run.
+    pub git: GitResolver,
 }
 
 impl AgentRoster {

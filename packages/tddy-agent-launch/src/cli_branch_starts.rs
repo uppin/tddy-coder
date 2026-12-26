@@ -45,7 +45,7 @@ impl LaunchSessions {
         refuse_a_cli_start_without_a_model(req, Some(&*self.coding_agents))?;
         refuse_an_effort_the_agent_cannot_take(req, Some(&*self.coding_agents))?;
         resolve_caller_chosen_session_id(&req.requested_session_id, req.session_type.trim())?;
-        managed_recipe_for(req)?;
+        managed_recipe_for(&self.git_program()?, req)?;
         // The agent the session type names — `claude` for `claude-cli`, a dropped-in copy for its own.
         let session_type = req.session_type.trim();
         let agent_id = self
@@ -213,6 +213,7 @@ impl LaunchSessions {
         let orchestrator = self.orchestrator_link_of(req);
         let reports_to = self.reports_to_of(orchestrator.as_ref(), &start.sessions_base);
         crate::opencode_cli_spawn::start_cli_harness_session(
+            &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
                 kind: session_agent.kind.clone(),
@@ -276,7 +277,7 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe = managed_recipe_for(req)?;
+        let managed_recipe = managed_recipe_for(&self.git_program()?, req)?;
         let conversation_spawn_handler = self.managed_spawn_handler(
             &managed_recipe,
             os_user,
@@ -331,6 +332,7 @@ impl LaunchSessions {
         // A child runs on its vendor: the orchestrator's account is not inherited.
         let route_sources = tddy_core::provider_route::RouteSources::default();
         crate::opencode_cli_spawn::start_cli_harness_session(
+            &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
                 kind: session_agent.kind.clone(),

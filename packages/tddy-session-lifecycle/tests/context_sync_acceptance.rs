@@ -706,6 +706,7 @@ fn the_co_located_source_produces_the_same_manifest_as_a_remote_one() {
 
     // When
     let local = tddy_session_files::context_sync::LocalWorktreeSource::new(
+        tddy_workspace_bins::git_stub::git_program(),
         worktree.path().to_path_buf(),
         CLAUDE_GLOBS.iter().map(ToString::to_string).collect(),
         vec![
@@ -729,6 +730,7 @@ fn a_co_located_tick_picks_up_an_edit_to_the_worktree_beside_it() {
     let worktree = tempfile::tempdir().expect("tempdir");
     std::fs::write(worktree.path().join("CLAUDE.md"), "# rules\n").expect("write");
     let source = tddy_session_files::context_sync::LocalWorktreeSource::new(
+        tddy_workspace_bins::git_stub::git_program(),
         worktree.path().to_path_buf(),
         CLAUDE_GLOBS.iter().map(ToString::to_string).collect(),
         vec![
@@ -1360,6 +1362,7 @@ fn a_co_located_read_answers_from_the_manifest_it_serves() {
     .expect("write");
     std::fs::create_dir_all(worktree.path().join(".claude")).expect("mkdir");
     let source = tddy_session_files::context_sync::LocalWorktreeSource::new(
+        tddy_workspace_bins::git_stub::git_program(),
         worktree.path().to_path_buf(),
         CLAUDE_GLOBS.iter().map(ToString::to_string).collect(),
         vec![

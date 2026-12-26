@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use tddy_git_exec_contract::GitProgram;
+
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 use tddy_projects::project_storage;
@@ -9,6 +11,7 @@ use std::path::PathBuf;
 
 #[allow(clippy::too_many_arguments)]
 pub fn start_hosted_agent_clone(
+    git: GitProgram,
     placement: &tddy_service::proto::session::AgentClonePlacement,
     codebase_session_id: &str,
     project_id: &str,
@@ -39,6 +42,7 @@ pub fn start_hosted_agent_clone(
     let is_facilitator_clone = project.git_url.starts_with(&facilitator_origin_prefix);
 
     let spec = crate::session_agent_clone::CloneMirrorSpec {
+        git,
         session_id: session_id.to_string(),
         facilitating_daemon_instance_id: facilitating.to_string(),
         owning_daemon_instance_id: local_instance_id_for_config(state.config),

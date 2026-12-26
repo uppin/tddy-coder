@@ -1,3 +1,4 @@
+use tddy_git_exec_contract::GitProgram;
 use tddy_session_agents::roster_replacement::roster_replacement_pairs;
 
 use tddy_rpc::Status;
@@ -37,6 +38,7 @@ pub(super) fn prepare_relaunch_dirs(
 }
 
 pub(super) fn refresh_relaunch_context_dir(
+    git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],
@@ -62,7 +64,7 @@ pub(super) fn refresh_relaunch_context_dir(
         .collect();
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
-        &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git,
         worktree_path,
         &replacements,
         &glob_refs,

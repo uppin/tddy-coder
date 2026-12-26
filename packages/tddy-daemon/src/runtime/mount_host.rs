@@ -197,6 +197,7 @@ impl BuildContext {
         // a session room is family C and stays in this crate.
         let worktree_service_impl = {
             let mut worktree_service = tddy_worktree_service::WorktreeServiceImpl::new(
+                self.git.clone(),
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
