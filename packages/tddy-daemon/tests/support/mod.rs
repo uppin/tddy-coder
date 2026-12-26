@@ -19,7 +19,6 @@
 //! Each suite uses a subset of what is here; an item only one suite uses carries a targeted
 //! `#[allow(dead_code)]` naming that suite, so a helper neither uses surfaces as dead.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -767,16 +766,13 @@ pub async fn an_index_daemon_host_serving(fake: AScriptedIndex) -> AnIndexDaemon
             .serve_with_incoming(tokio_stream::wrappers::UnixListenerStream::new(listener)),
     );
     let program = host.dir.path().join("tddy-index-daemon");
-    std::fs::write(
+    tddy_testing_commons::stub_scripts::write_executable_script(
         &program,
-        format!(
+        &format!(
             "#!/bin/sh\nln -s {fake} \"$2\"\nexec sleep 86400\n",
             fake = host.fake_socket_path().display(),
         ),
-    )
-    .expect("write the stand-in index daemon");
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
-        .expect("make the stand-in index daemon executable");
+    );
     host
 }
 

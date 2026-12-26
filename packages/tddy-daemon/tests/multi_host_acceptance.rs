@@ -52,11 +52,9 @@ fn true_bin() -> &'static str {
 /// ~0ms and would trip that check. Returns the owning `TempDir` alongside the script path so the
 /// caller can keep it alive for the duration of the spawned process.
 fn a_fake_tddy_coder_that_outlives_the_startup_grace_period() -> (tempfile::TempDir, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("fake-tddy-coder.sh");
-    std::fs::write(&path, "#!/bin/sh\nsleep 2\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    tddy_testing_commons::stub_scripts::write_executable_script(&path, "#!/bin/sh\nsleep 2\n");
     (dir, path)
 }
 

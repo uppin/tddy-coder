@@ -1,0 +1,57 @@
+# build(bazel): build tddy-daemon with Bazel (#bazel-rust-3 9/12)
+# Checked with: scripts/bazel-acceptance.sh bazel/acceptance/daemon.txt
+build //packages/tddy-daemon:tddy-daemon
+build //packages/tddy-daemon:bin-tddy-daemon
+test  //packages/tddy-daemon:tddy-daemon-unit
+test  //packages/tddy-daemon:test-accounts_stub_daemon_acceptance
+test  //packages/tddy-daemon:test-app_debug_settings_acceptance
+test  //packages/tddy-daemon:test-code_index_watch_acceptance
+test  //packages/tddy-daemon:test-code_navigation_acceptance
+test  //packages/tddy-daemon:test-code_session_acceptance
+test  //packages/tddy-daemon:test-coder_deployment_probe
+test  //packages/tddy-daemon:test-coder_workspace_source
+test  //packages/tddy-daemon:test-daemon_config_service
+test  //packages/tddy-daemon:test-embedded_runtime
+test  //packages/tddy-daemon:test-fs_port
+test  //packages/tddy-daemon:test-host_registry_load
+test  //packages/tddy-daemon:test-index_daemon_lifecycle_acceptance
+test  //packages/tddy-daemon:test-livekit_service_registration_acceptance
+test  //packages/tddy-daemon:test-local_socket_family_wiring_acceptance
+test  //packages/tddy-daemon:test-local_socket_reachability_acceptance
+test  //packages/tddy-daemon:test-local_token_uds
+test  //packages/tddy-daemon:test-metrics_endpoint_acceptance
+test  //packages/tddy-daemon:test-metrics_grpc_counting
+test  //packages/tddy-daemon:test-multi_host_acceptance
+test  //packages/tddy-daemon:test-optional_github_acceptance
+test  //packages/tddy-daemon:test-orchestrator_target_start_acceptance
+test  //packages/tddy-daemon:test-plan_dialog_acceptance
+test  //packages/tddy-daemon:test-provider_model_probe
+test  //packages/tddy-daemon:test-provider_route_listing_acceptance
+test  //packages/tddy-daemon:test-relay_e2e_acceptance
+test  //packages/tddy-daemon:test-relay_idle_shutdown_acceptance
+test  //packages/tddy-daemon:test-relay_idle_wired_acceptance
+test  //packages/tddy-daemon:test-relay_runtime_acceptance
+test  //packages/tddy-daemon:test-removed_agent_config_acceptance
+test  //packages/tddy-daemon:test-runtime_notification_subscriber_acceptance
+test  //packages/tddy-daemon:test-server_agent_tool_socket_acceptance
+test  //packages/tddy-daemon:test-server_options_acceptance
+test  //packages/tddy-daemon:test-service_registration_acceptance
+test  //packages/tddy-daemon:test-session_attach_cross_host_acceptance
+test  //packages/tddy-daemon:test-session_isolation
+test  //packages/tddy-daemon:test-staging_forwarding_acceptance
+test  //packages/tddy-daemon:test-startup_session_pointer_sweep
+test  //packages/tddy-daemon:test-startup_stack_migration_acceptance
+test  //packages/tddy-daemon:test-test_placement
+test  //packages/tddy-daemon:test-unbundle_endpoint
+test  //packages/tddy-daemon:test-unbundle_tools_dependency_dropped
+excluded packages/tddy-daemon/tests/common_room_key_trust_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/first_login_enrolment_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/remote_managed_worktree_cross_host_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/runtime_signing_identity_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/session_agent_remote_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/session_room_cross_host_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+excluded packages/tddy-daemon/tests/split_session_resume_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon.md
+test  //packages/tddy-model-registry:tddy-model-registry-unit
+test  //packages/tddy-model-registry:test-model_registry_service_acceptance
+test  //tools/flat-dependencies:guard_test
+test  //tools/flat-dependencies:lines_test
