@@ -4,8 +4,8 @@
 //! `null`, and a reference search or a rename can miss callers. So nothing that needs types is asked
 //! of it, and an empty outline is not believed, until it says it has loaded.
 //!
-//! Every wait here ends when the server says it has loaded, when it says nothing new for
-//! [`super::SilenceBounds::loading`], or when the caller stops waiting.
+//! Every wait here ends: the server says it has loaded, the server exits, it says nothing new for
+//! [`super::SilenceBounds::loading`], or the caller stops waiting.
 
 use std::time::Instant;
 
@@ -60,9 +60,9 @@ impl RustBackend {
 
     /// Return once the server is not saying it is loading.
     ///
-    /// Refused as every wait on a loading server is: [`crate::RestructureError::ServerStalled`] once it
-    /// says nothing new for [`super::SilenceBounds::loading`], and as an incomplete index when the caller
-    /// stops waiting.
+    /// Refused as every wait on a loading server is: [`crate::RestructureError::ServerStalled`] once
+    /// it says nothing new for [`super::SilenceBounds::loading`], as an incomplete index when the
+    /// caller stops waiting, and as the server's defect when it has exited.
     pub(super) fn wait_out_the_load(&mut self, uri: &str, stage: WaitStage) -> Result<()> {
         let started = Instant::now();
         let mut waiting = Waiting::begin(stage, self.wait_heartbeat, started);
@@ -75,15 +75,28 @@ impl RustBackend {
     }
 
     /// Whether the server says it is loading, by the latest word it has sent.
+    ///
+    /// A server that has exited is refused: its last word may still be that it is loading.
     fn still_loading(&mut self, uri: &str) -> Result<bool> {
         self.fold_what_the_server_sent();
-        if self.bridge.is_none() && self.chatter.loading() {
+        if !self.chatter.loading() {
+            return Ok(false);
+        }
+        match &self.bridge {
+            // Nothing is sent to a shared client's server here, so its exit is read off the client.
+            Some(bridge) => {
+                if let Some(refusal) = bridge.exit_refusal() {
+                    return Err(refusal);
+                }
+            }
             // A server this backend spawned is only heard while an answer is read, and the outline
             // is an answer that needs no type.
-            self.request_settled(
-                "textDocument/documentSymbol",
-                json!({ "textDocument": { "uri": uri } }),
-            )?;
+            None => {
+                self.request_settled(
+                    "textDocument/documentSymbol",
+                    json!({ "textDocument": { "uri": uri } }),
+                )?;
+            }
         }
         Ok(self.chatter.loading())
     }
@@ -113,8 +126,8 @@ impl RustBackend {
     /// one is believed once the server is not loading ([`Self::outline_is_the_servers_answer`]). A
     /// degraded index refuses rather than vouching for the emptiness. A loading server that says
     /// nothing new for [`super::SilenceBounds::loading`] is refused as
-    /// [`crate::RestructureError::ServerStalled`], and otherwise the wait is ended only by the caller's
-    /// cancellation, naming where the index got to.
+    /// [`crate::RestructureError::ServerStalled`], and one that exits fails the request. Otherwise
+    /// the wait is ended only by the caller's cancellation, naming where the index got to.
     pub(super) fn settled_outline(&mut self, uri: &str) -> Result<Value> {
         let started = Instant::now();
         let file = relative_to(uri, &self.workspace_root()?)?;

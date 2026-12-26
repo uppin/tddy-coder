@@ -107,6 +107,14 @@ impl LspClientBridge {
         notifications
     }
 
+    /// What a wait on the shared client's server is refused with once that server has exited, and
+    /// `None` while it can still answer.
+    pub(super) fn exit_refusal(&self) -> Option<RestructureError> {
+        self.client
+            .how_it_ended()
+            .map(|how| map_lsp_error(LspError::ServerExited(how)))
+    }
+
     /// The workspace root the shared client's server was initialized against, as a `file://` uri.
     pub fn root_uri(&self) -> &str {
         self.client.root_uri()

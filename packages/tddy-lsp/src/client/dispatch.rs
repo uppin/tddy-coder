@@ -52,10 +52,13 @@ pub(super) async fn read_loop(
             how = &mut ended => break how.unwrap_or_default(),
         }
     };
+    {
+        let mut in_flight = routes.pending.lock().unwrap();
+        in_flight.ended = Some(how);
+        in_flight.waiting.clear();
+    }
+    // Last, so that a subscriber told its stream has ended finds how the server ended.
     routes.notifications.close();
-    let mut in_flight = routes.pending.lock().unwrap();
-    in_flight.ended = Some(how);
-    in_flight.waiting.clear();
 }
 
 /// Answer what the server asks of this client, and hand everything else to [`dispatch`].

@@ -200,10 +200,21 @@ impl LspClient {
         }
     }
 
+    /// How the server ended — how it exited and the last of what it wrote to stderr — or `None`
+    /// while it can still answer.
+    ///
+    /// For a caller that waits on the server without asking it anything, and so would not be told by
+    /// a failed request.
+    pub fn how_it_ended(&self) -> Option<String> {
+        self.pending.lock().unwrap().ended.clone()
+    }
+
     /// Why a request cannot reach the server or will not be answered.
     fn exited(&self) -> LspError {
-        let ended = self.pending.lock().unwrap().ended.clone();
-        LspError::ServerExited(ended.unwrap_or_else(|| "it no longer reads its input".to_string()))
+        LspError::ServerExited(
+            self.how_it_ended()
+                .unwrap_or_else(|| "it no longer reads its input".to_string()),
+        )
     }
 
     /// Graceful `shutdown` / `exit`.
