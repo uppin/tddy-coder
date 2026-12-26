@@ -1,15 +1,15 @@
 # build(bazel): build tddy-desktop with Bazel and finish the workspace migration (#bazel-rust-3 10/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/tauri-desktop.txt
-# macOS only: on Linux every tddy-desktop target is incompatible (no webkit2gtk-4.1 for the pinned
-# Bullseye sysroot; docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md).
+# On Linux the binary and tests are built against the desktop sysroot (bazel/linux_desktop_sysroot.bzl,
+# #bazel-only-rust 3/16): no GTK or WebKit package is needed on the host.
 build //packages/tddy-desktop/src-tauri:tddy-desktop-cargo-files
 build //:workspace-cargo-files
-macos-build //packages/tddy-desktop/src-tauri:tddy-desktop
-macos-build //packages/tddy-desktop/src-tauri:bin-tddy-desktop
-macos-test  //packages/tddy-desktop/src-tauri:tddy-desktop-unit
-macos-test  //packages/tddy-desktop/src-tauri:test-build_staging_unit
-macos-test  //packages/tddy-desktop/src-tauri:test-native_notifications_acceptance
-macos-test  //packages/tddy-desktop/src-tauri:test-native_notifications_unit
-macos-test  //packages/tddy-desktop/src-tauri:test-quit_flow_terminations
+build //packages/tddy-desktop/src-tauri:tddy-desktop
+build //packages/tddy-desktop/src-tauri:bin-tddy-desktop
+test  //packages/tddy-desktop/src-tauri:tddy-desktop-unit
+test  //packages/tddy-desktop/src-tauri:test-build_staging_unit
+test  //packages/tddy-desktop/src-tauri:test-native_notifications_acceptance
+test  //packages/tddy-desktop/src-tauri:test-native_notifications_unit
+test  //packages/tddy-desktop/src-tauri:test-quit_flow_terminations
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
