@@ -36,8 +36,8 @@ described in [`filesystem-port.md`](../../../packages/tddy-fs/docs/filesystem-po
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 517 | 510 |
-| `T` rows | 55 | 55 |
+| `P` rows | 509 | 502 |
+| `T` rows | 54 | 54 |
 | Deep fan-in of `tddy-fs` | 18 | 11 |
 
 | File (production lines) | Before | After |
