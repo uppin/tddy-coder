@@ -160,7 +160,7 @@ fails. In **`StartSession`**, once the peer route resolves to **local**, the dae
 - If not registered locally, the daemon peer-discovers `(name, git_url)` (the same
   `EligibleDaemonSource` fan-out used by aggregated **`ListProjects`**), clones into the
   host's base location (`repos_base_path`/`<name>`), and registers it via
-  `add_or_get_project` — reusing the logical `project_id`.
+  `add_or_get_project_on` — reusing the logical `project_id`.
 - If the project is unknown locally and on every peer, the start fails with `not_found`.
 
 Clone failures surface as errors (no silent fallback). This makes "run this session over
