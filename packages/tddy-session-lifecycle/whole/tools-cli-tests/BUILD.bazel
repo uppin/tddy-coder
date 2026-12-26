@@ -38,12 +38,13 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
         "//packages/tddy-workspace-bins",
     ],
-    # `docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`: it starts a Docker LiveKit server.
-    excluded_tests = ["tests/session_sync_livekit_acceptance.rs"],
-    # One case starts its agent in host `tmux`, which Bazel does not deliver: `bazel test --config=host-tools`
-    # (`docs/dev/todo/2026-12-22-bazel-tests-tddy-session-lifecycle.md`).
-    nonhermetic_tag = "host-tools",
-    nonhermetic_tests = ["tests/cli_spec_features_acceptance.rs"],
+    # Joins a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): a `livekit` target, run with `--config=livekit`
+    # through `scripts/bazel-livekit.sh`.
+    # One case starts its agent in host `tmux`, which Bazel does not deliver: `bazel test --config=host-tools`.
+    nonhermetic_tests = {
+        "tests/cli_spec_features_acceptance.rs": "host-tools",
+        "tests/session_sync_livekit_acceptance.rs": "livekit",
+    },
     # `cli_spec_features_acceptance` shares `tddy-session-lifecycle`'s daemon fixtures with `#[path]`, so its tests directory
     # compiles into the test.
     test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],

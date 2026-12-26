@@ -10,7 +10,7 @@ build //packages/tddy-livekit-testkit:tddy-livekit-testkit
 test  //packages/tddy-livekit-testkit:tddy-livekit-testkit-unit
 test  //packages/tddy-livekit-testkit:test-livekit_tests_use_unique_rooms
 test  //packages/tddy-livekit-testkit:test-unique_room
-excluded packages/tddy-livekit-testkit/tests/livekit_testkit_integration.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-livekit-testkit.md
+nonhermetic-test livekit //packages/tddy-livekit-testkit:nonhermetic-test-livekit_testkit_integration
 test  //packages/tddy-screen-sharing:tddy-screen-sharing-unit
 test  //packages/tddy-session-files:test-context_file_frames_unit
 test  //packages/tddy-worktree-service:tddy-worktree-service-unit
