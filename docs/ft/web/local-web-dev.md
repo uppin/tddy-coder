@@ -127,7 +127,7 @@ Set `debug: ""` (or comment it out) in `dev.daemon.yaml` to disable. The legacy 
 Static contract tests live in **`packages/tddy-e2e`** (`web_dev_contract` and `dev_script_contract` modules; `tests/web_dev_script.rs`, `tests/desktop_dev_script.rs`, `tests/dev_runtime_binaries.rs`). Run:
 
 ```bash
-./dev cargo test -p tddy-e2e web_dev --no-fail-fast -- --test-threads=1
+./test -p tddy-e2e --test web_dev_script --test desktop_dev_script --test dev_runtime_binaries
 ```
 
 ## Related

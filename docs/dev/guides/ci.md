@@ -878,8 +878,9 @@ the dev shell's own PATH). The scripts run Bazel with a `PATH` of their own, so
 `scripts/bazel-run.sh` and `scripts/bazel-acceptance.sh` refuse for themselves:
 `./test`, `./verify` and `./release` refuse whole; `./web-dev --build` refuses,
 and `./web-dev` / `./desktop-dev` skip their Bazel build and resolve the daemon
-and its siblings from `TDDY_WORKSPACE_BIN_DIR`. The web test path in snapshot
-mode is `./dev bun test …`.
+and its siblings from `TDDY_WORKSPACE_BIN_DIR`. `./run-index-daemon` refuses
+unless `TDDY_INDEX_DAEMON_BIN` names a built daemon. The web test path in
+snapshot mode is `./dev bun test …`.
 
 **Where no snapshot can serve the worktree, `on` exits 2 and switches nothing
 on** — no fallback, never a silent Rust build: on macOS (no CI snapshot asset is

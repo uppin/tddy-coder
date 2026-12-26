@@ -19,8 +19,8 @@ further binaries **at runtime**, as siblings of `current_exe()` and then as a ba
 sibling in `target/debug` is therefore never a build error: it surfaces much later as a session that
 will not start, or as a dev run silently driving whatever `./install` last put on `PATH`.
 
-The list lives in one place, [scripts/dev-runtime-binaries.sh](../../../scripts/dev-runtime-binaries.sh)
-(`DEV_RUNTIME_PACKAGES` plus a `dev_runtime_cargo_args` helper), sourced by both launchers:
+The list lives in one place, the `dev` set of [bazel/binaries.tsv](../../../bazel/binaries.tsv), which both
+launchers build:
 `tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-remote-git-repo`,
 `tddy-session-sync` — exactly `install`'s `DESKTOP_BINARIES`, which is the production statement of
 "these must sit beside the daemon". `tddy-daemon` and `tddy-supervisor` are deliberately absent (a
