@@ -193,6 +193,13 @@ pub(crate) enum Environment {
 }
 
 impl TestHarness {
+    /// Whether its arguments have it run `#[ignore]`d tests.
+    fn runs_ignored_tests(&self) -> bool {
+        self.filters
+            .iter()
+            .any(|filter| filter == "--ignored" || filter == "--include-ignored")
+    }
+
     fn command(&self, profile: &Path) -> Command {
         let mut command = Command::new(&self.executable);
         command.current_dir(&self.working_dir);
@@ -210,7 +217,29 @@ impl TestHarness {
     }
 }
 
-/// The names of the tests `harness` runs with `filters`.
+/// The tests `harness` names under its build system's arguments, parted by whether it runs them.
+pub(crate) struct ListedTests {
+    pub(crate) run: Vec<String>,
+    /// `#[ignore]`d: `--list` names them with the others, and running one by name runs nothing and succeeds.
+    pub(crate) ignored: Vec<String>,
+}
+
+pub(crate) fn tests_of(harness: &TestHarness) -> Result<ListedTests> {
+    let mut run = list_tests(harness, &harness.filters)?;
+    if harness.runs_ignored_tests() {
+        return Ok(ListedTests {
+            run,
+            ignored: Vec::new(),
+        });
+    }
+    let mut ignored_only = harness.filters.clone();
+    ignored_only.push("--ignored".to_string());
+    let ignored = list_tests(harness, &ignored_only)?;
+    run.retain(|test| !ignored.contains(test));
+    Ok(ListedTests { run, ignored })
+}
+
+/// The names of the tests `harness` lists with `filters`.
 pub(crate) fn list_tests(harness: &TestHarness, filters: &[String]) -> Result<Vec<String>> {
     let mut command = harness.command(&harness.list_profile);
     command.args(filters).arg("--list");
@@ -237,6 +266,9 @@ pub(crate) fn run_single_test(
 ) -> Result<String> {
     let mut command = harness.command(profile);
     command.args(["--exact", test_name, "--nocapture"]);
+    if harness.runs_ignored_tests() {
+        command.arg("--include-ignored");
+    }
     let output = harness.output_of(command)?;
     Ok(if output.status.success() {
         "passed".to_string()
@@ -380,6 +412,37 @@ mod tests {
                 PathBuf::from("/execroot/bazel-out/k8/bin/packages/tddy-core/test-fs_port"),
             ]
         );
+    }
+
+    #[test]
+    fn a_harness_lists_and_runs_its_tests_from_its_working_directory() {
+        // Given a harness that names its one test after the directory it starts in
+        let directory = tempfile::tempdir().expect("a directory");
+        let package = directory.path().join("the-package");
+        std::fs::create_dir(&package).expect("the package");
+        let executable = directory.path().join("harness");
+        tddy_sandbox_fixtures::executable_script::write_executable_script(
+            &executable,
+            "#!/bin/sh\ncase \"$*\" in *--list*) echo \"$(basename \"$PWD\"): test\" ;; \
+             *) test \"$(basename \"$PWD\")\" = the-package ;; esac\n",
+        );
+        let harness = TestHarness {
+            executable,
+            spec: "harness".to_string(),
+            filters: Vec::new(),
+            working_dir: package,
+            environment: Environment::Inherited,
+            list_profile: directory.path().join("list.profraw"),
+        };
+
+        // When
+        let listed = list_tests(&harness, &[]).expect("listed");
+        let status =
+            run_single_test(&harness, "any", &directory.path().join("run.profraw")).expect("run");
+
+        // Then
+        assert_eq!(listed, ["the-package"]);
+        assert_eq!(status, "passed");
     }
 
     #[test]

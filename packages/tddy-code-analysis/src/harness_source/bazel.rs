@@ -300,65 +300,114 @@ pub(crate) fn build(
     let printed = bazel.cquery(package, &runnable, &["--output=files".to_string()])?;
     let executables = harnesses_from_query(package, &execution_root, &printed)?;
 
-    let scratch = scratch_directory(&bazel.temporary);
-    let mut harnesses = Vec::with_capacity(executables.len());
-    let mut tools = None;
-    for (index, executable) in executables.into_iter().enumerate() {
-        let (target, description) = runnable
-            .iter()
-            .find_map(|target| {
-                let description = descriptions.iter().find(|description| {
-                    description.label == target.label
-                        && execution_root.join(&description.executable) == executable
-                })?;
-                Some((*target, description))
-            })
-            .ok_or_else(|| {
-                AnalysisError::Bazel(format!(
-                    "`bazel cquery` printed {}, which is the program of no rust_test target of {package}",
-                    executable.display()
-                ))
-            })?;
-        let mut runfiles = executable.clone().into_os_string();
-        runfiles.push(".runfiles");
-        let runfiles = PathBuf::from(runfiles);
-        let temporary = scratch.join(index.to_string());
-        fs.create_dir_all(&temporary)?;
-        if tools.is_none() {
-            tools = Some(llvm_tools(description, &output_base, &runfiles)?);
-        }
-        harnesses.push(TestHarness {
-            environment: Environment::Exactly(bazel.test_environment(
-                target,
-                description,
-                &runfiles,
-                &temporary,
-            )),
-            executable,
-            spec: target.label.clone(),
-            filters: target.arguments.clone(),
-            working_dir: runfiles.join(MAIN_RUNFILES),
-            list_profile: scratch.join("list-%p.profraw"),
-        });
-    }
-
-    let notices = not_run::notices(
-        fs,
-        manifest_dir,
+    let built = Built {
         package,
-        &targets,
-        &incompatible,
-        &runnable,
-        &harnesses,
-    )?;
+        targets: &targets,
+        incompatible: &incompatible,
+        runnable: &runnable,
+        descriptions: &descriptions,
+        execution_root: &execution_root,
+        output_base: &output_base,
+    };
+    let scratch = scratch_directory(&bazel.temporary);
+    let harnessed = bazel.harnesses(fs, manifest_dir, &built, executables, &scratch);
+    // A capture that gets its harnesses removes the directory when it ends; one refused here has no capture.
+    if harnessed.is_err() {
+        let _ = fs.remove_dir_all(&scratch);
+    }
+    let (harnesses, tools, notices) = harnessed?;
 
     Ok(Harnesses {
         harnesses,
-        tools: tools.ok_or_else(|| no_test_harness(package))?,
+        tools,
         source_root: bazel.workspace.clone(),
         notices,
         scratch: Some(scratch),
     })
+}
+
+/// What the queries and the build of one package answered.
+struct Built<'a> {
+    package: &'a str,
+    targets: &'a [Target],
+    incompatible: &'a [&'a Target],
+    runnable: &'a [&'a Target],
+    descriptions: &'a [Description],
+    execution_root: &'a Path,
+    output_base: &'a Path,
+}
+
+impl Bazel {
+    /// The harnesses the build made, each with its directory under `scratch`, the toolchain's llvm tools, and
+    /// what the capture has to say about them.
+    fn harnesses(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        manifest_dir: &Path,
+        built: &Built<'_>,
+        executables: Vec<PathBuf>,
+        scratch: &Path,
+    ) -> Result<(Vec<TestHarness>, LlvmTools, Vec<String>)> {
+        let Built {
+            package,
+            runnable,
+            descriptions,
+            execution_root,
+            ..
+        } = *built;
+        let mut harnesses = Vec::with_capacity(executables.len());
+        let mut tools = None;
+        for (index, executable) in executables.into_iter().enumerate() {
+            let (target, description) = runnable
+                .iter()
+                .find_map(|target| {
+                    let description = descriptions.iter().find(|description| {
+                        description.label == target.label
+                            && execution_root.join(&description.executable) == executable
+                    })?;
+                    Some((*target, description))
+                })
+                .ok_or_else(|| {
+                    AnalysisError::Bazel(format!(
+                        "`bazel cquery` printed {}, which is the program of no rust_test target of {package}",
+                        executable.display()
+                    ))
+                })?;
+            let mut runfiles = executable.clone().into_os_string();
+            runfiles.push(".runfiles");
+            let runfiles = PathBuf::from(runfiles);
+            let temporary = scratch.join(index.to_string());
+            fs.create_dir_all(&temporary)?;
+            if tools.is_none() {
+                tools = Some(llvm_tools(description, built.output_base, &runfiles)?);
+            }
+            harnesses.push(TestHarness {
+                environment: Environment::Exactly(self.test_environment(
+                    target,
+                    description,
+                    &runfiles,
+                    &temporary,
+                )),
+                executable,
+                spec: target.label.clone(),
+                filters: target.arguments.clone(),
+                working_dir: runfiles.join(MAIN_RUNFILES),
+                list_profile: scratch.join("list-%p.profraw"),
+            });
+        }
+
+        let notices = not_run::notices(
+            fs,
+            manifest_dir,
+            package,
+            built.targets,
+            built.incompatible,
+            runnable,
+            &harnesses,
+        )?;
+        let tools = tools.ok_or_else(|| no_test_harness(package))?;
+        Ok((harnesses, tools, notices))
+    }
 }
 
 /// A directory of this capture's own, directly under `temporary`: its path stays short, because a test may
@@ -906,6 +955,21 @@ mod tests {
                     .to_string()
             ]
         );
+    }
+
+    #[test]
+    fn a_capture_refused_after_its_build_leaves_no_scratch_directory() {
+        // Given a harness that cannot list the tests its target's arguments are about
+        let workspace = a_workspace_with(&[a_unit_target().run_with(&["--skip", "slow"])]);
+
+        // When
+        workspace.harnesses().expect_err("no harness to list");
+
+        // Then
+        let left: Vec<_> = std::fs::read_dir(workspace.path("tmp"))
+            .expect("the capture's temporary directory")
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
     }
 
     #[test]

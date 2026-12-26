@@ -280,6 +280,7 @@ jobs:
       # after a red test run: what it checks is not the shard's tests.
       - name: Capture a crate's coverage through Bazel
         if: ${{ !cancelled() && steps.shard.outcome == 'success' && steps.shard.outputs.targets != '0' }}
+        timeout-minutes: 45
         run: bun scripts/bazel-coverage-check.ts --shard "$RUNNER_TEMP/bazel-shard.txt"
 
   # What master ships is built with `-c opt`, where debug assertions are off: code that only breaks

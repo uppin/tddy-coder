@@ -2,6 +2,7 @@
 
 pub mod analyze_cli;
 pub mod cancellation;
+pub mod capture_notes;
 pub mod complexity;
 pub mod complexity_cache;
 pub mod coverage;

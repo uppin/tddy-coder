@@ -444,7 +444,7 @@ message BuildFinished {
 }
 
 // Something a `Coverage` run has to say about the tests it does not run, or runs outside their build
-// system's sandbox. Sent after the build, one per thing.
+// system's sandbox. One per thing: after the build, or when the harness that ignores a test is listed.
 message CaptureNotice {
   string message = 1;
 }

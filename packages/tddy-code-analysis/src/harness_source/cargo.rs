@@ -460,6 +460,15 @@ mod tests {
     }
 
     #[test]
+    fn a_harness_runs_from_the_root_of_its_package_as_under_cargo_test() {
+        let stdout = artifact("a", "test", true, "/t/deps/a-2", "tests/a.rs");
+
+        let harnesses = harnesses_of(&stdout);
+
+        assert_eq!(harnesses[0].working_dir, PathBuf::from("/repo"));
+    }
+
+    #[test]
     fn artifacts_without_an_executable_are_skipped() {
         let stdout = [
             r#"{"reason":"compiler-artifact","target":{"name":"serde","kind":["lib"],"src_path":"s.rs"},"profile":{"test":false},"executable":null}"#.to_string(),

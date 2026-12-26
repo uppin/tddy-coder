@@ -154,7 +154,7 @@ describe("the Bazel check", () => {
   test("captures a crate's coverage on a shard, after that shard built its share", () => {
     // Given
     const { jobs } = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/bazel.yml"), "utf8")) as {
-      jobs: Record<string, { name?: string; needs?: string | string[]; steps?: { run?: string; if?: string }[] }>;
+      jobs: Record<string, { name?: string; needs?: string | string[]; steps?: { run?: string; if?: string; "timeout-minutes"?: number }[] }>;
     };
 
     // When
@@ -164,12 +164,14 @@ describe("the Bazel check", () => {
       /scripts\/bazel-coverage-check\.ts --shard "\$RUNNER_TEMP\/bazel-shard\.txt"/.test(run),
     );
     const condition = jobs["bazel-shard"]?.steps?.[capturing]?.if;
+    const limit = jobs["bazel-shard"]?.steps?.[capturing]?.["timeout-minutes"];
     const sum = Object.values(jobs).find((job) => job.name === "Bazel");
 
     // Then
     expect(building).toBeGreaterThanOrEqual(0);
     expect(capturing).toBeGreaterThan(building);
     expect(condition).toContain("!cancelled()");
+    expect(limit).toBeGreaterThan(0);
     expect([sum?.needs].flat()).toContain("bazel-shard");
   });
 });

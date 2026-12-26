@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::capture_notes::write_capture_notes;
 use crate::crap::RustFileCoverage;
 use crate::error::{AnalysisError, Result};
-use crate::harness_source::{list_tests, run_single_test, HarnessSource, LlvmTools, TestHarness};
+use crate::harness_source::{run_single_test, tests_of, HarnessSource, LlvmTools, TestHarness};
 
 mod export;
 
@@ -90,7 +91,7 @@ pub enum CaptureProgress<'a> {
     /// most easily mistaken for a hang.
     BuildStarted,
     /// Something about the tests the capture does not run, or runs outside their build system's sandbox.
-    /// Said once, after the build.
+    /// Said once each: after the build, or when the harness that ignores a test is listed.
     Notice { message: &'a str },
     /// The build produced this many runnable libtest harnesses.
     BuildFinished { harnesses: usize },
@@ -139,13 +140,15 @@ pub fn capture_coverage_on(
     let per_test = coverage_dir.join("per-test");
     fs.create_dir_all(&per_test)?;
 
-    let mut denominator: BTreeMap<String, DenominatorFile> = BTreeMap::new();
-
     progress(CaptureProgress::BuildStarted);
     let built = HarnessSource::for_crate(fs, &manifest_dir).build(fs, &manifest_dir)?;
     for message in &built.notices {
         progress(CaptureProgress::Notice { message });
     }
+    let mut gathered = Gathered {
+        denominator: BTreeMap::new(),
+        notes: built.notices.clone(),
+    };
     let context = CaptureContext {
         manifest_dir: &manifest_dir,
         per_test: &per_test,
@@ -156,7 +159,7 @@ pub fn capture_coverage_on(
     let captured = capture_harnesses(
         &context,
         &built.harnesses,
-        &mut denominator,
+        &mut gathered,
         cancelled,
         progress,
     );
@@ -166,19 +169,27 @@ pub fn capture_coverage_on(
     }
     let captured = captured?;
 
-    write_denominator(fs, coverage_dir, &denominator)?;
+    write_denominator(fs, coverage_dir, &gathered.denominator)?;
+    write_capture_notes(fs, coverage_dir, &gathered.notes)?;
     progress(CaptureProgress::Finished {
         tests: captured,
-        files: denominator.len(),
+        files: gathered.denominator.len(),
     });
     Ok(())
+}
+
+/// What the tests of a capture add up to.
+struct Gathered {
+    denominator: BTreeMap<String, DenominatorFile>,
+    /// What the artifacts alone do not show, for [`crate::capture_notes`].
+    notes: Vec<String>,
 }
 
 /// Run every test of every harness, one at a time, and say how many ran.
 fn capture_harnesses(
     context: &CaptureContext<'_>,
     harnesses: &[TestHarness],
-    denominator: &mut BTreeMap<String, DenominatorFile>,
+    gathered: &mut Gathered,
     cancelled: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(CaptureProgress<'_>),
 ) -> Result<usize> {
@@ -190,19 +201,34 @@ fn capture_harnesses(
         if cancelled() {
             return Err(capture_cancelled(captured));
         }
-        let tests = list_tests(harness, &harness.filters)?;
+        let listed = tests_of(harness)?;
+        let tests = listed.run;
         progress(CaptureProgress::HarnessStarted {
             index: position + 1,
             total: harnesses.len(),
             spec: &harness.spec,
             tests: tests.len(),
         });
+        for ignored in &listed.ignored {
+            let message = format!(
+                "not run: {ignored} of {}, which is #[ignore]d",
+                harness.spec
+            );
+            progress(CaptureProgress::Notice { message: &message });
+            gathered.notes.push(message);
+        }
         for (test_position, test_name) in tests.iter().enumerate() {
             if cancelled() {
                 return Err(capture_cancelled(captured));
             }
-            let status = capture_one_test(context, harness, test_name, denominator)?;
+            let status = capture_one_test(context, harness, test_name, &mut gathered.denominator)?;
             captured += 1;
+            if status != "passed" {
+                gathered.notes.push(format!(
+                    "failed: {test_name} of {}; what it did not reach counts as uncovered",
+                    harness.spec
+                ));
+            }
             progress(CaptureProgress::TestCaptured {
                 index: test_position + 1,
                 total: tests.len(),
@@ -250,7 +276,16 @@ fn capture_one_test(
     let profraw = std::env::temp_dir().join(format!("tddy-coverage-{id}.profraw"));
     let profdata = std::env::temp_dir().join(format!("tddy-coverage-{id}.profdata"));
 
+    // A profile an earlier capture left behind must not be read as this run's.
+    let _ = context.fs.remove_file(&profraw);
     let status = run_single_test(harness, test_name, &profraw)?;
+    if !context.fs.exists(&profraw) {
+        return Err(AnalysisError::Harness(format!(
+            "test {test_name} of {} wrote no coverage profile: it was killed or aborted, or its harness is \
+             not instrumented",
+            harness.spec
+        )));
+    }
     let exported = export_profile(context, &profdata, &profraw, &harness.executable)?;
     let executed = split_executed(
         &normalize_export(&exported, context.source_root),
@@ -338,4 +373,183 @@ pub fn load_per_test_meta_on(
         });
     }
     Ok(metas)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::harness_source::Environment;
+    use pretty_assertions::assert_eq;
+    use tddy_sandbox_fixtures::executable_script::write_executable_script;
+
+    /// A harness, `llvm-profdata` and `llvm-cov` stood in for by shell programs. Its tests: `fast`, `broken`
+    /// (fails), `slow` (`#[ignore]`d) and `killed` (dies before it writes a profile).
+    struct StandInHarness {
+        directory: tempfile::TempDir,
+        listing: &'static str,
+        filters: Vec<String>,
+    }
+
+    fn a_harness_listing(listing: &'static str) -> StandInHarness {
+        StandInHarness {
+            directory: tempfile::tempdir().expect("a directory"),
+            listing,
+            filters: Vec::new(),
+        }
+    }
+
+    /// What a capture of one harness came to.
+    struct Outcome {
+        captured: Result<usize>,
+        notes: Vec<String>,
+        /// The arguments of each test run.
+        runs: String,
+    }
+
+    impl StandInHarness {
+        fn run_with(mut self, argument: &str) -> Self {
+            self.filters.push(argument.to_string());
+            self
+        }
+
+        /// The label of this harness, its own so that no two tests share a profile.
+        fn spec(&self) -> String {
+            format!("{}:harness", self.directory.path().display())
+        }
+
+        /// Where the capture has the test `name` write its profile.
+        fn profile_of(&self, name: &str) -> PathBuf {
+            let id = test_artifact_id(&self.spec(), name);
+            std::env::temp_dir().join(format!("tddy-coverage-{id}.profraw"))
+        }
+
+        fn captured(&self) -> Outcome {
+            let at = |name: &str| self.directory.path().join(name);
+            write_executable_script(
+                &at("harness"),
+                &format!(
+                    "#!/bin/sh\n\
+                     case \"$*\" in\n\
+                     *--ignored*--list*) printf '{0}' | grep '^slow' || true ;;\n\
+                     *--list*) printf '{0}' ;;\n\
+                     *killed*) kill -9 $$ ;;\n\
+                     *) echo \"$*\" >> \"$0.runs\"; echo profile > \"$LLVM_PROFILE_FILE\"\n\
+                        case \"$*\" in *broken*) exit 101 ;; esac ;;\n\
+                     esac\n",
+                    self.listing
+                ),
+            );
+            write_executable_script(&at("llvm-profdata"), "#!/bin/sh\ncp \"$3\" \"$5\"\n");
+            write_executable_script(&at("llvm-cov"), "#!/bin/sh\necho '{\"data\":[]}'\n");
+            let fs = &tddy_fs_testing::DiskFs;
+            let tools = LlvmTools {
+                cov: at("llvm-cov"),
+                profdata: at("llvm-profdata"),
+            };
+            let context = CaptureContext {
+                manifest_dir: self.directory.path(),
+                per_test: self.directory.path(),
+                tools: &tools,
+                source_root: self.directory.path(),
+                fs,
+            };
+            let harness = TestHarness {
+                executable: at("harness"),
+                spec: self.spec(),
+                filters: self.filters.clone(),
+                working_dir: self.directory.path().to_path_buf(),
+                environment: Environment::Inherited,
+                list_profile: at("list.profraw"),
+            };
+            let mut gathered = Gathered {
+                denominator: BTreeMap::new(),
+                notes: Vec::new(),
+            };
+            let captured = capture_harnesses(
+                &context,
+                &[harness],
+                &mut gathered,
+                &crate::never_cancelled,
+                &mut |_| {},
+            );
+            Outcome {
+                captured,
+                notes: gathered.notes,
+                runs: std::fs::read_to_string(at("harness.runs")).unwrap_or_default(),
+            }
+        }
+    }
+
+    #[test]
+    fn an_ignored_test_is_named_and_is_not_captured_as_passed() {
+        // Given
+        let harness = a_harness_listing("fast: test\\nslow: test\\n");
+
+        // When
+        let outcome = harness.captured();
+
+        // Then
+        assert_eq!(outcome.captured.expect("captured"), 1);
+        assert_eq!(outcome.runs, "--exact fast --nocapture\n");
+        assert_eq!(
+            outcome.notes,
+            vec![format!(
+                "not run: slow of {}, which is #[ignore]d",
+                harness.spec()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_target_whose_arguments_run_ignored_tests_has_them_captured() {
+        // Given
+        let harness = a_harness_listing("slow: test\\n").run_with("--include-ignored");
+
+        // When
+        let outcome = harness.captured();
+
+        // Then
+        assert_eq!(outcome.captured.expect("captured"), 1);
+        assert_eq!(outcome.runs, "--exact slow --nocapture --include-ignored\n");
+        assert_eq!(outcome.notes, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_failed_test_is_captured_and_noted() {
+        // Given
+        let harness = a_harness_listing("broken: test\\n");
+
+        // When
+        let outcome = harness.captured();
+
+        // Then
+        assert_eq!(outcome.captured.expect("the capture goes on"), 1);
+        assert_eq!(
+            outcome.notes,
+            vec![format!(
+                "failed: broken of {}; what it did not reach counts as uncovered",
+                harness.spec()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_killed_test_stops_the_capture_by_name_whatever_an_earlier_run_left() {
+        // Given a profile that an earlier capture of the same test left behind
+        let harness = a_harness_listing("killed: test\\n");
+        std::fs::write(harness.profile_of("killed"), "stale").expect("a profile");
+
+        // When
+        let outcome = harness.captured();
+
+        // Then
+        let refused = outcome.captured.expect_err("no profile").to_string();
+        assert!(
+            refused.contains(&format!(
+                "test killed of {} wrote no coverage profile",
+                harness.spec()
+            )),
+            "{refused}"
+        );
+    }
 }
