@@ -86,7 +86,11 @@ impl ExecToolRpcHandler {
         let os_user = self.os_user_of(session_token)?;
         let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        tddy_projects::project_storage::refuse_if_project_deleted(&projects_dir, project_id)
+        tddy_projects::project_storage::refuse_if_project_deleted(
+            &tddy_fs::DiskFs,
+            &projects_dir,
+            project_id,
+        )
     }
 
     /// Run `req`'s tool on this host. The one place the exec-tool handlers reach the local runner,

@@ -994,7 +994,8 @@ async fn telegram_intent_then_project_pick_continues_flow() {
     std::fs::create_dir_all(&projects_dir).unwrap();
     let repo_path = tmp.path().join("fake-repo");
     std::fs::create_dir_all(&repo_path).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1064,7 +1065,8 @@ async fn telegram_branch_pick_shows_more_when_more_than_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 11);
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1133,7 +1135,8 @@ async fn telegram_branch_pick_no_more_when_at_most_ten_remote_branches() {
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
     let clone = init_repo_with_n_origin_branches(tmp.path(), 10);
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1393,7 +1396,8 @@ async fn telegram_branch_callback_work_on_selected_sets_selected_branch_to_work_
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),
@@ -1489,7 +1493,8 @@ async fn telegram_branch_callback_new_branch_from_base_sets_selected_integration
 
     let projects_dir = tmp.path().join("proj-registry");
     std::fs::create_dir_all(&projects_dir).unwrap();
-    project_storage::write_projects(
+    project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &projects_dir,
         &[ProjectData {
             project_id: "proj-a".to_string(),

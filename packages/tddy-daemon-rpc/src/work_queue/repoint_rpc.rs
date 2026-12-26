@@ -115,11 +115,15 @@ impl WorkQueueRpcHandler {
                 .project_id;
             let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                 .ok_or_else(|| "could not resolve the projects path".to_string())?;
-            let project = project_storage::find_project(&projects_dir, project_id.trim())
-                .map_err(|e| format!("the orchestrator's project could not be read: {e}"))?
-                .ok_or_else(|| {
-                    format!("the orchestrator's project '{project_id}' is not registered")
-                })?;
+            let project = project_storage::find_project_on(
+                &tddy_fs::DiskFs,
+                &projects_dir,
+                project_id.trim(),
+            )
+            .map_err(|e| format!("the orchestrator's project could not be read: {e}"))?
+            .ok_or_else(|| {
+                format!("the orchestrator's project '{project_id}' is not registered")
+            })?;
             // The session's own source (its sidecar), else this host's row of its project.
             let local_gh =
                 match tddy_core::read_session_github_source_on(&tddy_fs::DiskFs, &session_dir)

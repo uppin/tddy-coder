@@ -654,8 +654,11 @@ impl super::WorkQueueRpcHandler {
 
     /// Every queue in `store` that has a group stack registered, across the registered projects.
     fn queues_with_registered_stacks(&self, store: &WorkQueueStore) -> Vec<WorkQueueAddress> {
-        let projects = tddy_projects::project_storage::read_projects(&store.projects_dir())
-            .unwrap_or_default();
+        let projects = tddy_projects::project_storage::read_projects_on(
+            &tddy_fs::DiskFs,
+            &store.projects_dir(),
+        )
+        .unwrap_or_default();
         projects
             .iter()
             .flat_map(|project| store.list(&project.project_id).unwrap_or_default())

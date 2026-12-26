@@ -229,7 +229,8 @@ async fn a_sandboxed_workspace_session_served_by(
 ) -> SeededWorkspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
-    crate::project_storage::write_projects(
+    crate::project_storage::write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[crate::project_storage::ProjectData {
             project_id: PROJECT_ID.to_string(),

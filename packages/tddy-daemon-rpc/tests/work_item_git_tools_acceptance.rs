@@ -49,7 +49,7 @@ use tddy_github::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
 };
-use tddy_projects::project_storage::{read_projects, write_projects};
+use tddy_projects::project_storage::{read_projects_on, write_projects_on};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -342,12 +342,15 @@ impl Host {
 
     /// The project's main repository on this host: the checkout its session worktrees hang off.
     fn project_repo(&self) -> PathBuf {
-        read_projects(&self.sessions.path().join("projects"))
-            .unwrap()
-            .into_iter()
-            .find(|row| row.project_id == THIS_PROJECT)
-            .map(|row| PathBuf::from(row.main_repo_path))
-            .expect("the project is registered")
+        read_projects_on(
+            &tddy_fs_testing::DiskFs,
+            &self.sessions.path().join("projects"),
+        )
+        .unwrap()
+        .into_iter()
+        .find(|row| row.project_id == THIS_PROJECT)
+        .map(|row| PathBuf::from(row.main_repo_path))
+        .expect("the project is registered")
     }
 
     /// The project's repository loses `origin` and gains a bare `upstream`, which the project's row
@@ -385,7 +388,7 @@ impl Host {
 
     fn edit_project_row(&self, edit: impl Fn(&mut tddy_projects::project_storage::ProjectData)) {
         let projects_dir = self.sessions.path().join("projects");
-        let rows = read_projects(&projects_dir)
+        let rows = read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
             .unwrap()
             .into_iter()
             .map(|mut row| {
@@ -395,7 +398,7 @@ impl Host {
                 row
             })
             .collect::<Vec<_>>();
-        write_projects(&projects_dir, &rows).unwrap();
+        write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
     }
 
     /// A work queue of the project held by this host, owned by the session `owner`, its items
