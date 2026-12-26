@@ -45,7 +45,7 @@ allowed_tools:
     let (_dir, path) = config_in_its_own_dir(yaml, users);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config should load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config should load");
 
     // Then
     let users = config.users.snapshot();
@@ -76,7 +76,7 @@ livekit:
     let (_dir, path) = config_in_its_own_dir(yaml, NO_USERS);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config should load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config should load");
 
     // Then
     assert_eq!(
@@ -95,7 +95,7 @@ codex_oauth_loopback_proxy_eligible: false
     let (_dir, path) = config_in_its_own_dir(yaml, NO_USERS);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config should load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config should load");
 
     // Then
     assert!(!config.codex_oauth_loopback_proxy_eligible);
@@ -111,7 +111,7 @@ spawn_mouse: false
     let (_dir, path) = config_in_its_own_dir(yaml, NO_USERS);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config should load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config should load");
 
     // Then
     assert!(!config.spawn_mouse);
@@ -126,7 +126,7 @@ fn acceptance_user_mapping_github_to_os() {
   os_user: "dev1"
 "#;
     let (_dir, path) = config_in_its_own_dir("{}\n", users);
-    let config = DaemonConfig::load(&path).unwrap();
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap();
 
     // When / Then
     assert_eq!(
@@ -222,7 +222,7 @@ repos_base_path: "repos"
     let (_dir, path) = config_in_its_own_dir(yaml, NO_USERS);
 
     // When
-    let config = DaemonConfig::load(&path).expect("config should load");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("config should load");
 
     // Then
     assert_eq!(config.repos_base_path.as_deref(), Some("repos"));

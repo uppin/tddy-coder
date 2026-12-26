@@ -81,7 +81,8 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         format!("- github_user: \"{os_user}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    let config = crate::config::DaemonConfig::load(&config_path).expect("daemon config must parse");
+    let config = crate::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+        .expect("daemon config must parse");
 
     let sessions_base = sessions.path().to_path_buf();
     let resolver: SessionsBaseResolver = Arc::new(move |_| Some(sessions_base.clone()));

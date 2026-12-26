@@ -25,7 +25,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 "handle_chain_workflow: github link required; mapping_path={}",
                 map_path.display()
             );
-            let store = TelegramGithubMappingStore::open(map_path)?;
+            let store = TelegramGithubMappingStore::open_on(
+                map_path,
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )?;
             if store.get_github_login(cmd.user_id).is_none() {
                 log::info!(
                     target: "tddy_daemon::telegram_session_control",

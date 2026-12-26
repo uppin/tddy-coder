@@ -62,7 +62,7 @@ fn load_config(yaml: &str, os_user: &str) -> DaemonConfig {
         ),
     )
     .unwrap();
-    DaemonConfig::load(&path).unwrap()
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &path).unwrap()
 }
 
 /// The host a test runs against: its data dir, the repos base clones land under, and the OS

@@ -581,7 +581,7 @@ async fn a_config_mapping_nobody(dir: &TempDir) -> DaemonConfig {
     std::fs::write(&config_path, yaml).expect("the config is written");
     // The empty mapping file `./install --desktop` renders beside the config it enrols into
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("the users file is written");
-    DaemonConfig::load(&config_path).expect("the config loads")
+    DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("the config loads")
 }
 
 fn the_config_file_in(dir: &TempDir) -> PathBuf {
@@ -594,7 +594,7 @@ fn the_data_dir_in(dir: &TempDir) -> PathBuf {
 
 /// The `users:` rows the config file at `path` holds now.
 fn users_written_to(path: &Path) -> Vec<UserMapping> {
-    DaemonConfig::load(path)
+    DaemonConfig::load_on(&tddy_fs::DiskFs, path)
         .expect("the config file loads")
         .users
         .snapshot()

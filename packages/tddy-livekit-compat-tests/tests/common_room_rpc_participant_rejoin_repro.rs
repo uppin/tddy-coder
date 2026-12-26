@@ -72,7 +72,7 @@ livekit:
             "- github_user: \"testuser\"\n  os_user: \"testdev\"\n",
         )
         .expect("write users.yaml");
-        let config = DaemonConfig::load(&path).expect("desktop.yaml parses");
+        let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("desktop.yaml parses");
         (dir, config)
     }
 

@@ -264,7 +264,7 @@ async fn a_served_project_inner(
         ),
     )
     .unwrap();
-    let config = DaemonConfig::load(&config_path).expect("config must parse");
+    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path).expect("config must parse");
 
     // The daemon's own surfaces, composed the way `runtime::build` composes them: the session
     // identity (whose `auth.LiveKitTokenService` is the mint the git transport calls), GitHub

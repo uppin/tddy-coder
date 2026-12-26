@@ -121,7 +121,8 @@ fn a_daemon_yaml_without_an_agent_section_still_starts() {
     let (_dir, path) = a_daemon_yaml("allowed_agents:\n  - id: claude\n");
 
     // When
-    let loaded = DaemonConfig::load(&path).map(|config| config.allowed_agents.len());
+    let loaded =
+        DaemonConfig::load_on(&tddy_fs::DiskFs, &path).map(|config| config.allowed_agents.len());
 
     // Then
     assert_eq!(loaded.map_err(|e| e.to_string()), Ok(1));

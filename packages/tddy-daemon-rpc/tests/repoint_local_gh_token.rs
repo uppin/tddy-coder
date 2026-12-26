@@ -173,7 +173,9 @@ impl World {
             ),
         )
         .unwrap();
-        let config = tddy_daemon_kernel::config::DaemonConfig::load(&config_path).unwrap();
+        let config =
+            tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs::DiskFs, &config_path)
+                .unwrap();
         let data_dir = self.data_dir();
         let resolved = data_dir.clone();
         let sessions_base_resolver: SessionsBaseResolver =
