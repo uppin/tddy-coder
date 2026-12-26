@@ -23,6 +23,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery",
         "//packages/tddy-fs",
+        "//packages/tddy-git-exec",
         "//packages/tddy-github",
         "//packages/tddy-host-roster",
         "//packages/tddy-host-service",
