@@ -1630,6 +1630,7 @@ jobs:
           ./scripts/release-build-ci.test.ts
           ./scripts/bundle-desktop.test.ts
           ./scripts/desktop-bazel.test.ts
+          ./scripts/tauri-production-copies.test.ts
           ./scripts/master-jobs-on-a-branch.test.ts
           ./scripts/snapshot-mode.test.ts
           ./scripts/snapshot-mode.e2e.test.ts
