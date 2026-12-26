@@ -112,21 +112,20 @@ fn gives_only_the_builder_a_kernel_that_can_mount_the_working_copy() {
 }
 
 #[test]
-fn warms_the_workspace_dev_shell_only_in_the_builder() {
+fn realises_no_dev_shell_in_either_child() {
     // Given both children
     let builder = provisioning_script(&builder_user_data());
     let test_host = provisioning_script(&test_host_user_data());
 
-    // Then only the builder realises the flake's dev shell, so its first real `./release`
-    // is a compile rather than a download — and the guest under assertion gains nothing
-    // that could compile anything
+    // Then neither realises the flake's dev shell: `./release` builds with Bazel outside it, and
+    // the guest under assertion gains nothing that could compile anything
     assert!(
-        builder.contains("./dev true"),
-        "the builder must warm the dev shell: {builder}"
+        !builder.contains("./dev"),
+        "the builder needs no dev shell: {builder}"
     );
     assert!(
         !test_host.contains("./dev"),
-        "the test host must carry no warmed toolchain: {test_host}"
+        "the test host must carry no toolchain: {test_host}"
     );
 }
 
@@ -234,8 +233,8 @@ fn deploys_the_jailed_payload_alongside_the_binaries_that_spawn_it() {
     // When it is listed
     let binaries = deployed_binaries();
 
-    // Then `tddy-sandbox-runner` is among them even though `./release` does not build it:
-    // it is the payload every sandbox spawn execs, so a jail fails without it on disk
+    // Then `tddy-sandbox-runner` is among them: it is the payload every sandbox spawn execs, so a
+    // jail fails without it on disk
     assert!(
         binaries.contains(&"tddy-sandbox-runner"),
         "the jailed payload must be deployed: {binaries:?}"

@@ -86,11 +86,7 @@ async fn bakes_a_prepared_base_whose_guest_runs_the_tddy_daemon_under_systemd() 
     let library = VmLibrary::new(dir.path());
     library.init().expect("library must initialise");
 
-    let source_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("repo root must resolve from CARGO_MANIFEST_DIR")
-        .to_path_buf();
+    let source_dir = tddy_vm_testkit::layout::repo_root().to_path_buf();
 
     let progress_lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = Arc::clone(&progress_lines);
