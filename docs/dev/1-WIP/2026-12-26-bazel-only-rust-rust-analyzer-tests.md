@@ -1,0 +1,182 @@
+# Changeset: Run the live rust-analyzer suites under Bazel with a pinned rust-analyzer
+
+**Date**: 2026-12-26
+**Status**: 🚧 In Progress
+**Type**: Architecture Change
+**Complexity**: 4 — two crates, a pinned download for four platforms, 58 slow suites
+**Snapshot mode:** full
+**Streak:** `#bazel-only-rust` 4/16
+
+## Initial Discovery
+
+[2026-12-26-bazel-only-rust-rust-analyzer-tests-initial-discovery.md](./2026-12-26-bazel-only-rust-rust-analyzer-tests-initial-discovery.md)
+
+## Affected Packages
+
+- **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
+- **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
+
+## Related Feature Documentation
+
+- [PRD-2026-12-26-bazel-only-rust-rust-analyzer-tests.md](../../ft/build/1-WIP/PRD-2026-12-26-bazel-only-rust-rust-analyzer-tests.md)
+- [build/bazel.md](../../ft/build/bazel.md)
+- [coder/rust-code-restructuring.md](../../ft/coder/rust-code-restructuring.md)
+
+## Summary
+
+`toolchain_on_path` also places rust-analyzer when Bazel names one. The 58 files are ordinary hermetic tests with `exclusive`-style resource limits, and the exclusion list for this crate is empty.
+
+## Background
+
+Operator decision, 2026-12-26: Bazel becomes the only thing that builds Rust. 58 of the 150 test files Bazel leaves out need one thing: a `rust-analyzer` binary. They are the largest single reason the cargo test jobs still exist.
+
+## Responsibility
+
+This PR owns:
+
+- `bazel/rust_analyzer.bzl`: rust-analyzer for the four host platforms, pinned by SHA-256, from the same release as the Rust toolchain
+- `tddy_rust_crate(test_rust_analyzer = True)`
+- `tddy_workspace_bins::toolchain::RUST_ANALYZER_ENV`, and `toolchain_on_path` placing that tool
+- the serial group that keeps these suites from starving each other
+
+## Boundaries
+
+This PR does not touch:
+
+- how the shipped engine chooses between cargo and Bazel (restructure-bazel)
+- the rust-analyzer the nix shell provides
+
+## Placement
+
+**Streak:** `#bazel-only-rust` — 4 of 16
+**Unit:** standalone
+**Base:** `master`
+**Snapshot mode:** full — the worktree builds Rust
+**Why standalone:** its branch needs no other open PR of the streak. 15/16 drop-cargo needs it on `master` and is cut only then.
+
+## Dependencies
+
+None. This PR needs nothing another open PR of the streak delivers.
+
+## Draft PR contract
+
+The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
+
+- `bazel/rust_analyzer.bzl`: rust-analyzer for the four host platforms, pinned by SHA-256, from the same release as the Rust toolchain
+- `tddy_rust_crate(test_rust_analyzer = True)`
+- `tddy_workspace_bins::toolchain::RUST_ANALYZER_ENV`, and `toolchain_on_path` placing that tool
+- the serial group that keeps these suites from starving each other
+
+## Green wave
+
+**Wave:** 1 of 4
+**Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
+**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 5/16 excluded-tests (#1401), 6/16 rust-lint (#1402), 7/16 bazel-test-shards (#1403), 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
+**Blocks:** no open PR; 15/16 drop-cargo waits for it to land
+
+The streak's dependency edges (all of them behaviour needs):
+
+    1/16 release-build ⇒ 11/16 dev-scripts, 12/16 snapshot-packages
+    2/16 capability-tests ⇒ 13/16 livekit-tests
+    3/16 desktop-linux ⇒ 14/16 desktop-bundle
+    1/16 … 14/16 ⇒ 15/16 drop-cargo ⇒ 16/16 single-api-build   (15 and 16 are cut from master after 1–14 land)
+    4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16: no edge to another open PR
+
+## Prerequisites
+
+### ✅ RESOLVED HERE — [2026-12-22-bazel-tests-tddy-code-restructuring.md](../todo/2026-12-22-bazel-tests-tddy-code-restructuring.md)
+
+All 58 files run.
+
+### ⚠ DURING — [2026-10-17-restructure-rust-analyzer-shares-target-with-the-compile-gate.md](../todo/2026-10-17-restructure-rust-analyzer-shares-target-with-the-compile-gate.md)
+
+The fixtures' own `target/` lock waits remain; do not hide them with longer timeouts.
+
+## Scope
+
+- [ ] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
+- [ ] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
+- [ ] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
+- [ ] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
+- [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
+- [ ] Delete the 58 `excluded` lines and the TODO file.
+- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [ ] Guides and feature docs describe the new state
+
+## Technical Changes
+
+### State A (Current)
+
+`toolchain_on_path` places cargo, rustc and rustfmt. 58 files are `excluded_tests`; nextest runs them in a serial `rust-analyzer` group.
+
+### State B (Target)
+
+`toolchain_on_path` also places rust-analyzer when Bazel names one. The 58 files are ordinary hermetic tests with `exclusive`-style resource limits, and the exclusion list for this crate is empty.
+
+### Delta (What's Changing)
+
+- **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
+- **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
+- **CI and scripts**: see *Responsibility*.
+
+## Implementation Milestones
+
+1. [ ] Write `bazel/rust_analyzer.bzl` over `static.rust-lang.org`'s `rust-analyzer` component for the version `MODULE.bazel` pins.
+2. [ ] Add `test_rust_analyzer` to the macro: the binary as data, `TDDY_TOOLCHAIN_RUST_ANALYZER` in the run environment.
+3. [ ] Place it in `toolchain_on_path`; the sysroot's `rust-src` must be found too, or the standard library does not resolve.
+4. [ ] Move the 58 files off `excluded_tests` in batches, running each batch with `--runs_per_test=3`.
+5. [ ] Give them CPU and memory tags so the scheduler does not run a dozen indexers at once.
+6. [ ] Delete the 58 `excluded` lines and the TODO file.
+
+## Testing Plan
+
+**Test level:** integration for the scripts, run against a stand-in `bazel` that records its arguments; unit for the Rust types.
+The real builds are exercised by the PR's own checks. No cargo runs on the planning host: Rust is built and tested with Bazel, scripts with Bun.
+
+## Acceptance Tests
+
+`scripts/rust-analyzer-pin.test.ts`
+
+- rust-analyzer is pinned by SHA-256 for all four host platforms
+- the pinned rust-analyzer is the Rust toolchain's own release
+- no restructuring suite is excluded from Bazel
+
+`packages/tddy-workspace-bins/src/toolchain.rs`
+
+- a_named_rust_analyzer_goes_first_on_the_path
+- no_rust_analyzer_is_placed_when_none_is_named
+
+## Technical Debt & Production Readiness
+
+None recorded yet.
+
+## Decisions & Trade-offs
+
+- The component of the pinned Rust release, not the nightly rust-analyzer the nix shell has: the proc-macro server must match rustc.
+
+## Refactoring Needed
+
+None recorded yet.
+
+## Validation Results
+
+None yet.
+
+## TODO
+
+- [x] Record initial discovery
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
+- [x] Create PRD
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Run the touched packages' tests — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Validate tests (/validate-tests)
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Linting and formatting on the touched crates
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
