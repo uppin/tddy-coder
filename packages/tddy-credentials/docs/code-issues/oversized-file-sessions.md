@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-21 | 504 → 506 (+2) | first detection, at the gate; #1274 adds the `prompt_open` module line (plus its comment), exactly the growth its changeset planned (`sessions.rs` gains its `mod` line only). Over budget on arrival, not by this PR |
+| 2026-12-26 | 530 | **worse** by 24 (506 → 530): `#flat-deps` 1/15 (#1371) passes the filesystem port to every `CredentialStore` call (signature growth). Not split: no restructure engine on a Bazel-only host, see the PR |
 
 ## What the tool found
 
