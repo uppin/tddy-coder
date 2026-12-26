@@ -262,7 +262,7 @@ Process the queue (agreed comments + change-caused/lint check failures) as one l
    current branch, message referencing what was addressed. Never `--no-verify`, never amend.
    Plain `git push` — the only force-push in this command is the one Step 1's rebase already did.
    Batch sensibly: one push per round of fixes, not one per comment — every push cancels the run
-   still in flight (`ci.yml` sets `cancel-in-progress: true`) and starts a new one.
+   still in flight (`ci.yml` cancels a pull request's run on a new push) and starts a new one.
 3. **Mark the addressed comments** — for each comment whose fix is now on the remote:
    ```bash
    gh api -X POST repos/$repo/pulls/comments/<databaseId>/reactions -f content='rocket'

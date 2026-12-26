@@ -231,7 +231,7 @@ describe("the Bazel workflow", () => {
 
     // Then
     expect(concurrency?.group).toContain("github.head_ref || github.ref_name");
-    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
+    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
   });
 
   test("asks for no more than read access, plus the check runs the shards publish", () => {

@@ -27,9 +27,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Only a pull request's push cancels the run in flight. A run on master finishes, and the newest master
+# commit waits for it (docs/dev/guides/ci.md § Master runs finish).
 concurrency:
   group: vm-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

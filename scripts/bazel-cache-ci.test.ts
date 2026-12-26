@@ -199,7 +199,7 @@ describe("the Bazel cache", () => {
     const { concurrency } = bazel() as Workflow & { concurrency?: { "cancel-in-progress": unknown } };
 
     // Then
-    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
+    expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
   });
 });
 
