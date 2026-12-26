@@ -176,14 +176,15 @@ pub fn verify_desktop_flag_support(contents: &str) {
             "install --desktop must ship {present} ({desktop_binaries})"
         );
     }
-    // `./release --desktop` owns the build order — CLI binaries, then the tddy-web bundle, then
-    // `./release --desktop` — because the application embeds the bundle at build time. If the install grew
-    // its own copy of that sequence the two would drift, and an app built by one path would carry a
-    // dashboard the other never rebuilt.
+    // `./release --desktop` owns the build order — CLI binaries, then the tddy-web bundle, then the
+    // Bazel production desktop binary and `scripts/bundle-desktop.sh`'s wrapping of it — because the
+    // application embeds the bundle at build time. If the install grew its own copy of that sequence
+    // the two would drift, and an app built by one path would carry a dashboard the other never
+    // rebuilt.
     assert!(
         contents.contains("release\" --desktop") || contents.contains("release --desktop"),
-        "install --desktop --build must delegate to ./release --desktop rather than running the \
-         bundle and tauri builds itself"
+        "install --desktop --build must delegate to ./release --desktop rather than repeating its \
+         Bazel builds and its bundling itself"
     );
 }
 
