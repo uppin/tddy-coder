@@ -234,6 +234,17 @@ describe("around the Bazel workflow", () => {
     for (const version of pinned) expect(version).toBe(locked);
   });
 
+  test("webrtc-sys's DEP_CXXBRIDGE1_HEADER is the bare execpath, which rules_rust already makes absolute", () => {
+    // Given
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+
+    // When
+    const value = module.match(/"DEP_CXXBRIDGE1_HEADER": "([^"]+)"/)?.[1];
+
+    // Then: a `$${pwd}/` prefix doubles the execroot ("<execroot>//<execroot>/external/...")
+    expect(value).toMatch(/^\$\(execpath @crates__cxx-[^/]+\/\/:include\/cxx\.h\)$/);
+  });
+
   test("the ci config makes Bazel's C toolchain clang 21, which webrtc-sys requires (it rejects GCC)", () => {
     // When
     const bazelrc = readFileSync(join(ROOT, ".bazelrc"), "utf8");
