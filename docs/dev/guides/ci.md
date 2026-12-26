@@ -328,7 +328,7 @@ pass.
 | `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
 | `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`) and publishes `Bazel tests shard i/4` |
 | `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
-| `Bazel cache` | on a `master` push only: fetches every download and saves the cache |
+| `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
 | **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
 
 - **When**: a pull request whose build gate answers `build` (a draft only with `#forcebuild`) and whose
@@ -345,8 +345,8 @@ pass.
   `Bazel selection` log prints the list; each shard's log prints its share.
 - **Shards**: a package's targets stay on one shard; packages are weighed by their test targets and dealt heaviest
   first. Shards share no build output, so a crate two shards depend on is compiled in both. As one job a full run
-  took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: measure each shard's and
-  the release build's time on the first full CI run and set the `matrix` in `bazel.yml` from it.
+  took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: the count is the
+  `matrix` in `bazel.yml`, to be set from the time each shard of a full run takes.
 - **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
   one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
@@ -358,7 +358,8 @@ pass.
   `#[cfg(debug_assertions)]` that is still called there breaks only then (#1323). The script first proves that
   `//tools/release-canary:debug-only-call` builds by default and fails with `-c opt`, then builds the selection's
   `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
-  an arm64 release build sees is still first seen on `master`. Its time is to be measured with the shards'.
+  an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
+  every target instead.
 - **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
   (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
