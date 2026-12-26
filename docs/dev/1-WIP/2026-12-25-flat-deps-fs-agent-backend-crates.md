@@ -125,10 +125,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -158,6 +158,14 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-agent-backend-crates.tx
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **`P477` kept (orchestrator rule "own programs keep their rows").** `tddy-index-daemon` builds its own binary (`src/main.rs`), which holds `DiskFs`; cutting the row means moving the bin into a `whole/` wiring part, which the program-whole-parts node does. The row and its `MAY_STAY` line are restored exactly as they were (same number). The library takes the port from its caller and names only `tddy-fs-contract`, so that node has only `main.rs` to move. 11 rows are cut, not 12.
+- **Seam pattern (as n9).** Convenience forms that built a `DiskFs` are deleted and the `_on` names kept; functions without an `_on` form take the port as a parameter; long-lived types take `Arc<dyn Fs>` in their constructor. Callers that still hold a `tddy-fs` row pass `tddy_fs::DiskFs`; tests pass `tddy-fs-testing`'s.
+- **`tddy-livekit`:** the two watched paths become `Option<Watched { fs, path }>`, so no participant constructor gains a parameter and a participant that watches nothing needs no filesystem.
+- **`tddy-index-daemon`:** `CodeIndexPorts` gains `fs`; `serves_workspace`, `languages_served_at`, `host_supports*` and `WorkspaceIndex::new` take the port (`with_fs` removed).
+- **Dev-dependencies added:** `tddy-fs-testing` to `tddy-tui-testkit` and `tddy-app-debug`.
+- **Off-Bazel crates get their first compile on CI** (no cargo on this host): `tddy-daemon`, `tddy-daemon-rpc`, `tddy-session-lifecycle`, `tddy-telegram-control`, `tddy-e2e`, `tddy-livekit-compat-tests`. Their call sites were threaded and grepped for the removed names, not compiled.
+- **Files already over 500 production lines grew by the threaded argument** (largest: `tddy-presenter/src/presenter/workflow_runner.rs` +16); none is split here (rule 10 treatment `none`). `tddy-coding-subagent/src/session.rs` would have crossed 500 and is kept at 500 with a private `disk()` helper.
+- **Rebases:** the branch was rebased onto n9 twice (`5a5befd76`, then `aa5315517`), each followed by a leased push; all other pushes are fast-forwards.
 
 ## TODO
 
@@ -166,6 +174,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-agent-backend-crates.tx
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
