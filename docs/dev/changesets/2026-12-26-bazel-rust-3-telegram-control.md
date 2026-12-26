@@ -26,6 +26,8 @@ pure traits, value types and constants. Every suite runs hermetically: no host t
 - **`telegram_start_agent_from_spec`:** the stub-agent `PATH` held a symlink to the real `tddy-tools` only so the
   spec's `deps: [tddy-tools]` check finds it, and nothing runs it. It now holds a `#!/bin/sh` `exit 0` stub, which
   removes a `deep_module` → `wiring` (`tddy-tools-cli`) `test_bins` edge.
+- **Relative `include_str!` (lesson 32):** `session_chaining_phase2_acceptance` and
+  `telegram_chain_workflow_dispatch_acceptance` read `../src/...` instead of `concat!(env!("CARGO_MANIFEST_DIR"), ...)`.
 - **Root `BUILD.bazel`:** `tddy-telegram-control` moves to `_ON_BAZEL`; `tddy-telegram/api` and
   `tddy-telegram-control/api` join `FLAT_DEPENDENCY_PACKAGES`.
 - **Flat dependencies:** `waits_for: "#1346"` cleared on `P352`–`P360` and `P556`; no row cut, no row added. `P360`
