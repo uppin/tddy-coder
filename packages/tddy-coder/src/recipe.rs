@@ -30,8 +30,13 @@ pub struct WorkflowRecipeResolver;
 impl WorkflowRecipeResolver {
     pub fn from_cli_name(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        resolve_workflow_recipe_from_cli_name(name, std::sync::Arc::new(tddy_fs::DiskFs))
+        disk_recipe(name)
     }
+}
+
+/// The recipe `name` (trimmed) names, over the real disk.
+pub(crate) fn disk_recipe(name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
+    resolve_workflow_recipe_from_cli_name(name.trim(), Arc::new(tddy_fs::DiskFs))
 }
 
 #[cfg(test)]

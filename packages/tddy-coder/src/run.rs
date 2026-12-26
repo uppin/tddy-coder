@@ -37,8 +37,7 @@ fn recipe_arc_for_args(args: &Args) -> anyhow::Result<Arc<dyn WorkflowRecipe>> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim(), std::sync::Arc::new(tddy_fs::DiskFs))
-        .map_err(|e| anyhow::anyhow!(e))
+    crate::recipe::disk_recipe(name).map_err(|e| anyhow::anyhow!(e))
 }
 
 fn validate_recipe_cli(args: &Args) -> anyhow::Result<()> {
@@ -46,7 +45,7 @@ fn validate_recipe_cli(args: &Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim(), std::sync::Arc::new(tddy_fs::DiskFs))
+    crate::recipe::disk_recipe(name)
         .map(|_| ())
         .map_err(|e| anyhow::anyhow!(e))
 }
@@ -1681,12 +1680,7 @@ fn run_daemon(
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
-        .with_recipe_resolver(Arc::new(|name: &str| {
-            crate::resolve_workflow_recipe_from_cli_name(
-                name.trim(),
-                std::sync::Arc::new(tddy_fs::DiskFs),
-            )
-        }));
+        .with_recipe_resolver(Arc::new(crate::recipe::disk_recipe));
         let (agent_working_dir, session_artifact_dir, session_dir) = livekit_daemon_workflow_paths(
             &tddy_data_dir,
             args.resume_from.as_deref(),
@@ -2281,10 +2275,7 @@ fn clear_goal_when_not_in_recipe_goal_ids(args: &mut Args) {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(
-        recipe_name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    ) else {
+    let Ok(recipe) = crate::recipe::disk_recipe(recipe_name) else {
         return;
     };
     let Some(ref g) = args.goal else {
@@ -2324,11 +2315,7 @@ fn apply_agent_from_changeset_if_needed(args: &mut Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let recipe = crate::resolve_workflow_recipe_from_cli_name(
-        recipe_name.trim(),
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    )
-    .map_err(|e| anyhow::anyhow!(e))?;
+    let recipe = crate::recipe::disk_recipe(recipe_name).map_err(|e| anyhow::anyhow!(e))?;
     let start_goal_id = recipe.start_goal();
     if let Some(agent) = tddy_core::resolve_agent_from_changeset(&cs, start_goal_id.as_str()) {
         args.agent = Some(agent);
@@ -3116,12 +3103,7 @@ fn run_full_workflow_tui(
     }
     .with_broadcast(event_tx.clone())
     .with_intent_sender(intent_tx.clone())
-    .with_recipe_resolver(Arc::new(|name: &str| {
-        crate::resolve_workflow_recipe_from_cli_name(
-            name.trim(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        )
-    }));
+    .with_recipe_resolver(Arc::new(crate::recipe::disk_recipe));
     // Persist + broadcast the agent's own tool calls for this session (served live by the coder
     // participant's `StreamSessionActivity`).
     if let Some(dir) = args.session_dir.clone() {
