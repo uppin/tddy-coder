@@ -32,7 +32,7 @@ const AN_ORDINARY_TICKS_PATCH_BYTES: usize = 64 * 1024;
 
 /// A daemon that hosts no session rooms at all — the state every daemon starts in.
 fn a_registry_hosting_nothing() -> SessionRoomRegistry {
-    SessionRoomRegistry::new()
+    SessionRoomRegistry::new(tddy_workspace_bins::git_stub::git_program())
 }
 
 /// The delta ring a hosted room is given, built with the bounds the daemon ships.
@@ -154,7 +154,7 @@ fn releasing_a_wip_ref_a_room_never_got_as_far_as_publishing_is_not_an_error() {
     a_session_worktree(repo.path());
 
     // When the room closes and releases what it pinned
-    let released = delete_wip_ref(repo.path(), A_SESSION_THIS_DAEMON_HOSTS_NO_ROOM_FOR);
+    let released = delete_wip_ref(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_SESSION_THIS_DAEMON_HOSTS_NO_ROOM_FOR);
 
     // Then that is not a failure. Every room takes this path when it is closed inside its first
     // poll interval, and reporting it would make an ordinary close look like a leak.

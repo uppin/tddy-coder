@@ -1,6 +1,7 @@
 mod uncommitted;
 
 use crate::metrics_api::MetricsRecorder;
+use tddy_git_exec_contract::GitProgram;
 use crate::session_activity_feed::{activity_frame, ActivityTail};
 use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
@@ -31,6 +32,7 @@ const METADATA_WRITE_FAILURES_BEFORE_QUIET: u32 = 3;
 
 /// The loop that keeps a room's metadata and its participants current with the checkout.
 pub(super) struct SessionRoomPoll {
+    pub(super) git: GitProgram,
     pub(super) room_name: String,
     /// The daemon's metrics, when the runtime built a registry — publish failures are counted
     /// only then.

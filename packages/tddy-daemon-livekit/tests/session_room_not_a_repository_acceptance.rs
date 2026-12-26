@@ -58,7 +58,9 @@ fn a_home_worktree_whose_gitdir_was_pruned(root: &Path, repo: &Path) -> (PathBuf
 }
 
 fn a_local_checkout_of(dir: &Path, session_dir: &Path) -> LocalCheckout {
-    LocalCheckout::new(dir.to_path_buf(), session_dir.to_path_buf(), GIT_TIMEOUT)
+    LocalCheckout::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        dir.to_path_buf(), session_dir.to_path_buf(), GIT_TIMEOUT)
 }
 
 fn not_a_repository_reason(measurement: Measurement) -> Option<String> {

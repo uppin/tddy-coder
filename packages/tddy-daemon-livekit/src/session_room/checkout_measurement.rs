@@ -1,6 +1,7 @@
 //! Where a session room's picture of its checkout comes from: the measurement result, the
 //! [`WorktreeSource`] port, and the local checkout measured through it.
 
+use tddy_git_exec_contract::GitProgram;
 use crate::checkout_probe::{probe_checkout, CheckoutProbe};
 use log::warn;
 use std::path::{Path, PathBuf};
@@ -54,6 +55,7 @@ pub(super) fn checkout_is_repository(root: &Path) -> bool {
 
 /// A checkout on this host's filesystem, measured by shelling out to git.
 pub struct LocalCheckout {
+    pub(super) git: GitProgram,
     pub(super) worktree_root: PathBuf,
     pub(super) session_dir: PathBuf,
     pub(super) git_timeout: Duration,
@@ -63,8 +65,14 @@ impl LocalCheckout {
     /// Measure `worktree_root`, listing the attachments in `session_dir`, each git command bounded
     /// by `git_timeout`.
     #[must_use]
-    pub fn new(worktree_root: PathBuf, session_dir: PathBuf, git_timeout: Duration) -> Self {
+    pub fn new(
+        git: GitProgram,
+        worktree_root: PathBuf,
+        session_dir: PathBuf,
+        git_timeout: Duration,
+    ) -> Self {
         Self {
+            git,
             worktree_root,
             session_dir,
             git_timeout,
@@ -107,8 +115,9 @@ impl WorktreeSource for LocalCheckout {
         let worktree_root = self.worktree_root.clone();
         let session_dir = self.session_dir.clone();
         let git_timeout = self.git_timeout;
+        let git = self.git.clone();
         match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: snapshot_worktree_within(git, &worktree_root, git_timeout),
+            snapshot: snapshot_worktree_within(&git, &worktree_root, git_timeout),
             attachments: attachment_basenames(&session_dir),
         })
         .await

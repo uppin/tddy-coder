@@ -213,7 +213,8 @@ mod tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        let output = git.command()
+        let output = tddy_workspace_bins::git_stub::git_program()
+        .command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")
@@ -253,7 +254,7 @@ mod tests {
         while_another_git_holds_the_index_lock(repo.path());
 
         // When the room polls it
-        let snapshot = snapshot_worktree(repo.path());
+        let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), repo.path());
 
         // Then the poll still measured the checkout. This runs against a worktree a developer is
         // working in, several times a second: a measurement that needs the index lock both loses

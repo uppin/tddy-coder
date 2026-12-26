@@ -4433,7 +4433,7 @@ mod changeset_agent_resume_tests {
             work_item_base: None,
         };
 
-        apply_agent_from_changeset_if_needed(&mut args).expect("apply");
+        apply_agent_from_changeset_if_needed(&tddy_workspace_bins::git_stub::git_program(), &mut args).expect("apply");
 
         assert_eq!(args.agent.as_deref(), Some("cursor"));
 

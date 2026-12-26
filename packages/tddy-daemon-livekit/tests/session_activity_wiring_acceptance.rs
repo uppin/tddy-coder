@@ -203,7 +203,7 @@ fn agrees_with_the_snapshot_the_poll_loop_takes_of_the_same_checkout() {
     // Given a checkout the poll loop has measured
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let snapshot = snapshot_worktree(repo.path());
+    let snapshot = snapshot_worktree(&tddy_workspace_bins::git_stub::git_program(), repo.path());
 
     // When the cheap reader answers the same question
     let read = read_head_commit(repo.path());
@@ -223,12 +223,12 @@ fn produces_a_delta_when_the_working_tree_moved() {
     // Given two ticks with a write between them
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&head, &before),
         &a_snapshot_with_tree(&head, &after),
@@ -251,10 +251,10 @@ fn produces_no_delta_when_the_working_tree_did_not_move() {
     // Given two ticks that measured the same tree
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let tree = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let tree = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&head, &tree),
         &a_snapshot_with_tree(&head, &tree),
@@ -271,10 +271,10 @@ fn produces_no_delta_on_the_first_tick_because_there_is_nothing_to_diff_from() {
     // Given a first tick, whose predecessor measured no tree at all
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&head, ""),
         &a_snapshot_with_tree(&head, &after),
@@ -291,10 +291,10 @@ fn produces_no_delta_when_the_measurement_failed() {
     // Given a tick whose tree could not be written
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&head, &before),
         &a_snapshot_with_tree(&head, ""),
@@ -311,15 +311,15 @@ fn bases_a_delta_on_the_commit_the_tick_ended_at_when_the_agent_committed() {
     // Given a tick across a commit, so HEAD moved between the two measurements
     let repo = tempfile::tempdir().expect("tempdir");
     let first = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
     git(repo.path(), &["add", "."]);
     git(repo.path(), &["commit", "-m", "the agent committed"]);
     let second = head_according_to_git(repo.path());
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&first, &before),
         &a_snapshot_with_tree(&second, &after),
@@ -337,12 +337,12 @@ fn produces_an_unscoped_delta_because_scoping_happens_at_lookup() {
     // Given a tick that moved
     let repo = tempfile::tempdir().expect("tempdir");
     let head = a_session_worktree(repo.path());
-    let before = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let before = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
     std::fs::write(repo.path().join("new.txt"), "hello\n").expect("write");
-    let after = write_wip_tree_within(repo.path(), A_GENEROUS_BUDGET);
+    let after = write_wip_tree_within(&tddy_workspace_bins::git_stub::git_program(), repo.path(), A_GENEROUS_BUDGET);
 
     // When
-    let delta = tick_delta(
+    let delta = tick_delta(&tddy_workspace_bins::git_stub::git_program(), 
         repo.path(),
         &a_snapshot_with_tree(&head, &before),
         &a_snapshot_with_tree(&head, &after),

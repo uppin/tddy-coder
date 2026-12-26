@@ -50,7 +50,7 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-planning-engine-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -117,7 +117,7 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -158,7 +158,7 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-planning-stub-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -224,7 +224,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-planning-fail-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -272,7 +272,7 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -349,7 +349,7 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -392,7 +392,7 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -445,7 +445,7 @@ async fn planning_workflow_stub_backend_clarification_roundtrip() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
@@ -503,7 +503,7 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let hooks = Arc::new(TddWorkflowHooks::new(
+    let hooks = Arc::new(TddWorkflowHooks::new(tddy_workspace_bins::git_stub::git_program(), 
         common::tdd_recipe(),
         common::tdd_manifest(),
     ));
