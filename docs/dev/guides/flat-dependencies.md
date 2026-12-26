@@ -326,8 +326,8 @@ and `tddy-coding-subagent` now depend on `tddy-fs-contract` alone and take the `
 `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 28 → 22. `tddy-sandbox-runner`
 keeps `P505`: its own binary builds the filesystem, as with `P477`.
 
-`#flat-deps 13/15` (`#1383`) deleted 4 rows (`P475`, `P523`, `P559`, `P575`): 541 → 537 `P` rows; the `T` rows stay
-at 68. `tddy-fs`'s fan-in from other deep modules' production edges went 23 → 19. `tddy-worktree-service`,
+`#flat-deps 13/15` (`#1383`) deleted 4 rows (`P475`, `P523`, `P559`, `P575`): 521 → 517 `P` rows; the `T` rows stay
+at 55. `tddy-fs`'s fan-in from other deep modules' production edges went 22 → 18. `tddy-worktree-service`,
 `tddy-host-service`, `tddy-tool-engine` and `tddy-session-files` now depend on `tddy-fs-contract` (the first two also on
 `tddy-fs-mem`, for their `test_util` modules) and take the `Fs` from their caller.
 
