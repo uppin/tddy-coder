@@ -6,6 +6,7 @@
 **Complexity**: 4 — seven crates and web fixture packages, integration tests
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 5/16
+**PR:** [#1401](https://github.com/uppin/tddy-coder/pull/1401)
 
 ## Initial Discovery
 
@@ -65,9 +66,7 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- the `BUILD.bazel` files that export fixtures from `tddy-web`, `tddy-session-create-web` and `tddy-workqueue-web`
-- the 17 files' Bazel targets
-- an order-independent assertion in `tddy-session-activity`'s cursor post-tool-use test
+- No new interface: the acceptance lists and `BUILD.bazel` files are the surface, and the tests say what they must hold
 
 ## Green wave
 
@@ -162,13 +161,17 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-excluded-tests.test.ts`
+### Written and failing
 
-- no subagent-worktree, session-worktree or integration-tests file is excluded
-- no tool-engine test is excluded for want of a web fixture
-- no sandbox or sandbox-testkit file is excluded
-- no in-crate test is skipped only under Bazel
-- the web packages export the fixtures the Rust tests read
+Every test below was run and fails because this PR's implementation is missing.
+
+- `scripts/bazel-excluded-tests.test.ts`
+  - line 14: leave out no git worktree test
+  - line 24: leave out no tool-engine test that reads a web package's fixture
+  - line 34: leave out no sandbox test that needs only a declared binary
+  - line 43: %s gives its fixtures to the Rust tests that read them
+  - line 51: skips no in-crate test under Bazel
+
 
 ## Technical Debt & Production Readiness
 
@@ -192,10 +195,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
