@@ -16,7 +16,8 @@
 
 - **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run; the engine no longer
   believes a loading server
-- **tddy-lsp** (`packages/tddy-lsp`): a server that exits fails its requests
+- **tddy-lsp** (`packages/tddy-lsp`): a server that exits fails its requests; rust-analyzer is started with cache
+  priming off
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
 
 ## Related Feature Documentation
@@ -41,8 +42,9 @@ This PR owns:
 - `tddy_rust_crate(test_rust_analyzer = True)`
 - `tddy_workspace_bins::toolchain::RUST_ANALYZER_ENV`, and `toolchain_on_path` placing that tool
 - the serial group that keeps these suites from starving each other
-- two defects these suites exposed (added by the orchestrator, 2026-12-26): a silent wait on a language server
-  that had exited, and an engine that wrote the tree while rust-analyzer was still loading
+- the defects these suites exposed (added by the orchestrator, 2026-12-26): a silent wait on a language server
+  that had exited, an engine that wrote the tree while rust-analyzer was still loading, and a query that a loaded
+  rust-analyzer could never answer
 
 ## Boundaries
 
@@ -124,7 +126,8 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 ### Delta (What's Changing)
 
 - **User-facing**: before this, a restructure started on a cold server could move code without updating its
-  callers, and a rust-analyzer that exited left the command waiting in silence.
+  callers, a rust-analyzer that exited left the command waiting in silence, and a cold server could refuse a query
+  for good once it had loaded.
 
 - **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
@@ -194,6 +197,8 @@ None recorded yet.
   outline is believed only of a server that is not loading, and the held `didClose`.
 - `readiness-and-gates.md`: the waits no longer hover while the server loads; `REQUESTS_THAT_NEED_TYPES` are held.
 - `tddy-lsp`: a server that exits fails its requests (`LspError::ServerExited`), keeping its panic message.
+- `tddy-lsp` and `readiness-and-gates.md`: rust-analyzer is started with `cachePriming.enable = false`
+  (`rust_analyzer_settings`), and why.
 
 ## Refactoring Needed
 
