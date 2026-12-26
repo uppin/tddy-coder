@@ -6,7 +6,11 @@
 //! A set alias runs through the `RemoteShell` port (`SshShell`); the port's in-memory
 //! double drives the acceptance tests below.
 
+use std::sync::Arc;
+
+use tddy_remote_shell::SshShell;
 use tddy_task::TaskRegistry;
+use tddy_testing_commons::remote_target::write_executable;
 use tddy_tool_engine::{
     execute_tool_on_shell, session_shell, LocalShell, RemoteShell, Shell, ShellKind,
 };
@@ -15,10 +19,44 @@ fn registry() -> TaskRegistry {
     TaskRegistry::new()
 }
 
+/// The worktree of the session on the `buildbox` target.
+const TARGET_WORKTREE: &str = "/home/dev/repo/.worktrees/sess";
+
+/// The `buildbox` target, for as long as it lives: a stand-in OpenSSH client that runs the command
+/// it is sent on this host, with every `/home/dev` path mapped under a directory of its own.
+struct StandInBuildbox {
+    dir: tempfile::TempDir,
+}
+
+impl StandInBuildbox {
+    fn whose_worktree_holds(name: &str, contents: &str) -> Self {
+        let dir = tempfile::tempdir().expect("a directory standing for the target");
+        let root = dir.path().display().to_string();
+        let worktree = dir.path().join(TARGET_WORKTREE.trim_start_matches('/'));
+        std::fs::create_dir_all(&worktree).expect("the target's worktree");
+        std::fs::write(worktree.join(name), contents).expect("a file on the target");
+        write_executable(
+            &dir.path().join("ssh"),
+            &format!(
+                "#!/bin/sh\nfor command; do :; done\n\
+                 exec /bin/sh -c \"$(printf '%s' \"$command\" | sed 's#/home/dev#{root}/home/dev#g')\"\n"
+            ),
+        );
+        Self { dir }
+    }
+
+    /// The exec catalog's shell on the session's worktree there, reached over OpenSSH's port.
+    fn shell(&self) -> RemoteShell {
+        let ssh = SshShell::through(self.dir.path().join("ssh"), "buildbox");
+        RemoteShell::over(Arc::new(ssh), TARGET_WORKTREE)
+    }
+}
+
 #[tokio::test]
 async fn read_over_remote_shell_returns_the_file_written_on_the_target() {
     // Given — a RemoteShell aimed at a Host alias whose worktree holds hello.txt
-    let shell = RemoteShell::new("buildbox", "/home/dev/repo/.worktrees/sess");
+    let buildbox = StandInBuildbox::whose_worktree_holds("hello.txt", "from-the-target");
+    let shell = buildbox.shell();
     let registry = registry();
 
     // When
@@ -158,7 +196,7 @@ async fn a_shell_tool_on_an_ssh_checkout_runs_through_the_remote_shell_port() {
         tddy_remote_shell::ExecOutput::succeeded("hi\n"),
     );
     let shell = RemoteShell::over(
-        std::sync::Arc::new(port.clone()),
+        Arc::new(port.clone()),
         "/home/dev/repo/.worktrees/sess",
     );
     let registry = registry();
@@ -200,7 +238,7 @@ async fn an_unreachable_checkout_fails_the_tool_with_the_ports_reason() {
         tddy_remote_shell::FileMode::TargetDefault,
     )
     .is_unreachable("Could not resolve hostname buildbox");
-    let shell = RemoteShell::over(std::sync::Arc::new(port.clone()), "/home/dev/repo");
+    let shell = RemoteShell::over(Arc::new(port.clone()), "/home/dev/repo");
     let registry = registry();
 
     // When
@@ -232,7 +270,7 @@ async fn read_over_remote_shell_fails_when_cat_exits_nonzero() {
             "cat: /home/alice/repo/secret.txt: Permission denied",
         ),
     );
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When
@@ -262,7 +300,7 @@ async fn read_over_remote_shell_applies_offset_and_limit_line_window() {
         "cat '/home/alice/repo/lines.txt'",
         tddy_remote_shell::ExecOutput::succeeded("one\ntwo\nthree\nfour\n"),
     );
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When — reading 2 lines starting at offset 1
@@ -302,7 +340,7 @@ async fn write_over_remote_shell_fails_when_command_exits_nonzero() {
             "sh: cannot create /home/alice/repo/out.txt: Permission denied",
         ))
     });
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When
@@ -332,7 +370,7 @@ async fn str_replace_over_remote_shell_rejects_non_unique_match() {
         "cat '/home/alice/repo/dup.txt'",
         tddy_remote_shell::ExecOutput::succeeded("foo\nbar\nfoo\n"),
     );
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When
@@ -367,7 +405,7 @@ async fn delete_over_remote_shell_fails_when_rm_exits_nonzero() {
             "rm: cannot remove '/home/alice/repo/locked.txt': Permission denied",
         ))
     });
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When
@@ -397,7 +435,7 @@ async fn shell_over_remote_shell_reports_negative_exit_status_as_failure() {
         "cd '/home/alice/repo' && sleep 60",
         tddy_remote_shell::ExecOutput::exited(-1, "killed"),
     );
-    let shell = RemoteShell::over(std::sync::Arc::new(port), "/home/alice/repo");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
     let registry = registry();
 
     // When
