@@ -1,8 +1,8 @@
 //! The operator's reading order: `display_order` numbering and the one-step move.
 
-use std::path::Path;
-
 use tddy_core::changeset::WorkItem;
+
+use super::SessionWorkQueue;
 
 /// Number every node that carries no [`WorkItem::display_order`], appending them after the highest
 /// position already recorded, in topological order.
@@ -88,10 +88,11 @@ pub(super) fn next_display_order(stack: &tddy_core::changeset::WorkQueue) -> u32
 /// order, and the whole point of the field is that the two move independently. An unknown node id is
 /// refused before anything is written.
 pub fn move_work_item(
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     node_id: &str,
     direction: &str,
 ) -> Result<tddy_core::changeset::WorkQueue, String> {
+    let session_dir = session.session_dir;
     use tddy_core::changeset::{read_session_stack, update_stack_atomic};
     const OP: &str = "move_work_item";
 
@@ -105,21 +106,20 @@ pub fn move_work_item(
         }
     };
 
-    let stack =
-        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-            .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
-            .unwrap_or_default();
+    let stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+        .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
+        .unwrap_or_default();
     if stack.node(node_id).is_none() {
         return Err(format!("{OP}: node '{node_id}' not found"));
     }
 
-    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), session_dir, |stack| {
+    update_stack_atomic(session.fs.clone(), session_dir, |stack| {
         assign_missing_display_order(stack);
         swap_with_neighbour(stack, node_id, up);
     })
     .map_err(|e| format!("{OP}: failed to write stack: {e}"))?;
 
-    read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+    read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{OP}: failed to reload stack: {e}"))
         .map(Option::unwrap_or_default)
 }

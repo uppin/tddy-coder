@@ -19,7 +19,15 @@ mod common;
 use std::path::Path;
 
 use common::{a_stack_github, an_open_node, assert_rejected, parents_of, stack_of, write_stack};
-use tddy_work_queue::item_ops::set_work_item_parents;
+use tddy_work_queue::item_ops::{set_work_item_parents, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const BRANCH_N2: &str = "feature/stack/n2";
 const BRANCH_N3: &str = "feature/stack/n3";
@@ -78,7 +86,7 @@ fn a_move_whose_rebase_conflicts_records_the_git_failure_on_the_node_and_leaves_
     // When — the operator moves n3 under n2
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         repo.path(),
         "n3",
         &["n2".to_string()],

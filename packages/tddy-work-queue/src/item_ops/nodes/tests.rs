@@ -1,6 +1,7 @@
 use super::*;
 use crate::item_ops::test_support::{
-    a_node, a_stack_session_dir, a_started_node, assert_rejected, stack_on_disk, write_stack,
+    a_node, a_stack_session_dir, a_started_node, assert_rejected, session, stack_on_disk,
+    write_stack,
 };
 use std::path::Path;
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
@@ -12,19 +13,20 @@ use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 #[test]
 fn appending_a_root_planned_pr_to_an_empty_stack_assigns_n1_and_persists_it() {
     // Given — a session with no stack yet
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
-    tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, dir, &Changeset::default()).unwrap();
+    tddy_core::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, dir, &Changeset::default())
+        .unwrap();
     // The session was started with a work queue, which is empty
     tddy_changeset::work_queue_fixtures::seed_session_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
         WorkQueue::default(),
     );
 
     // When
     let result = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add token store".to_string(),
             description: "Persists refresh tokens.".to_string(),
@@ -54,7 +56,7 @@ fn appending_a_root_planned_pr_to_an_empty_stack_assigns_n1_and_persists_it() {
 #[test]
 fn appending_a_node_with_valid_parents_persists_them_and_assigns_the_next_free_id() {
     // Given — a stack with two existing nodes, n1 and n2
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -66,7 +68,7 @@ fn appending_a_node_with_valid_parents_persists_them_and_assigns_the_next_free_i
 
     // When — the new node depends on both existing nodes
     let result = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add token refresh endpoint".to_string(),
             description: String::new(),
@@ -93,13 +95,13 @@ fn appending_a_node_with_valid_parents_persists_them_and_assigns_the_next_free_i
 #[test]
 fn a_dangling_parent_ref_is_rejected_and_the_stack_on_disk_is_unchanged() {
     // Given — a stack with a single node, n1
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(dir, vec![a_node("n1", "Add token store", vec![])]);
 
     // When — the requested ancestor "n99" does not exist
     let result = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add auth middleware".to_string(),
             description: String::new(),
@@ -119,19 +121,20 @@ fn a_dangling_parent_ref_is_rejected_and_the_stack_on_disk_is_unchanged() {
 #[test]
 fn the_new_node_always_stays_planned_with_no_session_id_or_pr_status() {
     // Given
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
-    tddy_core::changeset::write_changeset_on(&tddy_fs::DiskFs, dir, &Changeset::default()).unwrap();
+    tddy_core::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, dir, &Changeset::default())
+        .unwrap();
     // The session was started with a work queue, which is empty
     tddy_changeset::work_queue_fixtures::seed_session_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir,
         WorkQueue::default(),
     );
 
     // When
     let node = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add token store".to_string(),
             description: String::new(),
@@ -152,7 +155,7 @@ fn the_new_node_always_stays_planned_with_no_session_id_or_pr_status() {
 #[test]
 fn node_id_assignment_picks_up_after_a_non_contiguous_max() {
     // Given — a stack whose highest existing node id is "n5", not the node count (2)
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -164,7 +167,7 @@ fn node_id_assignment_picks_up_after_a_non_contiguous_max() {
 
     // When
     let node = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add token refresh endpoint".to_string(),
             description: String::new(),
@@ -197,7 +200,7 @@ fn an_update_of(node_id: &str) -> UpdateWorkItemInput {
 #[test]
 fn updating_a_nodes_title_and_description_persists_both_and_leaves_every_other_field_untouched() {
     // Given — n1 is fully started: it owns a branch, a child session and an open PR
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -207,7 +210,7 @@ fn updating_a_nodes_title_and_description_persists_both_and_leaves_every_other_f
 
     // When — the operator clarifies what the PR is for
     let node = update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             title: Some("Token store, split out".to_string()),
             description: Some("Extracted from the parent PR.".to_string()),
@@ -232,12 +235,12 @@ fn updating_a_nodes_title_and_description_persists_both_and_leaves_every_other_f
 #[test]
 fn an_update_that_names_no_field_is_rejected_and_the_stack_on_disk_is_unchanged() {
     // Given
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(dir, vec![a_node("n1", "Original title", vec![])]);
 
     // When — every field left unset
-    let result = update_work_item(dir, an_update_of("n1"));
+    let result = update_work_item(&session(dir), an_update_of("n1"));
 
     // Then — a no-op update can only be a caller mistake, so it is reported rather than hidden
     assert_rejected(result).with_reason_containing("names no field to change");
@@ -250,7 +253,7 @@ fn an_update_that_names_no_field_is_rejected_and_the_stack_on_disk_is_unchanged(
 #[test]
 fn a_branch_suggestion_edit_is_accepted_while_the_node_is_still_planned() {
     // Given — n1 was never started, so its suggestion is still the only name it has
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -262,7 +265,7 @@ fn a_branch_suggestion_edit_is_accepted_while_the_node_is_still_planned() {
 
     // When
     let node = update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             branch_suggestion: Some("feature/token-store".to_string()),
             ..an_update_of("n1")
@@ -289,7 +292,7 @@ fn a_branch_suggestion_edit_is_accepted_while_the_node_is_still_planned() {
 #[test]
 fn a_branch_suggestion_edit_is_rejected_once_the_node_owns_a_branch() {
     // Given — a worktree already exists, so the suggestion has been superseded by a real ref
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -301,7 +304,7 @@ fn a_branch_suggestion_edit_is_rejected_once_the_node_owns_a_branch() {
 
     // When
     let result = update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             branch_suggestion: Some("feature/renamed".to_string()),
             ..an_update_of("n1")
@@ -323,13 +326,13 @@ fn a_branch_suggestion_edit_is_rejected_once_the_node_owns_a_branch() {
 #[test]
 fn updating_an_unknown_node_id_is_rejected() {
     // Given — a stack with no node called n9
-    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+    let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = tmp.path();
     write_stack(dir, vec![a_node("n1", "Add token store", vec![])]);
 
     // When
     let result = update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             title: Some("Retitled".to_string()),
             ..an_update_of("n9")

@@ -201,8 +201,8 @@ pub fn adopt_pr_as_work_item(
 mod tests {
     use super::*;
     use crate::item_ops::test_support::{
-        a_node, a_stack_session_dir, a_started_node, assert_rejected, node_ids, stack_on_disk,
-        write_stack,
+        a_node, a_stack_session_dir, a_started_node, assert_rejected, node_ids, session,
+        stack_on_disk, write_stack,
     };
     use tddy_core::changeset::{GithubPrStatus, WorkItem};
 
@@ -224,13 +224,17 @@ mod tests {
     #[test]
     fn adopting_a_pr_creates_a_node_carrying_its_head_branch_title_body_and_url() {
         // Given — an empty plan
-        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let dir = tmp.path();
         write_stack(dir, vec![]);
 
         // When
-        let node = adopt_pr_as_stack_node(dir, the_facts_of_pr(77, "feature/elsewhere"), vec![])
-            .expect("adopting a PR should succeed");
+        let node = adopt_pr_as_stack_node(
+            &session(dir),
+            the_facts_of_pr(77, "feature/elsewhere"),
+            vec![],
+        )
+        .expect("adopting a PR should succeed");
 
         // Then
         assert_eq!(node.node_id, "n1");
@@ -249,13 +253,17 @@ mod tests {
     #[test]
     fn an_adopted_node_starts_with_no_child_session_and_no_internal_status() {
         // Given
-        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let dir = tmp.path();
         write_stack(dir, vec![]);
 
         // When
-        adopt_pr_as_stack_node(dir, the_facts_of_pr(77, "feature/elsewhere"), vec![])
-            .expect("adopting should succeed");
+        adopt_pr_as_stack_node(
+            &session(dir),
+            the_facts_of_pr(77, "feature/elsewhere"),
+            vec![],
+        )
+        .expect("adopting should succeed");
 
         // Then — as persisted: an adopted PR has a branch and a PR, and no child session in this
         // orchestrator. Read from disk rather than from the returned value, which a node built but
@@ -269,7 +277,7 @@ mod tests {
     #[test]
     fn adopting_a_pr_whose_head_branch_is_already_bound_to_a_node_is_rejected() {
         // Given — n1 already owns the branch this PR is built on
-        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let dir = tmp.path();
         write_stack(
             dir,
@@ -277,7 +285,11 @@ mod tests {
         );
 
         // When
-        let result = adopt_pr_as_stack_node(dir, the_facts_of_pr(77, "feature/elsewhere"), vec![]);
+        let result = adopt_pr_as_stack_node(
+            &session(dir),
+            the_facts_of_pr(77, "feature/elsewhere"),
+            vec![],
+        );
 
         // Then — a PR must not be tracked twice
         assert_rejected(result).with_reason_containing("feature/elsewhere");
@@ -287,7 +299,7 @@ mod tests {
     #[test]
     fn adopting_a_pr_a_branchless_node_already_records_the_url_of_is_rejected() {
         // Given — n1 records PR #77 in its pr_status url but never recorded a branch of its own
-        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let dir = tmp.path();
         write_stack(
             dir,
@@ -302,7 +314,11 @@ mod tests {
         );
 
         // When — the same pull request is adopted through a second node
-        let result = adopt_pr_as_stack_node(dir, the_facts_of_pr(77, "feature/elsewhere"), vec![]);
+        let result = adopt_pr_as_stack_node(
+            &session(dir),
+            the_facts_of_pr(77, "feature/elsewhere"),
+            vec![],
+        );
 
         // Then — two nodes resolving to PR #77 would make work_item_merge and work_queue_status act on it twice
         assert_rejected(result).with_reason_containing("n1");
@@ -312,13 +328,13 @@ mod tests {
     #[test]
     fn adopting_a_pr_with_a_dangling_parent_ref_is_rejected_and_the_stack_on_disk_is_unchanged() {
         // Given — a plan with no node called n9
-        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs::DiskFs));
+        let tmp = a_stack_session_dir(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let dir = tmp.path();
         write_stack(dir, vec![a_node("n1", "one", vec![])]);
 
         // When
         let result = adopt_pr_as_stack_node(
-            dir,
+            &session(dir),
             the_facts_of_pr(77, "feature/elsewhere"),
             vec!["n9".to_string()],
         );

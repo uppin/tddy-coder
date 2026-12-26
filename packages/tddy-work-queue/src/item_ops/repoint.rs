@@ -6,6 +6,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_core::changeset::WorkItem;
 
 use super::order::assign_missing_display_order;
+use super::SessionWorkQueue;
 
 /// Repoint a single planned node onto a new base.
 ///
@@ -41,16 +42,17 @@ use super::order::assign_missing_display_order;
 /// recovery exists for.
 pub fn repoint_work_item(
     git: &GitProgram,
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     node_id: &str,
     default_branch: &str,
     target_base_branch: Option<&str>,
     gh: &dyn tddy_github::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
+    let session_dir = session.session_dir;
     use tddy_core::changeset::{read_session_stack, update_stack_atomic};
 
-    let stack = read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
+    let stack = read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("repoint_work_item: failed to read changeset: {e}"))?
         .unwrap_or_default();
     let node = stack
@@ -79,7 +81,7 @@ pub fn repoint_work_item(
             None => !stack.node(parent_id).is_some_and(|p| p.is_skipped()),
         };
 
-    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), session_dir, |stack| {
+    update_stack_atomic(session.fs.clone(), session_dir, |stack| {
         assign_missing_display_order(stack);
         let retained: Vec<String> = stack
             .node(node_id)
@@ -103,7 +105,7 @@ pub fn repoint_work_item(
         realign_node_to_effective_base(
             git,
             "repoint_work_item",
-            session_dir,
+            session,
             repo_root,
             NodeBranch {
                 node_id,
@@ -114,10 +116,9 @@ pub fn repoint_work_item(
         )?;
     }
 
-    let final_stack =
-        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-            .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
-            .unwrap_or_default();
+    let final_stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+        .map_err(|e| format!("repoint_work_item: failed to reload node: {e}"))?
+        .unwrap_or_default();
     final_stack
         .node(node_id)
         .cloned()
@@ -154,7 +155,7 @@ pub(super) struct NodeBranch<'a> {
 pub(super) fn realign_node_to_effective_base(
     git: &GitProgram,
     op: &str,
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     node: NodeBranch<'_>,
     gh: &dyn tddy_github::pr_api::GithubPrApi,
@@ -164,14 +165,14 @@ pub(super) fn realign_node_to_effective_base(
         branch,
         default_branch,
     } = node;
+    let session_dir = session.session_dir;
     use crate::git_ops::{force_push_with_lease, local_branch_exists, merge_base, rebase_onto};
 
     // Effective base after the parent change: strip the `origin/` prefix so it names a branch usable
     // both as a rebase target and a GitHub PR base.
-    let updated =
-        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-            .map_err(|e| format!("{op}: failed to re-read changeset: {e}"))?
-            .unwrap_or_default();
+    let updated = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+        .map_err(|e| format!("{op}: failed to re-read changeset: {e}"))?
+        .unwrap_or_default();
     let base_ref = updated
         .effective_base_refs(node_id, default_branch)
         .into_iter()
@@ -188,7 +189,7 @@ pub(super) fn realign_node_to_effective_base(
             .unwrap_or_else(|_| effective_base.clone());
         if let Err(e) = rebase_onto(git, repo_root, &effective_base, &old_base, branch) {
             let err_msg = e.to_string();
-            record_rebase_error(op, session_dir, node_id, &err_msg)?;
+            record_rebase_error(op, session, node_id, &err_msg)?;
             return Err(format!(
                 "{op}: rebase of {branch} onto {effective_base} failed: {err_msg}"
             ));
@@ -227,23 +228,19 @@ pub(super) fn realign_node_to_effective_base(
 /// succeeded.
 fn record_rebase_error(
     op: &str,
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     node_id: &str,
     err_msg: &str,
 ) -> Result<(), String> {
-    tddy_core::changeset::update_stack_atomic(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        session_dir,
-        |stack| {
-            assign_missing_display_order(stack);
-            if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
-                node.pr_status = Some(tddy_core::changeset::GithubPrStatus {
-                    phase: "error".to_string(),
-                    url: None,
-                    error: Some(err_msg.to_string()),
-                });
-            }
-        },
-    )
+    tddy_core::changeset::update_stack_atomic(session.fs.clone(), session.session_dir, |stack| {
+        assign_missing_display_order(stack);
+        if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
+            node.pr_status = Some(tddy_core::changeset::GithubPrStatus {
+                phase: "error".to_string(),
+                url: None,
+                error: Some(err_msg.to_string()),
+            });
+        }
+    })
     .map_err(|e| format!("{op}: failed to record error: {e}"))
 }

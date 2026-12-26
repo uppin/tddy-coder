@@ -28,8 +28,16 @@ use common::{a_planned_node, assert_rejected, node_ids, parents_of, stack_of, wr
 use tddy_core::changeset::WorkItem;
 use tddy_work_queue::item_ops::{
     add_work_item, adopt_pr_as_stack_node, delete_work_item, move_work_item, update_work_item,
-    AddWorkItemInput, AdoptedPrFacts, UpdateWorkItemInput,
+    AddWorkItemInput, AdoptedPrFacts, SessionWorkQueue, UpdateWorkItemInput,
 };
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const UP: &str = "up";
 const DOWN: &str = "down";
@@ -112,7 +120,7 @@ fn an_added_planned_pr_lands_at_the_bottom_of_the_order() {
     );
 
     // When
-    let added = add_work_item(dir, an_added_pr("a third PR", &["n2"]))
+    let added = add_work_item(&session(dir), an_added_pr("a third PR", &["n2"]))
         .expect("appending a planned PR should succeed");
 
     // Then — it reads below both, never between them
@@ -135,7 +143,7 @@ fn adding_a_planned_pr_never_renumbers_the_rows_above_it() {
     );
 
     // When
-    let added = add_work_item(dir, an_added_pr("a third PR", &["n2"]))
+    let added = add_work_item(&session(dir), an_added_pr("a third PR", &["n2"]))
         .expect("appending a planned PR should succeed");
 
     // Then — the new row takes one past the highest, and the gap above it is left exactly as it was
@@ -163,7 +171,7 @@ fn an_adopted_pr_lands_at_the_bottom_of_the_order() {
 
     // When
     let adopted = adopt_pr_as_stack_node(
-        dir,
+        &session(dir),
         an_existing_pr(77, "feature/stack/adopted"),
         vec!["n2".to_string()],
     )
@@ -196,7 +204,7 @@ fn a_legacy_stack_is_numbered_on_the_next_write_in_topological_order() {
 
     // When — a write about something else entirely: an edit to one node's title
     update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             node_id: "n2".to_string(),
             title: Some("a clearer title".to_string()),
@@ -237,7 +245,7 @@ fn a_legacy_stack_of_independent_rows_is_numbered_in_the_order_they_were_declare
 
     // When — a write about something else entirely
     update_work_item(
-        dir,
+        &session(dir),
         UpdateWorkItemInput {
             node_id: "n2".to_string(),
             title: Some("a clearer title".to_string()),
@@ -273,7 +281,7 @@ fn deleting_a_row_leaves_the_orders_of_the_survivors_alone() {
     );
 
     // When — the middle one is removed from the plan
-    delete_work_item(dir, "n2").expect("deleting a planned node should succeed");
+    delete_work_item(&session(dir), "n2").expect("deleting a planned node should succeed");
 
     // Then — the survivors keep the positions they had. A gap is harmless in a sort key; closing it
     // would move a row the operator never touched.
@@ -298,7 +306,7 @@ fn moving_a_row_up_swaps_it_with_the_row_above_it() {
     );
 
     // When
-    move_work_item(dir, "n3", UP).expect("moving a row up should succeed");
+    move_work_item(&session(dir), "n3", UP).expect("moving a row up should succeed");
 
     // Then — exactly one pair swapped
     assert_eq!(
@@ -324,7 +332,7 @@ fn moving_a_row_down_swaps_it_with_the_row_below_it() {
     );
 
     // When
-    move_work_item(dir, "n1", DOWN).expect("moving a row down should succeed");
+    move_work_item(&session(dir), "n1", DOWN).expect("moving a row down should succeed");
 
     // Then
     assert_eq!(
@@ -349,7 +357,7 @@ fn moving_the_first_row_up_changes_nothing() {
     );
 
     // When — moving past the top edge is the control being inert, not the caller being wrong
-    move_work_item(dir, "n1", UP).expect("moving past the top edge should succeed");
+    move_work_item(&session(dir), "n1", UP).expect("moving past the top edge should succeed");
 
     // Then
     assert_eq!(orders_of(dir, &["n1", "n2"]), vec![Some(0), Some(1)]);
@@ -371,7 +379,7 @@ fn moving_the_last_row_down_changes_nothing() {
     );
 
     // When
-    move_work_item(dir, "n2", DOWN).expect("moving past the bottom edge should succeed");
+    move_work_item(&session(dir), "n2", DOWN).expect("moving past the bottom edge should succeed");
 
     // Then
     assert_eq!(orders_of(dir, &["n1", "n2"]), vec![Some(0), Some(1)]);
@@ -394,7 +402,7 @@ fn moving_a_row_leaves_the_dependency_graph_untouched() {
     );
 
     // When — n3 is read above n2, while still building on it
-    move_work_item(dir, "n3", UP).expect("moving a row up should succeed");
+    move_work_item(&session(dir), "n3", UP).expect("moving a row up should succeed");
 
     // Then — the reading order moved and the DAG did not. This is the whole reason the field exists:
     // where a row reads and what it builds on are independent facts.
@@ -424,7 +432,7 @@ fn moving_a_row_in_a_direction_that_is_neither_up_nor_down_is_refused_without_wr
 
     // When — a direction no control on the panel sends: a stale client, or a caller that is not the
     // web at all
-    let result = move_work_item(dir, "n2", "sideways");
+    let result = move_work_item(&session(dir), "n2", "sideways");
 
     // Then — refused by name rather than silently treated as one of the two real directions, which
     // would move a row in a direction nobody asked for
@@ -448,7 +456,7 @@ fn moving_an_unknown_node_is_refused_without_writing() {
     );
 
     // When
-    let result = move_work_item(dir, "n9", UP);
+    let result = move_work_item(&session(dir), "n9", UP);
 
     // Then — refused by name, and the order on disk is exactly what it was
     assert_rejected(result).with_reason_containing("n9");

@@ -15,7 +15,15 @@ use std::sync::Mutex;
 
 use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
-use tddy_work_queue::item_ops::repoint_work_item;
+use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 // --- a fake GitHub PR API that records base re-targeting ---------------------
 
@@ -148,7 +156,7 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         "master",
@@ -184,7 +192,7 @@ fn repoint_work_item_retargets_the_open_pr_base_to_the_effective_base() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         "master",

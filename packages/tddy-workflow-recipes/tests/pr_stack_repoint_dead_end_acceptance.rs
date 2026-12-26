@@ -25,7 +25,15 @@ use std::sync::Mutex;
 
 use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
-use tddy_work_queue::item_ops::repoint_work_item;
+use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const DEFAULT_BRANCH: &str = "master";
 /// The merged predecessor's branch — deleted from `origin` once its PR landed.
@@ -196,7 +204,7 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
     // When — the operator repoints n2 onto the default branch, which no parent owns
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -228,7 +236,7 @@ fn repointing_a_branchless_node_makes_no_github_call() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -263,7 +271,7 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
     // When — the operator repoints onto the surviving predecessor's branch
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         DEFAULT_BRANCH,
@@ -298,7 +306,7 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n4",
         DEFAULT_BRANCH,
@@ -333,7 +341,7 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -366,7 +374,7 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
     // `work_queue_repoint_acceptance.rs` covers)
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -399,7 +407,7 @@ fn repointing_without_a_target_drops_merged_parents_only() {
     // When — no target is named, so the original rule applies
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,

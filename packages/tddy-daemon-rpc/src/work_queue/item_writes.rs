@@ -67,7 +67,10 @@ impl WorkQueueRpcHandler {
         // infer it by diffing the returned plan: the orchestrator agent appends nodes to the same
         // stack, so a plan can come back holding several nodes the caller has never seen.
         let added = tddy_work_queue::item_ops::add_work_item(
-            &session_dir,
+            &tddy_work_queue::item_ops::SessionWorkQueue {
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                session_dir: &session_dir,
+            },
             tddy_work_queue::item_ops::AddWorkItemInput {
                 title: req.title.clone(),
                 description: req.description.clone(),

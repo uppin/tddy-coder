@@ -8,8 +8,17 @@
 //!
 //! PRD: docs/ft/coder/pr-stack-live-status.md § capability 1.
 
+use std::path::Path;
 use tddy_core::changeset::{Changeset, WorkQueue};
-use tddy_work_queue::item_ops::{add_work_item, AddWorkItemInput};
+use tddy_work_queue::item_ops::{add_work_item, AddWorkItemInput, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 #[test]
 fn a_manually_added_planned_pr_keeps_its_branch_name_as_a_suggestion_only() {
@@ -27,7 +36,7 @@ fn a_manually_added_planned_pr_keeps_its_branch_name_as_a_suggestion_only() {
 
     // When — a planned PR is added with a branch suggestion
     let node = add_work_item(
-        dir,
+        &session(dir),
         AddWorkItemInput {
             title: "Add token store".to_string(),
             description: String::new(),

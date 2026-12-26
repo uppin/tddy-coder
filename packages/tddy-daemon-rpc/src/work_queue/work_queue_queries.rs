@@ -313,7 +313,10 @@ impl WorkQueueRpcHandler {
         .ok()
         .flatten();
         let moved = tddy_work_queue::item_ops::move_work_item(
-            &session_dir,
+            &tddy_work_queue::item_ops::SessionWorkQueue {
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                session_dir: &session_dir,
+            },
             req.item_id.trim(),
             req.direction.trim(),
         )

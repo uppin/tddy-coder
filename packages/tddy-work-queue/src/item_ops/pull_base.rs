@@ -3,6 +3,8 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
+use super::SessionWorkQueue;
+
 /// How a node's branch takes its base's commits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BaseSyncStrategy {
@@ -93,7 +95,7 @@ pub struct PullBaseRequest<'a> {
 ///    than saying so.
 pub fn pull_base_into_node_branch(
     git: &GitProgram,
-    session_dir: &Path,
+    session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     request: &PullBaseRequest<'_>,
 ) -> Result<PullBaseReport, String> {
@@ -104,6 +106,7 @@ pub fn pull_base_into_node_branch(
         dirty_worktree_action,
         commit_message,
     } = request;
+    let session_dir = session.session_dir;
     use crate::git_ops;
     const OP: &str = "pull_base_into_node_branch";
 
@@ -114,10 +117,9 @@ pub fn pull_base_into_node_branch(
         ));
     }
 
-    let stack =
-        tddy_core::changeset::read_session_stack(std::sync::Arc::new(tddy_fs::DiskFs), session_dir)
-            .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
-            .unwrap_or_default();
+    let stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+        .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
+        .unwrap_or_default();
     let node = stack
         .node(node_id)
         .ok_or_else(|| format!("{OP}: node '{node_id}' not found"))?;

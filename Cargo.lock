@@ -15895,6 +15895,7 @@ dependencies = [
  "serde_json",
  "tddy-changeset",
  "tddy-core",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec-contract",

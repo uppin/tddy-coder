@@ -65,7 +65,10 @@ impl WorkQueueRpcHandler {
         let report = tokio::task::spawn_blocking(move || {
             tddy_work_queue::item_ops::pull_base_into_node_branch(
                 &git,
-                &session_dir_for_op,
+                &tddy_work_queue::item_ops::SessionWorkQueue {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    session_dir: &session_dir_for_op,
+                },
                 &repo_root_for_op,
                 &tddy_work_queue::item_ops::PullBaseRequest {
                     node_id: &node_id,

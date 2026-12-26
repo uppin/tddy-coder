@@ -149,7 +149,10 @@ impl WorkQueueRpcHandler {
             };
             tddy_work_queue::item_ops::repoint_work_item(
                 &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
-                &session_dir_for_op,
+                &tddy_work_queue::item_ops::SessionWorkQueue {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    session_dir: &session_dir_for_op,
+                },
                 &repo_root,
                 &node_id,
                 &default_branch,

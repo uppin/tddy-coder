@@ -355,6 +355,7 @@ impl DaemonStackTools {
             )
             .map_err(|status| status.message().to_string())?;
         let views = tddy_work_queue::inbox_reads::assemble_views_through_inbox(
+            &tddy_fs::DiskFs,
             &inputs.planner_dir,
             &env.sessions_base,
             &inputs.stack,

@@ -24,7 +24,16 @@ use common::{
     a_planned_node, a_stack_github, an_open_node, assert_rejected, parents_of, write_stack,
     A_STACK_PR, DEFAULT_BRANCH,
 };
-use tddy_work_queue::item_ops::set_work_item_parents;
+use std::path::Path;
+use tddy_work_queue::item_ops::{set_work_item_parents, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const BRANCH_N1: &str = "feature/stack/n1";
 const BRANCH_N2: &str = "feature/stack/n2";
@@ -66,7 +75,7 @@ fn setting_parents_on_a_plan_only_node_rewrites_the_dag_without_calling_github()
     // When — the operator moves it under n2 instead
     set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &parents(&["n2"]),
@@ -101,7 +110,7 @@ fn setting_parents_on_a_branch_owning_node_patches_its_open_prs_base_to_the_new_
     // When — the operator moves it under n2
     set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &parents(&["n2"]),
@@ -138,7 +147,7 @@ fn emptying_a_nodes_parents_makes_it_base_off_the_stack_bottom() {
     // When — the operator detaches it entirely
     set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &[],
@@ -174,7 +183,7 @@ fn naming_an_unknown_parent_is_rejected_and_the_dag_on_disk_is_unchanged() {
     // When
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &parents(&["n9"]),
@@ -207,7 +216,7 @@ fn naming_the_node_itself_as_its_own_parent_is_rejected() {
     // When
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &parents(&["n3"]),
@@ -241,7 +250,7 @@ fn a_parent_change_that_would_close_a_cycle_is_rejected_and_the_dag_on_disk_is_u
     // When — the operator tries to stack the chain's root on its own descendant
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n1",
         &parents(&["n3"]),
@@ -274,7 +283,7 @@ fn a_repeated_parent_id_is_rejected() {
     // When
     let result = set_work_item_parents(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         &parents(&["n1", "n1"]),

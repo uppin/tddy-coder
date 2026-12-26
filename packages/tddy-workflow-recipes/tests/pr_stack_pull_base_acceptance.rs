@@ -29,7 +29,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{a_planned_node, an_open_node, assert_rejected, write_stack};
-use tddy_work_queue::item_ops::{pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport};
+use tddy_work_queue::item_ops::{
+    pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport, SessionWorkQueue,
+};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const BASE_BRANCH: &str = "master";
 const NODE: &str = "n1";
@@ -451,7 +461,7 @@ impl<'a> Pull<'a> {
     fn run(self) -> Result<PullBaseReport, String> {
         pull_base_into_node_branch(
             &tddy_workspace_bins::git_stub::git_program(),
-            &self.repo.session_dir(),
+            &session(&self.repo.session_dir()),
             &self.repo.repo_root(),
             &tddy_work_queue::item_ops::PullBaseRequest {
                 node_id: self.node_id,

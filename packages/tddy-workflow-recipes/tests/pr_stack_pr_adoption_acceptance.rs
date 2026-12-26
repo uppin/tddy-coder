@@ -20,8 +20,17 @@ use common::{
     write_stack, REPO,
 };
 use rstest::rstest;
+use std::path::Path;
 use tddy_github::pr_api::PrState;
-use tddy_work_queue::item_ops::adopt_pr_as_work_item;
+use tddy_work_queue::item_ops::{adopt_pr_as_work_item, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const ADOPTED_BRANCH: &str = "feature/written-elsewhere";
 const BASE: &str = "master";
@@ -38,7 +47,7 @@ fn adopting_a_pr_reads_its_title_body_and_head_branch_from_github() {
     let gh = an_insight_github().with_pr(a_pr(PR, ADOPTED_BRANCH, BASE));
 
     // When
-    let node = adopt_pr_as_work_item(dir, PR, vec![], &gh)
+    let node = adopt_pr_as_work_item(&session(dir), PR, vec![], &gh)
         .expect("adopting an existing PR should succeed");
 
     // Then — the node describes the PR, and records where to find it
@@ -73,7 +82,8 @@ fn an_adopted_node_records_the_prs_live_state_as_its_phase(
     });
 
     // When
-    let node = adopt_pr_as_work_item(dir, PR, vec![], &gh).expect("adopting should succeed");
+    let node =
+        adopt_pr_as_work_item(&session(dir), PR, vec![], &gh).expect("adopting should succeed");
 
     // Then — a draft is an open PR; the phase vocabulary stays the documented one
     assert_eq!(node.pr_status.as_ref().unwrap().phase, expected_phase);
@@ -96,7 +106,7 @@ fn an_adopted_pr_can_be_stacked_onto_existing_nodes() {
     let gh = an_insight_github().with_pr(a_pr(PR, ADOPTED_BRANCH, BASE));
 
     // When
-    let node = adopt_pr_as_work_item(dir, PR, vec!["n2".to_string()], &gh)
+    let node = adopt_pr_as_work_item(&session(dir), PR, vec!["n2".to_string()], &gh)
         .expect("adopting onto an existing node should succeed");
 
     // Then — appended with the next free id and the chosen ancestor
@@ -116,7 +126,7 @@ fn adopting_a_pr_whose_head_branch_is_already_bound_to_a_node_is_rejected() {
     let gh = an_insight_github().with_pr(a_pr(PR, ADOPTED_BRANCH, BASE));
 
     // When
-    let result = adopt_pr_as_work_item(dir, PR, vec![], &gh);
+    let result = adopt_pr_as_work_item(&session(dir), PR, vec![], &gh);
 
     // Then — refused, so a PR cannot be tracked twice, and nothing was appended
     assert_rejected(result).with_reason_containing(ADOPTED_BRANCH);
@@ -134,7 +144,7 @@ fn adopting_a_pr_with_a_dangling_parent_ref_is_rejected_and_nothing_is_appended(
     let gh = an_insight_github().with_pr(a_pr(PR, ADOPTED_BRANCH, BASE));
 
     // When
-    let result = adopt_pr_as_work_item(dir, PR, vec!["n9".to_string()], &gh);
+    let result = adopt_pr_as_work_item(&session(dir), PR, vec!["n9".to_string()], &gh);
 
     // Then
     assert_rejected(result).with_reason_containing("n9");
