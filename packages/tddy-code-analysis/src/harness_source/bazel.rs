@@ -4,7 +4,7 @@
 //! `bazel coverage` is not used: it merges a target's tests into one lcov file, and a capture needs each
 //! test's coverage by itself.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,17 +13,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde::Deserialize;
 
 use super::{
-    harnesses_from_query, instrumented_build_arguments, instrumented_configuration, list_tests,
+    harnesses_from_query, instrumented_build_arguments, instrumented_configuration,
     no_test_harness, Environment, Harnesses, LlvmTools, TestHarness,
 };
 use crate::error::{AnalysisError, Result};
+
+mod not_run;
 
 /// The `PATH` `bazel test` gives a hermetic test.
 const HERMETIC_PATH: &str = "/bin:/usr/bin:/usr/local/bin";
 /// The directory of the main repository inside a runfiles tree, where a test starts.
 const MAIN_RUNFILES: &str = "_main";
-/// The tags that say how Bazel treats a target, as opposed to what the host has to offer it.
-const TREATMENT_TAGS: [&str; 4] = ["external", "manual", "no-sandbox", "nonhermetic"];
 /// What `bazel cquery` is asked about each target: one JSON object per line.
 const DESCRIPTION: &str = concat!(
     "(lambda p: json.encode({",
@@ -342,26 +342,15 @@ pub(crate) fn build(
         });
     }
 
-    let mut notices: Vec<String> = incompatible
-        .iter()
-        .map(|target| {
-            format!(
-                "not run: {}, which Bazel says is incompatible with this platform",
-                target.label
-            )
-        })
-        .collect();
-    notices.extend(runnable.iter().filter_map(|target| host_notice(target)));
-    for source in sources_no_target_builds(fs, manifest_dir, package, &targets)? {
-        notices.push(format!(
-            "not run: {source}, which no rust_test target of {package} builds"
-        ));
-    }
-    for test in tests_the_arguments_leave_out(&harnesses)? {
-        notices.push(format!(
-            "not run: {test}, which the arguments of its Bazel target leave out"
-        ));
-    }
+    let notices = not_run::notices(
+        fs,
+        manifest_dir,
+        package,
+        &targets,
+        &incompatible,
+        &runnable,
+        &harnesses,
+    )?;
 
     Ok(Harnesses {
         harnesses,
@@ -405,108 +394,6 @@ fn llvm_tools(description: &Description, output_base: &Path, runfiles: &Path) ->
         cov: tool("RUST_LLVM_COV")?,
         profdata: tool("RUST_LLVM_PROFDATA")?,
     })
-}
-
-fn host_notice(target: &Target) -> Option<String> {
-    if !target.tagged("nonhermetic") {
-        return None;
-    }
-    let needs: Vec<&str> = target
-        .tags
-        .iter()
-        .map(String::as_str)
-        .filter(|tag| !TREATMENT_TAGS.contains(tag))
-        .collect();
-    let needs = if needs.is_empty() {
-        String::new()
-    } else {
-        format!("; it needs: {}", needs.join(", "))
-    };
-    Some(format!(
-        "{} runs on this host, outside Bazel's sandbox{needs}",
-        target.label
-    ))
-}
-
-/// The sources cargo would test that no target of the package compiles into a harness, relative to the crate.
-fn sources_no_target_builds(
-    fs: &dyn tddy_fs_contract::Fs,
-    manifest_dir: &Path,
-    package: &str,
-    targets: &[Target],
-) -> Result<Vec<String>> {
-    let prefix = format!("{package}:");
-    let built: BTreeSet<&str> = targets
-        .iter()
-        .filter_map(|target| target.crate_root.as_deref()?.strip_prefix(&prefix))
-        .collect();
-    // With no unit-test target, the library's own tests are as unbuilt as a binary's.
-    let library_tested = targets.iter().any(|target| target.tests_a_crate);
-
-    let mut unbuilt = Vec::new();
-    for path in rust_sources_under(fs, &manifest_dir.join("tests"))?
-        .into_iter()
-        .chain(rust_sources_under(fs, &manifest_dir.join("src"))?)
-    {
-        let relative = path
-            .strip_prefix(manifest_dir)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .into_owned();
-        let segments: Vec<&str> = relative.split('/').collect();
-        let cargo_would_test_it = match segments.as_slice() {
-            // An integration test: `tests/<name>.rs` or `tests/<name>/main.rs`.
-            ["tests", _] | ["tests", _, "main.rs"] => true,
-            ["src", "main.rs"] | ["src", "bin", ..] => holds_tests(fs, &path)?,
-            ["src", ..] => !library_tested && holds_tests(fs, &path)?,
-            _ => false,
-        };
-        if cargo_would_test_it && !built.contains(relative.as_str()) {
-            unbuilt.push(if relative.starts_with("src/") {
-                format!("the tests in {relative}")
-            } else {
-                relative
-            });
-        }
-    }
-    Ok(unbuilt)
-}
-
-fn holds_tests(fs: &dyn tddy_fs_contract::Fs, source: &Path) -> Result<bool> {
-    let text = fs.read_to_string(source)?;
-    Ok(["#[test]", "#[cfg(test)]", "::test]", "#[rstest"]
-        .iter()
-        .any(|marker| text.contains(marker)))
-}
-
-/// The `.rs` files of `directory` and below, or none when there is no such directory.
-fn rust_sources_under(fs: &dyn tddy_fs_contract::Fs, directory: &Path) -> Result<Vec<PathBuf>> {
-    if !fs.exists(directory) {
-        return Ok(Vec::new());
-    }
-    let mut sources = Vec::new();
-    for path in fs.read_dir(directory)? {
-        if fs.metadata_follow(&path)?.kind == tddy_fs_contract::FsKind::Dir {
-            sources.extend(rust_sources_under(fs, &path)?);
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            sources.push(path);
-        }
-    }
-    Ok(sources)
-}
-
-/// The tests a target's arguments filter out of its harness that no other harness runs.
-fn tests_the_arguments_leave_out(harnesses: &[TestHarness]) -> Result<BTreeSet<String>> {
-    let mut all = BTreeSet::new();
-    let mut run = BTreeSet::new();
-    for harness in harnesses
-        .iter()
-        .filter(|harness| !harness.filters.is_empty())
-    {
-        all.extend(list_tests(harness, &[])?);
-        run.extend(list_tests(harness, &harness.filters)?);
-    }
-    Ok(all.difference(&run).cloned().collect())
 }
 
 #[cfg(test)]
