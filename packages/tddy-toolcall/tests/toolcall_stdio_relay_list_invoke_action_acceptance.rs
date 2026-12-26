@@ -15,6 +15,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 /// round-trip over the new stdio-RPC transport with the same response shape as today.
 #[tokio::test]
 async fn list_actions_and_invoke_action_round_trip_over_the_stdio_rpc_transport() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real toolcall listener scoped to an empty repo (no actions defined)
     let repo = tempfile::tempdir().unwrap();
     let tddy_data_dir =

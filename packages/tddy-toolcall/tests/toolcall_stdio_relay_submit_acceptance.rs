@@ -25,6 +25,7 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 /// same `SubmitOk` behavior the old line-JSON protocol provides, over the new transport.
 #[tokio::test]
 async fn submit_relays_over_the_stdio_rpc_transport_to_the_toolcall_listener() {
+    let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a real toolcall listener
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-toolcall-stdio-{}", uuid::Uuid::new_v4()));

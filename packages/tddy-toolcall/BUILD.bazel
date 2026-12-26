@@ -6,8 +6,8 @@ tddy_rust_crate(
         "//packages/tddy-fs",
         "//packages/tddy-rpc",
         "//packages/tddy-session-actions",
-        "//packages/tddy-stdio",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-workflow",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = ["//packages/tddy-stdio-testing", "//packages/tddy-fs-testing"],
 )

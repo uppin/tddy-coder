@@ -65,18 +65,19 @@ pub async fn dispatch_toolcall(
     request: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
     let method = method_for(&request)?;
+    let framing = crate::toolcall::stdio_framing().map_err(|e| e.to_string())?;
 
     let stream = tokio::net::UnixStream::connect(socket_path)
         .await
         .map_err(|e| format!("failed to connect to TDDY_SOCKET: {e}"))?;
     let (read_half, write_half) = tokio::io::split(stream);
-    let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        read_half,
-        write_half,
-        NoCallbackToolcallService,
+    let tddy_stdio_contract::StdioConnection { client, run, .. } = framing.open(
+        Box::new(read_half),
+        Box::new(write_half),
+        std::sync::Arc::new(NoCallbackToolcallService),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(endpoint.run());
+    tokio::spawn(run);
 
     let payload = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
     let response_bytes = client

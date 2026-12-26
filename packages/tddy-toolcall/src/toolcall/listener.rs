@@ -191,6 +191,7 @@ pub fn start_toolcall_listener_with_handlers(
     ),
     std::io::Error,
 > {
+    let framing = crate::toolcall::stdio_framing().map_err(std::io::Error::other)?;
     let dir = std::env::temp_dir();
     let socket_path = dir.join(format!("tddy-toolcall-{}.sock", std::process::id()));
     let _ = tddy_fs::Fs::remove_file(&tddy_fs::DiskFs, &socket_path);
@@ -215,6 +216,7 @@ pub fn start_toolcall_listener_with_handlers(
                 repo_root,
                 tddy_data_dir,
                 handlers,
+                framing,
             )
             .await;
         });
@@ -253,6 +255,7 @@ async fn accept_loop(
     repo_root: Arc<Option<PathBuf>>,
     tddy_data_dir: Arc<PathBuf>,
     handlers: Arc<ListenerHandlers>,
+    framing: tddy_stdio_contract::Framing,
 ) {
     loop {
         let (stream, _) = match listener.accept().await {
@@ -269,13 +272,13 @@ async fn accept_loop(
         .with_github_credential_handler(handlers.github_credential.clone())
         .with_ssh_key_handler(handlers.ssh_key.clone());
         let (reader, writer) = stream.into_split();
-        let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            service,
+        let connection = framing.open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(service),
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        tokio::spawn(endpoint.run());
+        tokio::spawn(connection.run);
     }
 }
 
@@ -1307,6 +1310,7 @@ mod tests {
         }
 
         // Given a listener that owns its own socket and was started with a bound handler
+        let _ = crate::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
         let (socket_path, _rx) = start_toolcall_listener_with_conversation_handler(
             None,
             None,
@@ -1322,13 +1326,14 @@ mod tests {
         let (read_half, write_half) = tokio::io::split(stream);
         // The client end hosts a throwaway service — it never receives inbound requests here.
         let (client_service, _crx, _crepo) = a_toolcall_service();
-        let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            read_half,
-            write_half,
-            client_service,
-            tddy_rpc::RequestTransport::UnixSocket,
-        );
-        tokio::spawn(endpoint.run());
+        let tddy_stdio_contract::StdioConnection { client, run, .. } =
+            tddy_stdio_testing::framing().open(
+                Box::new(read_half),
+                Box::new(write_half),
+                Arc::new(client_service),
+                tddy_rpc::RequestTransport::UnixSocket,
+            );
+        tokio::spawn(run);
 
         let payload = serde_json::to_vec(
             &json!({"type":"spawn-conversation","prompt":"Implement plans/foo.md"}),
