@@ -58,7 +58,14 @@ impl RootSettingsSource for BazelProject {
     }
 
     fn settings(&self, mut options: Value, output: &str) -> Result<Value, String> {
-        options["linkedProjects"] = json!([project_in(output)?]);
+        let mut project = project_in(output)?;
+        // The commands an editor offers to run. rules_rust 0.75 describes one, `flycheck`, that
+        // rust-analyzer 1.94 does not know, and it rejects the whole project over it; nothing here
+        // runs any of them.
+        if let Some(described) = project.as_object_mut() {
+            described.remove("runnables");
+        }
+        options["linkedProjects"] = json!([project]);
         // The check a description names builds a target on every save; the run has its own gate.
         options["checkOnSave"] = json!(false);
         Ok(options)
@@ -99,14 +106,14 @@ mod tests {
         // Given what the generator prints
         let output = "{\"kind\":\"progress\",\"message\":\"working\"}\n\
                       {\"kind\":\"finished\",\"buildfile\":\"/w/BUILD.bazel\",\
-                      \"project\":{\"crates\":[]}}\n";
+                      \"project\":{\"crates\":[],\"runnables\":[{\"kind\":\"flycheck\"}]}}\n";
 
         // When the launch's settings are made from it
         let settings = BazelProject::default()
             .settings(json!({"imports": {"merge": {"glob": false}}}), output)
             .expect("a project");
 
-        // Then the project is linked inline, beside the settings the launch had
+        // Then the project is linked inline without its runnables, beside the settings the launch had
         assert_eq!(
             settings,
             json!({
