@@ -162,7 +162,10 @@ pub fn choose_server(
         .with_language_id(language_id);
     launch.args = command.args;
     launch.env = command.env;
-    Ok(ServerChoice::Configured { server, launch })
+    Ok(ServerChoice::Configured {
+        server,
+        launch: Box::new(launch),
+    })
 }
 
 /// The worktree every extension is asked about when the installed extensions load: the process's
