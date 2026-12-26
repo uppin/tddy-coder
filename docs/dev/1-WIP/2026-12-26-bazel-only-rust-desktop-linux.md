@@ -6,6 +6,7 @@
 **Complexity**: 5 — a second C toolchain sysroot, patched GTK build scripts, and a design the backlog records as unsettled
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 3/16
+**PR:** [#1400](https://github.com/uppin/tddy-coder/pull/1400)
 
 ## Initial Discovery
 
@@ -61,10 +62,8 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `bazel/linux-desktop-packages.json`: the pinned Ubuntu 22.04 packages (URL, SHA-256) of the desktop sysroot, per architecture
-- `bazel/linux_desktop_sysroot.bzl`: the module extension that assembles them
-- the platform or transition that gives only `tddy-desktop` that sysroot
-- the Linux half of `packages/tddy-desktop/src-tauri/BUILD.bazel`
+- `bazel/linux-desktop-packages.json`: the shape, with empty package lists
+- `bazel/linux_desktop_sysroot.bzl`: the module extension's name and repositories; body to implement
 
 ## Green wave
 
@@ -131,14 +130,18 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/linux-desktop-sysroot.test.ts`
+### Written and failing
 
-- every desktop sysroot package is pinned by URL and SHA-256
-- both Linux architectures pin the same package names
-- the sysroot carries WebKitGTK 4.1, libsoup 3 and JavaScriptCoreGTK 4.1 with their development files
-- the sysroot's glibc is no newer than Ubuntu 22.04's
-- tddy-desktop is no longer incompatible with Linux
-- the acceptance list builds and tests tddy-desktop on every platform
+Every test below was run and fails because this PR's implementation is missing.
+
+- `scripts/linux-desktop-sysroot.test.ts`
+  - line 20: carries the WebKitGTK stack's development files on %s
+  - line 35: pins every package by URL and SHA-256
+  - line 49: holds the same packages on both architectures
+  - line 58: has Ubuntu 22.04's glibc, so the bundles start where they start today
+  - line 68: is not incompatible with Linux
+  - line 72: is built and tested on every platform, not only on macOS
+
 
 ## Technical Debt & Production Readiness
 
@@ -163,10 +166,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
