@@ -1,5 +1,5 @@
 //! The daemon's answer to an agent renewing its own session token
-//! ([`tddy_session_tool_client::session_token::RENEW_AGENT_SESSION_TOKEN_TOOL`]).
+//! ([`RENEW_AGENT_SESSION_TOKEN_TOOL`]).
 //!
 //! It is not a tool: no listing offers it, and it is answered here, before routing, so it is never
 //! forwarded to a peer. Only the daemon that signed a token renews it
@@ -8,13 +8,17 @@
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+#[cfg(not(tddy_bazel_api))]
+use tddy_session_tool_client::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
+#[cfg(tddy_bazel_api)]
+use tddy_session_tool_client_api::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
 
 use super::ExecToolRpcHandler;
 
 /// Whether `tool_name` is the reserved token-renewal call this module answers before anything
 /// routes it (`ports.rs`).
 pub(super) fn is_reserved_renewal_call(tool_name: &str) -> bool {
-    tool_name == tddy_session_tool_client::session_token::RENEW_AGENT_SESSION_TOKEN_TOOL
+    tool_name == RENEW_AGENT_SESSION_TOKEN_TOOL
 }
 
 impl ExecToolRpcHandler {

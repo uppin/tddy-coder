@@ -58,6 +58,11 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   staged `tddy-coder` and `tddy-demo` binaries, and the script contracts against the repository's root scripts and
   templates), and `tddy-livekit-compat-tests`' library and `livekit_test_placement` guard. Its 25 LiveKit-container
   suites stay with cargo.
+- `tddy-daemon-rpc` (the daemon's RPC-family handlers, 39 workspace dependencies) builds and tests on Bazel: its library
+  and unit target, 138 of its 144 integration suites hermetically, its two `:api` contracts (`//packages/tddy-daemon-rpc/api`,
+  `//packages/tddy-session-tool-client/api`) and a `packages/tddy-daemon-rpc/whole/wiring-tests` part holding the two
+  suites that drive `tddy-session-tool-client`'s implementation. Three suites that run the host's OpenSSH tools or
+  ripgrep run with `bazel test --config=host-tools`; its three macOS Seatbelt suites stay with cargo.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

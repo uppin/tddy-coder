@@ -1,0 +1,33 @@
+[package]
+name = "tddy-daemon-rpc-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+axum = "0.8"
+pretty_assertions = { workspace = true }
+prost = "0.13"
+serde_json = "1"
+serial_test = "3"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "test-util"] }
+tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
+tddy-connectrpc = { path = "../../../tddy-connectrpc" }
+tddy-core = { path = "../../../tddy-core" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-rpc = { path = "../.." }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
+tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

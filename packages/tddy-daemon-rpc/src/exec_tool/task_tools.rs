@@ -31,11 +31,7 @@ pub trait TaskScope: Send + Sync {
     async fn visible(&self, home: &HomeCaller, task: &TaskHandle) -> bool;
 }
 
-/// The host ids on a session's roster (`tddy-host-roster`'s entries, in the daemon).
-#[async_trait]
-pub trait RosterHostIds: Send + Sync {
-    async fn host_ids(&self, session_id: &str) -> Vec<String>;
-}
+pub use crate::api::RosterHostIds;
 
 /// The scope over a sessions dir and the caller's roster.
 pub struct SessionTaskScope {

@@ -64,13 +64,7 @@ impl GroupSessionStarts for HomeGroupSessionStarts {
     }
 }
 
-/// How the member-worktree leg reads the free space where the worktrees live, late-bound
-/// ([`crate::families::RpcHandlers::attach_worktree_free_space`]) so a suite answers a fixed
-/// reading instead of the host's `df`.
-pub trait WorktreeFreeSpace: Send + Sync {
-    /// The free bytes of the filesystem holding `path`; `None` when it cannot be measured.
-    fn free_bytes(&self, path: &Path) -> Option<u64>;
-}
+pub use crate::api::WorktreeFreeSpace;
 
 /// The host's own measurement: `df -Pk` where the worktrees live — the same measurement the
 /// Worktrees screen and the size calculator quote.

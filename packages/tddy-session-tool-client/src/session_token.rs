@@ -13,35 +13,11 @@
 use std::sync::RwLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub use crate::api::{
+    RenewalOutcome, RENEWAL_CHECK_INTERVAL, RENEWAL_MARGIN, RENEW_AGENT_SESSION_TOKEN_TOOL,
+    SESSION_TOKEN_FILE_ENV,
+};
 use crate::{detect_session_tool_transport, SessionToolEnvelope, SessionToolTransport};
-
-/// The reserved exec-tool name the daemon answers with a renewed agent token. It is not a tool: no
-/// listing offers it, and the daemon answers it before routing (`tddy-daemon-rpc`'s
-/// `ExecToolRpcHandler::execute_tool`).
-pub const RENEW_AGENT_SESSION_TOKEN_TOOL: &str = "tddy.token.RenewAgentSession";
-
-/// The environment variable naming the owner-only file where the daemon writes and periodically
-/// renews this local session's agent token (`<session_dir>/agent-session-token`).
-pub const SESSION_TOKEN_FILE_ENV: &str = "TDDY_REMOTE_SESSION_TOKEN_FILE";
-
-/// Renew once less than this much life is left. A quarter of the 24 h TTL leaves room for a laptop
-/// that sleeps through several checks.
-pub const RENEWAL_MARGIN: Duration = Duration::from_secs(6 * 3600);
-
-/// How often the renewal loop checks.
-pub const RENEWAL_CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
-
-/// What one renewal check did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RenewalOutcome {
-    /// The token has more than the margin left.
-    NotDue,
-    /// The daemon issued a new token, which every later call now carries.
-    Renewed { expires_at_unix: u64 },
-    /// This process reaches no daemon that issues agent tokens: a sandbox socket (authenticated by
-    /// the connection) or a room transport.
-    NotRenewable,
-}
 
 static RENEWED_TOKEN: RwLock<Option<String>> = RwLock::new(None);
 

@@ -116,7 +116,6 @@ pretty_assertions = { workspace = true }
 # `tddy-code-restructuring`; test-only.
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-sandbox = { path = "../tddy-sandbox" }
-tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 # The exec-tool suites that moved here with `ExecToolRpcHandler` — the workspace-jail and seatbelt
 # suites among them, and the session-room test that calls a tool through a room — bring what they
 # already used. All are existing workspace crates; nothing new enters the tree.
@@ -125,9 +124,6 @@ serial_test = "3"
 serde_yaml = "0.9"
 # The session-room suite wires the LiveKit plugin as the daemon does (status board for its reporter).
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
-tddy-livekit = { path = "../tddy-livekit" }
-# The session-room exec-tool suite joins a room with the SDK directly; `src/` never names it.
-livekit = "0.12"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The `ToolHost` factory `test_util::coding_agents_with_binaries` is handed.
 tddy-actions = { path = "../tddy-actions", features = ["testing"] }

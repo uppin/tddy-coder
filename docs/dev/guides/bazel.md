@@ -156,8 +156,8 @@ config:
   Screen a crate for them with `grep -ln 'sandbox-exec\|sandbox_apply\|seatbelt' packages/<crate>/tests`, then
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
-- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh` or `ssh-keygen`
-  from the host (`tddy-session-lifecycle`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+- **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
+  `ssh-agent` or `rg` from the host (`tddy-session-lifecycle`, `tddy-daemon-rpc`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
@@ -329,6 +329,10 @@ A test that reads the repository root (`CARGO_MANIFEST_DIR/../..`) gets the file
 directory. Bazel's test runner puts `.` first on `PATH` (`test-setup.sh`), so a test that runs a script from a directory
 holding a file named like a command the script calls (`install`) passes the child
 `tddy_e2e::test_util::path_without_relative_entries()` as `PATH`. Lesson 75.
+A test that leaves a child running when it ends (a stand-in `sleep 300` registered with a daemon that keeps it) passes
+under cargo, which does not wait for it, and times out under Bazel, whose test runner waits for every process the test
+started: stop the child when the test lets it go. A suite whose daemon looks for `tddy-tools` beside its own executable
+names the staged test-bin directory in `TDDY_TOOLCHAIN_DIR` (`test_run_env`). Lesson 77.
 
 A test that starts a workspace binary names it in `test_bins = {"<bin>": "<label>"}`: the label joins the tests' `data` and
 `CARGO_BIN_EXE_<bin>` is set at compile time to its path relative to the runfiles root, where the tests run (`$(rootpath)`).

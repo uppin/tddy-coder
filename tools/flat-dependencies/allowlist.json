@@ -565,200 +565,162 @@
     {
       "row": "P121",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-accounts",
-      "waits_for": "#1345"
+      "to": "tddy-accounts"
     },
     {
       "row": "P122",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-agent-launch",
-      "waits_for": "#1345"
+      "to": "tddy-agent-launch"
     },
     {
       "row": "P123",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-app-debug",
-      "waits_for": "#1345"
+      "to": "tddy-app-debug"
     },
     {
       "row": "P124",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-automations",
-      "waits_for": "#1345"
+      "to": "tddy-automations"
     },
     {
       "row": "P125",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-code-restructuring",
-      "waits_for": "#1345"
+      "to": "tddy-code-restructuring"
     },
     {
       "row": "P126",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-coding-agent-specs",
-      "waits_for": "#1345"
+      "to": "tddy-coding-agent-specs"
     },
     {
       "row": "P127",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-coding-subagent",
-      "waits_for": "#1345"
+      "to": "tddy-coding-subagent"
     },
     {
       "row": "P128",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-core",
-      "waits_for": "#1345"
+      "to": "tddy-core"
     },
     {
       "row": "P129",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-credentials",
-      "waits_for": "#1345"
+      "to": "tddy-credentials"
     },
     {
       "row": "P130",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-daemon-auth",
-      "waits_for": "#1345"
+      "to": "tddy-daemon-auth"
     },
     {
       "row": "P131",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-daemon-kernel",
-      "waits_for": "#1345"
+      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P132",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-daemon-sandbox",
-      "waits_for": "#1345"
+      "to": "tddy-daemon-sandbox"
     },
     {
       "row": "P133",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-discovery",
-      "waits_for": "#1345"
+      "to": "tddy-discovery"
     },
     {
       "row": "P134",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-git",
-      "waits_for": "#1345"
+      "to": "tddy-git"
     },
     {
       "row": "P135",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-github",
-      "waits_for": "#1345"
+      "to": "tddy-github"
     },
     {
       "row": "P136",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-github-inbox",
-      "waits_for": "#1345"
+      "to": "tddy-github-inbox"
     },
     {
       "row": "P137",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-host-roster",
-      "waits_for": "#1345"
+      "to": "tddy-host-roster"
     },
     {
       "row": "P138",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-host-service",
-      "waits_for": "#1345"
+      "to": "tddy-host-service"
     },
     {
       "row": "P139",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-index-daemon",
-      "waits_for": "#1345"
+      "to": "tddy-index-daemon"
     },
     {
       "row": "P140",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-metrics-store",
-      "waits_for": "#1345"
+      "to": "tddy-metrics-store"
     },
     {
       "row": "P141",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-model-registry",
-      "waits_for": "#1345"
+      "to": "tddy-model-registry"
     },
     {
       "row": "P142",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-projects",
-      "waits_for": "#1345"
+      "to": "tddy-projects"
     },
     {
       "row": "P143",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-service",
-      "waits_for": "#1345"
+      "to": "tddy-service"
     },
     {
       "row": "P144",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-session-activity",
-      "waits_for": "#1345"
+      "to": "tddy-session-activity"
     },
     {
       "row": "P145",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-session-files",
-      "waits_for": "#1345"
+      "to": "tddy-session-files"
     },
     {
       "row": "P146",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-session-lifecycle",
-      "waits_for": "#1345"
-    },
-    {
-      "row": "P147",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-session-tool-client",
-      "waits_for": "#1345"
+      "to": "tddy-session-lifecycle"
     },
     {
       "row": "P148",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-spawn",
-      "waits_for": "#1345"
+      "to": "tddy-spawn"
     },
     {
       "row": "P149",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-ssh-key",
-      "waits_for": "#1345"
+      "to": "tddy-ssh-key"
     },
     {
       "row": "P150",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-terminal-rpc",
-      "waits_for": "#1345"
+      "to": "tddy-terminal-rpc"
     },
     {
       "row": "P151",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-tool-engine",
-      "waits_for": "#1345"
+      "to": "tddy-tool-engine"
     },
     {
       "row": "P152",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-work-queue",
-      "waits_for": "#1345"
+      "to": "tddy-work-queue"
     },
     {
       "row": "P153",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-worktree-service",
-      "waits_for": "#1345"
+      "to": "tddy-worktree-service"
     },
     {
       "row": "P154",
@@ -2257,26 +2219,22 @@
     {
       "row": "P460",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-actions",
-      "waits_for": "#1345"
+      "to": "tddy-actions"
     },
     {
       "row": "P461",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-fs",
-      "waits_for": "#1345"
+      "to": "tddy-fs"
     },
     {
       "row": "P462",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-git-exec",
-      "waits_for": "#1345"
+      "to": "tddy-git-exec"
     },
     {
       "row": "P463",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-task",
-      "waits_for": "#1345"
+      "to": "tddy-task"
     },
     {
       "row": "P464",
@@ -2937,38 +2895,27 @@
     {
       "row": "T8",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-changeset",
-      "waits_for": "#1345"
+      "to": "tddy-changeset"
     },
     {
       "row": "T9",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-daemon-livekit",
-      "waits_for": "#1345"
-    },
-    {
-      "row": "T10",
-      "from": "tddy-daemon-rpc",
-      "to": "tddy-livekit",
-      "waits_for": "#1345"
+      "to": "tddy-daemon-livekit"
     },
     {
       "row": "T11",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-lsp",
-      "waits_for": "#1345"
+      "to": "tddy-lsp"
     },
     {
       "row": "T12",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-remote-shell",
-      "waits_for": "#1345"
+      "to": "tddy-remote-shell"
     },
     {
       "row": "T13",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-workflow-recipes",
-      "waits_for": "#1345"
+      "to": "tddy-workflow-recipes"
     },
     {
       "row": "T14",
@@ -3161,8 +3108,7 @@
     {
       "row": "T62",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-sandbox",
-      "waits_for": "#1345"
+      "to": "tddy-sandbox"
     },
     {
       "row": "T63",
@@ -3188,8 +3134,7 @@
     {
       "row": "T71",
       "from": "tddy-daemon-rpc",
-      "to": "tddy-process-capture",
-      "waits_for": "#1345"
+      "to": "tddy-process-capture"
     },
     {
       "row": "T72",

@@ -1,0 +1,28 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-daemon-rpc` that exercise `tddy-session-tool-client`'s real client transport
+# against `tddy-daemon-rpc`'s handlers: a deep module may not depend on another deep module's
+# implementation (even in tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-daemon-rpc-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-coding-subagent",
+        "//packages/tddy-connectrpc",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-rpc",
+        "//packages/tddy-discovery",
+        "//packages/tddy-host-service",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-tool-client",
+        "//packages/tddy-spawn",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-workspace-bins",
+    ],
+    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+)

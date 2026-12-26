@@ -1,0 +1,11 @@
+# tddy-daemon-rpc-whole-wiring-tests
+
+Flat-dependency class: `wiring_tests_only` (`testonly`). Tests of `tddy-daemon-rpc` that drive
+`tddy-session-tool-client`'s real transport implementation against the daemon RPC handlers, so
+`tddy-daemon-rpc` itself depends only on `//packages/tddy-session-tool-client/api` and carries no
+edge to `tddy-session-tool-client`'s implementation (`P147` cut):
+
+- `approval_round_trip_through_the_tool_client.rs` drives `request_approval_via_rpc_transport`
+  against an in-process `ExecToolService`.
+- `remote_codebase_clone_placement_acceptance.rs` drives `conversation_worktree` and
+  `diff_conversation_worktree` over the daemon's `/rpc` HTTP relay to a codebase host.

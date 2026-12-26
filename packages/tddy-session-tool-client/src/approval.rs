@@ -22,12 +22,7 @@ use crate::{
     SessionToolTransport, NOT_CONFIGURED_REASON,
 };
 
-/// How long an approval waits for its conversation's answer before it is refused on this side.
-///
-/// The daemon denies a parked approval after its own bound, 60 s (`ApprovalRoutes`). This is that
-/// bound plus a margin for the daemon's answer to reach this side. It is a second copy of the
-/// daemon's value because this crate does not depend on the daemon's approval crate.
-pub const APPROVAL_CLIENT_BOUND: Duration = Duration::from_secs(70);
+pub use crate::api::APPROVAL_CLIENT_BOUND;
 
 /// Ask the daemon to decide a permission prompt raised by `conversation_id`, over the transport tool
 /// calls use.

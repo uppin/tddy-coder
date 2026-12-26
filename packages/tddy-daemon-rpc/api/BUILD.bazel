@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_daemon_rpc",
+    crates = ["tonic-0.12.3"],
+    proc_macro_crates = ["async-trait"],
+)

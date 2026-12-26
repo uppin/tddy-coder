@@ -13350,7 +13350,6 @@ dependencies = [
  "axum 0.8.9",
  "futures-util",
  "libc",
- "livekit",
  "log",
  "notify",
  "pretty_assertions",
@@ -13387,7 +13386,6 @@ dependencies = [
  "tddy-host-service",
  "tddy-index-daemon",
  "tddy-limits",
- "tddy-livekit",
  "tddy-lsp",
  "tddy-metrics-store",
  "tddy-model-registry",
@@ -13417,6 +13415,35 @@ dependencies = [
  "tokio-stream",
  "tonic 0.12.3",
  "uuid",
+]
+
+[[package]]
+name = "tddy-daemon-rpc-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum 0.8.9",
+ "pretty_assertions",
+ "prost 0.13.5",
+ "serde_json",
+ "serial_test",
+ "tddy-coding-subagent",
+ "tddy-connectrpc",
+ "tddy-core",
+ "tddy-daemon-extensions",
+ "tddy-daemon-kernel",
+ "tddy-daemon-rpc",
+ "tddy-discovery",
+ "tddy-host-service",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-session-lifecycle",
+ "tddy-session-tool-client",
+ "tddy-spawn",
+ "tddy-tool-engine",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
