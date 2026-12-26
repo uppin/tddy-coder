@@ -108,9 +108,9 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Contract/`:api` surface named in § Responsibility (if any) — none added; the crates use n1's `tddy-fs-contract`
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
 - [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
@@ -141,6 +141,12 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-workflow-recipes.txt` (
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **Recipes hold the port** (`TddRecipe::new(fs)`; likewise `TddSmallRecipe`, `BugfixRecipe`, `GrillMeRecipe`, `MergePrRecipe`), and `resolve_workflow_recipe_from_cli_name(name, fs)` takes it. Alternative: an `fs` parameter on `WorkflowRecipe::create_hooks` / `read_primary_session_document_utf8` / the clarification gate. Rejected: that changes n10's trait and the engine and presenter that call it. `FreePromptingRecipe` and `ReviewRecipe` read nothing and stay unit structs.
+- **`DiskFs` convenience forms are deleted**, not kept beside the `_on` forms; the `_on` names stay. Hooks take the port at construction, so `with_fs` is gone. Helpers that already took `fs` but passed `DiskFs` on now pass `fs` (production hands them `DiskFs`, so behaviour is the same).
+- **`tddy-demo-vm-service` takes the port from its host** (`DemoVmState::fs`, contract dependency): it reads `demo-plan.md` and had no `tddy-fs` edge, so passing `DiskFs` would have added one.
+- **Callers still holding a `tddy-fs` row pass `tddy_fs::DiskFs`** (agent-launch, coder, daemon-rpc, session-agents, session-lifecycle, session-files, sandbox-app, tools) until their own node.
+- **Signature threading grows `tddy-discovery/src/subagent.rs` by 14 lines and `tddy-coder/src/run.rs` by 12** (rustfmt wrapping the longer type path and the extra argument); no new logic.
+- **Off-Bazel crates** (`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-e2e`, `tddy-livekit-compat-tests`): call sites changed by hand and grepped; their first compile is on CI (no cargo on the host). `Cargo.lock` is edited by hand.
 
 ## TODO
 
@@ -149,6 +155,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-workflow-recipes.txt` (
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
