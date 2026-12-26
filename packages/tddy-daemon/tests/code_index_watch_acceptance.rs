@@ -305,7 +305,11 @@ async fn another_users_watch_of_the_session_is_refused_and_shows_no_progress() {
     // When another user, whose sessions do not include it, watches the session's code index
     let others_sessions = TempDir::new().expect("the other user's data directory");
     let entry = the_navigation_entry_over(
-        test_service(others_sessions.path().to_path_buf(), "another-user"),
+        test_service(
+            others_sessions.path().to_path_buf(),
+            "another-user",
+            tddy_fs_testing::disk_fs(),
+        ),
         Some(host.registry()),
     );
     let refusal = try_watch_code_index_at(&entry).await;
