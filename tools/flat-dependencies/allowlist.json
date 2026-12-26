@@ -2088,11 +2088,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P415",
-      "from": "tddy-agent-backend",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P416",
       "from": "tddy-agent-backend",
       "to": "tddy-session-store"
@@ -2372,11 +2367,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P471",
-      "from": "tddy-git",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P472",
       "from": "tddy-github",
       "to": "tddy-fs"
@@ -2490,11 +2480,6 @@
       "row": "P494",
       "from": "tddy-sandbox",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P495",
-      "from": "tddy-sandbox",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P496",
@@ -2749,11 +2734,6 @@
       "to": "tddy-fs"
     },
     {
-      "row": "P545",
-      "from": "tddy-session-worktree",
-      "to": "tddy-git-exec"
-    },
-    {
       "row": "P546",
       "from": "tddy-session-worktree",
       "to": "tddy-session-store"
@@ -2777,11 +2757,6 @@
       "row": "P550",
       "from": "tddy-subagent-worktree",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P551",
-      "from": "tddy-subagent-worktree",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P552",
@@ -2908,11 +2883,6 @@
       "row": "P578",
       "from": "tddy-zed-extensions",
       "to": "tddy-fs"
-    },
-    {
-      "row": "P579",
-      "from": "tddy-zed-extensions",
-      "to": "tddy-git-exec"
     },
     {
       "row": "P580",
@@ -3267,11 +3237,6 @@
     {
       "row": "T63",
       "from": "tddy-daemon-sandbox",
-      "to": "tddy-git-exec"
-    },
-    {
-      "row": "T64",
-      "from": "tddy-presenter",
       "to": "tddy-git-exec"
     },
     {
