@@ -32,24 +32,27 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
-    test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner"},
-    excluded_tests = [
-        # Needs the `tddy-tools` binary (`build tddy-tools first`): `tddy-tools-cli` is not on Bazel yet, and a test finds its workspace binaries in one directory. It also needs the seatbelt profile.
-        "tests/sandbox_session_stdio_acceptance.rs",
-        # Needs the `tddy-coder` binary (`tddy-coder-cli` is not on Bazel), and a seatbelt profile.
-        "tests/action_sandbox_acceptance.rs",
-        # Needs `rg` (ripgrep) from the host, and a seatbelt profile.
-        "tests/declared_tools_workspace_jail_acceptance.rs",
-        # The runner binds a unix socket under the test's temp directory, whose path is longer than macOS's 104 bytes.
-        "tests/sandbox_runner_stdio_acceptance.rs",
-        # Needs the `tddy-tools` binary (`build tddy-tools first`), and the generic-pty runner never writes its ready marker
-        # outside Bazel's sandbox either (probed under --config=seatbelt, 2026-12-24): not a nesting cause.
-        "tests/sandbox_runner_spawn_smoke.rs",
-    ],
-    # Each applies or starts a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox (lesson 51):
-    # separate non-hermetic targets, run with --config=seatbelt.
-    nonhermetic_tag = "seatbelt",
-    nonhermetic_tests = ["tests/hermetic_build_action_acceptance.rs"],
+    # The jailed suites start the runner, `tddy-tools` and `tddy-coder`: binaries of three packages, staged in one directory.
+    test_bins = {
+        "tddy-coder": "//packages/tddy-coder-cli:bin-tddy-coder",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # Each builds or starts a real jail, which Bazel's sandbox cannot host: the cgroups jail needs a delegated cgroup v2
+    # subtree and user namespaces on Linux (`--config=cgroups`), and macOS refuses a seatbelt profile inside its own
+    # (`--config=seatbelt`, lesson 51). A file with both runs its Linux half under one and its macOS half under the other.
+    nonhermetic_tests = {
+        "tests/action_sandbox_acceptance.rs": ["cgroups", "seatbelt"],
+        # Its Linux tests need no jail; its macOS tests run the host's `rg` under seatbelt.
+        "tests/declared_tools_workspace_jail_acceptance.rs": "host-tools",
+        "tests/hermetic_build_action_acceptance.rs": ["cgroups", "seatbelt"],
+        # macOS only.
+        "tests/sandbox_runner_spawn_smoke.rs": "seatbelt",
+        "tests/sandbox_session_stdio_acceptance.rs": "seatbelt",
+    },
+    # `sandbox_session_stdio_acceptance` reads `tddy-agent-launch`'s spawn sources at compile time.
+    test_compile_data = ["//:workspace-cargo-files"],
     # The test reads `Cargo.toml` metadata through `cargo`.
     test_data = [
         "//:workspace-cargo-files",
