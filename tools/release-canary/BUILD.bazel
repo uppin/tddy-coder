@@ -1,0 +1,12 @@
+load("@rules_rust//rust:defs.bzl", "rust_library")
+
+# Known to build in the default configuration and to fail with `-c opt`: scripts/bazel-release-check.sh
+# proves on it that the check sees code that only breaks in a release build. `manual` keeps it out of
+# `//...` and of every affected selection.
+rust_library(
+    name = "debug-only-call",
+    srcs = ["debug_only_call.rs"],
+    crate_name = "debug_only_call",
+    edition = "2021",
+    tags = ["manual"],
+)

@@ -155,10 +155,11 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
 whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
 required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
-runner (`ubuntu-24.04`, operator decision 2026-12-25). The job installs **no C toolchain and no `-dev`
-packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
+runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, four shards that build and test, a
+job that builds with `-c opt`, and `Bazel` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
+**no C toolchain and no `-dev` packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
 Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
-against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the job adds only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
+against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the jobs that build add only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
 back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
@@ -171,18 +172,26 @@ the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been
      `*.bzl`, `Cargo.lock`, any `Cargo.toml`, or the check's own files — and on a dispatch;
    - otherwise the targets that read a changed file, every target of a package whose `BUILD.bazel` changed
      or that lost a file, and every target that depends on those, transitively;
-   - **nothing**, when no changed path is an input of a target: the job passes with a notice.
+   - **nothing**, when no changed path is an input of a target: the check passes with a notice.
 3. The selection becomes an acceptance list — `build`, `test`, and `qemu-test` / `nonhermetic-test` for the
    non-hermetic tests, which are built but not run — and `scripts/bazel-acceptance.sh` runs it exactly as on a
    developer host (`env -i`, the committed `.bazelversion`, `--nohome_rc`). `manual` targets are left out.
+4. `scripts/bazel-shards.ts` splits that list by package, and each shard runs the acceptance runner on its
+   share. `scripts/bazel-junit.ts` then reads the shard's `test.log`s into a JUnit report with a case per Rust test.
+5. `scripts/bazel-release-check.sh` builds the list's `build` lines with `-c opt`, the configuration master ships,
+   after proving on `//tools/release-canary` that code which only breaks there fails.
 
-The job writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
+The scripts that run Bazel themselves do so through `scripts/bazel-run.sh`: the committed version, an empty
+environment, no nix directory on `PATH`, no `~/.bazelrc`.
+
+Each job that runs Bazel writes `common --config=ci` into `user.bazelrc`; the `ci` config in `.bazelrc` adds download retries,
 plain progress output and a longer crate_universe splice timeout (`CARGO_BAZEL_TIMEOUT`: the splice reads the
 crates.io index and rules_rust's default of 600 s is too short on a slow link — this host's first query hit it).
+It does not retry tests: a test that fails once fails the check.
 
-**The cache**: `master` pushes run the check over every target and save one repository-cache entry (Bazel's
-downloads), trimmed to the run's working set and capped at 4 GB; every run restores the newest one, and a separate job
-deletes the older entries after each save. CI keeps no disk cache (`--config=ci` sets `--disk_cache=`): it is a second
+**The cache**: on a `master` push one job fetches what every target needs (`build --nobuild //...`) and saves one
+repository-cache entry (Bazel's downloads), trimmed to what it read and capped at 4 GB; every job of every run restores
+the newest one, and a separate job deletes the older entries after each save. CI keeps no disk cache (`--config=ci` sets `--disk_cache=`): it is a second
 copy of every output, and with it the full selection filled the runner's disk, so every action is rebuilt on each run. Key, ceiling and retention: [ci.md § Caching and the 10 GB budget](ci.md#caching-and-the-10-gb-budget).
 `--config=ci` sets `--repo_contents_cache=` so the entry holds downloads, not extracted repositories.
 

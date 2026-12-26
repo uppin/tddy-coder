@@ -72,6 +72,13 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
   ["Cargo.lock", "the third-party crate resolution"],
   ["scripts/bazel-affected.ts", "the target selection itself"],
   ["scripts/bazel-acceptance.sh", "the runner the check drives"],
+  ["scripts/bazel-run.sh", "how the check's scripts run Bazel"],
+  ["scripts/bazel-shards.ts", "the split of the selection into shards"],
+  ["scripts/bazel-junit.ts", "the check's test report"],
+  ["scripts/bazel-release-check.sh", "the check of the release build"],
+  // `manual`, so no selection builds them: a change to the canary is proven only by running the check.
+  ["tools/release-canary/BUILD.bazel", "the canary of the release build check"],
+  ["tools/release-canary/debug_only_call.rs", "the canary of the release build check"],
   ["scripts/real-git.ts", "the git the selection reads the diff with"],
   [".github/workflows/bazel.yml", "the Bazel check itself"],
   [".github/workflows/build-gate.yml", "the gate that decides whether the check runs"],
