@@ -403,6 +403,30 @@ async fn a_rename_asks_a_loading_server_for_no_type_until_it_has_loaded() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_document_opened_during_the_load_leaves_the_server_able_to_rename_in_it() {
+    // Given a loading server that cancels its own work on the documents it is given when priming
+    // ends, unless its client turned priming off
+    let workspace = a_workspace_declaring_foo();
+    let server = a_loading_server_that_outlines(
+        workspace.path(),
+        &[
+            "--answers-rename",
+            "--cancels-its-diagnostics-when-priming-ends",
+        ],
+    )
+    .await;
+
+    // When a function is renamed, and the load ends a while later
+    let rename = renaming_foo(server.a_backend(), workspace.path());
+    tokio::time::sleep(WHILE_LOADING).await;
+    server.finishes_loading();
+    let (_backend, outcome) = the_end_of_the_rename(rename).await;
+
+    // Then the server renamed it
+    outcome.expect("the rename resolves");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_rename_after_a_manifest_edit_asks_for_no_type_until_the_server_has_reloaded() {
     // Given a backend that has renamed once, on a server since gone loading again
     let workspace = a_workspace_declaring_foo();

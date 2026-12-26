@@ -204,6 +204,24 @@ mod tests {
     }
 
     #[test]
+    fn the_default_rust_server_is_told_not_to_prime_its_caches() {
+        // Given the default allow-list
+        let allow = LspAllowList::rust_only();
+
+        // When rust-analyzer is launched from it
+        let spec = allow
+            .launch_spec(&LanguageId::RUST)
+            .expect("rust is allowed");
+
+        // Then it is told to leave its caches unprimed
+        assert_eq!(
+            spec.initialization_options
+                .pointer("/cachePriming/enable"),
+            Some(&Value::Bool(false))
+        );
+    }
+
+    #[test]
     fn the_default_allow_list_permits_rust() {
         // Given the default production allow-list
         let allow = LspAllowList::rust_only();

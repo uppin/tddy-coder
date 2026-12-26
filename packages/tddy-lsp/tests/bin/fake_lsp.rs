@@ -61,6 +61,10 @@
 //!   rust-analyzer 1.94.1 answers once a load has cancelled a query inside a cycle. With
 //!   `--loads-crate-graph-on-signal <path>`, creating `<path>.edited` after the load starts another
 //!   one, as an edited manifest does, which creating `<path>.reloaded` ends.
+//! - `--cancels-its-diagnostics-when-priming-ends` — a document given to a loading server, by a client
+//!   that did not turn `cachePriming.enable` off in its `initializationOptions`, poisons it the same
+//!   way: rust-analyzer 1.94.1 computes that document's diagnostics unasked and, when priming ends,
+//!   frees memory and cancels them.
 //! - `--reloads-instead-of-answering-its-first-rename` — with `--loads-crate-graph-on-signal`, the
 //!   first `textDocument/rename` is answered `ContentModified` and a load starts, which creating
 //!   `<path>.reloaded` ends.
@@ -187,6 +191,11 @@ fn main() {
     POISONS_A_QUERY_ASKED_WHILE_LOADING.store(
         args.iter()
             .any(|a| a == "--poisons-a-query-asked-while-loading"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    CANCELS_ITS_DIAGNOSTICS_WHEN_PRIMING_ENDS.store(
+        args.iter()
+            .any(|a| a == "--cancels-its-diagnostics-when-priming-ends"),
         std::sync::atomic::Ordering::SeqCst,
     );
     RELOADS_INSTEAD_OF_ITS_FIRST_RENAME.store(
@@ -336,6 +345,10 @@ static POISONS_A_QUERY_ASKED_WHILE_LOADING: std::sync::atomic::AtomicBool =
 
 /// Set once a request that needs types has arrived while loading, under the flag above.
 static A_QUERY_IS_POISONED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--cancels-its-diagnostics-when-priming-ends`.
+static CANCELS_ITS_DIAGNOSTICS_WHEN_PRIMING_ENDS: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Set by `--reloads-instead-of-answering-its-first-rename`, until that rename arrives.
@@ -1126,6 +1139,12 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         }
         "textDocument/didOpen" => {
             record_document_sync(message, method);
+            if CANCELS_ITS_DIAGNOSTICS_WHEN_PRIMING_ENDS.load(std::sync::atomic::Ordering::SeqCst)
+                && LOADING_ON_SIGNAL.load(std::sync::atomic::Ordering::SeqCst)
+                && the_client_left_cache_priming_on()
+            {
+                A_QUERY_IS_POISONED.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
             send(&publish_diagnostics_notification(&notified_uri(message)));
         }
         "textDocument/didChange" if DIAGNOSES.lock().unwrap().is_some() => {
@@ -1376,6 +1395,13 @@ fn workspace_diagnostic_result() -> Value {
             "items": [one_diagnostic()],
         }]
     })
+}
+
+/// rust-analyzer primes its caches unless it is told not to.
+fn the_client_left_cache_priming_on() -> bool {
+    remembered_initialize_params()
+        .pointer("/initializationOptions/cachePriming/enable")
+        != Some(&Value::Bool(false))
 }
 
 fn publish_diagnostics_notification(uri: &str) -> Value {
