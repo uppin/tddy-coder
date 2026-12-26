@@ -39,7 +39,8 @@ server.
 
 ## Reproducer
 
-Self-contained; needs a `rust-analyzer` on `PATH` or named as the first argument. It printed the panic in 10 of 10 runs.
+Self-contained; needs a `rust-analyzer` on `PATH` or named as the first argument. With the pinned release, its sysroot
+and `rust-src` it printed the panic in 10 of 10 runs; it was not run without them.
 
 ```python
 #!/usr/bin/env python3
@@ -112,8 +113,8 @@ print("REPRO exit=%s %s" % (status, panic[0] if panic else "no panic"))
 ## Upstream
 
 Nothing has been posted: that is the operator's call. What issue 19406 lacks is a deterministic reproducer, which the
-script above is. rust-analyzer's `AI_POLICY.md` does not accept generated text, so a person has to write the comment in
-their own words.
+script above is. A maintainer has said on that issue that rust-analyzer's `AI_POLICY.md` forbids an AI-written
+analysis, so a person has to write the comment in their own words.
 
 ## What would close it
 
