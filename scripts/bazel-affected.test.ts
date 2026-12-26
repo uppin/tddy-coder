@@ -86,6 +86,7 @@ describe("full-rebuild triggers", () => {
     "Cargo.lock",
     "Cargo.toml",
     "packages/core/Cargo.toml",
+    "scripts/bazel-capabilities.sh",
     "scripts/bazel-affected.ts",
     "scripts/bazel-acceptance.sh",
     "scripts/real-git.ts",

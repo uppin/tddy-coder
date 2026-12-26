@@ -70,6 +70,7 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
   ["REPO.bazel", "the repository's defaults and ignored directories"],
   ["BUILD.bazel", "the root package (workspace members, exported manifests)"],
   ["Cargo.lock", "the third-party crate resolution"],
+  ["scripts/bazel-capabilities.sh", "what the runner the check drives asks of the host"],
   ["scripts/bazel-affected.ts", "the target selection itself"],
   ["scripts/bazel-acceptance.sh", "the runner the check drives"],
   ["scripts/real-git.ts", "the git the selection reads the diff with"],
