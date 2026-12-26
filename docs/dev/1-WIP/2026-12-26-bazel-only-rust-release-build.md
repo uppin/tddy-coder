@@ -3,7 +3,7 @@
 **Date**: 2026-12-26
 **Status**: 🚧 In Progress
 **Type**: Architecture Change
-**Complexity**: 4 — root scripts, two CI workflows, the crate macro and one tddy-vm-testkit type
+**Complexity**: 4 — root scripts, two CI workflows, the crate macro and the two VM guest recipes
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 1/16
 **PR:** [#1398](https://github.com/uppin/tddy-coder/pull/1398)
@@ -14,7 +14,8 @@
 
 ## Affected Packages
 
-- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): a dist directory no longer needs a nix loader closure
+- **tddy-vm** (`packages/tddy-vm`): the tddy host guest installs what `./release` needs
+- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): a dist directory no longer needs a nix loader closure; the builder guest installs what `./release` needs
 - **tddy-livekit** (`packages/tddy-livekit`): its examples get Bazel targets
 - **tddy-e2e** (`packages/tddy-e2e`): script contracts that pin `cargo build` wording; the rpc_demo example target
 - **tddy-discovery** (`packages/tddy-discovery`): the discover example target
@@ -43,6 +44,7 @@ This PR owns:
 - `./release` (without `--desktop`), the `Rust build` and `Rust build (arm64)` jobs, and the two fixture steps of `web.yml`
 - `BuiltBinaries::from_dist_dir` accepting a dist directory without `nix-closure.tar.gz`
 - a `profile` input on a manual CI run, so a branch can run the jobs that otherwise run only on master
+- what `./release` needs in both VM guests that run it (the tddy host recipe in `tddy-vm`, the builder guest in `tddy-vm-testkit`): `pkg-config`, a bazelisk pinned by version and SHA-256, the guest's `user.bazelrc`
 
 ## Boundaries
 
@@ -51,7 +53,7 @@ This PR does not touch:
 - `./release --desktop` and the Snapshot desktop jobs (desktop-bundle)
 - `./test`, `./web-dev`, `./run-index-daemon`, `./snapshot-mode` (dev-scripts)
 - the Snapshot package jobs, which keep running patchelf on the new binaries unchanged (snapshot-packages)
-- the VM test commands (vm-tests)
+- the VM test commands, and removing the second (cargo) build of `tddy-sandbox-runner` in the builder guest (vm-tests, #1407)
 
 ## Placement
 
@@ -101,16 +103,17 @@ The web shards still trigger on the same paths; recorded, not fixed here.
 
 ## Scope
 
-- [ ] Implement `scripts/bazel-bins.sh`: read `bazel/binaries.tsv`, run Bazel once with every label, copy each output (dereferenced, mode 755) to its Cargo name; examples go to `examples/`.
-- [ ] Add `examples` to `tddy_rust_crate` in `bazel/rust.bzl` and declare the four example targets; add their `build` lines to `bazel/acceptance/`.
-- [ ] Make `from_dist_dir` treat a missing `nix-closure.tar.gz` as `loader_closure: None`.
-- [ ] Switch `./release` to the script; it no longer needs the nix shell unless `--desktop` is given.
-- [ ] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
-- [ ] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
-- [ ] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
+- [x] Implement `scripts/bazel-bins.sh`: read `bazel/binaries.tsv`, run Bazel once with every label, copy each output (dereferenced, mode 755) to its Cargo name; examples go to `examples/`.
+- [x] Add `examples` to `tddy_rust_crate` in `bazel/rust.bzl` and declare the four example targets; add their `build` lines to `bazel/acceptance/`.
+- [x] Make `from_dist_dir` treat a missing `nix-closure.tar.gz` as `loader_closure: None`.
+- [x] Switch `./release` to the script; it no longer needs the nix shell unless `--desktop` is given.
+- [x] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
+- [x] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
+- [x] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
 - [ ] Read the asked-for profile in `scripts/ci-profile.sh` and pass it from `ci.yml`'s new input through the build gate. Then run CI on this branch with `profile=release` and make every job this PR changes pass there before it lands. A manual run publishes nothing: `snapshot.yml` publishes pushes only.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Give both VM guests what `./release` needs, so no caller of it is left that cannot run it.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -124,7 +127,8 @@ The web shards still trigger on the same paths; recorded, not fixed here.
 
 ### Delta (What's Changing)
 
-- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): a dist directory no longer needs a nix loader closure
+- **tddy-vm** (`packages/tddy-vm`): the tddy host guest installs what `./release` needs
+- **tddy-vm-testkit** (`packages/tddy-vm-testkit`): a dist directory no longer needs a nix loader closure; the builder guest installs what `./release` needs
 - **tddy-livekit** (`packages/tddy-livekit`): its examples get Bazel targets
 - **tddy-e2e** (`packages/tddy-e2e`): script contracts that pin `cargo build` wording; the rpc_demo example target
 - **tddy-discovery** (`packages/tddy-discovery`): the discover example target
@@ -132,13 +136,13 @@ The web shards still trigger on the same paths; recorded, not fixed here.
 
 ## Implementation Milestones
 
-1. [ ] Implement `scripts/bazel-bins.sh`: read `bazel/binaries.tsv`, run Bazel once with every label, copy each output (dereferenced, mode 755) to its Cargo name; examples go to `examples/`.
-2. [ ] Add `examples` to `tddy_rust_crate` in `bazel/rust.bzl` and declare the four example targets; add their `build` lines to `bazel/acceptance/`.
-3. [ ] Make `from_dist_dir` treat a missing `nix-closure.tar.gz` as `loader_closure: None`.
-4. [ ] Switch `./release` to the script; it no longer needs the nix shell unless `--desktop` is given.
-5. [ ] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
-6. [ ] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
-7. [ ] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
+1. [x] Implement `scripts/bazel-bins.sh`: read `bazel/binaries.tsv`, run Bazel once with every label, copy each output (dereferenced, mode 755) to its Cargo name; examples go to `examples/`.
+2. [x] Add `examples` to `tddy_rust_crate` in `bazel/rust.bzl` and declare the four example targets; add their `build` lines to `bazel/acceptance/`.
+3. [x] Make `from_dist_dir` treat a missing `nix-closure.tar.gz` as `loader_closure: None`.
+4. [x] Switch `./release` to the script; it no longer needs the nix shell unless `--desktop` is given.
+5. [x] Switch `rust-build` and `rust-build-arm64`: disk reclaim, the Bazel cache restore from `bazel.yml`, `scripts/bazel-bins.sh`; drop the closure step, `webrtc-prebuilt` and rust-cache from both. The arm64 job is Bazel's first linux-aarch64 CI run: fix what it finds.
+6. [x] Switch the two `web.yml` steps, with the same cache restore; keep the step names `master-release-ci.test.ts` pins.
+7. [x] Update `master-release-ci.test.ts`, `webrtc-prebuilt.test.ts`, the four `tddy-e2e` shipping tests and `ci.yml`'s script-test list.
 8. [ ] Read the asked-for profile in `scripts/ci-profile.sh` and pass it from `ci.yml`'s new input through the build gate. Then run CI on this branch with `profile=release` and make every job this PR changes pass there before it lands. A manual run publishes nothing: `snapshot.yml` publishes pushes only.
 
 ## Testing Plan
@@ -177,7 +181,21 @@ Every test below was run and fails because this PR's implementation is missing, 
   - line 46: the dist artifact carries no nix loader closure: its binaries use the system loader
   - line 55: the web shards stage tddy-coder and echo_server through scripts/bazel-bins.sh
   - line 65: the echo_server example is a Bazel target
-
+  - line 65 onward, added while implementing: the Rust build and the web shards restore the Bazel cache under the keys `bazel.yml` saves; Bazel compiles in the version the manifests declare
+- `packages/tddy-vm/tests/tddy_host_unit.rs`
+  - line 418: installs_the_pinned_bazelisk_before_running_release
+  - line 447: pins_a_distinct_bazelisk_checksum_for_each_guest_architecture
+  - line 473: installs_pkg_config_for_the_release_build
+  - line 489: builds_the_release_without_the_nix_profile
+  - line 504: turns_on_the_ci_bazel_config_in_the_guest_before_release
+  - line 522: keeps_the_hosts_bazel_settings_out_of_the_guest_checkout
+  - line 556: installs_a_download_whose_checksum_matches_the_pin
+  - line 575: fails_the_bake_when_the_bazelisk_checksum_differs
+- `packages/tddy-vm-testkit/tests/recipes_unit.rs`
+  - line 250: gives_only_the_builder_what_the_release_build_needs
+  - line 280: installs_the_launcher_in_the_booted_builder_before_running_release
+  - line 294: builds_the_release_in_the_builder_without_the_nix_profile
+  - line 310: keeps_the_hosts_bazel_settings_out_of_the_builder
 
 ## Technical Debt & Production Readiness
 
@@ -189,6 +207,16 @@ None recorded yet.
 - A tab-separated table and a bash script, not a TypeScript one: `./release` must run where neither nix nor bun is installed.
 - **Master-only jobs can be run from a branch.** Six CI jobs (four snapshot jobs, two cache feeds) run only with the release profile, which only master gets, so a pull request that breaks one cannot see it. The input belongs here because this PR owns what the release profile builds.
 - **Where the operator's green-master scope went (2026-12-26):** the release-configuration check on pull requests and its canary are 7/16 bazel-test-shards; the list of every job a push to master runs, with its owner, and the streak's done criterion are in the backlog entry this PR carries for 15/16 drop-cargo.
+- **The VM guests' `./release` is fixed here, not in 10/16 vm-tests (orchestrator, 2026-12-26).** This PR changes what `./release` needs, so it must not leave master with two callers that cannot run it (`tddy-vm`'s tddy host recipe and `tddy-vm-testkit`'s builder guest). 10/16 (#1407) still owns removing the builder guest's second build.
+- **One bazelisk pin**, in `tddy_vm::tddy_host`; `tddy-vm-testkit` already depends on `tddy-vm`, so it adds no dependency. v1.31.0, the SHA-256 of each download checked against the release's published digest.
+- **The builder installs the launcher twice over:** at bake time and before each run. A prepared base is never re-baked on its own, so a builder baked before this change would otherwise have no launcher.
+- **The guests build under the repository's `ci` Bazel config** (no disk cache, download retries, a longer crate resolution timeout), and the host's `user.bazelrc` is not copied in. Guest disk and memory sizes are unchanged.
+- **The version is compiled in by the macro:** rules_rust defaults `CARGO_PKG_VERSION` to 0.0.0, and the binaries report 0.1.0 as the manifests declare.
+- **Example targets are `testonly`**, because they use dev dependencies.
+- **`Rust build` also builds the `release` set** (which adds `tddy-sandbox-app`) and no longer compiles the other workspace binaries and examples; lint and the Bazel check compile those.
+- **`Rust build (arm64)` installs no nix**; `Rust build` keeps it, as the writer of the nix cache.
+- **The Bazel setup of a job is a composite action**, `.github/actions/bazel-setup`, restoring `bazel.yml`'s repository cache under the same keys.
+- **The two cache feed jobs stay** although nothing restores their `build` and `build-arm64` keys now; 15/16 drop-cargo removes them.
 
 ## Refactoring Needed
 
@@ -196,7 +224,16 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+2026-12-26, on the planning host (Linux x86_64). No cargo ran.
+
+- `bun test` over `ci.yml`'s *CI script tests* list: 347 pass, 2 fail. Both failures are the `prebundledDeps` tests, which need `node_modules`, absent in this worktree.
+- `bazel test --test_tag_filters=-qemu //packages/tddy-vm:all //packages/tddy-vm-testkit:all`: 30 of 30 targets pass (the qemu targets are excluded).
+- `bazel test` of the 10 `tddy-e2e` script-contract targets and `//tools/flat-dependencies:all`: pass.
+- Clippy `-Dwarnings` and rustfmt: clean on `tddy-vm`, `tddy-vm-testkit`, the `tddy-e2e` library and three shipping tests, and the four examples.
+- `scripts/bazel-bins.sh --profile debug` staged `tddy-askpass`, `tddy-git-clone` and `examples/echo_server`, mode 755, and the first two ran.
+- `scripts/bazel-bins.sh --profile release` built `tddy-coder` and `tddy-daemon` (`-c opt`): both use the system loader `/lib64/ld-linux-x86-64.so.2`, need at most GLIBC 2.25, have no RPATH and contain no `/nix/store` string.
+- The guest install command ran under `dash` with stand-ins: a differing download exits 1 before the next step, a matching one installs, an installed launcher downloads nothing, an unknown architecture exits 1; the real amd64 download passes its check.
+- Not run: CI. Only CI can check arm64, the composite action and the workflows. Only a real guest boot can prove that a clean Debian guest has every host tool the Bazel build calls, and that the guest disk and memory sizes fit it.
 
 ## TODO
 
@@ -208,11 +245,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
