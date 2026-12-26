@@ -12,7 +12,7 @@ use crate::apply::hash_file_on;
 use crate::item_anchor::{self, has_item_anchors};
 use crate::journal::{Journal, OpStatus};
 use crate::plan::Plan;
-use crate::plan_store::pending_digest;
+use crate::plan_store::{pending_digest, PlanStore};
 use crate::registry::BackendRegistry;
 use crate::{RestructureError, Result};
 
@@ -51,6 +51,15 @@ pub(super) fn written_by_run(
             .to_string(),
         undone,
     }))
+}
+
+/// [`written_by_run`] for a plan `store` holds, boxed as the stale-operation refusal carries it.
+pub(super) fn written_by(
+    store: &PlanStore,
+    journal: &Journal,
+    paths: &super::StatePaths,
+) -> Result<Option<Box<crate::WrittenByRun>>> {
+    Ok(written_by_run(store.fs(), journal, store.root(), paths)?.map(Box::new))
 }
 
 /// Every file `journal`'s completed records name, with the digest it had before the run first
