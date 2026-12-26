@@ -2,6 +2,7 @@
 //! code-intelligence executors registered against its task registry.
 
 mod git_key_gate;
+mod host_readers;
 mod open_shared;
 
 use async_trait::async_trait;
@@ -133,20 +134,7 @@ impl BuildContext {
             tddy_session_lifecycle::connection_service::service_util::set_spawn_backend(
                 self.options.spawn_backend.clone(),
             );
-            host_service = host_service
-                .with_host_tooling(Arc::new(
-                    tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
-                        config,
-                        std::sync::Arc::new(tddy_fs::DiskFs),
-                    )
-                    .with_user_runner(Arc::clone(&user_runner)),
-                ))
-                .with_host_user_files(Arc::new(
-                    tddy_host_service::host_private_key::SpawnedHostUserFiles::new(
-                        std::sync::Arc::new(tddy_fs::DiskFs),
-                    )
-                    .with_user_runner(Arc::clone(&user_runner)),
-                ));
+            host_service = host_readers::with_user_readers(host_service, config, &user_runner);
             if let Some(ref handles) = livekit_discovery {
                 host_service = host_service
                     .with_eligible_daemon_source(Arc::clone(&handles.eligible_daemon_source))

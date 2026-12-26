@@ -82,7 +82,8 @@ impl SessionFileStore {
         }
     }
 
-    /// [`SessionFileStore::write`] through the filesystem port.
+    /// Write `content` as `name`, replacing a file of that name. Written atomically, through the
+    /// filesystem port.
     pub fn write_on(
         &self,
         fs: &dyn tddy_fs_contract::Fs,
@@ -119,7 +120,8 @@ impl SessionFileStore {
         Ok(describe(name, &metadata))
     }
 
-    /// [`SessionFileStore::list`] through the filesystem port.
+    /// Every session file, by name, read through the filesystem port; none when the directory does
+    /// not exist.
     pub fn list_on(&self, fs: &dyn tddy_fs_contract::Fs) -> std::io::Result<Vec<SessionFile>> {
         let entries = match fs.read_dir(&self.files_dir()) {
             Ok(entries) => entries,

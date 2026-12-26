@@ -127,7 +127,7 @@ impl FileHostDesktopTargetStore {
 
     /// Replace the file with `contents`.
     ///
-    /// Plain [`tddy_fs_contract::write_atomic`], deliberately: a target is a label, a host, a
+    /// Plain [`tddy_fs_contract::Fs::write_atomic`], deliberately: a target is a label, a host, a
     /// port, a protocol and a username — an address, not a credential. The session-scoped vault's
     /// encrypted-file pattern exists because it stores a password; this store never sees one (a
     /// host desktop password is prompted, decrypted, used and dropped), so copying that pattern

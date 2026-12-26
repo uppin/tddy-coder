@@ -1,6 +1,6 @@
 //! An orchestrator's LSP roots, served on this host (`#orchestra` 8/9).
 //!
-//! `Lsp*` calls of an orchestrator-role session run on [`lsp_root_for`]'s root: its home worktree,
+//! `Lsp*` calls of an orchestrator-role session run on [`lsp_root_for_on`]'s root: its home worktree,
 //! a worktree in its reach, or a root it added. `AddLspRoot` records a root in the session's
 //! [`SessionLspRoots`] and warms its index; a root outside the reach is first requested from the
 //! operator through the same flow as `RequestPathAccess` (read mode, the root as its path).
@@ -193,7 +193,7 @@ impl ExecToolRpcHandler {
         Ok(response)
     }
 
-    /// Run an orchestrator's `Lsp*` call on the root it names ([`lsp_root_for`]); `None` when the
+    /// Run an orchestrator's `Lsp*` call on the root it names ([`lsp_root_for_on`]); `None` when the
     /// call is not that (another tool, another role, a subagent conversation).
     pub(super) async fn run_orchestrator_lsp(
         &self,

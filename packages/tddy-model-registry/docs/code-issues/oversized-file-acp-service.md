@@ -1,0 +1,23 @@
+# oversized-file: acp_service.rs
+
+**Location:** `packages/tddy-model-registry/src/acp_service.rs`
+**Category:** oversized-file
+**Detected:** 2026-12-26 by the `/pr-wrap` step 3.5 file-length gate on #1383 (`#flat-deps` 13/15)
+**Metrics:** **662 production lines** (counted to the first `#[cfg(test)]`) · budget 500
+**Thresholds breached:** length 662 > 500
+**Restructure:** not designed
+**Status:** Open — **unclaimed**
+
+## Measurement history
+
+| Run | Production lines | Note |
+|---|---|---|
+| 2026-12-26 | 662 | first record; 657 before #1383, +5 (the filesystem port). Split deferred: under the 5-line bound this streak restores |
+
+## What the tool found
+
+The module holds the model registry's ACP agent service: opening a session, serving its stream and running its tools.
+
+## What would close it
+
+A measured count at or below 500, by extracting one concern (session opening, or the stream loop `complexity-acp-service-serve-stream.md` records) into a submodule.

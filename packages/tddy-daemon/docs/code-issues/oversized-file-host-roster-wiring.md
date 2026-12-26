@@ -15,6 +15,7 @@
 | 2026-12-06 | 597 → 599 | #1128 (`#host-roster` 9/10): grew by 2 at `origin/master` as the base — `WiredHostRoster` now also carries the wired lifecycles, which the host tools resolve a host's start, stop and scheduled shutdown through. The split stays deferred (operator instruction, both runs) |
 | 2026-12-13 | 624 → 629 | #1236 (`#host-launch` 2/5): grew by 5 — `build_roster_shells` now answers the shared `ShellForHost` port (disk probe, install and probe resolve through it) and `wire_host_roster` threads it into `HostRosterDeps`. No other stack node touches this file (checked n3/n4/n5), but the split stays deferred: the growth is the feature's own one-port threading, and the standing operator-instruction deferral from #1127/#1128 is unchanged |
 | 2026-12-20 | 629 → 630 | #1270 (host-level launch script store, operator decision B): `wire_host_roster` constructs `HostRosterDeps.launch_scripts`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
+| 2026-12-26 | 632 | **worse** by 2 (630 → 632): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 
