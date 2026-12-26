@@ -75,6 +75,9 @@
 //! - `--outlines-nothing` — answer `textDocument/documentSymbol` with an empty list, the way a
 //!   server does for a file that declares nothing. With `--outlines-nothing-while-loading` it is
 //!   what the server says once loaded.
+//! - `--refuses-symbol-search <query>` — answer the `workspace/symbol` for exactly `<query>` (which
+//!   may be empty) with `ContentModified`, naming the query in the message, the way a server does
+//!   for a search it cancelled. Every other search is answered as an unknown request is.
 //! - `--removes-the-document-it-outlines` — delete the file from disk before answering
 //!   `textDocument/documentSymbol` for it, as a checkout or a move does to a file a client holds
 //!   open.
@@ -204,6 +207,10 @@ fn main() {
             .any(|a| a == "--reloads-instead-of-answering-its-first-rename"),
         std::sync::atomic::Ordering::SeqCst,
     );
+    *REFUSED_SYMBOL_SEARCH.lock().unwrap() = args
+        .iter()
+        .position(|a| a == "--refuses-symbol-search")
+        .map(|flag| args[flag + 1].clone());
     HOVER_NEVER_ANSWERS.store(
         args.iter().any(|a| a == "--hover-never-answers"),
         std::sync::atomic::Ordering::SeqCst,
@@ -338,6 +345,21 @@ fn has_not_loaded_the_file_yet() -> bool {
             .unwrap()
             .as_ref()
             .is_some_and(|signal| !signal.exists())
+}
+
+/// Set by `--refuses-symbol-search <query>`: the `workspace/symbol` query answered with an error.
+static REFUSED_SYMBOL_SEARCH: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The query of a `workspace/symbol` request.
+fn searched_for(message: &Value) -> &str {
+    message
+        .pointer("/params/query")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+}
+
+fn the_search_is_refused(message: &Value) -> bool {
+    REFUSED_SYMBOL_SEARCH.lock().unwrap().as_deref() == Some(searched_for(message))
 }
 
 /// Set by `--poisons-a-query-asked-while-loading`.
@@ -1186,6 +1208,14 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             flood_stderr();
             reply(id, Value::Null)
         }
+        "workspace/symbol" if the_search_is_refused(message) => reply_error(
+            id,
+            FAKE_CONTENT_MODIFIED,
+            &format!(
+                "content modified while searching for `{}`",
+                searched_for(message)
+            ),
+        ),
         "textDocument/definition" => reply(id, definition_result()),
         "textDocument/references" => reply(id, references_result()),
         "textDocument/hover" => {
@@ -1400,8 +1430,7 @@ fn workspace_diagnostic_result() -> Value {
 
 /// rust-analyzer primes its caches unless it is told not to.
 fn the_client_left_cache_priming_on() -> bool {
-    remembered_initialize_params()
-        .pointer("/initializationOptions/cachePriming/enable")
+    remembered_initialize_params().pointer("/initializationOptions/cachePriming/enable")
         != Some(&Value::Bool(false))
 }
 
