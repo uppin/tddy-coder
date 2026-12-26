@@ -84,6 +84,9 @@ pub fn system_baseline_reads() -> Vec<ReadSpec> {
     ]
 }
 
+/// The library directories are executable, not only readable: the cgroups backend mounts a read that
+/// is not executable `noexec`, and Linux then refuses to start a program whose dynamic loader is on
+/// that mount, or to map a library from it.
 #[cfg(not(target_os = "macos"))]
 pub fn system_baseline_reads() -> Vec<ReadSpec> {
     let exec_subpath = |p: &str| ReadSpec::subpath(p, ReadReason::SystemLibs).executable();
@@ -91,10 +94,10 @@ pub fn system_baseline_reads() -> Vec<ReadSpec> {
     [
         exec_subpath("/usr/bin"),
         exec_subpath("/bin"),
-        subpath("/usr/lib"),
-        subpath("/lib"),
-        subpath("/lib64"),
-        subpath("/usr/lib64"),
+        exec_subpath("/usr/lib"),
+        exec_subpath("/lib"),
+        exec_subpath("/lib64"),
+        exec_subpath("/usr/lib64"),
         subpath("/etc/ssl/certs"),
         ReadSpec::literal("/etc/resolv.conf", ReadReason::SystemLibs),
         ReadSpec::literal("/etc/ld.so.cache", ReadReason::SystemLibs),
@@ -203,6 +206,24 @@ mod tests {
         assert!(
             reads.iter().all(|r| !r.host.as_os_str().is_empty()),
             "a bare binary name must not yield an empty-host read: {reads:?}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_library_directories_are_granted_executable_for_the_dynamic_loader() {
+        // When
+        let reads = system_baseline_reads();
+
+        // Then
+        let library_dirs: Vec<(&Path, bool)> = reads
+            .iter()
+            .filter(|r| r.host.to_string_lossy().contains("/lib"))
+            .map(|r| (r.host.as_path(), r.exec))
+            .collect();
+        assert!(
+            !library_dirs.is_empty() && library_dirs.iter().all(|(_, exec)| *exec),
+            "every library directory must be executable: {library_dirs:?}"
         );
     }
 

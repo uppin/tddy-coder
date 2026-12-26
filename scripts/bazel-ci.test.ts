@@ -234,7 +234,7 @@ describe("the Bazel workflow", () => {
     expect(concurrency?.["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
   });
 
-  test("asks for no more than read access, plus the check runs the shards publish", () => {
+  test("asks for no more than read access, plus a dispatched run's statuses", () => {
     // When
     const { permissions, jobs } = bazel();
     const widened = Object.entries(jobs).flatMap(([key, of]) => (of.permissions ? [[key, of.permissions]] : []));
@@ -242,7 +242,7 @@ describe("the Bazel workflow", () => {
     // Then
     expect(permissions).toEqual({ contents: "read", "pull-requests": "read" });
     expect(Object.fromEntries(widened)).toEqual({
-      "bazel-shard": { contents: "read", checks: "write" },
+      report: { actions: "read", statuses: "write" },
       "bazel-cache-retention": { actions: "write", contents: "read" },
     });
   });

@@ -7,6 +7,8 @@
 //! network namespace where loopback TCP cannot.
 #![cfg(target_os = "linux")]
 
+mod setup_report;
+
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -15,13 +17,18 @@ use std::sync::{Arc, OnceLock};
 
 use nix::mount::MsFlags;
 use nix::sched::{unshare, CloneFlags};
+use nix::sys::statvfs::FsFlags;
 use tddy_sandbox::{SandboxError, SandboxHandle, SandboxPlan, SandboxSpec};
+
+use setup_report::{SetupReport, SetupStep, SetupWriter};
 
 /// Map a plan's read grants to read-only bind-mount operations applied inside the rootless jail.
 ///
 /// Each [`tddy_sandbox::ReadSpec`] becomes a `(source, target, flags)` tuple: an `MS_BIND` mount
 /// remounted `MS_RDONLY` (plus `MS_NOEXEC` for non-exec reads). Pure (no syscalls) so the mapping
-/// is unit-testable without mounting — the actual `mount(2)` calls happen in `enter_rootless_jail`.
+/// is unit-testable without mounting — the actual `mount(2)` calls happen in `apply_bind_mounts`,
+/// after the spawn has added the restrictions of the host's own mounts
+/// (`keeping_host_restrictions`).
 ///
 /// Two kinds produce no mount at all. A [`ReadKind::Regex`] grant names a pattern rather than a
 /// path, and there is nothing to bind. A [`ReadKind::Metadata`] grant asks for the `lstat` needed
@@ -130,7 +137,7 @@ pub fn spawn_plan_on(
     let gid = nix::unistd::getegid().as_raw();
     let uid_map = format!("0 {uid} 1\n");
     let gid_map = format!("0 {gid} 1\n");
-    let bind_mounts = plan_to_bind_mounts(&plan);
+    let bind_mounts = keeping_host_restrictions(plan_to_bind_mounts(&plan))?;
 
     // `--stdio` dedicates the sandboxed process's stdin/stdout to RPC framing (see
     // `tddy_core::stdio_safety`, `tddy-stdio`) instead of the `--grpc-uds`/`--grpc-listen-port`
@@ -153,20 +160,20 @@ pub fn spawn_plan_on(
 
     // SAFETY: runs in the forked child before `execve`; only namespace setup + RO bind mounts.
     let jail_fs = Arc::clone(&fs);
+    let report = SetupReport::new().map_err(|e| SandboxError::Io(e.to_string()))?;
+    let writer = report.writer();
+    let jail_mounts = bind_mounts.clone();
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map)?;
-            apply_bind_mounts(&bind_mounts)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map, writer)?;
+            apply_bind_mounts(&jail_mounts, writer)?;
             Ok(())
         });
     }
 
-    let mut child = cmd.spawn().map_err(|e| {
-        SandboxError::Io(format!(
-            "spawn sandbox runner in cgroups jail failed: {e} \
-             (the host may forbid unprivileged user namespaces)"
-        ))
-    })?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SandboxError::Io(report.failure(&e, &plan.spec.command[0], &bind_mounts)))?;
 
     if let Some(stdin_bytes) = &plan.stdin {
         if let Some(mut stdin) = child.stdin.take() {
@@ -204,30 +211,80 @@ pub fn spawn_plan_on(
     ))
 }
 
-/// Apply each `(source, target, flags)` as a read-only bind mount in the child's mount namespace.
-/// Missing sources are skipped so an absent optional toolchain dir never aborts the spawn.
-fn apply_bind_mounts(mounts: &[(PathBuf, PathBuf, MsFlags)]) -> std::io::Result<()> {
+/// `mounts`, each asking also for the restrictions the host's mount of its source carries. A mount
+/// copied into a user namespace has its `ro`, `nosuid`, `nodev` and `noexec` locked, and the kernel
+/// refuses (`EPERM`) a remount that drops one.
+///
+/// Read here, before the jail mounts anything: inside the jail a source may already sit under an
+/// earlier read-only grant, and that restriction is not locked — a writable mount beneath the grant
+/// has to shed it. A missing source is left as it is, since the child skips it.
+fn keeping_host_restrictions(
+    mounts: Vec<(PathBuf, PathBuf, MsFlags)>,
+) -> Result<Vec<(PathBuf, PathBuf, MsFlags)>, SandboxError> {
+    mounts
+        .into_iter()
+        .map(|(source, target, wanted)| {
+            if !source.exists() {
+                return Ok((source, target, wanted));
+            }
+            let carried = nix::sys::statfs::statfs(source.as_path()).map_err(|e| {
+                SandboxError::Io(format!(
+                    "reading the mount flags of {}: {e}",
+                    source.display()
+                ))
+            })?;
+            let flags = with_restrictions(wanted, carried.flags());
+            Ok((source, target, flags))
+        })
+        .collect()
+}
+
+/// `wanted` plus each restriction in `carried`. Access-time settings are locked too, but the kernel
+/// keeps them when a remount names none, so none is named here.
+///
+/// So a grant cannot give back what the host's mount forbids: an executable read of a `noexec` mount
+/// is mounted, and executing from it is refused as it is outside the jail; a writable mount of a
+/// read-only filesystem stays read-only.
+fn with_restrictions(wanted: MsFlags, carried: FsFlags) -> MsFlags {
+    [
+        (FsFlags::ST_RDONLY, MsFlags::MS_RDONLY),
+        (FsFlags::ST_NOSUID, MsFlags::MS_NOSUID),
+        (FsFlags::ST_NODEV, MsFlags::MS_NODEV),
+        (FsFlags::ST_NOEXEC, MsFlags::MS_NOEXEC),
+    ]
+    .into_iter()
+    .filter(|(restriction, _)| carried.contains(*restriction))
+    .fold(wanted, |flags, (_, kept)| flags | kept)
+}
+
+/// Apply each `(source, target, flags)` as a bind mount in the child's mount namespace, then remount
+/// it with `flags`. Missing sources are skipped so an absent optional toolchain dir never aborts the
+/// spawn.
+fn apply_bind_mounts(
+    mounts: &[(PathBuf, PathBuf, MsFlags)],
+    report: SetupWriter,
+) -> std::io::Result<()> {
     let errno = |e: nix::Error| std::io::Error::from_raw_os_error(e as i32);
-    for (src, target, flags) in mounts {
+    for (index, (src, target, flags)) in (0u16..).zip(mounts) {
         if !src.exists() || !target.exists() {
             continue;
         }
-        nix::mount::mount(
+        let bound = nix::mount::mount(
             Some(src.as_path()),
             target.as_path(),
             None::<&str>,
             MsFlags::MS_BIND | MsFlags::MS_REC,
             None::<&str>,
-        )
-        .map_err(errno)?;
-        nix::mount::mount(
+        );
+        report.step(SetupStep::Bind(index), bound.map_err(errno))?;
+        let remounted = nix::mount::mount(
             None::<&str>,
             target.as_path(),
             None::<&str>,
             MsFlags::MS_BIND | MsFlags::MS_REMOUNT | *flags,
             None::<&str>,
-        )
-        .map_err(errno)?;
+        );
+        report.step(SetupStep::Remount(index), remounted.map_err(errno))?;
     }
     Ok(())
 }
@@ -309,20 +366,18 @@ pub fn spawn_on(
     // SAFETY: the closure runs in the forked child before `execve`. It performs only namespace
     // setup syscalls and small `/proc` writes; no shared state is mutated.
     let jail_fs = Arc::clone(&fs);
+    let report = SetupReport::new().map_err(|e| SandboxError::Io(e.to_string()))?;
+    let writer = report.writer();
     unsafe {
         cmd.pre_exec(move || {
-            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map)?;
+            enter_rootless_jail(jail_fs.as_ref(), &uid_map, &gid_map, writer)?;
             Ok(())
         });
     }
 
-    let mut child = cmd.spawn().map_err(|e| {
-        // A failure here is almost always the userns/namespace setup being denied.
-        SandboxError::Io(format!(
-            "spawn sandbox runner in cgroups jail failed: {e} \
-             (the host may forbid unprivileged user namespaces)"
-        ))
-    })?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SandboxError::Io(report.failure(&e, &spec.command[0], &[])))?;
 
     // Move the jailed process into its scope so the limits bind it. A failure here means it would
     // run uncgrouped — kill it and fail rather than continue unconfined.
@@ -669,30 +724,35 @@ fn enter_rootless_jail(
     fs: &dyn tddy_fs_contract::Fs,
     uid_map: &str,
     gid_map: &str,
+    report: SetupWriter,
 ) -> std::io::Result<()> {
     let errno = |e: nix::Error| std::io::Error::from_raw_os_error(e as i32);
 
-    unshare(CloneFlags::CLONE_NEWUSER).map_err(errno)?;
+    let entered = unshare(CloneFlags::CLONE_NEWUSER).map_err(errno);
+    report.step(SetupStep::UserNamespace, entered)?;
     // Writing one's own uid/gid maps is a process act on `/proc/self`, made through the port
     // the spawn was given.
-    fs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes())?;
+    let mapped = fs.write(Path::new("/proc/self/uid_map"), uid_map.as_bytes());
+    report.step(SetupStep::IdMaps, mapped)?;
     // setgroups must be denied before writing gid_map for an unprivileged single-id mapping.
     let _ = fs.write(Path::new("/proc/self/setgroups"), b"deny");
-    fs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes())?;
+    let mapped = fs.write(Path::new("/proc/self/gid_map"), gid_map.as_bytes());
+    report.step(SetupStep::IdMaps, mapped)?;
 
-    unshare(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWNET).map_err(errno)?;
+    let unshared = unshare(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWNET).map_err(errno);
+    report.step(SetupStep::Namespaces, unshared)?;
 
     // Don't leak mount changes back to the host.
-    nix::mount::mount(
+    let privatised = nix::mount::mount(
         None::<&str>,
         "/",
         None::<&str>,
         nix::mount::MsFlags::MS_REC | nix::mount::MsFlags::MS_PRIVATE,
         None::<&str>,
-    )
-    .map_err(errno)?;
+    );
+    report.step(SetupStep::PrivateRoot, privatised.map_err(errno))?;
 
-    bring_loopback_up()?;
+    report.step(SetupStep::Loopback, bring_loopback_up())?;
     Ok(())
 }
 
@@ -871,6 +931,47 @@ mod tests {
             !stdio_mode,
             "an argv token must no longer switch the transport"
         );
+    }
+
+    #[test]
+    fn a_remount_keeps_every_restriction_the_host_mount_carries() {
+        // Given a read grant on a mount like Ubuntu's `/run`
+        let wanted = MsFlags::MS_BIND | MsFlags::MS_RDONLY;
+        let carried = FsFlags::ST_NOSUID | FsFlags::ST_NODEV | FsFlags::ST_NOEXEC;
+
+        // When
+        let flags = with_restrictions(wanted, carried);
+
+        // Then
+        assert_eq!(
+            flags,
+            MsFlags::MS_BIND
+                | MsFlags::MS_RDONLY
+                | MsFlags::MS_NOSUID
+                | MsFlags::MS_NODEV
+                | MsFlags::MS_NOEXEC
+        );
+    }
+
+    #[test]
+    fn a_remount_of_an_unrestricted_mount_asks_only_for_what_the_plan_does() {
+        // Given
+        let wanted = MsFlags::MS_BIND | MsFlags::MS_RDONLY;
+
+        // When
+        let flags = with_restrictions(wanted, FsFlags::empty());
+
+        // Then
+        assert_eq!(flags, wanted);
+    }
+
+    #[test]
+    fn a_writable_mount_of_a_read_only_filesystem_stays_read_only() {
+        // When
+        let flags = with_restrictions(MsFlags::MS_BIND, FsFlags::ST_RDONLY);
+
+        // Then
+        assert!(flags.contains(MsFlags::MS_RDONLY));
     }
 
     #[test]

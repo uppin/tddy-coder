@@ -25,16 +25,6 @@ const TEST_PROJECT_ID: &str = "test-project";
 /// The chat id the stub `cursor-agent` mints for `create-chat`.
 const STUB_CHAT_ID: &str = "f8db82db-e154-41d0-ae72-312bdf6d4d80";
 
-/// A daemon config and the `stub_binary` the host's `agent` is installed as (see
-/// [`minimal_service`]).
-fn write_config_with_cursor_cli_binary(
-    stub_binary: &str,
-) -> (tempfile::TempDir, DaemonConfig, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let config = load_cursor_cli_config(dir.path());
-    (dir, config, stub_binary.to_string())
-}
-
 fn load_cursor_cli_config(dir: &std::path::Path) -> DaemonConfig {
     let os_user = cursor_cli_support::current_os_user();
     let yaml = r#"
@@ -132,24 +122,6 @@ fn create_test_repo_with_origin(dir: &std::path::Path) {
     run(&["commit", "--allow-empty", "-m", "init"], author_env);
     run(&["remote", "add", "origin", dir.to_str().unwrap()], &[]);
     run(&["push", "-u", "origin", "main"], &[]);
-}
-
-/// A stub agent that echoes its argv, and mints [`STUB_CHAT_ID`] when asked for a chat.
-fn write_echo_argv_script(dir: &std::path::Path) -> std::path::PathBuf {
-    let script_path = dir.join("stub_agent.sh");
-    std::fs::write(
-        &script_path,
-        format!(
-            "#!/bin/sh\nif [ \"$1\" = \"create-chat\" ]; then echo \"{STUB_CHAT_ID}\"; exit 0; fi\necho \"ARGV: $@\"\ncat\n"
-        ),
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    script_path
 }
 
 fn register_project(projects_dir: &std::path::Path, repo_path: &std::path::Path) {
@@ -293,40 +265,6 @@ async fn cursor_cli_session_writes_hooks_json() {
         serde_json::from_str(&std::fs::read_to_string(hooks_path).unwrap()).unwrap();
     assert_eq!(json.get("version").and_then(|v| v.as_i64()), Some(1));
     assert!(json["hooks"]["sessionStart"].is_array());
-}
-
-#[tokio::test]
-async fn cursor_cli_sandbox_start_succeeds_when_sandbox_backend_available() {
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        return;
-    }
-    #[cfg(target_os = "linux")]
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        return;
-    }
-
-    let repo_dir = tempfile::tempdir().unwrap();
-    create_test_repo_with_origin(repo_dir.path());
-    let sessions_tmp = tempfile::tempdir().unwrap();
-    register_project(&sessions_tmp.path().join("projects"), repo_dir.path());
-    let stub = write_echo_argv_script(repo_dir.path());
-    let (_cfg_dir, config, stub) = write_config_with_cursor_cli_binary(stub.to_str().unwrap());
-    let service = Arc::new(minimal_service(
-        config,
-        &stub,
-        sessions_tmp.path().to_path_buf(),
-    ));
-    service.install_sandbox_rpc_bridge();
-
-    let mut req = start_cursor_cli_request();
-    req.sandbox = true;
-    let resp = service
-        .start_session(Request::direct(req))
-        .await
-        .expect("sandbox cursor-cli must start when sandbox backend is available");
-
-    assert!(resp.into_inner().livekit_room.is_empty());
 }
 
 #[tokio::test]

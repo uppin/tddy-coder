@@ -10,6 +10,7 @@ type Job = {
   if?: string;
   needs?: string | string[];
   strategy?: { "fail-fast"?: boolean; matrix?: { shard?: number[] } };
+  permissions?: Record<string, string>;
   steps?: Step[];
 };
 
@@ -56,6 +57,28 @@ describe("the Bazel check", () => {
     // Then
     expect(stepsOf(job).map((step) => step.run ?? "").join("\n")).toContain("scripts/bazel-junit.ts");
     expect(report?.with?.require_tests).not.toBe(true); // an empty shard has no tests to report
+  });
+
+  test("makes no check run of its own, which GitHub would file under whichever workflow it picked", () => {
+    // When
+    const [, job] = shards();
+    const report = stepsOf(job).find((step) => (step.uses ?? "").startsWith("mikepenz/action-junit-report"));
+
+    // Then: annotations on the shard job itself, and no token that could make a check
+    expect(report?.with?.annotate_only).toBe(true);
+    expect(report?.with?.fail_on_failure).toBe(true);
+    expect(job.permissions?.checks).toBeUndefined();
+  });
+
+  test("leaves each shard's counts and failures as an artifact of the run", () => {
+    // When
+    const [, job] = shards();
+    const upload = stepsOf(job).find((step) => String(step.with?.name ?? "").startsWith("bazel-report-"));
+
+    // Then
+    expect(stepsOf(job).map((step) => step.run ?? "").join("\n")).toContain("--summary");
+    expect(upload?.uses).toContain("actions/upload-artifact");
+    expect(upload?.with?.name).toBe("bazel-report-${{ matrix.shard }}");
   });
 
   test("reports on a red shard, and not on one that never took its share", () => {

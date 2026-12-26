@@ -342,6 +342,11 @@ in one session.
   session's own sandbox grants exactly as its main's jail is (the same tool closure, egress policy and
   host relay). A tab's crash or exit never takes the main's jail with it, and the main's never takes a
   tab's. The cost is one runner per tab.
+- **What the jail confines, per platform.** On **macOS** (Seatbelt) an *In sandbox* tab's shell cannot write
+  outside the session's grants. On **Linux it can, not yet confined**: the cgroups jail shares the host's
+  filesystem root, so the shell writes wherever the daemon's user can. Its network and resource limits are
+  enforced, and the paths the session is granted read-only are read-only
+  ([pivot_root](../../dev/todo/2026-06-28-tddy-sandbox-cgroups.md)). The session's main jail is the same.
 - **Whose shell.** The jail's runner execs the session's OS user's login shell, resolved as a host tab's is
   (`passwd`'s shell, else the serving process's `$SHELL`). The jail itself is spawned as the main's is, by
   the daemon, under the daemon's identity: there is no uid switch for either.
@@ -522,10 +527,12 @@ running one does).
 - **A jailed claude tab shares the session's hooks and loads the project's `.mcp.json`**, as the main's jail does
   ([hooks](../../dev/todo/2026-10-24-claude-agent-tab-shares-session-hooks.md),
   [`.mcp.json`](../../dev/todo/2026-11-02-jailed-claude-loads-project-mcp-json.md)).
-- **The kernel sandbox of a tab jail is not tested by CI.** Every behaviour above is pinned against an
-  in-memory `TabJailSpawn` over a real process; the real-jail test
-  (`sandbox_shell_tab_jail_linux`) self-skips off Linux and needs a VM, which waits for VM-backed testing
-  ([`2026-11-02-ci-runs-no-linux-jail`](../../dev/todo/2026-11-02-ci-runs-no-linux-jail.md)).
+- **The kernel sandbox of a tab jail is tested only by the `Bazel` check, on Linux.** Every behaviour above is
+  pinned against an in-memory `TabJailSpawn` over a real process. The real-jail test
+  (`sandbox_shell_tab_jail_linux`) runs there under `cgroups`, when the check is asked for, and covers the
+  shell writing in its worktree; its write-confinement test is ignored until Linux confines writes. The cargo
+  jobs skip it ([`2026-11-02-ci-runs-no-linux-jail`](../../dev/todo/2026-11-02-ci-runs-no-linux-jail.md)), and
+  no check runs a tab jail on macOS.
 - **A main jail's death is watched; a restart policy is not.** A dead main jail ends its terminal and leaves the
   session inactive for the person to resume; nothing restarts it, and the workspace and claude-cli jails keep
   the per-call discovery the
