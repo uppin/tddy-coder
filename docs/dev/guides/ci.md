@@ -853,10 +853,10 @@ frontend-only work never compiles Rust
   `~/.cache/tddy/snapshots/<sha>/` — the same layout the web shards stage, so
   the cache dir serves as `TDDY_WORKSPACE_BIN_DIR` and as the daemon's sibling
   directory without copying anything into `target/`. It then records the SHA in
-  the gitignored `.tddy/snapshot-mode` and writes the cargo wrapper at
-  `.tddy/snapshot-mode-bin/cargo`. `--refresh` re-downloads; caching is
+  the gitignored `.tddy/snapshot-mode` and writes the cargo and Bazel wrappers in
+  `.tddy/snapshot-mode-bin/`. `--refresh` re-downloads; caching is
   otherwise explicit and never refreshed behind the worktree's back.
-- **`off`** removes the marker and the wrapper — builds work normally again,
+- **`off`** removes the marker and the wrappers — builds work normally again,
   with no residue in `target/`.
 - **`status`** says which mode the worktree is in.
 - **`build-local`** `./release`s the snapshot set (the installed binaries, the
@@ -872,12 +872,14 @@ While the marker exists, every Rust build path refuses with:
 snapshot-only mode: Rust builds are disabled in this worktree (snapshot <sha>). Run ./snapshot-mode off to build Rust.
 ```
 
-`./dev` refuses a `cargo` command directly and puts the wrapper first on PATH
-inside the shell (a prepend done outside `nix develop -c` would be buried by
-the dev shell's own PATH); `./test` and `./release` refuse whole; `./web-dev
---build` refuses, and `./web-dev` / `./desktop-dev` skip their cargo build and
-resolve the daemon and its siblings from `TDDY_WORKSPACE_BIN_DIR`. `./test`
-refuses wholesale — the web test path in snapshot mode is `./dev bun test …`.
+`./dev` refuses a `cargo` or `bazel` command directly and puts the wrappers first on
+PATH inside the shell (a prepend done outside `nix develop -c` would be buried by
+the dev shell's own PATH). The scripts run Bazel with a `PATH` of their own, so
+`scripts/bazel-run.sh` and `scripts/bazel-acceptance.sh` refuse for themselves:
+`./test`, `./verify` and `./release` refuse whole; `./web-dev --build` refuses,
+and `./web-dev` / `./desktop-dev` skip their Bazel build and resolve the daemon
+and its siblings from `TDDY_WORKSPACE_BIN_DIR`. The web test path in snapshot
+mode is `./dev bun test …`.
 
 **Where no snapshot can serve the worktree, `on` exits 2 and switches nothing
 on** — no fallback, never a silent Rust build: on macOS (no CI snapshot asset is

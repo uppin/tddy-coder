@@ -8,15 +8,17 @@ The repo root script **`./web-dev`** starts **`tddy-daemon`** (RPC backend) and 
 
 ## Flags
 
+`./web-dev` builds Rust with Bazel (`scripts/bazel-bins.sh`; see the [Bazel guide](../../dev/guides/bazel.md#tests-and-launchers)) and copies each binary into `target/debug`; the daemon and Vite run in the nix dev shell.
+
 `./web-dev` consumes the flags below itself; **every other argument is passed through to `tddy-daemon`** (`-c`, `--github-stub`, …). `./desktop-dev` — the Tddy Desktop counterpart — takes the same `--build` and `--resolve-private-repo`, and passes the rest to `tauri dev`.
 
 | Flag | What it does |
 |------|--------------|
 | `--headless` | Start the daemon/worker backend only: no Vite dev server, and no web bundle needed. |
-| `--build` | Build **every binary the running stack can invoke**, not just the one process the script launches. The list lives in **`scripts/dev-runtime-binaries.sh`** (`DEV_RUNTIME_PACKAGES`): `tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-remote-git-repo`, `tddy-session-sync`. Each is resolved at runtime as a **sibling of the daemon binary**, then as a bare name on `PATH`, **with no existence check** — so without this flag a missing or stale one is never a build error: it surfaces later as a session that will not start, or as a dev run silently driving whatever `./install` last put on `PATH`. `BUILD_TARGETS` still names the launcher's own backend (`tddy-daemon`) and is merged in. |
+| `--build` | Build **every binary the running stack can invoke**, not just the one process the script launches: the **`dev`** set of **`bazel/binaries.tsv`** (`tddy-coder`, `tddy-tools`, `tddy-sandbox-runner`, `tddy-index-daemon`, `tddy-remote-git-repo`, `tddy-askpass`, `tddy-session-sync`, `tddy-git-clone`, `tddy-ios-emulator`). Each is resolved at runtime as a **sibling of the daemon binary**, then as a bare name on `PATH`, **with no existence check** — so without this flag a missing or stale one is never a build error: it surfaces later as a session that will not start, or as a dev run silently driving whatever `./install` last put on `PATH`. `BUILD_TARGETS` still names the launcher's own backend (`tddy-daemon`) and is built with it. |
 | `--resolve-private-repo` | Install the JS dependencies through the **local private npm registry** instead of the public one, by delegating to `bun run local-registry-install` (lock resolution via `scripts/resolve-local-lock.ts`, then a registry-pinned `scripts/local-bun-install.sh`). Set **`LOCAL_REGISTRY_URL`** to override the registry. Opt-in rather than automatic because it rewrites `node_modules` and `bun.lock` resolution for the whole workspace. |
 
-`scripts/dev-runtime-binaries.sh` is the single source for that list, shared by both launchers. `packages/tddy-e2e/tests/dev_runtime_binaries.rs` fails if it stops covering every binary `install` ships as a daemon sibling (`DESKTOP_BINARIES`).
+The `dev` set is the single source for that list, shared by both launchers. `packages/tddy-e2e/tests/dev_runtime_binaries.rs` fails if it stops covering every binary `install` ships as a daemon sibling (`DESKTOP_BINARIES`).
 
 ## Hot reload (HMR) — use the Vite URL
 
@@ -33,7 +35,7 @@ The dev overlay **`HMR: N`** (bottom-left) only increments when the Vite client 
 
 ## Flow
 
-1. **Daemon binary**: `target/debug/tddy-daemon` when present, otherwise `target/release/tddy-daemon`. Build with `cargo build -p tddy-daemon` when the binary is missing.
+1. **Daemon binary**: every run builds `BUILD_TARGETS` (default `tddy-daemon`; binary names of `bazel/binaries.tsv`, or Cargo packages) with Bazel, stages them into `target/debug` and starts `target/debug/tddy-daemon`. A failed build starts nothing. In a snapshot-mode worktree nothing is built and the daemon comes from the snapshot cache.
 2. **Config file**: `DAEMON_CONFIG` selects the YAML path; when unset, the script uses **`dev.daemon.yaml`** at the repo root. The script variable holding that path is named `CONFIG` in the shell; the generic `CONFIG` key from `.env` does **not** supply this path—set **`DAEMON_CONFIG`** for a custom file. That YAML defines **`allowed_tools`** (connection screen **Tool** dropdown via **`ListTools`**) and **`allowed_agents`** (connection screen **Backend** dropdown via **`ListAgents`**); see [Web terminal — Connection screen](web-terminal.md#daemon-mode-connection-screen-project-centric).
 3. **Temp config**: A copy of the YAML is written into a per-run directory (`mktemp -d`) with `CURRENT_USER` replaced by the login name (`sed` with `|` delimiters), and a **`users.yaml`** is rendered beside it — the daemon reads its GitHub → OS-user mapping there, never from the config, and refuses to start without one. It maps `testuser` to `$USER` (and `uppin` to `mantasi`). The daemon receives `-c` pointing at the copy; the whole directory is removed on exit, so no run reads another's mapping.
 4. **Extra CLI**: Arguments after the script name pass through to `tddy-daemon`. If both the script and the user pass `-c`, the daemon receives two `-c` arguments; the effective config follows daemon rules. The Vite proxy targets this run's **`DAEMON_PORT`** — the port written into the temp config in step 3 — not a port from a second `-c` on the command line.

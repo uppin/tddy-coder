@@ -385,9 +385,9 @@ A suite that passes on an idle laptop and fails on a busy one is not reporting w
 works. Two back-to-back `cargo test --workspace` runs once produced 12 and 15 failures with only 6 in
 common; every one of them was a fixture defect, not a bug.
 
-**`--test-threads=1` does not make a run serial.** It is *per test binary* — cargo still runs many
-binaries at once, so a dozen tests can fork shell stubs simultaneously no matter what `./test` and
-`./verify` pass.
+**`--test-threads=1` does not make a run serial.** It is *per test binary* — cargo and Bazel both run many
+binaries at once, so a dozen tests can fork shell stubs simultaneously. `./test` and `./verify` do not
+pass it.
 
 Rules that follow from that:
 
@@ -429,9 +429,9 @@ deliberately loaded and compare the failure *sets*. `cargo test` fails fast by d
 the remaining binaries after the first failing one, so the measurement needs `--no-fail-fast` or it
 stops at the first flake and reports nothing.
 
-## Rust workspace: `./verify` vs plain `cargo test`
+## Rust workspace: `./test` and `./verify`
 
-From the repository root, prefer **`./dev ./verify`** (or **`./test`**, which follows the same pattern) when you need results that match CI and agent workflows: the dev shell provides `cargo` on `PATH`, and **`./verify`** builds prerequisite binaries such as **`tddy-acp-stub`** before running the full workspace test suite (output is also written to **`.verify-result.txt`**). Running **`cargo test`** or **`cargo test -q`** **without** that prerequisite build can fail integration tests that expect the stub. For a quick compile-only check, use **`./dev cargo check`**.
+From the repository root, use **`./test -p <pkg>`** (or **`./verify`** for every hermetic test, which is a CI-sized job). Both run the tests with **Bazel**, which builds the binaries a suite starts (`test_bins`) with it, and write the output to **`.verify-result.txt`**. What they take and what they leave out: [Bazel guide § Tests and launchers](bazel.md#tests-and-launchers). The `#[ignore]`d and excluded suites still run under cargo in the dev shell (`./dev cargo test -p <pkg> -- --ignored`); **`cargo test`** there does not build the binaries of other packages a suite starts.
 
 ## LiveKit and gRPC terminal RPC E2E
 
