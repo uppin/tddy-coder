@@ -205,7 +205,7 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        let is_orchestrator = tddy_core::read_session_metadata(&session_dir)
+        let is_orchestrator = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
             .ok()
             .and_then(|metadata| metadata.session_role)
             .as_deref()

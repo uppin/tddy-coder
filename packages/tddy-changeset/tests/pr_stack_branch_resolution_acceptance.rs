@@ -17,7 +17,7 @@ use tddy_changeset::changeset::{
 };
 use tddy_changeset::session_lifecycle::unified_session_dir_path;
 use tddy_changeset::session_metadata::{
-    write_initial_tool_session_metadata, InitialToolSessionMetadataOpts,
+    write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
 
 // --- builders ---------------------------------------------------------------
@@ -101,14 +101,16 @@ fn a_branchless_child_session(sessions_root: &Path, session_id: &str) {
 fn a_child_session(sessions_root: &Path, session_id: &str, changeset: Changeset) {
     let dir = unified_session_dir_path(sessions_root, session_id);
     std::fs::create_dir_all(&dir).expect("create child session dir");
-    tddy_changeset::changeset::write_changeset(&dir, &changeset).expect("write child changeset");
+    tddy_changeset::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset)
+        .expect("write child changeset");
 }
 
 /// A session that owns a work queue holding `nodes`.
 fn an_orchestrator_with_stack(sessions_root: &Path, session_id: &str, nodes: Vec<WorkItem>) {
     let dir = unified_session_dir_path(sessions_root, session_id);
     std::fs::create_dir_all(&dir).expect("create orchestrator session dir");
-    write_initial_tool_session_metadata(
+    write_initial_tool_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
         &dir,
         InitialToolSessionMetadataOpts {
             project_id: "proj-test".to_string(),
@@ -121,13 +123,16 @@ fn an_orchestrator_with_stack(sessions_root: &Path, session_id: &str, nodes: Vec
         branch: None,
         ..Changeset::default()
     };
-    tddy_changeset::changeset::write_changeset(&dir, &changeset)
+    tddy_changeset::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset)
         .expect("write orchestrator changeset");
     // A queue exists because its session was started with one.
-    tddy_changeset::session_work_queue::SessionWorkQueues::new(sessions_root.join("sessions"))
-        .create_for_session(session_id, "proj-test", 0)
-        .expect("the orchestrator is started with a queue");
-    update_stack_atomic(&dir, |stack| {
+    tddy_changeset::session_work_queue::SessionWorkQueues::with_fs(
+        sessions_root.join("sessions"),
+        tddy_fs_testing::disk_fs(),
+    )
+    .create_for_session(session_id, "proj-test", 0)
+    .expect("the orchestrator is started with a queue");
+    update_stack_atomic(tddy_fs_testing::disk_fs(), &dir, |stack| {
         *stack = WorkQueue {
             version: 1,
             nodes,
@@ -150,7 +155,7 @@ fn resolves_the_branch_a_node_recorded_itself() {
     let node = a_node_on_branch("n1", "feature/x/n1");
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then
     assert_eq!(branch, Some("feature/x/n1".to_string()));
@@ -164,7 +169,7 @@ fn resolves_the_branch_from_the_child_session_when_the_node_recorded_none() {
     let node = a_node_linked_to_session("n1", "child-1");
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — the session is the fallback route to the branch
     assert_eq!(branch, Some("feature/x/n1".to_string()));
@@ -181,7 +186,7 @@ fn prefers_the_branch_the_node_recorded_over_its_child_session_branch() {
     };
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — the node's own record wins; the session is only a fallback
     assert_eq!(branch, Some("feature/x/from-node".to_string()));
@@ -195,7 +200,7 @@ fn resolves_no_branch_when_neither_the_node_nor_its_child_session_names_one() {
     let node = a_node_linked_to_session("n1", "child-1");
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then
     assert_eq!(branch, None);
@@ -208,7 +213,7 @@ fn resolves_no_branch_when_the_linked_child_session_is_gone_from_disk() {
     let node = a_node_linked_to_session("n1", "child-deleted");
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — a missing session resolves to no branch rather than failing
     assert_eq!(branch, None);
@@ -221,7 +226,7 @@ fn resolves_no_branch_for_a_node_that_has_neither_a_branch_nor_a_session() {
     let node = a_planned_node("n1");
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then
     assert_eq!(branch, None);
@@ -239,9 +244,13 @@ fn reads_the_orchestrator_stack_with_child_session_branches_filled_in() {
     );
 
     // When
-    let stack = read_stack_with_resolved_branches(root.path(), "orchestrator-1")
-        .expect("read orchestrator stack")
-        .expect("orchestrator owns a stack");
+    let stack = read_stack_with_resolved_branches(
+        tddy_fs_testing::disk_fs(),
+        root.path(),
+        "orchestrator-1",
+    )
+    .expect("read orchestrator stack")
+    .expect("orchestrator owns a stack");
 
     // Then — the hydrated node carries the branch its session created
     assert_eq!(
@@ -265,9 +274,13 @@ fn unblocks_a_dependent_node_once_its_parent_branch_resolves_through_the_child_s
     );
 
     // When — the hydrated stack resolves n2's spawn base
-    let stack = read_stack_with_resolved_branches(root.path(), "orchestrator-1")
-        .expect("read orchestrator stack")
-        .expect("orchestrator owns a stack");
+    let stack = read_stack_with_resolved_branches(
+        tddy_fs_testing::disk_fs(),
+        root.path(),
+        "orchestrator-1",
+    )
+    .expect("read orchestrator stack")
+    .expect("orchestrator owns a stack");
     let base = stack.base_ref_for_spawn("n2", "origin/master");
 
     // Then — the fallback-resolved branch is a legitimate base for n2
@@ -282,7 +295,7 @@ fn resolves_the_branch_from_a_linked_session_when_the_node_recorded_none() {
     let node = a_node_with_linked_sessions("n1", vec![a_link("sess-a", "")]);
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — a linked session is a fallback route to the branch, like the recorded child
     assert_eq!(branch, Some("feature/x/n1".to_string()));
@@ -300,7 +313,7 @@ fn prefers_the_recorded_child_session_branch_over_a_linked_session_branch() {
     };
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — the spawn-recorded child wins; linked sessions are the later fallback
     assert_eq!(branch, Some("feature/x/from-recorded".to_string()));
@@ -324,7 +337,7 @@ fn skips_linked_sessions_whose_branch_cannot_be_read_here_in_link_order() {
     );
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — the first locally readable linked branch wins
     assert_eq!(branch, Some("feature/x/n1".to_string()));
@@ -343,7 +356,7 @@ fn resolves_no_branch_when_no_linked_session_has_a_readable_branch() {
     );
 
     // When
-    let branch = resolve_stack_node_branch(root.path(), &node);
+    let branch = resolve_stack_node_branch(&tddy_fs_testing::DiskFs, root.path(), &node);
 
     // Then — unreadable links resolve to no branch rather than failing
     assert_eq!(branch, None);
@@ -356,8 +369,9 @@ fn reads_no_stack_from_a_session_that_owns_none() {
     a_child_session_on_branch(root.path(), "child-1", "feature/x/n1");
 
     // When
-    let stack = read_stack_with_resolved_branches(root.path(), "child-1")
-        .expect("read session without a stack");
+    let stack =
+        read_stack_with_resolved_branches(tddy_fs_testing::disk_fs(), root.path(), "child-1")
+            .expect("read session without a stack");
 
     // Then
     assert_eq!(stack, None);

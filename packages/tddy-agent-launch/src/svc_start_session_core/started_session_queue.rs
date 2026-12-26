@@ -22,7 +22,8 @@ pub(crate) fn give_the_session_its_queue(
     if !with_work_queue && !session_dir.join(SESSION_METADATA_FILENAME).exists() {
         return Ok(false);
     }
-    let metadata = tddy_core::read_session_metadata(session_dir).map_err(|e| e.to_string())?;
+    let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        .map_err(|e| e.to_string())?;
     if !starts_with_work_queue(with_work_queue, metadata.session_role.as_deref()) {
         return Ok(false);
     }
@@ -37,11 +38,9 @@ pub(crate) fn give_the_session_its_queue(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .map_err(|e| format!("the system clock is before the Unix epoch: {e}"))?;
-    match SessionWorkQueues::new(sessions_dir).create_for_session(
-        &session_id,
-        &metadata.project_id,
-        created_at_unix_ms,
-    ) {
+    match SessionWorkQueues::with_fs(sessions_dir, std::sync::Arc::new(tddy_fs::DiskFs))
+        .create_for_session(&session_id, &metadata.project_id, created_at_unix_ms)
+    {
         Ok(_) => Ok(true),
         Err(SessionWorkQueueError::AlreadyExists { .. }) => Ok(false),
         Err(e) => Err(e.to_string()),

@@ -233,7 +233,10 @@ Newest last. Each: what happened, the fix, the PR.
     (`grep -ln 'tddy_task\|tddy_tool_engine' packages/<crate>/{src,tests}/*.rs`). Its `BUILD.bazel` lists
     neither, and the crate builds and its remaining tests pass. The TODO for the excluded test must name
     the missing `dev_deps`, so whoever re-enables it adds them. A bin-only package's `fs_port` guard
-    scans `src/main.rs`, so its negative control plants the call there. (#1295)
+    scans `src/main.rs`, so its negative control plants the call there. (#1295) **Re-enabling it
+    is not only adding them back** (#1401): both are deep modules, so the edge breaks `//tools/flat-dependencies` even
+    in tests. The test moved to `tddy-subagent-worktree/whole/wiring-tests`. Run that guard after any new `dev_deps`,
+    and run a re-enabled test with `--runs_per_test=20`: three of #1401's built their fixtures at fixed `/tmp` paths.
 19. **The native third-party builds needed no annotation; check the graph before planning one.** The plan
     flagged `ring` and `aws-lc-sys` (`tddy-actions`) and bundled SQLite (`tddy-metrics-store`,
     `tddy-semantic-index`) as the risky builds. crate_universe ran their build scripts with its generated

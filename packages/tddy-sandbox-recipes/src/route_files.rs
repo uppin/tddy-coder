@@ -19,7 +19,7 @@ const OWNER_ONLY_FILE: u32 = 0o600;
 /// which the launch's configuration variable names (`coding_agent.route.config_env`). `None` when the route has no files, and
 /// nothing is written.
 pub(crate) fn materialise_route_files(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     scratch_dir: &Path,
     route: &HarnessRoute,
 ) -> Result<Option<PathBuf>, SandboxError> {
@@ -60,7 +60,7 @@ fn plain_file_name(name: &str) -> Result<&str, SandboxError> {
 
 /// Remove a directory a previous plan for this scratch wrote. A symbolic link is removed, not
 /// followed: `remove_dir_all` does not descend through one.
-fn remove_stale_dir(fs: &dyn tddy_fs::Fs, dir: &Path) -> Result<(), SandboxError> {
+fn remove_stale_dir(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Result<(), SandboxError> {
     // `metadata`, so a link is seen as a link rather than as whatever it points at.
     match fs.metadata(dir) {
         Ok(_) => fs

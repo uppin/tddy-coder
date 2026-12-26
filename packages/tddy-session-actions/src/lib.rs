@@ -12,6 +12,6 @@ pub mod session_actions;
 
 // The storage layer and the changeset reader, named at the `crate::` paths these modules used
 // inside `tddy-core`.
-use tddy_changeset::read_changeset;
+use tddy_changeset::read_changeset_on;
 use tddy_session_store::error::WorkflowError;
 use tddy_session_store::{error, output};

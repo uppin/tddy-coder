@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::BranchWorktreeIntent;
-use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset, ChangesetWorkflow};
+use tddy_changeset::changeset::{
+    read_changeset_on, write_changeset_on, Changeset, ChangesetWorkflow,
+};
 use tddy_session_worktree::worktree::{
     setup_worktree_for_session_with_integration_base,
     setup_worktree_for_session_with_optional_chain_base,
@@ -154,7 +156,8 @@ fn a_host_that_authored_the_branch_but_lost_the_remote(base: &Path, branch: &str
 fn a_session_resuming(base: &Path, selected_branch: &str) -> PathBuf {
     let session_dir = base.join("session");
     fs::create_dir_all(&session_dir).unwrap();
-    write_changeset(
+    write_changeset_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &Changeset {
             name: Some("Session attachment storage".into()),
@@ -195,6 +198,7 @@ fn starting_on_a_branch_the_host_never_fetched_checks_it_out() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -219,6 +223,7 @@ fn starting_on_an_unfetched_branch_by_its_remote_tracking_name_checks_it_out() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -241,13 +246,16 @@ fn starting_on_an_unfetched_branch_records_that_branch_on_the_changeset() {
     // When
     let _ = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
     );
 
     // Then
-    let recorded = read_changeset(&session_dir).expect("changeset").branch;
+    let recorded = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset")
+        .branch;
     let _ = fs::remove_dir_all(&base);
     assert_eq!(recorded.as_deref(), Some(UNFETCHED_BRANCH));
 }
@@ -263,6 +271,7 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
     // When
     let worktree = setup_worktree_for_session_with_optional_chain_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         Some("origin/master"),
@@ -271,7 +280,9 @@ fn starting_on_an_unfetched_branch_with_a_chain_base_fetches_it() {
 
     // Then
     let branch = checked_out_branch(&worktree);
-    let recorded = read_changeset(&session_dir).expect("changeset").branch;
+    let recorded = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir)
+        .expect("changeset")
+        .branch;
     let _ = fs::remove_dir_all(&base);
     assert_eq!(branch.as_deref(), Some(UNFETCHED_BRANCH));
     assert_eq!(recorded.as_deref(), Some(UNFETCHED_BRANCH));
@@ -287,6 +298,7 @@ fn starting_on_a_locally_known_branch_survives_a_failed_fetch() {
     // When
     let worktree = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",
@@ -312,6 +324,7 @@ fn starting_on_a_branch_that_exists_nowhere_names_the_failed_fetch() {
     // When
     let started = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/master",

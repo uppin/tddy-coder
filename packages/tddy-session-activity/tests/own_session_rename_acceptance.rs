@@ -87,7 +87,7 @@ impl AnActivityHost {
     }
 
     fn recorded_name(&self) -> Option<String> {
-        tddy_core::read_session_metadata(&self.session_dir())
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir())
             .unwrap()
             .display_name
     }

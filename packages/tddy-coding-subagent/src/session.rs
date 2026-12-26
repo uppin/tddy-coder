@@ -22,6 +22,7 @@ use tddy_discovery::subagent::{
 use tokio::sync::broadcast;
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::launcher::disk;
 use crate::parked_permissions::{nothing_pending_to_defer, ParkedPermissions};
 use crate::permission_records::record_answer;
 use crate::session::cancel::CancelHandle;
@@ -140,7 +141,7 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn(command, permissions.clone(), hooks.hooks.clone())
+        let driver = AcpDriver::spawn(disk(), command, permissions.clone(), hooks.hooks.clone())
             .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
@@ -154,8 +155,11 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn_over(stream, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
+        let driver =
+            AcpDriver::spawn_over(disk(), stream, permissions.clone(), hooks.hooks.clone())
+                .map_err(|e| {
+                    SubagentError::from(format!("could not reach the coding agent: {e}"))
+                })?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
 
@@ -165,7 +169,8 @@ impl CodingAgentSession {
         command: HeadlessCommand,
         model: String,
     ) -> Result<Self, SubagentError> {
-        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(command));
+        let conversation: Arc<dyn ConversationDriver> =
+            Arc::new(HeadlessDriver::new(disk(), command));
         Ok(Self::with_conversation(
             conversation,
             None,

@@ -87,7 +87,8 @@ fn a_queue_over_real_branches() -> AQueueOverRealBranches {
 
     let host = a_host(HOST_A, &std::sync::Arc::new(InProcessPeers::default()));
     let sessions_base = host.sessions.path().join("sessions");
-    let queues = SessionWorkQueues::new(sessions_base.clone());
+    let queues =
+        SessionWorkQueues::with_fs(sessions_base.clone(), std::sync::Arc::new(tddy_fs::DiskFs));
     queues
         .create_for_session(OWNER, THIS_PROJECT, 0)
         .expect("the owner gets its queue");
@@ -107,7 +108,8 @@ fn a_queue_over_real_branches() -> AQueueOverRealBranches {
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), OWNER);
     std::fs::create_dir_all(&session_dir).expect("owner session dir");
-    tddy_changeset::write_initial_tool_session_metadata(
+    tddy_changeset::write_initial_tool_session_metadata_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         tddy_changeset::InitialToolSessionMetadataOpts {
             project_id: THIS_PROJECT.to_string(),

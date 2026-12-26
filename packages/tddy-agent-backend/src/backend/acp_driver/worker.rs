@@ -62,6 +62,7 @@ pub(super) enum AgentIo {
 /// its requests arrive on, and the places it reports back to its creator (whether the agent
 /// started, and the child's pid).
 pub(super) struct Setup {
+    pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(super) io: AgentIo,
     pub(super) permissions: Arc<dyn PermissionHandler>,
     pub(super) hooks: Arc<dyn AcpAgentHooks>,
@@ -83,6 +84,7 @@ type AgentHalves = (AgentReader, AgentWriter, Option<OwnedChild>);
 
 /// Everything the connection serves with, apart from the agent's stdio.
 struct Conversation {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     permissions: Arc<dyn PermissionHandler>,
     hooks: Arc<dyn AcpAgentHooks>,
     commands: mpsc::Receiver<Command>,
@@ -110,6 +112,7 @@ pub(super) fn run(setup: Setup) {
 
 async fn serve(setup: Setup) {
     let Setup {
+        fs,
         io,
         permissions,
         hooks,
@@ -129,6 +132,7 @@ async fn serve(setup: Setup) {
         }
     };
     let conversation = Conversation {
+        fs,
         permissions,
         hooks,
         commands,
@@ -187,12 +191,13 @@ async fn converse(
     child: Option<OwnedChild>,
 ) {
     let Conversation {
+        fs,
         permissions,
         hooks,
         mut commands,
         started,
     } = conversation;
-    let turns = Turns::default();
+    let turns = Turns::new(fs);
     let client = DriverClient::new(turns.clone(), permissions);
     let (conn, io) = acp::ClientSideConnection::new(client, writer, reader, run_or_spawn);
     spawn_local(async move {

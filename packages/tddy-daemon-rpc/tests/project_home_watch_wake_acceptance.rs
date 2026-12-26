@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use support::{
     a_host_waking_orchestrators, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
-use tddy_core::pending_question::{write_pending_question, PendingQuestion};
+use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::session_notification::QuestionNotice;
 use tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings;
@@ -100,11 +100,11 @@ fn session_dir(host: &Host, session_id: &str) -> PathBuf {
 
 fn records_a_running_claude_session(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.pid = Some(std::process::id());
     meta.activity_status = Some("Running".to_string());
-    tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta).unwrap();
 }
 
 impl World {
@@ -130,8 +130,12 @@ impl World {
 
     /// The orchestrator's hooks report `status`: recorded in its `.session.yaml`, and published.
     async fn the_orchestrator_reports(&self, status: &str) {
-        tddy_core::update_activity_status(&session_dir(&self.a, &self.orchestrator), status)
-            .expect("the status is recorded");
+        tddy_core::update_activity_status_on(
+            &tddy_fs::DiskFs,
+            &session_dir(&self.a, &self.orchestrator),
+            status,
+        )
+        .expect("the status is recorded");
         let kind = if status == "Running" || status == "ExecutingTool" {
             SessionNotificationKind::Activity
         } else {
@@ -151,9 +155,10 @@ impl World {
     /// reports it through the daemon's activity service, as `tddy-tools session-hook` does.
     async fn the_orchestrator_reports_its_idle_prompt(&self) {
         let dir = session_dir(&self.a, &self.orchestrator);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.hook_token = Some(IDLE_HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
         self.a
             .daemon
             .activity_service()
@@ -190,7 +195,8 @@ impl World {
 
     /// The orchestrator's own agent waits on a question of its own.
     fn the_orchestrator_asks_a_question(&self) {
-        write_pending_question(
+        write_pending_question_on(
+            &tddy_fs::DiskFs,
             &session_dir(&self.a, &self.orchestrator),
             &PendingQuestion {
                 kind: "select".to_string(),
@@ -498,9 +504,10 @@ async fn an_orchestrator_that_never_echoes_does_not_hold_up_anothers_wake() {
     let sibling = a_workspace_in(&world.a.daemon, THIS_PROJECT).await;
     {
         let dir = session_dir(&world.a, &silent);
-        let mut meta = tddy_core::read_session_metadata(&dir).unwrap();
+        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir).unwrap();
         meta.session_role = Some("orchestrator".to_string());
-        tddy_core::session_metadata::write_session_metadata(&dir, &meta).unwrap();
+        tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &meta)
+            .unwrap();
     }
     records_a_running_claude_session(&world.a, &silent);
     let silent_agent = RecordingAgent::on_the_main_terminal_echoing(&world.a, &silent, false).await;
@@ -517,7 +524,8 @@ async fn an_orchestrator_that_never_echoes_does_not_hold_up_anothers_wake() {
         )
         .await;
     assert!(!created.0, "the watch was refused: {}", created.1);
-    tddy_core::update_activity_status(&session_dir(&world.a, &silent), "Done").unwrap();
+    tddy_core::update_activity_status_on(&tddy_fs::DiskFs, &session_dir(&world.a, &silent), "Done")
+        .unwrap();
     world.the_orchestrator_reports("Done").await;
 
     // When the sibling asks, starting the silent orchestrator's wake, and then the child asks

@@ -310,6 +310,14 @@ production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
 `#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 529 → 528 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in
 from other deep modules' production edges went 49 → 48.
 
+`#flat-deps 9/15` (`#1379`) deleted 6 rows (`P431`, `P513`, `P520`, `P544`, `P562`, `P578`): 528 → 522 `P` rows; the
+`T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production edges went 48 → 42.
+
+`#flat-deps 10/15` (`#1380`) deleted 11 rows (`P414`, `P447`, `P472`, `P480`, `P483`, `P489`, `P491`, `P503`, `P512`,
+`P540`, `P571`): 522 → 511 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' production
+edges went 42 → 31. `tddy-index-daemon` keeps `P477`: its own binary builds the filesystem, so its row is cut by the
+node that moves program binaries into wiring parts.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

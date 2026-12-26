@@ -55,8 +55,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     anyhow::anyhow!("agent {} declares no session type to start", spec.id)
                 })
         })?;
-        let cs =
-            read_changeset(&session_dir).map_err(|e| anyhow::anyhow!("read changeset: {e}"))?;
+        let cs = read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            .map_err(|e| anyhow::anyhow!("read changeset: {e}"))?;
         let workflow = cs.workflow.clone().unwrap_or_default();
         let branch = match workflow.branch_worktree_intent {
             Some(BranchWorktreeIntent::WorkOnSelectedBranch) => {
@@ -140,7 +140,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         );
 
         let started_dir = unified_session_dir_path(&self.sessions_base, started_id);
-        let livekit_room = read_session_metadata(&started_dir)
+        let livekit_room = read_session_metadata_on(&tddy_fs::DiskFs, &started_dir)
             .ok()
             .and_then(|meta| meta.livekit_room)
             .filter(|room| !room.is_empty());

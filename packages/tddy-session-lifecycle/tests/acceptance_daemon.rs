@@ -197,8 +197,15 @@ fn acceptance_project_storage_roundtrip() {
     };
 
     // When
-    tddy_projects::project_storage::add_project(&projects_dir, p.clone()).unwrap();
-    let list = tddy_projects::project_storage::read_projects(&projects_dir).unwrap();
+    tddy_projects::project_storage::add_project_on(
+        &tddy_fs_testing::DiskFs,
+        &projects_dir,
+        p.clone(),
+    )
+    .unwrap();
+    let list =
+        tddy_projects::project_storage::read_projects_on(&tddy_fs_testing::DiskFs, &projects_dir)
+            .unwrap();
 
     // Then
     assert_eq!(list.len(), 1);

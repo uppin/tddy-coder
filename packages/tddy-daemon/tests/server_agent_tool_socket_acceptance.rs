@@ -62,14 +62,7 @@ impl Drop for ARunningServerDaemon {
 }
 
 fn this_os_user() -> String {
-    // SAFETY: `getpwuid` points into static storage that is read at once.
-    unsafe {
-        let entry = libc::getpwuid(libc::geteuid());
-        assert!(!entry.is_null(), "the test account has a passwd entry");
-        std::ffi::CStr::from_ptr((*entry).pw_name)
-            .to_string_lossy()
-            .into_owned()
-    }
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 async fn a_free_tcp_port() -> u16 {
@@ -159,9 +152,12 @@ impl ARunningServerDaemon {
 
     /// The activity status the session's metadata records.
     fn activity_status_of_the_cursor_session(&self) -> Option<String> {
-        tddy_core::read_session_metadata(&self.data_dir.join("sessions").join(A_CURSOR_SESSION))
-            .expect("the session metadata reads back")
-            .activity_status
+        tddy_core::read_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.data_dir.join("sessions").join(A_CURSOR_SESSION),
+        )
+        .expect("the session metadata reads back")
+        .activity_status
     }
 }
 

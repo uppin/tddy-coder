@@ -624,6 +624,7 @@ async fn run_macos(args: Args, cfg: config::SandboxAppConfig) -> Result<()> {
     // resolve to a real, reused language server. Uses its own task registry.
     {
         let lsp_registry = tddy_lsp_executor::register(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             TaskRegistry::new(),
             tddy_lsp::LspAllowList::rust_only(),
             std::time::Duration::from_secs(300),

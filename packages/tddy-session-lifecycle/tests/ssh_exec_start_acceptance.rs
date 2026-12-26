@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -23,11 +23,7 @@ type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config, and the coding agents the host installs: `claude` is the stub.
@@ -171,7 +167,8 @@ async fn start_with_ssh_config_host_materializes_a_remote_worktree_path_on_metad
 
     // Then
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let metadata = read_session_metadata(&session_dir).expect(".session.yaml must exist");
+    let metadata =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect(".session.yaml must exist");
     assert_eq!(
         metadata.ssh_config_host.as_deref(),
         Some(SSH_ALIAS),

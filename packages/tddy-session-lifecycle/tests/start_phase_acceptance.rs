@@ -68,11 +68,7 @@ fn a_daemon_with_a_project() -> ADaemonWithAProject {
 
 /// The OS user the test runs as, so the claude-cli spawn needs no privilege drop.
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {

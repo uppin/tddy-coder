@@ -243,7 +243,7 @@ impl TmuxAgentDaemon {
     }
 
     fn metadata_of(&self, session_id: &str) -> tddy_core::SessionMetadata {
-        tddy_core::read_session_metadata(&self.session_dir(session_id))
+        tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.session_dir(session_id))
             .expect("the session's .session.yaml is readable")
     }
 
@@ -681,7 +681,12 @@ impl TmuxAgentDaemon {
     fn forgets_the_session_type_of(&self, session_id: &str) {
         let mut meta = self.metadata_of(session_id);
         meta.session_type = None;
-        tddy_core::write_session_metadata(&self.session_dir(session_id), &meta).unwrap();
+        tddy_core::write_session_metadata_on(
+            &tddy_fs::DiskFs,
+            &self.session_dir(session_id),
+            &meta,
+        )
+        .unwrap();
     }
 }
 

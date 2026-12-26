@@ -1065,7 +1065,7 @@ mod tests {
     /// On Ubuntu hosts with default `umask 0002`, a checkout or Bazel output base can sit under a
     /// `0775` directory (`Code/` or `.cache/bazel-default/`), which the exec gate rightly refuses.
     /// Probe the build tmp dir first, then `XDG_RUNTIME_DIR`, then the OS account's home directory
-    /// from `getpwuid` (which works even under `env -i` / Bazel strict action env), creating new
+    /// from the passwd database (which works even under `env -i` / Bazel strict action env), creating new
     /// subdirectories with explicit mode `0700` so umask cannot widen them.
     fn trusted_exec_tree_base() -> PathBuf {
         use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -1077,19 +1077,7 @@ mod tests {
         if let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR") {
             candidates.push(PathBuf::from(runtime_dir).join("tddy-supervisor-exec-roots"));
         }
-        // SAFETY: `getpwuid` returns a pointer into static storage read immediately.
-        let home = unsafe {
-            let entry = libc::getpwuid(euid);
-            if entry.is_null() || (*entry).pw_dir.is_null() {
-                None
-            } else {
-                Some(PathBuf::from(
-                    std::ffi::CStr::from_ptr((*entry).pw_dir)
-                        .to_string_lossy()
-                        .into_owned(),
-                ))
-            }
-        };
+        let home = Some(tddy_testing_commons::os_user::this_os_user().home);
         if let Some(home) = home {
             candidates.push(home.join(".cache/tddy-supervisor-exec-roots"));
         }

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
-use tddy_projects::project_storage::{write_projects, ProjectData};
+use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
@@ -95,7 +95,7 @@ impl World {
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata(&dir)
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &dir)
                 .expect("session metadata")
                 .repo_path
                 .expect("worktree"),
@@ -187,7 +187,8 @@ async fn a_claude_capable_project_home_world() -> World {
 async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDir) -> World {
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();
-    write_projects(
+    write_projects_on(
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("projects"),
         &[
             a_project(THIS_PROJECT, this_repo.path()),
@@ -200,9 +201,10 @@ async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDi
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let foreign = a_workspace_in(&service, OTHER_PROJECT).await;
     let home_dir = tddy_core::session_lifecycle::unified_session_dir_path(sessions.path(), &home);
-    let mut meta = tddy_core::read_session_metadata(&home_dir).unwrap();
+    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &home_dir).unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata(&home_dir, &meta).unwrap();
+    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs::DiskFs, &home_dir, &meta)
+        .unwrap();
     World {
         service,
         sessions,
@@ -218,11 +220,7 @@ async fn a_project_home_world_on(service: TestDaemon, sessions: tempfile::TempDi
 /// impersonates the resolved user, and a fabricated name does not resolve there (same pattern as
 /// `sandboxed_codebase_lifecycle_exec_tool_acceptance.rs`).
 fn current_os_user() -> String {
-    let pw = unsafe { libc::getpwuid(libc::getuid()) };
-    assert!(!pw.is_null(), "current uid must resolve to a passwd entry");
-    unsafe { std::ffi::CStr::from_ptr((*pw).pw_name) }
-        .to_string_lossy()
-        .into_owned()
+    tddy_testing_commons::os_user::this_os_user().name
 }
 
 /// A daemon config for the current user; the host's `claude` is `/bin/cat` — a stub that works in a PTY without the real
@@ -348,7 +346,8 @@ async fn a_project_home_session_starts_a_claude_cli_session_on_the_model_it_name
         support::session_started_by(&world.service, &world.home, &started.result_json).await;
     let session_dir =
         tddy_core::session_lifecycle::unified_session_dir_path(world.sessions.path(), &new_id);
-    let meta = tddy_core::read_session_metadata(&session_dir).expect("session metadata");
+    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        .expect("session metadata");
     assert_eq!(
         meta.model.as_deref(),
         Some(TEST_MODEL),
@@ -496,9 +495,12 @@ fn sorted_names(names: &[&str]) -> Vec<String> {
 async fn a_project_home_session_is_offered_its_read_only_tools_and_the_project_home_tools() {
     // Given — the project's home session, which owns the work queue it was started with
     let world = a_project_home_world().await;
-    tddy_core::session_work_queue::SessionWorkQueues::new(world.sessions.path().join("sessions"))
-        .create_for_session(&world.home, THIS_PROJECT, 0)
-        .expect("the home session owns a queue");
+    tddy_core::session_work_queue::SessionWorkQueues::with_fs(
+        world.sessions.path().join("sessions"),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )
+    .create_for_session(&world.home, THIS_PROJECT, 0)
+    .expect("the home session owns a queue");
 
     // When
     let offered = offered_tool_names(&world, &world.home).await;

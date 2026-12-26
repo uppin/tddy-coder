@@ -107,8 +107,11 @@ fn a_service_with_coding_agents(
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
     // The stub stands for `claude` on the declared `PATH`.
     std::os::unix::fs::symlink(stub, stub_bin.join("claude")).unwrap();
-    let registry = tddy_coding_agent_specs::load_agent_registry(&sessions_base.join("tools"))
-        .expect("the agent registry loads");
+    let registry = tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        &sessions_base.join("tools"),
+    )
+    .expect("the agent registry loads");
     let host = Arc::new(
         minimal_service(config, sessions_base).with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
@@ -458,7 +461,7 @@ async fn sandboxed_session_child_is_alive_after_demo_tui_start() {
         .into_inner()
         .session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let pid = tddy_core::session_metadata::read_session_metadata(&session_dir)
+    let pid = tddy_core::session_metadata::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
         .expect("metadata")
         .pid
         .expect("pid");

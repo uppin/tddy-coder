@@ -405,8 +405,12 @@ async fn a_livekit_server() -> Result<LiveKitTestkit> {
         .parse_default_env()
         .is_test(true)
         .build();
-    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap(&rpc_log_dir, Box::new(inner))
-        .expect("RPC traffic collector init");
+    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap_on(
+        &rpc_log_dir,
+        Box::new(inner),
+        tddy_fs_testing::disk_fs(),
+    )
+    .expect("RPC traffic collector init");
     let _ = collector.install();
     log::debug!(
         "rpc_scenarios: RPC traffic log at {:?}",
@@ -1179,8 +1183,12 @@ async fn bidi_stream_survives_delay_without_app_reconnect() -> Result<()> {
         .is_test(true)
         .build();
     let rpc_log_dir = std::env::temp_dir().join("tddy-livekit-test-logs-refresh");
-    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap(&rpc_log_dir, Box::new(inner))
-        .expect("RPC traffic collector init");
+    let collector = tddy_livekit::rpc_log::RpcTrafficCollector::wrap_on(
+        &rpc_log_dir,
+        Box::new(inner),
+        tddy_fs_testing::disk_fs(),
+    )
+    .expect("RPC traffic collector init");
     let _ = collector.install();
 
     // When sending a message, waiting 2 seconds, then sending another message

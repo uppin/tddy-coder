@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use tddy_core::backend::MockBackend;
-use tddy_core::changeset::{write_changeset, Changeset};
+use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::runner::FlowRunner;
@@ -84,7 +84,7 @@ async fn tdd_interview_handoff_populates_plan_context() {
     const HANDOFF_MARKER: &str = "TDD_INTERVIEW_HANDOFF_CANNED_ANSWER_XYZZY";
 
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok_without_submit("interview turn complete");
     let plan_json = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task","todo_items":[{"id":"1","title":"Task","done":false}]}"##;
     backend.push_ok(plan_json);
@@ -119,7 +119,7 @@ async fn tdd_interview_handoff_populates_plan_context() {
         initial_prompt: Some("feature blurb SKIP_QUESTIONS".to_string()),
         ..Changeset::default()
     };
-    let _ = write_changeset(&session_dir, &init_cs);
+    let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
     let session = Session::new_from_task(
         "handoff1".to_string(),

@@ -10,7 +10,7 @@ use tddy_git_exec_contract::GitProgram;
 use std::time::Duration;
 use tddy_fs::Fs as _;
 
-use tddy_core::read_session_metadata;
+use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_rpc::Status;
 
@@ -40,7 +40,7 @@ pub fn is_daemon_managed_worktree(worktree: &Path) -> bool {
 /// records none. A changeset that cannot be read records nothing either: nothing is removed on a
 /// record this decision cannot read.
 pub fn records_its_own_worktree(session_dir: &Path, worktree: &Path) -> bool {
-    tddy_core::read_changeset(session_dir)
+    tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
         .ok()
         .and_then(|changeset| changeset.worktree)
         .is_some_and(|recorded| Path::new(&recorded) == worktree)
@@ -319,7 +319,7 @@ pub fn delete_session_directory_on(
         ));
     }
 
-    let metadata = match read_session_metadata(&session_dir) {
+    let metadata = match read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
         Ok(m) => Some(m),
         Err(e) => {
             log::warn!(
@@ -401,7 +401,7 @@ pub fn delete_session_directory_keeping_worktree(
             "session is not present on this daemon; use the daemon that owns it (check routing / host)",
         ));
     }
-    if let Ok(m) = read_session_metadata(&session_dir) {
+    if let Ok(m) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) {
         teardown_workspace_sandbox(fs, &session_dir, &m);
     }
     fs.remove_dir_all(&session_dir).map_err(|e| {
@@ -465,7 +465,7 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, dir, &metadata).unwrap();
     }
 
     /// Lower-level: non-empty session ids should be accepted once validation exists.
@@ -582,7 +582,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let dir = unified_session_dir_path(temp.path(), "cut-for-me");
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &tddy_core::Changeset {
                 worktree: Some("/repo/.worktrees/claude-cli-cut-for-me".to_string()),
@@ -607,7 +608,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let dir = unified_session_dir_path(temp.path(), "client-supplied");
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset(&dir, &tddy_core::Changeset::default()).unwrap();
+        tddy_core::write_changeset_on(&tddy_fs::DiskFs, &dir, &tddy_core::Changeset::default())
+            .unwrap();
 
         // When the checkout it was handed is asked about
         // Then it is nobody's to remove
@@ -623,7 +625,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let dir = unified_session_dir_path(temp.path(), "one-worktree");
         std::fs::create_dir_all(&dir).unwrap();
-        tddy_core::write_changeset(
+        tddy_core::write_changeset_on(
+            &tddy_fs::DiskFs,
             &dir,
             &tddy_core::Changeset {
                 worktree: Some("/repo/.worktrees/claude-cli-one-worktree".to_string()),
@@ -717,7 +720,7 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
 
         let r = delete_session_directory(
             &tddy_workspace_bins::git_stub::git_program(),
@@ -790,7 +793,7 @@ mod tests {
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata(&dir, &metadata).unwrap();
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).unwrap();
 
         // When — the session is deleted with no projects dir (external checkout, no project)
         let r = delete_session_directory(

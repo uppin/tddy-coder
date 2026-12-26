@@ -138,7 +138,8 @@ impl ADaemon {
         metadata.tmux_session = Some(tmux_session.to_string());
         metadata.codebase_daemon_instance_id = Some(CODEBASE_DAEMON.to_string());
         metadata.codebase_session_id = Some(CODEBASE_SESSION_ID.to_string());
-        tddy_core::write_session_metadata(&session_dir, &metadata).expect("write the metadata");
+        tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata)
+            .expect("write the metadata");
         session_dir
     }
 

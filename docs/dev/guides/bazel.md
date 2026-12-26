@@ -392,6 +392,17 @@ another package (`CARGO_MANIFEST_DIR/../<other>/…`) lists them as `test_data` 
 needs a target for them, as a `filegroup` while it is not on Bazel itself
 (`//packages/tddy-coding-agent-specs:specs`).
 
+A JavaScript package that owns a fixture a Rust test reads has a **file-only `BUILD.bazel`**: it declares
+`exports_files` of just those files, visible to the reading crate, and builds nothing (`tddy-web`,
+`tddy-session-create-web`, `tddy-workqueue-web`). Data one integration test needs goes in
+`per_test_data`. Add each exported file to `RUST_TEST_INPUTS` too, or a change to it is classified web-only
+([ci.md](./ci.md#rust-inputs-inside-web-packages)). The runfiles hold only declared files, so a test that asserts a directory is **absent**
+passes there whatever the checkout holds: give it the data that would contain it
+(`tddy-tool-engine`'s `work_queue_vocabulary` takes `//:workspace-cargo-files` and `//:js-package-manifests`,
+the latter for the JavaScript packages with no `BUILD.bazel`; a package with one is outside that
+glob, so `scripts/bazel-excluded-tests.test.ts` asks the checkout itself that the forbidden names are absent). Two runs of one test may be alive at once, from
+`--runs_per_test` or another worktree, so a fixture goes in a `tempfile::TempDir`, never a fixed `/tmp` path.
+
 A package with a `build.rs` takes `build_script = True`: the script runs as a `cargo_build_script`
 (`<name>-build-script`, build-dependencies from `[build-dependencies]`, the package's files as data, the
 package directory as its working directory) and its `OUT_DIR` output feeds the library and every test.

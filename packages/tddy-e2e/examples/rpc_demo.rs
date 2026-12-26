@@ -76,6 +76,7 @@ fn start_backend(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
         )),
         tddy_data_dir,
+        tddy_fs_testing::disk_fs(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);
@@ -148,7 +149,7 @@ fn connect_in_process(
     factory: &(dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync),
     mouse: bool,
 ) -> anyhow::Result<TerminalIO> {
-    let session = start_virtual_tui_session(factory, mouse)
+    let session = start_virtual_tui_session(tddy_fs_testing::disk_fs(), factory, mouse)
         .ok_or_else(|| anyhow::anyhow!("connect_view not available"))?;
     let VirtualTuiSession {
         input_tx,
@@ -236,7 +237,8 @@ fn connect_livekit(
     .map_err(|e| anyhow::anyhow!("client token: {}", e))?;
 
     // Start server participant
-    let terminal_service = TerminalServiceVirtualTui::new(factory, mouse);
+    let terminal_service =
+        TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, mouse);
     let shutdown_server = shutdown.clone();
     let url_s = url.clone();
     rt.spawn(async move {

@@ -25,7 +25,15 @@ use std::sync::Mutex;
 
 use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
-use tddy_work_queue::item_ops::repoint_work_item;
+use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
+
+/// The session stack at `dir`, read and written on disk.
+fn session(dir: &Path) -> SessionWorkQueue<'_> {
+    SessionWorkQueue {
+        fs: tddy_fs_testing::disk_fs(),
+        session_dir: dir,
+    }
+}
 
 const DEFAULT_BRANCH: &str = "master";
 /// The merged predecessor's branch — deleted from `origin` once its PR landed.
@@ -158,11 +166,16 @@ fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
         nodes,
         ..Default::default()
     });
-    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(dir, cs, cs_stack.clone());
+    tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+        cs,
+        cs_stack.clone(),
+    );
 }
 
 fn parents_of(dir: &Path, node_id: &str) -> Vec<String> {
-    tddy_changeset::work_queue_fixtures::stack_on_disk(dir)
+    tddy_changeset::work_queue_fixtures::stack_on_disk(std::sync::Arc::new(tddy_fs::DiskFs), dir)
         .node(node_id)
         .unwrap()
         .parents
@@ -175,7 +188,9 @@ fn parents_of(dir: &Path, node_id: &str) -> Vec<String> {
 fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent() {
     // Given — n1's PR merged on GitHub and its branch was deleted, but the plan still says "open";
     // n2 was never started, so it owns no branch
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -189,7 +204,7 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
     // When — the operator repoints n2 onto the default branch, which no parent owns
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -205,7 +220,9 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
 #[test]
 fn repointing_a_branchless_node_makes_no_github_call() {
     // Given — the same stranded node, which owns no branch
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -219,7 +236,7 @@ fn repointing_a_branchless_node_makes_no_github_call() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -237,7 +254,9 @@ fn repointing_a_branchless_node_makes_no_github_call() {
 #[test]
 fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
     // Given — n3 depends on n1 (branch deleted from origin, still recorded open) and n2 (open, pushed)
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -252,7 +271,7 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
     // When — the operator repoints onto the surviving predecessor's branch
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n3",
         DEFAULT_BRANCH,
@@ -269,7 +288,9 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
 fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
     // Given — n4 stacks on three predecessors, two of which are perfectly healthy: n2 owns the target
     // branch and n3 owns a different live one
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -285,7 +306,7 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n4",
         DEFAULT_BRANCH,
@@ -304,7 +325,9 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
 fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
     // Given — n1's plan status is "open" (the orchestrator agent never ran an assess pass) even though
     // its branch is gone; n2 owns a branch, so the git/PR half of the repoint also runs
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -318,7 +341,7 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
     // When
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -334,7 +357,9 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
 #[test]
 fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request() {
     // Given — n2 owns a branch and has an open PR of its own, so the git/PR half of the repoint runs
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -349,7 +374,7 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
     // `work_queue_repoint_acceptance.rs` covers)
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,
@@ -365,7 +390,9 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
 #[test]
 fn repointing_without_a_target_drops_merged_parents_only() {
     // Given — n2 depends on n1 (merged) and n3 (still open)
-    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir();
+    let tmp = tddy_changeset::work_queue_fixtures::a_stack_session_dir(std::sync::Arc::new(
+        tddy_fs::DiskFs,
+    ));
     let dir = tmp.path();
     write_stack(
         dir,
@@ -380,7 +407,7 @@ fn repointing_without_a_target_drops_merged_parents_only() {
     // When — no target is named, so the original rule applies
     repoint_work_item(
         &tddy_workspace_bins::git_stub::git_program(),
-        dir,
+        &session(dir),
         dir,
         "n2",
         DEFAULT_BRANCH,

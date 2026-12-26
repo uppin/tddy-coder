@@ -95,6 +95,8 @@ pub(crate) struct HostScope {
 
 /// Daemon-side implementation of `ScreenSharingService`.
 pub struct ScreenSharingServiceImpl {
+    /// The filesystem a session's metadata is read through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     user_resolver: UserResolver,
     sessions_base: SessionsBase,
     /// Optional daemon config — when set, `start_stream` spawns real bridge processes.
@@ -131,8 +133,13 @@ impl HostScope {
 }
 
 impl ScreenSharingServiceImpl {
-    pub fn new(user_resolver: UserResolver, sessions_base: SessionsBase) -> Self {
+    pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        user_resolver: UserResolver,
+        sessions_base: SessionsBase,
+    ) -> Self {
         Self {
+            fs,
             user_resolver,
             sessions_base,
             config: None,

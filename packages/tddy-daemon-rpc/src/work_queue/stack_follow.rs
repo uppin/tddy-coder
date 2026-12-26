@@ -654,8 +654,11 @@ impl super::WorkQueueRpcHandler {
 
     /// Every queue in `store` that has a group stack registered, across the registered projects.
     fn queues_with_registered_stacks(&self, store: &WorkQueueStore) -> Vec<WorkQueueAddress> {
-        let projects = tddy_projects::project_storage::read_projects(&store.projects_dir())
-            .unwrap_or_default();
+        let projects = tddy_projects::project_storage::read_projects_on(
+            &tddy_fs::DiskFs,
+            &store.projects_dir(),
+        )
+        .unwrap_or_default();
         projects
             .iter()
             .flat_map(|project| store.list(&project.project_id).unwrap_or_default())
@@ -864,10 +867,13 @@ mod tests {
 
         fn started(github: Arc<AScriptedGithub>) -> Self {
             let data = tempfile::tempdir().expect("temp data dir");
-            SessionWorkQueues::new(data.path().join("sessions"))
-                .create_for_session(OWNER, PROJECT, 0)
-                .expect("the owner gets its queue");
-            let store = WorkQueueStore::new(data.path());
+            SessionWorkQueues::with_fs(
+                data.path().join("sessions"),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )
+            .create_for_session(OWNER, PROJECT, 0)
+            .expect("the owner gets its queue");
+            let store = WorkQueueStore::with_fs(data.path(), std::sync::Arc::new(tddy_fs::DiskFs));
             store
                 .update(PROJECT, OWNER, |queue| *queue = the_grouped_stack())
                 .expect("the queue is filled");

@@ -11,7 +11,7 @@ use std::path::Path;
 
 use tddy_coding_agent_specs::{routed_agent, CodingAgentSpec};
 use tddy_core::provider_route::{choose_route, HarnessRoute, RouteSources};
-use tddy_core::{write_session_provider_account, SessionProviderAccount};
+use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
 use tddy_fs::write_atomic_with_mode;
 use tddy_rpc::Status;
 
@@ -129,7 +129,8 @@ pub fn start_cli_route(
     };
     let route = route_on_account(access, &routed_agent(spec), &account_id, model)?;
     let launch = write_cli_route(spec, &route, session_dir)?;
-    write_session_provider_account(
+    write_session_provider_account_on(
+        &tddy_fs::DiskFs,
         session_dir,
         &SessionProviderAccount {
             account_id,

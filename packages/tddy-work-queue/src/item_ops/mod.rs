@@ -4,11 +4,13 @@
 //! Split by concern; every public item is re-exported here, so `tddy_work_queue::item_ops::*` is the
 //! one path callers name.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
 use tddy_core::WorkflowError;
+use tddy_fs_contract::Fs;
 
 mod adopt;
 pub mod group_stack_sync;
@@ -36,9 +38,9 @@ pub use repoint::repoint_work_item;
 
 use order::next_display_order;
 
-/// Where a plan operation reads and writes its stack: a session (the stack its changeset names), or
-/// a record of the project's stack store addressed directly ([`StoredWorkQueue`]), as the daemon's
-/// stack tools do (`#orchestrators` 7/11).
+/// Where a plan operation reads and writes its stack: a session (the stack its changeset names,
+/// [`SessionWorkQueue`]), or a record of the project's stack store addressed directly
+/// ([`StoredWorkQueue`]), as the daemon's stack tools do (`#orchestrators` 7/11).
 pub trait WorkQueueHome {
     /// The stack, or `None` when its owner has planned none.
     fn read_stack(&self) -> Result<Option<WorkQueue>, WorkflowError>;
@@ -47,23 +49,19 @@ pub trait WorkQueueHome {
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError>;
 }
 
-impl WorkQueueHome for Path {
-    fn read_stack(&self) -> Result<Option<WorkQueue>, WorkflowError> {
-        tddy_core::changeset::read_session_stack(self)
-    }
-
-    fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError> {
-        tddy_core::changeset::update_stack_atomic(self, f)
-    }
+/// The stack a session's own changeset records, read and written through the caller's filesystem.
+pub struct SessionWorkQueue<'a> {
+    pub fs: Arc<dyn Fs>,
+    pub session_dir: &'a Path,
 }
 
-impl WorkQueueHome for PathBuf {
+impl WorkQueueHome for SessionWorkQueue<'_> {
     fn read_stack(&self) -> Result<Option<WorkQueue>, WorkflowError> {
-        self.as_path().read_stack()
+        tddy_core::changeset::read_session_stack(self.fs.clone(), self.session_dir)
     }
 
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError> {
-        self.as_path().update_stack(f)
+        tddy_core::changeset::update_stack_atomic(self.fs.clone(), self.session_dir, f)
     }
 }
 
@@ -222,6 +220,14 @@ mod test_support {
     use std::path::Path;
     use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 
+    /// The session stack at `dir`, read and written on disk.
+    pub(super) fn session(dir: &std::path::Path) -> super::SessionWorkQueue<'_> {
+        super::SessionWorkQueue {
+            fs: tddy_fs_testing::disk_fs(),
+            session_dir: dir,
+        }
+    }
+
     pub(super) use tddy_changeset::work_queue_fixtures::a_stack_session_dir;
 
     pub(super) fn a_node(node_id: &str, title: &str, parents: Vec<&str>) -> WorkItem {
@@ -270,7 +276,8 @@ mod test_support {
 
     /// The session at `dir` is a pr-stack orchestrator whose project holds `nodes`.
     pub(super) fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
-        tddy_core::changeset::write_changeset(
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
             dir,
             &Changeset {
                 recipe: Some("pr-stack".to_string()),
@@ -279,6 +286,7 @@ mod test_support {
         )
         .unwrap();
         tddy_changeset::work_queue_fixtures::seed_session_stack(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir,
             WorkQueue {
                 version: 1,
@@ -289,7 +297,10 @@ mod test_support {
     }
 
     pub(super) fn stack_on_disk(dir: &Path) -> WorkQueue {
-        tddy_changeset::work_queue_fixtures::stack_on_disk(dir)
+        tddy_changeset::work_queue_fixtures::stack_on_disk(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            dir,
+        )
     }
 
     pub(super) fn node_ids(dir: &Path) -> Vec<String> {

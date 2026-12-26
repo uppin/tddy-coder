@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
-use tddy_changeset::changeset::{read_changeset, write_changeset, Changeset};
+use tddy_changeset::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
 
 fn scratch(label: &str) -> PathBuf {
@@ -75,7 +75,7 @@ fn setup_worktree_reuses_existing_linked_worktree_when_changeset_omits_worktree_
         worktree_suggestion: Some("resume-wt".into()),
         ..Default::default()
     };
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
     let workflow_yaml = r#"
 run_optional_step_x: false
@@ -96,6 +96,7 @@ selected_branch_to_work_on: main
 
     let wt_first = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",
@@ -103,14 +104,15 @@ selected_branch_to_work_on: main
     .expect("first worktree setup");
 
     // Simulate resume: strip worktree path from changeset
-    let mut cs = read_changeset(&session_dir).unwrap();
+    let mut cs = read_changeset_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     cs.worktree = None;
     cs.repo_path = None;
-    write_changeset(&session_dir, &cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).unwrap();
 
     // When
     let wt_second = setup_worktree_for_session_with_integration_base(
         &git_program(),
+        &tddy_fs_testing::DiskFs,
         &repo,
         &session_dir,
         "origin/main",

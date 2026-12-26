@@ -179,6 +179,7 @@ pub(crate) fn ensure_worktree_for_session(
     let chain_base = cs.worktree_integration_base_ref.as_deref();
     match setup_worktree_for_session_with_optional_chain_base(
         git,
+        &tddy_fs::DiskFs,
         &repo_root,
         session_dir,
         chain_base,
@@ -263,6 +264,7 @@ pub(crate) fn before_green(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),

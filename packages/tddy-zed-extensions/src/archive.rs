@@ -14,7 +14,7 @@ use crate::error::ExtensionError;
 /// Writes the tar stream `reader` (already gunzipped) into `staged`, the partial directory of
 /// `extension`. The first refused entry stops the unpack; the caller removes `staged`.
 pub(crate) fn unpack_on<R: Read>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     reader: R,
     staged: &Path,
     extension: &str,
@@ -43,7 +43,7 @@ pub(crate) fn unpack_on<R: Read>(
 /// Writes one already-contained entry: a directory, a regular file, or a link whose target stays
 /// inside. Anything else is refused.
 fn write_entry<R: Read>(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     entry: &mut tar::Entry<'_, R>,
     staged: &Path,
     extension: &str,
@@ -90,7 +90,7 @@ fn write_entry<R: Read>(
 /// Refuses the first symlink under `root.join(rel)` that does not resolve to a path inside `root`;
 /// a dangling link cannot be shown to stay inside, so it is refused too.
 fn check_links_resolve_inside_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     rel: &Path,
     extension: &str,
@@ -106,12 +106,12 @@ fn check_links_resolve_inside_on(
         let meta = fs
             .metadata(&path)
             .map_err(|e| ExtensionError::io(&path, e))?;
-        if meta.kind == tddy_fs::FsKind::Symlink {
+        if meta.kind == tddy_fs_contract::FsKind::Symlink {
             match fs.canonicalize(&path) {
                 Ok(resolved) if resolved.starts_with(root) => {}
                 _ => return Err(unsafe_entry(extension, &entry)),
             }
-        } else if meta.kind == tddy_fs::FsKind::Dir {
+        } else if meta.kind == tddy_fs_contract::FsKind::Dir {
             check_links_resolve_inside_on(fs, root, &entry, extension)?;
         }
     }
@@ -160,7 +160,7 @@ fn link_stays_inside(link: &Path, target: &Path, hard: bool) -> bool {
 /// Whether any component of `rel` that exists under `staged` is a symlink, the last included.
 /// Writing or linking through one could land outside the tree.
 fn crosses_symlink_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     staged: &Path,
     rel: &Path,
 ) -> Result<bool, ExtensionError> {
@@ -169,7 +169,7 @@ fn crosses_symlink_on(
         if let Component::Normal(name) = part {
             walked.push(name);
             match fs.metadata(&walked) {
-                Ok(meta) if meta.kind == tddy_fs::FsKind::Symlink => return Ok(true),
+                Ok(meta) if meta.kind == tddy_fs_contract::FsKind::Symlink => return Ok(true),
                 Ok(_) => {}
                 Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
                 Err(e) => return Err(ExtensionError::io(&walked, e)),
@@ -193,7 +193,7 @@ fn link_target<R: Read>(
     }
 }
 
-fn create_parent(fs: &dyn tddy_fs::Fs, dest: &Path) -> Result<(), ExtensionError> {
+fn create_parent(fs: &dyn tddy_fs_contract::Fs, dest: &Path) -> Result<(), ExtensionError> {
     match dest.parent() {
         Some(parent) => fs
             .create_dir_all(parent)

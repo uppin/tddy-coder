@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_core::session_metadata::read_session_metadata;
+use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_sandbox_fixtures::process_is_alive;
@@ -89,8 +89,11 @@ fn a_service_with_coding_agents(
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
     // The stub stands for `claude` on the declared `PATH`.
     std::os::unix::fs::symlink(stub, stub_bin.join("claude")).unwrap();
-    let registry = tddy_coding_agent_specs::load_agent_registry(&sessions_base.join("tools"))
-        .expect("the agent registry loads");
+    let registry = tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        &sessions_base.join("tools"),
+    )
+    .expect("the agent registry loads");
     let host = Arc::new(
         minimal_service(config, sessions_base).with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(
@@ -213,7 +216,7 @@ async fn delete_sandbox_session_stops_child_and_removes_directory() {
         .expect("StartSession");
     let session_id = resp.into_inner().session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let meta = read_session_metadata(&session_dir).expect("metadata");
+    let meta = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("metadata");
     let pid = meta.pid.expect("pid recorded");
 
     // When
@@ -254,7 +257,7 @@ async fn resume_sandbox_session_respawns_and_updates_pid() {
         .into_inner()
         .session_id;
     let session_dir = sessions_tmp.path().join("sessions").join(&session_id);
-    let old_pid = read_session_metadata(&session_dir)
+    let old_pid = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
         .expect("metadata")
         .pid
         .expect("pid");
@@ -270,7 +273,8 @@ async fn resume_sandbox_session_respawns_and_updates_pid() {
         .expect("ResumeSession must succeed");
 
     // Then
-    let new_meta = read_session_metadata(&session_dir).expect("metadata after resume");
+    let new_meta =
+        read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).expect("metadata after resume");
     let new_pid = new_meta.pid.expect("new pid");
     assert_ne!(old_pid, new_pid, "resume must spawn a fresh sandbox child");
     assert!(process_is_alive(new_pid));

@@ -29,8 +29,9 @@ impl tddy_core::toolcall::ConversationSpawnHandler for GrillMeConversationSpawnH
 
         // Inherit the orchestrator's model — the daemon has no standalone model default and an
         // empty model is rejected by the spawn path.
-        let meta = tddy_core::read_session_metadata(&self.orchestrator_session_dir)
-            .map_err(|e| format!("failed to read orchestrator session metadata: {e}"))?;
+        let meta =
+            tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &self.orchestrator_session_dir)
+                .map_err(|e| format!("failed to read orchestrator session metadata: {e}"))?;
         let model = meta
             .model
             .clone()

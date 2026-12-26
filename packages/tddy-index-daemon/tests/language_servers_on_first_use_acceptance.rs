@@ -238,7 +238,10 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
         tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
-        .with_installed_extensions(&ExtensionsDir::under_data_dir(data))
+        .with_installed_extensions(
+            tddy_fs_testing::disk_fs(),
+            &ExtensionsDir::under_data_dir(data),
+        )
         .expect("the extensions register");
     assert!(
         failures.is_empty(),
@@ -251,6 +254,7 @@ fn a_host_with_the_extensions_under(data: &Path) -> AHost {
     );
     let entry = build_code_index_entry_with_supports(
         CodeIndexPorts {
+            fs: tddy_fs_testing::disk_fs(),
             servers: servers.clone(),
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },
@@ -275,6 +279,7 @@ fn a_rust_host_letting_servers_go_after(idle_limit: Duration) -> AHost {
     allow.allow(LanguageId::RUST, spec);
     let servers = LspRegistry::new(allow, TaskRegistry::new(), idle_limit);
     let entry = build_code_index_entry(CodeIndexPorts {
+        fs: tddy_fs_testing::disk_fs(),
         servers: servers.clone(),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     });

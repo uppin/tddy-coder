@@ -52,6 +52,7 @@ pub(crate) fn before_merged_red(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -122,6 +123,7 @@ pub(crate) fn before_refactor(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -209,8 +211,12 @@ mod tests {
     fn a_session_with_a_prd() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temporary directory");
         std::fs::write(dir.path().join("PRD.md"), "# PRD\n\nDo the thing.\n").expect("a PRD");
-        tddy_core::changeset::write_changeset(dir.path(), &Changeset::default())
-            .expect("a changeset");
+        tddy_core::changeset::write_changeset_on(
+            &tddy_fs::DiskFs,
+            dir.path(),
+            &Changeset::default(),
+        )
+        .expect("a changeset");
         dir
     }
 

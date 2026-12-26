@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use tddy_agent_backend::provider_route::{HarnessRoute, RouteFile, RouteSecret};
 use tddy_agent_backend::provider_route_file::{
-    load_route_file, route_from_json, route_to_json, PROVIDER_ROUTE_FILENAME,
+    load_route_file_on, route_from_json, route_to_json, PROVIDER_ROUTE_FILENAME,
 };
 
 fn a_route() -> HarnessRoute {
@@ -51,7 +51,7 @@ fn an_owner_only_route_file_loads() {
     let (_dir, path) = written_with_mode(0o600);
 
     // When
-    let loaded = load_route_file(&path).expect("loads");
+    let loaded = load_route_file_on(&tddy_fs_testing::DiskFs, &path).expect("loads");
 
     // Then
     assert_eq!(loaded, a_route());
@@ -63,7 +63,7 @@ fn tddy_coder_refuses_a_route_file_others_can_read() {
     let (_dir, path) = written_with_mode(0o644);
 
     // When
-    let refusal = load_route_file(&path).expect_err("refused");
+    let refusal = load_route_file_on(&tddy_fs_testing::DiskFs, &path).expect_err("refused");
 
     // Then
     assert!(refusal.contains("readable"), "{refusal}");

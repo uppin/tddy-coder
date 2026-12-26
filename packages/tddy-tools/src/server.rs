@@ -709,7 +709,7 @@ impl PermissionServer {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match create_pull_request_via_rest_api(&params, &token) {
+        match create_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
             Ok(n) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -756,7 +756,7 @@ impl PermissionServer {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
-        match update_pull_request_via_rest_api(&params, &token) {
+        match update_pull_request_via_rest_api(&tddy_fs::DiskFs, &params, &token) {
             Ok(()) => {
                 log::debug!(
                     target: "tddy_tools::server",
@@ -2545,6 +2545,7 @@ mod tests {
                     let (tx, _rx) = std::sync::mpsc::sync_channel(1);
                     while let Ok((stream, _)) = listener.accept().await {
                         let service = tddy_core::toolcall::ToolcallRpcService::new(
+                            std::sync::Arc::new(tddy_fs::DiskFs),
                             tx.clone(),
                             std::sync::Arc::new(None),
                             std::sync::Arc::new(None),

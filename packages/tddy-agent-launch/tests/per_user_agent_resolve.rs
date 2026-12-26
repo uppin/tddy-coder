@@ -89,7 +89,8 @@ async fn resolve_for_user_finds_an_agent_binary_under_the_target_users_home_via_
     // user shell reporting `/home/mantas/.local/bin/claude`
     let empty_tools_dir = tempfile::tempdir().expect("tempdir");
     let bin_dir = tempfile::tempdir().expect("tempdir");
-    let registry = load_agent_registry(empty_tools_dir.path()).expect("load builtin agents");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, empty_tools_dir.path())
+        .expect("load builtin agents");
     let host = no_coding_agents();
     let agents = HostCodingAgents::try_new(
         registry,
@@ -124,7 +125,8 @@ async fn resolve_for_user_returns_unresolvable_when_user_shell_cannot_find_the_b
     // and a user shell where `command -v` exits 1 (not installed for that user)
     let empty_tools_dir = tempfile::tempdir().expect("tempdir");
     let bin_dir = tempfile::tempdir().expect("tempdir");
-    let registry = load_agent_registry(empty_tools_dir.path()).expect("load builtin agents");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, empty_tools_dir.path())
+        .expect("load builtin agents");
     let agents = HostCodingAgents::try_new(
         registry,
         stub_daemon_dep_host(write_executable_stub(bin_dir.path())),

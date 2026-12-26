@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tddy_core::changeset::{
-    link_work_item_to_session, read_changeset, write_changeset, Changeset, ChangesetState,
+    link_work_item_to_session, read_changeset_on, write_changeset_on, Changeset, ChangesetState,
     WorkItem, WorkQueue,
 };
 use tddy_core::session_chain::spawn_chain_child_worktree;
@@ -100,6 +100,7 @@ fn spawn_chain_child_sets_orchestrator_session_id() {
         ..Default::default()
     });
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
         orch_cs,
         orch_cs_stack.clone(),
@@ -114,7 +115,7 @@ fn spawn_chain_child_sets_orchestrator_session_id() {
         branch_suggestion: Some("feature/child-n1".into()),
         ..Changeset::default()
     };
-    write_changeset(&child_dir, &child_cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &child_dir, &child_cs).unwrap();
 
     // When — spawn_chain_child_worktree sets integration base from orchestrator's branch
     let result = spawn_chain_child_worktree(
@@ -162,6 +163,7 @@ fn link_work_item_sets_session_id_and_branch() {
         ..Default::default()
     });
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
         cs,
         cs_stack.clone(),
@@ -169,6 +171,7 @@ fn link_work_item_sets_session_id_and_branch() {
 
     // When
     link_work_item_to_session(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &orch_dir,
         "n1",
         "child-session-id-abc",
@@ -177,7 +180,10 @@ fn link_work_item_sets_session_id_and_branch() {
     .expect("link_work_item_to_session must succeed");
 
     // Then
-    let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(&orch_dir);
+    let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &orch_dir,
+    );
     let _ = fs::remove_dir_all(&base);
     let n1 = stack.node("n1").expect("n1 must exist");
     assert_eq!(
@@ -216,10 +222,10 @@ fn dag_child_orchestrator_id_always_points_at_orchestrator() {
         // previous_session_id lives in SessionMetadata, not Changeset — omit here
         ..Changeset::default()
     };
-    write_changeset(&n2_child_dir, &n2_cs).unwrap();
+    write_changeset_on(&tddy_fs::DiskFs, &n2_child_dir, &n2_cs).unwrap();
 
     // When — read back
-    let loaded = read_changeset(&n2_child_dir).unwrap();
+    let loaded = read_changeset_on(&tddy_fs::DiskFs, &n2_child_dir).unwrap();
     let _ = fs::remove_dir_all(&base);
 
     // Then
