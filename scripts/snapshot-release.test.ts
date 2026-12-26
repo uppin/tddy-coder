@@ -218,7 +218,10 @@ describe("release text", () => {
     // Then
     expect(notes).toContain(SHA);
     expect(notes).toContain("2026-12-04T01:30:00Z");
-    expect(notes).toContain("glibc 2.35");
+    expect(notes).toContain(
+      "glibc floor of the command-line binaries: glibc 2.35 — each smoke-ran on stock Ubuntu 22.04 and 24.04",
+    );
+    expect(notes).toContain("the desktop bundles need Ubuntu 22.04's glibc 2.35");
     expect(notes).toContain("https://github.com/uppin/tddy-coder/actions/runs/1");
     expect(notes).toContain(`${"a".repeat(64)}  tddy-snapshot-amd64.deb`);
     expect(notes).toContain(`${"b".repeat(64)}  tddy-web-snapshot.tar.gz`);

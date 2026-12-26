@@ -39,8 +39,9 @@ https://github.com/uppin/tddy-coder/releases/download/snapshot/<asset>
 Asset file names never contain the commit, so `/releases/download/snapshot/<asset>`
 URLs stay stable; only the `.deb`'s *package version* does. The release notes
 state the glibc floor of the command-line binaries, the newest glibc symbol any
-of them requires (2.25 as of 2026-12-26; at most 2.31, the sysroot's) — and
-every shipped binary ran on stock Ubuntu 22.04 and 24.04.
+of them requires (2.25 as of 2026-12-26; at most 2.31, the sysroot's) — each
+of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles need
+22.04's glibc 2.35.
 
 ## What master CI builds
 

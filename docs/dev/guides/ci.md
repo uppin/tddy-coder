@@ -828,8 +828,9 @@ Bullseye sysroot's. The check prints the **glibc floor** — the highest
 tarball (restoring mode 755, which the artifact download drops) and smoke-run
 every binary **out of the tarball** on stock `ubuntu:22.04` and `ubuntu:24.04`.
 The smoke proves the loader and every shared library resolve; a binary that is
-not executable (exit 126), cannot start (127) or dies by a signal fails the run
-and nothing is published. (It does not require `--version` to exit 0:
+not executable (exit 126), cannot start (127) or dies by a signal (128 and
+above) fails the run and nothing is published; `tddy-remote-git-repo` alone may
+answer 128, its own exit for a request that is not git's. (It does not require `--version` to exit 0:
 `tddy-askpass` refuses any non-askpass prompt and `tddy-git-clone` any
 non-clone command line, both by design.) The jobs take `bun` from
 `oven-sh/setup-bun` and `readelf`, `dpkg-deb`, `node`, `curl` and `tar` from the

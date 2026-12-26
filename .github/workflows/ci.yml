@@ -1002,7 +1002,7 @@ jobs:
       - name: Build the snapshot tarball
         run: |
           set -euo pipefail
-          # The artifact service keeps no file mode; the archive hands the binaries on runnable.
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
           chmod 0755 release-set/tddy-* release-set/examples/*
           cp install daemon.yaml.production supervisor.yaml.production release-set/
           cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
@@ -1011,8 +1011,8 @@ jobs:
       # The smoke runs what the tarball holds. It proves the loader, interpreter and every needed
       # shared library resolve on a stock distribution; what the binary thinks of `--version` is its
       # own business — tddy-askpass refuses any non-askpass prompt and tddy-git-clone any non-clone
-      # command line, both by design. Only 126 (not executable), 127 (exec/loader failure) and a
-      # death by signal are red.
+      # command line, both by design. Red are 126 (not executable), 127 (exec/loader failure) and
+      # 128 and above (death by a signal), except tddy-remote-git-repo's own 128.
       - name: Smoke the binaries on stock Ubuntu 22.04 and 24.04
         run: |
           set -euo pipefail
@@ -1035,7 +1035,11 @@ jobs:
                   timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
                   rc=$?
                   set -e
-                  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -gt 128 ]; then
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
                     echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
                     cat /tmp/out.txt
                     exit 1
@@ -1141,7 +1145,7 @@ jobs:
       - name: Build the snapshot tarball
         run: |
           set -euo pipefail
-          # The artifact service keeps no file mode; the archive hands the binaries on runnable.
+          # The artifact download restores no file mode; the archive hands the binaries on runnable.
           chmod 0755 release-set/tddy-* release-set/examples/*
           cp install daemon.yaml.production supervisor.yaml.production release-set/
           cp packages/tddy-daemon/apparmor/tddy-daemon release-set/apparmor-tddy-daemon
@@ -1169,7 +1173,11 @@ jobs:
                   timeout 10 "/set/$BIN" --version > /dev/null 2> /tmp/out.txt
                   rc=$?
                   set -e
-                  if [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -gt 128 ]; then
+                  # 128 is what tddy-remote-git-repo answers to any command line that is not
+                  # a git request, and it alone may.
+                  if [ "$BIN" = tddy-remote-git-repo ] && [ "$rc" -eq 128 ]; then
+                    :
+                  elif [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] || [ "$rc" -ge 128 ]; then
                     echo "::error::$BIN could not run (exit $rc: not executable, not loadable or crashed)"
                     cat /tmp/out.txt
                     exit 1
