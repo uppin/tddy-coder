@@ -54,7 +54,7 @@ impl Presenter {
                             log::warn!("grill ask answers: create_dir_all {}: {}", wf.display(), e);
                         } else {
                             let path = wf.join("grill_ask_answers.txt");
-                            if let Err(e) = tddy_fs::write_atomic(&path, &answers) {
+                            if let Err(e) = self.fs.write_atomic(&path, answers.as_bytes(), None) {
                                 log::warn!("grill ask answers: write {}: {}", path.display(), e);
                             } else {
                                 log::debug!(

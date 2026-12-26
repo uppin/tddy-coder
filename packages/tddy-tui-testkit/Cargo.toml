@@ -13,6 +13,7 @@ anyhow = "1"
 log = "0.4"
 
 [dev-dependencies]
+tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-core = { path = "../tddy-core" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 uuid = { version = "1", features = ["v4"] }

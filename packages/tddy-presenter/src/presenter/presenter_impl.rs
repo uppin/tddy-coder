@@ -51,7 +51,7 @@ pub struct Presenter {
     /// Tddy data directory root — passed to workflow runner to avoid global state.
     tddy_data_dir: PathBuf,
     /// The filesystem port the presenter's file I/O runs through.
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// Milliseconds since the Unix epoch, for agent-activity timestamps.
@@ -256,6 +256,7 @@ mod tests {
             std::sync::Arc::new(crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe)
                 as std::sync::Arc<dyn WorkflowRecipe>,
             tmp.path().to_path_buf(),
+            tddy_fs_testing::disk_fs(),
         )
     }
 
@@ -307,6 +308,7 @@ mod tests {
             std::sync::Arc::new(crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe)
                 as std::sync::Arc<dyn WorkflowRecipe>,
             tmp.path().to_path_buf(),
+            tddy_fs_testing::disk_fs(),
         )
         .with_broadcast(tx);
         p.set_agent_activity_context(session_dir.clone(), None, "coder");
@@ -331,7 +333,7 @@ mod tests {
         p.poll_workflow();
 
         // Then — the running and completed rows coalesce into one completed call on disk
-        let records = read_agent_activity_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+        let records = read_agent_activity_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
         assert_eq!(
             records.len(),
             1,
@@ -491,7 +493,7 @@ mod tests {
         let tmp = tmp.path();
         let mut cs = crate::changeset::Changeset::default();
         cs.state.session_id = Some("agent-session-42".to_string());
-        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {
             error_message: "test error".to_string(),
@@ -523,7 +525,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let tmp = tmp.path();
         let cs = crate::changeset::Changeset::default(); // session_id is None
-        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {
             error_message: "test error".to_string(),
@@ -571,7 +573,7 @@ mod tests {
             created_at: "2026-03-21T12:00:00Z".to_string(),
             system_prompt_file: None,
         });
-        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.current_goal = Some("evaluate".to_string());
         p.state.mode = AppMode::ErrorRecovery {
@@ -616,7 +618,7 @@ mod tests {
             created_at: "2026-03-21T12:00:00Z".to_string(),
             system_prompt_file: None,
         });
-        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, tmp, &cs).unwrap();
         p.workflow.output_dir = Some(tmp.to_path_buf());
         p.state.current_goal = Some("validate".to_string());
         p.state.mode = AppMode::ErrorRecovery {
@@ -655,7 +657,7 @@ mod tests {
         let resume_id = "resume-from-plan-dir";
         let mut cs = crate::changeset::Changeset::default();
         cs.state.session_id = Some(resume_id.to_string());
-        crate::changeset::write_changeset_on(&tddy_fs::DiskFs, tmp_plan, &cs).unwrap();
+        crate::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, tmp_plan, &cs).unwrap();
         p.workflow.output_dir = Some(tmp_wrong.to_path_buf());
         p.workflow.session_dir = Some(tmp_plan.to_path_buf());
         p.state.mode = AppMode::ErrorRecovery {
@@ -1120,6 +1122,7 @@ mod tests {
             "opus",
             Arc::new(EmptyPresenterTestRecipe),
             tmp.clone(),
+            tddy_fs_testing::disk_fs(),
         )
         .with_recipe_resolver(resolver);
         let backend = SharedBackend::stub();

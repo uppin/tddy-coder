@@ -1735,6 +1735,7 @@ fn run_daemon(
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str)),
             recipe_arc_for_args(args)?,
             tddy_data_dir.clone(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
@@ -3140,7 +3141,13 @@ fn run_full_workflow_tui(
                 .model
                 .as_deref()
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(a));
-            Presenter::new(a, m, recipe_arc_for_args(args)?, tddy_data_dir.clone())
+            Presenter::new(
+                a,
+                m,
+                recipe_arc_for_args(args)?,
+                tddy_data_dir.clone(),
+                tddy_fs_testing::disk_fs(),
+            )
         }
         None => {
             let m = args
@@ -3152,6 +3159,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(args)?,
                 tddy_data_dir.clone(),
+                tddy_fs_testing::disk_fs(),
             )
         }
     }

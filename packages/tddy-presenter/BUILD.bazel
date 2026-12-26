@@ -6,7 +6,7 @@ tddy_rust_crate(
         "//packages/tddy-agent-backend",
         "//packages/tddy-agent-skills",
         "//packages/tddy-changeset",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-log",
         "//packages/tddy-session-store",
         "//packages/tddy-session-worktree",
