@@ -933,7 +933,9 @@ cancels whatever is running without anything having changed, and a type query ca
 with `ContentModified` until the next edit, however long the client waits. Its own diagnostics of an open document are
 enough: in 303 replays of one recorded session 7 left the server unable to answer a code action, and none of 302 did
 with priming off. Every rust-analyzer the workspace starts is told so (`rust_analyzer_settings` in `tddy-lsp`). The
-caches priming filled ahead of time are filled by the first query that needs them.
+caches priming filled ahead of time are filled by the first query that needs them: on this repository the first
+reference search on a server nobody warmed takes about two minutes instead of about 40 s. A one-shot restructure pays
+that inside its 600 s request limit. A [warm](warm-code-intelligence-daemon.md) daemon pays it before it says ready.
 
 **Nothing that needs types is asked of a loading server**, which answers from what it has read so far. Hover, rename,
 code actions, references, semantic tokens and pull diagnostics are held while the server says it is loading, before

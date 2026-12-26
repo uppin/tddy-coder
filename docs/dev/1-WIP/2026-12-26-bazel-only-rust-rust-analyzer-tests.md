@@ -18,6 +18,7 @@
   believes a loading server
 - **tddy-lsp** (`packages/tddy-lsp`): a server that exits fails its requests; rust-analyzer is started with cache
   priming off
+- **tddy-index-daemon** (`packages/tddy-index-daemon`): `Warm` says ready only after it has searched the symbols
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
 
 ## Related Feature Documentation
@@ -111,7 +112,9 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 - [x] An empty outline from a loading server is not believed: the engine waits, bounded by the loading silence
 - [x] A document that is not on disk is closed only once the server has loaded
 - [x] Nothing that needs types is asked of a loading server
-- [ ] rust-analyzer is started with cache priming off, by the restructure crate and `LspAllowList::rust_only`
+- [x] rust-analyzer is started with cache priming off, by the restructure crate and `LspAllowList::rust_only`
+- [x] `Warm` says ready only after the symbol searches that make a first reference search fast, and fails if
+  either is not answered
 
 ## Technical Changes
 
@@ -127,7 +130,8 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 
 - **User-facing**: before this, a restructure started on a cold server could move code without updating its
   callers, a rust-analyzer that exited left the command waiting in silence, and a cold server could refuse a query
-  for good once it had loaded.
+  for good once it had loaded. A warm now takes longer (about 42 s on this repository) and leaves the next reference
+  search fast; on a server nobody warmed, the first one takes about two minutes.
 
 - **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
@@ -175,7 +179,27 @@ None recorded yet.
   answers (measured: 7 of 303 replayed sessions with priming, 0 of 302 without). Rejected: `diagnostics.enable = false`
   also takes away the diagnostics a client pulls; advertising pull diagnostics stops only the server's own computation,
   not a query in flight from any caller, and needs `tddy-lsp` to merge `cargo check`'s pushed findings; opening the
-  document only after the load covers the engine alone, and no reload.
+  document only after the load covers the engine alone, and no reload. Accepted by the orchestrator, 2026-12-26.
+- **`Warm` searches the symbols of the workspace (`""`) and of its dependencies (`*`)**, and either one failing fails
+  it, because with priming off a loaded server computes each crate on first use (orchestrator, 2026-12-26). Neither
+  query names anything, so both mean the same in every workspace, and no one query covers both. Each is bounded by
+  the client's 600 s request limit; no caller puts a limit on the warm itself (`tddy-tools restructure warm`,
+  `run-index-daemon --warm`, the daemon's code session). Seconds from starting the server on this repository (2760
+  crates in the project, a developer host, load 3-22):
+
+  | | graph loaded | warming | first find-references | first rename | second find-references |
+  |---|---|---|---|---|---|
+  | priming on, no warm query | 45-53 | - | 38-42 | 0.5-1.5 | 2-3 |
+  | priming off, no warm query | 4-6 | - | 114-115 | 5 | 26-27 |
+  | `""` alone | 4 | 26-27 | 62-64 | 0.4 | 2 |
+  | `*` alone | 4 | 21 | 56 | 4.7 | 27 |
+  | `""` and `*` (chosen) | 4 | 42 | 47 | 0.4 | 2 |
+  | `""`, then references on the first symbol it found | 3 | 50 | 44 | 0.6 | 1.9 |
+
+  The last row is not clearly better and needs a symbol picked from the results. A warm over a symbol name of this
+  repository (`workspace/symbol TaskRegistry`) left the first find-references at 67 s. What could win the rest back
+  later: priming on, with the server's own diagnostics turned into pulled ones and every caller held while the
+  server loads (78 of 78 pull replays answered when the replays were stopped).
 - Type requests are held in the engine before every send, rather than raising the `ContentModified` retry count: a
   loading server answers from part of the crate graph. This was first written as the fix for
   `extract_method_guard_lift`; it is not, and the suite failed again with it in place. The index daemon's navigation
