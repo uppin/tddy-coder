@@ -20,7 +20,7 @@ use crate::Result;
 
 impl DetachServer for RustBackend {
     fn span(&mut self, op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Range> {
-        let range = span_of(&op.anchor, workspace.root, self)?;
+        let range = span_of(workspace.fs, &op.anchor, workspace.root, self)?;
         // `span_of` opens and closes the documents it reads, and the close hands back the projection
         // the run staged for this operation's own documents, so it is staged again for them.
         self.stage_projection(workspace)?;

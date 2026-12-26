@@ -8,11 +8,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::apply::hash_file;
+use crate::apply::hash_file_on;
 use crate::item_anchor::{self, has_item_anchors};
 use crate::journal::{Journal, OpStatus};
 use crate::plan::Plan;
-use crate::plan_store::pending_digest;
+use crate::plan_store::{pending_digest, PlanStore};
 use crate::registry::BackendRegistry;
 use crate::{RestructureError, Result};
 
@@ -28,6 +28,7 @@ use super::Options;
 /// it: the run's edits have been rolled back since, so the plan describes a tree that no longer
 /// exists. With no file to compare there is nothing to call undone.
 pub(super) fn written_by_run(
+    fs: &dyn tddy_fs_contract::Fs,
     journal: &Journal,
     root: &Path,
     paths: &super::StatePaths,
@@ -38,7 +39,7 @@ pub(super) fn written_by_run(
     let Some(last) = journal.last_completed() else {
         return Ok(None);
     };
-    let undone = every_file_is_back(root, &digests_before_the_run(journal))?;
+    let undone = every_file_is_back(fs, root, &digests_before_the_run(journal))?;
     Ok(Some(crate::WrittenByRun {
         last_applied: last.op,
         last_applied_id: last.op_id.as_ref().map(ToString::to_string),
@@ -50,6 +51,15 @@ pub(super) fn written_by_run(
             .to_string(),
         undone,
     }))
+}
+
+/// [`written_by_run`] for a plan `store` holds, boxed as the stale-operation refusal carries it.
+pub(super) fn written_by(
+    store: &PlanStore,
+    journal: &Journal,
+    paths: &super::StatePaths,
+) -> Result<Option<Box<crate::WrittenByRun>>> {
+    Ok(written_by_run(store.fs(), journal, store.root(), paths)?.map(Box::new))
 }
 
 /// Every file `journal`'s completed records name, with the digest it had before the run first
@@ -68,10 +78,14 @@ fn digests_before_the_run(journal: &Journal) -> BTreeMap<&str, &str> {
 
 /// Whether `before_the_run` names at least one file and every one hashes, under `root`, to the
 /// digest it names. Every file is hashed, so one that can no longer be read is refused.
-fn every_file_is_back(root: &Path, before_the_run: &BTreeMap<&str, &str>) -> Result<bool> {
+fn every_file_is_back(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    before_the_run: &BTreeMap<&str, &str>,
+) -> Result<bool> {
     let mut back = !before_the_run.is_empty();
     for (path, digest) in before_the_run {
-        back &= hash_file(&root.join(path))? == *digest;
+        back &= hash_file_on(fs, &root.join(path))? == *digest;
     }
     Ok(back)
 }
@@ -153,6 +167,7 @@ pub(super) fn refuse_a_plan_the_journal_cannot_vouch_for(
 /// The earlier ones are done: their items were edited by the operations themselves, so resolving
 /// them would refuse on a fingerprint that has rightly moved on.
 pub(super) fn lower_pending(
+    fs: &dyn tddy_fs_contract::Fs,
     plan: &Plan,
     start: usize,
     root: &Path,
@@ -166,7 +181,7 @@ pub(super) fn lower_pending(
     if !has_item_anchors(&pending) {
         return Ok(plan.clone());
     }
-    let lowered = item_anchor::resolve_item_anchors(&pending, root, registry)?;
+    let lowered = item_anchor::resolve_item_anchors(fs, &pending, root, registry)?;
     let mut ops = plan.ops[..done].to_vec();
     ops.extend(lowered.ops);
     Ok(Plan {
@@ -178,7 +193,7 @@ pub(super) fn lower_pending(
 #[cfg(test)]
 mod written_by_run_tests {
     use super::*;
-    use crate::apply::hash_file;
+    use crate::apply::hash_file_on;
     use crate::edit::{FileEdit, WorkspaceEdit};
     use crate::journal::JournalRecord;
     use crate::runner::StatePaths;
@@ -190,7 +205,7 @@ mod written_by_run_tests {
         let digest_of = |text: &str| {
             let file = root.join("digest.tmp");
             std::fs::write(&file, text).unwrap();
-            let digest = hash_file(&file).unwrap();
+            let digest = hash_file_on(&tddy_fs_testing::DiskFs, &file).unwrap();
             std::fs::remove_file(&file).unwrap();
             digest
         };
@@ -219,7 +234,9 @@ mod written_by_run_tests {
             JournalRecord::completed(0, None, edit, pre, post, Vec::new(), Vec::new()),
             JournalRecord::plan_synced(0, None, "digest".to_string()),
         ] {
-            journal.append(&file, record).unwrap();
+            journal
+                .append_on(&tddy_fs_testing::DiskFs, &file, record)
+                .unwrap();
         }
         journal
     }
@@ -245,9 +262,9 @@ mod written_by_run_tests {
         let paths = StatePaths::for_plan(root, Path::new("plan.jsonl")).unwrap();
 
         // When the journal is asked who wrote the plan, with the file restored and then not
-        let restored = written_by_run(&journal, root, &paths).unwrap();
+        let restored = written_by_run(&tddy_fs_testing::DiskFs, &journal, root, &paths).unwrap();
         std::fs::write(root.join("src/a.rs"), "two\n").unwrap();
-        let left = written_by_run(&journal, root, &paths).unwrap();
+        let left = written_by_run(&tddy_fs_testing::DiskFs, &journal, root, &paths).unwrap();
 
         // Then both name operation 0, and only the restored tree is undone
         assert_eq!(
@@ -271,7 +288,7 @@ mod written_by_run_tests {
         let paths = StatePaths::for_plan(root, Path::new("plan.jsonl")).unwrap();
 
         // When the journal is asked who wrote the plan
-        let run = written_by_run(&journal, root, &paths).unwrap();
+        let run = written_by_run(&tddy_fs_testing::DiskFs, &journal, root, &paths).unwrap();
 
         // Then it names operation 0, and does not say its edits were undone
         assert_eq!(

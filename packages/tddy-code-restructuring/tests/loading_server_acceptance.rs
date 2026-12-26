@@ -69,8 +69,13 @@ impl AFakeServer {
     }
 
     fn a_backend(&self) -> RustBackend {
-        RustBackend::from_lsp_client(Arc::clone(&self.client), None, self.narration.sink())
-            .with_wait_heartbeat(A_SHORT_HEARTBEAT)
+        RustBackend::from_lsp_client(
+            Arc::clone(&self.client),
+            None,
+            self.narration.sink(),
+            tddy_fs_testing::disk_fs(),
+        )
+        .with_wait_heartbeat(A_SHORT_HEARTBEAT)
     }
 
     /// Until a backend says it is waiting out the server's load in `stage`, or `work` has ended
@@ -199,7 +204,7 @@ fn surveying_the_callers_of_the_module(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         let declared = backend
             .module_references()
@@ -415,7 +420,7 @@ fn renaming_foo(mut backend: RustBackend, root: &Path) -> Renaming {
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         let outcome = backend.resolve(&a_rename_of_foo(), &workspace);
         (backend, outcome)

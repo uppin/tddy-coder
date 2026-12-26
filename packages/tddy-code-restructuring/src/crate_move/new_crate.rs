@@ -247,7 +247,7 @@ pub(crate) fn created_by_earlier_operations(
         let seeded = Workspace {
             root: workspace.root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: workspace.fs,
         };
         let home = super::preconditions::home_of_anchor(&seeded, &op.anchor)?;
         let origin = Destination::read_in(&seeded, &home.crate_dir)?;
@@ -255,7 +255,7 @@ pub(crate) fn created_by_earlier_operations(
             continue;
         }
         let skeleton = creation.skeleton(&seeded, &origin)?;
-        overlay.record(workspace.root, &skeleton.creation())?;
+        overlay.record(workspace.fs, workspace.root, &skeleton.creation())?;
     }
     Ok(overlay)
 }
