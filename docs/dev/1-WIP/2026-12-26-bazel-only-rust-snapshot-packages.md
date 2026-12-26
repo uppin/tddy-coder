@@ -69,7 +69,7 @@ The first push of this PR carries the surface below and the failing tests under 
 ## Green wave
 
 **Wave:** 2 of 4
-**Greenable independently:** no — it needs 1/16 release-build (#1398) to deliver the release set in the `tddy-release-<triple>` artifacts, built by Bazel
+**Greenable independently:** yes, since #1398 landed on 2026-12-26 — it needs 1/16 release-build to deliver the release set in the `tddy-release-<triple>` artifacts, built by Bazel
 **Concurrent with:** 11/16 dev-scripts (#1408), 13/16 livekit-tests (#1410), 14/16 desktop-bundle (#1411)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
