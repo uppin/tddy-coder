@@ -76,7 +76,7 @@ fn the_supports_installed_under(data: &Path) -> SupportRegistry {
     ));
     let failures = supports
         .with_installed_extensions(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            tddy_fs_testing::disk_fs(),
             &ExtensionsDir::under_data_dir(data),
         )
         .expect("the extensions register");
@@ -96,6 +96,7 @@ fn a_host_over(supports: SupportRegistry) -> tddy_rpc::ServiceEntry {
     );
     build_code_index_entry_with_supports(
         CodeIndexPorts {
+            fs: tddy_fs_testing::disk_fs(),
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         },

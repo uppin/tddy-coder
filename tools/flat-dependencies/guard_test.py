@@ -477,6 +477,7 @@ MAY_STAY = {
     ("P474", "tddy-host-roster", "tddy-task"),
     ("P475", "tddy-host-service", "tddy-fs"),
     ("P476", "tddy-host-service", "tddy-task"),
+    ("P477", "tddy-index-daemon", "tddy-fs"),
     ("P478", "tddy-index-daemon", "tddy-stdio"),
     ("P479", "tddy-index-daemon", "tddy-task"),
     ("P482", "tddy-lsp", "tddy-task"),

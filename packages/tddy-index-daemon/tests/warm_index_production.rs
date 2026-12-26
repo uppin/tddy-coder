@@ -54,6 +54,7 @@ fn a_host_over_real_rust_analyzers() -> tddy_rpc::ServiceEntry {
             .with_initialization_options(tddy_code_restructuring::server_settings()),
     );
     build_code_index_entry(CodeIndexPorts {
+        fs: tddy_fs_testing::disk_fs(),
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(900)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })

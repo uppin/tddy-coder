@@ -47,6 +47,7 @@ fn a_host_over_a_server_that_never_becomes_ready() -> tddy_rpc::ServiceEntry {
     let mut allow = LspAllowList::new();
     allow.allow(LanguageId::RUST, spec);
     build_code_index_entry(CodeIndexPorts {
+        fs: tddy_fs_testing::disk_fs(),
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
         wait_heartbeat: THE_CADENCE,
     })

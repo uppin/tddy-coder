@@ -90,6 +90,7 @@ pub fn is_rust_workspace(root: &std::path::Path) -> bool {
 /// (outline only) never makes a root servable.
 #[must_use]
 pub fn serves_workspace(
+    fs: &dyn tddy_fs_contract::Fs,
     root: &std::path::Path,
     supports: Option<&tddy_code_restructuring::SupportRegistry>,
 ) -> bool {
@@ -101,7 +102,7 @@ pub fn serves_workspace(
     let Some(supports) = supports else {
         return false;
     };
-    holds_a_file_a_server_serves(root, supports)
+    holds_a_file_a_server_serves_on(fs, root, supports)
 }
 
 /// The languages whose servers a warm of `root` starts: Rust alone for a Rust workspace
@@ -113,6 +114,7 @@ pub fn serves_workspace(
 /// server (outline only) names no language, and a stray `.rs` file without a manifest names no Rust.
 #[must_use]
 pub fn languages_served_at(
+    fs: &dyn tddy_fs_contract::Fs,
     root: &std::path::Path,
     supports: Option<&tddy_code_restructuring::SupportRegistry>,
 ) -> Vec<tddy_lsp::LanguageId> {
@@ -124,7 +126,7 @@ pub fn languages_served_at(
     };
     let mut languages = Vec::new();
     // The visitor never breaks, so the walk always completes.
-    let _ = walk_files_on(&tddy_fs::DiskFs, root, &mut |path| {
+    let _ = walk_files_on(fs, root, &mut |path| {
         if let Some(language) = extension_language_with_a_server(supports, path) {
             if !languages.contains(&language) {
                 languages.push(language);
@@ -140,16 +142,8 @@ const NOT_WALKED: [&str; 2] = [".git", "target"];
 
 /// Whether a file under `root` is claimed by a support other than Rust's that launches a server.
 /// Rust is served by its manifest alone, so a stray `.rs` file does not make a tree servable.
-fn holds_a_file_a_server_serves(
-    root: &std::path::Path,
-    supports: &tddy_code_restructuring::SupportRegistry,
-) -> bool {
-    holds_a_file_a_server_serves_on(&tddy_fs::DiskFs, root, supports)
-}
-
-/// [`holds_a_file_a_server_serves`] through the filesystem port.
 fn holds_a_file_a_server_serves_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &std::path::Path,
     supports: &tddy_code_restructuring::SupportRegistry,
 ) -> bool {
@@ -177,7 +171,7 @@ fn extension_language_with_a_server(
 
 /// Visits every file under `root`, skipping [`NOT_WALKED`] directories, until `visit` breaks.
 fn walk_files_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &std::path::Path,
     visit: &mut dyn FnMut(&std::path::Path) -> std::ops::ControlFlow<()>,
 ) -> std::ops::ControlFlow<()> {
@@ -192,14 +186,14 @@ fn walk_files_on(
                 continue;
             };
             let kind = metadata.kind;
-            if kind == tddy_fs::FsKind::Dir {
+            if kind == tddy_fs_contract::FsKind::Dir {
                 if !NOT_WALKED
                     .iter()
                     .any(|name| path.file_name() == Some(std::ffi::OsStr::new(name)))
                 {
                     pending.push(path);
                 }
-            } else if kind == tddy_fs::FsKind::File {
+            } else if kind == tddy_fs_contract::FsKind::File {
                 visit(&path)?;
             }
         }
@@ -208,10 +202,12 @@ fn walk_files_on(
 }
 
 /// [`host_supports_launching`] with the built-in Rust support launching `rust-analyzer` from `PATH`.
-pub fn host_supports() -> anyhow::Result<SupportRegistry> {
-    host_supports_launching(tddy_code_restructuring::backends::rust::RustSupport::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    ))
+pub fn host_supports(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> anyhow::Result<SupportRegistry> {
+    let rust =
+        tddy_code_restructuring::backends::rust::RustSupport::new(std::sync::Arc::clone(&fs));
+    host_supports_launching(fs, rust)
 }
 
 /// The languages a host routes: `rust` as the built-in, then every Zed extension installed under
@@ -224,9 +220,10 @@ pub fn host_supports() -> anyhow::Result<SupportRegistry> {
 /// agree on which worktrees have an index. Its [`SupportRegistry::allow_list`] is what the
 /// language-server registry is built from.
 pub fn host_supports_launching(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     rust: tddy_code_restructuring::backends::rust::RustSupport,
 ) -> anyhow::Result<SupportRegistry> {
-    host_languages_launching(rust).map(|host| host.supports)
+    host_languages_launching(fs, rust).map(|host| host.supports)
 }
 
 /// The languages a host routes, and the installed extension languages among them that `verify`
@@ -243,14 +240,13 @@ pub struct HostLanguages {
 /// changed files of (`#reshape` extension-code-actions, R5). Loaded once, so the registry and the
 /// verifies share one grammar store.
 pub fn host_languages_launching(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     rust: tddy_code_restructuring::backends::rust::RustSupport,
 ) -> anyhow::Result<HostLanguages> {
     use tddy_zed_extensions::InstalledExtensions;
     let mut supports = SupportRegistry::with_builtin_rust(rust);
-    let loaded = supports.register_installed(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        &tddy_zed_extensions::ExtensionsDir::resolve()?,
-    )?;
+    let loaded =
+        supports.register_installed(fs, &tddy_zed_extensions::ExtensionsDir::resolve()?)?;
     for failure in &loaded.failures {
         log::error!(target: "tddy_index_daemon::supports", "{failure}");
     }
@@ -337,7 +333,7 @@ mod tests {
         // When the index is asked whether it serves the tree
         let served = (
             is_rust_workspace(tree.path()),
-            serves_workspace(tree.path(), Some(&supports)),
+            serves_workspace(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports)),
         );
 
         // Then it is no Rust workspace, and served all the same
@@ -351,7 +347,7 @@ mod tests {
         let supports = supports_of(a_toml_support_launching(None));
 
         // When the index is asked whether it serves the tree
-        let served = serves_workspace(tree.path(), Some(&supports));
+        let served = serves_workspace(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports));
 
         // Then it is not: there is no server to hold it
         assert!(!served, "an outline-only language made the tree servable");
@@ -365,7 +361,7 @@ mod tests {
             .expect("a manifest");
 
         // When the index is asked whether it serves the tree
-        let served = serves_workspace(tree.path(), None);
+        let served = serves_workspace(&tddy_fs_testing::DiskFs, tree.path(), None);
 
         // Then it is, as it always was
         assert!(served, "a Rust workspace stopped being served");
@@ -396,7 +392,7 @@ mod tests {
         let supports = a_toml_support_with_a_server();
 
         // When the index is asked which languages a warm of the tree starts
-        let languages = languages_served_at(tree.path(), Some(&supports));
+        let languages = languages_served_at(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports));
 
         // Then it is Rust alone: the TOML server waits for a request about a TOML file
         assert_eq!(languages, vec![LanguageId::RUST]);
@@ -409,7 +405,7 @@ mod tests {
         let supports = a_toml_support_with_a_server();
 
         // When the index is asked which languages a warm of the tree starts
-        let languages = languages_served_at(tree.path(), Some(&supports));
+        let languages = languages_served_at(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports));
 
         // Then it is that language alone, and never Rust
         assert_eq!(languages, vec![LanguageId::new("demo-toml")]);
@@ -422,7 +418,7 @@ mod tests {
         let supports = supports_of(a_toml_support_launching(None));
 
         // When the index is asked which languages a warm of the tree starts
-        let languages = languages_served_at(tree.path(), Some(&supports));
+        let languages = languages_served_at(&tddy_fs_testing::DiskFs, tree.path(), Some(&supports));
 
         // Then it is none: there is no server to start
         assert_eq!(languages, Vec::<LanguageId>::new());
@@ -435,7 +431,11 @@ mod tests {
         std::fs::write(tree.path().join("script.rs"), "fn main() {}\n").expect("a rust file");
 
         // When the index is asked which languages a warm of the tree starts
-        let languages = languages_served_at(tree.path(), Some(&a_toml_support_with_a_server()));
+        let languages = languages_served_at(
+            &tddy_fs_testing::DiskFs,
+            tree.path(),
+            Some(&a_toml_support_with_a_server()),
+        );
 
         // Then it is none: rust-analyzer serves a workspace, not a file
         assert_eq!(languages, Vec::<LanguageId>::new());
@@ -452,7 +452,11 @@ mod tests {
         }
 
         // When the index is asked which languages a warm of the tree starts
-        let languages = languages_served_at(tree.path(), Some(&a_toml_support_with_a_server()));
+        let languages = languages_served_at(
+            &tddy_fs_testing::DiskFs,
+            tree.path(),
+            Some(&a_toml_support_with_a_server()),
+        );
 
         // Then it is none: build output and git's own files are not the tree's code
         assert_eq!(languages, Vec::<LanguageId>::new());
@@ -464,7 +468,7 @@ mod tests {
         let tree = an_extension_only_tree();
 
         // When the index is asked whether it serves the tree
-        let served = serves_workspace(tree.path(), None);
+        let served = serves_workspace(&tddy_fs_testing::DiskFs, tree.path(), None);
 
         // Then it is not, as before extensions existed
         assert!(

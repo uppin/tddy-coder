@@ -98,7 +98,9 @@ pub struct CodeNavigationServiceImpl {
 /// extension's language), so the two cannot disagree on which worktrees have an index. For
 /// [`CodeNavigationServiceImpl::with_supports`], and the warm-up observer's.
 pub fn host_supports() -> anyhow::Result<Arc<SupportRegistry>> {
-    Ok(Arc::new(tddy_index_daemon::host_supports()?))
+    Ok(Arc::new(tddy_index_daemon::host_supports(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    )?))
 }
 
 /// An authorised request, ready to be asked of the index: a client on the index daemon's channel
@@ -183,7 +185,7 @@ pub(crate) fn index_daemon_error(err: &IndexChannelError) -> String {
 /// host's `supports` (`None`: no extension language registered, so a Rust workspace only). The one
 /// question every caller here asks before warming a worktree, following it, or reporting it `NONE`.
 pub(crate) fn has_an_index(root: &Path, supports: Option<&SupportRegistry>) -> bool {
-    tddy_index_daemon::serves_workspace(root, supports)
+    tddy_index_daemon::serves_workspace(&tddy_fs::DiskFs, root, supports)
 }
 
 /// A client on the index daemon's channel — dialling it starts the index daemon on first use — or

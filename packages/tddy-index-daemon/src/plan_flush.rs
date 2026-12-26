@@ -36,7 +36,7 @@ pub(crate) type PlanStores = std::sync::Mutex<BTreeMap<PathBuf, SharedPlanStore>
 
 /// An empty store for the plans of `root`, read and written through `fs`, whose changes wait
 /// [`PLAN_FLUSH_DEBOUNCE`] to be written back.
-pub(crate) fn shared_plan_store(root: &Path, fs: Arc<dyn tddy_fs::Fs>) -> SharedPlanStore {
+pub(crate) fn shared_plan_store(root: &Path, fs: Arc<dyn tddy_fs_contract::Fs>) -> SharedPlanStore {
     let debounce = PLAN_FLUSH_DEBOUNCE;
     let store = PlanStore::with_fs(root, FlushPolicy { debounce }, fs);
     Arc::new(std::sync::Mutex::new(store))

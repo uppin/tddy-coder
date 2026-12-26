@@ -2372,6 +2372,11 @@
       "to": "tddy-task"
     },
     {
+      "row": "P477",
+      "from": "tddy-index-daemon",
+      "to": "tddy-fs"
+    },
+    {
       "row": "P478",
       "from": "tddy-index-daemon",
       "to": "tddy-stdio"

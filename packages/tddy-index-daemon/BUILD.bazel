@@ -7,6 +7,7 @@ tddy_rust_crate(
         "//packages/tddy-code-restructuring",
         "//packages/tddy-core",
         "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-lsp",
         "//packages/tddy-rpc",
         "//packages/tddy-service",
