@@ -32,7 +32,7 @@ use tddy_daemon_sandbox::tool_jail::{
 };
 use tddy_rpc::Status;
 use tddy_sandbox::EgressPolicy;
-use tddy_sandbox_recipes::homes::{persistent_home, HomeError};
+use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
 use tddy_sandbox_runner::{EgressGuard, ExecPlan, ExecPlanFile};
 use tddy_task::TerminalCapture;
 
@@ -322,12 +322,11 @@ pub(crate) fn jail_home(
     session_home: &Path,
 ) -> Result<PathBuf, Status> {
     match &def.home {
-        HomeSection::Persistent { key } => {
-            persistent_home(tddy_home, key).map_err(|error| match error {
+        HomeSection::Persistent { key } => persistent_home_on(&tddy_fs::DiskFs, tddy_home, key)
+            .map_err(|error| match error {
                 HomeError::BothExist { .. } => Status::failed_precondition(error.to_string()),
                 HomeError::Io { .. } => Status::internal(error.to_string()),
-            })
-        }
+            }),
         HomeSection::Path { path } => Ok(path.clone()),
         HomeSection::Session => Ok(session_home.to_path_buf()),
     }
