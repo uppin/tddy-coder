@@ -175,8 +175,19 @@ Tests that require host capabilities Bazel's sandbox cannot provide are declared
 `nonhermetic_tests = […]` (whole `tests/<stem>.rs` files → `nonhermetic-test-<stem>`) or
 `nonhermetic_unit_tests = […]` (exact in-crate test names skipped from `<name>-unit` and run with
 `--exact` in `nonhermetic-<name>-unit`), tagged `external` (never cached), `no-sandbox`,
-`nonhermetic`, and `nonhermetic_tag` (default `"qemu"`). Each capability has its own `.bazelrc`
-config:
+`nonhermetic`, and a capability tag: `nonhermetic_tag` (default `"qemu"`) for every file of a list.
+`nonhermetic_tests` also takes a dict of file → capability, for a crate whose files need different
+ones, and a list of capabilities for a file that needs a different one per platform:
+
+```python
+nonhermetic_tests = {
+    "tests/tmux_reattach.rs": "host-tools",
+    "tests/hermetic_build_action_acceptance.rs": ["cgroups", "seatbelt"],  # Linux jail, macOS jail
+},
+```
+
+Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
+and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
   from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
@@ -190,6 +201,11 @@ config:
   (`tddy-sandbox-cgroups`) that require a writable delegated cgroup v2 subtree (`Delegate=yes` or
   root) plus user/net/mount namespaces (`linux-sandbox` mounts `/sys/fs/cgroup` read-only):
   `bazel test --config=cgroups //packages/tddy-sandbox-cgroups:nonhermetic-test-jail_smoke …`.
+  A test makes its scopes under its own cgroup, which it inherits from the Bazel **server**: run
+  `bazel shutdown`, then Bazel inside a delegated unit (`systemd-run -p Delegate=yes …`, as
+  `.github/workflows/bazel.yml` does). Where unprivileged user namespaces are refused (Ubuntu 24.04's
+  `kernel.apparmor_restrict_unprivileged_userns=1`), the jail suites print `SKIP` and **report as passed**;
+  read the `test.log` before counting them as run.
 
 - **`--config=seatbelt`** (`nonhermetic_tag = "seatbelt"`): macOS tests that apply a seatbelt profile of
   their own (`sandbox-exec`, or a jail that does). macOS refuses a second profile inside Bazel's
@@ -200,7 +216,7 @@ config:
   let the run decide: a test that also fails outside the sandbox (`--config=seatbelt`) is not a nesting
   case and stays `excluded` with its real cause in the TODO.
 - **`--config=host-tools`** (`nonhermetic_tag = "host-tools"`): tests that run `tmux`, `ssh`, `ssh-keygen`,
-  `ssh-agent` or `rg` from the host (`tddy-session-lifecycle`, `tddy-daemon-rpc`), which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
+  `ssh-agent` or `rg` from the host, which Bazel does not deliver; the host's `PATH` is forwarded (`tmux`
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
@@ -208,11 +224,20 @@ config:
   keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
   fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
 
-A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
-and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did
-not execute it, naming the exact command above. The one exception is `nonhermetic-test seatbelt <label>`:
-on macOS the runner runs those itself, in a separate `bazel test --config=seatbelt` after the hermetic
-run (they need no nix); elsewhere they are built, not run.
+A missing host tool fails the run loudly; the user-namespace skip above is the one way a test passes
+without running. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
+target hermetically. The runner then **runs** the capabilities the caller names, each in a
+`bazel test --config=<tag>` of its own after the hermetic run, and reports the rest as built and not run,
+naming the command:
+
+```bash
+scripts/bazel-acceptance.sh --capabilities host-tools,host-root,cgroups bazel/acceptance/<node>.txt
+```
+
+Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
+names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`). qemu tests are never run by the runner. `seatbelt`
+needs no naming: on macOS the runner runs those itself (they need no nix).
 
 ## Conventions of `tddy_rust_crate`
 
@@ -225,7 +250,7 @@ For a package `name` (its Cargo name, dashes kept):
 | `<name>-unit` | `cargo test --lib` (excluding any `unit_test_skips` and `nonhermetic_unit_tests`) |
 | `nonhermetic-<name>-unit` | `nonhermetic_unit_tests` run with `--exact` outside the sandbox (`--config=<nonhermetic_tag>`) |
 | `test-<stem>` | `cargo test --test <stem>`, one per `tests/<stem>.rs`; `tests/<dir>/**` are shared support modules |
-| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<nonhermetic_tag>` |
+| `nonhermetic-test-<stem>` | a `nonhermetic_tests` file: no hermetic equivalent; run with `--config=<its capability>` |
 
 `crate_features` lists the features cargo resolves for the package across the workspace (a
 dev-dependency on itself with features turns those on). Tests run from the runfiles root with the
