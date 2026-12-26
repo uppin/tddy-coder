@@ -328,9 +328,9 @@ already built.
 
 A development run (`./desktop-dev`) is the Bazel-built development binary
 (`//packages/tddy-desktop/src-tauri:bin-tddy-desktop`) plus Vite: the binary reads the Vite origin
-from `TDDY_DESKTOP_DEV_URL` at start and loads the dashboard from there. `tauri dev` remains the
-cargo path (cargo stays the build of record until `#bazel-only-rust` 15/16), but nothing in the
-repository calls it.
+from `TDDY_DESKTOP_DEV_URL` at start and loads the dashboard from there. Nothing in the repository
+calls `tauri dev` any more, and a worktree in snapshot mode refuses to start the desktop app at
+all: the development binary is a Bazel build, and a snapshot carries the release binaries only.
 
 The configuration is rendered from `desktop.yaml.production` and an existing one is **never**
 overwritten, so a reinstall keeps every choice the operator made. Beside it the install writes an empty

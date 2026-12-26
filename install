@@ -368,8 +368,9 @@ DESKTOP_AUTH_STORAGE_PATH="${DESKTOP_AUTH_STORAGE_DIR}/auth"
 DESKTOP_APP_DIR="${INSTALL_DESKTOP_APP_DIR:-${HOME:-}/Applications}"
 # Linux: base for the .desktop entry and the icon.
 DESKTOP_XDG_DATA_DIR="${INSTALL_XDG_DATA_DIR:-${XDG_DATA_HOME:-${HOME:-}/.local/share}}"
-# The productName in packages/tddy-desktop/src-tauri/tauri.conf.json, which is what `tauri build`
-# names the macOS bundle. Changing it there changes the path this script copies from.
+# The productName in packages/tddy-desktop/src-tauri/tauri.conf.json, which is what the macOS
+# bundle is named (bundle-desktop.sh reads the same file). Changing it there changes the path this
+# script copies from.
 DESKTOP_APP_NAME="Tddy Desktop"
 DESKTOP_MACOS_BUNDLE_SRC="${ROOT_DIR}/target/release/bundle/macos/${DESKTOP_APP_NAME}.app"
 DESKTOP_LINUX_BINARY_SRC="${ROOT_DIR}/target/release/tddy-desktop"
@@ -1184,7 +1185,7 @@ EOF
 
 # desktop_install_linux — the binary itself goes on PATH, plus a .desktop entry and an icon.
 #
-# No bundle exists on Linux: `tauri build` leaves target/release/tddy-desktop next to the .deb and
+# No bundle exists on Linux: ./release leaves target/release/tddy-desktop next to the .deb and
 # AppImage it also produces, and this installs that binary directly. BIN_DIR is therefore both the
 # PATH directory and the sibling directory the daemon resolves its spawned binaries from, so one
 # copy serves both roles.

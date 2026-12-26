@@ -8,8 +8,8 @@ and **the developer commands**: `./test`, `./verify`, the binaries `./web-dev`, 
 production binary `tddy-desktop-production` (set `desktop`) and the development binary
 `./desktop-dev` starts are Bazel targets, and `scripts/bundle-desktop.sh` wraps the production
 binary in the installable bundles ([§ The desktop application](#the-desktop-application)). Cargo
-still runs CI's tests and lint, and `tauri build` / `tauri dev` remain the cargo path (the build of
-record until `#bazel-only-rust` 15/16), but nothing in the repository calls them. `Cargo.toml` and
+still runs CI's tests and lint (the build of record until `#bazel-only-rust` 15/16), but nothing in
+the repository calls `tauri build` or `tauri dev` any more. `Cargo.toml` and
 `Cargo.lock` stay the source of the crate graph (crate_universe reads them). Bazel needs no nix
 shell.
 
@@ -545,11 +545,12 @@ member enables the feature, so the resolution would otherwise have no target for
 dev-dependency as well; only the wdio-featured targets link it.
 
 `scripts/bundle-desktop.sh --binary <file> --bundles app|dmg|deb|appimage[,…] --out <dir>` wraps the
-production binary in the installable bundles, where `tauri build` put them, and compiles nothing:
-`./release --desktop` and the Snapshot desktop jobs call it. The `.deb` is `dpkg-deb`; the `.app`
-and `.dmg` are written directly (`hdiutil` for the latter); the AppImage is `linuxdeploy` with its
-GTK plugin, downloaded on first use from the releases tauri's own bundler fetches and cached under
-the output directory.
+production binary in the installable bundles, at the paths `tauri build` used, and compiles nothing:
+`./release --desktop` and the Snapshot desktop jobs call it. The `.deb` is `dpkg-deb` (it declares
+the WebKit and GTK runtime libraries the binary links); the `.app` and `.dmg` are written directly
+(`hdiutil` for the latter); the AppImage is `linuxdeploy` with its GTK plugin, downloaded on first
+use from the releases tauri's own bundler fetches, each download checked against a pinned sha256,
+and cached under the output directory.
 
 ## The desktop sysroot
 

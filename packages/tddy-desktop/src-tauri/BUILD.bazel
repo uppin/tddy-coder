@@ -3,8 +3,8 @@ load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
 load("//bazel:rust.bzl", "tddy_rust_crate")
 load("//bazel:tauri_production.bzl", "swap_to_production_tauri")
 
-# Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. `tauri build` packaging
-# (bundles, signing, the embedded `tddy-web/dist`) stays on cargo (`./release --desktop`).
+# Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. The production target below
+# is what `scripts/bundle-desktop.sh` wraps (bundles, signing, the embedded `tddy-web/dist`).
 #
 # On Linux the binary and the tests are built for a platform of their own, `//bazel:desktop_<cpu>`, whose C/C++
 # toolchain links against the desktop sysroot: pinned Ubuntu 22.04 packages with WebKitGTK 4.1 and libsoup 3

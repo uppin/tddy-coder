@@ -177,7 +177,7 @@ pub fn verify_desktop_flag_support(contents: &str) {
         );
     }
     // `./release --desktop` owns the build order — CLI binaries, then the tddy-web bundle, then
-    // `tauri build` — because the application embeds the bundle at build time. If the install grew
+    // `./release --desktop` — because the application embeds the bundle at build time. If the install grew
     // its own copy of that sequence the two would drift, and an app built by one path would carry a
     // dashboard the other never rebuilt.
     assert!(

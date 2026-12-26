@@ -11,7 +11,7 @@
 //! one file.
 //!
 //! A *debug* build is a development run: the rules are the ones `./web-dev` and `./desktop-dev`
-//! follow, because a daemon hosted by a `cargo tauri dev` binary must be configurable exactly like
+//! follow, because a daemon hosted by a development tddy-desktop binary must be configurable exactly like
 //! one started from a shell — a workspace root, the repo `.env` loaded without overriding anything
 //! already set, and either `TDDY_DAEMON_CONFIG` or the repo-root `dev.desktop.yaml`.
 //!
@@ -94,7 +94,7 @@ fn installed_source(home: &Path) -> anyhow::Result<DaemonConfigSource> {
     })
 }
 
-/// A development run (`./desktop-dev`, `cargo tauri dev`): `TDDY_DAEMON_CONFIG`, else the repo-root
+/// A development run (`./desktop-dev`): `TDDY_DAEMON_CONFIG`, else the repo-root
 /// `dev.desktop.yaml` of the checkout this binary was started from or built in.
 fn development_source() -> anyhow::Result<DaemonConfigSource> {
     let explicit_config = env_path("TDDY_DAEMON_CONFIG")
@@ -240,7 +240,7 @@ fn current_os_user() -> Option<String> {
 }
 
 /// The repo root: `TDDY_WORKSPACE_ROOT`, else the nearest ancestor of the working directory that
-/// looks like this repo, else the nearest such ancestor of the executable (a `cargo tauri dev`
+/// looks like this repo, else the nearest such ancestor of the executable (a development run
 /// binary lives under `target/`, and a bundled one does not).
 fn workspace_root() -> anyhow::Result<PathBuf> {
     if let Some(explicit) = env_path("TDDY_WORKSPACE_ROOT") {

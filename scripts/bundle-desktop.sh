@@ -5,7 +5,7 @@
 #
 # <file> is the production binary, //packages/tddy-desktop/src-tauri:tddy-desktop-production, which embeds
 # packages/tddy-web/dist. A development binary is refused: it bundles and installs, and then shows a
-# blank window because it looks for a Vite server. Bundles land where `tauri build` put them:
+# blank window because it looks for a Vite server. Bundles land at the paths `tauri build` used:
 # <out>/macos/*.app, <out>/dmg/*.dmg, <out>/deb/*.deb, <out>/appimage/*.AppImage.
 #
 # The Linux AppImage is assembled with linuxdeploy and its GTK plugin, downloaded on first use from

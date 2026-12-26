@@ -1286,8 +1286,8 @@ jobs:
   # and have the AppImage bundle nix-store libraries beside the host glibc. With apt's
   # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
   # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. rustup's stable is the dev
-  # shell's toolchain (flake.nix pins rust-bin.stable.latest). `tauri build --bundles
-  # deb,appimage` is the same call `./release --desktop --installers` makes; the publisher
+  # shell's toolchain (flake.nix pins rust-bin.stable.latest). `./release --desktop --installers`
+  # makes the bundling call `tauri build --bundles deb,appimage` used to; the publisher
   # (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these checks beside the packaging ones.
   snapshot-desktop-x86_64:
     name: Snapshot desktop (x86_64-unknown-linux-gnu)
@@ -1362,7 +1362,7 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      # The bundles land where `tauri build` put them and are renamed to the snapshot's stable
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
       - name: Build the production binary and bundle it
         run: |
@@ -1458,7 +1458,7 @@ jobs:
           github-token: ${{ github.token }}
           path: packages/tddy-web/dist
 
-      # The bundles land where `tauri build` put them and are renamed to the snapshot's stable
+      # The bundles land at the paths `tauri build` used and are renamed to the snapshot's stable
       # names — asset names never contain the commit.
       - name: Build the production binary and bundle it
         run: |

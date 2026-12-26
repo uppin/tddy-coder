@@ -855,8 +855,8 @@ host's WebKitGTK to match nix's ABI). The glibc floor of the desktop assets is
 from the same Actions cache the other jobs use, and the embedded dashboard is
 the Web workflow's `tddy-web-dist` artifact for the same commit — the job waits
 for that run and downloads it, so the app carries the bundle the publisher
-ships rather than a rebuild. `tauri build --bundles deb,appimage` is the same
-call `./release --desktop --installers` makes; the bundles are renamed to the
+ships rather than a rebuild. `./release --desktop --installers` makes the
+bundling call `tauri build --bundles deb,appimage` used to; the bundles are renamed to the
 stable names and uploaded as one 1-day artifact per platform.
 
 The publisher runs once CI *or* Web completes on master (runs are serialised;

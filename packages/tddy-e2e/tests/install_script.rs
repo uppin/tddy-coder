@@ -760,7 +760,8 @@ fn install_without_headless_requires_web_bundle() {
 
 // --- `install --desktop`: the Tauri application, not a systemd-managed daemon ---------------------
 
-/// The artifacts `tauri build` leaves behind, on whichever platform the test is running: a `.app`
+/// The artifacts `./release --desktop --installers` leaves behind, on whichever platform the test
+/// is running: a `.app`
 /// bundle on macOS, a plain binary on Linux. `install --desktop` preflights for exactly one of
 /// these and refuses to install without it.
 fn write_fake_desktop_artifacts(root: &Path) {
