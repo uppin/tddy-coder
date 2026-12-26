@@ -130,7 +130,8 @@ pub async fn resolved_and_applied(
                 fs: &tddy_fs::DiskFs,
             },
         )?;
-        tddy_code_restructuring::apply::apply_workspace_edit(
+        tddy_code_restructuring::apply::apply_workspace_edit_on(
+            &tddy_fs_testing::DiskFs,
             &root,
             &resolution.edit,
             &SpawnRecorder::discard(),
@@ -210,7 +211,7 @@ pub async fn applied_cold(
         target: Some(plan),
         installed: Arc::new(installed),
         installed_clients: vec![(language, Arc::clone(&server.client))],
-        ..Default::default()
+        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
     };
     let root = root.to_path_buf();
     tokio::task::spawn_blocking(move || {

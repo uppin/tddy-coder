@@ -75,7 +75,7 @@ pub fn item_anchors(
                 "anchors: `{file}` ({} item(s))",
                 options.items.len()
             ));
-            items_anchor(root, &file, &options.items, &mut registry)
+            items_anchor(&*options.fs, root, &file, &options.items, &mut registry)
         }
     }
 }
@@ -120,7 +120,7 @@ pub fn open_run_resolving_anchors(
         }
         resume::refuse_a_plan_the_journal_cannot_vouch_for(plan, &found)?;
         let start = resume::start_of(plan, options, &found)?;
-        let resolved = resume::lower_pending(plan, start, root, registry)?;
+        let resolved = resume::lower_pending(&*options.fs, plan, start, root, registry)?;
         baseline_gate()?;
         Ok(resolved)
     })?;

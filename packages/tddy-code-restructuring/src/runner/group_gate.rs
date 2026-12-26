@@ -46,7 +46,7 @@ impl GroupRun {
     /// Begin the group the operation at `index` belongs to, journalling `group_started` naming the
     /// members from `index` on. `None` for an ungrouped operation.
     pub fn begin(
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         plan: &Plan,
         index: usize,
         paths: &StatePaths,
@@ -92,7 +92,7 @@ impl GroupRun {
     #[allow(clippy::too_many_arguments)]
     pub fn pre_image(
         &mut self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         index: usize,
         id: Option<&OpId>,
         resolved: &Resolution,
@@ -138,7 +138,7 @@ impl GroupRun {
     /// group stays open in the journal, which a resume rolls back before it runs anything.
     pub fn finish(
         self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
         paths: &StatePaths,
         journal: &mut Journal,
@@ -196,7 +196,7 @@ pub struct GroupGate<'a> {
     pub paths: &'a StatePaths,
     pub cancel: &'a CancellationToken,
     /// The filesystem port the group's journalling, pre-images and rollback go through.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a dyn tddy_fs_contract::Fs,
 }
 
 /// What committing one operation left for the plan store to refresh.
@@ -279,7 +279,7 @@ impl GroupRun {
 /// [`crate::RestructureError::GroupDoesNotCompile`] naming the group and the compiler's errors. The
 /// caller rolls the group back ([`roll_back_group`]) before returning it.
 pub fn gate_group(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     group: &str,
     journal: &Journal,
@@ -319,7 +319,7 @@ pub fn gate_group(
 /// is journalled: a checkpoint behind the journal is the lag a resume accepts, one ahead of it is a
 /// divergence it refuses.
 pub fn roll_back_group(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     group: &str,
     paths: &StatePaths,
@@ -370,7 +370,7 @@ pub fn roll_back_group(
 /// What a run continuing a journal does before it reads a single anchor: the group's end gate must
 /// judge members one run applied, so a partial group is undone and applied again whole.
 pub fn roll_back_an_open_group(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &StatePaths,
     journal: &mut Journal,
@@ -417,7 +417,7 @@ mod tests {
             let paths = StatePaths::under(root.path());
             let mut journal = Journal::default();
             let mut slot =
-                GroupRun::begin(&tddy_fs::DiskFs, &plan, 0, &paths, &mut journal).unwrap();
+                GroupRun::begin(&tddy_fs_testing::DiskFs, &plan, 0, &paths, &mut journal).unwrap();
             let edit = WorkspaceEdit {
                 changes: vec![FileEdit::Change {
                     path: "pkg/src/lib.rs".to_string(),
@@ -434,7 +434,7 @@ mod tests {
             slot.as_mut()
                 .unwrap()
                 .pre_image(
-                    &tddy_fs::DiskFs,
+                    &tddy_fs_testing::DiskFs,
                     0,
                     None,
                     &resolved,
@@ -445,7 +445,8 @@ mod tests {
                 .unwrap();
             std::fs::write(root.path().join("pkg/src/lib.rs"), "after\n").unwrap();
             journal
-                .append(
+                .append_on(
+                    &tddy_fs_testing::DiskFs,
                     &paths.journal,
                     JournalRecord::completed(
                         0,
@@ -490,7 +491,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
 
         // When the next member fails to resolve
@@ -532,7 +533,7 @@ mod tests {
             root: root.path(),
             paths: &paths,
             cancel: &cancel,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
 
         // When the caller stops waiting
@@ -575,7 +576,7 @@ mod tests {
 
         // When the group is judged at its end
         let outcome = open.finish(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             root.path(),
             &paths,
             &mut journal,

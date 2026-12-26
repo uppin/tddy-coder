@@ -37,7 +37,7 @@ async fn comparison_against(
         repoints: request.repoints,
         rebinds: request.rebinds,
         detaches: request.detaches,
-        ..Options::default()
+        ..Options::new(index.fs_arc())
     };
 
     let _queued = index.hold(&root).await;

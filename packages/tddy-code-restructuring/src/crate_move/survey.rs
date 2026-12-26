@@ -259,9 +259,10 @@ mod tests {
         let workspace = Workspace {
             root: directory.path(),
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
-        let origin = Destination::read(directory.path(), "origin").expect("the origin's manifest");
+        let origin = Destination::read_on(&tddy_fs_testing::DiskFs, directory.path(), "origin")
+            .expect("the origin's manifest");
 
         survey_moved_file(&workspace, moved, &origin, &a_module_path(&["moved"]))
             .expect("the file is surveyed")

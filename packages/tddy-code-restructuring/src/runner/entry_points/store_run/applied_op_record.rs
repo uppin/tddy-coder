@@ -49,7 +49,8 @@ pub fn record_applied_op(
         RestructureError::MalformedPlan(format!("{key} is not loaded — load it first"))
     })?;
     let digest = crate::plan_store::pending_digest(&held.plan, index);
-    journal.append(
+    journal.append_on(
+        store.fs(),
         &paths.journal,
         crate::journal::JournalRecord::plan_synced(index, Some(id.clone()), digest),
     )?;
@@ -85,7 +86,7 @@ pub(crate) fn record_resynced_digest(store: &PlanStore, key: &PlanKey) -> Result
         return Ok(());
     };
     let paths = StatePaths::for_plan(store.root(), &store.path_of(key))?;
-    let mut journal = Journal::load(&paths.journal)?;
+    let mut journal = Journal::load_on(store.fs(), &paths.journal)?;
     let Some(last) = journal.last_completed() else {
         return Ok(());
     };
@@ -97,7 +98,8 @@ pub(crate) fn record_resynced_digest(store: &PlanStore, key: &PlanKey) -> Result
     if journal.plan_digest_after(op) == Some(digest.as_str()) {
         return Ok(());
     }
-    journal.append(
+    journal.append_on(
+        store.fs(),
         &paths.journal,
         crate::journal::JournalRecord::plan_synced(op, op_id, digest),
     )

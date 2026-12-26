@@ -171,9 +171,12 @@ impl RustBackend {
             .filter(|site| !(site.path == survey.file && region.contains(&site.offset)))
         {
             let text = workspace.read(&site.path)?;
-            if let Some(base) =
-                module_of_file(workspace.root, &survey.package.crate_name, &site.path)
-            {
+            if let Some(base) = module_of_file(
+                workspace.fs,
+                workspace.root,
+                &survey.package.crate_name,
+                &site.path,
+            ) {
                 users.push(
                     base.into_iter()
                         .chain(enclosing_modules(&text, site.offset))

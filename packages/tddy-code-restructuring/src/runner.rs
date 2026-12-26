@@ -70,7 +70,7 @@ use std::path::{Path, PathBuf};
 // would name the same set, and a caller that drives the loop owns each one separately.
 #[allow(clippy::too_many_arguments)]
 pub fn commit_operation(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     index: usize,
     id: Option<&OpId>,
     resolved: &crate::Resolution,
@@ -204,15 +204,15 @@ pub(crate) fn open_run_gated<T>(
     // A fresh run's refusals read and never write, so they all come before `.restructure/` exists.
     // A continuing run may adopt a repository-scoped journal, which moves it into the directory.
     if !continuing {
-        refuse_repo_scoped_state(root, paths)?;
+        refuse_repo_scoped_state_on(&*options.fs, root, paths)?;
         if !Journal::load_on(&*options.fs, &paths.journal)?
             .records
             .is_empty()
         {
             return Err(RestructureError::JournalExists);
         }
-        plan.verify_snapshot(root)?;
-        report_drifted_hints(plan, root, &options.progress);
+        plan.verify_snapshot_on(&*options.fs, root)?;
+        report_drifted_hints(&*options.fs, plan, root, &options.progress);
     }
     let gated = before_writing()?;
 
@@ -228,7 +228,7 @@ pub(crate) fn open_run_gated<T>(
     }
 
     let journal = Journal::load_on(&*options.fs, &paths.journal)?;
-    if let Some(ResumeDecision::Abort(op)) = journal.resume_decision(root)? {
+    if let Some(ResumeDecision::Abort(op)) = journal.resume_decision(&*options.fs, root)? {
         return Err(RestructureError::IndeterminateJournal { op });
     }
     Ok((journal, gated))
@@ -238,11 +238,12 @@ pub(crate) fn open_run_gated<T>(
 /// anchors do not depend on it. Reported, never refused; one place, so a fresh run and a `check`
 /// cannot word it differently.
 pub(crate) fn report_drifted_hints(
+    fs: &dyn tddy_fs_contract::Fs,
     plan: &Plan,
     root: &Path,
     progress: &crate::backends::rust::ProgressSink,
 ) {
-    for drifted in plan.drifted_hints(root) {
+    for drifted in plan.drifted_hints_on(fs, root) {
         progress(&format!(
             "{drifted} has changed since the plan was written; item anchors do not depend on it"
         ));
@@ -257,8 +258,12 @@ pub(crate) fn report_drifted_hints(
 /// returns the ledger the journal itself folds to. A caller must fold from the same journal
 /// [`open_run`] returned, since a ledger folded from one journal cannot translate anchors against
 /// another.
-pub fn restore_ledger(journal: &Journal, paths: &StatePaths) -> Result<PositionLedger> {
-    if let Some(checkpoint) = LedgerCheckpoint::load(&paths.ledger)? {
+pub fn restore_ledger(
+    fs: &dyn tddy_fs_contract::Fs,
+    journal: &Journal,
+    paths: &StatePaths,
+) -> Result<PositionLedger> {
+    if let Some(checkpoint) = LedgerCheckpoint::load_on(fs, &paths.ledger)? {
         journal.verify_checkpoint(&checkpoint)?;
     }
     Ok(journal.fold())
@@ -381,7 +386,7 @@ fn readable(stem: &str) -> String {
 /// Otherwise it is refused, naming the file, because leaving it in place would make a later
 /// `--resume` reach for it again.
 fn adopt_or_refuse_repo_scoped_state(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &StatePaths,
     continuing: bool,
@@ -417,7 +422,7 @@ fn adopt_or_refuse_repo_scoped_state(
 /// own, and reporting it as state belonging to an unknown plan would hide what is actually wrong
 /// with it.
 fn repo_scoped_journal(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &StatePaths,
 ) -> Result<Option<PathBuf>> {
@@ -438,13 +443,8 @@ fn repo_scoped_journal(
 /// standing beside it belongs to nothing this call can name — so it is reported rather than stepped
 /// over, which is the same decision [`adopt_or_refuse_repo_scoped_state`] makes for a run that
 /// writes.
-pub(super) fn refuse_repo_scoped_state(root: &Path, paths: &StatePaths) -> Result<()> {
-    refuse_repo_scoped_state_on(&tddy_fs::DiskFs, root, paths)
-}
-
-/// [`refuse_repo_scoped_state`] through the filesystem port.
 pub(super) fn refuse_repo_scoped_state_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &StatePaths,
 ) -> Result<()> {
@@ -481,7 +481,7 @@ impl StatePaths {
         }
     }
 
-    fn ensure_self_ignoring_on(&self, fs: &dyn tddy_fs::Fs) -> Result<()> {
+    fn ensure_self_ignoring_on(&self, fs: &dyn tddy_fs_contract::Fs) -> Result<()> {
         let dir = self
             .journal
             .parent()

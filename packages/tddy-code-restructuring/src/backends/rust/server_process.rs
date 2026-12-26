@@ -82,7 +82,7 @@ pub(crate) fn describe_server_environment(
 
 /// The rustup home's default toolchain, through the filesystem port.
 pub(crate) fn default_toolchain_name_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     rustup_home: &Path,
 ) -> Option<String> {
     fs.read_to_string(&rustup_home.join("settings.toml"))

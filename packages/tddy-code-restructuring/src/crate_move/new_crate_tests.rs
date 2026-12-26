@@ -78,7 +78,7 @@ impl AWorkspace {
         Workspace {
             root: self.directory.path(),
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         }
     }
 
@@ -95,7 +95,7 @@ impl AWorkspace {
     /// Fold `edit` into this workspace's overlay, as a dry run folds each operation it resolves.
     fn after(mut self, edit: &WorkspaceEdit) -> Self {
         self.overlay
-            .record(self.directory.path(), edit)
+            .record(&tddy_fs_testing::DiskFs, self.directory.path(), edit)
             .expect("the edit folds into the overlay");
         self
     }
@@ -104,10 +104,14 @@ impl AWorkspace {
     fn reading_after(&self, edit: &WorkspaceEdit, path: &str) -> String {
         let mut overlay = self.overlay.clone();
         overlay
-            .record(self.directory.path(), edit)
+            .record(&tddy_fs_testing::DiskFs, self.directory.path(), edit)
             .expect("the edit folds into the overlay");
         overlay
-            .read(self.directory.path(), std::path::Path::new(path))
+            .read_on(
+                &tddy_fs_testing::DiskFs,
+                self.directory.path(),
+                std::path::Path::new(path),
+            )
             .expect("the file reads")
     }
 }

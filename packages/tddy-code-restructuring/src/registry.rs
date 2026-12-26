@@ -22,7 +22,7 @@ pub struct Workspace<'a> {
     pub root: &'a Path,
     pub overlay: &'a Overlay,
     /// The filesystem port reads that reach the tree run through.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a dyn tddy_fs_contract::Fs,
 }
 
 impl<'a> Workspace<'a> {
@@ -169,7 +169,12 @@ impl ItemResolver for BackendRegistry {
     }
 
     /// The module path of `file` as the backend that claims it reads one.
-    fn module_of(&mut self, root: &Path, file: &str) -> Result<Vec<String>> {
+    fn module_of(
+        &mut self,
+        fs: &dyn tddy_fs_contract::Fs,
+        root: &Path,
+        file: &str,
+    ) -> Result<Vec<String>> {
         let backend = self.backend_of(Path::new(file))?;
         let name = backend.language().to_string();
         backend
@@ -178,7 +183,7 @@ impl ItemResolver for BackendRegistry {
                 backend: name,
                 op: "item anchors".to_string(),
             })?
-            .module_of(root, file)
+            .module_of(fs, root, file)
     }
 }
 
@@ -345,7 +350,7 @@ mod tests {
                 &Workspace {
                     root: &root,
                     overlay: &overlay,
-                    fs: &tddy_fs::DiskFs,
+                    fs: &tddy_fs_testing::DiskFs,
                 },
             )
             .unwrap();
@@ -441,7 +446,12 @@ mod tests {
             unreachable!("no registry test resolves an item through this backend")
         }
 
-        fn module_of(&mut self, _root: &Path, file: &str) -> crate::Result<Vec<String>> {
+        fn module_of(
+            &mut self,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _root: &Path,
+            file: &str,
+        ) -> crate::Result<Vec<String>> {
             Ok(vec![format!("{}:{file}", self.root.display())])
         }
     }
@@ -453,7 +463,11 @@ mod tests {
         registry.register(Box::new(AFileRootedBackend::over(Path::new("/work/tree"))));
 
         // When the module of a file that backend claims is asked for
-        let module = registry.module_of(Path::new("/work/tree"), "conf/app.cfg");
+        let module = registry.module_of(
+            &tddy_fs_testing::DiskFs,
+            Path::new("/work/tree"),
+            "conf/app.cfg",
+        );
 
         // Then the registry routed it to that backend, which answers it from the root it holds
         assert_eq!(
@@ -468,7 +482,11 @@ mod tests {
         let mut registry = registry();
 
         // When the module of a Rust file is asked for
-        let module = registry.module_of(Path::new("/work/tree"), "src/lib.rs");
+        let module = registry.module_of(
+            &tddy_fs_testing::DiskFs,
+            Path::new("/work/tree"),
+            "src/lib.rs",
+        );
 
         // Then it is refused as an unsupported operation, as resolving an item there is
         match module {

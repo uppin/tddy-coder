@@ -108,7 +108,7 @@ pub(in crate::backends::rust) mod on_disk {
             let workspace = Workspace {
                 root: self.directory.path(),
                 overlay: &overlay,
-                fs: &tddy_fs::DiskFs,
+                fs: &tddy_fs_testing::DiskFs,
             };
             read(&workspace)
         }

@@ -26,6 +26,7 @@ use super::{parse_options, Command, Options, Outcome, RunSummary};
 /// `client` is required for LSP-backed operations (`apply`, `anchors`, `check --deep`), and
 /// `cancel` is how those operations learn that whoever asked for them has stopped waiting.
 pub fn run(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     args: &[String],
     client: Option<Arc<LspClient>>,
@@ -40,7 +41,7 @@ pub fn run(
         return Err(usage(format!("unknown command `{command}`")));
     }
 
-    dispatch(root, parse_options(args)?, client, cancel)
+    dispatch(root, parse_options(args, fs)?, client, cancel)
 }
 
 /// Dispatch a restructuring subcommand that has already been parsed.
@@ -92,8 +93,12 @@ pub use store_run::{
 };
 
 /// Build a registry for static checks only (no LSP connection), for the workspace at `root`.
-fn registry_for_static(root: &Path, installed: &SupportRegistry) -> BackendRegistry {
-    let mut registry = SupportRegistry::with_builtins().backends_static(root);
+fn registry_for_static(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    root: &Path,
+    installed: &SupportRegistry,
+) -> BackendRegistry {
+    let mut registry = SupportRegistry::with_builtins(fs).backends_static(root);
     registry.extend(installed.backends_static(root));
     registry
 }
@@ -108,6 +113,7 @@ fn registry_for_static(root: &Path, installed: &SupportRegistry) -> BackendRegis
 /// `trace` takes the diagnostic account of a seam — but only when `RESTRUCTURE_TRACE` asks for one,
 /// which is read here so that a run gets a trace without every caller having to look.
 pub fn registry_for(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     client: Arc<LspClient>,
     cancel: CancellationToken,
@@ -116,6 +122,7 @@ pub fn registry_for(
 ) -> BackendRegistry {
     let installed = InstalledServers::default();
     registry_for_waiting(
+        fs,
         root,
         client,
         cancel,
@@ -135,6 +142,7 @@ pub fn registry_for_apply(
     options: &Options,
 ) -> BackendRegistry {
     registry_for_waiting(
+        options.fs.clone(),
         root,
         client,
         cancel,
@@ -155,6 +163,7 @@ fn registry_with_installed(
     options: &Options,
 ) -> BackendRegistry {
     let mut registry = registry_for(
+        options.fs.clone(),
         root,
         client,
         cancel,
@@ -175,6 +184,7 @@ fn registry_with_installed(
 /// started for its language when there is one and with none otherwise (`#reshape`
 /// extension-language-server, R6).
 pub fn registry_for_waiting(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     client: Arc<LspClient>,
     cancel: CancellationToken,
@@ -184,6 +194,7 @@ pub fn registry_for_waiting(
     installed: &InstalledServers,
 ) -> BackendRegistry {
     registry_for_waiting_on(
+        fs,
         root,
         Some(client),
         cancel,
@@ -199,6 +210,7 @@ pub fn registry_for_waiting(
 /// built over the server started for its language. What a run whose plan names no Rust file routes
 /// by, so that it never starts rust-analyzer for nothing.
 pub fn registry_for_waiting_on(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     client: Option<Arc<LspClient>>,
     cancel: CancellationToken,
@@ -218,7 +230,7 @@ pub fn registry_for_waiting_on(
     let built_in = client.as_ref().map_or_else(ServerHandle::none, |client| {
         ServerHandle::live(server_over(client))
     });
-    let mut registry = SupportRegistry::with_builtins().backends(built_in, root);
+    let mut registry = SupportRegistry::with_builtins(fs).backends(built_in, root);
     registry.extend(installed.backends(root, server_over));
     registry
 }
@@ -246,11 +258,12 @@ pub fn apply(
     let plan_path = options.plan()?;
     // Nothing but this call reads the store, so there is no later moment for a debounce to wait for:
     // the flushes are the ones the run asks for.
-    let mut store = PlanStore::new(
+    let mut store = PlanStore::with_fs(
         root,
         FlushPolicy {
             debounce: Duration::ZERO,
         },
+        options.fs.clone(),
     );
     store.load(std::slice::from_ref(&plan_path))?;
     let key = store.key_for(&plan_path)?;
@@ -286,7 +299,7 @@ pub use anchor_entry_points::{item_anchors, open_run_resolving_anchors};
 
 mod lines_entry_point;
 
-pub(super) fn read_plan_on(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<Plan> {
+pub(super) fn read_plan_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<Plan> {
     Plan::parse(&fs.read_to_string(path)?)
 }
 
@@ -372,7 +385,11 @@ mod tests {
     #[test]
     fn offers_the_reference_engine_a_cross_crate_move_survey_needs() {
         // Given the registry a check builds
-        let mut registry = registry_for_static(Path::new("."), &SupportRegistry::new());
+        let mut registry = registry_for_static(
+            tddy_fs_testing::disk_fs(),
+            Path::new("."),
+            &SupportRegistry::new(),
+        );
 
         // When the backend for a Rust module is asked for its reference engine
         let backend = registry

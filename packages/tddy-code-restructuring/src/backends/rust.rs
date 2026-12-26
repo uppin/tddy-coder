@@ -459,7 +459,7 @@ pub struct RustBackend {
     /// What the server has said while this client was waiting on an answer.
     chatter: ServerChatter,
     /// The filesystem port file reads run through.
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// How a wait learns that its caller has stopped waiting.
     ///
     /// This is the only thing that ends a wait other than the server becoming ready. There is no
@@ -557,6 +557,7 @@ impl RustBackend {
         binary: impl Into<PathBuf>,
         cargo_home: impl Into<PathBuf>,
         rustup_home: impl Into<PathBuf>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             binary: binary.into(),
@@ -567,7 +568,7 @@ impl RustBackend {
             next_id: 0,
             environment: String::from("<server not started>"),
             chatter: ServerChatter::default(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
             cancel: CancellationToken::new(),
             progress: discard(),
             trace: discard_line,
@@ -667,6 +668,7 @@ impl RustBackend {
         client: Arc<LspClient>,
         cancel: Option<CancellationToken>,
         progress: ProgressSink,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             binary: PathBuf::new(),
@@ -680,7 +682,7 @@ impl RustBackend {
             next_id: 0,
             environment: String::from("external tddy-lsp client"),
             chatter: ServerChatter::default(),
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
             cancel: cancel.unwrap_or_default(),
             progress,
             trace: discard_line,
@@ -4337,7 +4339,12 @@ use tddy_service::proto::session::{StartSessionResponse};\n",
     /// A backend with no server behind it. Every wait in this file is decided before a request is
     /// sent, so what ends one is answerable without a language server at all.
     fn a_backend() -> RustBackend {
-        RustBackend::new("/usr/bin/rust-analyzer", "/tmp", "/tmp")
+        RustBackend::new(
+            "/usr/bin/rust-analyzer",
+            "/tmp",
+            "/tmp",
+            tddy_fs_testing::disk_fs(),
+        )
     }
 
     fn a_server_status_saying_quiescent(quiescent: bool) -> Value {

@@ -25,7 +25,7 @@ pub struct JsonlSpawnRecord {
     /// Where the lines go and through what port: re-appended per line (the file is opened,
     /// written and closed by each append) rather than held open, which reads the same from
     /// outside — lines in order, never truncated.
-    sink: Mutex<(std::sync::Arc<dyn tddy_fs::Fs>, PathBuf)>,
+    sink: Mutex<(std::sync::Arc<dyn tddy_fs_contract::Fs>, PathBuf)>,
     /// Cleared once a write has failed, so a record that cannot be written stops being attempted
     /// rather than failing the run it is observing.
     recording: AtomicBool,
@@ -35,16 +35,11 @@ pub struct JsonlSpawnRecord {
 impl JsonlSpawnRecord {
     /// Open `path` for appending, creating it when it is absent. Existing lines are never
     /// touched, so a second run appends after the first.
-    pub fn open(path: &Path) -> io::Result<Self> {
-        Self::open_on(path, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`JsonlSpawnRecord::open`] through the filesystem port.
     ///
     /// The proving append runs on its own thread under a deadline: a record path whose write end
     /// blocks — a pipe whose reader has not come, say — must be refused rather than hold the
     /// caller forever, so past the deadline the open reports [`io::ErrorKind::WouldBlock`].
-    pub fn open_on(path: &Path, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> io::Result<Self> {
+    pub fn open_on(path: &Path, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> io::Result<Self> {
         // Opening is what proves the file can be appended to, so the failure a caller sees
         // is the open's rather than the first line's.
         let (done, completed) = std::sync::mpsc::channel();

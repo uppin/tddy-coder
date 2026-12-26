@@ -118,14 +118,14 @@ impl AWorkspace {
         Workspace {
             root: self.root.path(),
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         }
     }
 
     /// Record `edit` as an earlier operation of the plan, the way a run carries it to the next.
     fn having_resolved(mut self, edit: &WorkspaceEdit) -> Self {
         self.overlay
-            .record(self.root.path(), edit)
+            .record(&tddy_fs_testing::DiskFs, self.root.path(), edit)
             .expect("the earlier edit is recorded");
         self
     }

@@ -57,7 +57,7 @@ impl Plan {
     /// The header line for a plan that has none, through the filesystem port.
     pub(crate) fn header_for_anchored_files_on(
         &self,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         root: &Path,
     ) -> Result<String> {
         let files = self.anchored_files();
@@ -91,7 +91,7 @@ impl Plan {
         for file in &files {
             snapshot.insert(
                 (*file).to_string(),
-                crate::apply::hash_file(&anchored_file_path(root, file)?)?,
+                crate::apply::hash_file_on(fs, &anchored_file_path(root, file)?)?,
             );
         }
         serde_json::to_string(&super::SnapshotHeader {

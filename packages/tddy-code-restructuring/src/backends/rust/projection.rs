@@ -198,9 +198,14 @@ mod tests {
         let workspace = Workspace {
             root: directory.path(),
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
-        let mut backend = RustBackend::new("rust-analyzer", "/cargo", "/rustup");
+        let mut backend = RustBackend::new(
+            "rust-analyzer",
+            "/cargo",
+            "/rustup",
+            tddy_fs_testing::disk_fs(),
+        );
 
         // When the first operation stages the projection
         backend
@@ -221,6 +226,7 @@ mod tests {
         let mut overlay = Overlay::new();
         overlay
             .record(
+                &tddy_fs_testing::DiskFs,
                 root,
                 &an_edit_of(vec![
                     creating("src/outer/resize.rs"),
@@ -231,9 +237,14 @@ mod tests {
         let workspace = Workspace {
             root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
-        let mut backend = RustBackend::new("rust-analyzer", "/cargo", "/rustup");
+        let mut backend = RustBackend::new(
+            "rust-analyzer",
+            "/cargo",
+            "/rustup",
+            tddy_fs_testing::disk_fs(),
+        );
         backend.projection.record(&an_edit_of(vec![
             creating("src/outer/resize.rs"),
             changing("src/outer/gone.rs"),

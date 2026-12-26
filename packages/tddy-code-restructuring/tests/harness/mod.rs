@@ -22,7 +22,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tddy_code_restructuring::apply::{apply_workspace_edit, hash_file};
+use tddy_code_restructuring::apply::{apply_workspace_edit_on, hash_file_on};
 use tddy_code_restructuring::backends::rust::{discard, ServerChatter};
 use tddy_code_restructuring::registry::{LanguageBackend, Workspace};
 use tddy_code_restructuring::runner;
@@ -307,7 +307,8 @@ impl AFixtureWorkspace {
         let mut snapshot = serde_json::Map::new();
         for op in ops {
             let file = op.anchor.file();
-            let hash = hash_file(&self.root.join(file)).expect("the anchored file hashes");
+            let hash = hash_file_on(&tddy_fs_testing::DiskFs, &self.root.join(file))
+                .expect("the anchored file hashes");
             snapshot.insert(file.to_string(), serde_json::Value::String(hash));
         }
 
@@ -328,7 +329,8 @@ impl AFixtureWorkspace {
         let mut files = serde_json::Map::new();
         for op in ops {
             let file = op.anchor.file();
-            let hash = hash_file(&self.root.join(file)).expect("the anchored file hashes");
+            let hash = hash_file_on(&tddy_fs_testing::DiskFs, &self.root.join(file))
+                .expect("the anchored file hashes");
             files.insert(file.to_string(), serde_json::json!({ "sha256": hash }));
         }
 
@@ -375,7 +377,7 @@ impl AFixtureWorkspace {
         self.rewriting(file, "pub const GONE: u32 = 0;\n");
         let plan = self.a_hinted_plan_of(ops);
         let hint = serde_json::json!({
-            "sha256": hash_file(&self.root.join(file)).expect("the file hashes"),
+            "sha256": hash_file_on(&tddy_fs_testing::DiskFs, &self.root.join(file)).expect("the file hashes"),
         });
         let text = std::fs::read_to_string(&plan).expect("the plan reads");
         let (header, operations) = text.split_once('\n').expect("a header line");
@@ -504,8 +506,13 @@ async fn performing_against(
     let edit = resolving_against(fixture, op, state)
         .await
         .unwrap_or_else(|error| panic!("resolving {described}: {error}"));
-    apply_workspace_edit(&root, &edit, &SpawnRecorder::discard())
-        .expect("the resolved edit applies");
+    apply_workspace_edit_on(
+        &tddy_fs_testing::DiskFs,
+        &root,
+        &edit,
+        &SpawnRecorder::discard(),
+    )
+    .expect("the resolved edit applies");
     edit
 }
 
@@ -542,12 +549,13 @@ async fn resolving_against(
             client,
             Some(cancel),
             discard(),
+            tddy_fs_testing::disk_fs(),
         );
         let overlay = Overlay::default();
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
 
         backend
@@ -576,12 +584,13 @@ pub async fn resolution_of(
             client,
             Some(cancel),
             discard(),
+            tddy_fs_testing::disk_fs(),
         );
         let overlay = Overlay::default();
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
 
         backend
@@ -618,7 +627,7 @@ pub async fn resolving_after_a_check_of(
             command: runner::Command::Check,
             target: Some(plan),
             deep: true,
-            ..runner::Options::default()
+            ..runner::Options::new(tddy_fs_testing::disk_fs())
         };
         runner::check(&root, options, Some(Arc::clone(&client)), cancel.clone())
             .map_err(|error| format!("the earlier check did not run: {error}"))?;
@@ -627,12 +636,13 @@ pub async fn resolving_after_a_check_of(
             client,
             Some(cancel),
             discard(),
+            tddy_fs_testing::disk_fs(),
         );
         let overlay = Overlay::default();
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
 
         backend
@@ -1697,7 +1707,7 @@ pub async fn moving_the_test_binary_recording(
             keeper.lock().expect("lines").push(line.to_string());
         }),
         spawns,
-        ..tddy_code_restructuring::runner::Options::default()
+        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
     };
     let outcome = tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::apply(&root, options, Some(client), cancel)
@@ -1712,8 +1722,11 @@ pub async fn moving_the_test_binary_recording(
 /// Write the one-operation plan moving [`THE_TEST_BINARY`] to `destination` — in the transactional
 /// group `group` when one is named — and return its path.
 fn the_test_binary_move_plan(root: &Path, group: Option<&str>) -> PathBuf {
-    let digest = tddy_code_restructuring::apply::hash_file(&root.join(THE_TEST_BINARY))
-        .expect("the test binary hashes");
+    let digest = tddy_code_restructuring::apply::hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &root.join(THE_TEST_BINARY),
+    )
+    .expect("the test binary hashes");
     let grouped = group
         .map(|group| format!(",\"group\":\"{group}\""))
         .unwrap_or_default();
@@ -1745,7 +1758,7 @@ pub async fn moving_the_test_binary_in_a_group_recording(
         command: tddy_code_restructuring::runner::Command::Apply,
         target: Some(plan),
         spawns,
-        ..tddy_code_restructuring::runner::Options::default()
+        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
     };
     tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::apply(
@@ -1773,7 +1786,7 @@ pub async fn checking_a_move_of_the_test_binary(
         command: tddy_code_restructuring::runner::Command::Check,
         target: Some(plan),
         deep,
-        ..tddy_code_restructuring::runner::Options::default()
+        ..tddy_code_restructuring::runner::Options::new(tddy_fs_testing::disk_fs())
     };
     tokio::task::spawn_blocking(move || {
         tddy_code_restructuring::runner::check(
@@ -2777,7 +2790,7 @@ pub async fn applying_the_plan_with(
     let mut options = runner::Options {
         command: runner::Command::Apply,
         target: Some(plan),
-        ..runner::Options::default()
+        ..runner::Options::new(tddy_fs_testing::disk_fs())
     };
     adjust(&mut options);
     tokio::task::spawn_blocking(move || {
@@ -2810,7 +2823,7 @@ pub async fn checking_the_plan_with(
         command: runner::Command::Check,
         target: Some(plan),
         deep,
-        ..runner::Options::default()
+        ..runner::Options::new(tddy_fs_testing::disk_fs())
     };
     adjust(&mut options);
     let found = if deep {
@@ -2876,6 +2889,7 @@ async fn with_a_rust_backend<T: Send + 'static>(
             client,
             Some(cancel),
             discard(),
+            tddy_fs_testing::disk_fs(),
         );
         work(&mut backend)
     })
@@ -2899,7 +2913,7 @@ pub async fn the_anchor_command_emits(
         target: Some(PathBuf::from(file)),
         items: items.iter().map(|item| item.to_string()).collect(),
         at,
-        ..runner::Options::default()
+        ..runner::Options::new(tddy_fs_testing::disk_fs())
     };
     tokio::task::spawn_blocking(move || {
         runner::item_anchors(&root, options, Some(client), cancel)
@@ -2926,7 +2940,7 @@ pub async fn applying_from_the_store(
         let mut store = store;
         let options = runner::Options {
             command: runner::Command::Apply,
-            ..runner::Options::default()
+            ..runner::Options::new(tddy_fs_testing::disk_fs())
         };
         let outcome =
             runner::apply_from_store(&root, &mut store, &key, options, Some(client), cancel)
@@ -3041,8 +3055,13 @@ pub async fn rebasing_the_plan_file(
 ) -> Result<Vec<tddy_code_restructuring::plan_store::OpStaleness>, String> {
     let root = fixture.path().to_path_buf();
     with_a_rust_backend(fixture, move |backend| {
-        tddy_code_restructuring::plan_store::rebase_plan_file(&root, &plan, backend)
-            .map_err(|error| error.to_string())
+        tddy_code_restructuring::plan_store::rebase_plan_file(
+            tddy_fs_testing::disk_fs(),
+            &root,
+            &plan,
+            backend,
+        )
+        .map_err(|error| error.to_string())
     })
     .await
 }
@@ -3286,7 +3305,7 @@ impl ResolvedInOrder {
     /// The projected text of `relative`: the overlay's when an operation wrote it, the disk's else.
     pub fn text(&self, relative: &str) -> String {
         self.overlay
-            .read(&self.root, Path::new(relative))
+            .read_on(&tddy_fs_testing::DiskFs, &self.root, Path::new(relative))
             .unwrap_or_else(|error| panic!("reading the projected {relative}: {error}"))
     }
 }
@@ -3307,6 +3326,7 @@ pub async fn resolving_in_order(
             client,
             Some(cancel),
             discard(),
+            tddy_fs_testing::disk_fs(),
         );
         let mut ledger = tddy_code_restructuring::PositionLedger::new();
         let mut overlay = Overlay::default();
@@ -3318,13 +3338,13 @@ pub async fn resolving_in_order(
                     &Workspace {
                         root: &root,
                         overlay: &overlay,
-                        fs: &tddy_fs::DiskFs,
+                        fs: &tddy_fs_testing::DiskFs,
                     },
                 )
                 .map_err(|error| error.to_string())?;
             ledger.record(&resolution.edit);
             overlay
-                .record(&root, &resolution.edit)
+                .record(&tddy_fs_testing::DiskFs, &root, &resolution.edit)
                 .map_err(|error| error.to_string())?;
         }
         Ok(ResolvedInOrder { root, overlay })

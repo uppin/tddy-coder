@@ -26,7 +26,7 @@ const RECORD_FILE: &str = "spawns.jsonl";
 /// run's state directory exists.
 pub struct ColdRunSpawnRecord {
     root: PathBuf,
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     state: Mutex<State>,
     book: RecordBook,
 }
@@ -43,12 +43,10 @@ struct State {
 
 impl ColdRunSpawnRecord {
     /// A record for a run under `root`, its file created when the run creates `.restructure/`.
-    pub fn for_run(root: impl Into<PathBuf>) -> Self {
-        Self::for_run_on(root, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`ColdRunSpawnRecord::for_run`] through the filesystem port.
-    pub fn for_run_on(root: impl Into<PathBuf>, fs: std::sync::Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn for_run_on(
+        root: impl Into<PathBuf>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             root: root.into(),
             fs,
@@ -84,7 +82,7 @@ impl ColdRunSpawnRecord {
         if self
             .fs
             .metadata_follow(&self.root.join(STATE_DIRECTORY))
-            .map(|m| m.kind != tddy_fs::FsKind::Dir)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::Dir)
             .unwrap_or(true)
         {
             return false;
@@ -135,7 +133,7 @@ impl SpawnObserver for ColdRunSpawnRecord {
 }
 
 /// Append one line, marking the state broken when the file will not take it.
-fn append(fs: &dyn tddy_fs::Fs, path: &std::path::Path, line: &str, broken: &mut bool) {
+fn append(fs: &dyn tddy_fs_contract::Fs, path: &std::path::Path, line: &str, broken: &mut bool) {
     if let Err(error) = fs.append(path, line.as_bytes()) {
         log::warn!("the spawn record could not be written; recording stops: {error}");
         *broken = true;

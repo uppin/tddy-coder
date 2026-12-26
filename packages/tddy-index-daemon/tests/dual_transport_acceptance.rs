@@ -44,8 +44,11 @@ fn a_workspace_holding(source: &str) -> tempfile::TempDir {
 /// A plan under `root` whose snapshot names `src/lib.rs` and which asks for nothing, so a check of
 /// it neither needs a language server nor finds anything wrong.
 fn a_sound_plan_under(root: &Path) -> PathBuf {
-    let digest = tddy_code_restructuring::apply::hash_file(&root.join("src/lib.rs"))
-        .expect("hash the source file");
+    let digest = tddy_code_restructuring::apply::hash_file_on(
+        &tddy_fs_testing::DiskFs,
+        &root.join("src/lib.rs"),
+    )
+    .expect("hash the source file");
     let plan = root.join("plan.jsonl");
     std::fs::write(
         &plan,

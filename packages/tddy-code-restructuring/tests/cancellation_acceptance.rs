@@ -56,8 +56,13 @@ async fn a_backend_over_a_server_that_never_finishes_indexing(
         .await
         .expect("the fake language server starts");
 
-    RustBackend::from_lsp_client(Arc::clone(&service.client), None, discard())
-        .with_cancellation(cancel)
+    RustBackend::from_lsp_client(
+        Arc::clone(&service.client),
+        None,
+        discard(),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_cancellation(cancel)
 }
 
 /// A source file on disk for the backend to anchor against.
@@ -83,7 +88,7 @@ fn an_operation_that_waits_for_the_index(
         let workspace = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         backend.resolve(&an_extraction_of_the_function_body(), &workspace)
     })
@@ -220,8 +225,13 @@ async fn a_server_that_will_not_settle_is_refused_as_unsettled_not_as_a_malforme
         })
         .await
         .expect("the fake language server starts");
-    let mut backend = RustBackend::from_lsp_client(Arc::clone(&service.client), None, discard())
-        .with_cancellation(cancel);
+    let mut backend = RustBackend::from_lsp_client(
+        Arc::clone(&service.client),
+        None,
+        discard(),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_cancellation(cancel);
 
     // When an operation asks it to resolve an extraction
     let root = workspace.path().to_path_buf();
@@ -230,7 +240,7 @@ async fn a_server_that_will_not_settle_is_refused_as_unsettled_not_as_a_malforme
         let space = Workspace {
             root: &root,
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         backend.resolve(&an_extraction_of_the_function_body(), &space)
     })

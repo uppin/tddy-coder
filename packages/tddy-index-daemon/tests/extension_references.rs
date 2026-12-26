@@ -103,6 +103,7 @@ fn an_extension_only_worktree() -> tempfile::TempDir {
 fn the_supports_installed_under(data: &Path) -> SupportRegistry {
     let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
         tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+        tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
         .with_installed_extensions(&ExtensionsDir::under_data_dir(data))

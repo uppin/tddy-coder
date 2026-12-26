@@ -16,7 +16,7 @@ use super::refresh::resolved_or_left_as_written;
 use super::{LoadedPlan, OpStaleness, PlanKey, PlanStore, StaleReason};
 use crate::item_anchor::{absolute_range, ItemResolver};
 use crate::ledger::PositionLedger;
-use crate::plan::{hint_of, Anchor, FileHint, OpId, Plan, RefactorOp};
+use crate::plan::{hint_of_on, Anchor, FileHint, OpId, Plan, RefactorOp};
 use crate::Result;
 
 mod fold;
@@ -117,6 +117,7 @@ fn commit(store: &mut PlanStore, key: &PlanKey, refreshed: Refreshed) {
 /// file the edit touched. A file that is not on disk keeps the hint it had — a hint is advice, and
 /// there is nothing to take it from.
 fn followed_hints(
+    fs: &dyn tddy_fs_contract::Fs,
     hints: &BTreeMap<String, FileHint>,
     ledger: &PositionLedger,
     root: &Path,
@@ -127,7 +128,7 @@ fn followed_hints(
         let now = ledger.current_path(Path::new(path)).display().to_string();
         let affected = now != *path || touched.contains(path) || touched.contains(&now);
         let fresh = if affected {
-            rewritten_hint(root, &now)?
+            rewritten_hint(fs, root, &now)?
         } else {
             None
         };
@@ -136,12 +137,16 @@ fn followed_hints(
     Ok(followed)
 }
 
-fn rewritten_hint(root: &Path, file: &str) -> Result<Option<FileHint>> {
+fn rewritten_hint(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    file: &str,
+) -> Result<Option<FileHint>> {
     let path = root.join(file);
     if !path.is_file() {
         return Ok(None);
     }
-    hint_of(&path).map(Some)
+    hint_of_on(fs, &path).map(Some)
 }
 
 /// Re-resolve the held item anchors in `files`, which changed underneath the store.
@@ -196,6 +201,7 @@ fn rejudge_plan(
         verdicts.push((id, verdict));
     }
     let files = followed_hints(
+        store.fs(),
         &held.plan.files,
         &PositionLedger::new(),
         &store.root,

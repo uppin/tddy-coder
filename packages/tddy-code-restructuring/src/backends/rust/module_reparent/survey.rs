@@ -209,7 +209,7 @@ fn files_of_the_module(
     findings: &mut Vec<String>,
 ) -> Result<Vec<MovedFile>> {
     let root = workspace.root;
-    let old_directory = relocation::directory_of(root, &old.module)?;
+    let old_directory = relocation::directory_of(workspace.fs, root, &old.module)?;
     let Some((module_file, _)) = file_of_child(workspace, &old_directory, &request.name) else {
         findings.push(format!(
             "`mod {};` leads to neither `{}.rs` nor `{}/mod.rs` in {}",
@@ -221,7 +221,7 @@ fn files_of_the_module(
         return Ok(Vec::new());
     };
     let files = files_of(workspace, &module_file)?;
-    let new_directory = relocation::directory_of(root, &new.module)?;
+    let new_directory = relocation::directory_of(workspace.fs, root, &new.module)?;
     let moved = relocation::plan(&old_directory, &new_directory, &request.name, &files);
 
     for file in &moved {

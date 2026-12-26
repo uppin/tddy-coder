@@ -367,7 +367,7 @@ pub struct Plan {
 
 mod codec;
 mod refactor_kind;
-pub(crate) use codec::hint_of;
+pub(crate) use codec::hint_of_on;
 
 fn malformed(reason: impl Into<String>) -> crate::RestructureError {
     crate::RestructureError::MalformedPlan(reason.into())
@@ -508,7 +508,7 @@ mod tests {
             ops: vec![],
         };
 
-        let outcome = plan.verify_snapshot(workspace.path());
+        let outcome = plan.verify_snapshot_on(&tddy_fs_testing::DiskFs, workspace.path());
 
         match outcome {
             Err(RestructureError::SnapshotMismatch { path, .. }) => assert_eq!(path, "shapes.ts"),
@@ -532,7 +532,9 @@ mod tests {
             ops: vec![],
         };
 
-        assert!(plan.verify_snapshot(workspace.path()).is_ok());
+        assert!(plan
+            .verify_snapshot_on(&tddy_fs_testing::DiskFs, workspace.path())
+            .is_ok());
     }
 
     /// `variant` picks between several actions an engine offers for one operation. Its absence has
@@ -1379,17 +1381,26 @@ mod tests {
         };
 
         // When its header is rehashed
-        let header = plan.rehashed_header(workspace.path()).unwrap();
+        let header = plan
+            .rehashed_header_on(&tddy_fs_testing::DiskFs, workspace.path())
+            .unwrap();
 
         // Then it is a v2 header whose hint is the file as it stands
         let reread = Plan::parse(&header).unwrap();
         assert_eq!(reread.version, 2);
         assert_eq!(
             reread.files["lib.rs"].sha256,
-            crate::apply::hash_file(&workspace.path().join("lib.rs")).unwrap()
+            crate::apply::hash_file_on(&tddy_fs_testing::DiskFs, &workspace.path().join("lib.rs"))
+                .unwrap()
         );
-        assert_eq!(plan.drifted_hints(workspace.path()), vec!["lib.rs"]);
-        assert_eq!(reread.drifted_hints(workspace.path()), Vec::<String>::new());
+        assert_eq!(
+            plan.drifted_hints_on(&tddy_fs_testing::DiskFs, workspace.path()),
+            vec!["lib.rs"]
+        );
+        assert_eq!(
+            reread.drifted_hints_on(&tddy_fs_testing::DiskFs, workspace.path()),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -1409,16 +1420,22 @@ mod tests {
         };
 
         // When its header is rehashed — `snapshot` restating the header, as a v1 one already is
-        let header = plan.rehashed_header(workspace.path()).unwrap();
+        let header = plan
+            .rehashed_header_on(&tddy_fs_testing::DiskFs, workspace.path())
+            .unwrap();
 
         // Then the hint is the empty file's hash: a hint never refuses, so a deleted file is drift
         // for the report to name, not an error that stops the rewrite
         let reread = Plan::parse(&header).unwrap();
         assert_eq!(
             reread.files["gone.rs"].sha256,
-            crate::apply::hash_file(&workspace.path().join("gone.rs")).unwrap()
+            crate::apply::hash_file_on(&tddy_fs_testing::DiskFs, &workspace.path().join("gone.rs"))
+                .unwrap()
         );
-        assert_eq!(reread.drifted_hints(workspace.path()), vec!["gone.rs"]);
+        assert_eq!(
+            reread.drifted_hints_on(&tddy_fs_testing::DiskFs, workspace.path()),
+            vec!["gone.rs"]
+        );
     }
 
     #[test]
@@ -1432,7 +1449,7 @@ mod tests {
         .unwrap();
 
         // When its header is written
-        let refused = plan.header_for_anchored_files_on(&tddy_fs::DiskFs, workspace.path());
+        let refused = plan.header_for_anchored_files_on(&tddy_fs_testing::DiskFs, workspace.path());
 
         // Then it is refused naming the file: `hint_of` hashing a missing file as empty never
         // reaches a header the author is writing for the first time
@@ -1446,7 +1463,11 @@ mod tests {
         // Given a v2 plan hinting at a file the tree no longer has — even one hinted while empty,
         // which hashes the same as a missing file
         let workspace = tempfile::tempdir().unwrap();
-        let empty = crate::apply::hash_file(&workspace.path().join("absent.rs")).unwrap();
+        let empty = crate::apply::hash_file_on(
+            &tddy_fs_testing::DiskFs,
+            &workspace.path().join("absent.rs"),
+        )
+        .unwrap();
         let plan = Plan {
             version: 2,
             snapshot: BTreeMap::new(),
@@ -1455,7 +1476,7 @@ mod tests {
         };
 
         // When the hints are compared with the tree
-        let drifted = plan.drifted_hints(workspace.path());
+        let drifted = plan.drifted_hints_on(&tddy_fs_testing::DiskFs, workspace.path());
 
         // Then the missing file is named as drifted
         assert_eq!(drifted, vec!["gone.rs"]);

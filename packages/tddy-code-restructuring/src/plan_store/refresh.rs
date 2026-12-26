@@ -151,15 +151,17 @@ pub(super) fn resolved_or_left_as_written<T>(answer: Result<T>) -> Result<Option
 ///
 /// Operations whose item changed are reported and left as they are.
 pub fn rebase_plan_file(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     root: &Path,
     plan: &Path,
     resolver: &mut dyn ItemResolver,
 ) -> Result<Vec<OpStaleness>> {
-    let mut store = PlanStore::new(
+    let mut store = PlanStore::with_fs(
         root,
         FlushPolicy {
             debounce: Duration::ZERO,
         },
+        fs,
     );
     store.load(&[plan.to_path_buf()])?;
     let key = store.key_for(plan)?;

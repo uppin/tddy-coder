@@ -15,7 +15,7 @@ use crate::spawn_record::SpawnRecorder;
 
 use super::super::rehearsal::{untracked_move_anchors, Rehearsal};
 
-use crate::item_anchor::{has_item_anchors, plan_file_has_item_anchors};
+use crate::item_anchor::{has_item_anchors, plan_file_has_item_anchors_on};
 
 use super::registry_for_static;
 
@@ -37,7 +37,7 @@ use crate::journal::OpStatus;
 
 use crate::journal::Journal;
 
-use super::super::refuse_repo_scoped_state;
+use super::super::refuse_repo_scoped_state_on;
 
 use super::super::StatePaths;
 
@@ -107,7 +107,7 @@ pub fn snapshot(root: &Path, options: Options) -> Result<SnapshotRewrite> {
 /// [`snapshot`] of a plan whose first line is an operation: the header is computed from the files
 /// its anchors name and inserted above the first non-blank line, every other byte as it arrived.
 fn insert_a_header(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     path: std::path::PathBuf,
     text: &str,
@@ -142,7 +142,7 @@ pub fn snapshot_resolving(
     cancel: CancellationToken,
 ) -> Result<SnapshotRewrite> {
     let path = options.plan()?;
-    if !plan_file_has_item_anchors(&path) {
+    if !plan_file_has_item_anchors_on(&*options.fs, &path) {
         return snapshot(root, options);
     }
     // Item anchors that all lie in files a server-less installed language claims resolve from
@@ -150,7 +150,7 @@ pub fn snapshot_resolving(
     let mut registry = match client {
         Some(client) => registry_with_installed(root, client, cancel, &options),
         None if !options.plan_item_anchors_need_a_server() => {
-            registry_for_static(root, &options.installed)
+            registry_for_static(options.fs.clone(), root, &options.installed)
         }
         None => {
             return Err(RestructureError::MalformedPlan(
@@ -158,7 +158,8 @@ pub fn snapshot_resolving(
             ))
         }
     };
-    let stale = crate::plan_store::rebase_plan_file(root, &path, &mut registry)?;
+    let stale =
+        crate::plan_store::rebase_plan_file(options.fs.clone(), root, &path, &mut registry)?;
     let rewrite = snapshot(root, options)?;
     Ok(SnapshotRewrite { stale, ..rewrite })
 }
@@ -170,15 +171,20 @@ pub fn snapshot_resolving(
 pub fn status(root: &Path, options: Options) -> Result<PlanProgress> {
     let plan_path = options.plan()?;
     let plan = read_plan_on(&*options.fs, &plan_path)?;
-    status_of_plan(root, &plan_path, &plan)
+    status_of_plan(&*options.fs, root, &plan_path, &plan)
 }
 
 /// [`status`] of a plan the caller already holds — the daemon's, out of its store — rather than one
 /// read from `plan_path`, which still says where the plan's run state is keyed.
-pub fn status_of_plan(root: &Path, plan_path: &Path, plan: &Plan) -> Result<PlanProgress> {
+pub fn status_of_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    plan_path: &Path,
+    plan: &Plan,
+) -> Result<PlanProgress> {
     let paths = StatePaths::for_plan(root, plan_path)?;
-    refuse_repo_scoped_state(root, &paths)?;
-    let journal = Journal::load(&paths.journal)?;
+    refuse_repo_scoped_state_on(fs, root, &paths)?;
+    let journal = Journal::load_on(fs, &paths.journal)?;
     let counted = |wanted: OpStatus| {
         journal
             .records_in_force()
@@ -225,7 +231,7 @@ pub fn check_plan(
     cancel: CancellationToken,
 ) -> Result<Vec<Finding>> {
     plan.verify_snapshot_on(&*options.fs, root)?;
-    report_drifted_hints(&plan, root, &options.progress);
+    report_drifted_hints(&*options.fs, &plan, root, &options.progress);
 
     let mut registry = if options.deep {
         let client = client.ok_or_else(|| {
@@ -235,7 +241,7 @@ pub fn check_plan(
         })?;
         registry_with_installed(root, client, cancel, &options)
     } else {
-        registry_for_static(root, &options.installed)
+        registry_for_static(options.fs.clone(), root, &options.installed)
     };
     let mut findings: Vec<Finding> = Vec::new();
     // Resolved before anything reads an anchor, so every check below sees the ranges an apply would
@@ -245,22 +251,27 @@ pub fn check_plan(
     let plan = if !has_item_anchors(&plan) {
         plan
     } else if options.deep {
-        item_anchor::resolve_item_anchors(&plan, root, &mut registry)?
+        item_anchor::resolve_item_anchors(&*options.fs, &plan, root, &mut registry)?
     } else {
         // The item anchors of files a language with no server claims are cheap to resolve, so they
         // are, here: what is left names items only a deep check can resolve.
         let plan = lower_server_less_item_anchors(&plan, root, &options)?;
-        findings.extend(item_anchor_findings(&plan, root)?);
+        findings.extend(item_anchor_findings(&*options.fs, &plan, root)?);
         plan
     };
-    let mut rehearsal = Rehearsal::default();
+    let mut rehearsal = Rehearsal::new(options.fs.clone());
     let total = plan.ops.len();
     (options.progress)(&format!(
         "check: {total} operation(s){}",
         if options.deep { ", deep" } else { "" }
     ));
 
-    findings.extend(static_move_findings(root, &plan.ops, &options.spawns)?);
+    findings.extend(static_move_findings(
+        &*options.fs,
+        root,
+        &plan.ops,
+        &options.spawns,
+    )?);
 
     for (index, op) in plan.ops.iter().enumerate() {
         (options.progress)(&format!(
@@ -275,7 +286,7 @@ pub fn check_plan(
                 &Workspace {
                     root,
                     overlay: &Overlay::new(),
-                    fs: &tddy_fs::DiskFs,
+                    fs: &*options.fs,
                 },
             )?;
         let statically_sound = statics.is_empty();
@@ -344,6 +355,7 @@ fn rehearse_op(
 /// What the static pass finds wrong with the plan's moves before any server is asked, in the order
 /// `check` reports it: the operations that cannot run, then the sets a move would leave half moved.
 fn static_move_findings(
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     ops: &[crate::plan::RefactorOp],
     spawns: &SpawnRecorder,
@@ -351,7 +363,7 @@ fn static_move_findings(
     let workspace = Workspace {
         root,
         overlay: &Overlay::new(),
-        fs: &tddy_fs::DiskFs,
+        fs,
     };
     // Every member of a cluster operation, not only the module its anchor names — otherwise
     // `check` passes a set one of whose members `apply` then refuses, which is the parity this
@@ -435,9 +447,10 @@ fn lower_server_less_item_anchors(plan: &Plan, root: &Path, options: &Options) -
             ops: vec![op.clone()],
             ..plan.clone()
         };
-        if let Some(resolved) = item_anchor::resolve_item_anchors(&one_op, root, &mut registry)?
-            .ops
-            .pop()
+        if let Some(resolved) =
+            item_anchor::resolve_item_anchors(&*options.fs, &one_op, root, &mut registry)?
+                .ops
+                .pop()
         {
             *op = resolved;
         }
@@ -452,7 +465,11 @@ fn lower_server_less_item_anchors(plan: &Plan, root: &Path, options: &Options) -
 /// One finding per operation: a refused prefix replaces the deep-check finding rather than joining
 /// it. A refusal other than a malformed anchor (a manifest that cannot be read) is the check's own
 /// error.
-fn item_anchor_findings(plan: &Plan, root: &Path) -> Result<Vec<Finding>> {
+fn item_anchor_findings(
+    fs: &dyn tddy_fs_contract::Fs,
+    plan: &Plan,
+    root: &Path,
+) -> Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for (index, op) in plan.ops.iter().enumerate() {
         let names_items = op
@@ -463,7 +480,7 @@ fn item_anchor_findings(plan: &Plan, root: &Path) -> Result<Vec<Finding>> {
         }
         let refused = op
             .anchors()
-            .map(|anchor| item_anchor::prefix::refuse_a_foreign_prefix(root, anchor))
+            .map(|anchor| item_anchor::prefix::refuse_a_foreign_prefix(fs, root, anchor))
             .find_map(std::result::Result::err);
         let detail = match refused {
             Some(RestructureError::MalformedPlan(reason)) => reason,
@@ -504,7 +521,7 @@ mod tests {
         let options = Options {
             command: crate::runner::Command::Snapshot,
             target: Some(plan),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         };
         (root, options)
     }

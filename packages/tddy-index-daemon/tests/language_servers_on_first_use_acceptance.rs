@@ -235,6 +235,7 @@ fn a_data_dir_serving_demo_toml_with(arguments: &[&str]) -> tempfile::TempDir {
 fn a_host_with_the_extensions_under(data: &Path) -> AHost {
     let mut supports = SupportRegistry::with_builtin_rust(RustSupport::launching(
         tddy_workspace_bins::absolute_program(env!("CARGO_BIN_EXE_fake_lsp")),
+        tddy_fs_testing::disk_fs(),
     ));
     let failures = supports
         .with_installed_extensions(&ExtensionsDir::under_data_dir(data))

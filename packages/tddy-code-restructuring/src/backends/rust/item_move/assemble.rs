@@ -327,6 +327,7 @@ pub(super) fn users_of(
             continue;
         }
         let base = module_of_file(
+            moving.workspace.fs,
             moving.workspace.root,
             &moving.package.crate_name,
             &site.path,
@@ -355,6 +356,7 @@ fn repoint_callers(
     };
     let sink = RefCell::new(Vec::new());
     let context = Context {
+        fs: moving.workspace.fs,
         root: moving.workspace.root,
         destination: moving.destination,
         crate_name: &moving.package.crate_name,

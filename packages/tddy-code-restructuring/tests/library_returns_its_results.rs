@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use tddy_code_restructuring::apply::hash_file;
+use tddy_code_restructuring::apply::hash_file_on;
 use tddy_code_restructuring::runner::{self, Command, Finding, Options, PlanProgress};
 use tokio_util::sync::CancellationToken;
 
@@ -27,7 +27,8 @@ fn a_workspace_holding(source: &str) -> tempfile::TempDir {
 
 /// A plan under `root` whose snapshot names `src/lib.rs`, carrying `ops` verbatim.
 fn a_plan_under(root: &Path, ops: &[&str]) -> std::path::PathBuf {
-    let digest = hash_file(&root.join("src/lib.rs")).expect("hash the source file");
+    let digest = hash_file_on(&tddy_fs_testing::DiskFs, &root.join("src/lib.rs"))
+        .expect("hash the source file");
     let plan = root.join("plan.jsonl");
     let mut lines = vec![format!(
         "{{\"v\":1,\"snapshot\":{{\"src/lib.rs\":\"{digest}\"}}}}"
@@ -41,7 +42,7 @@ fn a_check_of(plan: &Path) -> Options {
     Options {
         command: Command::Check,
         target: Some(plan.to_path_buf()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -151,7 +152,7 @@ fn a_status_returns_the_plan_progress_it_read() {
         Options {
             command: Command::Status,
             target: Some(plan),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
     )
     .expect("a status of an unstarted plan");
@@ -197,7 +198,7 @@ fn a_verify_returns_the_comparison_it_made() {
         Options {
             command: Command::Verify,
             against: Some("HEAD".to_string()),
-            ..Options::default()
+            ..Options::new(tddy_fs_testing::disk_fs())
         },
     )
     .expect("a verify against HEAD");

@@ -209,11 +209,12 @@ impl WorkspaceIndex {
         let store = {
             let mut stores = self.plans.lock().expect("the table of plan stores");
             Arc::clone(stores.entry(root.to_path_buf()).or_insert_with(|| {
-                Arc::new(std::sync::Mutex::new(PlanStore::new(
+                Arc::new(std::sync::Mutex::new(PlanStore::with_fs(
                     root,
                     FlushPolicy {
                         debounce: PLAN_FLUSH_DEBOUNCE,
                     },
+                    self.fs_arc(),
                 )))
             }))
         };
@@ -361,7 +362,7 @@ impl WorkspaceIndex {
                 .map_err(|failure| status_of_lsp(&failure))?;
             // After the server knows, so what the store asks it reads the tree as it now is.
             let loaded = self.plans_of(root).await;
-            reresolve_loaded_plans(loaded, root, &service.client, &changes).await?;
+            reresolve_loaded_plans(self.fs_arc(), loaded, root, &service.client, &changes).await?;
             log::info!(
                 target: "tddy_index_daemon::index",
                 "told the server for {} of {} file change(s) on disk since its last request",

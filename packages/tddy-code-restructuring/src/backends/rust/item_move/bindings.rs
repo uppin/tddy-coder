@@ -163,7 +163,8 @@ mod tests {
     /// How `host` binds `name`, for code arriving in `destination`.
     fn how_host_binds(app: &AnAppOnDisk, name: &str, destination: &str) -> Option<Imported> {
         app.reading(|workspace| {
-            let package = package_of(workspace.root, "src/host.rs").expect("the package reads");
+            let package =
+                package_of(workspace.fs, workspace.root, "src/host.rs").expect("the package reads");
             import_target(workspace, &package, &path("host"), name, &path(destination))
         })
     }

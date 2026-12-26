@@ -19,12 +19,7 @@ pub struct PreImage {
 
 impl PreImage {
     /// The file at `path` under `root` as it stands now, or its absence.
-    pub fn capture(root: &Path, path: &str) -> Result<PreImage> {
-        Self::capture_on(&tddy_fs::DiskFs, root, path)
-    }
-
-    /// [`PreImage::capture`] through the filesystem port.
-    pub fn capture_on(fs: &dyn tddy_fs::Fs, root: &Path, path: &str) -> Result<PreImage> {
+    pub fn capture_on(fs: &dyn tddy_fs_contract::Fs, root: &Path, path: &str) -> Result<PreImage> {
         let contents = match fs.read_to_string(&root.join(path)) {
             Ok(contents) => Some(contents),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -38,12 +33,7 @@ impl PreImage {
 
     /// Put the file at `path` under `root` back as it was captured: rewritten, or removed when it
     /// did not exist.
-    pub fn restore(&self, root: &Path) -> Result<()> {
-        self.restore_on(&tddy_fs::DiskFs, root)
-    }
-
-    /// [`PreImage::restore`] through the filesystem port.
-    pub fn restore_on(&self, fs: &dyn tddy_fs::Fs, root: &Path) -> Result<()> {
+    pub fn restore_on(&self, fs: &dyn tddy_fs_contract::Fs, root: &Path) -> Result<()> {
         let file = root.join(&self.path);
         match &self.contents {
             Some(contents) => {
@@ -103,7 +93,7 @@ mod tests {
 
         // When the rollback restores it
         created
-            .restore(root.path())
+            .restore_on(&tddy_fs_testing::DiskFs, root.path())
             .expect("the creation is undone");
 
         // Then the file and the directory it emptied are gone, and the rest stays
@@ -125,7 +115,7 @@ mod tests {
 
         // When the rollback restores it
         renamed_away
-            .restore(root.path())
+            .restore_on(&tddy_fs_testing::DiskFs, root.path())
             .expect("the rename is undone");
 
         // Then the directory is created again and holds the file as it was

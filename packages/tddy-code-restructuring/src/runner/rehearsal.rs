@@ -10,8 +10,8 @@ use crate::spawn_record::SpawnRecorder;
 use crate::{Overlay, PositionLedger, Result, VisibilityChange};
 use std::path::Path;
 
-#[derive(Default)]
 pub(super) struct Rehearsal {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ledger: PositionLedger,
     overlay: Overlay,
 }
@@ -30,6 +30,14 @@ pub(super) struct Rehearsed {
 }
 
 impl Rehearsal {
+    pub(super) fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            ledger: PositionLedger::default(),
+            overlay: Overlay::default(),
+        }
+    }
+
     pub(super) fn rehearse(
         &mut self,
         root: &Path,
@@ -59,7 +67,7 @@ impl Rehearsal {
         match self.resolve_and_preflight(backend, root, index, &at, spawns) {
             Ok(resolved) => {
                 self.ledger.record(&resolved.edit);
-                self.overlay.record(root, &resolved.edit)?;
+                self.overlay.record(&*self.fs, root, &resolved.edit)?;
                 Ok(Rehearsed {
                     survey,
                     refusal: None,
@@ -92,7 +100,7 @@ impl Rehearsal {
         let workspace = Workspace {
             root,
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &*self.fs,
         };
         let resolved = backend.resolve(at, &workspace)?;
         super::preflight_moves(
@@ -138,7 +146,7 @@ impl Rehearsal {
         let workspace = Workspace {
             root,
             overlay: &self.overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &*self.fs,
         };
         let backend = registry.backend_for(Path::new(op.anchor.file()), op.op)?;
         let Some(engine) = backend.module_references() else {

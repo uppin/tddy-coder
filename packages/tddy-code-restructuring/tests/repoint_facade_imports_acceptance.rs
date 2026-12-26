@@ -664,6 +664,7 @@ async fn the_edits_are_the_same_whether_the_file_was_read_from_disk_or_through_a
     let mut overlay = Overlay::new();
     overlay
         .record(
+            &tddy_fs_testing::DiskFs,
             workspace.path(),
             &WorkspaceEdit {
                 changes: vec![FileEdit::Change {

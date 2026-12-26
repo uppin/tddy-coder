@@ -18,6 +18,7 @@ use super::destination::{package_of, Package};
 use super::scope::Scope;
 use super::sites::Site;
 use crate::plan::Reexport;
+use crate::registry::Workspace;
 use crate::Result;
 
 /// The callers of a move, split for its `reexport`.
@@ -34,7 +35,7 @@ impl Reach {
     /// them whole.
     pub(in crate::backends::rust) fn of(
         reexport: Reexport,
-        root: &Path,
+        workspace: &Workspace<'_>,
         package: &Package,
         sites: Vec<Site>,
     ) -> Result<Reach> {
@@ -49,7 +50,7 @@ impl Reach {
         let mut outside = BTreeSet::new();
         for site in sites {
             if !owners.contains_key(&site.path) {
-                let owned = lies_in_the_library(root, &site.path, package)?;
+                let owned = lies_in_the_library(workspace.fs, workspace.root, &site.path, package)?;
                 owners.insert(site.path.clone(), owned);
             }
             if owners[&site.path] {
@@ -67,8 +68,13 @@ impl Reach {
 
 /// Whether `file` is part of the library crate of `package`: in the package, under its `src/`, and not
 /// the root or a file of a binary target that sits beside a library.
-fn lies_in_the_library(root: &Path, file: &str, package: &Package) -> Result<bool> {
-    if package_of(root, file)?.dir != package.dir {
+fn lies_in_the_library(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    file: &str,
+    package: &Package,
+) -> Result<bool> {
+    if package_of(fs, root, file)?.dir != package.dir {
         return Ok(false);
     }
     let source = package.dir.join("src");
@@ -124,8 +130,10 @@ mod tests {
     #[test]
     fn counts_only_the_library_files_of_a_package_as_inside() {
         let (root, package) = a_package_with(&["src/lib.rs", "src/main.rs", "src/bin/tool.rs"]);
-        let inside =
-            |file: &str| lies_in_the_library(root.path(), file, &package).expect("a verdict");
+        let inside = |file: &str| {
+            lies_in_the_library(&tddy_fs_testing::DiskFs, root.path(), file, &package)
+                .expect("a verdict")
+        };
         assert_eq!(
             [
                 inside("app/src/lib.rs"),
@@ -142,7 +150,13 @@ mod tests {
     #[test]
     fn counts_the_main_file_of_a_binary_only_package_as_inside() {
         let (root, package) = a_package_with(&["src/main.rs"]);
-        assert!(lies_in_the_library(root.path(), "app/src/main.rs", &package).expect("a verdict"));
+        assert!(lies_in_the_library(
+            &tddy_fs_testing::DiskFs,
+            root.path(),
+            "app/src/main.rs",
+            &package
+        )
+        .expect("a verdict"));
     }
 
     fn items() -> Vec<(String, Scope)> {

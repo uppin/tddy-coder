@@ -23,7 +23,7 @@ use super::RustBackend;
 use crate::crate_move::use_group::use_statements;
 use crate::crate_move::{manifest_edits, survey, Destination};
 use crate::edit::{FileEdit, Resolution, TextEdit, WorkspaceEdit};
-use crate::item_anchor::{module_path_of, owning_package};
+use crate::item_anchor::{module_path_of_on, owning_package_on};
 use crate::plan::{Anchor, RefactorOp};
 use crate::registry::Workspace;
 use crate::Result;
@@ -94,9 +94,9 @@ fn resolve_files(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Resolutio
 /// The file's own crate, and its module path inside that crate — the two things the survey reads a
 /// path against.
 fn origin_of(workspace: &Workspace<'_>, file: &str) -> Result<(Destination, Vec<String>)> {
-    let (dir, _package) = owning_package(workspace.root, file)?;
-    let origin = Destination::read(workspace.root, &dir.to_string_lossy())?;
-    let mut module_path = module_path_of(workspace.root, file)?;
+    let (dir, _package) = owning_package_on(workspace.fs, workspace.root, file)?;
+    let origin = Destination::read_on(workspace.fs, workspace.root, &dir.to_string_lossy())?;
+    let mut module_path = module_path_of_on(workspace.fs, workspace.root, file)?;
     if !module_path.is_empty() {
         module_path.remove(0);
     }

@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_code_restructuring::apply::hash_file;
+use tddy_code_restructuring::apply::hash_file_on;
 use tddy_code_restructuring::runner::{self, Command, Options};
 use tddy_code_restructuring::Plan;
 use tokio_util::sync::CancellationToken;
@@ -38,7 +38,7 @@ fn a_snapshot_of(plan: &Path) -> Options {
     Options {
         command: Command::Snapshot,
         target: Some(plan.to_path_buf()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -46,7 +46,7 @@ fn a_check_of(plan: &Path) -> Options {
     Options {
         command: Command::Check,
         target: Some(plan.to_path_buf()),
-        ..Options::default()
+        ..Options::new(tddy_fs_testing::disk_fs())
     }
 }
 
@@ -60,7 +60,7 @@ fn the_header_line_of(plan: &Path) -> serde_json::Value {
 }
 
 fn the_digest_of(root: &Path, file: &str) -> String {
-    hash_file(&root.join(file)).expect("hash the source")
+    hash_file_on(&tddy_fs_testing::DiskFs, &root.join(file)).expect("hash the source")
 }
 
 fn an_extraction_of_items(file: &str, item: &str) -> String {
