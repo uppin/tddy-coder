@@ -21,7 +21,7 @@ use tddy_actions::testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::launcher::close_headless_conversation;
+use tddy_coding_subagent::launcher::close_headless_conversation_on;
 use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::{ConversationDriver, HeadlessDriver};
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -345,7 +345,8 @@ async fn a_closed_cursor_conversation_leaves_no_cursor_mcp_json_and_a_retry_unde
     );
 
     // When
-    let removed = close_headless_conversation(data_dir.path(), "conv-1").expect("the close");
+    let removed = close_headless_conversation_on(&tddy_fs::DiskFs, data_dir.path(), "conv-1")
+        .expect("the close");
     let retried = launcher
         .headless_command_for(&a_headless_launch("cursor", "conv-1", worktree.path()))
         .await

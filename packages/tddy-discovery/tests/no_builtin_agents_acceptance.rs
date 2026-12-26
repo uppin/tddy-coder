@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_discovery::agent_def::{load_agent_defs, resolve_agent_defs, SpecializedAgentDef};
+use tddy_discovery::agent_def::{load_agent_defs_on, resolve_agent_defs, SpecializedAgentDef};
 use tddy_discovery::subagent::resolve_replaced_tools_for_defs;
 
 // ---------------------------------------------------------------------------------------------
@@ -82,7 +82,7 @@ fn resolves_no_agents_at_all_from_an_empty_directory() {
     let dir = an_agents_dir_with(&[]);
 
     // When
-    let defs = resolve_agent_defs(dir.path());
+    let defs = resolve_agent_defs(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     defs.assert_names(&[]);
@@ -97,7 +97,7 @@ fn resolves_no_agents_from_a_directory_that_does_not_exist() {
     let missing = dir.path().join("agents-that-were-never-created");
 
     // When
-    let defs = resolve_agent_defs(&missing);
+    let defs = resolve_agent_defs(&tddy_fs_testing::DiskFs, &missing);
 
     // Then
     defs.assert_names(&[]);
@@ -113,7 +113,7 @@ fn resolves_exactly_the_agents_a_directory_defines() {
     ]);
 
     // When
-    let defs = resolve_agent_defs(dir.path());
+    let defs = resolve_agent_defs(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     defs.assert_names(&["explorer", "linter"]);
@@ -130,7 +130,7 @@ fn treats_a_def_named_after_the_old_builtin_as_an_ordinary_def() {
     )]);
 
     // When
-    let defs = resolve_agent_defs(dir.path());
+    let defs = resolve_agent_defs(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     defs.assert_names(&["fastcontext"]);
@@ -150,8 +150,8 @@ fn resolving_adds_nothing_to_what_was_loaded() {
     let dir = an_agents_dir_with(&[("explorer.yaml", &a_def_yaml("explorer", "qwen2.5-coder:7b"))]);
 
     // When
-    let loaded = load_agent_defs(dir.path());
-    let resolved = resolve_agent_defs(dir.path());
+    let loaded = load_agent_defs_on(&tddy_fs_testing::DiskFs, dir.path());
+    let resolved = resolve_agent_defs(&tddy_fs_testing::DiskFs, dir.path());
 
     // Then
     assert_eq!(

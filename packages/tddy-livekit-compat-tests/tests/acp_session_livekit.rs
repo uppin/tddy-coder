@@ -95,7 +95,10 @@ fn a_running_presenter() -> (
     let mut presenter = Presenter::new(
         "stub",
         "opus",
-        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program())),
+        Arc::new(TddRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_fs_testing::disk_fs(),
+        )),
         tddy_data_dir,
         tddy_fs_testing::disk_fs(),
     )

@@ -40,21 +40,30 @@ pub struct SpecializedAgentBackend {
     /// to every turn without one.
     api_key: Option<String>,
     max_turns: u32,
+    /// The filesystem port the loop's local tools and the request's prompt file are read through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl SpecializedAgentBackend {
-    pub fn from_def(def: &SpecializedAgentDef) -> Self {
+    pub fn from_def(
+        def: &SpecializedAgentDef,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             name: def.name.clone(),
             base_url: def.base_url.clone(),
             model: def.model.clone(),
             api_key: def.api_key.clone(),
             max_turns: def.max_turns,
+            fs,
         }
     }
 }
 
-fn build_system_message(request: &InvokeRequest) -> Option<ChatMessage> {
+fn build_system_message(
+    fs: &dyn tddy_fs_contract::Fs,
+    request: &InvokeRequest,
+) -> Option<ChatMessage> {
     let sp = request
         .system_prompt
         .as_deref()
@@ -64,7 +73,7 @@ fn build_system_message(request: &InvokeRequest) -> Option<ChatMessage> {
             request
                 .system_prompt_path
                 .as_ref()
-                .and_then(|p| tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, p).ok())
+                .and_then(|p| fs.read_to_string(p).ok())
         });
     sp.map(ChatMessage::system)
 }
@@ -119,10 +128,10 @@ impl CodingBackend for SpecializedAgentBackend {
 
     async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
         let client = OpenAiClient::new(&self.base_url).api_key(self.api_key.clone());
-        let executor = ToolExecutor::from_invoke_request(&request);
+        let executor = ToolExecutor::from_invoke_request(&request, self.fs.clone());
 
         let mut messages: Vec<ChatMessage> = Vec::new();
-        if let Some(sys) = build_system_message(&request) {
+        if let Some(sys) = build_system_message(&*self.fs, &request) {
             messages.push(sys);
         }
         messages.push(ChatMessage::user(request.prompt.clone()));
@@ -325,7 +334,7 @@ mod tests {
         def.name = "my-explorer".to_string();
 
         // When
-        let backend = SpecializedAgentBackend::from_def(&def);
+        let backend = SpecializedAgentBackend::from_def(&def, tddy_fs_testing::disk_fs());
 
         // Then
         assert_eq!(backend.name(), "my-explorer");
@@ -347,7 +356,10 @@ mod tests {
             .await;
 
         let custom_model = "hf.co/mitkox/Qwen2.5-Coder-7B-GGUF:Q4_K_M";
-        let backend = SpecializedAgentBackend::from_def(&a_def(server.uri(), custom_model, 2));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), custom_model, 2),
+            tddy_fs_testing::disk_fs(),
+        );
         let request = InvokeRequest {
             prompt: "Where is the entry point?".to_string(),
             ..InvokeRequest::default()
@@ -396,8 +408,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", 6));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", 6),
+            tddy_fs_testing::disk_fs(),
+        );
         let recorded: Arc<Mutex<Vec<tddy_core::ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
         let progress_sink = tddy_core::backend::ProgressSink::new(move |ev| {
@@ -458,8 +472,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", 6));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", 6),
+            tddy_fs_testing::disk_fs(),
+        );
         let recorded: Arc<Mutex<Vec<tddy_core::ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
         let progress_sink = tddy_core::backend::ProgressSink::new(move |ev| {
@@ -527,8 +543,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", 6));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", 6),
+            tddy_fs_testing::disk_fs(),
+        );
         let recorded: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
         let agent_output_sink = tddy_core::backend::AgentOutputSink::new(move |s: &str| {
@@ -582,8 +600,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", 6));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", 6),
+            tddy_fs_testing::disk_fs(),
+        );
         let request = InvokeRequest {
             prompt: "Where is the authentication logic?".to_string(),
             ..InvokeRequest::default()
@@ -627,8 +647,10 @@ mod tests {
             .await;
 
         let max_turns = 3u32;
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", max_turns));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", max_turns),
+            tddy_fs_testing::disk_fs(),
+        );
         let request = InvokeRequest {
             prompt: "Find all Rust files".to_string(),
             ..InvokeRequest::default()
@@ -706,8 +728,10 @@ mod tests {
             .await;
 
         let max_turns = 2u32;
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", max_turns));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", max_turns),
+            tddy_fs_testing::disk_fs(),
+        );
         let request = InvokeRequest {
             prompt: "Where is docker support implemented?".to_string(),
             ..InvokeRequest::default()
@@ -752,8 +776,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let backend =
-            SpecializedAgentBackend::from_def(&a_def(server.uri(), "qwen2.5-coder:7b", 6));
+        let backend = SpecializedAgentBackend::from_def(
+            &a_def(server.uri(), "qwen2.5-coder:7b", 6),
+            tddy_fs_testing::disk_fs(),
+        );
         let request = InvokeRequest {
             prompt: "Where is the entry point?".to_string(),
             ..InvokeRequest::default()

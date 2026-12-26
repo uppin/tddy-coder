@@ -737,7 +737,7 @@ impl ModelRegistryStore {
     /// The file of the `<tddyhome>/agents` def `name` already resolves to, or `None` when no def
     /// answers to it.
     ///
-    /// Whether a def answers is decided by [`load_agent_defs`] — the same call
+    /// Whether a def answers is decided by [`load_agent_defs_on`] — the same call
     /// `DaemonSessionHost::resolvable_agent_defs` makes — so this guard and the resolver can
     /// never disagree about what `--agent <name>` means. A malformed YAML file therefore reserves
     /// nothing: it resolves to no agent, so no name is taken by it.

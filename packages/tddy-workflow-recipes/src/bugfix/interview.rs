@@ -79,16 +79,8 @@ Continue the interview for: {feature}"#,
 }
 
 /// Write relay file so **analyze** can recover content after `after_task` clears **`answers`** / **`prompt`**.
-pub fn persist_bugfix_interview_handoff_for_analyze(
-    session_dir: &Path,
-    handoff_text: &str,
-) -> std::io::Result<()> {
-    persist_bugfix_interview_handoff_for_analyze_on(&tddy_fs::DiskFs, session_dir, handoff_text)
-}
-
-/// [`persist_bugfix_interview_handoff_for_analyze`] through the filesystem port.
 pub fn persist_bugfix_interview_handoff_for_analyze_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     handoff_text: &str,
 ) -> std::io::Result<()> {
@@ -107,16 +99,8 @@ pub fn persist_bugfix_interview_handoff_for_analyze_on(
 }
 
 /// Merge relay file into **`prompt`** (and visible **analyze** context) before the **analyze** system prompt runs.
-pub fn apply_bugfix_interview_handoff_to_analyze_context(
-    session_dir: &Path,
-    context: &Context,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    apply_bugfix_interview_handoff_to_analyze_context_on(&tddy_fs::DiskFs, session_dir, context)
-}
-
-/// [`apply_bugfix_interview_handoff_to_analyze_context`] through the filesystem port.
 pub fn apply_bugfix_interview_handoff_to_analyze_context_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

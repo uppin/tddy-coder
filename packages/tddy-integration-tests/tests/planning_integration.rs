@@ -54,6 +54,7 @@ async fn planning_workflow_produces_prd_and_todo_in_output_directory() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -123,6 +124,7 @@ async fn planning_workflow_invokes_backend_with_plan_permission_mode() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -167,6 +169,7 @@ async fn planning_workflow_with_stub_backend_transitions_to_planned() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -236,6 +239,7 @@ async fn planning_workflow_transitions_to_failed_when_backend_errors() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -286,6 +290,7 @@ async fn planning_workflow_returns_clarification_needed_when_backend_returns_que
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -365,6 +370,7 @@ async fn planning_workflow_returns_clarification_needed_with_structured_question
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -410,6 +416,7 @@ async fn planning_workflow_produces_prd_after_clarification_answers() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -465,6 +472,7 @@ async fn planning_workflow_stub_backend_clarification_roundtrip() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
@@ -525,6 +533,7 @@ async fn planning_workflow_rejects_json_with_whitespace_only_prd() {
         tddy_workspace_bins::git_stub::git_program(),
         common::tdd_recipe(),
         common::tdd_manifest(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),

@@ -74,7 +74,7 @@ pub fn a_planned_node(node_id: &str, parents: &[&str]) -> WorkItem {
 /// orchestrator whose project holds `nodes`.
 pub fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        tddy_fs_testing::disk_fs(),
         dir,
         Changeset {
             ..Changeset::default()
@@ -88,7 +88,7 @@ pub fn write_stack(dir: &Path, nodes: Vec<WorkItem>) {
 }
 
 pub fn stack_of(dir: &Path) -> WorkQueue {
-    tddy_changeset::work_queue_fixtures::stack_on_disk(std::sync::Arc::new(tddy_fs::DiskFs), dir)
+    tddy_changeset::work_queue_fixtures::stack_on_disk(tddy_fs_testing::disk_fs(), dir)
 }
 
 pub fn node_ids(dir: &Path) -> Vec<String> {

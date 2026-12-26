@@ -31,7 +31,7 @@ pub struct WorkflowRecipeResolver;
 impl WorkflowRecipeResolver {
     pub fn from_cli_name(git: &GitProgram, name: &str) -> Result<Arc<dyn WorkflowRecipe>, String> {
         log::debug!("WorkflowRecipeResolver::from_cli_name(name={:?})", name);
-        resolve_workflow_recipe_from_cli_name(git, name)
+        resolve_workflow_recipe_from_cli_name(git, name, std::sync::Arc::new(tddy_fs::DiskFs))
     }
 }
 
@@ -44,6 +44,7 @@ mod tests {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
             "tdd",
+            std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .expect("tdd");
         let b = WorkflowRecipeResolver::from_cli_name(
