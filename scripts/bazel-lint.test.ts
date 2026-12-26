@@ -35,7 +35,7 @@ const CANARY_FINDINGS: Record<string, string> = Object.fromEntries([
 /** A library and a build script, whose binary is `manual`, and a target this host cannot build. */
 const A_LIBRARY = "//packages/tddy-core:tddy-core";
 const A_MANUAL_TARGET = "//packages/tddy-rpc:tddy-rpc-build-script_";
-const AN_INCOMPATIBLE_TARGET = "//packages/tddy-desktop/src-tauri:tddy-desktop";
+const AN_INCOMPATIBLE_TARGET = "//packages/tddy-another-hosts:tddy-another-hosts";
 
 /** A target as `cquery` reports it to the lint. */
 const buildable = (label: string) => `@@${label} False`;
@@ -153,7 +153,7 @@ describe("bazel-lint.sh", () => {
     const bazel = aBazelAnswering({ failing: [...LABELS, CANARY_SOURCE], finds: [incompatible(AN_INCOMPATIBLE_TARGET)] });
 
     // When
-    const result = lint(bazel, "//packages/tddy-desktop/...");
+    const result = lint(bazel, "//packages/tddy-another-hosts/...");
 
     // Then
     expect(result.status).toBe(1);
