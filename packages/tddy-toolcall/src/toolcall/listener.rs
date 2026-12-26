@@ -193,23 +193,24 @@ pub fn start_toolcall_listener_with_handlers(
     let session_dir = Arc::new(session_dir);
     let repo_root = Arc::new(repo_root);
     let tddy_data_dir = Arc::new(tddy_data_dir);
-    let handlers = Arc::new(handlers);
 
     std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         rt.block_on(async {
             let listener = UnixListener::bind(&socket_path_cleanup).expect("bind socket");
             path_tx.send(socket_path_cleanup.clone()).ok();
-            accept_loop(
-                Arc::clone(&fs),
-                listener,
-                tx,
-                session_dir,
-                repo_root,
-                tddy_data_dir,
-                handlers,
-                framing,
-            )
+            accept_loop(listener, framing, || {
+                ToolcallRpcService::new(
+                    Arc::clone(&fs),
+                    tx.clone(),
+                    Arc::clone(&session_dir),
+                    Arc::clone(&repo_root),
+                    Arc::clone(&tddy_data_dir),
+                )
+                .with_conversation_spawn_handler(handlers.conversation_spawn.clone())
+                .with_github_credential_handler(handlers.github_credential.clone())
+                .with_ssh_key_handler(handlers.ssh_key.clone())
+            })
             .await;
         });
         let _ = fs.remove_file(&socket_path_cleanup);
@@ -242,30 +243,16 @@ pub fn start_toolcall_listener(
 }
 
 async fn accept_loop(
-    fs: Arc<dyn Fs>,
     listener: UnixListener,
-    tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
-    session_dir: Arc<Option<PathBuf>>,
-    repo_root: Arc<Option<PathBuf>>,
-    tddy_data_dir: Arc<PathBuf>,
-    handlers: Arc<ListenerHandlers>,
     framing: tddy_stdio_contract::Framing,
+    service_for_connection: impl Fn() -> ToolcallRpcService,
 ) {
     loop {
         let (stream, _) = match listener.accept().await {
             Ok(s) => s,
             Err(_) => break,
         };
-        let service = ToolcallRpcService::new(
-            Arc::clone(&fs),
-            tx.clone(),
-            Arc::clone(&session_dir),
-            Arc::clone(&repo_root),
-            Arc::clone(&tddy_data_dir),
-        )
-        .with_conversation_spawn_handler(handlers.conversation_spawn.clone())
-        .with_github_credential_handler(handlers.github_credential.clone())
-        .with_ssh_key_handler(handlers.ssh_key.clone());
+        let service = service_for_connection();
         let (reader, writer) = stream.into_split();
         let connection = framing.open(
             Box::new(reader),
