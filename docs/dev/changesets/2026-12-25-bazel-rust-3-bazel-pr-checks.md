@@ -22,7 +22,7 @@ stays the build of record.
 - **Docs**: `AGENTS.md` (Toolchain), `docs/dev/guides/bazel.md` § CI, `docs/dev/guides/ci.md` § Bazel check and the
   required-checks note, the `migration-to-bazel` skill's rules and lesson 67.
 
-Evidence: `bun test ./scripts/bazel-affected.test.ts ./scripts/bazel-ci.test.ts` — 77 pass. On this host the selection read
+Evidence: `bun test ./scripts/bazel-affected.test.ts ./scripts/bazel-ci.test.ts` — 79 pass. On this host the selection read
 the real query (1,551 rules, 120 packages, ~0.3 s): a `tddy-git-exec` source selects 77 builds and 1,059 tests (it sits
 under every test through the stub git), a `docs/` change selects nothing, a full run is 266 builds, 1,249 tests and 18
 non-hermetic tests. Every run is cold until the cache of 12/12 (#1363).

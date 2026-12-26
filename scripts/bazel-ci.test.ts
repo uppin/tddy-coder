@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -104,6 +104,14 @@ describe("the Bazel workflow", () => {
     for (const pkg of ["libglib2.0-dev", "libpipewire-0.3-dev", "libclang-21-dev", "libwayland-dev", "libgbm-dev", "libxcb1-dev", "libwebkit2gtk-4.1-dev", "libgtk-3-dev", "libsoup-3.0-dev", "librsvg2-dev"]) {
       expect(run).toContain(pkg);
     }
+  });
+
+  test("installs zsh, the login shell tddy-agent-launch's Coder back-channel test starts", () => {
+    // When
+    const run = stepRunning(bazelJob(), /apt\.llvm\.org/)?.run ?? "";
+
+    // Then: target_back_channel_shell_acceptance runs a report from a zsh login shell; the runner image has none
+    expect(run.split(/\s+/)).toContain("zsh");
   });
 
   test("reclaims runner disk before the build, as the cargo jobs do", () => {
@@ -243,6 +251,22 @@ describe("around the Bazel workflow", () => {
 
     // Then: a `$${pwd}/` prefix doubles the execroot ("<execroot>//<execroot>/external/...")
     expect(value).toMatch(/^\$\(execpath @crates__cxx-[^/]+\/\/:include\/cxx\.h\)$/);
+  });
+
+  test("every patch a crate annotation applies is a file in //bazel that //bazel exports", () => {
+    // Given
+    const module = readFileSync(join(ROOT, "MODULE.bazel"), "utf8");
+    const build = readFileSync(join(ROOT, "bazel", "BUILD.bazel"), "utf8");
+
+    // When
+    const patches = [...module.matchAll(/"@@\/\/bazel:([^"]+\.patch)"/g)].map((match) => match[1]);
+
+    // Then: webrtc-sys's OUT_DIR links, and its Linux C++ driver mode
+    expect(patches).toEqual(["webrtc-sys-out-dir.patch", "webrtc-sys-linux-cxx-driver.patch"]);
+    for (const patch of patches) {
+      expect(existsSync(join(ROOT, "bazel", patch))).toBe(true);
+      expect(build).toContain(`"${patch}"`);
+    }
   });
 
   test("the ci config makes Bazel's C toolchain clang 21, which webrtc-sys requires (it rejects GCC)", () => {
