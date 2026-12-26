@@ -119,10 +119,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -136,7 +136,7 @@ None of those edges exist in the Bazel graph; `guard_test` passes with the rows 
 
 ### Delta
 
-Same move for `tddy-coder`, `tddy-tools`, `tddy-session-split` (`svc_spawn_split_agent.rs` over budget: grow it by no line), `tddy-agent-launch` (34,711: `none`). After this node every visible `→ tddy-fs` row is gone; `tddy-session-lifecycle` / `tddy-daemon-rpc` rows wait for `#1343`/`#1345` and belong to tranche 3.
+Same move for `tddy-coder`, `tddy-tools`, `tddy-session-split` (`svc_spawn_split_agent.rs` over budget: grow it by no line), `tddy-agent-launch` (34,711: `none`). The `→ tddy-fs` rows that remain are listed under § Decisions & Trade-offs.
 
 ## Acceptance Tests
 
@@ -152,6 +152,15 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-agent-launch.txt` (the 
 
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
+- **Seam (`[G]`).** The port is a `fs` parameter (`&dyn Fs`, or `&Arc<dyn Fs>` where an owned handle is kept) or the host struct's `self.fs`; no global and no new library part. Structs that implement traits gained an `fs` field (`SplitSessions`, `SessionSshKeyHandler`, `HostSplitSessionPointers`, `PermissionServer`, `SessionConnectionService`, `CoderSessionToolExecutor`, among others). Alternative: a process-wide filesystem, rejected as a hidden dependency.
+- **Wrapper pairs collapsed (`[G]`)** where the convenience wrapper only supplied `DiskFs`; callers call the `_on` function.
+- **Two `Default` impls removed (`[G]`)**: `HostSessionSockets` and `PermissionServer` now take the filesystem in `new`. `FollowOffset` keeps the port only when it is persisted.
+- **`#[allow(clippy::too_many_arguments)]`** on the functions the added parameter took past 7 (already used in the repository). Alternative: parameter structs, rejected as a redesign inside a no-behaviour-change PR.
+- **Callers that keep a `tddy-fs` row, and wiring crates, pass `DiskFs`** (`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-daemon`, the binaries, the demo). `tddy-demo` gained a `tddy-fs` dependency (class `wiring`).
+- **Off-Bazel crates** (`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-daemon`, `tddy-telegram-control`, `tddy-e2e`, `tddy-livekit-compat-tests`) were typechecked and clippy-checked through temporary BUILD files, deleted afterwards. Test targets those files could not build (`CARGO_BIN_EXE_*`, cargo features, `include!` paths) get their first compile on CI: `relay_runtime_acceptance`, `removed_agent_config_acceptance`, `session_chaining_phase2_acceptance`, `telegram_chain_workflow_dispatch_acceptance`, `livekit_terminal_rpc`, `terminal_service_livekit`.
+- **Known baseline failures, not touched**: `tddy-agent-launch` `back_channel_shell_acceptance` (no zsh on this host); `tddy-tools` `session_action_pipeline_integration` (EPIPE race, fixed on master by `#1397` / `c1fd330de`, which this stack's base predates).
+- **`tddy-fs` rows that stay**: `P461` (`tddy-daemon-rpc`, waits `#1345`), `P527` (`tddy-session-lifecycle`, waits `#1343`), `P556` (`tddy-telegram-control`, waits `#1346`), `P477`, `P500`, `P505`, `P552` (own programs: index daemon, sandbox QEMU, sandbox runner, supervisor), `P569` (`tddy-work-queue`, not in this streak's cuts), `T60` (`tddy-core`, test-only).
+- **Rows before → after**: 530 → 526 `P`, 68 → 68 `T`; `tddy-fs` production fan-in from deep modules 12 → 8.
 
 ## TODO
 
@@ -160,6 +169,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-agent-launch.txt` (the 
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
