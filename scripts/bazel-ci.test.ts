@@ -54,11 +54,12 @@ const job = (key: string): Job => {
 const selectJob = () => job("bazel-select");
 const shardJob = () => job("bazel-shard");
 /** The jobs that run Bazel on the tree, by key. */
-const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-lint", "bazel-cache"];
 /** Of those, the ones that build, with the step that does. */
 const BUILDS: [string, RegExp][] = [
   ["bazel-shard", /scripts\/bazel-acceptance\.sh/],
   ["bazel-release-check", /scripts\/bazel-release-check\.sh/],
+  ["bazel-lint", /scripts\/bazel-lint\.sh/],
 ];
 const steps = (of: Job) => of.steps ?? [];
 const allSteps = () => Object.values(bazel().jobs).flatMap(steps);
@@ -92,10 +93,19 @@ describe("the Bazel workflow", () => {
     // Then: the shards and the release build follow from the selection
     expect(condition).toContain("needs.gate.outputs.build == 'true'");
     expect(condition).toContain("needs.gate.outputs.mode == 'full'");
-    for (const [key] of BUILDS) {
+    for (const key of ["bazel-shard", "bazel-release-check"]) {
       expect(job(key).needs).toBe("bazel-select");
       expect(job(key).if).toBe("needs.bazel-select.outputs.mode != 'none'");
     }
+  });
+
+  test("lints the whole workspace whenever the gate builds and the change can reach Rust, selection or not", () => {
+    // When
+    const lint = job("bazel-lint");
+
+    // Then
+    expect(lint.needs).toBe("gate");
+    expect(lint.if).toBe(selectJob().if);
   });
 
   test("a run the gate does not build leaves the check skipped, not green", () => {
@@ -322,7 +332,7 @@ describe("around the Bazel workflow", () => {
     const scriptTests = steps(workflow("ci.yml").jobs["generated-code"]).find((step) => step.name === "CI script tests");
 
     // Then
-    for (const name of ["affected", "ci", "shards", "junit", "shards-ci", "release-check"]) {
+    for (const name of ["affected", "ci", "shards", "junit", "shards-ci", "release-check", "lint"]) {
       expect(scriptTests?.run).toContain(`./scripts/bazel-${name}.test.ts`);
     }
   });

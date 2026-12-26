@@ -112,6 +112,10 @@ own, so two runs of one test can be alive at once.
 - Every `bazel/acceptance/<node>.txt` list passes with `scripts/bazel-acceptance.sh` on a host with
   no nix on `PATH`.
 - Every test left out of Bazel is named, with its reason, in a `docs/dev/todo/` file.
-- `./test`, the lint and the Rust test jobs still build with cargo.
+- `./test`, the required lint and the Rust test jobs still build with cargo.
+- `scripts/bazel-lint.sh` runs clippy with every warning denied, and rustfmt, over every Rust target and format-checks
+  every test, example and build script root; it fails when any of its known violations is accepted, or when this host can
+  build none of the targets asked for
+  ([bazel.md § Lint](../../dev/guides/bazel.md#lint)).
 
 Technical reference: [docs/dev/guides/bazel.md](../../dev/guides/bazel.md).

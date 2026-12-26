@@ -66,7 +66,8 @@ pub enum ServerChoice {
         /// `settings` as its `workspace_configuration`; [`client_capabilities`]; and the
         /// manifest's `language_ids` entry for the language as its `language_id`, empty when it
         /// has none (the allow-list then opens documents as the support's id).
-        launch: LaunchSpec,
+        /// Boxed, being several times the size of what any other choice carries.
+        launch: Box<LaunchSpec>,
     },
 }
 
@@ -123,7 +124,7 @@ impl ServerChoice {
             .collect();
         ServerChoice::Configured {
             server: id.clone(),
-            launch,
+            launch: Box::new(launch),
         }
     }
 
@@ -324,7 +325,7 @@ mod tests {
             choice,
             ServerChoice::Configured {
                 server: "fake-ls".into(),
-                launch,
+                launch: Box::new(launch),
             }
         );
     }
