@@ -3,6 +3,7 @@ use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
 pub(crate) fn write_split_agent_metadata(
+    fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     codebase_instance_id: &str,
     codebase_session_id: &str,
@@ -26,7 +27,7 @@ pub(crate) fn write_split_agent_metadata(
             "claude-cli",
         )
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    tddy_core::write_session_metadata_on(fs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     Ok(())
 }

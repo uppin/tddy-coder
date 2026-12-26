@@ -83,7 +83,7 @@ fn vaults_where_ada_unlocked(
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -93,7 +93,7 @@ fn vaults_where_ada_unlocked(
         store.put(record).expect("the record is retained");
     }
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     vaults
@@ -104,6 +104,7 @@ fn vaults_where_ada_unlocked(
 
 fn access_with(vaults: Option<Arc<SessionVaults>>, token: &str) -> SessionAccountAccess {
     SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         vaults,
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         token,
@@ -237,7 +238,7 @@ fn a_token_no_session_owns_is_refused_as_such_and_the_session_gets_no_pairs() {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let access = access_with(
         Some(Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir.path(),
         ))),
         "stale-token",
@@ -390,6 +391,7 @@ async fn each_call_reads_the_vault_as_it_stands() {
     let owner_signed_in = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let signed_in = Arc::clone(&owner_signed_in);
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(move |t: &str| {
             (t == ADAS_SESSION && signed_in.load(std::sync::atomic::Ordering::SeqCst))
@@ -477,6 +479,7 @@ fn a_daemon_side_operation_gets_the_token_of_the_account_the_project_assigns() {
 
     // When an operation Ada's session asks for resolves the project's token
     let token = project_github_token(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(ada_is_ada),
         ADAS_SESSION,
@@ -494,7 +497,13 @@ fn a_daemon_side_operation_on_an_unassigned_project_is_refused_with_the_resolver
     let (_dir, vaults) = vaults_where_ada_unlocked(ada_and_grace_held());
 
     // When an operation Ada's session asks for resolves the project's token
-    let token = project_github_token(Some(vaults), Arc::new(ada_is_ada), ADAS_SESSION, &[]);
+    let token = project_github_token(
+        &tddy_fs_testing::disk_fs(),
+        Some(vaults),
+        Arc::new(ada_is_ada),
+        ADAS_SESSION,
+        &[],
+    );
 
     // Then the refusal is NotAssigned's message, and the environment rescued nothing
     assert_eq!(
@@ -508,6 +517,7 @@ fn a_daemon_side_operation_with_no_vaults_names_that() {
     // Given a daemon with no vaults wired
     // When an operation resolves the project's token
     let token = project_github_token(
+        &tddy_fs_testing::disk_fs(),
         None,
         Arc::new(ada_is_ada),
         ADAS_SESSION,
@@ -536,7 +546,7 @@ async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -546,7 +556,7 @@ async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is
         .put(a_github_account("acct-ada", "ada", "101"))
         .expect("the record is retained");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     let identity = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION)
@@ -701,13 +711,15 @@ fn access_where_gh_is_logged_in_as_ada(dir: &std::path::Path) -> SessionAccountA
         .logged_in_as("ada", 101)
         .with_token("gho_ada_from_the_hosts_gh")
         .build();
-    SessionAccountAccess::none().with_github_cli(tddy_host_service::GithubCli::at(gh))
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs())
+        .with_github_cli(tddy_host_service::GithubCli::at(gh))
 }
 
 /// Session access whose `gh` is logged in to nothing.
 fn access_where_gh_is_logged_out(dir: &std::path::Path) -> SessionAccountAccess {
     let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir).build();
-    SessionAccountAccess::none().with_github_cli(tddy_host_service::GithubCli::at(gh))
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs())
+        .with_github_cli(tddy_host_service::GithubCli::at(gh))
 }
 
 fn a_local_gh_project_at<'a>(os_user: &'a str, git_url: &'a str) -> Option<ProjectGithub<'a>> {
@@ -1051,6 +1063,7 @@ fn a_daemon_side_operation_reads_the_token_of_an_account_without_identifiers() {
     // When a daemon-side operation resolves the project's token (over the production probe,
     // which this path must never call — there is no network in this test)
     let token = project_github_token(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(ada_is_ada),
         ADAS_SESSION,

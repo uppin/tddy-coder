@@ -166,9 +166,10 @@ impl DaemonSessionHost {
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),
         );
-        if let Some(shell) =
-            tddy_session_split::service_util::supervised_shell_for_user(&ctx.os_user)
-        {
+        if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &ctx.os_user,
+        ) {
             return worktree_reads::remove_local_worktree_via_shell(
                 &shell,
                 &repo,

@@ -359,20 +359,9 @@ pub struct HostPtyPlan {
     pub env: Vec<(String, String)>,
 }
 
-/// Plan `agent`'s host launch: refuse a spec whose `run.transport` is not `pty`, write
-/// `slots.files`, and render `run.argv` with `params` plus `slots.argv_extra` bound to the `slots`
-/// list.
-pub fn plan_host_pty(
-    agent: &HostAgent,
-    params: &TemplateParams,
-    slots: &RenderedSlots,
-) -> Result<HostPtyPlan, SpecLaunchError> {
-    plan_host_pty_on(&tddy_fs::DiskFs, agent, params, slots)
-}
-
 /// [`plan_host_pty`] through the filesystem port.
 pub fn plan_host_pty_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -402,6 +391,7 @@ pub fn plan_host_pty_on(
 /// `session`. `on_exit` runs once the process has exited, with its terminal's output (a resume
 /// token recorder, `#agent-tools 8/12`); `None` runs nothing.
 pub async fn launch_host_pty(
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -409,10 +399,11 @@ pub async fn launch_host_pty(
     session: HostPtySession<'_>,
     on_exit: Option<ExitHook>,
 ) -> Result<Arc<PtyHandle>, SpecLaunchError> {
-    spawn_host_pty(agent, params, slots, worktree, session, on_exit).await
+    spawn_host_pty(fs, agent, params, slots, worktree, session, on_exit).await
 }
 
 async fn spawn_host_pty(
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -420,7 +411,7 @@ async fn spawn_host_pty(
     session: HostPtySession<'_>,
     on_exit: Option<ExitHook>,
 ) -> Result<Arc<PtyHandle>, SpecLaunchError> {
-    let HostPtyPlan { argv, env } = plan_host_pty(agent, params, slots)?;
+    let HostPtyPlan { argv, env } = plan_host_pty_on(fs, agent, params, slots)?;
     let env: Vec<(String, String)> = env.into_iter().chain(session.env).collect();
     // The PTY child starts from exactly the env the daemon computes (`#agent-tools 28/28`).
     let env = agent
@@ -489,7 +480,11 @@ pub(crate) fn in_a_pane_with_only_the_agent_env(
     .collect()
 }
 
-fn write_slot_file(fs: &dyn tddy_fs::Fs, path: &Path, bytes: &[u8]) -> Result<(), SpecLaunchError> {
+fn write_slot_file(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+    bytes: &[u8],
+) -> Result<(), SpecLaunchError> {
     let slot_file = |message: String| SpecLaunchError::SlotFile {
         path: path.to_path_buf(),
         message,
@@ -498,7 +493,8 @@ fn write_slot_file(fs: &dyn tddy_fs::Fs, path: &Path, bytes: &[u8]) -> Result<()
         fs.create_dir_all(parent)
             .map_err(|e| slot_file(e.to_string()))?;
     }
-    tddy_fs::write_atomic(path, bytes).map_err(|e| slot_file(e.to_string()))
+    fs.write_atomic(path, bytes.as_ref(), None)
+        .map_err(|e| slot_file(e.to_string()))
 }
 
 /// What a launch hands its agent to call: the tool server it registers, the tools it pre-approves

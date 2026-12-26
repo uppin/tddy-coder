@@ -63,6 +63,7 @@ impl WorktreeCut for HeldWorktreeCut {
     ) -> Result<PathBuf, Status> {
         let wt = tddy_session_lifecycle::connection_service::service_util::create_session_worktree(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::disk_fs(),
             timeout,
             op_label,
             repo_root,

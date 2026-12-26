@@ -198,7 +198,7 @@ impl ProjectHomePort for DaemonProjectHome {
             };
             let session_dir = unified_session_dir_path(&sessions_base, &session_id);
             let env = identity
-                .session_identity_in(&session_id, &os_user, &session_dir, project.as_ref())
+                .session_identity_in(&tddy_fs::DiskFs, &session_id, &os_user, &session_dir, project.as_ref())
                 .git_environment;
             let remote_name = project
                 .as_ref()

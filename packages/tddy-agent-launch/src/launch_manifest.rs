@@ -756,9 +756,9 @@ mod gate_tests {
     /// A launch scripts store over an in-memory tddy home.
     fn a_store() -> (
         tddy_host_roster::LaunchScriptStore,
-        std::sync::Arc<tddy_fs::MemFs>,
+        std::sync::Arc<tddy_fs_testing::MemFs>,
     ) {
-        let fs = std::sync::Arc::new(tddy_fs::MemFs::new());
+        let fs = std::sync::Arc::new(tddy_fs_testing::MemFs::new());
         (tddy_host_roster::LaunchScriptStore::new(fs.clone()), fs)
     }
 
@@ -847,9 +847,9 @@ mod gate_tests {
         let (store, fs) = a_store();
         let home = std::path::Path::new(TDDY_HOME);
         let file = tddy_host_roster::LaunchScriptStore::path_in(home);
-        tddy_fs::Fs::create_dir_all(&*fs, file.parent().expect("hosts dir"))
+        tddy_fs_testing::Fs::create_dir_all(&*fs, file.parent().expect("hosts dir"))
             .expect("the hosts dir is made");
-        tddy_fs::Fs::write_atomic(&*fs, &file, b"launch_scripts: [not, {a: set", None)
+        tddy_fs_testing::Fs::write_atomic(&*fs, &file, b"launch_scripts: [not, {a: set", None)
             .expect("the corrupt file is written");
 
         // When a launch on a target is gated, and its worktree scripts are read
@@ -1015,7 +1015,7 @@ pub struct TargetAgentPlan {
 /// `--trust`). A daemon start and `tddy-session-driver` build their manifests through this one
 /// function. The error is the reason alone; the caller names the session.
 pub fn plan_target_agent(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &crate::spec_launch::HostAgent,
     params: &tddy_actions::tool::TemplateParams,
     slots: &tddy_coding_agent_specs::slots::RenderedSlots,
@@ -1028,7 +1028,7 @@ pub fn plan_target_agent(
     let mut on_the_target = agent.clone();
     on_the_target.tool.binary = std::path::PathBuf::from(&agent.tool.command);
     let params = params.clone().with_flag("on_target", true);
-    let mut plan = crate::spec_launch::plan_host_pty(&on_the_target, &params, &render_slots)
+    let mut plan = crate::spec_launch::plan_host_pty_on(fs, &on_the_target, &params, &render_slots)
         .map_err(|error| format!("its agent cannot be planned: {error}"))?;
     let mut files = manifest_files_of_slot_files(&slot_files)?;
     // A file the launch rendered into this session's directory (its appended system prompt) is
@@ -1057,7 +1057,7 @@ pub fn plan_target_agent(
 /// argv rewritten to those copies. Mirrors `write_rendered_session_files`, but collects the
 /// copies for the script instead of writing them through the port.
 fn session_file_copies_for_manifest(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &std::path::Path,
     worktree: &std::path::Path,
     slot_files: &[(std::path::PathBuf, Vec<u8>)],
@@ -1071,7 +1071,7 @@ fn session_file_copies_for_manifest(
             continue;
         };
         // `metadata_follow`, as before: `is_file` follows a link.
-        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs::FsKind::File)
+        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
             || slot_files.iter().any(|(written, _)| written == path)
         {
             continue;

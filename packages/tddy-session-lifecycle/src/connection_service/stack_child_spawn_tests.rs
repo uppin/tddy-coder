@@ -113,7 +113,12 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         agent_command_line_path,
         agent_environment_path,
         // The orchestrator's own session token: a start it asks for authenticates as it.
-        account_access: SessionAccountAccess::new(None, Arc::new(|_| None), VALID_TOKEN),
+        account_access: SessionAccountAccess::new(
+            &tddy_fs_testing::disk_fs(),
+            None,
+            Arc::new(|_| None),
+            VALID_TOKEN,
+        ),
         _vault: None,
         _repo: repo,
         _config_dir: config_dir,
@@ -259,6 +264,7 @@ impl Orchestrator {
             .unlock(OWNER, &passphrase)
             .expect("the owner's passphrase opens the vault");
         self.account_access = SessionAccountAccess::new(
+            &tddy_fs_testing::disk_fs(),
             Some(vaults),
             Arc::new(|token: &str| (token == OWNER_SESSION).then(|| OWNER.to_string())),
             OWNER_SESSION,

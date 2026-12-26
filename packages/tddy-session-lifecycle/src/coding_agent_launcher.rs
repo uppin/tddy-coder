@@ -176,7 +176,10 @@ impl DaemonCodingAgentLauncher {
         let relay_dir = tddy_data_dir.join(RELAY_SOCKET_DIR);
         let headless_dir = tddy_data_dir.join(HEADLESS_DIR);
         let headless_config = config.clone();
-        let coding_agents = host_coding_agents(&tddy_data_dir);
+        let coding_agents = host_coding_agents(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &tddy_data_dir,
+        );
         let supervisor_socket = match spawn_backend {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
                 Some(socket_path)
@@ -186,6 +189,7 @@ impl DaemonCodingAgentLauncher {
         let route = route_from_vault(
             move |token| {
                 tddy_agent_launch::session_acting_identity::SessionAccountAccess::new(
+                    &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                     vaults.clone(),
                     Arc::clone(&user_resolver),
                     token,
@@ -237,7 +241,9 @@ impl DaemonCodingAgentLauncher {
             relay: None,
             headless: None,
             approval_routes: None,
-            coding_agents: tddy_agent_launch::host_coding_agents::no_coding_agents(),
+            coding_agents: tddy_agent_launch::host_coding_agents::no_coding_agents(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            ),
             coding_agents_error: None,
         }
     }

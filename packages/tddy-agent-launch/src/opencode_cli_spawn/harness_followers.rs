@@ -34,6 +34,7 @@ impl HarnessFollowers {
 /// The follower reads on from the offset persisted in the session's directory: a resume, or the
 /// re-attach to an agent that kept running in tmux, misses none of the hooks fired meanwhile.
 pub(super) fn follow_the_hook_log(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     remote: &HarnessRemote,
     log: &str,
     (session_id, session_dir): (&str, &Path),
@@ -61,7 +62,7 @@ pub(super) fn follow_the_hook_log(
         log,
         token,
         Arc::new(sink),
-        crate::transcript_follower::hook_log_offset(session_dir),
+        crate::transcript_follower::hook_log_offset(fs, session_dir),
     );
     remote
         .hook_followers
@@ -73,12 +74,14 @@ pub(super) fn follow_the_hook_log(
 /// client's (a dropped connection, a detach, this daemon going away), the agent keeps running, and
 /// its followers keep reading. The session's stop and delete end them.
 pub(super) fn stopping_followers_on_exit(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     on_exit: Option<ExitHook>,
     followers: crate::remote_hook_follower::RemoteHookFollowers,
     session_id: &str,
     tmux_on: Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
 ) -> ExitHook {
     let exited_session = session_id.to_string();
+    let fs = fs.clone();
     Box::new(move |capture| {
         Box::pin(async move {
             if let Some(original) = on_exit {
@@ -103,7 +106,7 @@ pub(super) fn stopping_followers_on_exit(
                     ),
                 }
             }
-            followers.stop_and_remove_log(&exited_session).await;
+            followers.stop_and_remove_log(&*fs, &exited_session).await;
         }) as std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
     })
 }
@@ -126,7 +129,7 @@ pub(super) enum TranscriptPlace {
 /// stop and delete end it. A transcript that cannot be placed is logged and not followed — its hooks
 /// still report the session's tool calls.
 pub(super) async fn follow_the_transcript(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agent: &HostAgent,
     followers: &HarnessFollowers,
     place: TranscriptPlace,
@@ -174,13 +177,14 @@ pub(super) async fn follow_the_transcript(
                 }
             }
         };
-    let path = match crate::transcript_follower::transcript_path(transcript, session_dir, home) {
-        Ok(path) => path,
-        Err(error) => {
-            log::warn!("session {session_id}: its agent's transcript is not followed: {error}");
-            return;
-        }
-    };
+    let path =
+        match crate::transcript_follower::transcript_path(&**fs, transcript, session_dir, home) {
+            Ok(path) => path,
+            Err(error) => {
+                log::warn!("session {session_id}: its agent's transcript is not followed: {error}");
+                return;
+            }
+        };
     followers.registry.abort_transcript_follower(session_id);
     let follower = crate::transcript_follower::follow_transcript(
         shell,
@@ -191,7 +195,7 @@ pub(super) async fn follow_the_transcript(
             os_user: os_user.to_string(),
         },
         Arc::clone(delivery),
-        crate::transcript_follower::transcript_offset(session_dir),
+        crate::transcript_follower::transcript_offset(fs, session_dir),
     );
     followers
         .registry
@@ -259,7 +263,13 @@ mod tests {
     ) {
         let tmux_on: Option<Arc<dyn tddy_remote_shell::RemoteShell>> =
             in_tmux.then(|| Arc::new(shell.clone()) as Arc<dyn tddy_remote_shell::RemoteShell>);
-        let on_exit = stopping_followers_on_exit(None, followers.clone(), SESSION_ID, tmux_on);
+        let on_exit = stopping_followers_on_exit(
+            &tddy_fs_testing::disk_fs(),
+            None,
+            followers.clone(),
+            SESSION_ID,
+            tmux_on,
+        );
         on_exit(Arc::new(std::sync::Mutex::new(
             tddy_task::TerminalCapture::new(),
         )))

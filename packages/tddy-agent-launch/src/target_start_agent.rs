@@ -86,6 +86,7 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
 /// with an `origin`: a project that is not registered refuses the start at its worktree step, and
 /// a repo without an `origin` has no remote for git to reach.
 pub(crate) async fn the_git_url_of_a_target_start(
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     req: &StartSessionRequest,
     os_user: &str,
@@ -99,9 +100,14 @@ pub(crate) async fn the_git_url_of_a_target_start(
     if project_id.is_empty() {
         return None;
     }
-    tddy_session_split::service_util::find_registered_project(tddy_data_dir, os_user, project_id)
-        .ok()
-        .map(|(_, project)| project.git_url)
+    tddy_session_split::service_util::find_registered_project(
+        fs,
+        tddy_data_dir,
+        os_user,
+        project_id,
+    )
+    .ok()
+    .map(|(_, project)| project.git_url)
 }
 
 /// The `origin` of the repo at `repo_path` on the target `shell` reaches: `None` when it names
@@ -296,8 +302,14 @@ impl LaunchSessions {
         let Some(shell) = shell else {
             return Ok(());
         };
-        let Some(git_url) =
-            the_git_url_of_a_target_start(&self.tddy_data_dir, req, os_user, shell.as_ref()).await
+        let Some(git_url) = the_git_url_of_a_target_start(
+            &*self.fs,
+            &self.tddy_data_dir,
+            req,
+            os_user,
+            shell.as_ref(),
+        )
+        .await
         else {
             return Ok(());
         };
@@ -367,22 +379,21 @@ impl LaunchSessions {
         // Where the OS user's agent is. "Looked, found none" is not a refusal here: a key without
         // a passphrase needs no agent, and a locked one is refused by the settle, naming the
         // missing agent. A lookup that could not be made is the daemon's own fault, and is.
-        let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        )
-        .socket_for(os_user)
-        {
-            Ok(socket) => socket,
-            Err(reason) => {
-                return Err(Status::unavailable(format!(
-                    "the daemon could not look for {os_user}'s ssh-agent: {reason}"
-                )));
-            }
-        };
+        let agent_socket =
+            match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(self.fs.clone())
+                .socket_for(os_user)
+            {
+                Ok(socket) => socket,
+                Err(reason) => {
+                    return Err(Status::unavailable(format!(
+                        "the daemon could not look for {os_user}'s ssh-agent: {reason}"
+                    )));
+                }
+            };
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             os_user.to_string(),
             self.spawn_backend.clone(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.fs.clone(),
         );
         if let Some(socket) = agent_socket {
             shell = shell.with_agent_socket(socket);
@@ -411,7 +422,8 @@ impl LaunchSessions {
         os_user: &str,
     ) -> Result<CliSessionAgent, Status> {
         let Some(shell) = target else {
-            return resolve_session_agent_for_user(&self.coding_agents, kind, os_user).await;
+            return resolve_session_agent_for_user(&self.fs, &self.coding_agents, kind, os_user)
+                .await;
         };
         let session_agent = resolve_session_agent_for_target(&self.coding_agents, kind)?;
         require_the_agent_on_the_target(&**shell, &session_agent).await?;

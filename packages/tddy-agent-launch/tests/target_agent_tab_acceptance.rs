@@ -139,7 +139,7 @@ fn binary_variable_of(id: &str) -> String {
 /// the agent resolves on this host.
 fn a_host_holding(id: &str, agent: &AnAgentOnThisHost) -> HostCodingAgents {
     the_builtin_agents_on(
-        a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+        a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
             .with_envs(BTreeMap::from([
                 (
                     binary_variable_of(id),
@@ -156,7 +156,7 @@ fn a_host_holding(id: &str, agent: &AnAgentOnThisHost) -> HostCodingAgents {
 
 /// A daemon whose host holds no coding agent at all.
 fn a_host_without_any_agent() -> HostCodingAgents {
-    the_builtin_agents_on(a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs)).build())
+    the_builtin_agents_on(a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs)).build())
 }
 
 // ---------------------------------------------------------------------------
@@ -370,6 +370,7 @@ impl ADaemon {
             .await
             .map_err(|status| status.message().to_string())?;
         let terminal = launch_agent_tab_on_target(
+            &tddy_fs_testing::DiskFs,
             &self.manager,
             SESSION_ID,
             TAB_ID,
@@ -402,6 +403,7 @@ impl ADaemon {
             .await
             .expect("the tab's conversation is settled without the target");
         launch_agent_tab_on_target(
+            &tddy_fs_testing::DiskFs,
             &self.manager,
             SESSION_ID,
             TAB_ID,

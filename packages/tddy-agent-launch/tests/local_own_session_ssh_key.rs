@@ -70,7 +70,7 @@ async fn a_local_sessions_own_ssh_key_settles_on_the_daemon_host_and_returns_the
             "claude-cli",
         )
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
         .expect("write session metadata");
     let settler = DaemonOwnSessionSshKeys {
         deps: OwnSessionSshKeyDeps {

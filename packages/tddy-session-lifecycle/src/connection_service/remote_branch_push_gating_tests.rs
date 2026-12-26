@@ -25,6 +25,7 @@ async fn push_is_skipped_for_work_on_selected_branch_intent() {
     // When
     let result = push_new_branch_to_origin_if_requested(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         true,
         tddy_core::changeset::BranchWorktreeIntent::WorkOnSelectedBranch,
         session.path(),
@@ -56,6 +57,7 @@ async fn push_is_skipped_when_create_remote_branch_is_false() {
     // When
     let result = push_new_branch_to_origin_if_requested(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::disk_fs(),
         false,
         tddy_core::changeset::BranchWorktreeIntent::NewBranchFromBase,
         session.path(),

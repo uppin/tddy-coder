@@ -64,6 +64,7 @@ async fn a_spec_whose_transport_is_not_pty_is_refused_by_the_host_pty_launcher()
 
     // When
     let refused = launch_host_pty(
+        &tddy_fs_testing::DiskFs,
         &agent,
         &TemplateParams::new(),
         &RenderedSlots::default(),

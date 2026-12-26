@@ -6,7 +6,7 @@
 #![cfg(test)]
 
 use super::*;
-use crate::project_home_launch::{project_home_wiring, spec_role_launch, ProjectHomeLaunch};
+use crate::project_home_launch::{project_home_wiring_on, spec_role_launch, ProjectHomeLaunch};
 use crate::spec_launch::McpRegistration;
 use std::path::PathBuf;
 
@@ -225,15 +225,18 @@ struct AMainLaunch {
 impl AMainLaunch {
     fn on(config: &DaemonConfig, agent_tool_socket: &Path) -> Self {
         let session_dir = tempfile::tempdir().expect("a temporary session dir");
-        let wiring = project_home_wiring(ProjectHomeLaunch {
-            role: "project-home",
-            config,
-            agent_tool_socket,
-            session_dir: session_dir.path(),
-            session_id: A_MAIN,
-            agent_session_token: A_MINTED_TOKEN,
-            tddy_tools_path: Path::new("/opt/tddy/bin/tddy-tools"),
-        })
+        let wiring = project_home_wiring_on(
+            &tddy_fs_testing::DiskFs,
+            ProjectHomeLaunch {
+                role: "project-home",
+                config,
+                agent_tool_socket,
+                session_dir: session_dir.path(),
+                session_id: A_MAIN,
+                agent_session_token: A_MINTED_TOKEN,
+                tddy_tools_path: Path::new("/opt/tddy/bin/tddy-tools"),
+            },
+        )
         .expect("a main's launch is built");
         let (prompt_args, toolset) = spec_role_launch(wiring.main.as_ref());
         let tools_dir = tempfile::tempdir().expect("an empty tools dir");
@@ -244,7 +247,7 @@ impl AMainLaunch {
             )
             .expect("the built-in coding agents load"),
             std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs::DiskFs),
+                std::sync::Arc::new(tddy_fs_testing::DiskFs),
             )),
         );
         let spec = agents
@@ -451,6 +454,7 @@ fn a_role_is_on_disk_before_the_agent_is_spawned() {
 
     // When the role is recorded ahead of the spawn
     record_role_of_session_type_before_spawn(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "home-1",
         "p-1",
@@ -462,7 +466,7 @@ fn a_role_is_on_disk_before_the_agent_is_spawned() {
     .expect("recorded");
 
     // Then the record names the role, the project and the worktree, with no pid yet
-    let record = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, dir.path())
+    let record = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path())
         .expect("the record is readable");
     assert_eq!(record.session_role.as_deref(), Some("project-home"));
     assert_eq!(record.project_id, "p-1");
@@ -478,6 +482,7 @@ fn an_ordinary_session_writes_nothing_before_the_spawn() {
 
     // When a session with no role has its role recorded ahead of the spawn
     record_role_of_session_type_before_spawn(
+        &tddy_fs_testing::DiskFs,
         dir.path(),
         "s-1",
         "p-1",
@@ -489,7 +494,7 @@ fn an_ordinary_session_writes_nothing_before_the_spawn() {
     .expect("nothing to record is not a failure");
 
     // Then no record exists yet: the spawn writes the first one, as it always did
-    assert!(tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, dir.path()).is_err());
+    assert!(tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path()).is_err());
 }
 
 // ---------------------------------------------------------------------------
@@ -549,16 +554,19 @@ fn a_started_sessions_notify_wiring(
     session_dir: &Path,
 ) -> TheNotifyWiring {
     TheNotifyWiring(
-        agent_notify_launch(AgentNotifyLaunch {
-            config,
-            agent_tool_socket,
-            os_user: ITS_OS_USER,
-            session_id: A_NOTIFYING_SESSION,
-            hook_token: ITS_HOOK_TOKEN,
-            session_dir,
-            managed_prompt_file: None,
-            back_channel_guidance: None,
-        })
+        agent_notify_launch_on(
+            &tddy_fs_testing::DiskFs,
+            AgentNotifyLaunch {
+                config,
+                agent_tool_socket,
+                os_user: ITS_OS_USER,
+                session_id: A_NOTIFYING_SESSION,
+                hook_token: ITS_HOOK_TOKEN,
+                session_dir,
+                managed_prompt_file: None,
+                back_channel_guidance: None,
+            },
+        )
         .expect("a start's notify wiring is built"),
     )
 }
@@ -600,6 +608,7 @@ fn a_resumed_claude_cli_session_carries_the_notify_environment_again() {
     // When it is resumed
     let wiring = TheNotifyWiring(
         resumed_agent_notify_launch(
+            &tddy_fs_testing::DiskFs,
             &host.config,
             &host.socket_path(),
             ITS_OS_USER,
@@ -649,16 +658,19 @@ fn a_managed_sessions_recipe_prompt_follows_the_notify_guidance_in_the_one_appen
 
     // When the session is started — `claude` takes a single `--append-system-prompt-file`
     let wiring = TheNotifyWiring(
-        agent_notify_launch(AgentNotifyLaunch {
-            config: &host.config,
-            agent_tool_socket: &host.socket_path(),
-            os_user: ITS_OS_USER,
-            session_id: A_NOTIFYING_SESSION,
-            hook_token: ITS_HOOK_TOKEN,
-            session_dir: session_dir.path(),
-            managed_prompt_file: Some(&recipe_prompt),
-            back_channel_guidance: None,
-        })
+        agent_notify_launch_on(
+            &tddy_fs_testing::DiskFs,
+            AgentNotifyLaunch {
+                config: &host.config,
+                agent_tool_socket: &host.socket_path(),
+                os_user: ITS_OS_USER,
+                session_id: A_NOTIFYING_SESSION,
+                hook_token: ITS_HOOK_TOKEN,
+                session_dir: session_dir.path(),
+                managed_prompt_file: Some(&recipe_prompt),
+                back_channel_guidance: None,
+            },
+        )
         .expect("a start's notify wiring is built"),
     );
 

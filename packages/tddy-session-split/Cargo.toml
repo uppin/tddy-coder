@@ -21,7 +21,7 @@ tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-git = { path = "../tddy-git" }
 tddy-github = { path = "../tddy-github" }
 # `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.

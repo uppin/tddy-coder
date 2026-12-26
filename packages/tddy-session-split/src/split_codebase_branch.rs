@@ -91,12 +91,11 @@ impl SplitSessions {
         let session_dir = sessions_base
             .join(tddy_core::output::SESSIONS_SUBDIR)
             .join(codebase_session_id);
-        let changeset =
-            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-                Status::not_found(format!(
+        let changeset = tddy_core::read_changeset_on(&*self.fs, &session_dir).map_err(|e| {
+            Status::not_found(format!(
                 "codebase session {codebase_session_id} on this daemon records no changeset: {e}"
             ))
-            })?;
+        })?;
         changeset.branch.filter(|b| !b.is_empty()).ok_or_else(|| {
             Status::not_found(format!(
                 "codebase session {codebase_session_id} on this daemon records no branch"
@@ -133,7 +132,7 @@ impl SplitSessions {
             link.as_ref().map(|link| link.session_id.clone()),
             link.and_then(|link| link.daemon_instance_id),
         );
-        tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &changeset).map_err(|e| {
+        tddy_core::write_changeset_on(&*self.fs, session_dir, &changeset).map_err(|e| {
             Status::internal(format!(
                 "failed to record the split session's first changeset: {e}"
             ))

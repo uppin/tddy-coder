@@ -16,8 +16,12 @@ impl super::DaemonSessionHost {
         if project_id.trim().is_empty() {
             return None;
         }
-        match super::service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)
-        {
+        match super::service_util::find_registered_project(
+            &tddy_fs::DiskFs,
+            &self.tddy_data_dir,
+            os_user,
+            project_id,
+        ) {
             Ok((_, project)) => Some(project),
             Err(status) => {
                 log::warn!(
@@ -37,6 +41,7 @@ impl super::DaemonSessionHost {
     /// asks and waits instead of repeating the start's refusal.
     pub(crate) fn session_account_access(&self, session_token: &str) -> SessionAccountAccess {
         let access = SessionAccountAccess::new(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             self.credential_vaults(),
             self.user_resolver(),
             session_token,
@@ -50,8 +55,12 @@ impl super::DaemonSessionHost {
 
     /// What reads the vault of `subject`, the GitHub user a session token resolved to.
     pub(crate) fn subject_account_access(&self, subject: &str) -> SessionAccountAccess {
-        SessionAccountAccess::for_subject(self.credential_vaults(), subject)
-            .with_github_cli(self.github_cli.clone())
+        SessionAccountAccess::for_subject(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            self.credential_vaults(),
+            subject,
+        )
+        .with_github_cli(self.github_cli.clone())
     }
 
     /// The identity a session of `project_id` is launched with: its commit pairs, the handler
@@ -74,6 +83,7 @@ impl super::DaemonSessionHost {
             Some(&self.tddy_data_dir),
         ) {
             Some(sessions_base) => access.session_identity_in(
+                &tddy_fs::DiskFs,
                 session_id,
                 os_user,
                 &tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id),

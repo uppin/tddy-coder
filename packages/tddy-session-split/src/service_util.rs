@@ -37,20 +37,20 @@ pub fn supervised_spawn_backend(
 /// for the index fails rather than coming up without it. The index's env pair, when a caller needs
 /// one, is `tddy_semantic_index::semantic_index::semantic_index_env(session_dir)`.
 pub async fn index_session_worktree(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
     task_registry: &tddy_task::TaskRegistry,
     session_id: &str,
     worktree_path: &Path,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    let embedder = tddy_semantic_index::production_embedder(&tddy_fs::DiskFs, tddy_data_dir)
-        .map_err(|e| {
-            Status::failed_precondition(format!(
-                "semantic index requested but no embedder is available: {e}"
-            ))
-        })?;
+    let embedder = tddy_semantic_index::production_embedder(&**fs, tddy_data_dir).map_err(|e| {
+        Status::failed_precondition(format!(
+            "semantic index requested but no embedder is available: {e}"
+        ))
+    })?;
     tddy_semantic_index::semantic_index::run_semantic_index_blocking(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         worktree_path,
         session_dir,
         embedder,
@@ -65,6 +65,7 @@ pub async fn index_session_worktree(
 /// A project registered for `os_user`, and the projects directory it was found in. A soft-deleted
 /// project is refused (`failed_precondition`): everything resolved through here is new work.
 pub fn find_registered_project(
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     os_user: &str,
     project_id: &str,
@@ -78,13 +79,9 @@ pub fn find_registered_project(
     let projects_dir =
         tddy_daemon_kernel::user_paths::projects_path_for_user(os_user, Some(tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    let project = tddy_projects::project_storage::find_project_on(
-        &tddy_fs::DiskFs,
-        &projects_dir,
-        project_id,
-    )
-    .map_err(|e| Status::internal(e.to_string()))?
-    .ok_or_else(|| Status::not_found("project not found"))?;
+    let project = tddy_projects::project_storage::find_project_on(fs, &projects_dir, project_id)
+        .map_err(|e| Status::internal(e.to_string()))?
+        .ok_or_else(|| Status::not_found("project not found"))?;
     tddy_projects::project_storage::refuse_if_deleted(&project)?;
     Ok((projects_dir, project))
 }
@@ -113,17 +110,16 @@ fn is_cross_user(os_user: &str) -> bool {
 
 /// The supervised shell for `os_user` when this host is supervised and `os_user` is
 /// another user than the daemon's; `None` keeps the caller on its in-process path.
-pub fn supervised_shell_for_user(os_user: &str) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+pub fn supervised_shell_for_user(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    os_user: &str,
+) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
     let backend = supervised_spawn_backend()?.clone();
     if !is_cross_user(os_user) {
         return None;
     }
-    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
-        os_user,
-        backend,
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    );
-    if let Some(socket) = git_remote_ssh_env_for(os_user).agent_socket() {
+    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(os_user, backend, fs.clone());
+    if let Some(socket) = git_remote_ssh_env_for(fs, os_user).agent_socket() {
         shell = shell.with_agent_socket(socket.to_path_buf());
     }
     Some(shell)
@@ -150,10 +146,11 @@ pub async fn project_repo_root_for_user_via_shell(
 /// Verify a registered project's main checkout exists for `os_user`: uses `OsUserShell` when
 /// supervised and `os_user != daemon_user`, otherwise checks in-process via [`project_repo_root`].
 pub async fn project_repo_root_for_user(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     project: &tddy_projects::project_storage::ProjectData,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
-    match supervised_shell_for_user(os_user) {
+    match supervised_shell_for_user(fs, os_user) {
         Some(shell) => project_repo_root_for_user_via_shell(&shell, project).await,
         None => project_repo_root(project),
     }
@@ -162,6 +159,7 @@ pub async fn project_repo_root_for_user(
 /// Cut or reuse a session's git worktree from `repo_root` into `session_dir` by executing every
 /// git command through `shell` while reading/writing `changeset.yaml` in `session_dir`.
 pub async fn create_session_worktree_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn tddy_remote_shell::RemoteShell,
     repo_root: &Path,
     session_dir: &Path,
@@ -169,7 +167,7 @@ pub async fn create_session_worktree_via_shell(
 ) -> Result<std::path::PathBuf, Status> {
     use tddy_git::as_user_worktree as shell_git;
     let map_err = |e: String| Status::internal(e);
-    let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+    let mut cs = tddy_core::read_changeset_on(fs, session_dir)
         .map_err(|e| Status::internal(format!("read changeset: {e}")))?;
     let requested_base = base_ref
         .map(str::trim)
@@ -216,7 +214,7 @@ pub async fn create_session_worktree_via_shell(
                     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.clone();
-                    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+                    tddy_core::write_changeset_on(fs, session_dir, &cs)
                         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                     return Ok(worktree_path);
                 }
@@ -244,7 +242,7 @@ pub async fn create_session_worktree_via_shell(
                         cs.effective_worktree_integration_base_ref =
                             Some(integration_base_ref.clone());
                         cs.worktree_integration_base_ref = user_chain_ref.clone();
-                        tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+                        tddy_core::write_changeset_on(fs, session_dir, &cs)
                             .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                         return Ok(existing);
                     }
@@ -264,7 +262,7 @@ pub async fn create_session_worktree_via_shell(
                     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
                     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
                     cs.worktree_integration_base_ref = user_chain_ref.clone();
-                    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+                    tddy_core::write_changeset_on(fs, session_dir, &cs)
                         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
                     return Ok(worktree_path);
                 }
@@ -297,7 +295,7 @@ pub async fn create_session_worktree_via_shell(
         cs.repo_path = Some(existing.to_string_lossy().into_owned());
         cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
         cs.worktree_integration_base_ref = user_chain_ref.clone();
-        tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+        tddy_core::write_changeset_on(fs, session_dir, &cs)
             .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
         return Ok(existing);
     }
@@ -315,7 +313,7 @@ pub async fn create_session_worktree_via_shell(
     cs.repo_path = Some(worktree_path.to_string_lossy().into_owned());
     cs.effective_worktree_integration_base_ref = Some(integration_base_ref.clone());
     cs.worktree_integration_base_ref = user_chain_ref;
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+    tddy_core::write_changeset_on(fs, session_dir, &cs)
         .map_err(|e| Status::internal(format!("write changeset: {e}")))?;
     Ok(worktree_path)
 }
@@ -406,6 +404,7 @@ impl OrchestratorLink {
 /// workflow position immediately; the per-session controller advances it from there on
 /// `transition`. Returns the intent, which decides whether the new branch is pushed.
 pub fn write_initial_changeset(
+    fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     branch: &tddy_worktree_service::branch_intent::BranchIntentRequest<'_>,
     policy: tddy_worktree_service::branch_intent::BranchIntentPolicy,
@@ -435,7 +434,7 @@ pub fn write_initial_changeset(
             tddy_core::workflow::ids::WorkflowState::new(recipe.start_goal().as_str()),
         );
     }
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+    tddy_core::write_changeset_on(fs, session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
     Ok(intent)
 }
@@ -447,13 +446,12 @@ pub fn write_initial_changeset(
 /// passphrase), so refusing the operation over a socket it may never use would break starts
 /// that worked before any agent was consulted. A locked key on an ssh remote still fails,
 /// naming the remote, the way it did before.
-pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
+pub fn git_remote_ssh_env_for(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    os_user: &str,
+) -> tddy_core::GitRemoteSshEnv {
     use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-    match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(std::sync::Arc::new(
-        tddy_fs::DiskFs,
-    ))
-    .socket_for(os_user)
-    {
+    match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(fs.clone()).socket_for(os_user) {
         Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
         Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
         Err(reason) => {
@@ -475,6 +473,7 @@ pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
 /// into the agent, and the fetch that followed it never reached that agent.
 pub async fn create_session_worktree(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
@@ -482,11 +481,17 @@ pub async fn create_session_worktree(
     base_ref: Option<String>,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
-    if let Some(shell) = supervised_shell_for_user(os_user) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return await_supervised_with_timeout(timeout, op_label, async move {
-            create_session_worktree_via_shell(&shell, repo_root, session_dir, base_ref.as_deref())
-                .await
-                .map_err(|e| anyhow::anyhow!(e.message))
+            create_session_worktree_via_shell(
+                &**fs,
+                &shell,
+                repo_root,
+                session_dir,
+                base_ref.as_deref(),
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!(e.message))
         })
         .await;
     }
@@ -494,13 +499,14 @@ pub async fn create_session_worktree(
     let session_dir = session_dir.to_path_buf();
     let os_user = os_user.to_string();
     let git = git.clone();
+    let fs = fs.clone();
     spawn_blocking_with_timeout(timeout, op_label, move || {
         // Resolved here, not on the async runtime: looking for the agent probes sockets,
         // and a slow one must not park a runtime worker outside the spawn deadline.
-        let ssh_env = git_remote_ssh_env_for(&os_user);
+        let ssh_env = git_remote_ssh_env_for(&fs, &os_user);
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
-            &tddy_fs::DiskFs,
+            &*fs,
             &repo_root,
             &session_dir,
             base_ref.as_deref(),
@@ -579,6 +585,7 @@ pub async fn await_supervised_with_timeout<T>(
 /// A push failure fails the session start — no silent fallback.
 pub async fn push_new_branch_to_origin_if_requested(
     git: &GitProgram,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     create_remote_branch: bool,
     intent: BranchWorktreeIntent,
     session_dir: &Path,
@@ -589,12 +596,12 @@ pub async fn push_new_branch_to_origin_if_requested(
     if !create_remote_branch || !matches!(intent, BranchWorktreeIntent::NewBranchFromBase) {
         return Ok(());
     }
-    if let Some(shell) = supervised_shell_for_user(os_user) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return await_supervised_with_timeout(
             timeout,
             "StartSession: push new branch to remote",
             async move {
-                let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, session_dir)
+                let mut cs = tddy_core::read_changeset_on(&**fs, session_dir)
                     .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
                 let branch = cs
                     .branch
@@ -614,7 +621,7 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .await
                 .map_err(|e| anyhow::anyhow!(e))?;
                 cs.remote_pushed = true;
-                tddy_core::write_changeset_on(&tddy_fs::DiskFs, session_dir, &cs)
+                tddy_core::write_changeset_on(&**fs, session_dir, &cs)
                     .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
                 Ok(())
             },
@@ -625,12 +632,13 @@ pub async fn push_new_branch_to_origin_if_requested(
     let worktree_path = worktree_path.to_path_buf();
     let os_user = os_user.to_string();
     let git = git.clone();
+    let fs = fs.clone();
     spawn_blocking_with_timeout(
         timeout,
         "StartSession: push new branch to remote",
         move || {
-            let ssh_env = git_remote_ssh_env_for(&os_user);
-            let mut cs = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
+            let ssh_env = git_remote_ssh_env_for(&fs, &os_user);
+            let mut cs = tddy_core::read_changeset_on(&*fs, &session_dir)
                 .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
             let branch = cs
                 .branch
@@ -653,7 +661,7 @@ pub async fn push_new_branch_to_origin_if_requested(
             )
             .map_err(|e| anyhow::anyhow!(e))?;
             cs.remote_pushed = true;
-            tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+            tddy_core::write_changeset_on(&*fs, &session_dir, &cs)
                 .map_err(|e| anyhow::anyhow!("write changeset after remote push: {e}"))?;
             Ok(())
         },

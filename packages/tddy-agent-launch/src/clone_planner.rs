@@ -64,6 +64,7 @@ pub(crate) struct ClonePlanner {
 
 impl ClonePlanner {
     pub(crate) fn new(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         facilitator_ssh_command: Option<String>,
         askpass: Option<Arc<AskpassEndpoint>>,
         os_user: &str,
@@ -79,9 +80,7 @@ impl ClonePlanner {
             user_resolver,
             session_token: session_token.to_string(),
             failure: Arc::default(),
-            agents: Arc::new(WellKnownAgentSockets::new(std::sync::Arc::new(
-                tddy_fs::DiskFs,
-            ))),
+            agents: Arc::new(WellKnownAgentSockets::new(fs.clone())),
             spawn_backend,
             lifetime,
         }
@@ -96,6 +95,7 @@ impl ClonePlanner {
 
     /// A planner for the clones `launch` runs on behalf of the session `session_token` names.
     pub(crate) fn for_launch(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         launch: &LaunchSessions,
         facilitator_ssh_command: Option<String>,
         os_user: &str,
@@ -109,6 +109,7 @@ impl ClonePlanner {
                 KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
             });
         Self::new(
+            fs,
             facilitator_ssh_command,
             launch.askpass.clone(),
             os_user,
@@ -141,7 +142,11 @@ impl ClonePlanner {
     /// host's: nothing is settled. An operator nobody can resolve, or a host with no prompt asker,
     /// settles failing fast — a key without a passphrase still settles, a locked one refuses the
     /// start naming the key.
-    pub(crate) async fn settle_the_key(&self, git_url: &str) -> Result<(), Status> {
+    pub(crate) async fn settle_the_key(
+        &self,
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        git_url: &str,
+    ) -> Result<(), Status> {
         if self.facilitator_ssh_command.is_some() || !is_ssh_url(git_url) {
             return Ok(());
         }
@@ -162,11 +167,8 @@ impl ClonePlanner {
                 return Err(status);
             }
         };
-        let mut shell = OsUserShell::new(
-            self.os_user.clone(),
-            self.spawn_backend.clone(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        );
+        let mut shell =
+            OsUserShell::new(self.os_user.clone(), self.spawn_backend.clone(), fs.clone());
         if let Some(socket) = agent_socket {
             shell = shell.with_agent_socket(socket);
         }
@@ -265,6 +267,7 @@ mod tests {
 
     fn a_planner_over(agents: impl AgentSocketResolver + 'static) -> ClonePlanner {
         ClonePlanner::new(
+            &tddy_fs_testing::disk_fs(),
             None,
             None,
             "mantas",
@@ -307,7 +310,7 @@ mod tests {
 
         // When the clone's key is settled
         let refused = planner
-            .settle_the_key(SSH_REMOTE)
+            .settle_the_key(&tddy_fs_testing::disk_fs(), SSH_REMOTE)
             .await
             .expect_err("the lookup failed");
 

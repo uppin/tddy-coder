@@ -31,7 +31,7 @@ impl LaunchSessions {
         let relay = self.jail_relay_identity(identity, os_user)?;
         let mut session_env = relay.env;
         if let Some(recipe) = managed_recipe {
-            let resume_goal = Self::managed_resume_goal(session_dir, &recipe);
+            let resume_goal = Self::managed_resume_goal(&*self.fs, session_dir, &recipe);
             let launch = self.prepare_managed_workflow(
                 session_id,
                 recipe,

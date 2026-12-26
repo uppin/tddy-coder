@@ -28,8 +28,10 @@ fn sweep_headless_files(
 /// the project stack records a work queue replaced (`#workqueue` 5/14) — deleted, not migrated;
 /// idempotent, self-logging.
 pub(super) fn sweep_what_the_last_run_left(config: &DaemonConfig, tddy_data_dir: &std::path::Path) {
-    let pointer_report =
-        tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers(tddy_data_dir);
+    let pointer_report = tddy_agent_launch::session_pointer_sweep::sweep_stale_session_pointers_on(
+        &tddy_fs::DiskFs,
+        tddy_data_dir,
+    );
     if !pointer_report.removed.is_empty() {
         log::info!(
             "removed {} dead-owner session pointer(s) under {}",

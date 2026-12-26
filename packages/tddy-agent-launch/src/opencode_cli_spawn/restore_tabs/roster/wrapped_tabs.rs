@@ -17,12 +17,13 @@ use crate::tab_target_shell::TabTarget;
 /// Start the session user's login shell under the tab's recorded id, in a new jail of its own over
 /// the session's worktree and grants. A jail that cannot start fails the tab with the reason.
 pub(super) async fn restore_jailed_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
 ) -> anyhow::Result<()> {
     let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
     let launch = TabJailLaunch::for_tab(
-        &tddy_fs::DiskFs,
+        fs,
         restore.session_id,
         &tab.terminal_id,
         restore.session_dir,
@@ -47,6 +48,7 @@ pub(super) async fn restore_jailed_shell(
 /// `resume_conversation` when there is one — [`Restored::AsRecorded`] — and fresh otherwise —
 /// [`Restored::Fresh`] with the reason. A jail that cannot start fails the tab with the reason.
 pub(super) async fn restore_jailed_agent(
+    fs: &dyn tddy_fs_contract::Fs,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     harness: String,
@@ -54,7 +56,7 @@ pub(super) async fn restore_jailed_agent(
 ) -> anyhow::Result<Restored> {
     let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
     let launch = TabJailLaunch::for_tab(
-        &tddy_fs::DiskFs,
+        fs,
         restore.session_id,
         &tab.terminal_id,
         restore.session_dir,
@@ -118,6 +120,7 @@ pub(super) async fn restore_target_shell(
 /// reason. A target that cannot be resolved (a locked vault) or reached fails the tab with the
 /// reason.
 pub(super) async fn restore_target_agent(
+    fs: &dyn tddy_fs_contract::Fs,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     harness: String,
@@ -132,6 +135,7 @@ pub(super) async fn restore_target_agent(
     let agent = target_agent_tab(restore.coding_agents, &harness, &conversation, resumed)
         .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
     launch_agent_tab_on_target(
+        fs,
         restore.cli_manager,
         restore.session_id,
         &tab.terminal_id,
@@ -206,6 +210,7 @@ pub(super) async fn restore_target_tmux(
 /// — and fresh otherwise — [`Restored::Fresh`] with the reason. A target that cannot be resolved or
 /// reached fails the tab with the reason.
 pub(super) async fn restore_target_tmux_agent(
+    fs: &dyn tddy_fs_contract::Fs,
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
     session: String,
@@ -220,6 +225,7 @@ pub(super) async fn restore_target_tmux_agent(
         .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
     agent.tmux_session = Some(session);
     launch_agent_tab_on_target(
+        fs,
         restore.cli_manager,
         restore.session_id,
         &tab.terminal_id,

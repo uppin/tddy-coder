@@ -163,8 +163,13 @@ pub async fn signal_user_process_if_still_via_shell(
 
 /// Send `signal` to a user-owned process (e.g. a local tmux pane process): routes through
 /// `OsUserShell` on a supervised cross-user host, or in-process `libc::kill` otherwise.
-pub async fn signal_user_process(os_user: &str, pid: u32, signal: i32) -> bool {
-    if let Some(shell) = supervised_shell_for_user(os_user) {
+pub async fn signal_user_process(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    os_user: &str,
+    pid: u32,
+    signal: i32,
+) -> bool {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return signal_user_process_via_shell(&shell, pid, signal).await;
     }
     #[cfg(unix)]
@@ -192,12 +197,13 @@ pub async fn signal_user_process(os_user: &str, pid: u32, signal: i32) -> bool {
 /// `start`: routes through `OsUserShell` on a supervised cross-user host, or in-process
 /// `libc::kill` otherwise.
 pub async fn signal_user_process_if_still(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     pid: u32,
     start: ProcessStart,
     signal: i32,
 ) -> bool {
-    if let Some(shell) = supervised_shell_for_user(os_user) {
+    if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return signal_user_process_if_still_via_shell(&shell, pid, start, signal).await;
     }
     if process_start(pid) != Some(start) {
@@ -224,6 +230,7 @@ pub async fn signal_user_process_if_still(
 /// Send `SIGKILL` to a [`crate::stop_target::StopTarget::Process`] according to its role, returning
 /// the log lines describing what was signalled.
 pub(crate) async fn kill_process_target(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     pid: u32,
     role: &crate::stop_target::ProcessRole,
@@ -238,7 +245,7 @@ pub(crate) async fn kill_process_target(
             }
         }
         ProcessRole::TmuxPane { os_user, .. } => {
-            if signal_user_process(os_user, pid, libc::SIGKILL).await {
+            if signal_user_process(fs, os_user, pid, libc::SIGKILL).await {
                 lines.push(format!("{session_id}: SIGKILL {pid}"));
             }
         }

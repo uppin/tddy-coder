@@ -137,19 +137,21 @@ pub(super) fn claude_cli_hooks_with_token(
 /// Record the wait `hooks` were written with beside the session in `session_dir`, so
 /// `AwaitQuestionAnswer` holds the agent's hook for as long as the agent was told to wait.
 pub(crate) fn record_hook_answer_wait(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     hooks: &ClaudeCliHooks,
 ) -> Result<(), Status> {
-    record_answer_wait_secs(session_dir, hooks.answer_wait_secs)
+    record_answer_wait_secs(fs, session_dir, hooks.answer_wait_secs)
 }
 
 /// Record a hook wait of `answer_wait_secs` beside the session in `session_dir`.
 pub(crate) fn record_answer_wait_secs(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     answer_wait_secs: u64,
 ) -> Result<(), Status> {
     tddy_session_activity::answer_wait::record_answer_wait_on(
-        &tddy_fs::DiskFs,
+        fs,
         session_dir,
         std::time::Duration::from_secs(answer_wait_secs),
     )
@@ -158,13 +160,14 @@ pub(crate) fn record_answer_wait_secs(
 
 /// The notify wiring a claude-cli start and resume apply — see [`crate::notify_env`].
 pub use crate::notify_env::{
-    agent_notify_launch, resumed_agent_notify_launch, AgentNotifyLaunch, AgentNotifyWiring,
+    agent_notify_launch_on, resumed_agent_notify_launch, AgentNotifyLaunch, AgentNotifyWiring,
 };
 
 /// Record a session's standing role in its `.session.yaml` before its agent is spawned, so there is
 /// no moment in which the agent runs and the daemon reads the session as ordinary. A session without
 /// a role has nothing to record early. `session_type` is the record's.
 pub(super) fn record_role_of_session_type_before_spawn(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
     project_id: &str,
@@ -182,7 +185,7 @@ pub(super) fn record_role_of_session_type_before_spawn(
         session_role: Some(session_role.to_string()),
         ..service_util::starting_session_metadata(session_id, project_id, session_type)
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    tddy_core::write_session_metadata_on(fs, session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to record the session's role: {e}")))
 }
 

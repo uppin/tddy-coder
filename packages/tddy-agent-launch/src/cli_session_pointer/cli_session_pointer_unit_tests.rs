@@ -131,7 +131,7 @@ async fn a_placed_pointer_is_owner_only_with_its_wrapper_and_leaves_the_repo_unt
 
     // When
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &PointerHost::Local,
@@ -194,7 +194,7 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
     let checkout = a_checkout();
     let session_dir = tempfile::tempdir().unwrap();
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&the_pointer_in(checkout.path())),
         &a_session_placement(session_dir.path()),
         &PointerHost::Local,
@@ -211,7 +211,7 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
 
     // When
     let hook = removing_session_pointer_on_exit(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         Some(own),
         placed.clone(),
         false,
@@ -241,13 +241,13 @@ fn a_tmux_agent_without_an_exit_hook_is_given_none_for_the_pointer() {
 
     // When
     let in_tmux = removing_session_pointer_on_exit(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         None,
         pointer.clone(),
         true,
     );
     let as_pty_child = removing_session_pointer_on_exit(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         None,
         pointer,
         false,
@@ -357,7 +357,7 @@ fn a_session_recording_an_ssh_worktree(worktree: &Path) -> tempfile::TempDir {
     let session_dir = sessions.path().join("s1");
     std::fs::create_dir_all(&session_dir).unwrap();
     tddy_core::session_metadata::write_initial_tool_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         tddy_core::session_metadata::InitialToolSessionMetadataOpts {
             project_id: "p1".to_string(),
@@ -366,9 +366,11 @@ fn a_session_recording_an_ssh_worktree(worktree: &Path) -> tempfile::TempDir {
         },
     )
     .unwrap();
-    let mut metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
+    let mut metadata =
+        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir).unwrap();
     metadata.ssh_config_host = Some(SSH_TARGET.to_string());
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
+    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+        .unwrap();
     sessions
 }
 
@@ -393,7 +395,7 @@ async fn an_ssh_pointer_is_owner_only_with_its_wrapper_and_bounded() {
 
     // When — the pointer is placed, the agent starts and records its pid, and its owner is recorded
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &ssh.host(),
@@ -477,7 +479,7 @@ async fn a_target_without_tddy_tools_gets_the_pointer_but_no_wrapper() {
 
     // When
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &ssh.host(),
@@ -505,7 +507,7 @@ async fn the_owner_of_a_pointer_on_this_host_is_not_looked_up_over_ssh() {
     let session_dir = tempfile::tempdir().unwrap();
     let pointer = the_pointer_in(checkout.path());
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &PointerHost::Local,
@@ -532,7 +534,7 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
     let on_the_target = ssh.home().join(".tddy/sessions/s1/session.json");
     let pointer = the_pointer_in(target_checkout.path());
     let placed = place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &ssh.host(),
@@ -541,15 +543,19 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
     .expect("the pointer is written on the target");
 
     // When — its agent exits
-    let on_exit =
-        removing_session_pointer_on_exit(std::sync::Arc::new(tddy_fs::DiskFs), None, placed, false)
-            .expect("an ssh pointer is removed when its agent exits");
+    let on_exit = removing_session_pointer_on_exit(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        None,
+        placed,
+        false,
+    )
+    .expect("an ssh pointer is removed when its agent exits");
     on_exit(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
     let after_the_exit = on_the_target.exists();
 
     // ...and, placed again by a resume, its session is deleted
     place_session_pointer(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         Some(&pointer),
         &a_session_placement(session_dir.path()),
         &ssh.host(),
@@ -558,7 +564,7 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
     .expect("the pointer is written again");
     let sessions = a_session_recording_an_ssh_worktree(target_checkout.path());
     crate::svc_signal_delete_session::remove_recorded_session_pointer_through(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &sessions.path().join("s1"),
         &ssh.dir.path().join("ssh"),
     )
@@ -604,7 +610,7 @@ fn as_mantas(shell: &tddy_remote_shell::InMemoryShell) -> PointerHost {
 async fn a_supervised_users_pointer_is_placed_owner_only_in_their_own_session_home() {
     // Given a session whose agent runs as mantas, and whose daemon record is in the daemon's data dir
     let shell = mantas_shell();
-    let daemon_fs = tddy_fs::MemFs::new();
+    let daemon_fs = tddy_fs_testing::MemFs::new();
     let worktree = Path::new("/mnt/data/Code/app/.worktrees/session-s1");
     let pointer = the_pointer_in(worktree);
 
@@ -631,7 +637,7 @@ async fn a_supervised_users_pointer_is_placed_owner_only_in_their_own_session_ho
             placed.path.clone(),
             written,
             shell.file_mode(&pointer_path),
-            tddy_fs::Fs::exists(
+            tddy_fs_testing::Fs::exists(
                 &daemon_fs,
                 &Path::new(SESSION_DIR).join(SESSION_POINTER_FILENAME)
             ),
@@ -653,7 +659,7 @@ async fn a_supervised_users_wrapper_runs_the_daemons_tddy_tools_on_their_own_poi
 
     // When its pointer is placed
     let placed = place_session_pointer(
-        &tddy_fs::MemFs::new(),
+        &tddy_fs_testing::MemFs::new(),
         Some(&the_pointer_in(worktree)),
         &a_session_placement(Path::new(SESSION_DIR)),
         &as_mantas(&shell),
@@ -700,7 +706,7 @@ async fn a_supervised_users_pointer_is_removed_as_that_user_when_the_agent_exits
     };
 
     // When the agent exits and its pointer is removed
-    remove_placed_pointer(&tddy_fs::MemFs::new(), &placed).await;
+    remove_placed_pointer(&tddy_fs_testing::MemFs::new(), &placed).await;
 
     // Then mantas's shell removed exactly that file
     assert_eq!(
