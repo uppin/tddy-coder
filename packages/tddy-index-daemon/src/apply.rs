@@ -27,6 +27,7 @@ use tddy_code_restructuring::runner::{self, Options, PlanRun};
 use tddy_code_restructuring::{Overlay, Resolution, Result};
 use tddy_lsp::client::LspClient;
 use tddy_rpc::Status;
+use tokio::sync::OwnedMutexGuard;
 use tokio_util::sync::CancellationToken;
 
 use crate::index::routing::Route;
@@ -92,12 +93,15 @@ pub(crate) fn apply_plan(
 pub(crate) async fn servers_for_a_run(
     index: &WorkspaceIndex,
     root: &Path,
+    turn: &OwnedMutexGuard<()>,
     held: &HeldPlan,
     options: Options,
 ) -> std::result::Result<(Option<Arc<LspClient>>, Options), Status> {
     let plan = held.plan();
     let rust = match &plan {
-        Some(plan) if runner::names_a_built_in_file(plan) => Some(index.client_for(root).await?),
+        Some(plan) if runner::names_a_built_in_file(plan) => {
+            Some(index.client_for_turn(root, turn).await?)
+        }
         _ => None,
     };
     let installed = index.supports();

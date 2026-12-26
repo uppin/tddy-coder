@@ -21,7 +21,7 @@ mod serving;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use tddy_code_analysis::complexity_cache::InMemoryComplexityCache;
@@ -32,6 +32,7 @@ use tddy_lsp::client::LspClient;
 use tddy_lsp::{LanguageId, LspRegistry};
 use tddy_rpc::Status;
 use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio_util::sync::CancellationToken;
 
 use crate::activity::reaped_line;
 use crate::graph::GraphLoad;
@@ -80,6 +81,9 @@ struct RootState {
     /// The languages beyond Rust a server was reached for at this root — what "does the registry
     /// still hold a server for this root?" must also ask after.
     languages: HashSet<LanguageId>,
+    /// What tells a request the server it was put to has been replaced, per server still held by
+    /// anyone ([`WorkspaceIndex::answer_of`]).
+    replacements: Vec<(Weak<LspClient>, CancellationToken)>,
 }
 
 /// The roots this process holds an index for, and their queues.
@@ -305,7 +309,7 @@ impl WorkspaceIndex {
     ///
     /// Every operation that reads the tree or writes `.restructure/` takes this, so two clients on
     /// one root queue rather than edit one tree at once (the journal is keyed by plan, so this is
-    /// about the tree), and the reaper keeps a held root's servers. Loading and listing plans do
+    /// about the tree), and the reaper keeps a held root's servers, as [`Self::client_for`] does. Loading and listing plans do
     /// not take it, nor do [`Self::client_for`] and [`Self::warm_workspaces`]: none touches the
     /// tree or the journal, and queueing "which plans are held?" or "is this root warm?" behind a
     /// seven-minute apply would leave them unanswerable for as long as it runs.
@@ -427,6 +431,7 @@ impl RootState {
             graph: None,
             tree: None,
             languages: HashSet::new(),
+            replacements: Vec::new(),
         }
     }
 }
