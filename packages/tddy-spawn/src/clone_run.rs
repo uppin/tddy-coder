@@ -109,17 +109,27 @@ fn group_exists(group: libc::pid_t) -> bool {
 /// once git is running and `on_progress` for each throttled progress line; returns when git does.
 /// Skips (Ok) when `destination` already exists.
 #[cfg(unix)]
-#[allow(clippy::too_many_arguments)]
+/// What to clone, where to, as which user, and with what added to git's environment.
+pub struct CloneSpec<'a> {
+    pub os_user: &'a str,
+    pub git_url: &'a str,
+    pub destination: &'a Path,
+    pub env: &'a [(&'a str, &'a str)],
+}
+
 pub fn clone_with_progress(
     git: &GitProgram,
     fs: &dyn tddy_fs::Fs,
-    os_user: &str,
-    git_url: &str,
-    destination: &Path,
-    env: &[(&str, &str)],
+    spec: &CloneSpec<'_>,
     on_started: impl FnOnce(CloneHandle),
     on_progress: impl FnMut(GitProgress),
 ) -> anyhow::Result<()> {
+    let &CloneSpec {
+        os_user,
+        git_url,
+        destination,
+        env,
+    } = spec;
     // The tree is already present: nothing to refuse, drop privileges for, or clone.
     if destination.exists() {
         log::info!(

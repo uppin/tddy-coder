@@ -38,10 +38,12 @@ impl CloneRequest {
         clone_with_progress(
             git,
             &tddy_fs::DiskFs,
-            &self.os_user,
-            &self.git_url,
-            Path::new(&self.destination),
-            &env,
+            &crate::clone_run::CloneSpec {
+                os_user: &self.os_user,
+                git_url: &self.git_url,
+                destination: Path::new(&self.destination),
+                env: &env,
+            },
             |handle| on_started(handle.pid()),
             on_progress,
         )

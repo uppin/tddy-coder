@@ -26,19 +26,29 @@ pub trait WorktreeCut: Send + Sync {
     ) -> Result<PathBuf, Status>;
 }
 
+/// The cut to make: the repository, the session it is for, what to base it on, and whose it is.
+pub struct WorktreeCutRequest<'a> {
+    pub repo_root: &'a Path,
+    pub session_dir: &'a Path,
+    pub base_ref: Option<String>,
+    pub os_user: &'a str,
+}
+
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
-#[allow(clippy::too_many_arguments)]
 pub async fn run_worktree_cut(
     git: &GitProgram,
     port: Option<&Arc<dyn WorktreeCut>>,
     timeout: Duration,
     op_label: &'static str,
-    repo_root: &Path,
-    session_dir: &Path,
-    base_ref: Option<String>,
-    os_user: &str,
+    request: WorktreeCutRequest<'_>,
 ) -> Result<PathBuf, Status> {
+    let WorktreeCutRequest {
+        repo_root,
+        session_dir,
+        base_ref,
+        os_user,
+    } = request;
     match port {
         Some(custom) => {
             custom

@@ -183,9 +183,11 @@ fn read_source(
     };
     let resolved = resolve_host_document(
         git,
-        &files.os_user,
-        &files.tddy_data_dir,
-        &files.staging_base_dir,
+        tddy_session_files::host_documents::HostDocumentRoots {
+            os_user: &files.os_user,
+            tddy_data_dir: &files.tddy_data_dir,
+            staging_base_dir: &files.staging_base_dir,
+        },
         scope,
         &session_id,
         &project_id,

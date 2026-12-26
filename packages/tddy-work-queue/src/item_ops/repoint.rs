@@ -105,9 +105,11 @@ pub fn repoint_work_item(
             "repoint_work_item",
             session_dir,
             repo_root,
-            node_id,
-            branch,
-            default_branch,
+            NodeBranch {
+                node_id,
+                branch,
+                default_branch,
+            },
             gh,
         )?;
     }
@@ -119,6 +121,13 @@ pub fn repoint_work_item(
         .node(node_id)
         .cloned()
         .ok_or_else(|| format!("repoint_work_item: node '{node_id}' vanished after repoint"))
+}
+
+/// The node being realigned: its branch, and the default branch its base chain ends at.
+pub(super) struct NodeBranch<'a> {
+    pub(super) node_id: &'a str,
+    pub(super) branch: &'a str,
+    pub(super) default_branch: &'a str,
 }
 
 /// Bring a branch-owning node's git branch and GitHub PR in line with the parents now recorded for
@@ -141,17 +150,19 @@ pub fn repoint_work_item(
 /// failure of something they did not ask for.
 ///
 /// [`set_work_item_parents`]: super::set_work_item_parents
-#[allow(clippy::too_many_arguments)]
 pub(super) fn realign_node_to_effective_base(
     git: &GitProgram,
     op: &str,
     session_dir: &Path,
     repo_root: &Path,
-    node_id: &str,
-    branch: &str,
-    default_branch: &str,
+    node: NodeBranch<'_>,
     gh: &dyn tddy_github::pr_api::GithubPrApi,
 ) -> Result<(), String> {
+    let NodeBranch {
+        node_id,
+        branch,
+        default_branch,
+    } = node;
     use crate::git_ops::{force_push_with_lease, local_branch_exists, merge_base, rebase_onto};
 
     // Effective base after the parent change: strip the `origin/` prefix so it names a branch usable
