@@ -21,11 +21,17 @@
  * prints `mode=<value>`, the line the workflow appends to $GITHUB_OUTPUT.
  */
 
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { git } from "./real-git";
 import { readWorkspace, type Workspace } from "./web-affected";
 
 export type CiMode = "web-only" | "docs-only" | "full";
+
+/** The repository as the classifier sees it: its JS workspace packages and its Cargo workspace members. */
+export interface Repository extends Workspace {
+  readonly cargoMembers: readonly string[];
+}
 
 /** How one changed path can move CI. `rust` and `unknown` force the full run — the latter fail-closed. */
 type PathKind = "web" | "docs" | "rust" | "unknown";
@@ -72,8 +78,19 @@ const WEB_LINT_RULE_TESTS: readonly string[] = [
   "scripts/no-ghostty.test.ts",
 ];
 
-/** Classify one repo-relative changed path for the repository `workspace` describes. */
-function classifyPath(filePath: string, workspace: Workspace): PathKind {
+/** Read the JS packages from the root `package.json` and the Rust crates from the root `Cargo.toml`. */
+export function readRepository(root: string): Repository {
+  const path = join(root, "Cargo.toml");
+  const manifest = Bun.TOML.parse(readFileSync(path, "utf8")) as { workspace?: { members?: unknown } };
+  const members = manifest.workspace?.members;
+  if (!Array.isArray(members) || !members.every((m): m is string => typeof m === "string" && !m.includes("*"))) {
+    throw new Error(`${path}: "workspace.members" must be a list of crate directories, without globs`);
+  }
+  return { ...readWorkspace(root), cargoMembers: members };
+}
+
+/** Classify one repo-relative changed path for `repository`. */
+function classifyPath(filePath: string, repository: Repository): PathKind {
   // Before the package rule below: these sit in web packages. A `BUILD.bazel` says what Rust tests see there.
   if (RUST_TEST_INPUTS.includes(filePath) || filePath.endsWith("/BUILD.bazel")) {
     return "rust";
@@ -81,11 +98,15 @@ function classifyPath(filePath: string, workspace: Workspace): PathKind {
   if (filePath === "docs" || filePath.startsWith("docs/") || filePath.endsWith(".md")) {
     return "docs";
   }
+  // A crate is Rust wherever it lies, a JS package included (`tddy-desktop/src-tauri`).
+  if (repository.cargoMembers.some((member) => filePath.startsWith(`${member}/`))) {
+    return "rust";
+  }
   if (WEB_CI_INPUTS.includes(filePath) || WEB_LINT_RULE_TESTS.includes(filePath)) {
     return "web";
   }
   // The JS workspace packages, read from the root `workspaces` list — never restated here.
-  if (workspace.packages.some((pkg) => filePath.startsWith(`${pkg.dir}/`))) {
+  if (repository.packages.some((pkg) => filePath.startsWith(`${pkg.dir}/`))) {
     return "web";
   }
   return "unknown";
@@ -106,14 +127,14 @@ export function classificationFiles(
   return [...changedFilesBetween(mergeBase, head)];
 }
 
-/** Classify `changedFiles` (repo-relative paths) for the repository `workspace` describes. */
+/** Classify `changedFiles` (repo-relative paths) for `repository`. */
 export function classifyChangedFiles(
   changedFiles: readonly string[],
-  workspace: Workspace,
+  repository: Repository,
 ): CiMode {
   // An empty diff is unclassifiable: full.
   if (changedFiles.length === 0) return "full";
-  const kinds = changedFiles.map((filePath) => classifyPath(filePath, workspace));
+  const kinds = changedFiles.map((filePath) => classifyPath(filePath, repository));
   // Fail closed: any path this allowlist does not recognise runs everything.
   if (kinds.some((kind) => kind === "rust" || kind === "unknown")) return "full";
   if (kinds.every((kind) => kind === "docs")) return "docs-only";
@@ -132,13 +153,13 @@ export function runCli(
   changedFilesBetween: (base: string, head: string) => readonly string[],
   mergeBaseBetween: (masterRef: string, head: string) => string,
 ): string {
-  const workspace = readWorkspace(root);
+  const repository = readRepository(root);
   // `--all` (a master push or a dispatch): everything changed, so the fast paths never apply.
   if (argv.includes("--all")) return "mode=full";
   const masterRef = argv[argv.indexOf("--master") + 1];
   const head = argv[argv.indexOf("--head") + 1];
   if (!masterRef || !head) throw new Error("ci-web-only: --master and --head are required unless --all is given");
-  return `mode=${classifyChangedFiles(classificationFiles(changedFilesBetween, mergeBaseBetween, masterRef, head), workspace)}`;
+  return `mode=${classifyChangedFiles(classificationFiles(changedFilesBetween, mergeBaseBetween, masterRef, head), repository)}`;
 }
 
 /** Repo-relative files changed between `base` and `head`, renames split into delete + add. */
