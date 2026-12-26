@@ -43,7 +43,9 @@ fi
 server_env="$(mktemp "${TMPDIR:-/tmp}/bazel-livekit-env.XXXXXX")"
 cleanup() {
   local rc=$?
-  GITHUB_ENV="$server_env" "$ROOT/scripts/livekit-ci-server.sh" stop || true
+  if ! GITHUB_ENV="$server_env" "$ROOT/scripts/livekit-ci-server.sh" stop; then
+    echo "bazel-livekit: stopping the server it started failed — a container may be left behind" >&2
+  fi
   rm -f "$server_env"
   exit "$rc"
 }

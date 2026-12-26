@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acceptanceLines, excludedUnder } from "./fixtures/acceptance-lists";
@@ -14,10 +14,13 @@ const SUITE = "//packages/tddy-livekit-testkit:nonhermetic-test-livekit_testkit_
 const RUNNING_SERVER = "ws://127.0.0.1:17880";
 
 /** A `docker` that records its commands, and a `curl` that finds every server up. */
-function aHostWithDocker() {
+function aHostWithDocker(options: { rmFails?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "docker-"));
   const log = join(dir, "calls");
-  writeFileSync(join(dir, "docker"), `#!/bin/bash\necho "$*" >> '${log}'\n`);
+  const rmBody = options.rmFails
+    ? `echo "Error response from daemon: cannot remove container: driver failure" >&2\nexit 1`
+    : `echo "$*" >> '${log}'`;
+  writeFileSync(join(dir, "docker"), `#!/bin/bash\ncase "$1" in\n  rm) ${rmBody} ;;\n  *) echo "$*" >> '${log}' ;;\nesac\n`);
   writeFileSync(join(dir, "curl"), "#!/bin/bash\nexit 0\n");
   chmodSync(join(dir, "docker"), 0o755);
   chmodSync(join(dir, "curl"), 0o755);
@@ -28,11 +31,12 @@ function aHostWithDocker() {
 }
 
 function runSuite(bazel: FakeBazel, host: ReturnType<typeof aHostWithDocker>, env: Record<string, string> = {}) {
-  return spawnSync("bash", [SCRIPT, SUITE], {
+  const result = spawnSync("bash", [SCRIPT, SUITE], {
     cwd: ROOT,
     env: { PATH: host.path, HOME: process.env.HOME, ...bazel.env, ...env },
     encoding: "utf8",
-  }).status;
+  });
+  return { status: result.status, stderr: result.stderr };
 }
 
 describe("bazel-livekit.sh", () => {
@@ -42,7 +46,7 @@ describe("bazel-livekit.sh", () => {
     const host = aHostWithDocker();
 
     // When
-    const status = runSuite(bazel, host, { LIVEKIT_TESTKIT_WS_URL: RUNNING_SERVER });
+    const { status } = runSuite(bazel, host, { LIVEKIT_TESTKIT_WS_URL: RUNNING_SERVER });
 
     // Then
     expect(status).toBe(0);
@@ -62,7 +66,7 @@ describe("bazel-livekit.sh", () => {
     const host = aHostWithDocker();
 
     // When
-    const status = runSuite(bazel, host);
+    const { status } = runSuite(bazel, host);
 
     // Then
     expect(status).toBe(0);
@@ -79,11 +83,26 @@ describe("bazel-livekit.sh", () => {
     const host = aHostWithDocker();
 
     // When
-    const status = runSuite(bazel, host);
+    const { status } = runSuite(bazel, host);
 
     // Then
     expect(status).toBe(1);
     expect(host.dockerCalls().at(-1)).toStartWith("rm ");
+  });
+
+  test("says when stopping the server it started failed, removes its temporary file, and still returns the run's failure", () => {
+    // Given
+    const bazel = aFakeBazel({ failing: [SUITE] });
+    const host = aHostWithDocker({ rmFails: true });
+    const tmp = mkdtempSync(join(tmpdir(), "bazel-livekit-tmp-"));
+
+    // When
+    const { status, stderr } = runSuite(bazel, host, { TMPDIR: tmp });
+
+    // Then
+    expect(status).toBe(1);
+    expect(stderr).toContain("stopping the server it started failed");
+    expect(readdirSync(tmp)).toEqual([]);
   });
 });
 

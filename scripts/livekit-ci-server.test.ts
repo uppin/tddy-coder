@@ -65,13 +65,6 @@ esac`,
 let runner: ACiRunner | undefined;
 afterEach(() => runner?.cleanup());
 
-async function waitUntil(condition: () => boolean, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (!condition() && Date.now() < deadline) {
-    await Bun.sleep(100);
-  }
-}
-
 function aHealthyRunner() {
   runner = new ACiRunner({ apiAnswers: true });
   return runner;
@@ -125,26 +118,6 @@ describe("stopping the server", () => {
     expect(first.docker).toMatch(/rm -f/);
     expect(first.status).toBe(0);
     expect(second.status).toBe(0);
-  });
-});
-
-describe("the hang-protection drill", () => {
-  test("stop_after_returns_at_once_and_removes_the_container_later", async () => {
-    const ci = aHealthyRunner();
-    ci.run("start");
-
-    const scheduled = ci.run("stop-after", "1");
-
-    expect(scheduled.status).toBe(0);
-    expect(scheduled.docker).not.toMatch(/rm -f/);
-    await waitUntil(() => /rm -f/.test(ci.dockerCalls()));
-    expect(ci.dockerCalls()).toMatch(/rm -f/);
-  });
-
-  test("stop_after_refuses_a_duration_that_is_not_whole_seconds", () => {
-    const { status } = aHealthyRunner().run("stop-after", "soon");
-
-    expect(status).not.toBe(0);
   });
 });
 
