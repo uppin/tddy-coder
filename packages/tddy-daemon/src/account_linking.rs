@@ -565,7 +565,10 @@ mod tests {
     }
 
     fn a_store_over(dir: &Path) -> (Arc<SessionVaults>, VaultLinkedAccountStore) {
-        let vaults = Arc::new(SessionVaults::new(dir));
+        let vaults = Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir,
+        ));
         let subject_of: SessionSubjectResolver =
             Arc::new(|token: &str| (token == ADAS_SESSION).then(|| ADA.to_string()));
         (
@@ -575,7 +578,8 @@ mod tests {
     }
 
     fn ada_created_her_vault(dir: &Path) {
-        let vault = CredentialStore::create(
+        let vault = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &CredentialStore::path_in(dir, ADA),
             &SecretString::new(ADAS_PASSPHRASE),
             ADA,
@@ -722,7 +726,8 @@ mod tests {
     fn the_session_account_is_none_when_the_vault_does_not_hold_it() {
         // Given Ada's vault is open and holds nothing
         let dir = tempfile::tempdir().expect("a temporary directory");
-        CredentialStore::create(
+        CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &CredentialStore::path_in(dir.path(), ADA),
             &SecretString::new(ADAS_PASSPHRASE),
             ADA,

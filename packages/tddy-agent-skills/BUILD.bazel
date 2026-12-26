@@ -2,6 +2,6 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-agent-skills",
-    deps = ["//packages/tddy-fs"],
+    deps = ["//packages/tddy-fs/contract:tddy-fs-contract"],
     dev_deps = ["//packages/tddy-fs-testing"],
 )

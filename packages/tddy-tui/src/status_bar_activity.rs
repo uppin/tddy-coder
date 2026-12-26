@@ -196,7 +196,7 @@ mod tests {
         // When
         let mut samples = Vec::new();
         for ms in (0..4000_u64).step_by(120) {
-            let mut vs = ViewState::new();
+            let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
             vs.idle_dot_animation_anchor = Some(Instant::now() - Duration::from_millis(ms));
             samples.push(activity_prefix_char_for_draw(&mode, &vs, &dummy_spinner));
         }

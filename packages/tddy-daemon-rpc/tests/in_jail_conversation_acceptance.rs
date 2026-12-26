@@ -429,7 +429,7 @@ async fn await_the_host_relay(
             // The jailed runner's own log, the way the production spawn path reports a sandbox
             // failure: all this test can see from outside is "it refused", and the reason was
             // written in there.
-            tddy_sandbox::format_egress_logs(egress_dir)
+            tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir)
         );
     }
 }

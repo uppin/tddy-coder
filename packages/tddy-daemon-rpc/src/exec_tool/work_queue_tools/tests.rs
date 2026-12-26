@@ -41,7 +41,8 @@ fn access_to_ada_s_vault_without_identifiers(
 ) -> (tempfile::TempDir, Arc<SessionVaults>, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new("correct horse battery staple");
-    let store = CredentialStore::create(
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         &CredentialStore::path_in(dir.path(), "ada"),
         &passphrase,
         "ada",
@@ -50,7 +51,10 @@ fn access_to_ada_s_vault_without_identifiers(
     store
         .put(a_github_account_without_identifiers())
         .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     vaults
         .unlock("ada", &passphrase)
         .expect("Ada's passphrase opens her vault");

@@ -209,8 +209,13 @@ fn tampering_with_a_stored_targets_host_fails_the_open() {
     let storage = tempfile::tempdir().expect("a storage directory");
     let path = CredentialStore::path_in(storage.path(), AN_OPERATOR);
     let passphrase = SecretString::new("the-passphrase-the-operator-chose");
-    let vault =
-        CredentialStore::create(&path, &passphrase, AN_OPERATOR).expect("a fresh store is created");
+    let vault = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &passphrase,
+        AN_OPERATOR,
+    )
+    .expect("a fresh store is created");
     vault
         .put(record_for(&a_vnc_target(), A_DESKTOP_PASSWORD, WRITTEN_AT))
         .expect("sealing a desktop");
@@ -224,9 +229,14 @@ fn tampering_with_a_stored_targets_host_fails_the_open() {
     tamper_with_the_first_sealed_record(&path);
 
     // Then the store refuses to open it — never a target with a host somebody else chose
-    let reopened = CredentialStore::open_with_passphrase(&path, &passphrase, AN_OPERATOR)
-        .expect("the header still opens")
-        .list(Some(&screen_sharing_provider()));
+    let reopened = CredentialStore::open_with_passphrase_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &path,
+        &passphrase,
+        AN_OPERATOR,
+    )
+    .expect("the header still opens")
+    .list(Some(&screen_sharing_provider()));
 
     assert_eq!(reopened, Err(VaultError::Crypto));
 }

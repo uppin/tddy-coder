@@ -11,7 +11,7 @@ use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_plan, build_sandbox_runner_env, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
 };
-use tddy_sandbox::{format_sandbox_diagnostics, NetworkSpec, SandboxBuilder};
+use tddy_sandbox::{format_sandbox_diagnostics_on, NetworkSpec, SandboxBuilder};
 use tddy_sandbox_darwin::render_plan;
 
 fn sandbox_runner_binary() -> PathBuf {
@@ -178,7 +178,10 @@ fn sandbox_runner_inspect_seatbelt_spawn() {
     std::thread::sleep(Duration::from_secs(2));
     let exit = handle.child_mut().try_wait().ok().flatten();
     eprintln!("child try_wait after 2s: {exit:?}");
-    eprintln!("{}", format_sandbox_diagnostics(&egress, Some(&project)));
+    eprintln!(
+        "{}",
+        format_sandbox_diagnostics_on(&tddy_fs::DiskFs, &egress, Some(&project))
+    );
 
     // Tear the jail down: `SandboxHandle` wraps a `std::process::Child`, which neither kills nor
     // reaps on drop, so a run that ended here left a `tddy-sandbox-runner` alive on the host.

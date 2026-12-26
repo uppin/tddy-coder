@@ -76,12 +76,13 @@ impl CaptureRecording {
     ///
     /// The temporary file sits beside `path`, so the rename never crosses a filesystem. A write that
     /// fails leaves `path` as it was and no temporary file behind.
-    pub fn write_atomically(&self, path: &Path) -> io::Result<()> {
-        self.write_atomically_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`CaptureRecording::write_atomically`] through the filesystem port.
-    pub fn write_atomically_on(&self, fs: &dyn tddy_fs::Fs, path: &Path) -> io::Result<()> {
+    ///
+    /// `fs` is the filesystem port it goes through.
+    pub fn write_atomically_on(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        path: &Path,
+    ) -> io::Result<()> {
         // The port's atomic write creates a missing parent; this write must not: a target
         // whose directory does not exist is a failed write, as the temporary's creation
         // beside it was. Creating the directory is `record`'s step, above.
@@ -101,13 +102,10 @@ impl CaptureRecording {
     ///
     /// A poisoned capture is still recorded: its bytes and offsets stay consistent, because every
     /// append updates them together.
-    pub async fn record(capture: &Mutex<TerminalCapture>, path: &Path) -> io::Result<()> {
-        Self::record_on(std::sync::Arc::new(tddy_fs::DiskFs), capture, path).await
-    }
-
-    /// [`CaptureRecording::record`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     pub async fn record_on(
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         capture: &Mutex<TerminalCapture>,
         path: &Path,
     ) -> io::Result<()> {
@@ -126,12 +124,9 @@ impl CaptureRecording {
 
     /// The recording at `path`. A wrong magic, an unknown version or offsets that do not match the
     /// data are `InvalidData`.
-    pub fn read(path: &Path) -> io::Result<Self> {
-        Self::read_on(&tddy_fs::DiskFs, path)
-    }
-
-    /// [`CaptureRecording::read`] through the filesystem port.
-    pub fn read_on(fs: &dyn tddy_fs::Fs, path: &Path) -> io::Result<Self> {
+    ///
+    /// `fs` is the filesystem port it goes through.
+    pub fn read_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> io::Result<Self> {
         Self::decode(&fs.read(path)?)
     }
 

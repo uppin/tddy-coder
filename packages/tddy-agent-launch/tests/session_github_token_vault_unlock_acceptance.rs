@@ -135,7 +135,7 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
     let host = TempDir::new().unwrap();
     let clock = AHandDrivenClock::new();
     let vaults = Arc::new(
-        SessionVaults::new(storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_idle_lifetime(Some(IDLE_LIFETIME)),
     );

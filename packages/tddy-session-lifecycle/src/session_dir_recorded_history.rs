@@ -45,7 +45,7 @@ impl RecordedTerminalHistory for SessionDirRecordedHistory {
             return None;
         }
         let path = main_capture_recording_path(&self.tddy_data_dir, session_id);
-        match CaptureRecording::read(&path) {
+        match CaptureRecording::read_on(&tddy_fs::DiskFs, &path) {
             Ok(recording) => Some(recording),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => {

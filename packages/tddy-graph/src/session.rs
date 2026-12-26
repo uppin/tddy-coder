@@ -59,20 +59,16 @@ pub trait SessionStorage: Send + Sync {
 /// File-based session storage (JSON on disk).
 pub struct FileSessionStorage {
     base_dir: PathBuf,
-    fs: tddy_fs::AsyncFs,
+    fs: tddy_fs_contract::AsyncFs,
 }
 
 impl FileSessionStorage {
-    pub fn new(base_dir: PathBuf) -> Self {
-        Self::with_fs(
+    /// Sessions stored as JSON files under `base_dir`, through the filesystem port `fs`.
+    pub fn with_fs(base_dir: PathBuf, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
             base_dir,
-            tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        )
-    }
-
-    /// [`FileSessionStorage::new`] with the filesystem port the sessions run through.
-    pub fn with_fs(base_dir: PathBuf, fs: tddy_fs::AsyncFs) -> Self {
-        Self { base_dir, fs }
+            fs: tddy_fs_contract::AsyncFs::new(fs),
+        }
     }
 
     fn path(&self, session_id: &str) -> PathBuf {

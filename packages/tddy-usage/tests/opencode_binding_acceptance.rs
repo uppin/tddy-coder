@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_builtin_binding, the_row, the_tree, AgentHome};
-use tddy_usage::{account, UsageContext};
+use tddy_usage::{account_on, UsageContext};
 
 const WORKTREE: &str = "/work/repo";
 
@@ -109,7 +109,8 @@ fn the_worktrees_newest_root_session_is_the_main_conversation() {
     );
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("opencode.yaml"),
         &an_opencode_session(&home),
     );
@@ -141,7 +142,8 @@ fn a_spawned_session_and_its_own_child_nest_under_their_parents() {
     );
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("opencode.yaml"),
         &an_opencode_session(&home),
     );
@@ -171,7 +173,8 @@ fn tokens_cache_reasoning_and_cost_come_from_the_session_row() {
     );
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("opencode.yaml"),
         &an_opencode_session(&home),
     );
@@ -207,7 +210,8 @@ fn a_locked_database_reports_nothing_rather_than_a_zero_row() {
     writer.execute_batch("BEGIN EXCLUSIVE;").unwrap();
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("opencode.yaml"),
         &an_opencode_session(&home),
     );
@@ -226,7 +230,8 @@ fn a_missing_database_reports_the_main_conversation_as_a_zero_row() {
     let home = an_agent_home();
 
     // When
-    let records = account(
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
         &the_builtin_binding("opencode.yaml"),
         &an_opencode_session(&home),
     );

@@ -23,9 +23,13 @@ const ADAS_PASSPHRASE: &str = "correct horse battery staple";
 fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
     let dir = tempfile::tempdir().expect("dir");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir.path(), ADA), &passphrase, ADA)
-            .expect("vault");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir.path(), ADA),
+        &passphrase,
+        ADA,
+    )
+    .expect("vault");
     let meta = preset("meta").expect("meta");
     store
         .put(
@@ -39,7 +43,10 @@ fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
             .to_record(1_760_000_000),
         )
         .expect("stored");
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     vaults.unlock(ADA, &passphrase).expect("unlocked");
     let access = SessionAccountAccess::new(
         Some(vaults),

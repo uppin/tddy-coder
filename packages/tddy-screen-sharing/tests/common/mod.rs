@@ -983,10 +983,18 @@ impl DaemonBuilder {
 /// The operator's credential vault, created on disk under `storage` and unlocked — the state a
 /// signed-in operator's vault is in.
 fn the_operators_unlocked_vault_in(storage: &Path) -> Arc<SessionVaults> {
-    let vaults = Arc::new(SessionVaults::new(storage.join("auth")));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        storage.join("auth"),
+    ));
     let passphrase = SecretString::new(THE_OPERATORS_VAULT_PASSPHRASE);
-    CredentialStore::create(&vaults.path_for(THE_OS_USER), &passphrase, THE_OS_USER)
-        .expect("the operator's vault is created");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &vaults.path_for(THE_OS_USER),
+        &passphrase,
+        THE_OS_USER,
+    )
+    .expect("the operator's vault is created");
     vaults
         .unlock(THE_OS_USER, &passphrase)
         .expect("the operator's passphrase opens the vault");
@@ -995,10 +1003,18 @@ fn the_operators_unlocked_vault_in(storage: &Path) -> Arc<SessionVaults> {
 
 /// The operator's credential vault, created on disk under `storage` and left sealed.
 fn the_operators_locked_vault_in(storage: &Path) -> Arc<SessionVaults> {
-    let vaults = Arc::new(SessionVaults::new(storage.join("auth")));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        storage.join("auth"),
+    ));
     let passphrase = SecretString::new(THE_OPERATORS_VAULT_PASSPHRASE);
-    CredentialStore::create(&vaults.path_for(THE_OS_USER), &passphrase, THE_OS_USER)
-        .expect("the operator's vault is created");
+    CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &vaults.path_for(THE_OS_USER),
+        &passphrase,
+        THE_OS_USER,
+    )
+    .expect("the operator's vault is created");
     vaults
 }
 

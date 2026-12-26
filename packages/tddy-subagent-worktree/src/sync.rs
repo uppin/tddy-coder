@@ -74,7 +74,7 @@ impl ConversationWorktree {
         let _exclusive = serialise::exclusive(self.root()).await;
         // The tip itself when the worktree is clean; else its uncommitted state as a commit on top
         // of the tip that no branch points at yet.
-        let fs = crate::port();
+        let fs = self.fs.clone();
         let ours = inherit::uncommitted_state_as_commit(
             &self.git,
             &fs,

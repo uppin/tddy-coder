@@ -9,7 +9,7 @@ use tddy_sandbox_fixtures::write_exec_plan;
 use tddy_daemon_sandbox::sandbox_session::{
     pick_free_loopback_port, spawn_sandbox_runner, SandboxRunnerSpawn,
 };
-use tddy_sandbox::{format_sandbox_diagnostics, SandboxHandle};
+use tddy_sandbox::{format_sandbox_diagnostics_on, SandboxHandle};
 
 /// A spawned jail that is torn down on every exit from the test, a failed assertion included.
 ///
@@ -163,7 +163,7 @@ async fn sandbox_runner_writes_ready_marker_inside_seatbelt() {
     assert!(
         ready_marker.exists(),
         "ready marker must appear (child={exit_status:?})\n{}\npid={}",
-        format_sandbox_diagnostics(&egress, Some(&project)),
+        format_sandbox_diagnostics_on(&tddy_fs::DiskFs, &egress, Some(&project)),
         jail.pid()
     );
 }
@@ -261,7 +261,7 @@ async fn generic_pty_runner_writes_ready_marker_inside_seatbelt() {
     assert!(
         ready_marker.exists(),
         "generic pty ready marker must appear\n{}",
-        format_sandbox_diagnostics(&egress, Some(&project))
+        format_sandbox_diagnostics_on(&tddy_fs::DiskFs, &egress, Some(&project))
     );
 }
 

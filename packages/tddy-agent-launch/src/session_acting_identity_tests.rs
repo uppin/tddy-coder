@@ -82,13 +82,20 @@ fn vaults_where_ada_unlocked(
 ) -> (tempfile::TempDir, Arc<SessionVaults>) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir.path(), ADA), &passphrase, ADA)
-            .expect("Ada's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir.path(), ADA),
+        &passphrase,
+        ADA,
+    )
+    .expect("Ada's vault is created");
     for record in records {
         store.put(record).expect("the record is retained");
     }
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     vaults
         .unlock(ADA, &passphrase)
         .expect("Ada's passphrase opens her vault");
@@ -229,7 +236,10 @@ fn a_token_no_session_owns_is_refused_as_such_and_the_session_gets_no_pairs() {
     // Given a start carrying a token no session owns
     let dir = tempfile::tempdir().expect("a temporary directory");
     let access = access_with(
-        Some(Arc::new(SessionVaults::new(dir.path()))),
+        Some(Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            dir.path(),
+        ))),
         "stale-token",
     );
 
@@ -525,13 +535,20 @@ async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is
     // Given a session started while Ada's vault was locked: no pairs, the vault's refusal
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir.path(), ADA), &passphrase, ADA)
-            .expect("Ada's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir.path(), ADA),
+        &passphrase,
+        ADA,
+    )
+    .expect("Ada's vault is created");
     store
         .put(a_github_account("acct-ada", "ada", "101"))
         .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(dir.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir.path(),
+    ));
     let identity = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION)
         .session_identity("s1", Some(&assigned("acct-ada")));
     let handler = identity.github_credential.expect("a handler is bound");

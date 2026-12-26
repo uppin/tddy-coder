@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use tddy_core::agent_skills::{self, SlashMenuItem};
-use tddy_core::{scan_skills_at_project_root, slash_menu_items};
+use tddy_core::{scan_skills_at_project_root_on, slash_menu_items_on};
 
 fn temp_project_root(label: &str) -> PathBuf {
     let base =
@@ -41,7 +41,7 @@ fn slash_menu_lists_builtin_when_agents_skills_missing() {
     let root = temp_project_root("no_agents_skills");
 
     // When
-    let items = slash_menu_items(&root);
+    let items = slash_menu_items_on(&tddy_fs::DiskFs, &root);
 
     // Then
     assert!(
@@ -60,7 +60,7 @@ fn scan_records_invalid_skill_with_non_empty_reason() {
     write_skill_md(&root, "foo", "bar", "mismatch", "## X\n");
 
     // When
-    let report = scan_skills_at_project_root(&root);
+    let report = scan_skills_at_project_root_on(&tddy_fs::DiskFs, &root);
 
     // Then
     let inv = report

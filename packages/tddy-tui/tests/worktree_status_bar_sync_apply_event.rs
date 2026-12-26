@@ -37,7 +37,7 @@ fn base_state() -> PresenterState {
 fn worktree_switch_broadcast_keeps_status_bar_segment_in_view_state() {
     // Given
     let mut state = base_state();
-    let mut view = TuiView::new();
+    let mut view = TuiView::new(tddy_fs_testing::disk_fs());
     let mut merge = AgentOutputActivityLogMerge::new();
     let worktree_path = std::path::Path::new("/tmp/tddy-worktree-sync-verify/my-wt-dir");
     let entry = ActivityEntry {

@@ -55,7 +55,7 @@ async fn recording_ending_with(path: &Path, text: &str) -> CaptureRecording {
         "the recording to end with the expected output",
         OBSERVE,
         || {
-            let recording = CaptureRecording::read(path)
+            let recording = CaptureRecording::read_on(&tddy_fs::DiskFs, path)
                 .map_err(|e| format!("{} is not a readable recording yet: {e}", path.display()))?;
             if recording.data.ends_with(text.as_bytes()) {
                 Ok(recording)
@@ -103,7 +103,8 @@ async fn removing_the_state_writes_the_last_output_before_it_returns() {
 
     // Then the recording already holds the last output, at its offsets
     assert!(removed.is_some());
-    let recording = CaptureRecording::read(&path).expect("removal wrote the recording");
+    let recording =
+        CaptureRecording::read_on(&tddy_fs::DiskFs, &path).expect("removal wrote the recording");
     assert_eq!(recording.data, b"the last words");
     assert_eq!(recording.end_offset, 14);
 }

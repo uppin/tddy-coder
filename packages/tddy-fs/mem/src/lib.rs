@@ -1,4 +1,7 @@
-//! The in-memory adapter, for tests.
+//! The in-memory adapter of the filesystem port.
+//!
+//! `tddy-fs` re-exports [`MemFs`] as `tddy_fs::MemFs`, and `tddy-fs-testing` as its own, so a test of a
+//! module that may not depend on `tddy-fs` drives the same filesystem.
 
 mod tree;
 
@@ -7,22 +10,22 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
-use crate::mem::tree::ensure_dir;
-use crate::mem::tree::ensure_dir_with_mode;
-use crate::mem::tree::is_a_directory;
-use crate::mem::tree::normalized;
-use crate::mem::tree::not_a_directory;
-use crate::mem::tree::not_found;
-use crate::mem::tree::require_parent_dirs;
-use crate::mem::tree::socket_not_storage;
-use crate::mem::tree::take_fault;
-use crate::mem::tree::Node;
-use crate::mem::tree::Tree;
-use crate::mem::tree::DEFAULT_FILE_MODE;
-use crate::{Fs, FsMetadata};
+use crate::tree::ensure_dir;
+use crate::tree::ensure_dir_with_mode;
+use crate::tree::is_a_directory;
+use crate::tree::normalized;
+use crate::tree::not_a_directory;
+use crate::tree::not_found;
+use crate::tree::require_parent_dirs;
+use crate::tree::socket_not_storage;
+use crate::tree::take_fault;
+use crate::tree::Node;
+use crate::tree::Tree;
+use crate::tree::DEFAULT_FILE_MODE;
+use tddy_fs_contract::{Fs, FsMetadata};
 
 /// [`Fs`] over an in-memory tree: files, directories and modes, with the same atomic-write
-/// guarantees as [`crate::DiskFs`], and fault injection for the failure paths a real disk only
+/// guarantees as `tddy_fs::DiskFs`, and fault injection for the failure paths a real disk only
 /// shows when it is full.
 ///
 /// The tree has no passwd: every node is owned by uid 0 unless a test says otherwise with

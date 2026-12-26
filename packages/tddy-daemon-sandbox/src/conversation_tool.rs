@@ -48,7 +48,12 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         Ok(conversation) => conversation,
         Err(unsafe_id) => return refused(unsafe_id.to_string()),
     };
-    let worktrees = ConversationWorktrees::new(git.clone(), worktree, session_id);
+    let worktrees = ConversationWorktrees::new(
+        git.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        worktree,
+        session_id,
+    );
     let run = run_in_conversation(&worktrees, &conversation, tool_name, |root| async move {
         execute_tool_with_env(&root, tool_name, args_json, registry, session_id, env).await
     })

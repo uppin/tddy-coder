@@ -54,9 +54,17 @@ impl ADaemon {
 
     fn with_a_sealed_store() -> Self {
         let storage = tempfile::tempdir().expect("a storage directory");
-        let vaults = Arc::new(SessionVaults::new(storage.path()));
-        CredentialStore::create(&vaults.path_for(AN_OPERATOR), &a_passphrase(), AN_OPERATOR)
-            .expect("a fresh store is created");
+        let vaults = Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            storage.path(),
+        ));
+        CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &vaults.path_for(AN_OPERATOR),
+            &a_passphrase(),
+            AN_OPERATOR,
+        )
+        .expect("a fresh store is created");
         Self {
             _storage: storage,
             vaults,

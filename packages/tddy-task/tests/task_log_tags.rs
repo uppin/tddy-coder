@@ -94,7 +94,7 @@ async fn a_follower_receives_a_lines_tag() {
 #[test]
 fn a_persisted_logs_tagged_line_reads_back_from_its_file() {
     // Given
-    let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::MemFs::new());
+    let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs_testing::MemFs::new());
     let path = PathBuf::from("/data/tasks/t-1/log.jsonl");
     TaskLog::persisted(Arc::clone(&fs), path.clone(), A_ROOMY_CAP)
         .expect("a persisted log")
@@ -127,7 +127,7 @@ impl TaskBody for WritesATaggedLine {
 
 fn a_store() -> Arc<TaskStore> {
     Arc::new(TaskStore::new(
-        Arc::new(tddy_fs::MemFs::new()),
+        Arc::new(tddy_fs_testing::MemFs::new()),
         PathBuf::from("/data/tasks"),
     ))
 }
@@ -172,7 +172,7 @@ async fn a_kept_tasks_tagged_lines_survive_a_restore() {
 #[test]
 fn a_log_written_before_tags_existed_still_reads() {
     // Given — a log file in the format written before lines had tags
-    let fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::MemFs::new());
+    let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs_testing::MemFs::new());
     let path = PathBuf::from("/data/tasks/t-old/log.jsonl");
     fs.create_dir_all(path.parent().expect("a parent"))
         .expect("the task directory");

@@ -27,16 +27,10 @@ pub struct RegisteredConversation {
 
 /// Append `conversation` to `<session_dir>/usage-conversations.jsonl`. Appends are atomic per line,
 /// so concurrent opens need no lock; registering a conversation again (a resume) supersedes it.
-pub fn register_conversation(
-    session_dir: &Path,
-    conversation: &RegisteredConversation,
-) -> std::io::Result<()> {
-    register_conversation_on(&tddy_fs::DiskFs, session_dir, conversation)
-}
-
-/// [`register_conversation`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn register_conversation_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     conversation: &RegisteredConversation,
 ) -> std::io::Result<()> {
@@ -48,13 +42,10 @@ pub fn register_conversation_on(
 
 /// Every conversation registered for the session, the last registration of each id winning, in
 /// first-registration order. A missing file is no conversations.
-pub fn registered_conversations(session_dir: &Path) -> Vec<RegisteredConversation> {
-    registered_conversations_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`registered_conversations`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn registered_conversations_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Vec<RegisteredConversation> {
     let path = session_dir.join(CONVERSATION_REGISTRY_FILE);

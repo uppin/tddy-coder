@@ -1004,7 +1004,7 @@ fn print_token_summary(
     usage: Option<&tddy_usage::UsageSection>,
     ctx: &tddy_usage::UsageContext,
 ) {
-    let records = tddy_usage::gather_session_usage(usage, ctx);
+    let records = tddy_usage::gather_session_usage_on(&tddy_fs::DiskFs, usage, ctx);
 
     eprintln!(
         "{}",

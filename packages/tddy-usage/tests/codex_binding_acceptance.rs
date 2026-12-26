@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime};
 
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_builtin_binding, the_row, the_tree, AgentHome};
-use tddy_usage::{account, UsageContext};
+use tddy_usage::{account_on, UsageContext};
 
 const WORKTREE: &str = "/work/repo";
 
@@ -125,7 +125,11 @@ fn a_thread_reports_its_last_cumulative_token_count() {
         .token_count(totals(250, 0, 30, 0));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     let main = the_row(&records, "thr-1");
@@ -143,7 +147,11 @@ fn fresh_input_is_total_input_less_the_cached_part() {
         .token_count(totals(58_823_019, 57_833_728, 208_721, 58_680));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     let main = the_row(&records, "thr-1");
@@ -161,7 +169,11 @@ fn reasoning_is_reported_apart_from_output() {
         .token_count(totals(0, 0, 208_721, 58_680));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     let main = the_row(&records, "thr-1");
@@ -183,7 +195,11 @@ fn a_spawned_thread_is_a_child_of_the_thread_that_spawned_it() {
         .token_count(totals(30, 0, 3, 0));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     assert_eq!(
@@ -210,7 +226,11 @@ fn the_main_thread_is_the_newest_root_rollout_in_the_sessions_worktree() {
         .token_count(totals(3, 0, 3, 0));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     let ids: Vec<&str> = records.iter().map(|r| r.id.as_str()).collect();
@@ -228,7 +248,11 @@ fn a_child_sharing_its_parents_cwd_is_never_taken_as_the_main_thread() {
         .token_count(totals(20, 0, 2, 0));
 
     // When
-    let records = account(&the_builtin_binding("codex.yaml"), &a_codex_session(&home));
+    let records = account_on(
+        &tddy_fs_testing::DiskFs,
+        &the_builtin_binding("codex.yaml"),
+        &a_codex_session(&home),
+    );
 
     // Then
     assert_eq!(records.first().map(|r| r.id.as_str()), Some("thr-1"));

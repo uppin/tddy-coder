@@ -73,7 +73,7 @@ async fn main() -> ExitCode {
     if serving_over_stdio {
         tddy_core::stdio_safety::enforce_stdio_safe_log_output(&mut log_config);
     }
-    tddy_core::init_tddy_logger(log_config);
+    tddy_core::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
 
     // After the logger, so a file that cannot be created is reported on the stderr this process was
     // given rather than into the file it failed to open.

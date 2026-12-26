@@ -11,8 +11,8 @@
 //! than as a success over partial artefacts.
 
 use pretty_assertions::assert_eq;
-use tddy_code_analysis::coverage::{capture_coverage, CaptureProgress};
-use tddy_code_analysis::duplicate_tests::analyze_coverage_dir;
+use tddy_code_analysis::coverage::{capture_coverage_on, CaptureProgress};
+use tddy_code_analysis::duplicate_tests::analyze_coverage_dir_on;
 use tddy_code_analysis::AnalysisError;
 
 /// A caller that has already gone away.
@@ -96,7 +96,8 @@ fn refuses_a_capture_whose_caller_went_away_before_the_build_began() {
     let mut reported: Vec<String> = Vec::new();
 
     // When a capture is asked for
-    let outcome = capture_coverage(
+    let outcome = capture_coverage_on(
+        &tddy_fs_testing::DiskFs,
         crate_dir.path(),
         &coverage_dir,
         &already_cancelled,
@@ -123,7 +124,8 @@ fn writes_nothing_into_the_coverage_directory_of_a_cancelled_capture() {
     let coverage_dir = crate_dir.path().join("coverage");
 
     // When a capture is asked for
-    let outcome = capture_coverage(
+    let outcome = capture_coverage_on(
+        &tddy_fs_testing::DiskFs,
         crate_dir.path(),
         &coverage_dir,
         &already_cancelled,
@@ -146,7 +148,14 @@ fn refuses_duplicate_detection_whose_caller_went_away_before_a_signature_was_rea
     let coverage = a_capture_of_two_tests();
 
     // When the detection is asked for
-    let outcome = analyze_coverage_dir(coverage.path(), 5, 0.5, false, &already_cancelled);
+    let outcome = analyze_coverage_dir_on(
+        &tddy_fs_testing::DiskFs,
+        coverage.path(),
+        5,
+        0.5,
+        false,
+        &already_cancelled,
+    );
 
     // Then it is refused as cancelled, counting the signatures it had been asked to read
     assert_eq!(

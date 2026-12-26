@@ -228,8 +228,12 @@ async fn ensuring_twice_finds_the_same_worktree_and_base() {
 async fn two_sessions_can_hold_conversations_of_the_same_name() {
     // Given
     let caller = a_caller_worktree().in_a_linked_worktree().build();
-    let other_session =
-        tddy_subagent_worktree::ConversationWorktrees::new(git_program(), caller.path(), "sess-2");
+    let other_session = tddy_subagent_worktree::ConversationWorktrees::new(
+        git_program(),
+        tddy_fs_testing::disk_fs(),
+        caller.path(),
+        "sess-2",
+    );
 
     // When
     let mine = caller

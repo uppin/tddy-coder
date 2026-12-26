@@ -139,7 +139,8 @@ impl ExecToolService for OneValidTokenDaemon {
 }
 
 fn a_daemon_socket(tag: &str, daemon: Arc<OneValidTokenDaemon>) -> PathBuf {
-    let socket_path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(tag);
+    let socket_path =
+        tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs_testing::DiskFs, tag);
     let _ = std::fs::remove_file(&socket_path);
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind the daemon socket");
     tokio::spawn(async move {

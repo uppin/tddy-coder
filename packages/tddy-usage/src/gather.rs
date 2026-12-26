@@ -28,13 +28,10 @@ pub struct UsageContext {
 /// Every conversation `section` yields for the session `ctx` describes: the main conversation
 /// first (a zero row carrying `ctx.fallback_model` when it has no files yet), each followed by its
 /// children, recursively, every child's `parent_id` naming its parent.
-pub fn account(section: &UsageSection, ctx: &UsageContext) -> Vec<ConversationRecord> {
-    account_on(&tddy_fs::DiskFs, section, ctx)
-}
-
-/// [`account`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn account_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     section: &UsageSection,
     ctx: &UsageContext,
 ) -> Vec<ConversationRecord> {
@@ -79,20 +76,14 @@ pub fn merge_sources(per_source: Vec<Vec<ConversationRecord>>) -> Vec<Conversati
     merged
 }
 
-/// The session's full usage snapshot: [`account`] over `section` when the agent declares one,
+/// The session's full usage snapshot: [`account_on`] over `section` when the agent declares one,
 /// then the tddy subagent conversations the in-jail MCP server wrote to
 /// `<session_dir>/egress/accounting.json`. A missing or unreadable accounting file contributes no
 /// rows, never an error.
-pub fn gather_session_usage(
-    section: Option<&UsageSection>,
-    ctx: &UsageContext,
-) -> Vec<ConversationRecord> {
-    gather_session_usage_on(&tddy_fs::DiskFs, section, ctx)
-}
-
-/// [`gather_session_usage`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn gather_session_usage_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     section: Option<&UsageSection>,
     ctx: &UsageContext,
 ) -> Vec<ConversationRecord> {
@@ -103,7 +94,10 @@ pub fn gather_session_usage_on(
 
 /// The conversations in `<session_dir>/egress/accounting.json`; none when it is missing or
 /// unreadable.
-fn accounting_file_rows(fs: &dyn tddy_fs::Fs, session_dir: &Path) -> Vec<ConversationRecord> {
+fn accounting_file_rows(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Vec<ConversationRecord> {
     #[derive(Deserialize)]
     struct AccountingFile {
         #[serde(default)]

@@ -9,6 +9,7 @@ use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+use tddy_fs_contract::Fs;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::execute;
@@ -95,6 +96,7 @@ fn strip_cursor_csi_sequences(input: &[u8]) -> Vec<u8> {
 /// Runs a VirtualTui in a dedicated thread. Renders on events, streams ANSI bytes.
 /// Stops when shutdown is set or output_tx is dropped.
 pub fn run_virtual_tui(
+    fs: Arc<dyn Fs>,
     conn: ViewConnection,
     output_tx: mpsc::Sender<Vec<u8>>,
     input_rx: mpsc::Receiver<Vec<u8>>,
@@ -103,7 +105,7 @@ pub fn run_virtual_tui(
 ) {
     thread::spawn(move || {
         let mut state = conn.state_snapshot;
-        let mut view = TuiView::new();
+        let mut view = TuiView::new(fs);
         // Seed view-local state (e.g. select_selected) from the presenter snapshot. Rendering
         // uses ViewState for highlights; without this, a new attach would show default selection
         // even when the snapshot has initial_selected updated (e.g. after SelectHighlightChanged).
@@ -1242,7 +1244,7 @@ mod tests {
             skills_project_root: None,
             active_worktree_display: None,
         };
-        let mut vs = ViewState::new();
+        let mut vs = ViewState::new(tddy_fs_testing::disk_fs());
         vs.feature_edit.set_plain_text(&input);
 
         // When
@@ -1332,7 +1334,7 @@ mod tests {
             skills_project_root: None,
             active_worktree_display: None,
         };
-        let mut view = TuiView::new();
+        let mut view = TuiView::new(tddy_fs_testing::disk_fs());
         let mut agent_output_merge = AgentOutputActivityLogMerge::new();
 
         // When
@@ -1391,7 +1393,7 @@ mod tests {
             skills_project_root: None,
             active_worktree_display: None,
         };
-        let mut view = TuiView::new();
+        let mut view = TuiView::new(tddy_fs_testing::disk_fs());
         let mut agent_output_merge = AgentOutputActivityLogMerge::new();
 
         assert!(

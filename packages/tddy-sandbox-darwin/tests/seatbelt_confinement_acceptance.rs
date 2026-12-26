@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use tddy_sandbox::builder::{CopySpec, MachPolicy, PolicySpec};
-use tddy_sandbox::format_egress_logs;
+use tddy_sandbox::format_egress_logs_on;
 use tddy_sandbox::{process_exec_reads, NetworkSpec, SandboxBuilder, SandboxPlan};
 
 /// Policy of an interactive Node/V8 CLI with a PTY: JIT, fork, every Mach service, and the system
@@ -123,21 +123,21 @@ fn assert_sandbox_exit(egress: &Path, exit: i32, expect_success: bool, context: 
         exit,
         6,
         "{context}: sandbox-exec profile invalid (exit 6)\n{}",
-        format_egress_logs(egress)
+        format_egress_logs_on(&tddy_fs::DiskFs, egress)
     );
     if expect_success {
         assert_eq!(
             exit,
             0,
             "{context}: expected exit 0, got {exit}\n{}",
-            format_egress_logs(egress)
+            format_egress_logs_on(&tddy_fs::DiskFs, egress)
         );
     } else {
         assert_ne!(
             exit,
             0,
             "{context}: expected non-zero exit, got 0\n{}",
-            format_egress_logs(egress)
+            format_egress_logs_on(&tddy_fs::DiskFs, egress)
         );
     }
 }

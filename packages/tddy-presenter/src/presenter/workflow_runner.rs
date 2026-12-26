@@ -504,7 +504,10 @@ fn run_start_goal_without_output_dir(
         if let Some(ref dir) = session_dir {
             let logs = dir.join("logs");
             let _ = fs.create_dir_all(&logs);
-            crate::redirect_debug_output(&logs.join("debug.log"));
+            crate::redirect_debug_output(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                &logs.join("debug.log"),
+            );
             log::set_max_level(log::LevelFilter::Debug);
         }
     }
@@ -605,6 +608,7 @@ fn run_start_goal_without_output_dir(
     };
 
     let conversation_output_resolved = crate::resolve_log_defaults(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         conversation_output_path.clone(),
         debug_output_path,
         &session_dir,
@@ -722,8 +726,12 @@ pub fn run_workflow(
         }
     };
 
-    let conversation_output_path =
-        crate::resolve_log_defaults(conversation_output_path, debug_output_path, &session_dir);
+    let conversation_output_path = crate::resolve_log_defaults(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        conversation_output_path,
+        debug_output_path,
+        &session_dir,
+    );
 
     // --- Agent-driven selector (additive, opt-in) ---
     // When opted in (`TDDY_AGENT_DRIVEN`) and the backend supports it, run the entire workflow as a

@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use std::os::unix::process::CommandExt;
 
 use tddy_sandbox::{
-    append_line, egress_log_path, SandboxError, SandboxHandle, SandboxPlan, SandboxSpec,
+    append_line_on, egress_log_path, SandboxError, SandboxHandle, SandboxPlan, SandboxSpec,
     SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_SPAWN_MANIFEST,
 };
 
@@ -118,7 +118,8 @@ pub fn spawn_plan_on(
 
     let pid = child.id();
     write_spawn_manifest(fs, &plan.spec, pid, &plan.spec.profile_path)?;
-    let _ = append_line(
+    let _ = append_line_on(
+        &tddy_fs::DiskFs,
         &egress_log_path(&plan.spec.egress_dir, SANDBOX_EXEC_STDERR_LOG),
         &format!(
             "sandbox-exec spawned pid={pid} profile={}",

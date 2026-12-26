@@ -22,29 +22,18 @@ pub fn egress_log_path(egress_dir: &Path, filename: &str) -> PathBuf {
     egress_dir.join(filename)
 }
 
-/// Append one line to an egress log file (creates parent dirs if needed).
-pub fn append_line(log_path: &Path, line: &str) -> std::io::Result<()> {
-    append_line_on(&tddy_fs::DiskFs, log_path, line)
-}
-
 /// Read all known sandbox egress logs into one string for error messages / test output.
-pub fn format_egress_logs(egress_dir: &Path) -> String {
-    format_egress_logs_on(&tddy_fs::DiskFs, egress_dir)
-}
-
-/// [`format_egress_logs`] through the filesystem port.
-pub fn format_egress_logs_on(fs: &dyn tddy_fs::Fs, egress_dir: &Path) -> String {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn format_egress_logs_on(fs: &dyn tddy_fs_contract::Fs, egress_dir: &Path) -> String {
     format_sandbox_diagnostics_on(fs, egress_dir, None)
 }
 
-/// Like [`format_egress_logs`] but also includes `sandbox-runner.boot.log` under `project_root`.
-pub fn format_sandbox_diagnostics(egress_dir: &Path, project_root: Option<&Path>) -> String {
-    format_sandbox_diagnostics_on(&tddy_fs::DiskFs, egress_dir, project_root)
-}
-
-/// [`format_sandbox_diagnostics`] through the filesystem port.
+/// Like [`format_egress_logs_on`] but also includes `sandbox-runner.boot.log` under `project_root`.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn format_sandbox_diagnostics_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     egress_dir: &Path,
     project_root: Option<&Path>,
 ) -> String {
@@ -72,7 +61,7 @@ pub fn format_sandbox_diagnostics_on(
     out
 }
 
-fn append_log_section(fs: &dyn tddy_fs::Fs, out: &mut String, path: &Path, name: &str) {
+fn append_log_section(fs: &dyn tddy_fs_contract::Fs, out: &mut String, path: &Path, name: &str) {
     if !fs.exists(path) {
         return;
     }
@@ -82,8 +71,14 @@ fn append_log_section(fs: &dyn tddy_fs::Fs, out: &mut String, path: &Path, name:
     let _ = writeln!(out, "--- {name} ({}) ---\n{body}", path.display());
 }
 
-/// [`append_line`] through the filesystem port.
-pub fn append_line_on(fs: &dyn tddy_fs::Fs, log_path: &Path, line: &str) -> std::io::Result<()> {
+/// Append one line to an egress log file (creates parent dirs if needed).
+///
+/// `fs` is the filesystem port it goes through.
+pub fn append_line_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    log_path: &Path,
+    line: &str,
+) -> std::io::Result<()> {
     if let Some(parent) = log_path.parent() {
         fs.create_dir_all(parent)?;
     }
@@ -107,7 +102,12 @@ mod tests {
         let log_path = egress_log_path(dir.path(), SANDBOX_RUNNER_LOG);
 
         // When
-        append_line(&log_path, "sandbox-runner started").expect("append must succeed");
+        append_line_on(
+            &tddy_fs_testing::DiskFs,
+            &log_path,
+            "sandbox-runner started",
+        )
+        .expect("append must succeed");
 
         // Then
         let body = std::fs::read_to_string(&log_path).expect("log file must exist");

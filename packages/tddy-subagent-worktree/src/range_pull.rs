@@ -155,7 +155,7 @@ impl ConversationWorktree {
             None,
         )
         .await?;
-        let fs = crate::port();
+        let fs = self.fs.clone();
         let conflicts = self
             .apply_3way(&fs, patch.as_bytes(), touched.as_bytes())
             .await?;

@@ -355,7 +355,8 @@ impl SandboxedTabDaemon {
     /// The main has recorded the session's usage context beside its `.session.yaml`, as its launch
     /// does.
     pub fn has_a_main_usage_context(&self) {
-        tddy_usage::write_usage_context(
+        tddy_usage::write_usage_context_on(
+            &tddy_fs::DiskFs,
             &self.session_dir(),
             &tddy_usage::UsageContextFile {
                 spec_id: "claude".to_string(),

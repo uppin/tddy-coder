@@ -472,7 +472,7 @@ struct AnAgentToolSocket {
 impl AnAgentToolSocket {
     fn bind(tag: &str) -> Self {
         let calls: Arc<Mutex<Vec<RecordedCall>>> = Arc::new(Mutex::new(Vec::new()));
-        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(tag);
+        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         let listener = tokio::net::UnixListener::bind(&path).expect("bind the agent-tool socket");
         let served_calls = Arc::clone(&calls);
@@ -580,7 +580,7 @@ struct ADeadAgentToolSocket {
 
 impl ADeadAgentToolSocket {
     fn left_behind(tag: &str) -> Self {
-        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(tag);
+        let path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, tag);
         let _ = std::fs::remove_file(&path);
         drop(std::os::unix::net::UnixListener::bind(&path).expect("bind the agent-tool socket"));
         Self { path }

@@ -16,6 +16,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tddy-fs = { path = "../../tddy-fs" }
 tauri = { version = "2", features = [] }
 # Opens external http(s) links in the operator's browser instead of inside the webview.
 tauri-plugin-opener = "2"

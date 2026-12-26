@@ -188,7 +188,7 @@ pub fn spawn_presenter_with_grpc_and_tui(
         use ratatui::Terminal;
 
         let mut state = conn.state_snapshot;
-        let mut view = TuiView::new();
+        let mut view = TuiView::new(std::sync::Arc::new(tddy_fs_testing::DiskFs));
         let mut event_rx = conn.event_rx;
         let critical_state = conn.critical_state;
         let mut agent_output_merge = AgentOutputActivityLogMerge::new();

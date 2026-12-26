@@ -77,6 +77,8 @@ pub struct Reset {
 /// Every user's open [`SessionVault`], keyed by subject, over one `auth_storage` directory — and
 /// the credentials that arrived while a vault was closed, waiting for it to open.
 pub struct SessionVaults {
+    /// The filesystem every vault file of this registry is read and written through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     auth_storage_dir: PathBuf,
     rotation_grace: Duration,
     /// The last GitHub 401 answer per login, until a fresh sign-in clears it.
@@ -113,10 +115,11 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl SessionVaults {
     /// No vault open yet; each subject's file lives at [`CredentialStore::path_in`] under
-    /// `auth_storage_dir`.
+    /// `auth_storage_dir`, read and written through `fs`.
     #[must_use]
-    pub fn new(auth_storage_dir: impl Into<PathBuf>) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, auth_storage_dir: impl Into<PathBuf>) -> Self {
         Self {
+            fs,
             auth_storage_dir: auth_storage_dir.into(),
             rotation_grace: ROTATION_GRACE,
             rejections: Mutex::new(HashMap::new()),
@@ -309,8 +312,12 @@ impl SessionVaults {
         subject: &str,
         passphrase: &SecretString,
     ) -> Result<UnlockKey, VaultError> {
-        let vault =
-            CredentialStore::open_with_passphrase(&self.path_for(subject), passphrase, subject)?;
+        let vault = CredentialStore::open_with_passphrase_on(
+            self.fs.clone(),
+            &self.path_for(subject),
+            passphrase,
+            subject,
+        )?;
         let _transition = held(&self.transitions);
         self.admit(subject, vault)
     }
@@ -329,7 +336,12 @@ impl SessionVaults {
     ) -> Result<UnlockKey, VaultError> {
         let _transition = held(&self.transitions);
         self.require_a_fresh_login(subject)?;
-        let vault = CredentialStore::create(&self.path_for(subject), passphrase, subject)?;
+        let vault = CredentialStore::create_on(
+            self.fs.clone(),
+            &self.path_for(subject),
+            passphrase,
+            subject,
+        )?;
         self.admit(subject, vault)
     }
 
@@ -347,8 +359,12 @@ impl SessionVaults {
                 return Err(VaultError::AlreadyOpen);
             }
             self.require_a_fresh_login(subject)?;
-            let (vault, set_aside) =
-                CredentialStore::reset(&self.path_for(subject), new_passphrase, subject)?;
+            let (vault, set_aside) = CredentialStore::reset_on(
+                self.fs.clone(),
+                &self.path_for(subject),
+                new_passphrase,
+                subject,
+            )?;
             Reset {
                 unlock_key: self.admit(subject, vault)?,
                 set_aside,
@@ -372,7 +388,7 @@ impl SessionVaults {
         let subject = unlock.subject();
         let path = self.path_for(subject);
         let slot = (subject.to_string(), unlock.slot_id().to_string());
-        match CredentialStore::open_with_unlock_key(&path, unlock) {
+        match CredentialStore::open_with_unlock_key_on(self.fs.clone(), &path, unlock) {
             Ok(proven) => {
                 let successor = proven.rotate_unlock_slot(unlock)?;
                 let grace = self.rotation_grace;
@@ -399,7 +415,11 @@ impl SessionVaults {
                 if self.use_open(subject).is_none() {
                     self.register(
                         subject,
-                        CredentialStore::open_with_unlock_key(&path, &rotation.successor)?,
+                        CredentialStore::open_with_unlock_key_on(
+                            self.fs.clone(),
+                            &path,
+                            &rotation.successor,
+                        )?,
                     );
                 }
                 Ok(rotation.successor.duplicate())
@@ -416,7 +436,11 @@ impl SessionVaults {
     /// handle — the data key in memory — is dropped with it.
     pub fn forget(&self, unlock: &UnlockKey) -> Result<(), VaultError> {
         let subject = unlock.subject();
-        let vault = CredentialStore::open_with_unlock_key(&self.path_for(subject), unlock)?;
+        let vault = CredentialStore::open_with_unlock_key_on(
+            self.fs.clone(),
+            &self.path_for(subject),
+            unlock,
+        )?;
         vault.remove_unlock_slot(unlock.slot_id())?;
         held(&self.rotations).remove(&(subject.to_string(), unlock.slot_id().to_string()));
         let _transition = held(&self.transitions);
@@ -544,7 +568,7 @@ mod tests {
 
     /// A daemon whose operator created their vault at a first login, holding its unlock key.
     fn a_daemon_with_a_created_vault(dir: &Path) -> (SessionVaults, UnlockKey) {
-        let vaults = SessionVaults::new(dir);
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir);
         vaults
             .retain(THE_OPERATOR, a_github_record(THE_FIRST_TOKEN))
             .unwrap();
@@ -554,7 +578,7 @@ mod tests {
 
     /// The daemon after a restart, with a fresh login's token waiting for the vault it found locked.
     fn a_restarted_daemon_with_a_login_waiting(dir: &Path) -> SessionVaults {
-        let vaults = SessionVaults::new(dir);
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir);
         vaults
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();
@@ -590,7 +614,7 @@ mod tests {
     fn a_first_login_finds_no_vault_and_writes_nothing() {
         // Given a daemon that has never held this operator's vault
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // When their first login's token is retained
         let retained = vaults
@@ -613,7 +637,7 @@ mod tests {
     fn creating_the_vault_seals_the_credential_that_was_waiting() {
         // Given a first login whose token is waiting for a vault
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(THE_OPERATOR, a_github_record(THE_FIRST_TOKEN))
             .unwrap();
@@ -635,7 +659,7 @@ mod tests {
     fn a_credential_free_sign_in_permits_creating_a_vault_that_holds_nothing() {
         // Given a first sign-in that produced no credential worth keeping
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         let retained = vaults.sign_in_without_credential(THE_OPERATOR).unwrap();
 
         // When the operator chooses a passphrase
@@ -680,7 +704,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
         let before = std::fs::read(CredentialStore::path_in(dir.path(), THE_OPERATOR)).unwrap();
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // When a fresh login arrives with the different token GitHub minted for it
         let retained = after_restart
@@ -702,7 +727,8 @@ mod tests {
         // Given a login with a new token that found the vault locked after a restart
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         after_restart
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();
@@ -725,7 +751,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
         let before = std::fs::read(CredentialStore::path_in(dir.path(), THE_OPERATOR)).unwrap();
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         after_restart
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();
@@ -769,7 +796,8 @@ mod tests {
                 retained.state,
                 retained
                     .unlock_key
-                    .map(|key| CredentialStore::open_with_unlock_key(
+                    .map(|key| CredentialStore::open_with_unlock_key_on(
+                        std::sync::Arc::new(tddy_fs_testing::DiskFs),
                         &vaults.path_for(THE_OPERATOR),
                         &key
                     )
@@ -789,7 +817,8 @@ mod tests {
         // Given a lineage holding an unlock key, and then a daemon restart
         let dir = tempfile::tempdir().unwrap();
         let (_before_restart, key) = a_daemon_with_a_created_vault(dir.path());
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // When the browser refreshes its session, presenting the key
         after_restart.reopen(&key).unwrap();
@@ -810,7 +839,14 @@ mod tests {
 
         // When each is presented to the vault
         let path = vaults.path_for(THE_OPERATOR);
-        let opens = |key: &UnlockKey| CredentialStore::open_with_unlock_key(&path, key).is_ok();
+        let opens = |key: &UnlockKey| {
+            CredentialStore::open_with_unlock_key_on(
+                std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                &path,
+                key,
+            )
+            .is_ok()
+        };
 
         // Then only the rotated one opens it
         assert_eq!((opens(&presented), opens(&rotated)), (false, true));
@@ -874,8 +910,12 @@ mod tests {
         assert_eq!(
             (
                 answers[0] == answers[1],
-                CredentialStore::open_with_unlock_key(&vaults.path_for(THE_OPERATOR), &successor)
-                    .is_ok()
+                CredentialStore::open_with_unlock_key_on(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                    &vaults.path_for(THE_OPERATOR),
+                    &successor
+                )
+                .is_ok()
             ),
             (true, true)
         );
@@ -887,7 +927,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
         let old_bytes = std::fs::read(CredentialStore::path_in(dir.path(), THE_OPERATOR)).unwrap();
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         after_restart
             .retain(THE_OPERATOR, a_github_record(A_LATER_TOKEN))
             .unwrap();
@@ -929,7 +970,8 @@ mod tests {
         // Given an open vault whose file another process resets underneath this daemon
         let dir = tempfile::tempdir().unwrap();
         let (vaults, _key) = a_daemon_with_a_created_vault(dir.path());
-        CredentialStore::reset(
+        CredentialStore::reset_on(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &vaults.path_for(THE_OPERATOR),
             &SecretString::new(A_NEW_PASSPHRASE),
             THE_OPERATOR,
@@ -986,7 +1028,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
 
         // When
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // Then
         assert_eq!(vaults.state(THE_OPERATOR), VaultState::Uninitialized);
@@ -996,7 +1038,7 @@ mod tests {
     fn a_first_passphrase_with_no_login_waiting_is_refused_and_creates_nothing() {
         // Given a daemon holding no credential from a login for this operator
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // When a first passphrase is chosen anyway
         let refused = vaults.create(THE_OPERATOR, &the_passphrase()).err();
@@ -1014,7 +1056,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
         let before = std::fs::read(CredentialStore::path_in(dir.path(), THE_OPERATOR)).unwrap();
-        let after_restart = SessionVaults::new(dir.path());
+        let after_restart =
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
 
         // When a reset is asked for
         let refused = after_restart
@@ -1085,7 +1128,7 @@ mod tests {
         // Given a locked vault after a restart, with a first login's token waiting for it
         let dir = tempfile::tempdir().unwrap();
         a_daemon_with_a_created_vault(dir.path());
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(THE_OPERATOR, a_github_record(THE_FIRST_TOKEN))
             .unwrap();
@@ -1121,7 +1164,7 @@ mod tests {
     fn discarding_a_users_waiting_credentials_leaves_nothing_for_the_vault_to_seal() {
         // Given a first login's token waiting in memory for a vault
         let dir = tempfile::tempdir().unwrap();
-        let vaults = SessionVaults::new(dir.path());
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path());
         vaults
             .retain(THE_OPERATOR, a_github_record(THE_FIRST_TOKEN))
             .unwrap();
@@ -1183,7 +1226,7 @@ mod tests {
         clock: &Arc<AHandDrivenClock>,
         lifetime: Option<Duration>,
     ) -> SessionVaults {
-        SessionVaults::new(dir)
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir)
             .with_clock(clock.as_clock())
             .with_pending_lifetime(lifetime)
     }
@@ -1341,7 +1384,7 @@ mod tests {
         dir: &Path,
         clock: &Arc<AHandDrivenClock>,
     ) -> (SessionVaults, UnlockKey) {
-        let vaults = SessionVaults::new(dir)
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir)
             .with_clock(clock.as_clock())
             .with_idle_lifetime(Some(AN_HOUR));
         vaults
@@ -1430,7 +1473,7 @@ mod tests {
         // Given a daemon whose open vaults are held until it exits, with the operator's vault open
         let dir = tempfile::tempdir().unwrap();
         let clock = AHandDrivenClock::new();
-        let vaults = SessionVaults::new(dir.path())
+        let vaults = SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), dir.path())
             .with_clock(clock.as_clock())
             .with_idle_lifetime(None);
         vaults

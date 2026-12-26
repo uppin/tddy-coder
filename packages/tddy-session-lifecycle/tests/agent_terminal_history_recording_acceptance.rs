@@ -279,7 +279,7 @@ async fn a_running_main_serves_its_live_capture_not_the_recording() {
         end_offset: 5,
         data: b"stale".to_vec(),
     }
-    .write_atomically(&stale)
+    .write_atomically_on(&tddy_fs::DiskFs, &stale)
     .expect("the stale recording is written");
     let agent = daemon
         .with_a_recorded_agent_printing("live-output", "bye")

@@ -146,7 +146,7 @@ async fn the_sweep_drops_an_expired_token_nobody_touched() {
     let clock = AHandDrivenClock::new();
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_pending_lifetime(Some(TEN_MINUTES)),
     );
@@ -173,7 +173,7 @@ async fn a_daemon_whose_pending_logins_and_open_vaults_never_expire_runs_no_swee
     // Given a daemon's vaults whose pending sign-ins never expire, nor do its open vaults
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
             .with_pending_lifetime(None)
             .with_idle_lifetime(None),
     );

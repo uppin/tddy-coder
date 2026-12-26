@@ -562,9 +562,13 @@ fn vaults_holding_the_accounts(
 ) -> Arc<SessionVaults> {
     let owner = current_os_user();
     let passphrase = SecretString::new(PASSPHRASE);
-    let store =
-        CredentialStore::create(&CredentialStore::path_in(dir, &owner), &passphrase, &owner)
-            .expect("the owner's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir, &owner),
+        &passphrase,
+        &owner,
+    )
+    .expect("the owner's vault is created");
     let meta = preset("meta").expect("the meta preset");
     let mut accounts = vec![ProviderAccount {
         account: AccountId::new(META_ACCOUNT),
@@ -589,7 +593,10 @@ fn vaults_holding_the_accounts(
             .put(account.to_record(1_760_000_000))
             .expect("the record is retained");
     }
-    let vaults = Arc::new(SessionVaults::new(dir));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+    ));
     vaults
         .unlock(&owner, &passphrase)
         .expect("the passphrase opens the vault");

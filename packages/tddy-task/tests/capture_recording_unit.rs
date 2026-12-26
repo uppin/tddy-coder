@@ -52,9 +52,10 @@ fn a_recording_written_and_read_back_is_the_same_recording() {
 
     // When
     recording
-        .write_atomically(&path)
+        .write_atomically_on(&tddy_fs_testing::DiskFs, &path)
         .expect("the recording is written");
-    let read_back = CaptureRecording::read(&path).expect("the recording is read");
+    let read_back =
+        CaptureRecording::read_on(&tddy_fs_testing::DiskFs, &path).expect("the recording is read");
 
     // Then
     assert_eq!(read_back, recording);
@@ -89,7 +90,7 @@ fn a_file_that_is_not_a_recording_is_refused_as_invalid_data() {
     std::fs::write(&path, b"definitely not a capture recording").unwrap();
 
     // When
-    let refusal = CaptureRecording::read(&path).unwrap_err();
+    let refusal = CaptureRecording::read_on(&tddy_fs_testing::DiskFs, &path).unwrap_err();
 
     // Then
     assert_eq!(refusal.kind(), ErrorKind::InvalidData);
@@ -103,7 +104,7 @@ fn a_failed_write_leaves_no_file_behind() {
     let recording = CaptureRecording::of(&a_capture_that_evicted_its_oldest_output());
 
     // When
-    let result = recording.write_atomically(&path);
+    let result = recording.write_atomically_on(&tddy_fs_testing::DiskFs, &path);
 
     // Then the write fails and the target does not exist
     assert_eq!(result.unwrap_err().kind(), ErrorKind::NotFound);
@@ -120,7 +121,7 @@ fn a_write_that_fails_at_the_rename_leaves_no_temporary_file_behind() {
     let recording = CaptureRecording::of(&a_capture_that_evicted_its_oldest_output());
 
     // When
-    let result = recording.write_atomically(&path);
+    let result = recording.write_atomically_on(&tddy_fs_testing::DiskFs, &path);
 
     // Then the write fails and the directory holds only the target, no temporary beside it
     assert!(
@@ -142,11 +143,18 @@ async fn recording_a_capture_creates_its_directory_and_writes_its_window() {
     let capture = std::sync::Mutex::new(a_capture_that_evicted_its_oldest_output());
 
     // When it is recorded
-    CaptureRecording::record(&capture, &path)
-        .await
-        .expect("the capture is recorded");
+    CaptureRecording::record_on(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &capture,
+        &path,
+    )
+    .await
+    .expect("the capture is recorded");
 
     // Then the file holds the window the capture retains
     let expected = CaptureRecording::of(&capture.lock().unwrap());
-    assert_eq!(CaptureRecording::read(&path).unwrap(), expected);
+    assert_eq!(
+        CaptureRecording::read_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
+        expected
+    );
 }

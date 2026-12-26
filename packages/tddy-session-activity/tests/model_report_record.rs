@@ -22,7 +22,7 @@ use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusReq
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
-use tddy_usage::{write_usage_context, UsageContextFile};
+use tddy_usage::{write_usage_context_on, UsageContextFile};
 
 const OS_USER: &str = "ada";
 const SESSION_ID: &str = "01900000-0000-7000-8000-0000000007a1";
@@ -59,7 +59,8 @@ impl AnActivityHost {
         let data_dir = tempfile::tempdir().expect("a temporary data dir");
         let agent_home = tempfile::tempdir().expect("an agent home");
         write_session(data_dir.path(), session_type, agent, model);
-        write_usage_context(
+        write_usage_context_on(
+            &tddy_fs::DiskFs,
             &data_dir.path().join("sessions").join(SESSION_ID),
             &UsageContextFile {
                 spec_id: agent.to_string(),

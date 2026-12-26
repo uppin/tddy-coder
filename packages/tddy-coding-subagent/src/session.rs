@@ -93,7 +93,7 @@ impl UsageReading {
     /// This conversation's own row, summed over every source of the binding. Zero while no usage has
     /// been written.
     pub(crate) fn totals(&self) -> tddy_discovery::openai::TokenUsage {
-        tddy_usage::account(&self.section, &self.ctx)
+        tddy_usage::account_on(&tddy_fs::DiskFs, &self.section, &self.ctx)
             .into_iter()
             .find(|row| Some(&row.id) == self.ctx.conversation_id.as_ref())
             .map(|row| tddy_discovery::openai::TokenUsage {

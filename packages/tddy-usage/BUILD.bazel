@@ -2,7 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-usage",
-    deps = ["//packages/tddy-fs"],
+    deps = ["//packages/tddy-fs/contract:tddy-fs-contract"],
     # The binding tests parse the shipped agent specs through `CARGO_MANIFEST_DIR/../tddy-coding-agent-specs`.
     test_data = ["//packages/tddy-coding-agent-specs:specs"],
     dev_deps = ["//packages/tddy-fs-testing"],

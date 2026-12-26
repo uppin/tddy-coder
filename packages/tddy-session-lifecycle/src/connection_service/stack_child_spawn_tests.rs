@@ -228,7 +228,8 @@ impl Orchestrator {
 
         let vault = tempfile::tempdir().expect("vault dir");
         let passphrase = SecretString::new("correct horse battery staple");
-        let store = CredentialStore::create(
+        let store = CredentialStore::create_on(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             &CredentialStore::path_in(vault.path(), OWNER),
             &passphrase,
             OWNER,
@@ -248,7 +249,10 @@ impl Orchestrator {
                 version: FIRST_VERSION,
             })
             .expect("the record is retained");
-        let vaults = Arc::new(SessionVaults::new(vault.path()));
+        let vaults = Arc::new(SessionVaults::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            vault.path(),
+        ));
         vaults
             .unlock(OWNER, &passphrase)
             .expect("the owner's passphrase opens the vault");

@@ -240,26 +240,10 @@ pub fn analyze_duplicates(
 /// `cancelled` is checked once per artefact loaded as well as through the analysis itself, since
 /// reading a capture of two thousand tests off disk is minutes of the run. Pass
 /// `&crate::never_cancelled` when nobody can hang up.
-pub fn analyze_coverage_dir(
-    coverage_dir: &std::path::Path,
-    min_signature: usize,
-    subset_ratio: f64,
-    include_test_sources: bool,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<DuplicateAnalysis> {
-    analyze_coverage_dir_on(
-        &tddy_fs::DiskFs,
-        coverage_dir,
-        min_signature,
-        subset_ratio,
-        include_test_sources,
-        cancelled,
-    )
-}
-
-/// [`analyze_coverage_dir`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn analyze_coverage_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     coverage_dir: &std::path::Path,
     min_signature: usize,
     subset_ratio: f64,
@@ -282,7 +266,7 @@ pub fn analyze_coverage_dir_on(
             .join(format!("{}.rust.json", meta.id));
         if fs
             .metadata_follow(&path)
-            .map(|m| m.kind != tddy_fs::FsKind::File)
+            .map(|m| m.kind != tddy_fs_contract::FsKind::File)
             .unwrap_or(true)
         {
             return Err(AnalysisError::MissingCoverage {

@@ -8,12 +8,12 @@ use std::path::Path;
 use crate::builder::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 
 /// Copy each [`CopySpec`] into the jail tree. Missing sources are skipped when `optional`.
-pub fn materialize_copies(copies: &[CopySpec]) -> Result<(), String> {
-    materialize_copies_on(&tddy_fs::DiskFs, copies)
-}
-
-/// [`materialize_copies`] through the filesystem port.
-pub fn materialize_copies_on(fs: &dyn tddy_fs::Fs, copies: &[CopySpec]) -> Result<(), String> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn materialize_copies_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    copies: &[CopySpec],
+) -> Result<(), String> {
     for c in copies {
         if !fs.exists(&c.src) {
             if c.optional {
@@ -35,13 +35,10 @@ pub fn materialize_copies_on(fs: &dyn tddy_fs::Fs, copies: &[CopySpec]) -> Resul
 }
 
 /// Create each [`SymlinkSpec`] inside the jail tree (parent dirs created as needed).
-pub fn materialize_symlinks(symlinks: &[SymlinkSpec]) -> Result<(), String> {
-    materialize_symlinks_on(&tddy_fs::DiskFs, symlinks)
-}
-
-/// [`materialize_symlinks`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn materialize_symlinks_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     symlinks: &[SymlinkSpec],
 ) -> Result<(), String> {
     for s in symlinks {
@@ -63,13 +60,10 @@ pub fn materialize_symlinks_on(
 
 /// Write each secret value to `scratch_dir/.secrets/<env_name>` at mode `0600`. The path matches
 /// the `TDDY_SECRET_<env_name>` env reference the builder placed in the plan.
-pub fn materialize_secrets(secrets: &[SecretSpec], scratch_dir: &Path) -> Result<(), String> {
-    materialize_secrets_on(&tddy_fs::DiskFs, secrets, scratch_dir)
-}
-
-/// [`materialize_secrets`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn materialize_secrets_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     secrets: &[SecretSpec],
     scratch_dir: &Path,
 ) -> Result<(), String> {
@@ -95,7 +89,7 @@ pub fn materialize_secrets_on(
     Ok(())
 }
 
-fn set_mode(fs: &dyn tddy_fs::Fs, path: &Path, mode: u32) -> Result<(), String> {
+fn set_mode(fs: &dyn tddy_fs_contract::Fs, path: &Path, mode: u32) -> Result<(), String> {
     // The port's `set_mode` is a no-op off Unix, as the `cfg` pair this replaces was.
     fs.set_mode(path, mode)
         .map_err(|e| format!("chmod {}: {e}", path.display()))

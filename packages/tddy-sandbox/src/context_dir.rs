@@ -175,13 +175,10 @@ pub fn without_stale_marker(content: &str) -> String {
 /// link failure would be worse than the staleness — so the warning is how the agent learns not to
 /// trust what it is reading. Files the context dir does not have are left alone: the marker belongs
 /// to the guidance that is there, not to a file the backend never asked for.
-pub fn mark_context_stale(context_dir: &Path, guidance_files: &[PathBuf]) -> anyhow::Result<()> {
-    mark_context_stale_on(&tddy_fs::DiskFs, context_dir, guidance_files)
-}
-
-/// [`mark_context_stale`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn mark_context_stale_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     guidance_files: &[PathBuf],
 ) -> anyhow::Result<()> {
@@ -189,13 +186,10 @@ pub fn mark_context_stale_on(
 }
 
 /// Withdraws the staleness line after a re-sync succeeds.
-pub fn clear_context_stale(context_dir: &Path, guidance_files: &[PathBuf]) -> anyhow::Result<()> {
-    clear_context_stale_on(&tddy_fs::DiskFs, context_dir, guidance_files)
-}
-
-/// [`clear_context_stale`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn clear_context_stale_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     guidance_files: &[PathBuf],
 ) -> anyhow::Result<()> {
@@ -203,7 +197,7 @@ pub fn clear_context_stale_on(
 }
 
 fn rewrite_preamble_files(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     context_dir: &Path,
     guidance_files: &[PathBuf],
     rewrite: impl Fn(&str) -> String,
@@ -233,46 +227,26 @@ impl SandboxContextDir {
     ///
     /// `globs` is the session backend's allow-list, so a Cursor session gets `.cursor/` and a
     /// Claude one does not. Nothing else in the repository is copied.
-    pub fn create(
+    ///
+    /// `fs` is the filesystem port it goes through.
+    pub fn create_on(
         git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
         source_dir: &Path,
         globs: &[&str],
         guidance_files: &[PathBuf],
     ) -> anyhow::Result<Self> {
-        Self::create_with_subagent_on(
-            git,
-            &tddy_fs::DiskFs,
-            source_dir,
-            &[],
-            globs,
-            guidance_files,
-        )
+        Self::create_with_subagent_on(git, fs, source_dir, &[], globs, guidance_files)
     }
 
-    /// Like [`Self::create`], but the preamble names each entry in `replacements` next to the exec
+    /// Like [`Self::create_on`], but the preamble names each entry in `replacements` next to the exec
     /// tools it replaces for this session (see [`managed_codebase_preamble`]).
-    pub fn create_with_subagent(
-        git: &GitProgram,
-        source_dir: &Path,
-        replacements: &[SubagentReplacement<'_>],
-        globs: &[&str],
-        guidance_files: &[PathBuf],
-    ) -> anyhow::Result<Self> {
-        Self::create_with_subagent_on(
-            git,
-            &tddy_fs::DiskFs,
-            source_dir,
-            replacements,
-            globs,
-            guidance_files,
-        )
-    }
-
-    /// [`SandboxContextDir::create_with_subagent`] through the filesystem port.
+    ///
+    /// `fs` is the filesystem port it goes through.
     #[allow(clippy::too_many_arguments)]
     pub fn create_with_subagent_on(
         git: &GitProgram,
-        fs: &dyn tddy_fs::Fs,
+        fs: &dyn tddy_fs_contract::Fs,
         source_dir: &Path,
         replacements: &[SubagentReplacement<'_>],
         globs: &[&str],
@@ -305,20 +279,11 @@ impl SandboxContextDir {
 /// The result stays writable. Re-sync writes into the live directory for as long as the session
 /// runs, and freezing it at 0444 would buy nothing anyway: the agent is held out by the jail's
 /// read-only mount and by the native-tool disallowlist, neither of which reads the file mode.
-pub fn copy_context_from_repo(
-    git: &GitProgram,
-    source: &Path,
-    dest: &Path,
-    globs: &[&str],
-    guidance_files: &[PathBuf],
-) -> anyhow::Result<()> {
-    copy_context_from_repo_on(git, &tddy_fs::DiskFs, source, dest, globs, guidance_files)
-}
-
-/// [`copy_context_from_repo`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn copy_context_from_repo_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     source: &Path,
     dest: &Path,
     globs: &[&str],
@@ -343,7 +308,7 @@ pub fn copy_context_from_repo_on(
 
 /// `fs::copy` carries the source mode across, so a target repo that keeps its `CLAUDE.md` read-only
 /// would hand the syncer a copy it cannot update on the next tick.
-fn ensure_owner_writable(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()> {
+fn ensure_owner_writable(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> anyhow::Result<()> {
     // Unix: add the owner-write bit when it is missing. Off Unix the port reports no mode,
     // and there is no read-only bit to clear through it — the `set_mode` is the whole of it.
     let mode = fs.metadata_follow(path)?.mode.unwrap_or(0);
@@ -354,28 +319,17 @@ fn ensure_owner_writable(fs: &dyn tddy_fs::Fs, path: &Path) -> anyhow::Result<()
 }
 
 /// Recursively copy a file or directory tree, following symlinks with cycle detection.
-pub fn copy_tree(src: &Path, dst: &Path) -> anyhow::Result<()> {
-    copy_tree_on(&tddy_fs::DiskFs, src, dst)
-}
-
-/// [`copy_tree`] through the filesystem port.
-pub fn copy_tree_on(fs: &dyn tddy_fs::Fs, src: &Path, dst: &Path) -> anyhow::Result<()> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn copy_tree_on(fs: &dyn tddy_fs_contract::Fs, src: &Path, dst: &Path) -> anyhow::Result<()> {
     copy_tree_inner(fs, src, dst, None, &mut HashSet::new())
 }
 
-/// Like [`copy_tree`] but skips symlinks that resolve outside `root` (prevents copying `node_modules` via `.claude` links).
-pub fn copy_tree_within_root(
-    src: &Path,
-    dst: &Path,
-    root: &Path,
-    visited: &mut HashSet<PathBuf>,
-) -> anyhow::Result<()> {
-    copy_tree_within_root_on(&tddy_fs::DiskFs, src, dst, root, visited)
-}
-
-/// [`copy_tree_within_root`] through the filesystem port.
+/// Like [`copy_tree_on`] but skips symlinks that resolve outside `root` (prevents copying `node_modules` via `.claude` links).
+///
+/// `fs` is the filesystem port it goes through.
 pub fn copy_tree_within_root_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     src: &Path,
     dst: &Path,
     root: &Path,
@@ -408,7 +362,7 @@ fn read_link(path: &Path) -> anyhow::Result<PathBuf> {
 }
 
 fn copy_tree_inner(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     src: &Path,
     dst: &Path,
     root: Option<&Path>,
@@ -416,7 +370,7 @@ fn copy_tree_inner(
 ) -> anyhow::Result<()> {
     // `metadata`, so a link is seen as a link rather than as whatever it points at.
     let meta = fs.metadata(src)?;
-    if meta.kind == tddy_fs::FsKind::Symlink {
+    if meta.kind == tddy_fs_contract::FsKind::Symlink {
         // `libc::readlink` directly: the port has no link-reading operation, and reading a
         // link's spelling is a name-space act, not file content.
         let target = read_link(src)?;
@@ -438,7 +392,7 @@ fn copy_tree_inner(
         }
         return copy_tree_inner(fs, &canonical, dst, root, visited);
     }
-    if meta.kind == tddy_fs::FsKind::Dir {
+    if meta.kind == tddy_fs_contract::FsKind::Dir {
         fs.create_dir_all(dst)?;
         for entry in fs.read_dir(src)? {
             let name = entry
@@ -448,7 +402,7 @@ fn copy_tree_inner(
             copy_tree_inner(fs, &entry, &dst.join(name), root, visited)?;
         }
         Ok(())
-    } else if meta.kind == tddy_fs::FsKind::File {
+    } else if meta.kind == tddy_fs_contract::FsKind::File {
         if let Some(parent) = dst.parent() {
             fs.create_dir_all(parent)?;
         }
@@ -491,8 +445,9 @@ mod tests {
         .unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(
+        let ctx = SandboxContextDir::create_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             source_dir.path(),
             CLAUDE_GLOBS,
             &guidance_files(),
@@ -677,8 +632,9 @@ mod tests {
         std::fs::write(source_dir.path().join("AGENTS.md"), "# AGENTS.md\n").unwrap();
 
         // When
-        let ctx = SandboxContextDir::create_with_subagent(
+        let ctx = SandboxContextDir::create_with_subagent_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             source_dir.path(),
             &[SubagentReplacement {
                 name: "explorer",
@@ -708,8 +664,9 @@ mod tests {
         std::fs::write(source_dir.path().join("CLAUDE.md"), "# CLAUDE.md\n").unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(
+        let ctx = SandboxContextDir::create_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             source_dir.path(),
             CLAUDE_GLOBS,
             &guidance_files(),
@@ -739,8 +696,9 @@ mod tests {
         .unwrap();
 
         // When
-        let ctx = SandboxContextDir::create(
+        let ctx = SandboxContextDir::create_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             source_dir.path(),
             CLAUDE_GLOBS,
             &guidance_files(),
@@ -769,7 +727,8 @@ mod tests {
         let mut visited = HashSet::new();
 
         // When
-        copy_tree_within_root(
+        copy_tree_within_root_on(
+            &tddy_fs_testing::DiskFs,
             &root.path().join("skills"),
             &dest.path().join("skills"),
             root.path(),
@@ -794,8 +753,9 @@ mod tests {
         return;
 
         // When
-        let ctx = SandboxContextDir::create(
+        let ctx = SandboxContextDir::create_on(
             &git_program(),
+            &tddy_fs_testing::DiskFs,
             source_dir.path(),
             CLAUDE_GLOBS,
             &guidance_files(),

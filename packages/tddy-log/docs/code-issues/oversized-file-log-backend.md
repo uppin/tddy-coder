@@ -15,6 +15,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-09-23 | 862 | first detection, at the file's new home. The size is inherited from `tddy-core`, not grown: no line of the file changed |
+| 2026-12-26 | 867 | **better** by 17 (884 → 867): `#flat-deps` 1/15 (#1371) removes `set_log_fs`/`log_fs`. Still over budget |
 
 ## What would close it — candidate seams (not proven)
 

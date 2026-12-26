@@ -1530,7 +1530,7 @@ fn the_owners_locked_vault() -> TheOwnersVault {
     let storage = tempfile::tempdir().unwrap();
     let keys = tempfile::tempdir().unwrap();
     let host = tempfile::tempdir().unwrap();
-    let before_restart = SessionVaults::new(storage.path());
+    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER_LOGIN,
@@ -1554,7 +1554,10 @@ fn the_owners_locked_vault() -> TheOwnersVault {
     before_restart
         .create(OWNER_LOGIN, &SecretString::new(VAULT_PASSPHRASE))
         .unwrap();
-    let vaults = Arc::new(SessionVaults::new(storage.path()));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        storage.path(),
+    ));
     assert_eq!(vaults.state(OWNER_LOGIN), VaultState::Locked);
     let prompts = Arc::new(tddy_host_service::host_prompts::InMemoryHostPromptRegistry::new());
     let callers: tddy_daemon_kernel::SessionCallerResolver = Arc::new(|token: &str| {

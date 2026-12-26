@@ -1,5 +1,5 @@
-//! One behaviour suite, run against both adapters: whatever passes on `MemFs` in a test holds on
-//! `DiskFs` in production.
+//! One behaviour suite, run against every adapter: whatever passes on `MemFs` (or on the disk-backed
+//! test adapter of `tddy-fs-testing`) in a test holds on `DiskFs` in production.
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +21,12 @@ impl Subject {
             _dir: Some(dir),
         }
     }
+    fn test_disk() -> Self {
+        Self {
+            fs: Box::new(tddy_fs_testing::DiskFs),
+            ..Self::disk()
+        }
+    }
     fn mem() -> Self {
         Self {
             fs: Box::new(MemFs::new()),
@@ -35,6 +41,7 @@ impl Subject {
 
 fn each_adapter(check: impl Fn(&Subject)) {
     check(&Subject::disk());
+    check(&Subject::test_disk());
     check(&Subject::mem());
 }
 

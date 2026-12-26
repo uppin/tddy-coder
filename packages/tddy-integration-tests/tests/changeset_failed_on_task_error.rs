@@ -36,7 +36,10 @@ async fn changeset_persists_failed_when_runner_task_errors() {
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     std::fs::create_dir_all(&storage_dir).unwrap();
-    let storage = Arc::new(FileSessionStorage::new(storage_dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        storage_dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let task = Arc::new(FailingTask::new("fail"));
     let graph = Arc::new(

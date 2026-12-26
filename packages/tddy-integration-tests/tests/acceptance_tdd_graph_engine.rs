@@ -126,7 +126,7 @@ async fn session_storage_saves_and_loads() {
     // Given
     let dir = std::env::temp_dir().join(format!("tddy-session-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let storage = FileSessionStorage::new(dir.clone());
+    let storage = FileSessionStorage::with_fs(dir.clone(), std::sync::Arc::new(tddy_fs::DiskFs));
 
     let session = Session::new_from_task("s1".to_string(), "g1".to_string(), "start".to_string());
     session.context.set_sync("foo", "bar");
@@ -153,7 +153,10 @@ async fn flow_runner_executes_single_task() {
     // Given
     let dir = std::env::temp_dir().join(format!("tddy-flowrunner-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let task = Arc::new(EchoTask::new("echo"));
     let graph = Arc::new(
@@ -186,7 +189,10 @@ async fn flow_runner_chains_two_tasks() {
     // Given
     let dir = std::env::temp_dir().join(format!("tddy-flowrunner-chain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let storage = Arc::new(FileSessionStorage::new(dir.clone()));
+    let storage = Arc::new(FileSessionStorage::with_fs(
+        dir.clone(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    ));
 
     let t1 = Arc::new(EchoTask::new("t1"));
     let t2 = Arc::new(EchoTask::new("t2"));

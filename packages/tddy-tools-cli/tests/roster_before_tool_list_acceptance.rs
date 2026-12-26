@@ -115,7 +115,7 @@ fn a_daemon_socket_serving<S: RpcService + 'static>(
     tag: &str,
     service: fn() -> S,
 ) -> (std::path::PathBuf, tokio::task::JoinHandle<()>) {
-    let socket_path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(tag);
+    let socket_path = tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, tag);
     let listener = tokio::net::UnixListener::bind(&socket_path).expect("bind stub daemon socket");
     let daemon = tokio::spawn(async move {
         loop {

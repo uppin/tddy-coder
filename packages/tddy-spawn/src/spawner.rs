@@ -1120,7 +1120,8 @@ fn record_workflow_usage_context(
             e
         )
     })?;
-    tddy_usage::write_usage_context(
+    tddy_usage::write_usage_context_on(
+        &tddy_fs::DiskFs,
         &session_dir,
         &tddy_usage::UsageContextFile {
             spec_id: spec_id.to_string(),

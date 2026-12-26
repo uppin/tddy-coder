@@ -59,15 +59,23 @@ fn a_github_account(account: &str, login: &str, subject_id: &str) -> CredentialR
 /// The vaults of a daemon on which the owner has unlocked a vault holding ada's and grace's accounts.
 fn vaults_holding_ada_and_grace(dir: &Path) -> Arc<SessionVaults> {
     let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create(&CredentialStore::path_in(dir, OWNER), &passphrase, OWNER)
-        .expect("the owner's vault is created");
+    let store = CredentialStore::create_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &CredentialStore::path_in(dir, OWNER),
+        &passphrase,
+        OWNER,
+    )
+    .expect("the owner's vault is created");
     store
         .put(a_github_account("acct-ada", "ada", "101"))
         .unwrap();
     store
         .put(a_github_account("acct-grace", "grace", "202"))
         .unwrap();
-    let vaults = Arc::new(SessionVaults::new(dir));
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        dir,
+    ));
     vaults.unlock(OWNER, &passphrase).unwrap();
     vaults
 }

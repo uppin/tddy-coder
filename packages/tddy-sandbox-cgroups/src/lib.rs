@@ -110,10 +110,16 @@ pub fn spawn_plan_on(
         return Err(userns_unsupported_error());
     }
 
-    tddy_sandbox::materialize_copies(&plan.copies).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_symlinks(&plan.symlinks).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_secrets(&plan.env.secrets, &plan.spec.scratch_dir)
+    tddy_sandbox::materialize_copies_on(&tddy_fs::DiskFs, &plan.copies)
         .map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_symlinks_on(&tddy_fs::DiskFs, &plan.symlinks)
+        .map_err(SandboxError::Io)?;
+    tddy_sandbox::materialize_secrets_on(
+        &tddy_fs::DiskFs,
+        &plan.env.secrets,
+        &plan.spec.scratch_dir,
+    )
+    .map_err(SandboxError::Io)?;
 
     let grpc_socket = arg_value(&plan.spec.command, "--grpc-uds")
         .map(PathBuf::from)
