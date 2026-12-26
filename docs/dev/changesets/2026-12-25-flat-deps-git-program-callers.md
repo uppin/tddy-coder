@@ -40,8 +40,8 @@ Cuts twelve deep → deep edges of the flat-dependency allowlist to `tddy-git-ex
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 586 | 575 |
-| `T` rows | 68 | 67 |
+| `P` rows | 540 | 529 |
+| `T` rows | 54 | 53 |
 | `P` rows into `tddy-git-exec` | 15 | 4 |
 
 ## Left open
