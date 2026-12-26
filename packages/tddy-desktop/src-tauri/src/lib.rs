@@ -358,9 +358,9 @@ fn this_process_os_user() -> anyhow::Result<String> {
 
 /// Where the dashboard is loaded from.
 ///
-/// A development build loads the Vite server its `build.devUrl` names — the config's own default in
-/// `tauri.conf.json`'s `devUrl`, or the one `TDDY_DESKTOP_DEV_URL` put into the context above. A production build
-/// embeds the dashboard and serves it over Tauri's asset protocol. No HTTP listener either way.
+/// A development build loads the Vite server its `build.devUrl` names: the default in
+/// `tauri.conf.json`, or the one `TDDY_DESKTOP_DEV_URL` put into the context above. A production
+/// build embeds the dashboard and serves it over Tauri's asset protocol. No HTTP listener either way.
 fn dashboard_url(config: &tauri::Config) -> WebviewUrl {
     if tauri::is_dev() {
         if let Some(url) = config.build.dev_url.clone() {

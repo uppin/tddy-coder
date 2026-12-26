@@ -297,9 +297,9 @@ EOF
       write_desktop_entry "$appdir/usr/share/applications"
       copy_icons "$appdir/usr/share/icons/hicolor"
       # The WebKit helper processes linuxdeploy cannot find on its own — separate executables, not
-      # libraries the binary links — exactly what tauri's bundler copies into the AppDir from the
-      # host's webkit2gtk-4.1. Skipped per file when the host has none: a runner without WebKit
-      # still produces an AppImage; its web view only needs these at runtime.
+      # libraries the binary links — what tauri's bundler copies into the AppDir from the host's
+      # webkit2gtk-4.1. A missing one fails the bundle, where tauri's bundler goes on without it: the
+      # AppImage would be written and its web view could not start.
       case "$appimage_arch" in
         x86_64) webkit_triple="x86_64-linux-gnu" ;;
         aarch64) webkit_triple="aarch64-linux-gnu" ;;
@@ -307,7 +307,12 @@ EOF
       for webkit_file in WebKitNetworkProcess WebKitWebProcess \
           injected-bundle/libwebkit2gtkinjectedbundle.so; do
         webkit_src="/usr/lib/$webkit_triple/webkit2gtk-4.1/$webkit_file"
-        [[ -f "$webkit_src" ]] || continue
+        if [[ ! -f "$webkit_src" ]]; then
+          echo "bundle-desktop: the AppImage needs $webkit_src (Debian/Ubuntu: libwebkit2gtk-4.1-0)" >&2
+          rm -rf "$appdir"
+          status=1
+          continue 2
+        fi
         mkdir -p "$appdir/usr/lib/$webkit_triple/webkit2gtk-4.1/$(dirname "$webkit_file")"
         cp "$webkit_src" "$appdir/usr/lib/$webkit_triple/webkit2gtk-4.1/$webkit_file"
       done

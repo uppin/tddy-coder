@@ -522,8 +522,10 @@ compile at the path tauri.conf.json's `frontendDist` resolves to) and makes `tau
 false. Its `rustc_env` carries `TDDY_DESKTOP_MODE=production`, which compiles the
 `tddy-desktop-mode=production` marker `scripts/bundle-desktop.sh` reads with `strings` to refuse
 wrapping a development binary (one would bundle, install and show a blank window: it loads a Vite
-server that is not there). A missing web bundle fails the build at analysis time, naming the glob
-that found nothing — never a binary with an empty window.
+server that is not there). Without a built web bundle `//packages/tddy-web:dist` is incompatible, and so is
+the production app: naming it fails at analysis time — never a binary with an empty window — and a lint
+of `//...` passes over it. Its two targets are also `manual`, because the Bazel check builds its
+selection by name and has no bundle to embed; the Snapshot desktop jobs build them.
 
 The feature cannot be an annotation on the crate itself: crate_universe resolves features across
 the whole workspace, so flipping it there would make every consumer of `tauri` embed the bundle.

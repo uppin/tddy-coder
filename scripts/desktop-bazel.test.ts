@@ -30,6 +30,21 @@ describe("the production binary", () => {
     expect(build).toContain('"tddy-desktop-production"');
     expect(build).toContain("custom-protocol");
   });
+
+  test("a build of the whole workspace passes over it, since only a desktop build has a web bundle", () => {
+    // Given
+    const rules = read("packages/tddy-desktop/src-tauri/BUILD.bazel").match(/^rust_\w+\(\n[\s\S]*?^\)/gm) ?? [];
+
+    // When
+    const production = rules.filter((rule) => /name = "tddy-desktop-production/.test(rule));
+
+    // Then: `manual` keeps it out of the Bazel check's selection, the incompatible bundle out of the lint's.
+    expect(production).toHaveLength(2);
+    expect(production.filter((rule) => !rule.includes('tags = ["manual"]'))).toEqual([]);
+    expect(read("packages/tddy-web/BUILD.bazel")).toContain(
+      'target_compatible_with = [] if glob(["dist/index.html"], allow_empty = True) else ["@platforms//:incompatible"]',
+    );
+  });
 });
 
 describe("the desktop builds", () => {

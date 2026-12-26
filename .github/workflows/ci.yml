@@ -1285,8 +1285,8 @@ jobs:
   # nix's WebKitGTK would make the .deb depend on the host's libwebkit2gtk-4.1-0 matching nix's ABI
   # and have the AppImage bundle nix-store libraries beside the host glibc. With apt's
   # libwebkit2gtk-4.1-dev the .deb depends on the distro's own 4.1 package, the AppImage bundles a
-  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. rustup's stable is the dev
-  # shell's toolchain (flake.nix pins rust-bin.stable.latest). `./release --desktop --installers`
+  # coherent Ubuntu 22.04 stack, and the glibc floor is 22.04's 2.35. The Rust toolchain is Bazel's
+  # (MODULE.bazel). `./release --desktop --installers`
   # makes the bundling call `tauri build --bundles deb,appimage` used to; the publisher
   # (scripts/snapshot-release.ts's DESKTOP_CHECKS) requires these checks beside the packaging ones.
   snapshot-desktop-x86_64:

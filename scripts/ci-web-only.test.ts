@@ -218,11 +218,9 @@ describe("a web package's file that a Rust test reads", () => {
     // enumeration misses.
     expect([...new Set(rules)]).toEqual(["exports_files", "filegroup"]);
     const filegroupSrcs = webPackageBuildFiles.flatMap(({ text }) =>
-      [...text.matchAll(/filegroup\(\s*\{?[^}]*?srcs\s*=\s*\[([^\]]*)\]/g)].flatMap(([, list]) =>
-        [...list.matchAll(/"([^"]+)"/g)].map(([, src]) => src),
-      ),
+      [...text.matchAll(/^filegroup\(\n([\s\S]*?)^\)/gm)].map(([, body]) => body.match(/^ *srcs = (.*),$/m)?.[1]),
     );
-    expect(filegroupSrcs.filter((src) => !src.startsWith("dist/"))).toEqual([]);
+    expect(filegroupSrcs).toEqual(['glob(["dist/**"], allow_empty = True)']);
   });
 
   test("every listed Rust input exists, so a renamed one cannot leave the list behind", () => {

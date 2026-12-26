@@ -63,6 +63,15 @@ describe("the copied Tauri production variants", () => {
     ).toEqual([]);
   });
 
+  test.each(COPIED_VARIANTS)("%s is taken without features, which its copy would not follow", (crate) => {
+    // When
+    const manifest = readFileSync(join(ROOT, "packages/tddy-desktop/src-tauri/Cargo.toml"), "utf8");
+    const requirement = manifest.match(new RegExp(`^${crate} = (.*)$`, "m"))?.[1];
+
+    // Then: a bare version. A feature turned on here reaches the generated rule and not the copy.
+    expect(requirement).toMatch(/^"[\d.]+"$/);
+  });
+
   test("every crate the tauri swap maps is a crate Cargo.lock resolves at the mapped version", () => {
     // Given: the mapping bazel/tauri_production.bzl swaps by (the version is part of the label).
     const swap = readFileSync(join(ROOT, "bazel/tauri_production.bzl"), "utf8");

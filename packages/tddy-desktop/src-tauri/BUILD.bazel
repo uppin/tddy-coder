@@ -4,7 +4,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 load("//bazel:tauri_production.bzl", "swap_to_production_tauri")
 
 # Tddy Desktop in dev mode: the library, `tddy-desktop` and its tests. The production target below
-# is what `scripts/bundle-desktop.sh` wraps (bundles, signing, the embedded `tddy-web/dist`).
+# embeds `tddy-web/dist` and is what `scripts/bundle-desktop.sh` wraps.
 #
 # On Linux the binary and the tests are built for a platform of their own, `//bazel:desktop_<cpu>`, whose C/C++
 # toolchain links against the desktop sysroot: pinned Ubuntu 22.04 packages with WebKitGTK 4.1 and libsoup 3
@@ -77,7 +77,8 @@ tddy_rust_crate(
 # `TDDY_DESKTOP_MODE` is the marker `scripts/bundle-desktop.sh` reads with `strings` to refuse
 # bundling a development binary, whose window would be blank: it looks for a Vite server. Built by
 # `./release --desktop` and the Snapshot desktop jobs (`bazel/binaries.tsv`, set `desktop`); the
-# development targets above keep the dev-mode Tauri and need no web bundle.
+# development targets above keep the dev-mode Tauri and need no web bundle. `manual`, because the Bazel
+# check builds what it selects by name and has no web bundle to embed.
 _PRODUCTION_DEPS = swap_to_production_tauri(all_crate_deps(normal = True)) + [
     "//packages/tddy-app-debug",
     "//packages/tddy-core",
@@ -104,6 +105,7 @@ rust_library(
     compile_data = _LIB_COMPILE_DATA + ["//:tddy-web-dist"],
     rustc_env = {"TDDY_DESKTOP_MODE_MARKER": "tddy-desktop-mode=production"},
     edition = "2021",
+    tags = ["manual"],
     version = "0.1.0",
     visibility = ["//visibility:public"],
 )
@@ -117,6 +119,7 @@ rust_binary(
     deps = _PRODUCTION_DEPS + [":tddy-desktop-production-lib"],
     platform = _LINUX_PLATFORM,
     edition = "2021",
+    tags = ["manual"],
     version = "0.1.0",
     visibility = ["//visibility:public"],
 )
