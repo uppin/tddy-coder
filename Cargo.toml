@@ -100,6 +100,7 @@ members = [
     "packages/tddy-session-activity",
     "packages/tddy-session-lifecycle",
     "packages/tddy-session-lifecycle/whole/tools-cli-tests",
+    "packages/tddy-subagent-worktree/whole/wiring-tests",
     "packages/tddy-projects",
     "packages/tddy-workflow-recipes",
     "packages/tddy-work-queue",

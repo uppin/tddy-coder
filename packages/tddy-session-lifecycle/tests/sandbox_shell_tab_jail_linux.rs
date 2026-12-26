@@ -79,6 +79,9 @@ async fn a_jailed_shell_tab_works_in_the_worktree() {
 
 /// The Linux jail shares the host's filesystem root, so a shell in it writes wherever the daemon's
 /// user can (`FIXME(fs-confinement)` in `tddy-sandbox-cgroups`). This is what it has to do.
+///
+/// TODO: enable this test with the work item "Linux sandbox: protect files outside the granted
+/// directories".
 #[ignore = "the Linux jail does not confine writes yet: FIXME(fs-confinement), \
             docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md"]
 #[tokio::test]

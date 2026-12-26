@@ -2,18 +2,19 @@
 //! `origin/<branch>` resolution, Telegram/TUI entry points).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tddy_core::changeset::{write_changeset, Changeset, ChangesetState};
 use tddy_core::resolve_chain_integration_base_ref_from_parent_session;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::workflow::ids::WorkflowState;
 
-fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("tddy-session-chain-acc-{}", label));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+/// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
+fn temp_dir(label: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("tddy-session-chain-acc-{label}-"))
+        .tempdir()
+        .expect("a temporary directory")
 }
 
 fn git(repo: &Path, args: &[&str]) {
@@ -50,12 +51,12 @@ fn init_origin_master_repo(repo: &Path) {
 fn chain_base_resolved_from_parent_session_changeset_branch() {
     // Given
     let base = temp_dir("resolve-base");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_repo(&repo);
     let repo_canon = repo.canonicalize().unwrap();
 
     let parent_id = "018faaaa-bbbb-7ccc-ddee-000000000001";
-    let sessions_home = base.join("sessions-home");
+    let sessions_home = base.path().join("sessions-home");
     let parent_dir = unified_session_dir_path(&sessions_home, parent_id);
     fs::create_dir_all(&parent_dir).unwrap();
 
@@ -83,8 +84,6 @@ fn chain_base_resolved_from_parent_session_changeset_branch() {
 
     // Then
     assert_eq!(origin_ref, "origin/feature/parent-stack");
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// **chain_rejected_when_parent_has_no_branch** — reject with explicit actionable copy (no silent
@@ -93,12 +92,12 @@ fn chain_base_resolved_from_parent_session_changeset_branch() {
 fn chain_rejected_when_parent_has_no_branch() {
     // Given
     let base = temp_dir("no-branch");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_repo(&repo);
     let repo_canon = repo.canonicalize().unwrap();
 
     let parent_id = "018fbbbb-bbbb-7ccc-ddee-000000000002";
-    let sessions_home = base.join("sessions-home");
+    let sessions_home = base.path().join("sessions-home");
     let parent_dir = unified_session_dir_path(&sessions_home, parent_id);
     fs::create_dir_all(&parent_dir).unwrap();
 
@@ -132,8 +131,6 @@ fn chain_rejected_when_parent_has_no_branch() {
         ),
         "expected actionable operator-facing message; got {msg}"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// Without `repo_path` on the parent changeset, chain base alignment cannot be verified against the
@@ -142,12 +139,12 @@ fn chain_rejected_when_parent_has_no_branch() {
 fn chain_rejects_when_parent_changeset_omits_repo_path() {
     // Given
     let base = temp_dir("no-repo-path");
-    let repo = base.join("repo");
+    let repo = base.path().join("repo");
     init_origin_master_repo(&repo);
     let repo_canon = repo.canonicalize().unwrap();
 
     let parent_id = "018fcccc-bbbb-7ccc-ddee-000000000003";
-    let sessions_home = base.join("sessions-home");
+    let sessions_home = base.path().join("sessions-home");
     let parent_dir = unified_session_dir_path(&sessions_home, parent_id);
     fs::create_dir_all(&parent_dir).unwrap();
 
@@ -176,6 +173,4 @@ fn chain_rejects_when_parent_changeset_omits_repo_path() {
         got.is_err(),
         "expected rejection when parent changeset omits repo_path; got {got:?}"
     );
-
-    let _ = fs::remove_dir_all(&base);
 }

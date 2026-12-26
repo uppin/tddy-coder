@@ -10,6 +10,8 @@ write wherever the daemon's user can. Only the paths the plan grants read-only r
 not: a read grant is remounted read-only at its own mount point, so a filesystem mounted *below* a granted
 directory stays as writable as it is on the host.
 
+**Work item:** "Linux sandbox: protect files outside the granted directories".
+
 **Acceptance:** `a_jailed_shell_tab_cannot_write_outside_its_grants`
 (`packages/tddy-session-lifecycle/tests/sandbox_shell_tab_jail_linux.rs`) passes with its `#[ignore]` removed. It
 is ignored today because it fails: the write outside every grant succeeds.
