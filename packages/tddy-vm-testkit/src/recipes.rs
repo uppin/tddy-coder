@@ -30,7 +30,9 @@
 //! and the kernel is what this chain keeps stock.
 
 use tddy_vm::cloud_init::{CloudInitUser, CloudInitUserData, CloudInitWriteFile};
-use tddy_vm::tddy_host::ninep_capable_kernel_command;
+use tddy_vm::tddy_host::{
+    ninep_capable_kernel_command, release_prerequisites_command, GUEST_BAZEL_CONFIG_COMMAND,
+};
 
 /// The unprivileged account the daemon runs as on the test host.
 pub const TDDY_SERVICE_USERNAME: &str = "tddy";
@@ -61,8 +63,9 @@ pub const GUEST_DIST_MOUNT: &str = "/mnt/tddy-dist";
 /// The writable checkout the builder guest actually builds in.
 ///
 /// Lives in the guest's own overlay rather than on the share, because a build writes
-/// `target/`, `node_modules/` and `.nix-profile`, and because keeping `target/` here is
-/// what makes the *next* `./release` incremental instead of a cold rebuild.
+/// `target/`, `node_modules/` and `.nix-profile`. The overlay also keeps Bazel's output base
+/// for this path (under the building account's `~/.cache`), which is what makes the *next*
+/// `./release` incremental instead of a cold rebuild.
 pub const GUEST_CHECKOUT_DIR: &str = "/opt/tddy";
 
 /// Where the test host stages the binaries scp'd into it.
@@ -173,7 +176,7 @@ pub fn nix_base_user_data() -> CloudInitUserData {
         ],
         write_files: vec![CloudInitWriteFile {
             path: GUEST_NIX_EXTRA_CONF_PATH.to_string(),
-            // `./release`, `./dev` and `./install` all go through `nix develop`, which
+            // `./dev` and `./install` go through `nix develop`, which
             // needs the flakes experimental features the multi-user installer does not
             // enable on its own. Passed via `--nix-extra-conf-file` rather than written to
             // `/etc/nix/nix.conf` directly, which the installer refuses to run over.
@@ -213,19 +216,20 @@ pub fn nix_base_user_data() -> CloudInitUserData {
 
 /// The builder guest, baked off [`nix_base_user_data`]'s output.
 ///
-/// Adds the two things only a builder needs: a kernel that can mount 9p, and a warmed
-/// workspace dev shell so the first real `./release` is a compile rather than a download.
+/// Adds the things only a builder needs: a kernel that can mount 9p, what `./release` needs
+/// (`pkg-config` and the pinned bazelisk), and a warmed workspace dev shell for the cargo
+/// build of `tddy-sandbox-runner` that follows it.
 ///
 /// The bake stops short of `./release` itself. Building at bake time would freeze the
 /// binaries at whatever the working copy said that day, and the whole reason this guest is
 /// long-lived is that each run rsyncs the *current* working copy in and rebuilds
-/// incrementally against a `target/` that survived in the overlay.
+/// incrementally against the build outputs that survived in the overlay.
 pub fn builder_user_data() -> CloudInitUserData {
     CloudInitUserData {
         hostname: Some("tddy-builder".to_string()),
-        // Accounts, packages and Nix all arrive from the parent image.
+        // Accounts and Nix arrive from the parent image, as do the other packages.
         users: vec![],
-        packages: vec![],
+        packages: vec!["pkg-config".to_string()],
         write_files: vec![],
         runcmd: vec![
             "set -e".to_string(),
@@ -247,8 +251,10 @@ pub fn builder_user_data() -> CloudInitUserData {
             format!(
                 "mkdir -p {GUEST_CHECKOUT_DIR} && rsync -a --exclude=/.git \
                  --exclude=/.nix-profile --exclude=/target --exclude=/node_modules \
-                 --exclude=/tmp {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/"
+                 --exclude=/user.bazelrc --exclude=/tmp {GUEST_SOURCE_MOUNT}/ \
+                 {GUEST_CHECKOUT_DIR}/"
             ),
+            release_prerequisites_command(),
             // `HOME` for the same reason the parent's Nix install needs it: cloud-init's
             // `runcmd` environment has none, and `nix develop` writes a profile and a
             // store-path GC root under it.
@@ -266,6 +272,33 @@ pub fn builder_user_data() -> CloudInitUserData {
         ],
         bootcmd: vec![],
     }
+}
+
+/// The command each run types into the booted builder to bring its checkout up to date with the
+/// working copy on the share.
+///
+/// The exclusions keep host state out: `target` in particular holds Mach-O objects that would
+/// poison the guest's own, and `user.bazelrc` holds the host's Bazel settings. `--delete` leaves
+/// excluded paths alone, so the guest keeps its own.
+pub fn builder_sync_command() -> String {
+    format!(
+        "sudo rsync -a --delete --exclude=/.nix-profile --exclude=/target \
+         --exclude=/node_modules --exclude=/tmp --exclude=/.git --exclude=/user.bazelrc \
+         {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/ && sudo chown -R \
+         {TDDY_SERVICE_USERNAME}: {GUEST_CHECKOUT_DIR}"
+    )
+}
+
+/// The commands each run types into the booted builder to build the shipped binaries: first what
+/// `./release` needs, then `./release`.
+///
+/// The first is also a step of [`builder_user_data`]. It runs again here because a builder image
+/// is baked once and reused, so one baked before the recipe gained that step lacks the launcher.
+pub fn builder_release_commands() -> [String; 2] {
+    [
+        format!("sudo sh -c '{}'", release_prerequisites_command()),
+        format!("cd {GUEST_CHECKOUT_DIR} && {GUEST_BAZEL_CONFIG_COMMAND} && ./release"),
+    ]
 }
 
 /// The test host, baked off [`nix_base_user_data`]'s output.

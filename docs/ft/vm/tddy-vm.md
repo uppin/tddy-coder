@@ -224,8 +224,12 @@ Because every layer is a delta, the shared Nix parent saves both bake time *and*
 `tddy-daemon` and `tddy-sandbox-runner` must be Linux/aarch64 ELF binaries, and an
 Apple-Silicon host cannot emit those. It mounts the working copy read-only over 9p and
 `tmp/.tddy/dist` **writable** (the first writable 9p share in the workspace), runs
-`./release`, and hands the binaries back to the host. Its overlay is long-lived so
-`/opt/tddy/target` survives and rebuilds are incremental.
+`./release`, and hands the binaries back to the host. The guest installs `pkg-config` and a
+bazelisk pinned by SHA-256 (`tddy_vm::tddy_host::release_prerequisites_command`, shared with the
+tddy host recipe), and a run installs the launcher again if a previously baked builder lacks it.
+Its overlay is long-lived so Bazel's output base and caches survive and rebuilds are
+incremental. The host's `user.bazelrc` is not copied in; the guest's own turns on the
+repository's `ci` Bazel config, which has no disk cache.
 
 **The test host** gets a fresh, disposable overlay per run — cgroup state must never be
 inherited — receives the binaries by `scp`, and installs them with the real
@@ -557,13 +561,15 @@ The rendered user-data provisions in this order:
 1. Mounts the operator's working copy from the reserved virtio-9p share (`mount_tag`
    `tddy-src`, read-only) at `/mnt/tddy-src` and copies it to `/opt/tddy` — so the image is
    built from exactly the tree on the operator's disk, with no git URL and no credentials.
-2. Installs the Nix package manager, because `./release` and `./install` are defined in terms
-   of the repo's nix dev shell. This is the documented build path; bypassing it with
-   `apt`+`rustup` would silently drop toolchain the flake provides.
-3. Runs `./release` (Rust binaries) and `bun run build` (the web bundle `./install` copies).
-4. Runs `./install --systemd`, producing the `tddy-daemon.service` + `tddy-daemon.socket`
+2. Installs what `./release` needs: `pkg-config`, and bazelisk at `/usr/local/bin/bazelisk`,
+   pinned by version and SHA-256 for amd64 and arm64. A download that differs fails the bake.
+3. Installs the Nix package manager, because the web build and `./install` run in the repo's
+   nix dev shell.
+4. Runs `./release` (Rust binaries, built with Bazel outside that shell) and `bun run build`
+   (the web bundle `./install` copies).
+5. Runs `./install --systemd`, producing the `tddy-daemon.service` + `tddy-daemon.socket`
    units the repo already ships.
-5. Leaves a daemon config at the install config path containing the LiveKit `common_room`
+6. Leaves a daemon config at the install config path containing the LiveKit `common_room`
    settings, written via cloud-init `write_files` **before** `runcmd` — `./install` keeps an
    existing config rather than overwriting it, so the LiveKit wiring survives the install.
 

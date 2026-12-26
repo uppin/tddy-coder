@@ -21,9 +21,9 @@ use crate::env_file::configured_base_image;
 use crate::guest::{read_only_share, writable_share, BootedGuest};
 use crate::layout::{TestkitLayout, BUILDER_IMAGE_NAME, NIX_BASE_IMAGE_NAME};
 use crate::recipes::{
-    builder_user_data, deployed_binaries, install_bundle_paths, nix_base_user_data, DIST_MOUNT_TAG,
-    GUEST_CHECKOUT_DIR, GUEST_DIST_MOUNT, GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, SOURCE_NIX_PROFILE,
-    TDDY_SERVICE_USERNAME,
+    builder_release_commands, builder_sync_command, builder_user_data, deployed_binaries,
+    install_bundle_paths, nix_base_user_data, DIST_MOUNT_TAG, GUEST_CHECKOUT_DIR, GUEST_DIST_MOUNT,
+    GUEST_SOURCE_MOUNT, SOURCE_MOUNT_TAG, SOURCE_NIX_PROFILE, TDDY_SERVICE_USERNAME,
 };
 
 /// The name the developer-supplied cloud image is imported under.
@@ -232,32 +232,22 @@ impl BuilderVm {
             .run_on_console(&mount_dist, Duration::from_secs(120))
             .await?;
 
-        // Re-sync rather than re-bake: this is what makes a code change cost a boot. The
-        // exclusions keep host build state out — `target` in particular holds Mach-O
-        // objects that would poison the guest's own `target`.
+        // Re-sync rather than re-bake: this is what makes a code change cost a boot.
         progress("syncing the working copy into the guest");
         guest
-            .run_on_console(
-                &format!(
-                    "sudo rsync -a --delete --exclude=/.nix-profile --exclude=/target \
-                     --exclude=/node_modules --exclude=/tmp --exclude=/.git \
-                     {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/ && sudo chown -R \
-                     {TDDY_SERVICE_USERNAME}: {GUEST_CHECKOUT_DIR}"
-                ),
-                Duration::from_secs(900),
-            )
+            .run_on_console(&builder_sync_command(), Duration::from_secs(900))
             .await?;
 
-        progress("running ./release in the guest (incremental against the kept target/)");
+        let [prerequisites, release] = builder_release_commands();
+        progress("checking that the guest has what ./release needs");
         guest
-            .run_on_console(
-                &format!("cd {GUEST_CHECKOUT_DIR} && {SOURCE_NIX_PROFILE} && ./release"),
-                RELEASE_TIMEOUT,
-            )
+            .run_on_console(&prerequisites, Duration::from_secs(900))
             .await?;
 
-        // `./release` does not build the jailed payload, but a sandbox spawn execs it, so
-        // a jail fails without it on disk.
+        progress("running ./release in the guest (incremental against the kept Bazel output base)");
+        guest.run_on_console(&release, RELEASE_TIMEOUT).await?;
+
+        // A sandbox spawn execs the jailed payload, so a jail fails without it on disk.
         progress("building tddy-sandbox-runner");
         guest
             .run_on_console(

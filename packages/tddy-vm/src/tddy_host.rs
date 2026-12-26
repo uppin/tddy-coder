@@ -42,8 +42,8 @@ pub const GUEST_CHECKOUT_DIR: &str = "/opt/tddy";
 /// survives the install that follows.
 const GUEST_DAEMON_CONFIG_PATH: &str = "/etc/tddy/daemon.yaml";
 
-/// Extra `nix.conf` settings handed to the Nix installer. `./release`, `./dev` and
-/// `./install` all go through `nix develop`, which needs the flakes experimental features
+/// Extra `nix.conf` settings handed to the Nix installer. `./dev` and `./install` go through
+/// `nix develop`, which needs the flakes experimental features
 /// the multi-user installer does not enable on its own. Passed via the installer's
 /// `--nix-extra-conf-file` rather than written directly to `/etc/nix/nix.conf`, which the
 /// installer refuses to run over.
@@ -57,6 +57,55 @@ const SOURCE_NIX_PROFILE: &str = ". /etc/profile.d/nix.sh";
 
 const NIX_INSTALLER_URL: &str = "https://nixos.org/nix/install";
 const NIX_INSTALLER_PATH: &str = "/tmp/nix-installer.sh";
+
+/// The bazelisk release every guest that runs `./release` installs. bazelisk then downloads the
+/// Bazel that `.bazelversion` names.
+pub const GUEST_BAZELISK_VERSION: &str = "v1.31.0";
+
+/// SHA-256 of `bazelisk-linux-amd64` in [`GUEST_BAZELISK_VERSION`].
+pub const GUEST_BAZELISK_SHA256_AMD64: &str =
+    "37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1";
+
+/// SHA-256 of `bazelisk-linux-arm64` in [`GUEST_BAZELISK_VERSION`].
+pub const GUEST_BAZELISK_SHA256_ARM64: &str =
+    "202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf";
+
+/// Where the guest's bazelisk is installed: on the nix-free `PATH` of `scripts/bazel-run.sh`.
+pub const GUEST_BAZELISK_PATH: &str = "/usr/local/bin/bazelisk";
+
+const BAZELISK_DOWNLOAD_URL: &str = "https://github.com/bazelbuild/bazelisk/releases/download";
+
+/// Writes the guest checkout's `user.bazelrc`, turning on the repository's `ci` Bazel config: no
+/// disk cache (it would hold a second copy of every output on the guest's disk; the output base
+/// is what makes a later build incremental), download retries for a slirp connection that drops,
+/// and the longer crate resolution timeout.
+pub const GUEST_BAZEL_CONFIG_COMMAND: &str = "echo \"common --config=ci\" > user.bazelrc";
+
+/// The shell command that gives a Debian guest what `./release` needs beyond its base image:
+/// `pkg-config`, and the pinned bazelisk at [`GUEST_BAZELISK_PATH`].
+///
+/// Run as root. It is a subshell, so under `set -e` a download that does not match the pinned
+/// SHA-256 ends the provisioning script and the bake fails. A guest that already holds the
+/// pinned launcher downloads nothing. It contains no single quote, so it can be passed to
+/// `sh -c` inside one pair of them.
+pub fn release_prerequisites_command() -> String {
+    format!(
+        "( {{ command -v pkg-config >/dev/null || {{ apt-get update -qq && \
+         apt-get install -y -qq pkg-config; }}; }} && \
+         case \"$(dpkg --print-architecture)\" in \
+         amd64) arch=amd64 sum={GUEST_BAZELISK_SHA256_AMD64} ;; \
+         arm64) arch=arm64 sum={GUEST_BAZELISK_SHA256_ARM64} ;; \
+         *) echo \"no pinned bazelisk for this architecture\" >&2; false ;; \
+         esac && \
+         {{ echo \"$sum  {GUEST_BAZELISK_PATH}\" | sha256sum --check --status 2>/dev/null || \
+         {{ download=$(mktemp) && \
+         curl -fsSL -o \"$download\" \
+         {BAZELISK_DOWNLOAD_URL}/{GUEST_BAZELISK_VERSION}/bazelisk-linux-$arch && \
+         echo \"$sum  $download\" | sha256sum --check - && \
+         install -m 0755 \"$download\" {GUEST_BAZELISK_PATH} && \
+         rm -f \"$download\"; }}; }} )"
+    )
+}
 
 /// Install-time defaults of `./install` (`INSTALL_PREFIX=/usr/local`). The generated
 /// daemon config has to name them itself: `./install` only substitutes its
@@ -118,11 +167,11 @@ pub struct TddyHostSpec {
 ///
 /// 1. Mount the operator's working copy read-only from the reserved 9p tag.
 /// 2. Copy it into a writable checkout and enter it.
-/// 3. Install Nix, because `./release` and `./install` are defined in terms of the repo's
-///    nix dev shell.
-/// 4. `./release` — the Rust binaries.
-/// 5. `bun run build` — the web bundle, which step 6 copies.
-/// 6. `./install --systemd` — binaries, units, and service start.
+/// 3. Install what `./release` needs: `pkg-config` and the pinned bazelisk.
+/// 4. Install Nix, because the web build and `./install` run in the repo's nix dev shell.
+/// 5. `./release` — the Rust binaries, built with Bazel outside that shell.
+/// 6. `bun run build` — the web bundle, which step 7 copies.
+/// 7. `./install --systemd` — binaries, units, and service start.
 pub fn tddy_host_user_data(spec: &TddyHostSpec) -> CloudInitUserData {
     CloudInitUserData {
         hostname: Some(spec.hostname.clone()),
@@ -135,12 +184,14 @@ pub fn tddy_host_user_data(spec: &TddyHostSpec) -> CloudInitUserData {
             lock_passwd: None,
         }],
         // Everything the build needs *before* Nix exists: curl + ca-certificates fetch the
-        // installer, xz-utils unpacks its tarball, rsync copies the share, and git backs
-        // both the flake and cargo's dependency fetches.
+        // installer and bazelisk, xz-utils unpacks the installer's tarball, rsync copies the
+        // share, git backs both the flake and Bazel's git dependencies, and pkg-config is what
+        // some of the `-sys` build scripts probe the host with.
         packages: vec![
             "ca-certificates".to_string(),
             "curl".to_string(),
             "git".to_string(),
+            "pkg-config".to_string(),
             "rsync".to_string(),
             "xz-utils".to_string(),
         ],
@@ -247,9 +298,10 @@ fn provisioning_runcmd() -> Vec<String> {
         // handed, not a revision it could check out.
         format!(
             "rsync -a --exclude=/.git --exclude=/.nix-profile --exclude=/target \
-             --exclude=/node_modules {GUEST_SOURCE_MOUNT}/ {GUEST_CHECKOUT_DIR}/ && cd \
-             {GUEST_CHECKOUT_DIR}"
+             --exclude=/node_modules --exclude=/user.bazelrc {GUEST_SOURCE_MOUNT}/ \
+             {GUEST_CHECKOUT_DIR}/ && cd {GUEST_CHECKOUT_DIR}"
         ),
+        release_prerequisites_command(),
         // `HOME` is exported explicitly for every Nix-touching step: cloud-init runs
         // `runcmd` with a minimal environment that has none, and the installer refuses
         // outright with `install: $HOME is not set` — *after* downloading its tarball, so
@@ -260,7 +312,7 @@ fn provisioning_runcmd() -> Vec<String> {
              {NIX_INSTALLER_PATH} --daemon --yes --nix-extra-conf-file \
              {GUEST_NIX_EXTRA_CONF_PATH}"
         ),
-        format!("export HOME=/root && {SOURCE_NIX_PROFILE} && ./release"),
+        format!("export HOME=/root && {GUEST_BAZEL_CONFIG_COMMAND} && ./release"),
         format!(
             "export HOME=/root && {SOURCE_NIX_PROFILE} && ./dev bun install && ./dev bun run build"
         ),
