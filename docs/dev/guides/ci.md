@@ -327,8 +327,9 @@ everything that depends on them — still builds, and that the hermetic tests am
   `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the job installs
-  only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
-  `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
+  only `pkg-config` and `zsh`. `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel
+  assembles from pinned packages ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); the job installs no
+  GTK or WebKit package.
 - **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
   cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
   `Cargo.toml`, `.bazelrc` and the check's own files); `scripts/bazel-acceptance.sh` builds and tests that

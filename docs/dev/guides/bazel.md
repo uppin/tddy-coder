@@ -33,6 +33,7 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `BUILD.bazel` (root) | Exports `Cargo.toml` and `Cargo.lock` to crate_universe |
 | `bazel/rust.bzl` | The `tddy_rust_crate` macro |
 | `bazel/protoc.bzl`, `//bazel:protoc` | The protoc file of the registered proto toolchain, for build scripts |
+| `bazel/linux_desktop_sysroot.bzl`, `bazel/linux-desktop-packages.json` | `tddy-desktop`'s own Linux sysroot ([The desktop sysroot](#the-desktop-sysroot)) |
 | `bazel/linux_sysroot.bzl`, `//bazel:linux_sysroot` | Pinned Debian Bullseye sysroot (`libpipewire-0.3`, `libspa-0.2`, `libxcb`, `libX11`, `libglib-2.0`, `libEGL`, `libgbm`, `libwayland-*`) for Linux build scripts (empty on macOS) |
 | `bazel/libclang.bzl`, `//bazel:libclang` | Pinned Debian Bullseye `libclang1-11` `.deb` bundle for `bindgen` on Linux (pure Python stdlib extractor; empty on macOS) |
 | `packages/<crate>/BUILD.bazel` | One call to `tddy_rust_crate` per crate on Bazel |
@@ -156,11 +157,8 @@ whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual d
 required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
 runner (`ubuntu-24.04`, operator decision 2026-12-25). The job installs **no C toolchain and no `-dev`
 packages**: clang, `libclang`, fontconfig and the PipeWire / SPA / GLib / Wayland / GBM / EGL / XCB sysroot come from
-Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK stack either: under Bazel
-`tddy-desktop` is macOS-only (#1348, below), and `--config=ci` sets `--skip_incompatible_explicit_targets`, because the
-selection lists the labels `bazel query` reports — query does not evaluate `target_compatible_with`, so the list names
-`tddy-desktop`'s Linux-incompatible targets explicitly, and an explicit incompatible label fails analysis where a
-wildcard skips it. From apt the job adds only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
+Bazel's hermetic Linux toolchain (#1369), so the check depends on #1369. No WebKitGTK or GTK package either: `tddy-desktop` builds
+against [its own sysroot](#the-desktop-sysroot), which Bazel assembles. From apt the job adds only `pkg-config` and `zsh`, the login shell `tddy-agent-launch`'s Coder
 back-channel test starts. `libva-dev` is not installed: under #1369 `webrtc-sys` runs with no host `pkg-config`, so it
 builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
@@ -361,19 +359,45 @@ resting state, and each TODO says what it would take.
 
 Every crate of the Rust workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being
 `tddy-desktop` (`packages/tddy-desktop/src-tauri`). What is still out is listed per crate in `docs/dev/todo/`:
-excluded tests (LiveKit-container suites and the like) and one platform.
+excluded tests (LiveKit-container suites and the like).
 
-**`tddy-desktop` builds on Bazel on macOS only, in dev mode.** On Linux every target but its Cargo file group is
-`target_compatible_with` `@platforms//:incompatible`: wry links `webkit2gtk-4.1`, `libsoup-3.0` and
-`javascriptcoregtk-4.1`, which do not exist for the Debian Bullseye sysroot of the hermetic Linux toolchain, and linking
-the host's copies mixes host glibc into the link. A Linux `bazel build //...` skips the targets; cargo builds the app
-there (`docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md` has the evidence and what would close it). Its
-acceptance list uses `macos-build` / `macos-test` lines, which `scripts/bazel-acceptance.sh` builds or runs on macOS
-and only names elsewhere. Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
+**`tddy-desktop` builds on Bazel on macOS and Linux, in dev mode.** On Linux wry links `webkit2gtk-4.1`,
+`libsoup-3.0` and `javascriptcoregtk-4.1`, which no other target needs: see [The desktop sysroot](#the-desktop-sysroot).
+Two things make `tauri-build` work in a `cargo_build_script`: `build.rs` runs it in a writable
 Cargo-shaped copy of the manifest under `OUT_DIR` when `OUT_DIR` has no `build` ancestor (`src/build_staging.rs`) and
 copies its outputs back, and `tddy_rust_crate(build_script_link_crates = […])` hands it the `DEP_TAURI_DEV` and plugin
 permission files that cargo gives a direct dependent of a `links` crate. `tauri build` packaging, signing and the
 embedded `tddy-web/dist` stay on cargo (`./release --desktop`).
+
+## The desktop sysroot
+
+The Debian Bullseye sysroot every Linux target builds against has no WebKitGTK 4.1 and cannot: Debian ships it from
+bookworm, against a newer glibc and GLib. `tddy-desktop` alone builds against a second sysroot, assembled from pinned
+Ubuntu 22.04 packages. Its glibc is 2.35, the floor the desktop bundles have already, because CI builds them on
+ubuntu-22.04. Every other binary keeps Bullseye and its glibc 2.31 floor.
+
+- **Pins**: `bazel/linux-desktop-packages.json` names every package of both architectures by `snapshot.ubuntu.com`
+  URL and SHA-256. A snapshot URL serves that file for good; a mirror path disappears at the next security update.
+- **Regenerating**: `bun scripts/linux-desktop-packages.ts --snapshot <YYYYMMDDTHHMMSSZ>` takes the newer packages of
+  that moment; without `--snapshot` it reproduces the committed list. It follows `Depends` from the `ROOTS` named in the
+  script, and leaves out what puts nothing into a sysroot (`LEFT_OUT`). A crate that needs a further library adds its
+  `-dev` package to `ROOTS`.
+- **Assembly**: `bazel/linux_desktop_sysroot.bzl` downloads and unpacks them into
+  `linux_desktop_sysroot_{amd64,arm64}` (~425 MB, fetched only for the architecture being built; host `python3` runs
+  `bazel/linux_desktop_sysroot_prune.py`, which keeps the headers and libraries and makes every symlink relative).
+- **Reaching it**: `MODULE.bazel` registers a second `cc.target` per architecture whose sysroot is that repository
+  (`override_repo` puts it in place of an archive that is never fetched). Those toolchains are compatible only with a
+  platform that names `//bazel:ubuntu_desktop_sysroot`: `//bazel:desktop_x86_64` and `:desktop_aarch64`.
+  `tddy_rust_crate(platform = …)` transitions `tddy-desktop`'s binary and tests to one, dependencies included, so the
+  whole program is compiled and linked against one glibc. The library takes no transition: compiling it links nothing.
+- **`pkg-config`**: the GTK and WebKit `-sys` build scripts run the sysroot's own `pkgconf`, over the sysroot's `.pc`
+  files (`//bazel:desktop_pkg_config`, `PKG_CONFIG` in `MODULE.bazel`). The host's `pkg-config` and `.pc` files are
+  never read, whether or not the host has GTK development packages.
+- **Tests** run on the host: a toolchain of `default_test_toolchain_type` (`bazel/BUILD.bazel`) lets Bazel run what
+  was built for a desktop platform, which no execution platform matches constraint for constraint. None of the desktop
+  tests loads a GTK or WebKit library (the linker drops what a test binary does not reference), so they run on a host
+  with no such package. A test that opened a window would need WebKitGTK and a display on the host.
+- **Running the built binary** takes the host's own WebKitGTK, as a cargo build does.
 
 **`webrtc-sys` (LiveKit's WebRTC FFI) links a prebuilt libwebrtc that its build script would download from GitHub; Bazel pins it instead.** `bazel/libwebrtc.bzl` declares the four host archives
 (`webrtc-a545de4`, the tag `webrtc-sys-build` 0.3.21 hard-codes in `Cargo.lock`; `scripts/webrtc-prebuilt.test.ts` fails when the two drift) by SHA-256;
