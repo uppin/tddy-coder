@@ -9,7 +9,7 @@ mod common;
 use std::sync::Arc;
 
 use tddy_core::output::create_session_dir_in_on;
-use tddy_core::workflow::build_context_header;
+use tddy_core::workflow::build_context_header_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
 use tddy_workflow_recipes::SessionArtifactManifest;
@@ -36,11 +36,12 @@ async fn artifacts_subdir_used_for_new_sessions() {
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let storage_dir_for_cleanup = storage_dir.clone();
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let session_dir =
@@ -156,7 +157,7 @@ fn context_header_uses_recipe_artifact_basenames() {
     std::fs::create_dir_all(dir.join("artifacts")).unwrap();
     std::fs::write(dir.join("artifacts").join("PRD.md"), "# PRD").unwrap();
 
-    let header = build_context_header(Some(&dir), None, &basenames);
+    let header = build_context_header_on(&tddy_fs::DiskFs, Some(&dir), None, &basenames);
 
     // Then
     assert!(

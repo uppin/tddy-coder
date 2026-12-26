@@ -35,11 +35,12 @@ async fn acceptance_tests_workflow_reads_session_dir_and_invokes_backend_with_re
 
     let storage_dir = std::env::temp_dir().join(format!("tddy-at-engine-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -85,11 +86,12 @@ async fn acceptance_tests_workflow_transitions_through_acceptance_testing_to_rea
 
     let storage_dir = std::env::temp_dir().join(format!("tddy-at-engine-2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -127,11 +129,12 @@ async fn acceptance_tests_workflow_returns_error_when_session_dir_missing_prd() 
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-at-engine-no-prd-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -155,11 +158,12 @@ async fn acceptance_tests_workflow_returns_error_when_session_file_missing() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-at-engine-no-session-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -189,11 +193,12 @@ async fn acceptance_tests_workflow_passes_goal_allowlist_to_invoke_request() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-at-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -230,11 +235,12 @@ async fn plan_workflow_passes_goal_to_invoke_request() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-plan-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When
@@ -269,11 +275,12 @@ async fn acceptance_tests_workflow_writes_acceptance_tests_md_to_session_dir() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-at-engine-writes-md-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let context = ctx_acceptance_tests(session_dir.clone(), Some(output_dir), None, false);
@@ -331,11 +338,12 @@ async fn plan_workflow_writes_session_file_to_output_directory() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // When

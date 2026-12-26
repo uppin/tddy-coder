@@ -28,7 +28,7 @@ pub struct BackendInvokeTask {
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
     goal_requires_tddy_tools_submit: bool,
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BackendInvokeTask {
@@ -43,7 +43,7 @@ impl BackendInvokeTask {
         backend: Arc<dyn CodingBackend>,
         recipe: Arc<dyn WorkflowRecipe>,
         goal_requires_tddy_tools_submit: bool,
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             id: id.into(),
@@ -63,7 +63,7 @@ impl BackendInvokeTask {
         goal_id: GoalId,
         recipe: Arc<dyn WorkflowRecipe>,
         backend: Arc<dyn CodingBackend>,
-        fs: Arc<dyn tddy_fs::Fs>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let hints = recipe.goal_hints(&goal_id).unwrap_or_else(|| {
             panic!(
@@ -263,7 +263,7 @@ impl Task for BackendInvokeTask {
                     if !tid.trim().is_empty() {
                         context.set_sync("codex_thread_id", tid.clone());
                         if let Some(ref sd) = session_dir {
-                            crate::backend::write_codex_thread_id_file(&tddy_fs::DiskFs, sd, tid);
+                            crate::backend::write_codex_thread_id_file(&*self.fs, sd, tid);
                         }
                     }
                 }

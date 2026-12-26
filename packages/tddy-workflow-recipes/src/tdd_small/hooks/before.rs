@@ -52,6 +52,7 @@ pub(crate) fn before_merged_red(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),
@@ -122,6 +123,7 @@ pub(crate) fn before_refactor(
         .or_else(|| context.get_sync("output_dir"));
     let ctx_artifacts = manifest.context_header_filenames();
     let prompt = prepend_context_header(
+        &tddy_fs::DiskFs,
         prompt,
         Some(session_dir),
         repo_dir.as_deref(),

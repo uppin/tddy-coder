@@ -15947,7 +15947,7 @@ dependencies = [
  "serde_yaml",
  "tddy-agent-backend",
  "tddy-changeset",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-graph",
  "tddy-session-store",

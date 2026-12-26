@@ -76,6 +76,7 @@ pub async fn run_agent_session(config: AgentSessionConfig) {
     let start = start_goal.unwrap_or_else(|| recipe.start_goal());
 
     let controller = Arc::new(WorkflowController::new_at(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         recipe.clone(),
         graph,
         session_dir.clone(),

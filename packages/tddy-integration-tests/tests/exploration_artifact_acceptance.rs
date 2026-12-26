@@ -56,11 +56,12 @@ fn engine_with_backend(backend: Arc<MockBackend>, label: &str) -> WorkflowEngine
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    WorkflowEngine::new(
+    WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     )
 }
 

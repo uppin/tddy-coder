@@ -53,7 +53,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
         }),
         ..Changeset::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &child_dir, &child_cs).unwrap();
+    write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &child_cs).unwrap();
 
     // Orchestrator: n1 linked to child_id, child_state not yet mirrored
     let orch_cs = Changeset {
@@ -79,7 +79,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
         ..Default::default()
     });
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
         orch_cs,
         orch_cs_stack.clone(),
@@ -87,7 +87,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
 
     // When
     sync_stack_node_from_child(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
         &sessions_home,
         "n1",
@@ -96,7 +96,7 @@ fn sync_stack_node_reflects_child_state_and_pr_status() {
 
     // Then
     let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
     );
     let _ = fs::remove_dir_all(&base);
@@ -157,24 +157,28 @@ fn update_stack_atomic_applies_mutation_and_writes_back() {
         ..Default::default()
     });
     tddy_changeset::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
         cs,
         cs_stack.clone(),
     );
 
     // When — mutate the stack atomically
-    update_stack_atomic(std::sync::Arc::new(tddy_fs::DiskFs), &orch_dir, |stack| {
-        stack.version = 2;
-        if let Some(n) = stack.nodes.iter_mut().find(|n| n.node_id == "n1") {
-            n.branch = Some("feature/mutated".into());
-        }
-    })
+    update_stack_atomic(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &orch_dir,
+        |stack| {
+            stack.version = 2;
+            if let Some(n) = stack.nodes.iter_mut().find(|n| n.node_id == "n1") {
+                n.branch = Some("feature/mutated".into());
+            }
+        },
+    )
     .expect("update_stack_atomic must succeed");
 
     // Then
     let stack = tddy_changeset::work_queue_fixtures::stack_on_disk(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &orch_dir,
     );
     let _ = fs::remove_dir_all(&base);

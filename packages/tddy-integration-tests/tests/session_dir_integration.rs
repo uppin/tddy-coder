@@ -104,11 +104,12 @@ async fn plan_goal_keeps_the_pre_created_session_dir() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     // Entry layer creates `{session_base}/sessions/{uuid}/` before plan; workflow must not allocate.
