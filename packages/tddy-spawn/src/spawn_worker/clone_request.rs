@@ -25,6 +25,7 @@ impl CloneRequest {
     /// throttled line of git's progress.
     pub(super) fn run(
         &self,
+        fs: &dyn tddy_fs_contract::Fs,
         on_started: impl FnOnce(u32),
         on_progress: impl FnMut(GitProgress),
     ) -> anyhow::Result<()> {
@@ -34,7 +35,7 @@ impl CloneRequest {
             .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
         clone_with_progress(
-            &tddy_fs::DiskFs,
+            fs,
             &self.os_user,
             &self.git_url,
             Path::new(&self.destination),

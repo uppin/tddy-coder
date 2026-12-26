@@ -23,7 +23,6 @@ use tddy_core::{default_log_config, resolve_logger, LogConfig};
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths;
-use tddy_fs::Fs as _;
 
 #[cfg(unix)]
 use tddy_daemon_kernel::pre_exec_stages::StagedCommand;
@@ -112,13 +111,8 @@ pub fn child_log_yaml_tuning(daemon_log: Option<&LogConfig>) -> (String, String)
 /// callers then fall back to [`child_log_yaml_tuning`]-based synthesis. The block is passed through
 /// verbatim (as `serde_yaml::Value`) so it doesn't depend on `LogConfig` implementing `Serialize`.
 /// File paths inside it resolve against the child's cwd (the session repo root).
-pub fn coder_log_config_yaml(coder_config_path: Option<&Path>) -> Option<String> {
-    coder_log_config_yaml_on(&tddy_fs::DiskFs, coder_config_path)
-}
-
-/// [`coder_log_config_yaml`] through the filesystem port.
 pub fn coder_log_config_yaml_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     coder_config_path: Option<&Path>,
 ) -> Option<String> {
     let path = coder_config_path?;
@@ -162,7 +156,7 @@ pub fn coder_log_config_yaml_on(
 
 #[cfg(test)]
 mod coder_log_config_yaml_tests {
-    use super::coder_log_config_yaml;
+    use super::coder_log_config_yaml_on;
     use std::io::Write;
 
     fn write_temp(contents: &str) -> tempfile::TempPath {
@@ -173,19 +167,19 @@ mod coder_log_config_yaml_tests {
 
     #[test]
     fn none_when_no_path_configured() {
-        assert!(coder_log_config_yaml(None).is_none());
+        assert!(coder_log_config_yaml_on(&tddy_fs_testing::DiskFs, None).is_none());
     }
 
     #[test]
     fn none_when_file_has_no_log_section() {
         let path = write_temp("daemon: true\nmouse: true\n");
-        assert!(coder_log_config_yaml(Some(path.as_ref())).is_none());
+        assert!(coder_log_config_yaml_on(&tddy_fs_testing::DiskFs, Some(path.as_ref())).is_none());
     }
 
     #[test]
     fn none_when_path_missing() {
         let missing = std::path::Path::new("/no/such/coder-config-xyz.yaml");
-        assert!(coder_log_config_yaml(Some(missing)).is_none());
+        assert!(coder_log_config_yaml_on(&tddy_fs_testing::DiskFs, Some(missing)).is_none());
     }
 
     #[test]
@@ -214,7 +208,8 @@ log:
         );
 
         // When
-        let yaml = coder_log_config_yaml(Some(path.as_ref())).expect("log block extracted");
+        let yaml = coder_log_config_yaml_on(&tddy_fs_testing::DiskFs, Some(path.as_ref()))
+            .expect("log block extracted");
 
         // Then — only the log block is emitted (no daemon/github keys leak into the child config)…
         let doc: serde_yaml::Value = serde_yaml::from_str(&yaml).expect("valid yaml");
@@ -330,7 +325,7 @@ pub fn child_logs_base_dir(
 
 #[cfg(unix)]
 fn create_child_log_config_and_streams(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     logs_base_dir: &Path,
     session_id: &str,
     child_log_level: &str,
@@ -472,7 +467,7 @@ pub struct SpawnOptions<'a> {
     /// (empty when the project resolves to none, which leaves the checkout's own identity in force).
     ///
     /// **Never a credential.** Only [`SESSION_GIT_ENVIRONMENT_KEYS`] are accepted
-    /// ([`plan_session_child`] refuses anything else), because this rides the supervisor wire,
+    /// ([`plan_session_child_on`] refuses anything else), because this rides the supervisor wire,
     /// whose `env` carries arbitrary variables. The account's token reaches a session's tools per
     /// call, over the toolcall socket — never through the child's environment.
     pub git_environment: &'a [(String, String)],
@@ -653,8 +648,13 @@ pub struct SpawnResult {
 
 /// Clone a git repository as the given OS user. If `destination` already exists, skips clone.
 #[cfg(unix)]
-pub fn clone_as_user(os_user: &str, git_url: &str, destination: &Path) -> anyhow::Result<()> {
-    clone_as_user_with_env(os_user, git_url, destination, &[])
+pub fn clone_as_user(
+    fs: &dyn tddy_fs_contract::Fs,
+    os_user: &str,
+    git_url: &str,
+    destination: &Path,
+) -> anyhow::Result<()> {
+    clone_as_user_with_env(fs, os_user, git_url, destination, &[])
 }
 
 /// Clone a git repository as the given OS user with extra environment variables carried into the
@@ -667,13 +667,14 @@ pub fn clone_as_user(os_user: &str, git_url: &str, destination: &Path) -> anyhow
 /// (no supervisor) sets them directly, having already dropped privilege to the target user.
 #[cfg(unix)]
 pub fn clone_as_user_with_env(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     git_url: &str,
     destination: &Path,
     extra_env: &[(&str, &str)],
 ) -> anyhow::Result<()> {
     crate::clone_run::clone_with_progress(
-        &tddy_fs::DiskFs,
+        fs,
         os_user,
         git_url,
         destination,
@@ -684,12 +685,18 @@ pub fn clone_as_user_with_env(
 }
 
 #[cfg(not(unix))]
-pub fn clone_as_user(_os_user: &str, _git_url: &str, _destination: &Path) -> anyhow::Result<()> {
+pub fn clone_as_user(
+    _fs: &dyn tddy_fs_contract::Fs,
+    _os_user: &str,
+    _git_url: &str,
+    _destination: &Path,
+) -> anyhow::Result<()> {
     anyhow::bail!("clone_as_user is only supported on Unix")
 }
 
 #[cfg(not(unix))]
 pub fn clone_as_user_with_env(
+    _fs: &dyn tddy_fs_contract::Fs,
     _os_user: &str,
     _git_url: &str,
     _destination: &Path,
@@ -757,18 +764,8 @@ pub const AGENT_DEF_FILENAME: &str = "agent-def.json";
 /// Write a tool session's provider route (`tddy_core::provider_route_file`) to
 /// `<session_dir>/provider-route.json`, owner-only and owned by `os_user`, and return its path —
 /// the same treatment the agent definition's file gets, because it carries a credential too.
-#[cfg(unix)]
-pub fn write_provider_route_file(
-    session_dir: &Path,
-    route_json: &str,
-    os_user: &str,
-) -> anyhow::Result<PathBuf> {
-    write_provider_route_file_on(&tddy_fs::DiskFs, session_dir, route_json, os_user)
-}
-
-/// [`write_provider_route_file`] through the filesystem port.
 pub fn write_provider_route_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     route_json: &str,
     os_user: &str,
@@ -799,7 +796,7 @@ pub fn write_provider_route_file_on(
 /// looser permissions.
 #[cfg(unix)]
 fn write_agent_def_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     def_json: &str,
     target: &TargetAccount,
@@ -819,7 +816,7 @@ fn write_agent_def_file(
 /// route both carry a credential, so both go through here.
 #[cfg(unix)]
 fn write_owner_only_session_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     file_name: &str,
     contents: &str,
@@ -871,37 +868,9 @@ fn push_flag(args: &mut Vec<String>, name: &str, value: &str) {
 ///
 /// Performs the I/O a decision needs — resolving the account, writing the child's `--config`,
 /// picking a free gRPC port — but never forks. See [`SessionChildPlan`].
-#[cfg(unix)]
-#[allow(clippy::too_many_arguments)] // Mirrors spawn_as_user's spawn-time argument bundle.
-pub fn plan_session_child(
-    os_user: &str,
-    tool_path: &str,
-    tddy_data_dir: &Path,
-    repo_path: &Path,
-    livekit: &LiveKitCreds,
-    opts: SpawnOptions<'_>,
-    child_log_level: &str,
-    child_log_format: &str,
-    coder_log_config_yaml: Option<&str>,
-) -> anyhow::Result<SessionChildPlan> {
-    plan_session_child_on(
-        &tddy_fs::DiskFs,
-        os_user,
-        tool_path,
-        tddy_data_dir,
-        repo_path,
-        livekit,
-        opts,
-        child_log_level,
-        child_log_format,
-        coder_log_config_yaml,
-    )
-}
-
-/// [`plan_session_child`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
 pub fn plan_session_child_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     tool_path: &str,
     tddy_data_dir: &Path,
@@ -948,7 +917,7 @@ pub fn plan_session_child_on(
 
     let home = Path::new(&target.home);
     let user_cfg = home.join(".tddy").join("config.yaml");
-    let path_extra = user_paths::spawn_path_extra_for_home(home);
+    let path_extra = user_paths::spawn_path_extra_for_home(fs, home);
     if let Some(ref extra) = path_extra {
         log::info!(
             "spawner: child PATH prepends spawn_path_extra from {}: {}",
@@ -1101,7 +1070,7 @@ pub fn plan_session_child_on(
 // this crate naming an agent
 // (docs/dev/todo/2026-11-11-workflow-spawn-without-agent-records-no-usage-context.md).
 fn record_workflow_usage_context(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     session_id: &str,
     home: &Path,
@@ -1121,7 +1090,7 @@ fn record_workflow_usage_context(
         )
     })?;
     tddy_usage::write_usage_context_on(
-        &tddy_fs::DiskFs,
+        fs,
         &session_dir,
         &tddy_usage::UsageContextFile {
             spec_id: spec_id.to_string(),
@@ -1142,6 +1111,7 @@ fn record_workflow_usage_context(
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)] // os_user/tool_path/tddy_data_dir/repo_path/livekit/opts/log level+format; a struct would obscure call sites for a spawn-time argument bundle.
 pub fn spawn_as_user(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     tool_path: &str,
     tddy_data_dir: &Path,
@@ -1154,6 +1124,7 @@ pub fn spawn_as_user(
     startup: StartupWatch,
 ) -> anyhow::Result<SpawnResult> {
     spawn_as_user_reporting(
+        fs,
         os_user,
         tool_path,
         tddy_data_dir,
@@ -1173,6 +1144,7 @@ pub fn spawn_as_user(
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)] // Mirrors `spawn_as_user`, plus the exit report.
 pub(crate) fn spawn_as_user_reporting(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     tool_path: &str,
     tddy_data_dir: &Path,
@@ -1197,7 +1169,8 @@ pub(crate) fn spawn_as_user_reporting(
         env,
         target,
         logs,
-    } = plan_session_child(
+    } = plan_session_child_on(
+        fs,
         os_user,
         tool_path,
         tddy_data_dir,
@@ -1323,7 +1296,7 @@ pub(crate) fn spawn_as_user_reporting(
     };
 
     if let Some(status) = early_exit {
-        let stderr_tail = tddy_fs::DiskFs
+        let stderr_tail = fs
             .read_to_string(&logs.stderr_path)
             .map(|s| tail_lines(&s, 20))
             .unwrap_or_default();
@@ -1359,6 +1332,7 @@ pub(crate) fn spawn_as_user_reporting(
 #[cfg(not(unix))]
 #[allow(clippy::too_many_arguments)] // Mirrors the #[cfg(unix)] spawn_as_user signature.
 pub fn spawn_as_user(
+    _fs: &dyn tddy_fs_contract::Fs,
     _os_user: &str,
     _tool_path: &str,
     _tddy_data_dir: &Path,
@@ -1376,6 +1350,7 @@ pub fn spawn_as_user(
 #[cfg(not(unix))]
 #[allow(clippy::too_many_arguments)] // Mirrors the #[cfg(unix)] spawn_as_user_reporting signature.
 pub(crate) fn spawn_as_user_reporting(
+    _fs: &dyn tddy_fs_contract::Fs,
     _os_user: &str,
     _tool_path: &str,
     _tddy_data_dir: &Path,

@@ -33,6 +33,7 @@ fn a_clone_as_another_user_from_a_non_root_process_fails_fast_naming_both_users(
     // When
     std::thread::spawn(move || {
         let _ = finished.send(tddy_spawn::spawner::clone_as_user_with_env(
+            &tddy_fs_testing::DiskFs,
             "root",
             "https://example.invalid/never-fetched.git",
             &target,

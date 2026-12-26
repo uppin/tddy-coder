@@ -34,12 +34,13 @@ async fn a_daemon_holding_only_a_public_client_id_registers_its_auth_service() {
     let (config, _dir) = a_daemon_with_a_client_id_and_no_secret();
 
     // When its auth entries are built
-    let registered: Vec<&str> = build_auth_entries(&config, "127.0.0.1", 8080)
-        .expect("a daemon with github configured builds its auth entries")
-        .entries
-        .iter()
-        .map(|entry| entry.name)
-        .collect();
+    let registered: Vec<&str> =
+        build_auth_entries(&config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
+            .expect("a daemon with github configured builds its auth entries")
+            .entries
+            .iter()
+            .map(|entry| entry.name)
+            .collect();
 
     // Then sign-in is served, because the flow it serves needs no secret
     assert!(
@@ -217,11 +218,14 @@ fn a_daemon_configured_with(github: &str) -> (DaemonConfig, tempfile::TempDir) {
         format!("- github_user: \"{THE_LOGIN}\"\n  os_user: \"{THE_LOGIN}-os\"\n"),
     )
     .expect("the users file is written");
-    (DaemonConfig::load(&path).expect("the config loads"), dir)
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    build_auth_entries(config, "127.0.0.1", 8080)
+    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a daemon with github configured builds its auth entries")
         .entries
         .into_iter()

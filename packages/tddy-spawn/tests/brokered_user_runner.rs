@@ -21,7 +21,8 @@ fn current_os_user() -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_brokered_run_returns_the_programs_stdout_and_exit() {
     // Given an unsupervised runner asked to run a program as this process's own user
-    let runner = BackendUserRunner::new(SpawnBackendChoice::ForkedWorker);
+    let runner =
+        BackendUserRunner::new(SpawnBackendChoice::ForkedWorker, tddy_fs_testing::disk_fs());
     let user = current_os_user();
 
     // When it runs `id -un`
@@ -42,9 +43,12 @@ async fn a_brokered_run_returns_the_programs_stdout_and_exit() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_supervised_run_that_the_supervisor_refuses_fails_readably() {
     // Given a supervised runner whose supervisor socket does not exist
-    let runner = BackendUserRunner::new(SpawnBackendChoice::Supervisor {
-        socket_path: "/nonexistent/tddy-supervisor.sock".into(),
-    });
+    let runner = BackendUserRunner::new(
+        SpawnBackendChoice::Supervisor {
+            socket_path: "/nonexistent/tddy-supervisor.sock".into(),
+        },
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When it is asked to run as another user, Then the refusal names the supervisor —
     // never a silent run as this process's own user
@@ -61,7 +65,8 @@ async fn a_supervised_run_that_the_supervisor_refuses_fails_readably() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_brokered_run_returns_the_programs_stderr_alongside_stdout() {
     // Given an unsupervised runner asked to run a command that writes to both stdout and stderr
-    let runner = BackendUserRunner::new(SpawnBackendChoice::ForkedWorker);
+    let runner =
+        BackendUserRunner::new(SpawnBackendChoice::ForkedWorker, tddy_fs_testing::disk_fs());
     let user = current_os_user();
 
     // When it runs a shell command emitting both streams

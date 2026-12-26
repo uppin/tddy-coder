@@ -83,8 +83,11 @@ async fn a_daemon_admits_the_token_it_minted_itself_before_publishing_anything()
 /// A daemon with a keypair of its own, persisted where a restart would find it.
 fn a_daemon() -> DaemonSigningKey {
     let dir = tempfile::tempdir().expect("a temporary directory");
-    DaemonSigningKey::load_or_generate(&dir.path().join("signing_key.pem"))
-        .expect("a daemon generates a keypair on first use")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &dir.path().join("signing_key.pem"),
+    )
+    .expect("a daemon generates a keypair on first use")
 }
 
 fn a_daemon_that_has_published_its_key(fleet: &Arc<InMemoryKeyDirectory>) -> DaemonSigningKey {

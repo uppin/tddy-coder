@@ -6,7 +6,7 @@
 //! tests below stay here because they are this module's contract with its callers.
 
 pub use tddy_daemon_kernel::user_paths::{
-    load_tddy_user_config, spawn_path_extra_for_home, TddyUserHomeConfig,
+    load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig,
 };
 
 #[cfg(test)]
@@ -24,7 +24,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            spawn_path_extra_for_home(tmp.path()).as_deref(),
+            spawn_path_extra_for_home(&tddy_fs_testing::DiskFs, tmp.path()).as_deref(),
             Some("/opt/cursor/bin:/extra")
         );
     }
@@ -32,6 +32,9 @@ mod tests {
     #[test]
     fn missing_file_returns_none() {
         let tmp = tempfile::tempdir().unwrap();
-        assert_eq!(spawn_path_extra_for_home(tmp.path()), None);
+        assert_eq!(
+            spawn_path_extra_for_home(&tddy_fs_testing::DiskFs, tmp.path()),
+            None
+        );
     }
 }

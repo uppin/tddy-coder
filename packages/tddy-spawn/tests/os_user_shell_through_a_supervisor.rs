@@ -176,6 +176,7 @@ fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_clos
             SpawnBackendChoice::Supervisor {
                 socket_path: socket,
             },
+            tddy_fs_testing::disk_fs(),
         )
         .exec(ExecRequest::new(command))
         .await

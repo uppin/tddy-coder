@@ -72,24 +72,26 @@ pub struct PtyRuntime;
 
 impl PtyRuntime {
     pub async fn spawn(
+        fs: &dyn tddy_fs_contract::Fs,
         registry: &TaskRegistry,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
     ) -> Arc<TaskHandle> {
-        Self::spawn_with_exit_hook(registry, pty_registry, spec, ready_tx, None).await
+        Self::spawn_with_exit_hook(fs, registry, pty_registry, spec, ready_tx, None).await
     }
 
     /// [`spawn`](Self::spawn), running `exit_hook` when the process has exited, before the terminal
     /// leaves the PTY registry (see [`tddy_pty::PtyExitHook`]).
     pub async fn spawn_with_exit_hook(
+        fs: &dyn tddy_fs_contract::Fs,
         registry: &TaskRegistry,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
         exit_hook: Option<tddy_pty::PtyExitHook>,
     ) -> Arc<TaskHandle> {
-        match resolve_final_argv_env(&spec) {
+        match resolve_final_argv_env(fs, &spec) {
             Ok((argv, env)) => {
                 let core = tddy_pty::PtySpawnSpec {
                     argv,
@@ -150,14 +152,18 @@ type ResolvedArgvEnv = (Vec<String>, Vec<(String, String)>);
 /// argv is front-loaded with a `setpriv` privilege drop — or the spawn is refused with the kernel's
 /// `CannotBecomeUser` when this daemon is not root, the same refusal the tmux listing makes.
 #[cfg(unix)]
-fn resolve_final_argv_env(spec: &PtySpawnSpec) -> Result<ResolvedArgvEnv, String> {
-    resolve_final_argv_env_as(spec, &EffectiveIdentity::current())
+fn resolve_final_argv_env(
+    fs: &dyn tddy_fs_contract::Fs,
+    spec: &PtySpawnSpec,
+) -> Result<ResolvedArgvEnv, String> {
+    resolve_final_argv_env_as(fs, spec, &EffectiveIdentity::current())
 }
 
 /// [`resolve_final_argv_env`] with the daemon's identity passed in, so the refusal is testable on
 /// a host where the test is not root.
 #[cfg(unix)]
 fn resolve_final_argv_env_as(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &PtySpawnSpec,
     current: &EffectiveIdentity,
 ) -> Result<ResolvedArgvEnv, String> {
@@ -170,7 +176,7 @@ fn resolve_final_argv_env_as(
             let target = resolve_target_account(user)
                 .map_err(|e| format!("cannot resolve os_user '{user}': {e}"))?;
             let home = std::path::PathBuf::from(&target.home);
-            let path_extra = crate::tddy_user_config::spawn_path_extra_for_home(&home);
+            let path_extra = crate::tddy_user_config::spawn_path_extra_for_home(fs, &home);
             let mut env = pty_user_env_overrides(&home, path_extra.as_deref());
             // The managed session's explicit overrides win over the impersonation defaults.
             env.extend(spec.env.iter().cloned());
@@ -196,7 +202,10 @@ fn resolve_final_argv_env_as(
 }
 
 #[cfg(not(unix))]
-fn resolve_final_argv_env(spec: &PtySpawnSpec) -> Result<ResolvedArgvEnv, String> {
+fn resolve_final_argv_env(
+    _fs: &dyn tddy_fs_contract::Fs,
+    spec: &PtySpawnSpec,
+) -> Result<ResolvedArgvEnv, String> {
     if spec.argv.is_empty() {
         return Err("empty argv".into());
     }
@@ -364,7 +373,8 @@ mod tests {
         let spec = a_spec_running_as("root");
 
         // When the spawn is resolved
-        let refusal = resolve_final_argv_env_as(&spec, &daemon).unwrap_err();
+        let refusal =
+            resolve_final_argv_env_as(&tddy_fs_testing::DiskFs, &spec, &daemon).unwrap_err();
 
         // Then it is the kernel's refusal, naming both users
         let expected = tddy_daemon_kernel::privilege_drop::CannotBecomeUser {
@@ -384,7 +394,8 @@ mod tests {
         let spec = a_spec_running_as("nobody");
 
         // When the spawn is resolved
-        let (argv, _env) = resolve_final_argv_env_as(&spec, &daemon).expect("root may drop");
+        let (argv, _env) = resolve_final_argv_env_as(&tddy_fs_testing::DiskFs, &spec, &daemon)
+            .expect("root may drop");
 
         // Then the command line is front-loaded with setpriv
         assert_eq!(argv.first().map(String::as_str), Some("setpriv"));
@@ -400,7 +411,8 @@ mod tests {
         let spec = a_spec_running_as("root");
 
         // When the spawn is resolved
-        let (argv, _env) = resolve_final_argv_env_as(&spec, &daemon).expect("same user");
+        let (argv, _env) =
+            resolve_final_argv_env_as(&tddy_fs_testing::DiskFs, &spec, &daemon).expect("same user");
 
         // Then the argv is untouched
         assert_eq!(argv, vec!["claude".to_string()]);

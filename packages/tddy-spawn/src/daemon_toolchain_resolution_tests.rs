@@ -81,6 +81,7 @@ fn spawn_as_user_locates_a_relative_tool_path_against_the_daemons_own_cwd_not_th
     // entry actually uses ("target/debug/tddy-coder"), and a repo_path pointing at the
     // unrelated target project
     let result = spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &os_user,
         "target/debug/tddy-coder",
         tddy_data_dir.path(),

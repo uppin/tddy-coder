@@ -244,7 +244,9 @@ pub enum WorkerResponse {
 /// Fork the spawn worker before tokio starts. Returns (SpawnClient, worker_pid).
 /// On non-Unix, returns None and spawns will use spawn_as_user directly (may deadlock).
 #[cfg(unix)]
-pub fn fork_spawn_worker() -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
+pub fn fork_spawn_worker(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>> {
     use std::os::unix::io::RawFd;
 
     let mut request_pipe: [RawFd; 2] = [0; 2];
@@ -281,7 +283,7 @@ pub fn fork_spawn_worker() -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>>
             }
             let request_reader = unsafe { PipeEnd::from_raw_fd(request_pipe[0]) };
             let response_writer = unsafe { PipeEnd::from_raw_fd(response_pipe[1]) };
-            serve::serve(request_reader, response_writer);
+            serve::serve(fs, request_reader, response_writer);
             std::process::exit(0);
         }
         _ => {
@@ -299,7 +301,9 @@ pub fn fork_spawn_worker() -> anyhow::Result<Option<(SpawnClient, libc::pid_t)>>
 }
 
 #[cfg(not(unix))]
-pub fn fork_spawn_worker() -> anyhow::Result<Option<(SpawnClient, i32)>> {
+pub fn fork_spawn_worker(
+    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> anyhow::Result<Option<(SpawnClient, i32)>> {
     Ok(None)
 }
 
@@ -347,7 +351,11 @@ fn spawn_options_of(req: &SpawnRequest) -> SpawnOptions<'_> {
 }
 
 /// Run one spawn request on the worker's thread: `spawn_as_user` with the request's own parameters.
-fn run_spawn(req: &SpawnRequest, on_exit: Option<crate::child_exit::OnExit>) -> WorkerResponse {
+fn run_spawn(
+    fs: &dyn tddy_fs_contract::Fs,
+    req: &SpawnRequest,
+    on_exit: Option<crate::child_exit::OnExit>,
+) -> WorkerResponse {
     let livekit = livekit_creds_of(req);
     let session = req
         .resume_session_id
@@ -361,6 +369,7 @@ fn run_spawn(req: &SpawnRequest, on_exit: Option<crate::child_exit::OnExit>) -> 
     );
     let gate = crate::child_signal::ReapGate::new();
     let result = spawner::spawn_as_user_reporting(
+        fs,
         &req.os_user,
         &req.tool_path,
         Path::new(&req.tddy_data_dir),

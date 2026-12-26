@@ -64,7 +64,11 @@ mod tests {
     /// A resolver over a key of its own, as the daemon's wiring layer would hold.
     fn a_resolver() -> (SessionUserResolver, DaemonSigningKey, tempfile::TempDir) {
         let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE)).unwrap();
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &home.path().join(SIGNING_KEY_FILE),
+        )
+        .unwrap();
         let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
         let resolver = crate::session_identity::session_user_resolver(&tokens);
         (resolver, key, home)
@@ -137,9 +141,11 @@ mod tests {
         // Given a resolver over a mapped `users:` map, and a token signed by another daemon's key
         let (resolver, _key, _home) = a_resolver();
         let stranger_home = tempfile::tempdir().unwrap();
-        let stranger =
-            DaemonSigningKey::load_or_generate(&stranger_home.path().join(SIGNING_KEY_FILE))
-                .unwrap();
+        let stranger = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &stranger_home.path().join(SIGNING_KEY_FILE),
+        )
+        .unwrap();
         let users = a_users_map(&[("operator", "operator-os")]);
         let admits = mapped_login_authenticator(&resolver, users, "a gated service");
 

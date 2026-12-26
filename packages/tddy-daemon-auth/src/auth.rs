@@ -23,7 +23,7 @@ use tddy_service::AuthServiceServer;
 use tddy_daemon_kernel::config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 use tddy_daemon_kernel::SessionUserResolver;
 
-use crate::auth::entry_parts::probed_credential_vaults;
+use crate::auth::entry_parts::probed_credential_vaults_on;
 use crate::auth::entry_parts::provider_auth_entry;
 use crate::mapped_login::mapped_login_gate;
 use crate::session_identity::session_user_resolver;
@@ -138,10 +138,11 @@ pub fn build_auth_entries(
     config: &DaemonConfig,
     web_host: &str,
     web_port: u16,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<AuthBuildResult> {
-    let key = load_signing_key(config)?;
+    let key = load_signing_key(config, &*fs)?;
     let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
-    build_auth_entries_with(config, web_host, web_port, &tokens)
+    build_auth_entries_with(config, web_host, web_port, &tokens, fs)
 }
 
 /// Build RPC entries for AuthService when GitHub is configured, signing and verifying with
@@ -163,8 +164,9 @@ pub fn build_auth_entries_with(
     web_host: &str,
     web_port: u16,
     tokens: &SessionTokens,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<AuthBuildResult> {
-    build_auth_entries_admitting(config, (web_host, web_port), tokens, None)
+    build_auth_entries_admitting(config, (web_host, web_port), tokens, None, fs)
 }
 
 /// [`build_auth_entries_with`], with `admission` asked about every completed login before a
@@ -183,6 +185,7 @@ pub fn build_auth_entries_admitting(
     web: (&str, u16),
     tokens: &SessionTokens,
     admission: Option<Arc<dyn LoginAdmission>>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<AuthBuildResult> {
     // Verify the token's signature/expiry under the key it names and extract the login. Only
     // access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
@@ -206,7 +209,7 @@ pub fn build_auth_entries_admitting(
     // boot. The probe runs for a stub provider too: a stub retains nothing, but the path the
     // operator configured is unusable either way, and skipping the check for one provider kind is
     // exactly the sort of quiet degradation this replaces.
-    let credential_vaults = probed_credential_vaults(config, lifetimes)?;
+    let credential_vaults = probed_credential_vaults_on(fs, config, lifetimes)?;
 
     let (web_host, web_port) = web;
     let redirect_uri = github
@@ -564,7 +567,7 @@ const OWNER_ONLY_DIR: u32 = 0o700;
 /// leaves a window in which the directory is listable at the process umask. A directory that
 /// already exists keeps the mode it carries — the daemon creates the store's home, it does not
 /// re-impose a mode on one an operator has already set.
-fn probe_writable_on(fs: &dyn tddy_fs::Fs, dir: &std::path::Path) -> Result<(), String> {
+fn probe_writable_on(fs: &dyn tddy_fs_contract::Fs, dir: &std::path::Path) -> Result<(), String> {
     fs.create_dir_all_with_mode(dir, OWNER_ONLY_DIR)
         .map_err(|e| format!("creating {}: {e}", dir.display()))?;
     let probe = dir.join(PROBE_FILE);
@@ -596,13 +599,17 @@ mod tests {
             "- github_user: \"u\"\n  os_user: \"u\"\n",
         )
         .unwrap();
-        (DaemonConfig::load(&path).unwrap(), dir)
+        (
+            DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
+            dir,
+        )
     }
 
     /// The key the daemon described by `config` signs with — the very file `build_auth_entries`
     /// loads, so a token minted with it is one that daemon issued.
     fn the_daemons_key(config: &DaemonConfig) -> DaemonSigningKey {
-        DaemonSigningKey::load_or_generate(
+        DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
             &signing_key_path(config).expect("the test config names an auth_storage"),
         )
         .expect("a daemon's signing key loads")
@@ -611,7 +618,8 @@ mod tests {
     /// Another daemon, with an identity this one has never been told about.
     fn a_stranger_daemon() -> (DaemonSigningKey, tempfile::TempDir) {
         let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate(
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
             &home.path().join(crate::signing_key::SIGNING_KEY_FILE),
         )
         .expect("a stranger generates a keypair");
@@ -635,7 +643,10 @@ mod tests {
             "- github_user: \"u\"\n  os_user: \"u\"\n",
         )
         .unwrap();
-        (DaemonConfig::load(&path).unwrap(), dir)
+        (
+            DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
+            dir,
+        )
     }
 
     fn a_github_user(login: &str) -> tddy_github::GitHubUser {
@@ -651,7 +662,7 @@ mod tests {
     fn the_resolver_accepts_a_token_this_daemon_signed() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -671,7 +682,7 @@ mod tests {
     fn the_resolver_rejects_a_token_signed_by_a_daemon_it_has_never_heard_of() {
         // Given auth wired for a daemon that belongs to no fleet
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -692,7 +703,7 @@ mod tests {
     fn the_resolver_accepts_an_access_kind_token() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -712,7 +723,7 @@ mod tests {
     fn the_resolver_rejects_a_refresh_kind_token() {
         // Given auth wired for a daemon
         let (config, _dir) = a_config();
-        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -735,12 +746,13 @@ mod tests {
     fn a_token_issued_before_a_restart_still_authenticates_after_it() {
         // Given a daemon that issued a token, and then restarted
         let (config, _dir) = a_config();
-        let before_restart = build_auth_entries(&config, "127.0.0.1", 0)
-            .expect("auth should build")
-            .session_tokens
-            .expect("a daemon with github configured signs tokens");
+        let before_restart =
+            build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
+                .expect("auth should build")
+                .session_tokens
+                .expect("a daemon with github configured signs tokens");
         let token = before_restart.signer().mint_access(&a_github_user("u"));
-        let after_restart = build_auth_entries(&config, "127.0.0.1", 0)
+        let after_restart = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build after a restart")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -766,7 +778,7 @@ mod tests {
         let (config, _dir) = a_config_storing_tokens_in(&auth_storage);
 
         // When auth is wired
-        let vaults = build_auth_entries(&config, "127.0.0.1", 0)
+        let vaults = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("a writable auth_storage should let the daemon start")
             .credential_vaults
             .expect("a configured auth_storage should produce the credential vaults");
@@ -793,7 +805,7 @@ mod tests {
         let (config, _config_dir) = a_config_storing_tokens_in(&occupied.join("auth"));
 
         // When auth is wired
-        let failure = build_auth_entries(&config, "127.0.0.1", 0)
+        let failure = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .err()
             .map(|e| e.to_string());
 
@@ -832,7 +844,10 @@ mod tests {
             "- github_user: \"operator\"\n  os_user: \"operator-os\"\n",
         )
         .unwrap();
-        (DaemonConfig::load(&path).unwrap(), dir)
+        (
+            DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap(),
+            dir,
+        )
     }
 
     /// A daemon whose LiveKit is fully configured and whose common room is `tddy-lobby`.
@@ -854,7 +869,7 @@ mod tests {
 
     /// The mint, wired to the same resolver every other token-gated RPC uses.
     fn a_mint(config: &DaemonConfig) -> LiveKitTokenServiceImpl {
-        let user_resolver = build_auth_entries(config, "127.0.0.1", 0)
+        let user_resolver = build_auth_entries(config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");
@@ -1066,7 +1081,7 @@ mod tests {
     /// The daemon's own registration of the mint, wired to the same resolver every other
     /// token-gated RPC uses.
     fn a_registered_mint(config: &DaemonConfig) -> ServiceEntry {
-        let user_resolver = build_auth_entries(config, "127.0.0.1", 0)
+        let user_resolver = build_auth_entries(config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver;
         build_token_service_entry(
@@ -1271,9 +1286,10 @@ mod tests {
             &config,
             Arc::new(crate::StandaloneKeyDirectory),
             tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+            &tddy_fs_testing::DiskFs,
         )
         .expect("the session identity builds");
-        let sign_in = build_auth_entries(&config, "127.0.0.1", 0)
+        let sign_in = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .entries;
 
@@ -1295,7 +1311,7 @@ mod tests {
         let (config, _dir) = a_daemon_serving_a_common_room();
 
         // When GitHub sign-in is built on its own
-        let entries = build_auth_entries(&config, "127.0.0.1", 0)
+        let entries = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .entries;
 
@@ -1319,7 +1335,7 @@ mod tests {
     fn keeps_authenticating_gated_rpcs_when_the_common_room_is_switched_off() {
         // Given a daemon whose common room the operator switched off
         let (config, _dir) = a_daemon_with_its_common_room_switched_off();
-        let resolver = build_auth_entries(&config, "127.0.0.1", 0)
+        let resolver = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
             .expect("auth should build")
             .user_resolver
             .expect("auth should produce a resolver");

@@ -55,8 +55,9 @@ pub fn build_session_identity(
     config: &DaemonConfig,
     directory: Arc<dyn KeyDirectory>,
     minter: Arc<dyn RoomTokenMinter + 'static>,
+    fs: &dyn tddy_fs_contract::Fs,
 ) -> anyhow::Result<SessionIdentity> {
-    let signing_key = load_signing_key(config)?;
+    let signing_key = load_signing_key(config, fs)?;
     let tokens = SessionTokens::new(&signing_key, directory);
     let user_resolver = session_user_resolver(&tokens);
     let caller_resolver = session_caller_resolver(&tokens);
@@ -157,9 +158,13 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
 
         // When its session identity is built
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds without GitHub");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds without GitHub");
 
         // Then the daemon holds a signing key of its own, persisted where a restart finds it
         assert!(signing_key_path(&config)
@@ -167,7 +172,7 @@ mod tests {
             .exists());
         assert_eq!(
             identity.signing_key.key_id(),
-            load_signing_key(&config)
+            load_signing_key(&config, &tddy_fs_testing::DiskFs)
                 .expect("the same key reloads")
                 .key_id()
         );
@@ -180,9 +185,13 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
 
         // When its session identity is built
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds");
 
         // Then it registers the room-JWT mint — the entry the session identity owns, GitHub or not
         let names: Vec<&str> = identity.entries.iter().map(|e| e.name).collect();
@@ -194,9 +203,13 @@ mod tests {
         // Given a daemon with no `github:` block, and a token its own key signed
         let dir = tempfile::tempdir().unwrap();
         let config = a_daemon_with_no_github_block(dir.path());
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds");
         let token = identity
             .tokens
             .signer()
@@ -215,9 +228,13 @@ mod tests {
         // Given a daemon, and an access token its own key signed for the operator's sign-in
         let dir = tempfile::tempdir().unwrap();
         let config = a_daemon_with_no_github_block(dir.path());
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds");
         let token = identity
             .tokens
             .signer()
@@ -241,9 +258,13 @@ mod tests {
         // Given a daemon, and a token its own key minted for a session's agent
         let dir = tempfile::tempdir().unwrap();
         let config = a_daemon_with_no_github_block(dir.path());
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds");
         let token = identity.tokens.signer().mint_agent(
             &an_operator("operator"),
             std::time::Duration::from_secs(60),
@@ -268,9 +289,13 @@ mod tests {
         // Given a daemon, and a relay token its own key minted
         let dir = tempfile::tempdir().unwrap();
         let config = a_daemon_with_no_github_block(dir.path());
-        let identity =
-            build_session_identity(&config, Arc::new(crate::StandaloneKeyDirectory), a_minter())
-                .expect("the session identity builds");
+        let identity = build_session_identity(
+            &config,
+            Arc::new(crate::StandaloneKeyDirectory),
+            a_minter(),
+            &tddy_fs_testing::DiskFs,
+        )
+        .expect("the session identity builds");
         let token = identity
             .tokens
             .signer()

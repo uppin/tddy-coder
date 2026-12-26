@@ -260,10 +260,11 @@ fn deliver(pending: &Mutex<Pending>, line: WorkerLine) {
 /// thread of this process — the worker loop without the fork, so a test can drive it over pipes.
 #[cfg(unix)]
 pub fn spawn_worker_over(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     request_reader: super::PipeEnd,
     response_writer: super::PipeEnd,
 ) -> std::thread::JoinHandle<()> {
-    std::thread::spawn(move || super::serve::serve(request_reader, response_writer))
+    std::thread::spawn(move || super::serve::serve(fs, request_reader, response_writer))
 }
 
 /// A [`SpawnClient`] over an existing pair of pipe ends, talking to the worker whose pid is

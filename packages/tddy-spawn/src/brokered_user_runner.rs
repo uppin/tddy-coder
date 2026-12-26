@@ -41,16 +41,17 @@ pub trait BrokeredUserRunner: Send + Sync {
 }
 
 /// The production runner: brokered under a supervisor, direct otherwise.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct BackendUserRunner {
     backend: SpawnBackendChoice,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BackendUserRunner {
     /// A runner over the daemon's adopted spawn backend.
     #[must_use]
-    pub fn new(backend: SpawnBackendChoice) -> Self {
-        Self { backend }
+    pub fn new(backend: SpawnBackendChoice, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { backend, fs }
     }
 
     /// Whether runs are brokered through `tddy-supervisor` (rather than spawned directly).
@@ -131,7 +132,11 @@ impl BrokeredUserRunner for BackendUserRunner {
         // never re-split or expanded.
         let mut words = vec![shell_word(&program.display().to_string())];
         words.extend(args.iter().map(|arg| shell_word(arg)));
-        let shell = crate::os_user_shell::OsUserShell::new(os_user, self.backend.clone());
+        let shell = crate::os_user_shell::OsUserShell::new(
+            os_user,
+            self.backend.clone(),
+            std::sync::Arc::clone(&self.fs),
+        );
         let output = shell
             .exec(tddy_remote_shell::ExecRequest::new(words.join(" ")))
             .await

@@ -22,6 +22,7 @@
 //! refused.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tddy_daemon_kernel::first_login_enrolment::EnrolmentRefusal;
 use tddy_daemon_kernel::live_users::LiveUsers;
@@ -33,26 +34,35 @@ pub struct FirstLoginEnrolment {
     users: LiveUsers,
     config_path: PathBuf,
     os_user: String,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl FirstLoginEnrolment {
     /// Enrol into `users`, persisting to `config_path` — the file the daemon was started from —
     /// and mapping the first login to `os_user`, the account this process runs as.
-    pub fn new(users: LiveUsers, config_path: PathBuf, os_user: String) -> Self {
+    pub fn new(
+        users: LiveUsers,
+        config_path: PathBuf,
+        os_user: String,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             users,
             config_path,
             os_user,
+            fs,
         }
     }
 
     /// Map `github_login` — an unmapped login in this desktop's own window — to the account this
     /// process runs as, persisting it first.
     fn enrol(&self, github_login: &str) -> Result<(), Status> {
-        match self
-            .users
-            .enrol_first_login(&self.config_path, github_login, &self.os_user)
-        {
+        match self.users.enrol_first_login_on(
+            &*self.fs,
+            &self.config_path,
+            github_login,
+            &self.os_user,
+        ) {
             Ok(mapping) => {
                 log::info!(
                     target: crate::AUTH_LOG_TARGET,
@@ -186,6 +196,7 @@ mod tests {
                 self.users.clone(),
                 self.config_path.clone(),
                 THE_OS_USER.to_string(),
+                tddy_fs_testing::disk_fs(),
             )
         }
 
@@ -257,8 +268,8 @@ mod tests {
 
         // Then the operator is mapped to the account the daemon runs as — at once, and in the file
         // the next start will read
-        let reloaded =
-            DaemonConfig::load(&desktop.config_path).expect("the rewritten config loads");
+        let reloaded = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &desktop.config_path)
+            .expect("the rewritten config loads");
         assert_eq!(
             (
                 admitted,

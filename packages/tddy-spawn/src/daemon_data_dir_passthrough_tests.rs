@@ -98,6 +98,7 @@ fn spawn_as_user_passes_the_daemons_tddy_data_dir_to_the_child_as_an_absolute_pa
 
     // When
     let result = spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &os_user,
         "target/debug/tddy-coder",
         tddy_data_dir.path(),
@@ -134,6 +135,7 @@ fn spawn_as_user_resolves_a_relative_tddy_data_dir_against_the_daemons_own_cwd_n
 
     // When
     let result = spawn_as_user(
+        &tddy_fs_testing::DiskFs,
         &os_user,
         "target/debug/tddy-coder",
         Path::new("tmp/.tddy"),

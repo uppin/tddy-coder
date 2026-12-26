@@ -74,7 +74,8 @@ fn planned_child(opts: SpawnOptions<'_>) -> PlannedChild {
     let data_dir = tempfile::tempdir().unwrap();
     let tools = tempfile::tempdir().unwrap();
     let tool = a_tool_that_stays_alive(tools.path());
-    let args = spawner::plan_session_child(
+    let args = spawner::plan_session_child_on(
+        &tddy_fs_testing::DiskFs,
         &current_username(),
         tool.to_str().unwrap(),
         data_dir.path(),

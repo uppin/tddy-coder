@@ -139,7 +139,10 @@ fn a_daemon_serving_a_common_room() -> (DaemonConfig, tempfile::TempDir) {
         format!("- github_user: \"{THE_LOGIN}\"\n  os_user: \"{THE_LOGIN}-os\"\n"),
     )
     .expect("the users file is written");
-    (DaemonConfig::load(&path).expect("the config loads"), dir)
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 /// `auth.LiveKitTokenService` — the mint that chooses the room and the identity itself.
@@ -162,7 +165,7 @@ fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
 }
 
 fn the_identity_function(config: &DaemonConfig) -> tddy_daemon_kernel::SessionUserResolver {
-    build_auth_entries(config, "127.0.0.1", 8080)
+    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .user_resolver
         .expect("a configured daemon has an identity function")
@@ -170,7 +173,7 @@ fn the_identity_function(config: &DaemonConfig) -> tddy_daemon_kernel::SessionUs
 
 /// An access token for `login`, issued by the daemon `config` describes.
 fn an_access_token_for(config: &DaemonConfig, login: &str) -> String {
-    tddy_daemon_auth::load_signing_key(config)
+    tddy_daemon_auth::load_signing_key(config, &tddy_fs_testing::DiskFs)
         .expect("the daemon's signing key loads")
         .signer()
         .mint_access(&tddy_github::GitHubUser {

@@ -1,7 +1,7 @@
 //! Starting sessions and cloning repositories through `tddy-supervisor`.
 //!
 //! On a supervised host the daemon owns no privilege: it decides *what* to run — that is
-//! [`crate::spawner::plan_session_child`]'s job, shared with the forked spawn worker — and asks the
+//! [`crate::spawner::plan_session_child_on`]'s job, shared with the forked spawn worker — and asks the
 //! supervisor to run it as the session's own OS user. The supervisor decides nothing about the
 //! child except whether it is allowed to exist.
 //!
@@ -79,7 +79,7 @@ pub fn spawn_session_request(
 /// one env rule; none is a loader variable, so none is refused on that account. A session that
 /// silently started under the machine's identity instead of its project's account is the failure
 /// the identity exists to prevent. A project that resolves to no account adds no key. Only
-/// [`spawner::SESSION_GIT_ENVIRONMENT_KEYS`] ever get here ([`spawner::plan_session_child`]
+/// [`spawner::SESSION_GIT_ENVIRONMENT_KEYS`] ever get here ([`spawner::plan_session_child_on`]
 /// refuses the rest), so no token can ride this wire.
 pub fn with_commit_identity(
     mut request: SpawnSessionRequest,
@@ -92,6 +92,7 @@ pub fn with_commit_identity(
 /// Start a session through the supervisor, from the same request the forked spawn worker would get.
 #[cfg(unix)]
 pub async fn spawn_session_via_supervisor(
+    fs: &dyn tddy_fs_contract::Fs,
     socket_path: &Path,
     req: &SpawnRequest,
 ) -> anyhow::Result<SpawnResult> {
@@ -102,7 +103,8 @@ pub async fn spawn_session_via_supervisor(
         common_room: req.common_room.clone(),
         daemon_instance_id: req.daemon_instance_id.clone(),
     };
-    let plan = spawner::plan_session_child(
+    let plan = spawner::plan_session_child_on(
+        fs,
         &req.os_user,
         &req.tool_path,
         Path::new(&req.tddy_data_dir),
@@ -218,12 +220,14 @@ async fn watch_session_startup(
 /// An existing destination is left alone without asking the supervisor for anything, matching
 /// [`crate::spawner::clone_as_user`].
 pub async fn clone_repo_via_supervisor(
+    fs: &dyn tddy_fs_contract::Fs,
     socket_path: &Path,
     os_user: &str,
     git_url: &str,
     destination: &Path,
 ) -> anyhow::Result<()> {
     clone_repo_via_supervisor_with_progress(
+        fs,
         socket_path,
         os_user,
         git_url,
@@ -280,6 +284,7 @@ pub fn git_for_supervised_clone(on_spawn_child_path: Option<PathBuf>) -> anyhow:
 /// Unbounded on purpose: how long a clone may take is the caller's deadline, not this function's to
 /// guess. An existing destination is left alone without asking the supervisor for anything.
 pub async fn clone_repo_via_supervisor_with_progress(
+    fs: &dyn tddy_fs_contract::Fs,
     socket_path: &Path,
     os_user: &str,
     git_url: &str,
@@ -303,7 +308,7 @@ pub async fn clone_repo_via_supervisor_with_progress(
         os_user,
         destination.display(),
     );
-    let request = supervised_clone_request(os_user, git_url, destination, env)?;
+    let request = supervised_clone_request(fs, os_user, git_url, destination, env)?;
     let mut events = client
         .spawn_streamed(request)
         .await
@@ -320,13 +325,14 @@ pub async fn clone_repo_via_supervisor_with_progress(
 /// [`plan_supervised_clone`] with this host's `git` and clone helper resolved — each refused,
 /// naming what is missing, when it cannot be found.
 fn supervised_clone_request(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     git_url: &str,
     destination: &Path,
     env: BTreeMap<String, String>,
 ) -> anyhow::Result<SpawnStreamedRequest> {
     let git = git_for_supervised_clone(
-        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path("git"),
+        tddy_daemon_kernel::spawn_as_user::find_program_on_spawn_child_path(fs, "git"),
     )?;
     plan_supervised_clone(
         os_user,

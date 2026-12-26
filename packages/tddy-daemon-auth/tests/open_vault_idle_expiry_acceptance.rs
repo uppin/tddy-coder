@@ -136,8 +136,12 @@ async fn with_an_idle_lifetime_of_zero_an_open_vault_is_never_closed() {
     // who created their vault a year ago
     let storage = tempfile::tempdir().expect("a temporary directory");
     let clock = AHandDrivenClock::new();
-    let vaults = credential_vaults_in(storage.path(), &the_vault_lifetimes_when_vaults_idle_for(0))
-        .with_clock(clock.as_clock());
+    let vaults = credential_vaults_in(
+        storage.path(),
+        &the_vault_lifetimes_when_vaults_idle_for(0),
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_clock(clock.as_clock());
     vaults
         .retain(THE_LOGIN, a_github_record("gho_a_year_old"))
         .expect("the token is held");
@@ -160,7 +164,7 @@ async fn the_sweep_closes_an_idle_vault_nobody_looked_at() {
     let clock = AHandDrivenClock::new();
     let storage = tempfile::tempdir().expect("a temporary directory");
     let vaults = Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_pending_lifetime(None)
             .with_idle_lifetime(Some(AN_HOUR)),
@@ -220,6 +224,7 @@ async fn startup_logs_the_configured_idle_lifetime() {
     credential_vaults_in(
         storage.path(),
         &the_vault_lifetimes_when_vaults_idle_for(3600),
+        tddy_fs_testing::disk_fs(),
     );
 
     // Then the idle lifetime is announced
@@ -245,7 +250,11 @@ async fn startup_warns_when_open_vaults_never_close_for_idleness() {
     let storage = tempfile::tempdir().expect("a temporary directory");
 
     // When its vaults are built with an idle lifetime of 0
-    credential_vaults_in(storage.path(), &the_vault_lifetimes_when_vaults_idle_for(0));
+    credential_vaults_in(
+        storage.path(),
+        &the_vault_lifetimes_when_vaults_idle_for(0),
+        tddy_fs_testing::disk_fs(),
+    );
 
     // Then it warns that the data key stays in memory until a logout or a restart
     assert!(

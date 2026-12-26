@@ -109,7 +109,7 @@ fn group_exists(group: libc::pid_t) -> bool {
 /// Skips (Ok) when `destination` already exists.
 #[cfg(unix)]
 pub fn clone_with_progress(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     git_url: &str,
     destination: &Path,
@@ -151,7 +151,7 @@ pub fn clone_with_progress(
 
 #[cfg(not(unix))]
 pub fn clone_with_progress(
-    _fs: &dyn tddy_fs::Fs,
+    _fs: &dyn tddy_fs_contract::Fs,
     _os_user: &str,
     _git_url: &str,
     _destination: &Path,
@@ -173,7 +173,7 @@ fn partial_sibling(destination: &Path) -> anyhow::Result<PathBuf> {
 }
 
 #[cfg(unix)]
-fn remove_partial(fs: &dyn tddy_fs::Fs, partial: &Path) {
+fn remove_partial(fs: &dyn tddy_fs_contract::Fs, partial: &Path) {
     if let Err(e) = fs.remove_dir_all(partial) {
         if e.kind() != std::io::ErrorKind::NotFound {
             log::warn!(

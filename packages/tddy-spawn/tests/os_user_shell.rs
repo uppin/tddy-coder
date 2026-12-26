@@ -26,7 +26,11 @@ fn current_os_user() -> String {
 async fn an_os_user_shell_runs_as_the_session_user_on_the_forked_worker() {
     // Given the session's OS user, spawned for without a supervisor
     let user = current_os_user();
-    let shell = OsUserShell::new(&user, SpawnBackendChoice::ForkedWorker);
+    let shell = OsUserShell::new(
+        &user,
+        SpawnBackendChoice::ForkedWorker,
+        tddy_fs_testing::disk_fs(),
+    );
     let scratch = tempfile::tempdir().expect("a scratch directory");
 
     // When it is put through the remote-shell contract, and asked who it runs as
@@ -43,8 +47,12 @@ async fn an_os_user_shell_runs_as_the_session_user_on_the_forked_worker() {
 #[tokio::test(flavor = "multi_thread")]
 async fn its_commands_see_the_agent_socket_it_was_given() {
     // Given a shell told where the user's agent is
-    let shell = OsUserShell::new(current_os_user(), SpawnBackendChoice::ForkedWorker)
-        .with_agent_socket("/tmp/tddy-test-agent.sock");
+    let shell = OsUserShell::new(
+        current_os_user(),
+        SpawnBackendChoice::ForkedWorker,
+        tddy_fs_testing::disk_fs(),
+    )
+    .with_agent_socket("/tmp/tddy-test-agent.sock");
 
     // When a command reads its environment
     let seen = shell
@@ -68,6 +76,7 @@ async fn a_same_user_shell_under_a_supervisor_backend_runs_without_the_superviso
         SpawnBackendChoice::Supervisor {
             socket_path: "/nonexistent/tddy-supervisor.sock".into(),
         },
+        tddy_fs_testing::disk_fs(),
     );
 
     // When a command runs
@@ -88,6 +97,7 @@ async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
         SpawnBackendChoice::Supervisor {
             socket_path: "/nonexistent/tddy-supervisor.sock".into(),
         },
+        tddy_fs_testing::disk_fs(),
     );
 
     // When a command runs, Then it fails naming the supervisor — no silent local downgrade
@@ -111,6 +121,7 @@ async fn an_other_user_shell_under_a_supervisor_backend_dials_the_supervisor_soc
         SpawnBackendChoice::Supervisor {
             socket_path: missing_socket.into(),
         },
+        tddy_fs_testing::disk_fs(),
     );
 
     // When a command runs
@@ -143,6 +154,7 @@ fn a_relayed_os_user_shell_sets_path_for_the_target_user() {
         SpawnBackendChoice::Supervisor {
             socket_path: "/run/tddy-supervisor.sock".into(),
         },
+        tddy_fs_testing::disk_fs(),
     );
 
     // When it computes the relayed environment

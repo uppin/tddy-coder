@@ -67,7 +67,7 @@ impl ADaemon {
     /// A fresh daemon process over the same disk: its own, empty set of open vaults.
     pub fn running(&self) -> ARunningDaemon {
         self.running_with(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             self.storage(),
         ))
     }
@@ -80,7 +80,7 @@ impl ADaemon {
         lifetime: Option<std::time::Duration>,
     ) -> ARunningDaemon {
         self.running_with(
-            SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), self.storage())
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_pending_lifetime(lifetime),
         )
@@ -94,7 +94,7 @@ impl ADaemon {
         idle: std::time::Duration,
     ) -> ARunningDaemon {
         self.running_with(
-            SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), self.storage())
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_idle_lifetime(Some(idle)),
         )
@@ -114,8 +114,11 @@ impl ADaemon {
     }
 
     fn running_with(&self, vaults: SessionVaults) -> ARunningDaemon {
-        let key = DaemonSigningKey::load_or_generate(&self.home.path().join("signing.key"))
-            .expect("the daemon's signing key loads");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &self.home.path().join("signing.key"),
+        )
+        .expect("the daemon's signing key loads");
         let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
         let vaults = Arc::new(vaults);
         let service = AuthServiceImpl::new_signed(
@@ -153,7 +156,7 @@ impl ADaemon {
     pub fn unlock_key_opens_the_vault(&self, wire: &str) -> bool {
         let unlock = UnlockKey::from_wire(wire).expect("the daemon hands out well-formed keys");
         CredentialStore::open_with_unlock_key_on(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &CredentialStore::path_in(self.storage(), unlock.subject()),
             &unlock,
         )
@@ -413,17 +416,25 @@ pub fn a_demo_daemon_configured_with(
         format!("- github_user: \"{THE_LOGIN}\"\n  os_user: \"{THE_LOGIN}-os\"\n"),
     )
     .expect("the users file is written");
-    (DaemonConfig::load(&path).expect("the config loads"), dir)
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 /// The `auth.AuthService` a configured daemon serves.
 pub fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    tddy_daemon_auth::auth::build_auth_entries(config, "127.0.0.1", 8080)
-        .expect("a daemon with github configured builds its auth entries")
-        .entries
-        .into_iter()
-        .find(|entry| entry.name == "auth.AuthService")
-        .expect("auth.AuthService is one of the entries")
+    tddy_daemon_auth::auth::build_auth_entries(
+        config,
+        "127.0.0.1",
+        8080,
+        tddy_fs_testing::disk_fs(),
+    )
+    .expect("a daemon with github configured builds its auth entries")
+    .entries
+    .into_iter()
+    .find(|entry| entry.name == "auth.AuthService")
+    .expect("auth.AuthService is one of the entries")
 }
 
 /// One unary call through the served entry, as a client would make it.

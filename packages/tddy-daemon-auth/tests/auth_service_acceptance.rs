@@ -179,12 +179,15 @@ fn a_daemon_with_github_configured() -> (DaemonConfig, tempfile::TempDir) {
         format!("- github_user: \"{THE_LOGIN}\"\n  os_user: \"{THE_LOGIN}-os\"\n"),
     )
     .expect("the users file is written");
-    (DaemonConfig::load(&path).expect("the config loads"), dir)
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 /// The `auth.AuthService` entry this crate registers, as `runtime.rs` receives it.
 fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    build_auth_entries(config, "127.0.0.1", 8080)
+    build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .entries
         .into_iter()
@@ -203,14 +206,17 @@ fn a_github_user(login: &str) -> tddy_github::GitHubUser {
 
 /// The key the daemon `config` describes signs with — the one its auth entries load.
 fn the_daemons_key(config: &DaemonConfig) -> DaemonSigningKey {
-    load_signing_key(config).expect("the daemon's signing key loads")
+    load_signing_key(config, &tddy_fs_testing::DiskFs).expect("the daemon's signing key loads")
 }
 
 /// A daemon this one has never been told about, with a key of its own.
 fn a_stranger_daemon() -> (DaemonSigningKey, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("a temporary directory");
-    let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-        .expect("a stranger generates a keypair");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &home.path().join(SIGNING_KEY_FILE),
+    )
+    .expect("a stranger generates a keypair");
     (key, home)
 }
 
@@ -223,7 +229,7 @@ fn an_access_token_for(config: &DaemonConfig, login: &str) -> String {
 /// The login the daemon's single identity function reads out of a token — the rule every other
 /// service in every other crate admits a caller by.
 fn the_login_the_resolver_reads(config: &DaemonConfig, token: &str) -> Option<String> {
-    let resolver = build_auth_entries(config, "127.0.0.1", 8080)
+    let resolver = build_auth_entries(config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
         .expect("a configured daemon builds its auth entries")
         .user_resolver
         .expect("a configured daemon has an identity function");

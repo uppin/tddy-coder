@@ -24,8 +24,13 @@ fn a_route_file_is_written_owner_only_in_the_session_directory() {
     let session_dir = tempfile::tempdir().expect("dir");
 
     // When
-    let path = write_provider_route_file(session_dir.path(), r#"{"env":[]}"#, &this_user())
-        .expect("written");
+    let path = write_provider_route_file_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        r#"{"env":[]}"#,
+        &this_user(),
+    )
+    .expect("written");
 
     // Then
     assert_eq!(path, session_dir.path().join("provider-route.json"));
@@ -46,7 +51,13 @@ fn rewriting_a_route_file_resecures_it() {
     std::fs::set_permissions(&stale, std::fs::Permissions::from_mode(0o644)).expect("chmod");
 
     // When
-    write_provider_route_file(session_dir.path(), r#"{"env":[]}"#, &this_user()).expect("written");
+    write_provider_route_file_on(
+        &tddy_fs_testing::DiskFs,
+        session_dir.path(),
+        r#"{"env":[]}"#,
+        &this_user(),
+    )
+    .expect("written");
 
     // Then
     let mode = std::fs::metadata(&stale)

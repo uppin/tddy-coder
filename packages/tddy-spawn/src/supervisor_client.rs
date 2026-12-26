@@ -83,6 +83,7 @@ impl AdoptedSpawnBackend {
 #[cfg(unix)]
 pub fn spawn_worker_for(
     choice: &SpawnBackendChoice,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, libc::pid_t)>> {
     match choice {
         SpawnBackendChoice::Supervisor { socket_path } => {
@@ -92,15 +93,16 @@ pub fn spawn_worker_for(
             );
             Ok(None)
         }
-        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(),
+        SpawnBackendChoice::ForkedWorker => crate::spawn_worker::fork_spawn_worker(fs),
     }
 }
 
 #[cfg(not(unix))]
 pub fn spawn_worker_for(
     _choice: &SpawnBackendChoice,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<Option<(crate::spawn_worker::SpawnClient, i32)>> {
-    crate::spawn_worker::fork_spawn_worker()
+    crate::spawn_worker::fork_spawn_worker(fs)
 }
 
 /// Connect to the supervisor.

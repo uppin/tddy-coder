@@ -202,6 +202,7 @@ impl CliSessionManager {
             }
             None => {
                 PtyRuntime::spawn_with_exit_hook(
+                    &tddy_fs::DiskFs,
                     &self.task_registry,
                     &self.pty_registry,
                     spec,

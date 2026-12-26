@@ -66,21 +66,14 @@ pub(super) fn provider_auth_entry(
     Some(entry)
 }
 
-pub(super) fn probed_credential_vaults(
-    config: &DaemonConfig,
-    lifetimes: crate::vault_lifetimes::VaultLifetimes,
-) -> anyhow::Result<Option<Arc<SessionVaults>>> {
-    probed_credential_vaults_on(&tddy_fs::DiskFs, config, lifetimes)
-}
-
 pub(super) fn probed_credential_vaults_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     config: &DaemonConfig,
     lifetimes: crate::vault_lifetimes::VaultLifetimes,
 ) -> anyhow::Result<Option<Arc<SessionVaults>>> {
     let credential_vaults = match config.auth_storage.as_ref() {
         Some(dir) => {
-            probe_writable_on(fs, dir).map_err(|e| {
+            probe_writable_on(&*fs, dir).map_err(|e| {
                 anyhow::anyhow!(
                     "config.auth_storage ({}) cannot hold credential vaults: {e}. \
                      Every GitHub login fails until it is writable by the daemon user.",
@@ -89,11 +82,13 @@ pub(super) fn probed_credential_vaults_on(
             })?;
             // Said once, here, at startup — and not repaired: see
             // `auth_storage_looser_than_owner_only`.
-            if let Some(warning) = auth_storage_looser_than_owner_only_on(fs, dir) {
+            if let Some(warning) = auth_storage_looser_than_owner_only_on(&*fs, dir) {
                 log::warn!(target: crate::AUTH_LOG_TARGET, "{warning}");
             }
             Some(Arc::new(crate::vault_lifetimes::credential_vaults_in(
-                dir, &lifetimes,
+                dir,
+                &lifetimes,
+                Arc::clone(&fs),
             )))
         }
         None => None,

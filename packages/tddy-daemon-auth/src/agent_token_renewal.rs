@@ -110,8 +110,11 @@ mod tests {
 
     fn a_daemon() -> (SessionTokens, tempfile::TempDir) {
         let home = tempfile::tempdir().expect("a data directory");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join("signing.key"))
-            .expect("a signing key");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs_testing::DiskFs,
+            &home.path().join("signing.key"),
+        )
+        .expect("a signing key");
         (
             SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
             home,
