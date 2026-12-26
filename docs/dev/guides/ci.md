@@ -276,7 +276,7 @@ classifier is consulted only for PRs.
 | Mode | When | What runs |
 |------|------|-----------|
 | `full` | anything the allowlist does not recognise, an empty diff, and every push/dispatch | everything, exactly as before this section existed |
-| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, and at least one path is | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
+| `web-only` | every changed path is a JS workspace package (the root `package.json` `workspaces` list) or a recognised web CI input, none is a [Rust input inside a web package](#rust-inputs-inside-web-packages), and at least one path is a web one | every web check, with the Rust jobs skipped and the web shards staging their Rust binaries from the `snapshot` release |
 | `docs-only` | every changed path is `docs/**` or a `*.md` file | `Generated code` and `Web lint` only — the Rust jobs, `Web build`, the `Web tests` shards and `Storybook build` all skip |
 
 **Fail-closed by design.** The classifier recognises the JS workspace package directories, the web
@@ -289,6 +289,19 @@ Any Rust crate path, `proto/`, `Cargo.*`, `flake.*`, `.github/workflows/ci.yml`/
 mode always re-runs the whole gate it gates. The classification is pinned per trigger family by
 `scripts/ci-web-only.test.ts`, and the cumulative merge-base rule by
 `scripts/ci-web-only-stacked.test.ts`.
+
+### Rust inputs inside web packages
+
+Some paths inside a web package belong to Rust, so a change to one (edit, deletion or rename) is `full`:
+
+- everything inside a Cargo workspace member (the root `Cargo.toml` `members`), such as
+  `packages/tddy-desktop/src-tauri`. A `.md` file there is still documentation;
+- the fixtures and manifests that Rust tests read, listed in `RUST_TEST_INPUTS` (`scripts/ci-web-only.ts`);
+- any `BUILD.bazel`.
+
+A web package that hands a new file to a Rust test exports it from its `BUILD.bazel` with `exports_files` and adds it
+to the list. `scripts/ci-web-only.test.ts` fails when an exported file is not listed, when a listed file is missing, and
+when such a `BUILD.bazel` declares anything but `exports_files`.
 
 **Where a web-only PR's binaries come from.** The suites a web shard runs exec workspace binaries
 (`tddy-coder`, `examples/echo_server`). On a `web-only` PR those cannot have changed — any path
