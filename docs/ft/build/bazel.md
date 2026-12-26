@@ -67,6 +67,9 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   its library, unit target and all 26 integration suites hermetically, with no host tool and no exclusion, plus two
   `:api` contracts (`//packages/tddy-telegram/api`, `//packages/tddy-telegram-control/api`) holding only pure traits,
   value types and constants.
+- `tddy-daemon` (the multi-user daemon's composition root: 45 workspace dependencies) builds and tests on Bazel:
+  its library, `bin-tddy-daemon`, unit target and 41 integration suites hermetically, with no host tool. Its seven
+  suites that start a LiveKit server container stay with cargo. Every Rust crate but Tauri Desktop's is now on Bazel.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out
