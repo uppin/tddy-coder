@@ -48,4 +48,4 @@ name the framed endpoint. The port and the two ways of handing it over are descr
 - File length, production lines to the first `#[cfg(test)]`: `tddy-toolcall/src/toolcall/listener.rs`
   868 → 871, `tddy-coder/src/run.rs` 2372 → 2372 (+6 below that line), `tddy-sandbox-runner/src/host_relay.rs`
   1062 → 1062. Recorded in their code-issue records.
-- [`session_action_pipeline_integration` fails at random](../todo/2026-12-25-input-mapper-epipe-hides-mapper-failure.md).
+- `session_action_pipeline_integration` failed at random on `master` (a `Broken pipe` from the input mapper): fixed by `#1397`.
