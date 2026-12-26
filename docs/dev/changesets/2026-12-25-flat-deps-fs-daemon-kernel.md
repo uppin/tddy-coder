@@ -37,9 +37,9 @@ Cuts six deep → deep edges to `tddy-fs` without changing behaviour. `tddy-daem
 
 | Metric | Before | After |
 | --- | --- | --- |
-| `P` rows | 547 | 541 |
-| `T` rows | 68 | 68 |
-| Deep fan-in of `tddy-fs` | 29 | 23 |
+| `P` rows | 527 | 521 |
+| `T` rows | 55 | 55 |
+| Deep fan-in of `tddy-fs` | 28 | 22 |
 
 | File (production lines) | Before | After |
 | --- | --- | --- |
