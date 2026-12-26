@@ -13453,6 +13453,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-rpc",
  "tddy-discovery",
+ "tddy-fs",
  "tddy-host-service",
  "tddy-rpc",
  "tddy-service",
