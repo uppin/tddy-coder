@@ -1,4 +1,4 @@
-# build(bazel): build tddy-daemon with Bazel (#bazel-rust-3 9/10)
+# build(bazel): build tddy-daemon with Bazel (#bazel-rust-3 9/12)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/daemon.txt
 build //packages/tddy-daemon:tddy-daemon
 build //packages/tddy-daemon:bin-tddy-daemon

@@ -72,6 +72,7 @@ _ON_BAZEL = [
     "tddy-core",
     "tddy-credential-sync",
     "tddy-credentials",
+    "tddy-daemon",
     "tddy-daemon-auth",
     "tddy-daemon-extensions",
     "tddy-daemon-kernel",
@@ -181,7 +182,6 @@ _ON_BAZEL = [
 # Crates with no BUILD.bazel yet, by path under packages/. An explicit list: a glob from the root would also take in the JS
 # packages' `src/`. Packages without a BUILD.bazel are part of this package, so the globs reach them.
 _OFF_BAZEL = [
-    "tddy-daemon",
     "tddy-desktop/src-tauri",
 ]
 
