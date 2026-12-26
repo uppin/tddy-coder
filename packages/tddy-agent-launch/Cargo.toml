@@ -69,7 +69,7 @@ tddy-session-split = { path = "../tddy-session-split" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-usage = { path = "../tddy-usage" }
 tddy-spawn = { path = "../tddy-spawn" }
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tddy-task = { path = "../tddy-task" }
 # `login_shell_for`, `TMUX_KIND`: a restored shell tab and a re-attached tmux tab.
@@ -83,6 +83,7 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

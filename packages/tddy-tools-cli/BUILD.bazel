@@ -6,6 +6,8 @@ tddy_rust_crate(
     bins = {"tddy-tools": "src/main.rs"},
     deps = [
         "//packages/tddy-bsp",
+        "//packages/tddy-core",
+        "//packages/tddy-stdio",
         "//packages/tddy-code-analysis",
         "//packages/tddy-code-restructuring",
         "//packages/tddy-coding-agent-specs",
@@ -18,12 +20,10 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-connectrpc",
-        "//packages/tddy-core",
         "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox",
         "//packages/tddy-service",
-        "//packages/tddy-stdio",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
         "//packages/tddy-workflow-recipes",

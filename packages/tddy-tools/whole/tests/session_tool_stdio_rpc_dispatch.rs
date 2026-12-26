@@ -10,7 +10,7 @@
 //! `ExecuteToolResponse` prost messages the existing HTTP path already uses, so a future server
 //! side can host one handler for both transports.
 //!
-//! The peer is `execute-tool-stdio-fixture` (`tests/fixtures/execute_tool_fixture.rs`), a real
+//! The peer is `execute-tool-stdio-fixture` (`src/main.rs`), a real
 //! spawned child process hosting a fake `ExecToolService/ExecuteTool` handler that echoes
 //! `args_json` back as `result_json` — enough to prove a tool call round-trips over the stdio RPC
 //! channel without a real daemon/sandbox.

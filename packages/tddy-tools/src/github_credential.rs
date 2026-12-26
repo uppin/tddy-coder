@@ -85,6 +85,7 @@ mod tests {
     /// Serve `outcome` on a fresh socket from a thread of its own, so a blocking caller on the
     /// test's thread cannot starve it.
     fn a_session_host_answering(outcome: Result<String, String>) -> (tempfile::TempDir, PathBuf) {
+        let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
         let dir = tempfile::tempdir().expect("a temporary directory");
         let socket = dir.path().join("host.sock");
         let bound = socket.clone();
@@ -108,13 +109,13 @@ mod tests {
                     )
                     .with_github_credential_handler(Some(Arc::clone(&handler)));
                     let (reader, writer) = stream.into_split();
-                    let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                        reader,
-                        writer,
-                        service,
+                    let connection = tddy_stdio_testing::framing().open(
+                        Box::new(reader),
+                        Box::new(writer),
+                        std::sync::Arc::new(service),
                         tddy_rpc::RequestTransport::UnixSocket,
                     );
-                    tokio::spawn(endpoint.run());
+                    tokio::spawn(connection.run);
                 }
             });
         });

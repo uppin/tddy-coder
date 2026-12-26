@@ -46,7 +46,8 @@ both worse than reusing the existing envelope and dispatch machinery.
 Beyond the `tddy-livekit` refactor this feature originally proved the transport with, real consumers
 now exist: `tddy-coder`/`tddy-demo --stdio` and `tddy-sandbox-runner --stdio` both serve their
 existing remote-control surfaces over this transport, and `tddy-tools`' sandbox tool-IPC dispatch
-rides the same framing over a Unix socket (`StdioEndpoint::from_duplex`, which wraps
+rides the same framing over a Unix socket (`StdioEndpoint::from_duplex` behind the
+[`StdioFraming` port](../../../packages/tddy-stdio/docs/stdio-endpoint.md#the-stdioframing-port), which wraps
 already-open duplex streams a caller spawned itself — not just a `tokio::process::Command`
 `spawn_child_endpoint` owns). Because the endpoint cannot tell a socket from a pipe, `from_duplex`
 takes the transport its opener names (`RequestTransport::UnixSocket` for a socket, `Pipe` for a

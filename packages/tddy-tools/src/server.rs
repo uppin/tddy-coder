@@ -2513,6 +2513,7 @@ mod tests {
 
     /// Serve a refusal of `github-token` on `socket` from a thread of its own.
     fn serve_github_refusal(socket: &std::path::Path, reason: &'static str) {
+        let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
         struct Refusing(&'static str);
         #[async_trait::async_trait]
         impl tddy_core::toolcall::GithubCredentialHandler for Refusing {
@@ -2540,13 +2541,13 @@ mod tests {
                             reason,
                         ))));
                         let (reader, writer) = stream.into_split();
-                        let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                            reader,
-                            writer,
-                            service,
+                        let connection = tddy_stdio_testing::framing().open(
+                            Box::new(reader),
+                            Box::new(writer),
+                            std::sync::Arc::new(service),
                             tddy_rpc::RequestTransport::UnixSocket,
                         );
-                        tokio::spawn(endpoint.run());
+                        tokio::spawn(connection.run);
                     }
                 });
         });

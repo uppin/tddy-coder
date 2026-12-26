@@ -21,6 +21,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-service = { path = "../tddy-service" }
 tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 # The in-jail half of a sandboxed `workspace` session's tool call: `--workspace-tools` runs the
 # same engine the daemon would have run on the host, but from inside the jail.
 tddy-tool-engine = { path = "../tddy-tool-engine" }

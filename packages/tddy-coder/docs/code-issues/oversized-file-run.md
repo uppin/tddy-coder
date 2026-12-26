@@ -23,6 +23,7 @@
 | 2026-12-25 | 2360 → 2360 | unchanged in #1344 (`#bazel-rust-3` 6/12): the `--stdio --grpc` listener logs its bound address instead of the requested port (`--grpc 0`); the edited lines sit after the first `#[cfg(test)]`, so this record's measure is unchanged. Touched, not grown |
 | 2026-12-26 | 2375 | **worse** by 3 (2372 → 2375): `#flat-deps` 1/15 (#1371) passes the filesystem port at logger init and three other calls; a later `#flat-deps` node edits this file. Split deferred, see the PR |
 | 2026-12-26 | 2378 | **worse** by 3 (2375 → 2378): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
+| 2026-12-26 | 2378 → 2378 | #1374 (`#flat-deps` 4/15): the count to the first `#[cfg(test)]` is unchanged; `run_full_workflow_tui`, below that line, gained 6 lines (4,955 → 4,961 total) opening `--stdio` with the installed framing. Not split |
 
 ## What would close it — designed seams
 
