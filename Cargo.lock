@@ -13997,7 +13997,7 @@ dependencies = [
  "serial_test",
  "tddy-changeset",
  "tddy-core",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-limits",
  "tddy-room-client",

@@ -2940,7 +2940,7 @@ fn run_goal_plain(
         backend.clone(),
         storage_dir,
         Some(hooks),
-        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -3150,7 +3150,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(args)?,
                 tddy_data_dir.clone(),
-                tddy_fs_testing::disk_fs(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
         }
         None => {
@@ -3163,7 +3163,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(args)?,
                 tddy_data_dir.clone(),
-                tddy_fs_testing::disk_fs(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
             )
         }
     }
@@ -3281,7 +3281,7 @@ fn run_full_workflow_tui(
         };
         let service = tddy_service::TddyRemoteService::new(handle);
         let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(
-            tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_fs::DiskFs),
             view_factory.clone(),
             args.mouse,
         );
@@ -3700,7 +3700,7 @@ fn run_full_workflow_plain(
         backend,
         storage_dir,
         Some(hooks),
-        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let feature_input = cs_pre
@@ -3971,7 +3971,7 @@ fn run_plan_refinement(
         backend.clone(),
         refine_storage,
         Some(refine_hooks),
-        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let session_dir_buf = session_dir.to_path_buf();
     let conv = resolve_log_defaults(args, &session_dir_buf);

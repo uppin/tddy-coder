@@ -40,7 +40,8 @@ fn owned_project_count_for_projects_dir_matches_projects_yaml_row_count() {
     write_projects_yaml(tmp.path(), expected as usize).expect("write projects.yaml");
 
     // When counting owned projects from the directory
-    let got = owned_project_count_for_projects_dir(tmp.path()).expect("count");
+    let got =
+        owned_project_count_for_projects_dir(&tddy_fs_testing::DiskFs, tmp.path()).expect("count");
 
     // Then the count matches the number of rows written to projects.yaml
     assert_eq!(

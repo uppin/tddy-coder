@@ -29,15 +29,25 @@ const RPC_TOPIC: &str = "tddy-rpc";
 /// Canonical JSON key for the daemon project registry row count published on server LiveKit participants.
 pub const OWNED_PROJECT_COUNT_METADATA_KEY: &str = "owned_project_count";
 
+/// A path a participant watches, and the filesystem it reads it through.
+#[derive(Debug, Clone)]
+pub struct Watched {
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub path: PathBuf,
+}
+
 /// Returns the number of project rows under `path` using the same `projects.yaml` layout as **tddy-daemon**
 /// (`project_storage`; see [`crate::projects_registry`] — kept in sync because this crate cannot depend on the daemon).
-pub fn owned_project_count_for_projects_dir(path: &Path) -> anyhow::Result<u64> {
+pub fn owned_project_count_for_projects_dir(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> anyhow::Result<u64> {
     log::debug!(
         target: "tddy_livekit::metadata",
         "owned_project_count_for_projects_dir: dir={}",
         path.display()
     );
-    projects_registry::owned_project_row_count(path)
+    projects_registry::owned_project_row_count_on(fs, path)
 }
 
 use crate::participant::publisher::spawn_response_drain;
@@ -105,9 +115,9 @@ pub struct LiveKitParticipant<S: crate::bridge::RpcService> {
     /// Poll this path for an `https://` authorize URL (Codex `BROWSER` hook) and publish **metadata
     /// only** for UIs. Includes `callback_port` / `state` when
     /// derivable from the URL so the desktop relay matches the terminal-driven metadata shape.
-    codex_oauth_watch: Option<PathBuf>,
+    codex_oauth_watch: Option<Watched>,
     /// When set, publish [`OWNED_PROJECT_COUNT_METADATA_KEY`] from the registry at this directory (e.g. daemon project store).
-    projects_registry_dir: Option<PathBuf>,
+    projects_registry_dir: Option<Watched>,
     /// Coordinates read–merge–write so OAuth, project count, and watch-channel updates do not clobber each other.
     metadata_publish_lock: Arc<Mutex<()>>,
 }
@@ -137,8 +147,8 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         token: &str,
         service: S,
         room_options: RoomOptions,
-        codex_oauth_watch: Option<PathBuf>,
-        projects_registry_dir: Option<PathBuf>,
+        codex_oauth_watch: Option<Watched>,
+        projects_registry_dir: Option<Watched>,
     ) -> Result<Self, livekit::RoomError> {
         log::debug!("LiveKitParticipant::connect url={}", url);
         // Whoever the room admitted sent it — stamped here, never read from the envelope.
@@ -175,8 +185,8 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         room_options: RoomOptions,
         outgoing_tx: mpsc::Sender<(String, RpcResponse)>,
         shared_publisher: SharedPublisher,
-        codex_oauth_watch: Option<PathBuf>,
-        projects_registry_dir: Option<PathBuf>,
+        codex_oauth_watch: Option<Watched>,
+        projects_registry_dir: Option<Watched>,
     ) -> Result<Self, livekit::RoomError> {
         log::debug!("LiveKitParticipant::connect_for_reconnect url={}", url);
         crate::pin_webrtc_runtime();
@@ -203,16 +213,16 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
 
     async fn apply_owned_project_count_to_local_metadata(
         local: &LocalParticipant,
-        projects_dir: &Path,
+        projects: &Watched,
         metadata_publish_lock: &Arc<Mutex<()>>,
     ) -> anyhow::Result<()> {
         let _guard = metadata_publish_lock.lock().await;
         let baseline = local.metadata();
-        let count = owned_project_count_for_projects_dir(projects_dir)?;
+        let count = owned_project_count_for_projects_dir(&*projects.fs, &projects.path)?;
         log::debug!(
             target: "tddy_livekit::metadata",
             "apply_owned_project_count: dir={} count={} baseline_len={}",
-            projects_dir.display(),
+            projects.path.display(),
             count,
             baseline.len()
         );
@@ -241,8 +251,8 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         service: S,
         room_options: RoomOptions,
         shutdown: Arc<AtomicBool>,
-        codex_oauth_watch: Option<PathBuf>,
-        projects_registry_dir: Option<PathBuf>,
+        codex_oauth_watch: Option<Watched>,
+        projects_registry_dir: Option<Watched>,
     ) {
         Self::run_with_reconnect_metadata(
             url,
@@ -266,8 +276,8 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         room_options: RoomOptions,
         shutdown: Arc<AtomicBool>,
         metadata_watch: Option<watch::Receiver<String>>,
-        codex_oauth_watch: Option<PathBuf>,
-        projects_registry_dir: Option<PathBuf>,
+        codex_oauth_watch: Option<Watched>,
+        projects_registry_dir: Option<Watched>,
     ) {
         match Self::join(
             url,
@@ -300,8 +310,8 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
         service: S,
         room_options: RoomOptions,
         metadata_watch: Option<watch::Receiver<String>>,
-        codex_oauth_watch: Option<PathBuf>,
-        projects_registry_dir: Option<PathBuf>,
+        codex_oauth_watch: Option<Watched>,
+        projects_registry_dir: Option<Watched>,
     ) -> anyhow::Result<JoinedParticipant<S>> {
         let server = Arc::new(ServerEngine::new(service, RequestTransport::LiveKit));
         let shared_publisher = SharedPublisher::new();

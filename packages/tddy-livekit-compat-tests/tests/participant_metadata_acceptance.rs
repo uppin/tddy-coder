@@ -184,7 +184,10 @@ async fn livekit_participant_metadata_includes_project_count() -> Result<()> {
         EchoServiceServer::new(EchoServiceImpl),
         RoomOptions::default(),
         None,
-        Some(projects_dir.to_path_buf()),
+        Some(tddy_livekit::Watched {
+            fs: tddy_fs_testing::disk_fs(),
+            path: projects_dir.to_path_buf(),
+        }),
     )
     .await?;
     let server_handle = tokio::spawn(async move { server.run().await });

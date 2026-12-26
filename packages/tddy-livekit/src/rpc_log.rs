@@ -7,7 +7,7 @@
 //!
 //! ```ignore
 //! let inner = env_logger::Builder::new().parse_default_env().build();
-//! let collector = RpcTrafficCollector::wrap("/tmp/session-logs", Box::new(inner))?;
+//! let collector = RpcTrafficCollector::wrap_on("/tmp/session-logs", Box::new(inner), fs)?;
 //! collector.install();
 //! ```
 //!
@@ -23,7 +23,7 @@ use std::time::Instant;
 /// The traffic log's writer: each record appended through the filesystem port
 /// (one append per record), instead of a held-open buffered file.
 struct TrafficLog {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: PathBuf,
 }
 
@@ -50,17 +50,12 @@ pub struct RpcTrafficCollector {
 }
 
 impl RpcTrafficCollector {
-    /// Wrap an existing logger, adding RPC traffic file output.
+    /// Wrap an existing logger, adding RPC traffic file output through `fs`.
     /// Creates `rpc-traffic.log` inside `log_dir`.
-    pub fn wrap(log_dir: impl AsRef<Path>, inner: Box<dyn log::Log>) -> std::io::Result<Self> {
-        Self::wrap_on(log_dir, inner, std::sync::Arc::new(tddy_fs::DiskFs))
-    }
-
-    /// [`RpcTrafficCollector::wrap`] with the filesystem port the traffic log runs through.
     pub fn wrap_on(
         log_dir: impl AsRef<Path>,
         inner: Box<dyn log::Log>,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> std::io::Result<Self> {
         let dir = log_dir.as_ref();
         fs.create_dir_all(dir)?;
@@ -141,7 +136,8 @@ mod tests {
         }
 
         // When wrapping the inner logger with RpcTrafficCollector
-        let collector = RpcTrafficCollector::wrap(&dir, Box::new(Noop)).unwrap();
+        let collector =
+            RpcTrafficCollector::wrap_on(&dir, Box::new(Noop), tddy_fs_testing::disk_fs()).unwrap();
 
         // Then rpc-traffic.log is created in the directory
         assert!(dir.join("rpc-traffic.log").exists());

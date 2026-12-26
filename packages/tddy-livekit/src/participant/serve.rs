@@ -1,3 +1,4 @@
+use super::Watched;
 use crate::chunking;
 use crate::envelope::decode_request;
 use crate::participant::resolve_response_identity;
@@ -6,7 +7,6 @@ use crate::participant::RPC_TOPIC;
 use crate::proto::RpcResponse;
 use crate::rpc_trace;
 use livekit::prelude::*;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tddy_changeset::session_participant_metadata::merge_participant_metadata_json;
@@ -164,40 +164,32 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
 
     fn spawn_codex_oauth_watch(&self) {
         log::info!("[echo_server] LiveKitParticipant event loop started");
-        if let Some(ref path) = self.codex_oauth_watch {
+        if let Some(ref watched) = self.codex_oauth_watch {
             let local = self.room.local_participant().clone();
-            let path = path.clone();
+            let watched = watched.clone();
             let lock = self.metadata_publish_lock.clone();
             tokio::spawn(async move {
                 let mut interval = tokio::time::interval(Duration::from_secs(1));
                 let mut last_sent: Option<String> = None;
                 loop {
                     interval.tick().await;
-                    Self::try_publish_codex_oauth_metadata(
-                        &local,
-                        path.as_path(),
-                        &mut last_sent,
-                        &lock,
-                    )
-                    .await;
+                    Self::try_publish_codex_oauth_metadata(&local, &watched, &mut last_sent, &lock)
+                        .await;
                 }
             });
         }
     }
 
     fn spawn_projects_registry_watch(&self) {
-        if let Some(ref projects_dir) = self.projects_registry_dir {
+        if let Some(ref projects) = self.projects_registry_dir {
             let local = self.room.local_participant().clone();
-            let projects_dir = projects_dir.clone();
+            let projects = projects.clone();
             let lock = self.metadata_publish_lock.clone();
             tokio::spawn(async move {
                 loop {
-                    if let Err(e) = Self::apply_owned_project_count_to_local_metadata(
-                        &local,
-                        projects_dir.as_path(),
-                        &lock,
-                    )
-                    .await
+                    if let Err(e) =
+                        Self::apply_owned_project_count_to_local_metadata(&local, &projects, &lock)
+                            .await
                     {
                         log::warn!("owned project count metadata: {}", e);
                     }
@@ -280,12 +272,12 @@ impl<S: crate::bridge::RpcService> LiveKitParticipant<S> {
 
     async fn try_publish_codex_oauth_metadata(
         local: &LocalParticipant,
-        path: &Path,
+        watched: &Watched,
         last_sent: &mut Option<String>,
         metadata_publish_lock: &Arc<Mutex<()>>,
     ) {
-        let Ok(raw) = tddy_fs::AsyncFs::new(std::sync::Arc::new(tddy_fs::DiskFs))
-            .read_to_string(path)
+        let Ok(raw) = tddy_fs_contract::AsyncFs::new(std::sync::Arc::clone(&watched.fs))
+            .read_to_string(&watched.path)
             .await
         else {
             return;
