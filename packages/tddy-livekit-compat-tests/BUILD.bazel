@@ -17,6 +17,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-livekit",
+        "//packages/tddy-e2e",
         "//packages/tddy-host-service",
         "//packages/tddy-livekit",
         "//packages/tddy-livekit-testkit",

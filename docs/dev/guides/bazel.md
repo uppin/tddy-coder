@@ -304,6 +304,16 @@ nonhermetic_tests = {
 Such a target is listed once per capability (`nonhermetic-test <tag> <label>`), in the acceptance lists
 and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` config:
 
+- **`--config=livekit`** (`nonhermetic_tag = "livekit"`): the 37 suites that join a LiveKit server
+  (`tddy-livekit-compat-tests`, the testkit's own, and the daemon, session-lifecycle and
+  worktree-service ones). The server is `LIVEKIT_TESTKIT_WS_URL`'s to name;
+  `scripts/bazel-livekit.sh [<label>…]` starts or reuses one, runs the set (`--config=livekit`, four
+  tests at a time against the server) and stops what it started — a failed run included. Run by hand
+  with the variable set, the tests use that server and leave it running:
+  `LIVEKIT_TESTKIT_WS_URL=ws://127.0.0.1:7880 bazel test --config=livekit
+  //packages/tddy-livekit-testkit:nonhermetic-test-livekit_testkit_integration …`. A run without a
+  server fails the tests loudly; a `--config=livekit` target is tagged `external`, so Bazel never
+  counts a cached pass for it.
 - **`--config=qemu`** (`nonhermetic_tag = "qemu"`): tests that spawn `qemu-img` / `qemu-system-*`
   from the nix dev shell (`flake.nix` ships `pkgs.qemu`). Forwards `PATH` from the dev shell:
   `./dev bazel test --config=qemu //packages/tddy-vm:nonhermetic-test-library_unit`.
@@ -364,7 +374,8 @@ caller, on temporary directories.
 
 Before Bazel starts, `scripts/bazel-capabilities.sh require <tag>…` refuses a capability nobody defined and
 names every host tool a named one is missing on the `PATH` the tests get (`host-tools`: `tmux`, `ssh`,
-`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`). qemu tests are never run by the runner. `seatbelt`
+`sshd`, `ssh-keygen`, `ssh-agent`, `ssh-add`, `rg`; `livekit`: `docker` and `curl`). qemu tests are never
+run by the runner. `seatbelt`
 needs no naming: on macOS the runner runs those itself (they need no nix).
 
 ## Conventions of `tddy_rust_crate`
@@ -485,7 +496,8 @@ resting state, and each TODO says what it would take.
 
 Every crate of the Rust workspace has a `BUILD.bazel` as of `#bazel-rust-3` 10/12 (`#1348`), the last being
 `tddy-desktop` (`packages/tddy-desktop/src-tauri`). What is still out is listed per crate in `docs/dev/todo/`:
-excluded tests (LiveKit-container suites and the like).
+the excluded tests that remain (a live rust-analyzer is the largest single cause; the LiveKit-container
+suites run as `livekit` targets since `#bazel-only-rust` 13/16).
 
 **`tddy-desktop` builds on Bazel on macOS and Linux, in dev mode.** On Linux wry links `webkit2gtk-4.1`,
 `libsoup-3.0` and `javascriptcoregtk-4.1`, which no other target needs: see [The desktop sysroot](#the-desktop-sysroot).
