@@ -30,7 +30,7 @@ fn a_session_on(
 ) {
     let dir = a_session_dir(sessions_base, session_id);
     tddy_core::write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &Changeset {
             branch: Some(branch.to_string()),
@@ -43,7 +43,7 @@ fn a_session_on(
         .with_status(if alive { "active" } else { "idle" });
     let mut metadata = builder.build();
     metadata.updated_at = updated_at.to_string();
-    write_session_yaml(&tddy_fs::DiskFs, &dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &metadata);
 }
 
 /// A session listed on disk whose `changeset.yaml` is unreadable — it names no branch.
@@ -51,7 +51,7 @@ fn a_session_with_an_unreadable_changeset(sessions_base: &Path, session_id: &str
     let dir = a_session_dir(sessions_base, session_id);
     std::fs::write(dir.join("changeset.yaml"), "{{{ not yaml").unwrap();
     write_session_yaml(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &dir,
         &a_session_metadata().with_session_id(session_id).build(),
     );
@@ -77,6 +77,7 @@ fn finds_the_session_whose_changeset_names_the_branch() {
 
     // When
     let owner = find_session_owning_branch(
+        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -101,6 +102,7 @@ fn finds_no_owner_when_no_session_names_the_branch() {
 
     // When
     let owner = find_session_owning_branch(
+        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -132,6 +134,7 @@ fn prefers_the_active_owner_over_a_more_recently_updated_idle_one() {
 
     // When
     let owner = find_session_owning_branch(
+        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(LiveSessions::of([FIRST_SESSION])),
         temp.path(),
         BRANCH,
@@ -163,6 +166,7 @@ fn prefers_the_most_recently_updated_owner_when_neither_is_active() {
 
     // When
     let owner = find_session_owning_branch(
+        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -191,6 +195,7 @@ fn skips_a_session_whose_changeset_cannot_be_read() {
 
     // When
     let owner = find_session_owning_branch(
+        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(LiveSessions::none()),
         temp.path(),
         BRANCH,

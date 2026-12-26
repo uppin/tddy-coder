@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_worktree_service::worktree_files::{read_worktree_file_bytes, MAX_WORKTREE_FILE_BYTES};
+use tddy_worktree_service::worktree_files::{read_worktree_file_bytes_on, MAX_WORKTREE_FILE_BYTES};
 
 /// Well above anything these fixtures write, so a size refusal in this suite is always the one the
 /// test asked for.
@@ -50,8 +50,9 @@ fn git(cwd: &Path, args: &[&str]) -> String {
 
 /// The status code of a refused read, for a test that is about the refusal.
 fn refused(root: &Path, rel_path: &str, cap: u64) -> tddy_rpc::Code {
-    match read_worktree_file_bytes(
+    match read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         root,
         rel_path,
         cap,
@@ -78,8 +79,9 @@ fn reads_a_png_byte_for_byte() {
     a_worktree_containing(repo.path(), &[("logo.png", &png)]);
 
     // When
-    let read = read_worktree_file_bytes(
+    let read = read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         "logo.png",
         A_ROOMY_CAP,
@@ -97,8 +99,9 @@ fn reads_a_lone_continuation_byte_that_is_not_valid_utf8() {
     a_worktree_containing(repo.path(), &[("odd.bin", &[0x80][..])]);
 
     // When
-    let read = read_worktree_file_bytes(
+    let read = read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         "odd.bin",
         A_ROOMY_CAP,
@@ -117,8 +120,9 @@ fn reads_a_utf16_file_without_transcoding_it() {
     a_worktree_containing(repo.path(), &[("notes.txt", &utf16)]);
 
     // When
-    let read = read_worktree_file_bytes(
+    let read = read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         "notes.txt",
         A_ROOMY_CAP,
@@ -137,8 +141,9 @@ fn reads_a_file_larger_than_the_unary_readers_one_megabyte_cap_without_truncatin
     a_worktree_containing(repo.path(), &[("big.txt", &big)]);
 
     // When
-    let read = read_worktree_file_bytes(
+    let read = read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         "big.txt",
         A_ROOMY_CAP,
@@ -158,8 +163,9 @@ fn reads_an_empty_file_as_zero_bytes() {
     a_worktree_containing(repo.path(), &[("empty.txt", &[][..])]);
 
     // When
-    let read = read_worktree_file_bytes(
+    let read = read_worktree_file_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         repo.path(),
         "empty.txt",
         A_ROOMY_CAP,

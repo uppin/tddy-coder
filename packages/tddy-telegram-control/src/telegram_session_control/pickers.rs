@@ -461,6 +461,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let live = self.held_sessions.live_sessions().await;
         tokio::task::spawn_blocking(move || {
             tddy_session_lifecycle::branch_owner::find_session_owning_branch(
+                &tddy_fs::DiskFs,
                 &tddy_session_lifecycle::session_reader::DaemonSessionListing::new(live),
                 &sessions_base,
                 &branch,

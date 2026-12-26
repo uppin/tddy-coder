@@ -1849,6 +1849,7 @@ impl InJailToolExecutor {
             }
         };
         let outcome = tddy_tool_engine::execute_tool_with_env(
+            runner_fs().as_ref(),
             &root,
             &req.tool_name,
             &req.args_json,

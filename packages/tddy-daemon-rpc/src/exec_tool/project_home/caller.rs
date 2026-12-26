@@ -146,7 +146,11 @@ pub(in crate::exec_tool) fn record_call(
             .unwrap_or_default()
             .as_millis() as u64,
     };
-    if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call(&session_dir, &record) {
+    if let Err(e) = tddy_tool_engine::tool_call_log::append_tool_call_on(
+        &tddy_fs::DiskFs,
+        &session_dir,
+        &record,
+    ) {
         log::warn!(
             "tool_call_log: failed to persist project-home tool call for session {}: {}",
             req.session_id,

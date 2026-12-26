@@ -159,8 +159,15 @@ impl DaemonProjectHome {
         } else {
             match crate::resolved_git() {
                 Ok(git) => {
-                    execute_project_home_tool(&git, self, home, &req.tool_name, &req.args_json)
-                        .await
+                    execute_project_home_tool(
+                        &git,
+                        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                        self,
+                        home,
+                        &req.tool_name,
+                        &req.args_json,
+                    )
+                    .await
                 }
                 Err(e) => tddy_tool_engine::ToolOutcome {
                     result_json: serde_json::json!({ "error": e.message() }).to_string(),
@@ -196,10 +203,10 @@ impl DaemonProjectHome {
     pub(super) fn start_ledger_of(&self, home_session_id: &str) -> anyhow::Result<StartLedger> {
         validate_session_id_segment(home_session_id)
             .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-        StartLedger::recovered_in_session_dir(&unified_session_dir_path(
-            &self.sessions_base,
-            home_session_id,
-        ))
+        StartLedger::recovered_in_session_dir(
+            &unified_session_dir_path(&self.sessions_base, home_session_id),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )
     }
 
     pub(super) async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {
