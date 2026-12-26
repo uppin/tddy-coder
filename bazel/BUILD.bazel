@@ -4,6 +4,7 @@ load(":libclang.bzl", "libclang_dir")
 load(":libwebrtc.bzl", "libwebrtc_dir")
 load(":linux_sysroot.bzl", "linux_sysroot")
 load(":protoc.bzl", "protoc")
+load(":rust_analyzer.bzl", "rust_analyzer_sysroot")
 
 exports_files([
     "khronos-api-relative-paths.patch",
@@ -58,6 +59,20 @@ libwebrtc_dir(
         ":mac_arm64": "@libwebrtc_mac_arm64//:files",
         ":mac_x64": "@libwebrtc_mac_x64//:files",
     }),
+    visibility = ["//visibility:public"],
+)
+
+# The pinned rust-analyzer of the execution platform (bazel/rust_analyzer.bzl), for the tests that drive it,
+# beside the libraries of the toolchain's rustc, which it loads.
+rust_analyzer_sysroot(
+    name = "rust-analyzer",
+    analyzer = select({
+        ":linux_arm64": "@rust_analyzer_aarch64-unknown-linux-gnu//:rust-analyzer",
+        ":linux_x64": "@rust_analyzer_x86_64-unknown-linux-gnu//:rust-analyzer",
+        ":mac_arm64": "@rust_analyzer_aarch64-apple-darwin//:rust-analyzer",
+        ":mac_x64": "@rust_analyzer_x86_64-apple-darwin//:rust-analyzer",
+    }),
+    rustc_libs = "@rules_rust//rust/toolchain:current_rustc_lib_files",
     visibility = ["//visibility:public"],
 )
 

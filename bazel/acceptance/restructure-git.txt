@@ -77,7 +77,6 @@ excluded packages/tddy-code-restructuring/tests/plan_store_resume_acceptance.rs 
 excluded packages/tddy-code-restructuring/tests/prelude_shadow_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/read_fields_through_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/relative_visibility_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
-excluded packages/tddy-code-restructuring/tests/rename_cross_file_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/reparent_module_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/reparent_module_beyond_the_basics_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md
 excluded packages/tddy-code-restructuring/tests/reparent_module_through_the_old_parents_import_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-code-restructuring.md

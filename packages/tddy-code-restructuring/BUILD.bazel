@@ -1,5 +1,10 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
+# The suites that drive a live rust-analyzer: `tests/harness` starts one per test, over a fixture workspace.
+_RUST_ANALYZER_SUITES = [
+    "tests/rename_cross_file_acceptance.rs",
+]
+
 tddy_rust_crate(
     name = "tddy-code-restructuring",
     deps = [
@@ -14,7 +19,8 @@ tddy_rust_crate(
     ],
     test_toolchain = True,
     test_bins = {"fake_lsp": ":bin-fake_lsp"},
-    # Live rust-analyzer suites (each failed under Bazel with ServerNotFound("rust-analyzer"): see TODO).
+    test_rust_analyzer = True,
+    # Live rust-analyzer suites not yet moved off the list above.
     excluded_tests = [
         "tests/anchors_command_acceptance.rs",
         "tests/anchors_package_relative_path.rs",
@@ -58,7 +64,6 @@ tddy_rust_crate(
         "tests/prelude_shadow_acceptance.rs",
         "tests/read_fields_through_acceptance.rs",
         "tests/relative_visibility_acceptance.rs",
-        "tests/rename_cross_file_acceptance.rs",
         "tests/reparent_module_acceptance.rs",
         "tests/reparent_module_beyond_the_basics_acceptance.rs",
         "tests/reparent_module_through_the_old_parents_import_acceptance.rs",

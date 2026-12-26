@@ -10,6 +10,14 @@
 //! `rustc` and the std sysroot it finds relative to itself are in `<tools>/rust_toolchain`, and `rustfmt` is
 //! a nightly in a repository of its own, whose `bin` also holds a nightly `rustc` — it goes last on `PATH`, and
 //! `RUSTC` names the stable one for cargo. Under cargo the variables are unset and nothing happens.
+//!
+//! `tddy_rust_crate(test_rust_analyzer = True)` adds the tests' language server: the pinned release's
+//! `rust-analyzer` in [`RUST_ANALYZER_ENV`], which goes on `PATH` after the toolchain's own, and its
+//! `rust-src` in [`RUST_SRC_ENV`]. The toolchain's sysroot carries no standard-library sources, so
+//! `RUST_SRC_PATH` names them for rust-analyzer. The proc-macro server needs nothing: it is part of the
+//! sysroot's own `libexec`. rust-analyzer runs `cargo metadata` over those sources, which needs the
+//! crates the standard library depends on: they come with `rust-src` as a directory source (`vendor/`,
+//! beside `library/`), and the test's cargo home points cargo at it and takes it off the network.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -23,6 +31,9 @@ pub const RUSTC_ENV: &str = "TDDY_TOOLCHAIN_RUSTC";
 pub const RUSTFMT_ENV: &str = "TDDY_TOOLCHAIN_RUSTFMT";
 /// The pinned `rust-analyzer`, by runfiles path; set only for `tddy_rust_crate(test_rust_analyzer = True)`.
 pub const RUST_ANALYZER_ENV: &str = "TDDY_TOOLCHAIN_RUST_ANALYZER";
+/// The `Cargo.toml` of the standard library's sources (`rust-src`), by runfiles path; set with
+/// [`RUST_ANALYZER_ENV`].
+pub const RUST_SRC_ENV: &str = "TDDY_TOOLCHAIN_RUST_SRC";
 
 /// `path` made absolute against `runfiles` (a runfiles path is relative to the runfiles root).
 pub fn absolute(path: &Path, runfiles: &Path) -> PathBuf {
@@ -55,9 +66,7 @@ pub fn with_dirs_first(tools: &[PathBuf], path: Option<&OsStr>) -> OsString {
 /// The `rust-analyzer` a test drives: `named` resolved against `runfiles`, or none when nobody named one.
 /// [`toolchain_on_path`] puts its directory on `PATH` after the toolchain's own.
 pub fn rust_analyzer(named: Option<&OsStr>, runfiles: &Path) -> Option<PathBuf> {
-    // TODO(rust-analyzer-tests): implement
-    let _ = (named, runfiles);
-    todo!("resolve the pinned rust-analyzer")
+    named.map(|named| absolute(Path::new(named), runfiles))
 }
 
 fn from_env(name: &str) -> String {
@@ -76,8 +85,34 @@ fn tool(path: &Path, runfiles: &Path, what: &str) -> PathBuf {
     tool
 }
 
+/// The cargo configuration that resolves crates.io from the directory source at `vendor`, offline.
+pub fn offline_from(vendor: &Path) -> String {
+    format!(
+        "[source.crates-io]\nreplace-with = \"std-deps\"\n\n[source.std-deps]\ndirectory = {:?}\n\n\
+         [net]\noffline = true\n",
+        vendor.display().to_string()
+    )
+}
+
+/// Makes `home` the test's cargo home, resolving the standard library's dependencies from the directory
+/// source beside `library`, the sources' workspace.
+fn a_cargo_home_over_the_std_dependencies(home: &Path, library: &Path) {
+    let vendor = library.with_file_name("vendor");
+    assert!(
+        vendor.is_dir(),
+        "the standard library's dependencies are not at {}: `test_rust_analyzer = True` puts them in the test's data",
+        vendor.display()
+    );
+    std::fs::create_dir_all(home).expect("the test's cargo home is created");
+    std::fs::write(home.join("config.toml"), offline_from(&vendor))
+        .expect("the test's cargo configuration is written");
+    std::env::set_var("CARGO_HOME", home);
+}
+
 /// Puts the Bazel-provided toolchain first on `PATH`, once, names its `rustc` for cargo and gives cargo a
 /// home under the test's temporary directory (it writes there even for a workspace without dependencies).
+/// A test that names a `rust-analyzer` gets it on `PATH` too, with `RUST_SRC_PATH` naming the standard
+/// library's sources.
 /// A no-op when [`CARGO_ENV`] is unset, which is every cargo run.
 pub fn toolchain_on_path() {
     static ONCE: Once = Once::new();
@@ -92,11 +127,22 @@ pub fn toolchain_on_path() {
         let rustfmt = file_named(&rustfmt_files, "rustfmt")
             .unwrap_or_else(|| panic!("{RUSTFMT_ENV} lists no rustfmt: {rustfmt_files}"));
         let rustfmt = tool(rustfmt, &runfiles, "rustfmt");
+        let analyzer = rust_analyzer(std::env::var_os(RUST_ANALYZER_ENV).as_deref(), &runfiles)
+            .map(|analyzer| tool(&analyzer, &runfiles, "rust-analyzer"));
 
-        let path = with_dirs_first(
-            &[cargo, rustc.clone(), rustfmt],
-            std::env::var_os("PATH").as_deref(),
-        );
+        let mut tools = vec![cargo, rustc.clone(), rustfmt];
+        if let Some(analyzer) = analyzer {
+            let manifest = tool(Path::new(&from_env(RUST_SRC_ENV)), &runfiles, "rust-src");
+            let library = manifest
+                .parent()
+                .expect("a manifest is a file in a directory");
+            std::env::set_var("RUST_SRC_PATH", library);
+            let home = Path::new(&from_env("TEST_TMPDIR")).join("cargo-home");
+            a_cargo_home_over_the_std_dependencies(&home, library);
+            tools.push(analyzer);
+        }
+
+        let path = with_dirs_first(&tools, std::env::var_os("PATH").as_deref());
         std::env::set_var("PATH", path);
         std::env::set_var("RUSTC", &rustc);
         if std::env::var_os("CARGO_HOME").is_none() {
@@ -178,6 +224,22 @@ mod tests {
     #[test]
     fn a_test_that_names_no_rust_analyzer_gets_none() {
         assert_eq!(rust_analyzer(None, Path::new("/run/test.runfiles")), None);
+    }
+
+    #[test]
+    fn cargo_resolves_crates_io_from_the_directory_source_and_stays_offline() {
+        // Given the directory of the standard library's dependencies
+        let vendor = Path::new("/run/test.runfiles/rust_src/vendor");
+
+        // When the test's cargo configuration is written for it
+        let config = offline_from(vendor);
+
+        // Then crates.io is replaced by that directory, and cargo has no network
+        assert_eq!(
+            config,
+            "[source.crates-io]\nreplace-with = \"std-deps\"\n\n[source.std-deps]\n\
+             directory = \"/run/test.runfiles/rust_src/vendor\"\n\n[net]\noffline = true\n"
+        );
     }
 
     #[test]

@@ -115,6 +115,18 @@ use_repo(rust, "rust_toolchains")
 
 register_toolchains("@rust_toolchains//:all")
 
+# rust-analyzer and the standard library's sources, from the same release, for the tests that drive a
+# language server (`tddy_rust_crate(test_rust_analyzer = True)`). Pinned by SHA-256 in the extension.
+rust_analyzer = use_extension("//bazel:rust_analyzer.bzl", "rust_analyzer")
+use_repo(
+    rust_analyzer,
+    "rust_analyzer_aarch64-apple-darwin",
+    "rust_analyzer_aarch64-unknown-linux-gnu",
+    "rust_analyzer_x86_64-apple-darwin",
+    "rust_analyzer_x86_64-unknown-linux-gnu",
+    "rust_src",
+)
+
 # Third-party crates resolved from the real Cargo.lock, so Bazel cannot drift from cargo. The workspace root
 # manifest is enough: crate_universe finds every member through it and re-resolves when any member's
 # Cargo.toml changes. Only the host triples are resolved: Bazel runs on developer hosts only.
