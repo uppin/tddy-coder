@@ -68,11 +68,21 @@ pub const CODE_INDEX_SERVICE: &str = "code_index.CodeIndexService";
 /// index serves.
 pub const RUST_WORKSPACE_MANIFEST: &str = "Cargo.toml";
 
+/// The file that makes a tree a Bazel workspace.
+pub const BAZEL_MODULE_FILE: &str = "MODULE.bazel";
+
 /// Whether `root` is a Rust workspace this index can serve: it has a [`RUST_WORKSPACE_MANIFEST`]
-/// at its top. Callers ask before warming a root or dialling the index daemon for it.
+/// at its top, or a [`BAZEL_MODULE_FILE`] that depends on rules_rust. Callers ask before warming a root or dialling the index daemon for it.
 #[must_use]
 pub fn is_rust_workspace(root: &std::path::Path) -> bool {
-    root.join(RUST_WORKSPACE_MANIFEST).is_file()
+    root.join(RUST_WORKSPACE_MANIFEST).is_file() || builds_rust_with_bazel(root)
+}
+
+/// Whether `root` is a Bazel workspace that builds Rust: its module depends on rules_rust, which is
+/// also what describes it to rust-analyzer.
+fn builds_rust_with_bazel(root: &std::path::Path) -> bool {
+    tddy_fs::Fs::read_to_string(&tddy_fs::DiskFs, &root.join(BAZEL_MODULE_FILE))
+        .is_ok_and(|module| module.contains("rules_rust"))
 }
 
 /// Whether this index can serve `root`: a Rust workspace ([`is_rust_workspace`]), or a tree holding
@@ -319,6 +329,29 @@ mod tests {
         std::fs::create_dir_all(tree.path().join("config")).expect("config dir");
         std::fs::write(tree.path().join("config/app.toml"), "[server]\n").expect("a toml file");
         tree
+    }
+
+    #[test]
+    fn a_bazel_workspace_that_builds_rust_is_a_rust_workspace_with_no_manifest_at_its_top() {
+        // Given a module that depends on rules_rust, and one that does not
+        let rust = tempfile::tempdir().expect("a tree");
+        std::fs::write(
+            rust.path().join(BAZEL_MODULE_FILE),
+            "bazel_dep(name = \"rules_rust\", version = \"0.75.0\")\n",
+        )
+        .expect("the module file");
+        let other = tempfile::tempdir().expect("a tree");
+        std::fs::write(other.path().join(BAZEL_MODULE_FILE), "module(name = \"docs\")\n")
+            .expect("the module file");
+
+        // When each is asked about
+        let served = (
+            is_rust_workspace(rust.path()),
+            is_rust_workspace(other.path()),
+        );
+
+        // Then only the first is one
+        assert_eq!(served, (true, false));
     }
 
     #[test]

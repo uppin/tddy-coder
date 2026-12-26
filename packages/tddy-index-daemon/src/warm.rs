@@ -104,8 +104,8 @@ async fn servers_of_its_languages(
             })?;
     if languages.is_empty() {
         return Err(Status::failed_precondition(format!(
-            "`{}` holds no code a language server here serves: it has no Cargo.toml, and no file \
-             of an installed language with a server",
+            "`{}` holds no code a language server here serves: it has no Cargo.toml and no \
+             MODULE.bazel using rules_rust, and no file of an installed language with a server",
             root.display()
         )));
     }

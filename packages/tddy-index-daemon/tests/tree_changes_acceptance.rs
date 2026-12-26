@@ -158,3 +158,45 @@ async fn tells_a_warm_server_of_each_change_once() {
         vec![a_change(&root, "src/clock_face.rs", CREATED)]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replaces_a_bazel_root_s_server_when_a_build_file_has_changed() {
+    // Given a warm Bazel root, and a crate then given a new target behind its server
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_crate_on_disk();
+    std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
+    std::fs::write(root.join("BUILD.bazel"), "").expect("the build file");
+    let first = index.client_for(&root).await.expect("a warm server");
+    std::fs::write(root.join("BUILD.bazel"), "rust_library(name = \"subject\")\n")
+        .expect("the new target");
+
+    // When the next request reaches the root
+    let second = index.client_for(&root).await.expect("a server");
+
+    // Then it is a new server, which reads the tree for itself
+    assert!(!Arc::ptr_eq(&first, &second), "the server was kept");
+    assert_eq!(
+        changes_the_server_was_told(&second).await,
+        Vec::<Value>::new()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keeps_a_bazel_root_s_server_when_only_sources_have_changed() {
+    // Given a warm Bazel root whose source then changes
+    let index = an_index_over_fake_language_servers();
+    let (_workspace, root) = a_crate_on_disk();
+    std::fs::write(root.join("MODULE.bazel"), "").expect("the module file");
+    let first = index.client_for(&root).await.expect("a warm server");
+    std::fs::write(root.join("src/runtime.rs"), "pub fn boot_all() {}\n").expect("the source");
+
+    // When the next request reaches the root
+    let second = index.client_for(&root).await.expect("the same server");
+
+    // Then the server is the one it had, told of the change
+    assert!(Arc::ptr_eq(&first, &second), "the server was replaced");
+    assert_eq!(
+        changes_the_server_was_told(&second).await,
+        vec![a_change(&root, "src/runtime.rs", CHANGED)]
+    );
+}
