@@ -21,10 +21,13 @@ const DISCOVER: &str = "@rules_rust//tools/rust_analyzer:discover_bazel_rust_pro
 
 /// What rust-analyzer is told `cargo` is in a Bazel workspace: a program that does not exist.
 ///
-/// Given a project description it still runs `cargo metadata` on the standard library's sources, and
-/// finds a rustup `cargo` even when none is on its `PATH`. Unable to, it reads the library's layout
-/// itself.
+/// Given a project description it still runs `cargo metadata` on the standard library's sources. It
+/// looks under `CARGO_HOME` first (the rustup `cargo` there, whatever its `PATH` holds), then at
+/// `CARGO`, so both are taken from it. Unable to run one, it reads the library's layout itself.
 const NO_CARGO: &str = "cargo-is-not-run-in-a-bazel-workspace";
+
+/// A `CARGO_HOME` nothing can be in: a path under a file.
+const NO_CARGO_HOME: &str = "/dev/null/cargo-is-not-run-in-a-bazel-workspace";
 
 /// The description of a Bazel workspace, made by the workspace's own rules_rust.
 #[derive(Debug, Clone, Default)]
@@ -65,7 +68,9 @@ impl RootSettingsSource for BazelProject {
     }
 
     fn environment(&self) -> Vec<(String, String)> {
-        vec![("CARGO".to_string(), NO_CARGO.to_string())]
+        [("CARGO", NO_CARGO), ("CARGO_HOME", NO_CARGO_HOME)]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .to_vec()
     }
 
     fn settings(&self, mut options: Value, output: &str) -> Result<Value, String> {
@@ -132,6 +137,19 @@ mod tests {
                 "linkedProjects": [{"crates": []}],
                 "checkOnSave": false,
             })
+        );
+    }
+
+    #[test]
+    fn the_server_is_given_no_cargo_to_run() {
+        // When the variables a Bazel root's server is started with are asked for
+        let environment = BazelProject::default().environment();
+
+        // Then both places it looks for cargo hold nothing
+        assert_eq!(
+            environment,
+            [("CARGO", NO_CARGO), ("CARGO_HOME", NO_CARGO_HOME)]
+                .map(|(name, value)| (name.to_string(), value.to_string()))
         );
     }
 

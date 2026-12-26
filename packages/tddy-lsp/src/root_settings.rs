@@ -222,10 +222,7 @@ mod tests {
             settled.initialization_options,
             json!({"kept": true, "made": root})
         );
-        assert_eq!(
-            settled.env,
-            [("DESCRIBED".to_string(), "yes".to_string())]
-        );
+        assert_eq!(settled.env, [("DESCRIBED".to_string(), "yes".to_string())]);
     }
 
     #[tokio::test]

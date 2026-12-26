@@ -828,6 +828,10 @@ and no cargo at all.
   environment and the version `.bazelversion` names, as `scripts/bazel-run.sh` runs it.
 - **What is refused, before anything is written:** no Bazel to run; a touched package with no
   `BUILD.bazel` (or `BUILD`); a dependency a move adds that has no rule to be declared in.
+- **No cargo, rust-analyzer's included.** A Bazel root's server is started with `CARGO` and
+  `CARGO_HOME` naming nothing: given a project description rust-analyzer 1.94 still runs
+  `cargo metadata` on the standard library's sources, with the rustup `cargo` under `~/.cargo`
+  whatever its `PATH` holds. Unable to, it reads the library's layout itself and logs the failure.
 - **The workspace's rules_rust** provides the project generator, so a Bazel workspace without
   rules_rust cannot start rust-analyzer: the run refuses with the generator's own words.
 
