@@ -12,13 +12,13 @@
 
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use tddy_daemon::config::{DaemonConfig, IndexDaemonConfig};
 use tddy_daemon::index_daemon::{IndexDaemonError, IndexDaemonRegistry, IndexDaemonSpawn};
 use tddy_task::{TaskId, TaskRegistry};
+use tddy_testing_commons::stub_scripts::write_executable_script;
 use tempfile::TempDir;
 
 /// Long enough that nothing but the child-death check can end a readiness wait, so a test that
@@ -76,11 +76,11 @@ fn an_index_daemon_that_exits_before_binding() -> AnIndexDaemonHost {
 }
 
 impl AnIndexDaemonHost {
+    /// Written through a child process, so this process never holds a write fd to the script that
+    /// a sibling test's `fork` could hand to its child — on Linux that makes the spawn fail with
+    /// `ETXTBSY` (`Text file busy`), 3 runs in 20 under Bazel's parallel runs.
     fn write_program(&self, script: &str) {
-        let path = self.program_path();
-        std::fs::write(&path, script).expect("write the stand-in index daemon");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            .expect("make the stand-in index daemon executable");
+        write_executable_script(&self.program_path(), script);
     }
 
     fn program_path(&self) -> PathBuf {

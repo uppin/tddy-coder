@@ -632,14 +632,10 @@ impl Fleet {
 /// reach its launch on a host where no real Cursor CLI is installed.
 fn write_stub_cursor_agent(dir: &Path) -> PathBuf {
     let script_path = dir.join("stub_cursor_agent.sh");
-    std::fs::write(
+    tddy_testing_commons::stub_scripts::write_executable_script(
         &script_path,
         "#!/bin/sh\nif [ \"$1\" = \"create-chat\" ]; then echo stub-chat-id; exit 0; fi\ncat\n",
-    )
-    .expect("write stub cursor-agent");
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755))
-        .expect("make the stub cursor-agent executable");
+    );
     script_path
 }
 

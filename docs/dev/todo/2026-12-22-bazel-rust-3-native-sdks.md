@@ -10,7 +10,7 @@ them reaches `tddy-livekit` (the LiveKit SDK, whose `webrtc-sys` needs a prebuil
 
 - LiveKit / webrtc: `tddy-livekit-compat-tests`, `tddy-livekit-screen-capture`, `tddy-screenshare`, `tddy-rdp`, `tddy-vnc`,
   `tddy-ios-emulator`, `tddy-e2e`, `tddy-remote-git-repo-cli`, `tddy-session-sync-cli`, `tddy-tools-cli`, `tddy-coder-cli`,
-  `tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-daemon`.
+  `tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-daemon` (all on Bazel now).
 - Tauri: `tddy-desktop/src-tauri` (and `tddy-desktop`, which also reaches LiveKit).
 
 The causes are in [`2026-12-22-bazel-livekit-webrtc.md`](./2026-12-22-bazel-livekit-webrtc.md) and [`2026-12-22-bazel-tauri-desktop.md`](./2026-12-22-bazel-tauri-desktop.md); the
@@ -27,6 +27,7 @@ In this order — each step releases the crates after it:
 3. **`tddy-session-lifecycle`, `tddy-daemon-rpc`, `tddy-telegram-control`, `tddy-coder-cli`, `tddy-daemon`**, in that order.
    (`tddy-daemon-livekit` and `tddy-room-testkit` are on Bazel as of #1340, which also released `tddy-agent-launch`'s `session_git_identity`.)
    `tddy-telegram-control` (+ `tddy-telegram/api`, `tddy-telegram-control/api`) is on Bazel as of `#bazel-rust-3` 8/12 (`#1346`), all 26 suites hermetic.
+   `tddy-daemon` is on Bazel as of `#bazel-rust-3` 9/12 (`#1347`): the library, `bin-tddy-daemon`, the unit target and 41 integration suites, all hermetic; its 7 LiveKit-container suites are excluded (step 4). Step 3 is done.
 4. **the LiveKit server tests** (`tddy-livekit-testkit`, `tddy-livekit-compat-tests`, `tddy-e2e`) — the crates themselves are on Bazel as of `#bazel-rust-3` 6/12 (`#1344`; `tddy-e2e` needs no container, `tddy-livekit-compat-tests`' 25 container suites are excluded): a LiveKit container is a host service — run them as
    `tags = ["requires-network", "no-sandbox"]` or leave them to cargo (an operator decision, as for QEMU).
 5. **Tauri** (`tddy-desktop`): `tauri_build` and `tauri build` drive cargo themselves; at most the Rust library half under Bazel, the web bundle as a filegroup input.

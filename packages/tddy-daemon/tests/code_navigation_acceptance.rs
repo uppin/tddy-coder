@@ -14,7 +14,6 @@
 
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -397,9 +396,9 @@ async fn an_index_daemon_host_serving(fake: AFakeIndex) -> AnIndexDaemonHost {
             .serve_with_incoming(tokio_stream::wrappers::UnixListenerStream::new(listener)),
     );
     let program = host.program_path();
-    std::fs::write(
+    tddy_testing_commons::stub_scripts::write_executable_script(
         &program,
-        format!(
+        &format!(
             "#!/bin/sh\n\
              printf '%s' \"$*\" > {argv}\n\
              ln -s {fake} \"$2\"\n\
@@ -407,10 +406,7 @@ async fn an_index_daemon_host_serving(fake: AFakeIndex) -> AnIndexDaemonHost {
             argv = host.recorded_argv_path().display(),
             fake = host.fake_socket_path().display(),
         ),
-    )
-    .expect("write the stand-in index daemon");
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
-        .expect("make the stand-in index daemon executable");
+    );
     host
 }
 

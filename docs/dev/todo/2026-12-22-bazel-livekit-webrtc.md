@@ -33,5 +33,4 @@ A crate is listed under every cause it reaches; it can move to Bazel once every 
 
 | Crate | Wave | Here because | Also blocked by |
 |---|---|---|---|
-| `tddy-daemon` | 29 | root | — |
 | `tddy-desktop` | 30 | root | `2026-12-22-bazel-tauri-desktop.md` |
