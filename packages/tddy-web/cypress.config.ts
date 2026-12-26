@@ -35,7 +35,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 process.env.CYPRESS_DISABLE_REACT_COMPILER = "1";
 
 // Workspace binaries are staged by CI into the directory TDDY_WORKSPACE_BIN_DIR names; a local run
-// finds them in the checkout's debug output (what a bare `cargo build` produces).
+// finds them in the checkout's target/debug (where `scripts/bazel-bins.sh --out target/debug` stages them).
 const WORKSPACE_BIN_DIR =
   process.env.TDDY_WORKSPACE_BIN_DIR ?? `${path.resolve(__dirname, "../..")}/target/debug`;
 
@@ -207,7 +207,7 @@ export default defineConfig({
           const binaryPath = getTddyDemoPath();
           if (!fs.existsSync(binaryPath)) {
             throw new Error(
-              `tddy-demo binary not found at ${binaryPath}. Run: cargo build -p tddy-demo`
+              `tddy-demo binary not found at ${binaryPath}. Run: scripts/bazel-bins.sh --profile debug --bin tddy-demo --out target/debug`
             );
           }
 
@@ -340,7 +340,7 @@ export default defineConfig({
           const binaryPath = getEchoTerminalPath();
           if (!fs.existsSync(binaryPath)) {
             throw new Error(
-              `echo_terminal binary not found at ${binaryPath}. Run: cargo build -p tddy-livekit --example echo_terminal`
+              `echo_terminal binary not found at ${binaryPath}. Run: scripts/bazel-bins.sh --profile debug --bin examples/echo_terminal --out target/debug`
             );
           }
 
@@ -473,7 +473,7 @@ export default defineConfig({
           const binaryPath = getTddyCoderPath();
           if (!fs.existsSync(binaryPath)) {
             throw new Error(
-              `tddy-coder binary not found. Run: cargo build -p tddy-coder-cli`
+              `tddy-coder binary not found. Run: scripts/bazel-bins.sh --profile debug --bin tddy-coder --out target/debug`
             );
           }
 
@@ -570,7 +570,7 @@ export default defineConfig({
           const binaryPath = getTddyCoderPath();
           if (!fs.existsSync(binaryPath)) {
             throw new Error(
-              `tddy-coder binary not found. Run: cargo build -p tddy-coder-cli`
+              `tddy-coder binary not found. Run: scripts/bazel-bins.sh --profile debug --bin tddy-coder --out target/debug`
             );
           }
 
@@ -662,13 +662,13 @@ export default defineConfig({
           const demoTuiPath = getTddyDemoTuiPath();
           if (!fs.existsSync(demoTuiPath)) {
             throw new Error(
-              `tddy-demo-tui binary not found at ${demoTuiPath}. Run: cargo build -p tddy-demo-tui`,
+              `tddy-demo-tui binary not found at ${demoTuiPath}. Run: scripts/bazel-bins.sh --profile debug --bin tddy-demo-tui --out target/debug`,
             );
           }
           const daemonBinPath = getTddyDaemonPath();
           if (!fs.existsSync(daemonBinPath)) {
             throw new Error(
-              `tddy-daemon binary not found at ${daemonBinPath}. Run: cargo build -p tddy-daemon`,
+              `tddy-daemon binary not found at ${daemonBinPath}. Run: scripts/bazel-bins.sh --profile debug --bin tddy-daemon --out target/debug`,
             );
           }
           const webBundlePath = getWebBundlePath();

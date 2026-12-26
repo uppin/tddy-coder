@@ -39,7 +39,7 @@ pub(in crate::backends::rust) fn named_by(
         .to
         .as_deref()
         .ok_or_else(|| failure(format!("`{operation}` needs `to`: the module to move into")))?;
-    let package = package_of(workspace.root, op.anchor.file())?;
+    let package = package_of(workspace.fs, workspace.root, op.anchor.file())?;
     let mut pieces = to.split("::").map(str::trim);
     let crate_name = pieces.next().unwrap_or_default();
     if crate_name.replace('-', "_") != package.crate_name {

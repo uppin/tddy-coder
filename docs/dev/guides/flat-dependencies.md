@@ -307,6 +307,9 @@ modules' production edges went 12 → 4. `P553`, `P478` and `P508` stay: those c
 `P574`, `P576`, `T63`): 540 → 529 `P` rows and 54 → 53 `T` rows. `tddy-git-exec`'s fan-in from other deep modules'
 production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
 
+`#flat-deps 8/15` (`#1378`) deleted 1 row (`P438`): 529 → 528 `P` rows; the `T` rows stay at 53. `tddy-fs`'s fan-in
+from other deep modules' production edges went 49 → 48.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

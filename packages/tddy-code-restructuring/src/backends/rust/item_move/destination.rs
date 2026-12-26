@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::failure;
 use crate::crate_move::source_scan::items_of_module;
-use crate::item_anchor::owning_package;
+use crate::item_anchor::owning_package_on;
 use crate::registry::Workspace;
 use crate::Result;
 
@@ -22,8 +22,12 @@ pub(in crate::backends::rust) struct Package {
     pub(in crate::backends::rust) crate_name: String,
 }
 
-pub(in crate::backends::rust) fn package_of(root: &Path, file: &str) -> Result<Package> {
-    let (dir, name) = owning_package(root, file)?;
+pub(in crate::backends::rust) fn package_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    file: &str,
+) -> Result<Package> {
+    let (dir, name) = owning_package_on(fs, root, file)?;
     Ok(Package {
         dir,
         crate_name: name.replace('-', "_"),

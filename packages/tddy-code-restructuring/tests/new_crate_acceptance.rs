@@ -98,7 +98,7 @@ impl AWorkspace {
         let workspace = Workspace {
             root: self.root(),
             overlay: &overlay,
-            fs: &tddy_fs::DiskFs,
+            fs: &tddy_fs_testing::DiskFs,
         };
         unrunnable_moves(&workspace, &plan.ops).expect("the preconditions read the workspace")
     }

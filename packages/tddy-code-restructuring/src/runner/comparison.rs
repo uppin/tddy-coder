@@ -146,7 +146,7 @@ fn files_in_ref(root: &Path, git_ref: &str, spawns: &SpawnRecorder) -> Result<BT
 /// `path` as `git_ref` has it — empty when `in_ref` lacks it — and as the tree under `confined` has
 /// it — empty when it is gone or is not a regular file inside the root.
 fn source_change(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     confined: &Path,
     git_ref: &str,
@@ -223,7 +223,7 @@ fn sources_at(
 }
 
 fn sources_now(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     spawns: &SpawnRecorder,
 ) -> Result<BTreeMap<String, String>> {

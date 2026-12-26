@@ -83,7 +83,7 @@ pub fn production_lines_of_file(path: &str, text: &str) -> usize {
 
 /// How many production lines each named file has, read from the tree the check is running against.
 pub(super) fn measured(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     paths: &[String],
 ) -> Result<Vec<FileSize>> {
@@ -365,8 +365,12 @@ mod tests {
         .expect("the fixture is written");
 
         // When it is measured
-        let sizes =
-            measured(&tddy_fs::DiskFs, dir.path(), &["widget.ts".to_string()]).expect("measured");
+        let sizes = measured(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &["widget.ts".to_string()],
+        )
+        .expect("measured");
 
         // Then every line counts
         assert_eq!(sizes, [a_file_of("widget.ts", 3)]);
@@ -384,8 +388,12 @@ mod tests {
         .expect("the fixture is written");
 
         // When it is measured
-        let sizes =
-            measured(&tddy_fs::DiskFs, dir.path(), &["big.rs".to_string()]).expect("measured");
+        let sizes = measured(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &["big.rs".to_string()],
+        )
+        .expect("measured");
 
         // Then
         assert_eq!(sizes, [a_file_of("big.rs", 3)]);
@@ -548,8 +556,12 @@ mod tests {
         std::fs::write(dir.path().join("tidy.rs"), text).expect("the fixture is written");
 
         // When it is measured
-        let sizes =
-            measured(&tddy_fs::DiskFs, dir.path(), &["tidy.rs".to_string()]).expect("measured");
+        let sizes = measured(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &["tidy.rs".to_string()],
+        )
+        .expect("measured");
 
         // Then the two `mod` lines and the 40 production lines count
         assert_eq!(sizes, [a_file_of("tidy.rs", 42)]);

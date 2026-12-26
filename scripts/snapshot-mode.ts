@@ -79,13 +79,20 @@ export function snapshotCacheDir(home: string, sha: string): string {
 
 /** Commands that compile Rust and are therefore refused in snapshot mode. */
 function isRustBuild(command: string): boolean {
-  if (/^cargo(\s|$)/.test(command)) {
+  if (/^(cargo|bazel|bazelisk)(\s|$)/.test(command)) {
     return true;
   }
-  // The launchers' own build entries, as `./test`, `./release` and `./web-dev --build` run them.
-  return ["./test", "test", "./release", "release", "./web-dev --build", "web-dev --build"].includes(
-    command,
-  );
+  // The scripts' own build entries, as `./test`, `./verify`, `./release` and `./web-dev --build` run them.
+  return [
+    "./test",
+    "test",
+    "./verify",
+    "verify",
+    "./release",
+    "release",
+    "./web-dev --build",
+    "web-dev --build",
+  ].includes(command);
 }
 
 /** Decide whether `command` may run in a worktree whose snapshot mode is `mode`. */

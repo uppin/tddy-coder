@@ -50,7 +50,7 @@ pub(in crate::backends::rust) fn within(
             named.to
         ));
     }
-    let directory = directory_of(workspace.root, &parent)?;
+    let directory = directory_of(workspace.fs, workspace.root, &parent)?;
     let module = Module {
         file: directory
             .join(format!("{name}.rs"))

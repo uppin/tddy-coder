@@ -7,8 +7,8 @@
  * payload is typed and submitted with Enter. Assertions use the hidden
  * `terminal-buffer-text` element (xterm.js buffer text).
  *
- * Requires: LIVEKIT_TESTKIT_WS_URL, cargo build -p tddy-livekit --example echo_terminal,
- * Storybook static bundle (bun run build-storybook).
+ * Requires: LIVEKIT_TESTKIT_WS_URL, the Storybook static bundle (bun run build-storybook) and:
+ *   scripts/bazel-bins.sh --profile debug --bin examples/echo_terminal --out target/debug
  * Skipped when LIVEKIT_TESTKIT_WS_URL is not set.
  */
 import type { TerminalSessionResult } from "../support/commands";
