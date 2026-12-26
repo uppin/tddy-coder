@@ -222,6 +222,7 @@ fn build_managed_workflow(
 
     let (event_tx, event_rx) = std::sync::mpsc::channel::<WorkflowEvent>();
     let controller = Arc::new(WorkflowController::new_at(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         recipe.clone(),
         graph,
         Some(session_dir.to_path_buf()),

@@ -37,11 +37,12 @@ async fn refactor_invokes_backend_with_refactor_goal() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-refactor-goal-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_refactor(session_dir.clone());
@@ -85,11 +86,12 @@ async fn refactor_requires_refactoring_plan() {
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_refactor(session_dir.clone());
@@ -124,11 +126,12 @@ async fn refactor_transitions_to_refactor_complete() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-refactor-state-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_refactor(session_dir.clone());
@@ -166,11 +169,12 @@ async fn refactor_parses_structured_response() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-refactor-parse-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_refactor(session_dir.clone());

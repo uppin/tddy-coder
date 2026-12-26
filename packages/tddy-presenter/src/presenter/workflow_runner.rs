@@ -274,11 +274,12 @@ fn handle_elicitation(
                     crate::workflow::session::workflow_engine_storage_dir(session_dir);
                 fs.create_dir_all(&refine_storage).ok();
                 let refine_hooks = ctx.recipe.create_hooks(Some(ctx.event_tx.clone()));
-                let refine_engine = WorkflowEngine::new(
+                let refine_engine = WorkflowEngine::with_fs(
                     ctx.recipe.clone(),
                     ctx.backend.clone(),
                     refine_storage,
                     Some(refine_hooks),
+                    std::sync::Arc::new(tddy_fs::DiskFs),
                 );
                 let mut refine_ctx = std::collections::HashMap::new();
                 refine_ctx.insert(
@@ -459,7 +460,13 @@ fn run_start_goal_without_output_dir(
     };
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
-    let engine = WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend.clone(),
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
     if let Some(ref dir) = session_dir {
         let recipe_name = recipe.name().to_string();
         let init_cs = crate::changeset::Changeset {
@@ -807,8 +814,13 @@ pub fn run_workflow(
             let storage_dir = crate::workflow::session::workflow_engine_storage_dir(&session_dir);
             fs.create_dir_all(&storage_dir).ok();
             let hooks = recipe.create_hooks(Some(event_tx.clone()));
-            let engine =
-                WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+            let engine = WorkflowEngine::with_fs(
+                recipe.clone(),
+                backend.clone(),
+                storage_dir,
+                Some(hooks),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            );
             let mut ctx = std::collections::HashMap::new();
             ctx.insert("feature_input".to_string(), serde_json::json!(input));
             ctx.insert(
@@ -919,7 +931,13 @@ pub fn run_workflow(
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
     let backend_for_refine = backend.clone();
-    let engine = WorkflowEngine::new(recipe.clone(), backend, storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend,
+        storage_dir,
+        Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
+    );
 
     let mut context_values = std::collections::HashMap::new();
     context_values.insert(

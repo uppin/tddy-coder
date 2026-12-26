@@ -57,11 +57,12 @@ async fn reads_prd_and_acceptance_tests_md_invokes_backend() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-1-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -104,11 +105,12 @@ async fn transitions_through_red_testing_to_ready_states() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -153,11 +155,12 @@ async fn writes_red_output_md_to_session_dir() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-writes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -212,11 +215,12 @@ async fn writes_progress_md_to_session_dir() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-progress-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -271,11 +275,12 @@ async fn returns_error_when_acceptance_tests_md_missing() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-no-at-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -318,11 +323,12 @@ async fn passes_goal_allowlist_to_invoke_request() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-allowlist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -370,11 +376,12 @@ async fn retries_on_schema_validation_failure_and_succeeds() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-retry-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);
@@ -416,11 +423,12 @@ async fn transitions_to_failed_when_retry_also_fails_validation() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-red-engine-retry-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_red(session_dir.clone(), None);

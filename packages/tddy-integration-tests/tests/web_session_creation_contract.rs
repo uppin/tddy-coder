@@ -117,11 +117,12 @@ async fn session_yaml_and_changeset_yaml_must_be_in_same_directory() {
         std::env::temp_dir().join(format!("tddy-web-session-storage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let hooks = recipe.create_hooks(None);
-    let engine = tddy_core::WorkflowEngine::new(
+    let engine = tddy_core::WorkflowEngine::with_fs(
         recipe.clone(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(hooks),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let mut ctx = std::collections::HashMap::new();

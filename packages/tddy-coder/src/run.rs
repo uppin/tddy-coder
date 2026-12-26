@@ -2930,7 +2930,13 @@ fn run_goal_plain(
         .context("create session storage dir")?;
     let recipe = recipe_arc_for_args(args)?;
     let hooks = recipe.create_hooks(None);
-    let engine = WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend.clone(),
+        storage_dir,
+        Some(hooks),
+        tddy_fs_testing::disk_fs(),
+    );
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -3674,7 +3680,13 @@ fn run_full_workflow_plain(
         .context("create session storage dir")?;
     let hooks = recipe.create_hooks(None);
     let backend_for_refine = backend.clone();
-    let engine = WorkflowEngine::new(recipe.clone(), backend, storage_dir, Some(hooks));
+    let engine = WorkflowEngine::with_fs(
+        recipe.clone(),
+        backend,
+        storage_dir,
+        Some(hooks),
+        tddy_fs_testing::disk_fs(),
+    );
 
     let feature_input = cs_pre
         .as_ref()
@@ -3939,11 +3951,12 @@ fn run_plan_refinement(
     tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &refine_storage)
         .context("create refine session dir")?;
     let refine_hooks = recipe.create_hooks(None);
-    let refine_engine = WorkflowEngine::new(
+    let refine_engine = WorkflowEngine::with_fs(
         recipe.clone(),
         backend.clone(),
         refine_storage,
         Some(refine_hooks),
+        tddy_fs_testing::disk_fs(),
     );
     let session_dir_buf = session_dir.to_path_buf();
     let conv = resolve_log_defaults(args, &session_dir_buf);

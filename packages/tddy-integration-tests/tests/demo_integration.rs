@@ -65,11 +65,12 @@ async fn setup_session_dir_with_green_complete(
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-demo-engine-{}-{}", label, std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let (session_dir, _) = run_plan(&engine, "Build auth", &output_dir, None)
@@ -296,11 +297,12 @@ async fn evaluate_accepts_demo_complete_state() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-demo-eval-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_evaluate(
@@ -424,11 +426,12 @@ async fn demo_after_cli_resume_passes_persisted_session_for_agent_resume() {
     let storage_dir =
         std::env::temp_dir().join(format!("tddy-resume-demo-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         common::tdd_recipe(),
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(common::tdd_recipe().create_hooks(None)),
+        std::sync::Arc::new(tddy_fs::DiskFs),
     );
 
     let ctx = ctx_demo(session_dir.clone());

@@ -684,11 +684,12 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe);
     let hooks = Arc::new(TddWorkflowHooks::new(recipe.clone(), manifest));
-    let engine = WorkflowEngine::new(
+    let engine = WorkflowEngine::with_fs(
         recipe,
         SharedBackend::from_arc(backend.clone()),
         storage_dir,
         Some(hooks),
+        tddy_fs_testing::disk_fs(),
     );
 
     let mut ctx = HashMap::new();
