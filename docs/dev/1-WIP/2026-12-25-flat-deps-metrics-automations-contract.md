@@ -110,10 +110,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -144,6 +144,15 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-metrics-automations-contra
 - **Type Refactor, no PRD**: no product behaviour changes; the guard is the acceptance test.
 - **Contract part over `:api`** where a library for tests must implement the port (`tddy-fs-testing` may depend on libraries and contracts only).
 
+Taken by `[G]` (see the PR's `## Decisions`):
+
+- **`:api`, not a contract part**: no library for tests implements these ports. Consumers' `Cargo.toml` files are unchanged; only their Bazel `deps` name `:api`.
+- **Ports**: `MetricsRecorder` (the counters and `samples()`) and `ProcessReader` (`walk`, `snapshot`), implemented by `DaemonMetrics` and `OsProcesses`. `ProcessTree::walk` became `tddy_metrics::process_tree::walk`, since `ProcessTree` is now a value of the interface.
+- **`capture_process` takes a `&dyn ProcessReader`**; `OsCapturer` and `LaunchSessions` carry one; `daemon_store` takes a `SampledSources` value (a ninth positional argument would have failed clippy's `too_many_arguments`).
+- **Automations**: `model`, `limits` and the summary methods moved to `tddy-automations/api`, re-exported at their old paths.
+- **Tests that need the real `tddy-metrics`** moved, with their assertions, to the tests-only parts `packages/tddy-metrics-store/whole` (3 files) and `packages/tddy-process-capture/whole` (4 files). `tddy-daemon-livekit`'s open-rooms unit test uses a recording fake of the port; the registry's own encoding stays covered by `tddy-metrics`.
+- **`Cargo.lock` edited by hand** for the two new members (no cargo on this host); CI's cargo run checks it.
+
 ## TODO
 
 - [x] Record initial discovery
@@ -151,6 +160,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-metrics-automations-contra
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs

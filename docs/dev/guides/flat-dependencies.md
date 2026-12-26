@@ -289,6 +289,10 @@ modules' production edges went 21 → 15.
 586 → 577 `P` rows; the `T` rows stay at 68. It added the contract part `tddy-fs-contract` and the library part
 `tddy-fs-mem`, and `tddy-fs`'s fan-in from other deep modules' production edges went 68 → 59.
 
+`#flat-deps 5/15` (`#1375`) deleted 6 rows (`P363`, `P420`, `P454`, `P459`, `P486`, `P591`): 563 → 557 `P` rows. It added
+`tddy-metrics/api` and `tddy-automations/api`, and the tests-only parts `tddy-metrics-store/whole` and
+`tddy-process-capture/whole`.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut
