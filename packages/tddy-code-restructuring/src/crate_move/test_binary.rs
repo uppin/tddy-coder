@@ -129,7 +129,7 @@ pub fn resolve_test_binary_move(
     let origin_manifest = workspace.read(&format!("{}/Cargo.toml", moving.origin.dir))?;
     let repointed = repointed_references(workspace, &text, &moving.origin, &origin_manifest)?;
 
-    Ok(WorkspaceEdit {
+    let edit = WorkspaceEdit {
         changes: vec![
             FileEdit::Rename {
                 from: moving.source.clone(),
@@ -144,7 +144,9 @@ pub fn resolve_test_binary_move(
             },
             destination_dev_dependencies(workspace, moving, &repointed.named, &origin_manifest)?,
         ],
-    })
+    };
+    // A Bazel workspace's build files say what each crate depends on, as its manifest does.
+    crate::crate_move::bazel_deps::declared(workspace, edit)
 }
 
 /// What the moved test says about the crates it will name in its new home.

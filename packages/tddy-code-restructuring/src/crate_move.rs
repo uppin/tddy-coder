@@ -402,6 +402,10 @@ pub(crate) mod source_scan;
 
 pub(crate) mod module_files;
 
+mod bazel_deps;
+
+mod build_file;
+
 mod carried;
 
 mod test_modules;

@@ -73,8 +73,12 @@ const ACTION_GRAPH: &str = r#"{
 /// `fixture` made a Bazel workspace whose packages are the two crates.
 fn a_bazel_workspace(fixture: AFixtureWorkspace) -> AFixtureWorkspace {
     fixture.rewriting("MODULE.bazel", "bazel_dep(name = \"rules_rust\")\n");
-    fixture.rewriting("crates/origin/BUILD.bazel", "");
-    fixture.rewriting("crates/destination/BUILD.bazel", "");
+    for package in ["origin", "destination"] {
+        fixture.rewriting(
+            &format!("crates/{package}/BUILD.bazel"),
+            &format!("tddy_rust_crate(\n    name = \"{package}\",\n)\n"),
+        );
+    }
     fixture
 }
 
@@ -203,6 +207,34 @@ async fn removes_the_import_bazel_s_diagnostics_file_reports_unused() {
             "tidied: removed 1 unused import(s) from {THE_MOVED_TEST_BINARY}"
         )),
         "{said:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn declares_in_the_destination_s_build_file_what_the_moved_test_depends_on() {
+    // Given a test binary that reads the crate it is leaving
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    workspace.rewriting(
+        THE_TEST_BINARY,
+        "use origin::level;\n\n#[test]\nfn reads() {\n    assert_eq!(level(), 2);\n}\n",
+    );
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+
+    // When
+    let (summary, _) = moving_the_test_binary_checked_by(
+        &workspace,
+        bazel,
+        CollectedSpawns::default().recorder(),
+    )
+    .await;
+
+    // Then
+    summary.expect("the apply succeeds");
+    assert_eq!(
+        workspace.read("crates/destination/BUILD.bazel"),
+        "tddy_rust_crate(\n    name = \"destination\",\n    dev_deps = [\n        \
+         \"//crates/origin\",\n    ],\n)\n"
     );
 }
 
