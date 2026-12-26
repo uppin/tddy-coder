@@ -15,4 +15,5 @@ tddy_rust_crate(
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
     ],
+    examples = {"discover": "examples/discover.rs"},
 )

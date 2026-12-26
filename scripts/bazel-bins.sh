@@ -12,9 +12,129 @@
 # writable and executable: the daemon finds its siblings beside its own executable, and on Linux
 # `current_exe()` resolves a symlink into Bazel's output tree, where there are none.
 #
+# Runs on a host with neither nix nor bun, and on the bash 3.2 macOS ships.
+#
 # Exit status: 0 staged; 1 a build failed or a binary is missing; 2 a wrong argument (Bazel not run).
 set -euo pipefail
 
-# TODO(release-build): implement
-echo "bazel-bins: not implemented" >&2
-exit 70
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TABLE="$ROOT/bazel/binaries.tsv"
+BAZEL="$ROOT/scripts/bazel-run.sh"
+
+refuse() {
+  echo "bazel-bins: $1" >&2
+  echo "usage: scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name>)... --out <dir>" >&2
+  exit 2
+}
+
+profile=""
+out=""
+wanted_sets=()
+wanted_bins=()
+while [[ $# -gt 0 ]]; do
+  [[ $# -ge 2 ]] || refuse "$1 needs a value"
+  case "$1" in
+    --profile) profile="$2" ;;
+    --set) wanted_sets+=("$2") ;;
+    --bin) wanted_bins+=("$2") ;;
+    --out) out="$2" ;;
+    *) refuse "unknown argument: $1" ;;
+  esac
+  shift 2
+done
+
+flags=()
+case "$profile" in
+  debug) ;;
+  release) flags=(-c opt) ;;
+  *) refuse "--profile must be debug or release, not '$profile'" ;;
+esac
+[[ -n "$out" ]] || refuse "--out is required"
+[[ ${#wanted_sets[@]} -gt 0 || ${#wanted_bins[@]} -gt 0 ]] || refuse "name at least one --set or --bin"
+
+# The table, row by row.
+names=()
+labels=()
+member_of=()
+while IFS=$'\t' read -r name label in_sets; do
+  [[ -z "$name" || "$name" == \#* ]] && continue
+  names+=("$name")
+  labels+=("$label")
+  member_of+=(",$in_sets,")
+done <"$TABLE"
+
+# The rows asked for, each once, in the order of the request.
+chosen=()
+choose() {
+  local row
+  for row in ${chosen[@]+"${chosen[@]}"}; do
+    [[ "$row" -eq "$1" ]] && return 0
+  done
+  chosen+=("$1")
+}
+for set_name in ${wanted_sets[@]+"${wanted_sets[@]}"}; do
+  found=false
+  for row in "${!names[@]}"; do
+    if [[ "${member_of[$row]}" == *",$set_name,"* ]]; then
+      choose "$row"
+      found=true
+    fi
+  done
+  [[ "$found" == true ]] || refuse "no set '$set_name' in bazel/binaries.tsv"
+done
+for bin_name in ${wanted_bins[@]+"${wanted_bins[@]}"}; do
+  found=false
+  for row in "${!names[@]}"; do
+    if [[ "${names[$row]}" == "$bin_name" ]]; then
+      choose "$row"
+      found=true
+    fi
+  done
+  [[ "$found" == true ]] || refuse "no binary '$bin_name' in bazel/binaries.tsv"
+done
+
+targets=()
+for row in "${chosen[@]}"; do
+  targets+=("${labels[$row]}")
+done
+
+"$BAZEL" build ${flags[@]+"${flags[@]}"} "${targets[@]}" || {
+  echo "bazel-bins: the build failed; nothing staged" >&2
+  exit 1
+}
+
+# `<label><TAB><path>` of each target's executable, in the configuration just built.
+outputs="$("$BAZEL" cquery ${flags[@]+"${flags[@]}"} --output=starlark \
+  '--starlark:expr=str(target.label) + "\t" + target.files_to_run.executable.path' \
+  "set(${targets[*]})")" || {
+  echo "bazel-bins: bazel cquery failed; nothing staged" >&2
+  exit 1
+}
+execution_root="$("$BAZEL" info execution_root)" || {
+  echo "bazel-bins: bazel info failed; nothing staged" >&2
+  exit 1
+}
+
+# Every file is found before the first is copied, so a missing one leaves <dir> as it was.
+files=()
+for row in "${chosen[@]}"; do
+  path=""
+  while IFS=$'\t' read -r label built; do
+    # Bazel prints a label of this repository as `@@//package:name`.
+    [[ "${label#@@}" == "${labels[$row]}" ]] && path="$built"
+  done <<<"$outputs"
+  if [[ -z "$path" || ! -f "$execution_root/$path" ]]; then
+    echo "bazel-bins: ${names[$row]} (${labels[$row]}) was not built: ${path:-bazel reports no file}" >&2
+    exit 1
+  fi
+  files+=("$execution_root/$path")
+done
+
+# A copy beside the destination, then a rename over it: a binary that is running keeps its old file.
+for index in "${!chosen[@]}"; do
+  destination="$out/${names[${chosen[$index]}]}"
+  mkdir -p "$(dirname "$destination")"
+  cp -L "${files[$index]}" "$destination.staging"
+  chmod 755 "$destination.staging"
+  mv -f "$destination.staging" "$destination"
+done

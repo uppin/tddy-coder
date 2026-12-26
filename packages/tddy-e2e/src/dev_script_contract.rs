@@ -26,6 +26,31 @@ pub const RUNTIME_PACKAGES_ARRAY: &str = "DEV_RUNTIME_PACKAGES";
 /// The package-manager script both launchers delegate `--resolve-private-repo` to.
 pub const LOCAL_REGISTRY_SCRIPT: &str = "local-registry-install";
 
+/// The table of the binaries Bazel builds: name, label and the sets each belongs to.
+pub const BINARIES_TABLE: &str = "bazel/binaries.tsv";
+
+/// Whether `./release` builds `binary`: it stages the `release` set of [`BINARIES_TABLE`] through
+/// `scripts/bazel-bins.sh`.
+pub fn release_builds(repo_root: &Path, binary: &str) -> bool {
+    let stages_the_release_set = shell_code_lines(&read_repo_file(repo_root, "release"))
+        .iter()
+        .any(|line| line.contains("scripts/bazel-bins.sh") && line.contains("--set release"));
+    let in_the_release_set = read_repo_file(repo_root, BINARIES_TABLE)
+        .lines()
+        .any(|row| {
+            let mut fields = row.split('\t');
+            fields.next() == Some(binary)
+                && fields
+                    .nth(1)
+                    .is_some_and(|sets| sets.split(',').any(|set| set == "release"))
+        });
+    log::debug!(
+        "release_builds binary={binary} stages_the_release_set={stages_the_release_set} \
+         in_the_release_set={in_the_release_set}"
+    );
+    stages_the_release_set && in_the_release_set
+}
+
 /// `bash -n` must accept the script.
 pub fn verify_syntax(path: &Path) {
     let path_str = path.to_str().expect("dev script path must be UTF-8");

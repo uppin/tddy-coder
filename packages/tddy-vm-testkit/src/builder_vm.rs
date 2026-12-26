@@ -60,12 +60,13 @@ pub struct BuiltBinaries {
     /// A tarball of the `/nix/store` paths these binaries were linked against, unpacked at
     /// `/` in the guest before anything execs them.
     ///
-    /// `Some` when the binaries were built somewhere the guest does not share a store with
-    /// — a CI runner, say. Their ELF interpreter and RPATH are absolute store paths, so a
+    /// `Some` when the dist directory carries one: binaries linked in a nix shell the guest
+    /// shares no store with. Their ELF interpreter and RPATH are absolute store paths, so a
     /// guest missing them cannot `execve` the binary at all: the kernel returns ENOENT for
     /// the *interpreter*, and systemd reports `203/EXEC` on a file that is plainly there.
     ///
-    /// `None` when the guest built them itself and already has every path they name.
+    /// `None` when there is nothing to bring: binaries Bazel links name the system loader,
+    /// and binaries the guest built itself already have every path they name.
     pub loader_closure: Option<PathBuf>,
 }
 
@@ -75,17 +76,16 @@ impl BuiltBinaries {
     ///
     /// The builder guest exists because a macOS host cannot emit Linux ELF. That is not a
     /// universal constraint: on a Linux x86_64 machine — a CI runner, say — `./release`
-    /// produces exactly the same binaries in minutes, and paying for a guest to rebuild
-    /// them buys nothing. This is the seam for that case, and it validates rather than
+    /// produces Linux binaries directly, and paying for a guest to rebuild them buys
+    /// nothing. This is the seam for that case, and it validates rather than
     /// trusts: a dist directory missing a binary would otherwise fail much later, inside a
     /// guest, as an install that cannot find its own payload.
     ///
     /// The directory is flat and named the way [`BuilderVm::build_release`] leaves it —
     /// [`deployed_binaries`] by their own names, [`install_bundle_paths`] by their staged
-    /// ones.
+    /// ones. A [`LOADER_CLOSURE_FILENAME`] beside them is carried along when it is there.
     pub fn from_dist_dir(dist_dir: impl Into<PathBuf>) -> Result<Self> {
         let dist_dir = dist_dir.into();
-        let loader_closure = dist_dir.join(LOADER_CLOSURE_FILENAME);
         let binaries = deployed_binaries()
             .into_iter()
             .map(|name| dist_dir.join(name))
@@ -98,7 +98,6 @@ impl BuiltBinaries {
         let missing = binaries
             .iter()
             .chain(install_bundle.iter())
-            .chain(std::iter::once(&loader_closure))
             .filter(|path| !path.exists())
             .map(|path| path.display().to_string())
             .collect::<Vec<_>>();
@@ -110,11 +109,13 @@ impl BuiltBinaries {
             ));
         }
 
+        let loader_closure = Some(dist_dir.join(LOADER_CLOSURE_FILENAME)).filter(|p| p.exists());
+
         Ok(Self {
             dist_dir,
             binaries,
             install_bundle,
-            loader_closure: Some(loader_closure),
+            loader_closure,
         })
     }
 
@@ -130,8 +131,8 @@ impl BuiltBinaries {
     }
 }
 
-/// The tarball `BuiltBinaries::from_dist_dir` expects beside the binaries, holding the
-/// `/nix/store` closure they were linked against.
+/// The tarball a dist directory holds beside binaries linked in a nix shell: the `/nix/store`
+/// closure they were linked against.
 pub const LOADER_CLOSURE_FILENAME: &str = "nix-closure.tar.gz";
 
 /// The builder guest.
