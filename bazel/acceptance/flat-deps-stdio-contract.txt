@@ -290,3 +290,4 @@ test //packages/tddy-workflow-recipes:test-tdd_interview_handoff_unit
 test //packages/tddy-workflow-recipes:test-tdd_small_acceptance
 test //packages/tddy-workflow-recipes:test-tdd_small_hooks_smoke
 test //packages/tddy-workflow-recipes:test-workflow_recipe_acceptance
+test //packages/tddy-session-split:test-split_room_hosting_port

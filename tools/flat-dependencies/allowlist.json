@@ -2213,6 +2213,11 @@
       "to": "tddy-fs"
     },
     {
+      "row": "P478",
+      "from": "tddy-index-daemon",
+      "to": "tddy-stdio"
+    },
+    {
       "row": "P479",
       "from": "tddy-index-daemon",
       "to": "tddy-task"
@@ -2326,6 +2331,11 @@
       "row": "P507",
       "from": "tddy-sandbox-runner",
       "to": "tddy-sandbox"
+    },
+    {
+      "row": "P508",
+      "from": "tddy-sandbox-runner",
+      "to": "tddy-stdio"
     },
     {
       "row": "P509",
@@ -2516,6 +2526,11 @@
       "row": "P552",
       "from": "tddy-supervisor",
       "to": "tddy-fs"
+    },
+    {
+      "row": "P553",
+      "from": "tddy-supervisor",
+      "to": "tddy-stdio"
     },
     {
       "row": "P555",
