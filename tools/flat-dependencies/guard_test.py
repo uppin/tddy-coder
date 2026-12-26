@@ -547,6 +547,7 @@ MAY_STAY = {
     ("P547", "tddy-spawn", "tddy-fs"),
     ("P548", "tddy-spawn", "tddy-git-exec"),
     ("P549", "tddy-spawn", "tddy-task"),
+    ("P552", "tddy-supervisor", "tddy-fs"),
     ("P553", "tddy-supervisor", "tddy-stdio"),
     ("P555", "tddy-telegram", "tddy-fs"),
     ("P556", "tddy-telegram-control", "tddy-fs"),

@@ -5,13 +5,10 @@ use crate::error::WorkflowError;
 use std::path::{Path, PathBuf};
 
 /// Inject a "Related Documents" section with relative links to peer .md files.
-pub fn inject_cross_references(content: &str, session_dir: &Path, self_name: &str) -> String {
-    inject_cross_references_on(&tddy_fs::DiskFs, content, session_dir, self_name)
-}
-
-/// [`inject_cross_references`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn inject_cross_references_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     content: &str,
     session_dir: &Path,
     self_name: &str,
@@ -77,26 +74,6 @@ fn slugify(s: &str, max_len: usize) -> String {
     out.trim_matches('-').to_string()
 }
 
-/// Write the session ID to `.session` in the output directory.
-pub fn write_session_file(output_dir: &Path, session_id: &str) -> Result<(), WorkflowError> {
-    write_session_file_on(&tddy_fs::DiskFs, output_dir, session_id)
-}
-
-/// Read the session ID from `.session` in the plan directory.
-pub fn read_session_file(session_dir: &Path) -> Result<String, WorkflowError> {
-    read_session_file_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// Write the implementation session ID to `.impl-session` in the plan directory.
-pub fn write_impl_session_file(session_dir: &Path, session_id: &str) -> Result<(), WorkflowError> {
-    write_impl_session_file_on(&tddy_fs::DiskFs, session_dir, session_id)
-}
-
-/// Read the implementation session ID from `.impl-session` in the plan directory.
-pub fn read_impl_session_file(session_dir: &Path) -> Result<String, WorkflowError> {
-    read_impl_session_file_on(&tddy_fs::DiskFs, session_dir)
-}
-
 /// Subdirectory name for session directories under a base path.
 pub const SESSIONS_SUBDIR: &str = "sessions";
 
@@ -113,29 +90,35 @@ pub fn default_tddy_data_dir_for(debug: bool) -> Option<PathBuf> {
 }
 
 /// Create a session directory at `{base}/sessions/{uuid-v7}/` and return its path.
-pub fn create_session_dir_in(base: &Path) -> Result<PathBuf, WorkflowError> {
+///
+/// `fs` is the filesystem port it goes through.
+pub fn create_session_dir_in_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    base: &Path,
+) -> Result<PathBuf, WorkflowError> {
     use uuid::Uuid;
     let id = Uuid::now_v7();
-    create_session_dir_with_id(base, &id.to_string())
-}
-
-/// Create a session directory at `{base}/sessions/{id}/` using the given session id.
-pub fn create_session_dir_with_id(base: &Path, session_id: &str) -> Result<PathBuf, WorkflowError> {
-    create_session_dir_with_id_on(&tddy_fs::DiskFs, base, session_id)
+    create_session_dir_with_id_on(fs, base, &id.to_string())
 }
 
 /// Create a session directory at `{base}/sessions/{id}/`.
 ///
 /// Historically some call sites treated `base` as “already the sessions folder”; the unified
 /// contract (CLI, daemon, RPC) is always `{base}/sessions/<session_id>/`, same as
-/// [`create_session_dir_with_id`].
-pub fn create_session_dir_under(base: &Path, session_id: &str) -> Result<PathBuf, WorkflowError> {
-    create_session_dir_with_id(base, session_id)
+/// [`create_session_dir_with_id_on`].
+pub fn create_session_dir_under_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    base: &Path,
+    session_id: &str,
+) -> Result<PathBuf, WorkflowError> {
+    create_session_dir_with_id_on(fs, base, session_id)
 }
 
-/// [`write_session_file`] through the filesystem port.
+/// Write the session ID to `.session` in the output directory.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn write_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     output_dir: &Path,
     session_id: &str,
 ) -> Result<(), WorkflowError> {
@@ -145,9 +128,11 @@ pub fn write_session_file_on(
     Ok(())
 }
 
-/// [`read_session_file`] through the filesystem port.
+/// Read the session ID from `.session` in the plan directory.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn read_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<String, WorkflowError> {
     let session_path = session_dir.join(".session");
@@ -155,9 +140,11 @@ pub fn read_session_file_on(
         .map_err(|e| WorkflowError::SessionMissing(e.to_string()))
 }
 
-/// [`write_impl_session_file`] through the filesystem port.
+/// Write the implementation session ID to `.impl-session` in the plan directory.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn write_impl_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
 ) -> Result<(), WorkflowError> {
@@ -167,9 +154,11 @@ pub fn write_impl_session_file_on(
     Ok(())
 }
 
-/// [`read_impl_session_file`] through the filesystem port.
+/// Read the implementation session ID from `.impl-session` in the plan directory.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn read_impl_session_file_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<String, WorkflowError> {
     let session_path = session_dir.join(".impl-session");
@@ -177,9 +166,11 @@ pub fn read_impl_session_file_on(
         .map_err(|e| WorkflowError::SessionMissing(e.to_string()))
 }
 
-/// [`create_session_dir_with_id`] through the filesystem port.
+/// Create a session directory at `{base}/sessions/{id}/` using the given session id.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn create_session_dir_with_id_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, WorkflowError> {
@@ -230,7 +221,7 @@ mod tests {
             std::env::temp_dir().join(format!("tddy-plan-artifact-repo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         std::fs::create_dir_all(&repo).unwrap();
-        let got = create_session_dir_in(&sessions_home).unwrap();
+        let got = create_session_dir_in_on(&tddy_fs_testing::DiskFs, &sessions_home).unwrap();
         assert!(
             !got.starts_with(&repo),
             "session dir must not be derived from repo path"

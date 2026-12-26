@@ -244,7 +244,11 @@ pub fn a_jailed_claude_daemon(spec: ADaemonSpec) -> AJailedClaudeDaemon {
             load_agent_registry(&tddy_home.join("tools")).expect("the agent registry loads");
         host = host.with_coding_agents(Arc::new(HostCodingAgents::new(
             registry,
-            Arc::new(a_tool_host().with_path(vec![stub_bin.clone()]).build()),
+            Arc::new(
+                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                    .with_path(vec![stub_bin.clone()])
+                    .build(),
+            ),
         )));
     }
     let service = Arc::new(host);

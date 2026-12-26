@@ -10,9 +10,9 @@ use std::io;
 use std::path::Path;
 
 use tddy_coding_agent_specs::{routed_agent, CodingAgentSpec};
-use tddy_core::atomic_file::write_atomic_with_mode;
 use tddy_core::provider_route::{choose_route, HarnessRoute, RouteSources};
 use tddy_core::{write_session_provider_account, SessionProviderAccount};
+use tddy_fs::write_atomic_with_mode;
 use tddy_rpc::Status;
 
 use crate::session_acting_identity::SessionAccountAccess;

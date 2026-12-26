@@ -623,7 +623,7 @@ mod tests {
             stub("tddy-tools"),
         );
         crate::test_util::coding_agents_with_binaries(
-            tddy_actions::testing::a_tool_host_with_envs,
+            tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[
                 ("claude-acp", claude.as_path()),
                 ("codex-acp", codex_acp.as_path()),

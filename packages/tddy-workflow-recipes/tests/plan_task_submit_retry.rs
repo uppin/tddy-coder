@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tddy_core::backend::MockBackend;
 use tddy_core::error::WorkflowError;
-use tddy_core::output::create_session_dir_in;
+use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::task::{NextAction, Task};
 use tddy_workflow_recipes::{PlanTask, PlanningOutput, TddRecipe};
@@ -18,7 +18,8 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
         std::env::temp_dir().join(format!("tddy-plan-retry-ok-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
-    let session_dir = create_session_dir_in(&output_dir).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
     let backend = Arc::new(MockBackend::new());
     backend.push_ok_without_submit("agent finished without submit");
     backend.push_ok(VALID_PLAN_JSON);
@@ -60,7 +61,8 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
         std::env::temp_dir().join(format!("tddy-plan-retry-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&output_dir);
     std::fs::create_dir_all(&output_dir).expect("create output dir");
-    let session_dir = create_session_dir_in(&output_dir).expect("pre-create session dir");
+    let session_dir =
+        create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
     let backend = Arc::new(MockBackend::new());
     for _ in 0..8 {
         backend.push_ok_without_submit("still no submit");

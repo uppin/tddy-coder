@@ -15,7 +15,7 @@ tddy-task = { path = "../tddy-task" }
 # Vector store: raw SQLite handle (bundled) + the sqlite-vec extension for KNN.
 rusqlite = { version = "0.32", features = ["bundled", "blob"] }
 sqlite-vec = "0.1"
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 
 # Production local embedding model (candle BERT + tokenizers), pulled only with `local-model`.
 candle-core = { version = "0.8", optional = true }

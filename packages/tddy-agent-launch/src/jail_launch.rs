@@ -402,7 +402,7 @@ pub(crate) fn jail_path(bin_dir: &Path) -> String {
 pub(crate) fn write_exec_plan(path: &Path, plan: &ExecPlan) -> Result<(), Status> {
     let json = serde_json::to_vec_pretty(plan)
         .map_err(|e| Status::internal(format!("serialize the exec plan: {e}")))?;
-    tddy_core::atomic_file::write_atomic(path, json)
+    tddy_fs::write_atomic(path, json)
         .map_err(|e| Status::internal(format!("write the exec plan {}: {e}", path.display())))
 }
 

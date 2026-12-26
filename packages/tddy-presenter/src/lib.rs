@@ -17,7 +17,7 @@ use tddy_agent_skills::feature_start_slash;
 use tddy_changeset::{agent_activity, changeset, session_metadata};
 use tddy_changeset::{get_session_for_tag, read_changeset, write_changeset_atomic, GithubPrStatus};
 use tddy_log::{redirect_debug_output, resolve_log_defaults};
-use tddy_session_store::{atomic_file, output};
+use tddy_session_store::output;
 use tddy_session_worktree::git_head;
 use tddy_toolcall::toolcall;
 use tddy_workflow_engine::{workflow, WorkflowEngine, WorkflowRecipe};

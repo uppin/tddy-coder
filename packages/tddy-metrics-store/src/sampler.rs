@@ -73,7 +73,7 @@ impl MetricsSampler {
 /// process, the task registry (`tasks`), the data directory's disk, every limit in `limits`, and —
 /// when `sessions` is [`SessionProcessMetrics::On`] — every live session's process tree.
 pub fn daemon_store(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     data_dir: &Path,
     config: StoreConfig,
     limits: tddy_limits::LimitRegistry,

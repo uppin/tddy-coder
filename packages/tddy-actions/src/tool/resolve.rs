@@ -1,8 +1,11 @@
 //! Resolving a tool against a host: which file its binary is, and what it needs readable.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use tddy_fs::Fs as _;
+use tddy_fs_contract::Fs;
+
+use tddy_fs_contract::Fs as _;
 
 use super::{NetworkSection, TargetBinary, ToolBinary, ToolDef, ToolError};
 
@@ -26,9 +29,20 @@ pub trait ToolHost: Send + Sync {
     }
 }
 
-/// The daemon process as a [`ToolHost`]: its environment, its `PATH`, its filesystem.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ProcessToolHost;
+/// The daemon process as a [`ToolHost`]: its environment, its `PATH`, and the filesystem its
+/// caller hands it.
+#[derive(Debug, Clone)]
+pub struct ProcessToolHost {
+    fs: Arc<dyn Fs>,
+}
+
+impl ProcessToolHost {
+    /// The process's environment and `PATH`, answering file questions through `fs`.
+    #[must_use]
+    pub fn new(fs: Arc<dyn Fs>) -> Self {
+        Self { fs }
+    }
+}
 
 impl ToolHost for ProcessToolHost {
     fn env_var(&self, name: &str) -> Option<String> {
@@ -49,19 +63,20 @@ impl ToolHost for ProcessToolHost {
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        is_executable(&tddy_fs::DiskFs, path)
+        is_executable(self.fs.as_ref(), path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        tddy_fs::DiskFs.canonicalize(path)
+        self.fs.canonicalize(path)
     }
 }
 
-fn is_executable(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
+fn is_executable(fs: &dyn Fs, path: &Path) -> bool {
     // `metadata_follow`, as before: the question stays about the file itself. Off Unix the
     // port reports no mode, and the old answer there was simply that the file exists.
     fs.metadata_follow(path).is_ok_and(|meta| {
-        meta.kind == tddy_fs::FsKind::File && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
+        meta.kind == tddy_fs_contract::FsKind::File
+            && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
     })
 }
 

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use tddy_core::work_queue_store::WorkQueueStore;
-use tddy_git::add_worktree_for_existing_branch;
+use tddy_git::add_worktree_for_existing_branch_on;
 use tddy_projects::project_storage::find_project;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::work_group_session_tools::{
@@ -120,8 +120,9 @@ fn run_member_worktree(env: &MemberWorktreeEnv) -> Result<Value, String> {
     })?;
     disk_allows_a_worktree(free, LOW_FREE_SPACE_BYTES).map_err(&refused)?;
     let git = tddy_git_exec::resolved_git_program().map_err(|e| refused(e.to_string()))?;
-    let created = add_worktree_for_existing_branch(
+    let created = add_worktree_for_existing_branch_on(
         &git,
+        &tddy_fs::DiskFs,
         &repo_root,
         &worktree_name_for_branch(&branch),
         &branch,

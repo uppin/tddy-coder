@@ -39,17 +39,20 @@ pub struct ExecuteOptions {
     /// refused, never silently unconfined.
     pub hermetic: bool,
     /// The filesystem port the run's cache, tool links and fingerprints go through.
-    pub fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
-impl Default for ExecuteOptions {
-    fn default() -> Self {
+impl ExecuteOptions {
+    /// A cached, real (not dry), unconfined run through `fs`; override the other fields with
+    /// struct-update syntax.
+    #[must_use]
+    pub fn on(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
             no_cache: false,
             dry_run: false,
             cache_mode: CacheMode::ReadWrite,
             hermetic: false,
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
         }
     }
 }
@@ -70,10 +73,14 @@ pub struct BuildTools {
 
 impl BuildTools {
     /// The built-in tools with `tools_dir` (`<tddyhome>/tools`) applied as overrides, resolving
-    /// against `host`, with no sandbox.
-    pub fn load(tools_dir: &Path, host: Arc<dyn ToolHost>) -> Result<Self, BuildError> {
+    /// against `host`, with no sandbox. The overrides are read through `fs`.
+    pub fn load(
+        fs: &dyn tddy_fs_contract::Fs,
+        tools_dir: &Path,
+        host: Arc<dyn ToolHost>,
+    ) -> Result<Self, BuildError> {
         let builtin = ToolRegistry::builtin().map_err(tool_error)?;
-        let registry = ToolRegistry::load(builtin, tools_dir).map_err(tool_error)?;
+        let registry = ToolRegistry::load_on(fs, builtin, tools_dir).map_err(tool_error)?;
         Ok(Self {
             registry,
             host,
@@ -127,7 +134,7 @@ pub async fn execute_target(
 ) -> Result<BuildRecord, BuildError> {
     let tools = BuildTools {
         registry: ToolRegistry::builtin().map_err(tool_error)?,
-        host: Arc::new(ProcessToolHost),
+        host: Arc::new(ProcessToolHost::new(opts.fs.clone())),
         sandbox: None,
     };
     execute_target_with_tools(repo_root, graph, target_id, opts, mode, registry, &tools).await
@@ -191,7 +198,7 @@ pub async fn execute_target_with_tools(
 /// Expose each tool of `closure` by its command in `links`: one symlink per command, to its binary.
 /// A link an earlier run left is replaced, so a re-resolved binary is never reached by a stale name.
 fn link_tools(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     links: &Path,
     closure: &[ResolvedTool],
 ) -> Result<(), BuildError> {
@@ -244,7 +251,10 @@ fn path_with(links: &Path) -> String {
 }
 
 /// The fingerprint of one tool binary, as an input's is: its path, size and mtime.
-fn file_fingerprint(fs: &dyn tddy_fs::Fs, path: &Path) -> Result<FileFingerprint, BuildError> {
+fn file_fingerprint(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+) -> Result<FileFingerprint, BuildError> {
     let metadata = fs.metadata_follow(path).map_err(|e| io_error(path, e))?;
     let mtime_ms = metadata
         .modified
@@ -264,7 +274,7 @@ fn io_error(path: &Path, error: std::io::Error) -> BuildError {
 
 /// Create the parent directory of each declared output. Many tools (e.g. compilers, `docker build
 /// --iidfile`) do not create the directory for a declared output.
-fn prepare_outputs(fs: &dyn tddy_fs::Fs, repo_root: &Path, action: &BuildAction) {
+fn prepare_outputs(fs: &dyn tddy_fs_contract::Fs, repo_root: &Path, action: &BuildAction) {
     for output in &action.outputs {
         if let Some(parent) = repo_root.join(&output.path).parent() {
             let _ = fs.create_dir_all(parent);
@@ -370,7 +380,7 @@ async fn run_one(
 }
 
 async fn run_action(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     target_id: &str,
     action: &BuildAction,
@@ -438,7 +448,7 @@ async fn wait_task_terminal(handle: &TaskHandle) {
 }
 
 fn fingerprint_inputs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     repo_root: &Path,
     action: &BuildAction,
 ) -> Vec<FileFingerprint> {
@@ -461,8 +471,8 @@ fn fingerprint_inputs(
             while let Some(dir) = pending.pop() {
                 for entry in fs.read_dir(&dir).unwrap_or_default() {
                     match fs.metadata(&entry).map(|m| m.kind) {
-                        Ok(tddy_fs::FsKind::Dir) => pending.push(entry),
-                        Ok(tddy_fs::FsKind::File) => {
+                        Ok(tddy_fs_contract::FsKind::Dir) => pending.push(entry),
+                        Ok(tddy_fs_contract::FsKind::File) => {
                             if matcher.matches_path(&entry) {
                                 paths.push(entry);
                             }
