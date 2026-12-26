@@ -22,7 +22,7 @@ use std::time::Duration;
 use crate::agent_tool_sockets::bind::user_socket_fds;
 use crate::agent_tool_sockets::bind::InheritedAgentToolSocket;
 use tddy_rpc::bridge::{RpcResult, RpcService};
-use tddy_rpc::{RpcClientTransport, RpcMessage, ServiceEntry, Status};
+use tddy_rpc::{RpcMessage, ServiceEntry, Status};
 
 /// A session's connect gives up after this, rather than the test hanging on a socket nobody serves.
 const A_CALL_ANSWERS_WITHIN: Duration = Duration::from_secs(10);

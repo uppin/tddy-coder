@@ -1292,8 +1292,6 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn start_toolcall_listener_with_handler_routes_spawn_conversation_over_the_socket() {
-        use tddy_rpc::RpcClientTransport;
-
         /// Answers with a fixed child id so the test can tell the injected handler was reached.
         struct FakeConversationSpawn;
         #[async_trait]

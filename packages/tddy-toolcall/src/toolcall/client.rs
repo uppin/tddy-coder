@@ -12,8 +12,6 @@
 
 use std::path::Path;
 
-use tddy_rpc::RpcClientTransport;
-
 /// The relay never initiates calls into `tddy-tools` over this connection — any inbound request
 /// here would be a bug, so it fails loudly rather than silently no-op'ing.
 struct NoCallbackToolcallService;
