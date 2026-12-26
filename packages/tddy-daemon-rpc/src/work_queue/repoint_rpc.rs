@@ -137,6 +137,7 @@ impl WorkQueueRpcHandler {
                 return local_gh_github_token(&self.github_cli, os_user, &project.git_url);
             }
             project_github_token(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
                 self.credential_vaults.clone(),
                 Arc::clone(&self.user_resolver),
                 &req.session_token,

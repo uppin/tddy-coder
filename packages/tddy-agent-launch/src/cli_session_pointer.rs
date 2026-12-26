@@ -101,8 +101,18 @@ impl PointerHost {
 
     /// The host of a session that ran on this host: the session user's own session home when it
     /// ran as another OS user on a supervised host, else this host plainly.
-    pub(crate) fn of_local(os_user: &str, session_id: &str, session_dir: &Path) -> Self {
-        match crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir) {
+    pub(crate) fn of_local(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        os_user: &str,
+        session_id: &str,
+        session_dir: &Path,
+    ) -> Self {
+        match crate::agent_session_home::agent_session_home_for(
+            fs,
+            os_user,
+            session_id,
+            session_dir,
+        ) {
             Ok(crate::agent_session_home::AgentSessionHome::User(home)) => {
                 PointerHost::AsUser(home)
             }
@@ -168,7 +178,7 @@ pub(crate) struct PointerPlacement<'a> {
 /// its wrapper on a target — returning what to remove when the agent exits and what `bin` directory
 /// the agent's `PATH` carries. `None` writes nothing.
 pub(crate) async fn place_session_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     pointer: Option<&SessionPointer>,
     placement: &PointerPlacement<'_>,
     host: &PointerHost,
@@ -253,7 +263,7 @@ pub(crate) async fn target_session_pointer_path(
 /// directory is under `<tddy_home>`) with the per-session `bin/tddy-tools` wrapper exec'ing
 /// `real_tddy_tools`, returning the pointer path.
 pub(crate) fn place_session_pointer_locally(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     pointer: &SessionPointer,
     session_dir: &Path,
     real_tddy_tools: &Path,
@@ -452,7 +462,7 @@ pub(crate) fn inside_a_git_checkout(worktree: &Path) -> Result<bool, Status> {
 /// The wrapper beside it stays: a resume rewrites both, and the session directory goes with the
 /// delete.
 pub(crate) async fn remove_session_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_id: &str,
     host: &PointerHost,
@@ -509,7 +519,10 @@ async fn remove_session_pointer_on_target(shell: &dyn RemoteShell, alias: &str, 
 }
 
 /// Remove `placed`, on the host it is on.
-pub(crate) async fn remove_placed_pointer(fs: &dyn tddy_fs::Fs, placed: &PlacedSessionPointer) {
+pub(crate) async fn remove_placed_pointer(
+    fs: &dyn tddy_fs_contract::Fs,
+    placed: &PlacedSessionPointer,
+) {
     let (shell, alias): (&dyn RemoteShell, String) = match &placed.host {
         PointerHost::Local => {
             remove_pointer_file(fs, &placed.path);
@@ -544,7 +557,7 @@ pub(crate) async fn remove_placed_pointer(fs: &dyn tddy_fs::Fs, placed: &PlacedS
     }
 }
 
-pub(crate) fn remove_pointer_file(fs: &dyn tddy_fs::Fs, path: &Path) {
+pub(crate) fn remove_pointer_file(fs: &dyn tddy_fs_contract::Fs, path: &Path) {
     if let Err(e) = fs.remove_file(path) {
         if e.kind() != std::io::ErrorKind::NotFound {
             log::warn!(
@@ -560,7 +573,7 @@ pub(crate) fn remove_pointer_file(fs: &dyn tddy_fs::Fs, path: &Path) {
 /// exit hook of its own: a tmux pane is kept after its agent exits only for a hook that reads it,
 /// and the pointer's removal is no reason to keep one. That pointer goes with the session's delete.
 pub(crate) fn removing_session_pointer_on_exit(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     on_exit: Option<ExitHook>,
     pointer: Option<PlacedSessionPointer>,
     in_tmux: bool,

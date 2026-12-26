@@ -41,11 +41,6 @@ pub(crate) fn shell_quote(arg: &str) -> String {
 /// skipped — counted as read, never delivered — up to its newline.
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
-/// Remove `path`, a file that may already be gone; any other failure is logged under `what`.
-pub(crate) fn remove_if_present(path: &std::path::Path, what: &str) {
-    remove_if_present_on(&tddy_fs::DiskFs, path, what)
-}
-
 /// The command that streams `path` from the byte `offset` on, and everything appended after it,
 /// until `alive_while` is removed:
 ///
@@ -431,10 +426,12 @@ mod tests {
         // Given
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("followers").join("transcript.offset");
-        FollowOffset::persisted_at(path.clone()).save(4711, "/t/c.jsonl");
+        FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path.clone())
+            .save(4711, "/t/c.jsonl");
 
         // When
-        let next = FollowOffset::persisted_at(path).load("/t/c.jsonl");
+        let next =
+            FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path).load("/t/c.jsonl");
 
         // Then
         assert_eq!(next, 4711);
@@ -445,10 +442,12 @@ mod tests {
         // Given an offset counted in the transcript of the session's previous conversation
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("transcript.offset");
-        FollowOffset::persisted_at(path.clone()).save(4711, "/t/old-chat.jsonl");
+        FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path.clone())
+            .save(4711, "/t/old-chat.jsonl");
 
         // When the follower of the new conversation's transcript starts
-        let next = FollowOffset::persisted_at(path).load("/t/new-chat.jsonl");
+        let next = FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path)
+            .load("/t/new-chat.jsonl");
 
         // Then
         assert_eq!(next, 0);
@@ -459,7 +458,7 @@ mod tests {
         // Given
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hooks.offset");
-        let offset = FollowOffset::persisted_at(path.clone());
+        let offset = FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path.clone());
         offset.save(99, "/t/hooks.log");
 
         // When
@@ -469,7 +468,8 @@ mod tests {
         assert_eq!(
             (
                 offset.load("/t/hooks.log"),
-                FollowOffset::persisted_at(path).load("/t/hooks.log")
+                FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path)
+                    .load("/t/hooks.log")
             ),
             (0, 0)
         );
@@ -483,7 +483,8 @@ mod tests {
         std::fs::write(&path, "not a number\t/t/hooks.log").unwrap();
 
         // When
-        let offset = FollowOffset::persisted_at(path).load("/t/hooks.log");
+        let offset =
+            FollowOffset::persisted_at_on(tddy_fs_testing::disk_fs(), path).load("/t/hooks.log");
 
         // Then
         assert_eq!(offset, 0);

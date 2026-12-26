@@ -41,9 +41,14 @@ impl DaemonSessionHost {
                 &tddy_fs::DiskFs,
                 &bound.session_dir,
             )?;
-        let result_json =
-            run_conversation_worktree_op(&worktree_root, &req.session_id, &req.conversation_id, op)
-                .await?;
+        let result_json = run_conversation_worktree_op(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &worktree_root,
+            &req.session_id,
+            &req.conversation_id,
+            op,
+        )
+        .await?;
         Ok(ConversationWorktreeResponse { result_json }.encode_to_vec())
     }
 }

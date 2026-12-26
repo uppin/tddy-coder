@@ -114,7 +114,10 @@ impl Reattach<'_> {
             &log,
             token,
             Arc::new(sink),
-            tddy_agent_launch::transcript_follower::hook_log_offset(session_dir),
+            tddy_agent_launch::transcript_follower::hook_log_offset(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                session_dir,
+            ),
         );
         self.host.registries.remote_hook_followers.insert(
             session_id,
@@ -171,7 +174,7 @@ impl Reattach<'_> {
                     .and_then(|metadata| metadata.tmux_session)
             })
             .unwrap_or_else(|| agent_tmux_session_name(session_id));
-        if let Err(skip) = tmux_location_of(session_dir, "", &self.shells) {
+        if let Err(skip) = tmux_location_of(&tddy_fs::DiskFs, session_dir, "", &self.shells) {
             return self
                 .leave_target(
                     session_id,
@@ -240,7 +243,7 @@ impl Reattach<'_> {
         {
             return;
         }
-        let location = match tmux_location_of(session_dir, "", &self.shells) {
+        let location = match tmux_location_of(&tddy_fs::DiskFs, session_dir, "", &self.shells) {
             Ok(location) => location,
             Err(skip) => {
                 return self

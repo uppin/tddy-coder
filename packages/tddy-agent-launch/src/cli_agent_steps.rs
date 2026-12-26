@@ -48,7 +48,7 @@ pub(crate) struct SessionWiringInputs<'a> {
     pub config: &'a DaemonConfig,
     pub tddy_data_dir: &'a Path,
     /// The filesystem the wiring reads and writes through.
-    pub fs: &'a dyn tddy_fs::Fs,
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The session's OS user's agent-tool socket, served by this daemon: its hooks report and its
     /// notifications go over it.
     pub agent_tool_socket: &'a Path,
@@ -123,7 +123,10 @@ pub(crate) struct SessionWiring {
 /// the session tool transport a `session_tool_token` asks for (`TDDY_REMOTE_*`): it is exported to
 /// the agent process precisely so the shell — and any `tddy-tools --mcp` child, which inherits it —
 /// routes `tddy-tools monitor` and `tddy-tools send` to this daemon.
-pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<SessionWiring, Status> {
+pub(crate) fn wire_session_agent(
+    fs: &dyn tddy_fs_contract::Fs,
+    inputs: SessionWiringInputs<'_>,
+) -> Result<SessionWiring, Status> {
     let SessionWiringInputs {
         spec,
         tddy_tools_path,
@@ -147,7 +150,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
     // (`tddy-tools git-ssh`) authenticate with. Hook rendering stays with `Capability::Hooks`.
     let hooks = claude_cli_hooks(config, agent_tool_socket, spec, tddy_tools_path);
     if has_hooks(spec, on_target && reports_to.is_some()) {
-        record_hook_answer_wait(session_dir, &hooks)?;
+        record_hook_answer_wait(&**fs, session_dir, &hooks)?;
     }
     let hooks = Some(hooks);
     let hook_token = hooks.as_ref().map(|hooks| hooks.hook_token.as_str());
@@ -184,6 +187,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
     }
     if let (true, Some(hooks)) = (spec.has(Capability::OperatorNotify), hooks.as_ref()) {
         system_prompt_file = crate::notify_env::agent_notify_unless_role(
+            &**fs,
             role.name,
             crate::notify_env::AgentNotifyLaunch {
                 config,
@@ -208,7 +212,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
             role.name,
         ));
     }
-    let role_wiring = RoleWiring::of(role.main)?;
+    let role_wiring = RoleWiring::of(&**fs, role.main)?;
     route_tool_server_env(role_wiring.env, &mut process_env, &mut tool_server_env);
     let (mut extra_args, role_prompt_file, mut toolset) =
         spec_role_launch_for(role_wiring.main.as_ref(), spec);

@@ -56,14 +56,16 @@ fn a_split_agents_session_dir_holds_its_pointer_owner_only_with_its_wrapper() {
     let pointer = a_split_pointer(context_dir.path());
 
     // When its pointer is placed
-    HostSplitSessionPointers
-        .place(
-            &pointer,
-            session_dir.path(),
-            std::path::Path::new(REAL_TDDY_TOOLS),
-            None,
-        )
-        .expect("the pointer is placed");
+    HostSplitSessionPointers {
+        fs: tddy_fs_testing::disk_fs(),
+    }
+    .place(
+        &pointer,
+        session_dir.path(),
+        std::path::Path::new(REAL_TDDY_TOOLS),
+        None,
+    )
+    .expect("the pointer is placed");
 
     // Then the session dir holds it, readable by its owner alone, with its executable wrapper —
     // and the context dir holds nothing
@@ -100,15 +102,17 @@ async fn a_split_agents_pointer_is_removed_when_it_exits() {
     let session_dir = tempfile::tempdir().expect("a session dir");
     let context_dir = tempfile::tempdir().expect("a context dir");
     let ran = Arc::new(Mutex::new(false));
-    let hook = HostSplitSessionPointers
-        .place(
-            &a_split_pointer(context_dir.path()),
-            session_dir.path(),
-            std::path::Path::new(REAL_TDDY_TOOLS),
-            Some(an_exit_hook_recording_into(&ran)),
-        )
-        .expect("the pointer is placed")
-        .expect("an exit hook");
+    let hook = HostSplitSessionPointers {
+        fs: tddy_fs_testing::disk_fs(),
+    }
+    .place(
+        &a_split_pointer(context_dir.path()),
+        session_dir.path(),
+        std::path::Path::new(REAL_TDDY_TOOLS),
+        Some(an_exit_hook_recording_into(&ran)),
+    )
+    .expect("the pointer is placed")
+    .expect("an exit hook");
     let path = session_dir.path().join(SESSION_POINTER_FILENAME);
     assert!(
         path.exists(),
@@ -127,18 +131,23 @@ fn a_split_agents_pointer_is_removed_when_its_spawn_fails() {
     // Given a placed split pointer whose agent never started
     let session_dir = tempfile::tempdir().expect("a session dir");
     let context_dir = tempfile::tempdir().expect("a context dir");
-    HostSplitSessionPointers
-        .place(
-            &a_split_pointer(context_dir.path()),
-            session_dir.path(),
-            std::path::Path::new(REAL_TDDY_TOOLS),
-            None,
-        )
-        .expect("the pointer is placed");
+    HostSplitSessionPointers {
+        fs: tddy_fs_testing::disk_fs(),
+    }
+    .place(
+        &a_split_pointer(context_dir.path()),
+        session_dir.path(),
+        std::path::Path::new(REAL_TDDY_TOOLS),
+        None,
+    )
+    .expect("the pointer is placed");
     let path = session_dir.path().join(SESSION_POINTER_FILENAME);
 
     // When the spawn's failure removes it
-    HostSplitSessionPointers.remove(session_dir.path());
+    HostSplitSessionPointers {
+        fs: tddy_fs_testing::disk_fs(),
+    }
+    .remove(session_dir.path());
 
     // Then the session dir holds no pointer
     assert_eq!(path.exists(), false);

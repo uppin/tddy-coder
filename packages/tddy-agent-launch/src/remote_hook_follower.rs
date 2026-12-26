@@ -273,7 +273,7 @@ impl RemoteHookFollowers {
     /// Stop `session_id`'s followers and remove its hook log on its target. A session with no
     /// follower registered has nothing to stop. The transcript's offset is kept: the agent's own
     /// file outlives the session, and a resume appends to it.
-    pub async fn stop_and_remove_log(&self, session_id: &str) {
+    pub async fn stop_and_remove_log(&self, fs: &dyn tddy_fs_contract::Fs, session_id: &str) {
         let entry = self
             .entries
             .lock()
@@ -285,7 +285,7 @@ impl RemoteHookFollowers {
         if let Some(transcript) = entry.transcript {
             transcript.follower.stop().await;
             if let Some(lease) = transcript.lease {
-                crate::log_follower::remove_if_present(&lease, "a transcript lease");
+                crate::log_follower::offset::remove_if_present_on(fs, &lease, "a transcript lease");
             }
         }
         if let Some(hooks) = entry.hooks {

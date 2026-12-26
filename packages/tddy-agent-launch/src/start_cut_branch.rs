@@ -48,12 +48,11 @@ impl LaunchSessions {
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let changeset =
-            tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir).map_err(|e| {
-                Status::internal(format!(
-                    "the changeset of session {session_id} could not be read: {e}"
-                ))
-            })?;
+        let changeset = tddy_core::read_changeset_on(&*self.fs, &session_dir).map_err(|e| {
+            Status::internal(format!(
+                "the changeset of session {session_id} could not be read: {e}"
+            ))
+        })?;
         let intent = changeset
             .workflow
             .as_ref()
@@ -72,12 +71,17 @@ impl LaunchSessions {
         let Some(branch) = branch else {
             return Ok(None);
         };
-        let (_, project) =
-            service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)?;
+        let (_, project) = service_util::find_registered_project(
+            &*self.fs,
+            &self.tddy_data_dir,
+            os_user,
+            project_id,
+        )?;
         Ok(Some(CutBranch {
-            repo_root: service_util::project_repo_root_for_user(&project, os_user).await?,
+            repo_root: service_util::project_repo_root_for_user(&self.fs, &project, os_user)
+                .await?,
             branch: branch.to_string(),
-            as_user: crate::cli_agent_steps::conversation::session_user_shell(os_user)
+            as_user: crate::cli_agent_steps::conversation::session_user_shell(&self.fs, os_user)
                 .map(|shell| Arc::new(shell) as Arc<dyn RemoteShell>),
         }))
     }

@@ -74,12 +74,13 @@ pub struct NewAgentTab {
 /// conversation. On a supervised host, for a user other than this daemon's, the agent is the user's
 /// and its chat is minted by them, through the supervisor (`session_user_shell`), as a start does.
 pub async fn new_agent_tab(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     coding_agents: &HostCodingAgents,
     kind: &str,
     worktree: &Path,
     os_user: &str,
 ) -> Result<NewAgentTab, Status> {
-    let users_shell = session_user_shell(os_user);
+    let users_shell = session_user_shell(fs, os_user);
     let as_user = users_shell
         .as_ref()
         .map(|shell| (os_user, shell as &dyn RemoteShell));
@@ -164,7 +165,7 @@ mod tests {
         HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+                a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                     .with_envs(vec![(var, tools.to_string_lossy().into_owned())])
                     .build(),
             ),

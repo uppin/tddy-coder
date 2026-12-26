@@ -35,11 +35,11 @@ impl ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).is_executable_file(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).canonicalize(path)
+        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).canonicalize(path)
     }
 }
 
@@ -97,7 +97,9 @@ async fn a_jailed_agent_tab_on_a_supervised_host_resolves_its_agent_under_the_se
     let daemon_stub = write_executable_stub(bin_dir.path());
     let agents = HostCodingAgents::try_new(registry, Arc::new(EveryBinaryAt(daemon_stub.clone())))
         .expect("the built-in agents are usable");
+    let fs = tddy_fs_testing::disk_fs();
     let planner = TabJailAgentPlanner {
+        fs: &fs,
         coding_agents: &agents,
         tddy_home: scratch.path(),
         host_home: scratch.path(),

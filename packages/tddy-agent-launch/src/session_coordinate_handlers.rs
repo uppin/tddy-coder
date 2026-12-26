@@ -120,7 +120,7 @@ impl LaunchSessions {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = read_session_metadata_on(&*self.fs, &session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         Ok((session_dir, metadata))
     }
@@ -247,7 +247,7 @@ impl LaunchSessions {
         // runs on the blocking pool under the same budget a local poll uses. A caller that gave up
         // waiting is a caller whose next tick will ask again.
         let (sessions_base, worktree_root) = resolve_exec_tool_worktree(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &self.config,
             &self.user_resolver,
             &self.tddy_data_dir,
@@ -275,7 +275,7 @@ impl LaunchSessions {
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, &req.session_id);
         let attachments = tddy_session_files::session_attachments::list_session_attachments_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &session_dir,
         )
         .into_iter()
@@ -367,6 +367,7 @@ impl LaunchSessions {
 /// so the seed is paid for on the blocking thread rather than on the reactor.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read_and_enrich_own_sessions(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference: Arc<
@@ -380,16 +381,15 @@ pub(crate) async fn read_and_enrich_own_sessions(
     timeout: std::time::Duration,
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
+    let fs = fs.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
-        let sessions = session_reader::list_sessions_in_dir_on(
-            &tddy_fs::DiskFs,
-            &sessions_base_blocking,
-            &live,
-        )
-        .map_err(|e| anyhow::anyhow!(e))?;
+        let sessions =
+            session_reader::list_sessions_in_dir_on(&*fs, &sessions_base_blocking, &live)
+                .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         for s in sessions {
             let entry = session_entry_from_listing(
+                &fs,
                 &sessions_base_blocking,
                 &local_daemon_id,
                 &session_agent_inference,
@@ -456,6 +456,7 @@ fn session_entry_of_listing(
 }
 
 fn session_entry_from_listing(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base_blocking: &Path,
     local_daemon_id: &str,
     session_agent_inference: &Arc<
@@ -473,7 +474,7 @@ fn session_entry_from_listing(
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        fs,
         coding_agents.map(|agents| agents.agents()),
         &session_dir,
         &mut conn_entry,

@@ -45,7 +45,7 @@ impl LaunchSessions {
         refuse_a_cli_start_without_a_model(req, Some(&*self.coding_agents))?;
         refuse_an_effort_the_agent_cannot_take(req, Some(&*self.coding_agents))?;
         resolve_caller_chosen_session_id(&req.requested_session_id, req.session_type.trim())?;
-        managed_recipe_for(req)?;
+        managed_recipe_for(&self.fs, req)?;
         // The agent the session type names — `claude` for `claude-cli`, a dropped-in copy for its own.
         let session_type = req.session_type.trim();
         let agent_id = self
@@ -276,7 +276,7 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe = managed_recipe_for(req)?;
+        let managed_recipe = managed_recipe_for(&self.fs, req)?;
         let conversation_spawn_handler = self.managed_spawn_handler(
             &managed_recipe,
             os_user,
@@ -322,7 +322,8 @@ impl LaunchSessions {
     ) -> Result<Response<StartSessionResponse>, Status> {
         let kind = child_session_type(Some(&*self.coding_agents), child.parent_session_type)?;
         let session_agent =
-            resolve_session_agent_for_user(&self.coding_agents, kind, child.os_user).await?;
+            resolve_session_agent_for_user(&self.fs, &self.coding_agents, kind, child.os_user)
+                .await?;
         let mut started_agents = Vec::new();
         let clones = tddy_session_agents::agent_host_callbacks::DaemonSeedCloneClaimant {
             service: self.agent_roster.clone(),

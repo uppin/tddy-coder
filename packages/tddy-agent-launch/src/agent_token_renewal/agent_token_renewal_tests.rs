@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
-use tddy_fs::DiskFs;
+use tddy_fs_testing::DiskFs;
 use tddy_github::{GitHubUser, AGENT_TOKEN_TTL};
 use tddy_task::{TaskFilter, TaskRegistry, TaskState};
 
@@ -70,9 +70,11 @@ fn now_unix() -> u64 {
 
 fn a_daemons_tokens() -> (SessionTokens, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("daemon key dir");
-    let key =
-        DaemonSigningKey::load_or_generate_on(&tddy_fs::DiskFs, &home.path().join("signing.key"))
-            .expect("daemon signing key");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &home.path().join("signing.key"),
+    )
+    .expect("daemon signing key");
     (
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
         home,

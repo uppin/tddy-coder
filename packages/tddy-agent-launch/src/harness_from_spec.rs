@@ -363,11 +363,12 @@ pub(crate) struct CliSessionAgent {
 /// `claude` is never launched for a user who does not hold it; anywhere else exactly
 /// [`resolve_session_agent`], byte-for-byte.
 pub(crate) async fn resolve_session_agent_for_user(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agents: &Arc<HostCodingAgents>,
     kind: CliSessionType,
     os_user: &str,
 ) -> Result<CliSessionAgent, Status> {
-    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(os_user) {
+    if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
         let agents = Arc::clone(agents);
         let agent = agents
             .resolve_for_user(kind.spec_id, None, os_user, &shell)
@@ -655,7 +656,8 @@ mod tests {
 
     /// `agent`'s rendered argv for `launch`, with no slots.
     fn argv_of(agent: &HostAgent, launch: &HarnessLaunch<'_>) -> Vec<String> {
-        crate::spec_launch::plan_host_pty(
+        crate::spec_launch::plan_host_pty_on(
+            &tddy_fs_testing::DiskFs,
             agent,
             &harness_template_params(launch),
             &tddy_coding_agent_specs::slots::RenderedSlots::default(),
@@ -845,10 +847,12 @@ mod tests {
                 Vec::new()
             }
             fn is_executable_file(&self, path: &std::path::Path) -> bool {
-                ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).is_executable_file(path)
+                ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                    .is_executable_file(path)
             }
             fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-                ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)).canonicalize(path)
+                ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                    .canonicalize(path)
             }
         }
         let bin_dir = tempfile::tempdir().expect("a bin directory");
@@ -868,9 +872,14 @@ mod tests {
         let kind = cli_session_type(&agents, "claude-cli").expect("a built-in CLI session type");
 
         // When resolving for a user on an unsupervised host
-        let for_user = resolve_session_agent_for_user(&agents, kind.clone(), "someuser")
-            .await
-            .expect("the agent resolves");
+        let for_user = resolve_session_agent_for_user(
+            &tddy_fs_testing::disk_fs(),
+            &agents,
+            kind.clone(),
+            "someuser",
+        )
+        .await
+        .expect("the agent resolves");
         let on_host = resolve_session_agent(&agents, kind).expect("the agent resolves");
 
         // Then the per-user path is the host path, binary for binary

@@ -25,7 +25,7 @@ use crate::cli_route_launch::{resume_cli_route, start_cli_route};
 use crate::session_acting_identity::SessionAccountAccess;
 use crate::session_provider_route::{
     pty_route_env, resolve_session_route, resume_route, resume_route_env, route_sources_on_resume,
-    sandboxed_start_route, session_route_sources, start_route, RouteAgent, StartRoute,
+    sandboxed_start_route_on, session_route_sources, start_route, RouteAgent, StartRoute,
 };
 use crate::spec_launch::HostCodingAgents;
 use std::path::{Path, PathBuf};
@@ -58,6 +58,7 @@ pub(crate) fn a_daemon_where_ada_holds(
 ) -> (tempfile::TempDir, SessionAccountAccess) {
     let (dir, vaults) = adas_vaults_holding(accounts, unlocked);
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
@@ -73,7 +74,7 @@ pub(crate) fn adas_vaults_holding(
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -85,7 +86,7 @@ pub(crate) fn adas_vaults_holding(
             .expect("the record is retained");
     }
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     if unlocked {
@@ -125,8 +126,11 @@ fn the_routed(id: &str) -> RoutedAgent {
 
 /// The coding agents of a fixture host: every built-in spec, resolved as the daemon resolves them.
 pub(crate) fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
-    crate::host_coding_agents::host_coding_agents(std::path::Path::new("/nonexistent-tddy-home"))
-        .expect("the built-in coding agents load")
+    crate::host_coding_agents::host_coding_agents(
+        &tddy_fs_testing::disk_fs(),
+        std::path::Path::new("/nonexistent-tddy-home"),
+    )
+    .expect("the built-in coding agents load")
 }
 
 #[test]
@@ -265,7 +269,7 @@ fn a_resumed_claude_cli_session_reapplies_its_account() {
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -275,7 +279,8 @@ fn a_resumed_claude_cli_session_reapplies_its_account() {
     .expect("recorded at start");
 
     // When it resumes
-    let (sources, model) = route_sources_on_resume(session_dir.path()).expect("the record reads");
+    let (sources, model) = route_sources_on_resume(&tddy_fs_testing::DiskFs, session_dir.path())
+        .expect("the record reads");
     let route = resolve_session_route(
         &access,
         &the_routed("claude"),
@@ -300,7 +305,8 @@ fn a_resumed_session_with_no_record_runs_on_the_vendor() {
     let session_dir = tempfile::tempdir().expect("a session directory");
 
     // When
-    let (sources, model) = route_sources_on_resume(session_dir.path()).expect("absent reads");
+    let (sources, model) = route_sources_on_resume(&tddy_fs_testing::DiskFs, session_dir.path())
+        .expect("absent reads");
 
     // Then
     assert_eq!(sources, RouteSources::default());
@@ -322,12 +328,14 @@ fn a_routed_start_records_its_account_and_model_but_never_its_key() {
     )
     .expect("the route resolves")
     .expect("a route, not the vendor");
-    start.record_in(session_dir.path()).expect("recorded");
+    start
+        .record_in(&tddy_fs_testing::DiskFs, session_dir.path())
+        .expect("recorded");
 
     // Then the PTY gets the key, and the record names the account and model only
     assert_eq!(value_of(&start.env, "ANTHROPIC_AUTH_TOKEN"), Some(META_KEY));
     assert_eq!(
-        read_session_provider_account_on(&tddy_fs::DiskFs, session_dir.path())
+        read_session_provider_account_on(&tddy_fs_testing::DiskFs, session_dir.path())
             .expect("the record reads"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -366,7 +374,8 @@ fn a_sandboxed_start_on_an_account_runs_on_that_account() {
     let session_dir = sessions.path().join("session");
 
     // When a sandboxed claude-cli start chooses that account
-    let route = sandboxed_start_route(
+    let route = sandboxed_start_route_on(
+        &tddy_fs_testing::DiskFs,
         &access,
         (&the_routed("claude")).into(),
         &on_account("meta-hackathon"),
@@ -405,7 +414,8 @@ fn a_sandboxed_start_that_chooses_nothing_runs_on_the_vendor() {
 
     // When / Then
     assert_eq!(
-        sandboxed_start_route(
+        sandboxed_start_route_on(
+            &tddy_fs_testing::DiskFs,
             &access,
             (&the_routed("claude")).into(),
             &RouteSources::default(),
@@ -424,7 +434,7 @@ fn a_resumed_sandboxed_session_reapplies_its_account_as_a_route() {
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -434,9 +444,14 @@ fn a_resumed_sandboxed_session_reapplies_its_account_as_a_route() {
     .expect("recorded at start");
 
     // When it resumes
-    let route = resume_route(&access, (&the_routed("claude")).into(), session_dir.path())
-        .expect("the record reads and the account resolves")
-        .expect("a route, not the vendor");
+    let route = resume_route(
+        &tddy_fs_testing::DiskFs,
+        &access,
+        (&the_routed("claude")).into(),
+        session_dir.path(),
+    )
+    .expect("the record reads and the account resolves")
+    .expect("a route, not the vendor");
 
     // Then the relaunched jail runs on the same account and model
     assert_eq!(
@@ -455,7 +470,7 @@ fn a_resume_whose_account_was_removed_is_refused_rather_than_run_on_the_vendor()
     let (_dir, access) = a_daemon_where_ada_holds(&[], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -465,8 +480,13 @@ fn a_resume_whose_account_was_removed_is_refused_rather_than_run_on_the_vendor()
     .expect("recorded at start");
 
     // When it resumes
-    let refusal = resume_route_env(&access, (&the_routed("claude")).into(), session_dir.path())
-        .expect_err("a removed account refuses the resume");
+    let refusal = resume_route_env(
+        &tddy_fs_testing::DiskFs,
+        &access,
+        (&the_routed("claude")).into(),
+        session_dir.path(),
+    )
+    .expect_err("a removed account refuses the resume");
 
     // Then
     assert_eq!(refusal.code(), Code::NotFound);
@@ -480,8 +500,13 @@ fn a_resumed_session_on_its_vendor_gets_no_route_env() {
 
     // When / Then
     assert_eq!(
-        resume_route_env(&access, (&the_routed("claude")).into(), session_dir.path())
-            .expect("no record"),
+        resume_route_env(
+            &tddy_fs_testing::DiskFs,
+            &access,
+            (&the_routed("claude")).into(),
+            session_dir.path()
+        )
+        .expect("no record"),
         Vec::<(String, String)>::new()
     );
 }
@@ -510,7 +535,7 @@ fn start_a_claude_cli_session_dir(
     std::fs::create_dir_all(&session_dir)
         .map_err(|e| Status::internal(format!("failed to create session dir: {e}")))?;
     if let Some(route) = &route {
-        route.record_in(&session_dir)?;
+        route.record_in(&tddy_fs_testing::DiskFs, &session_dir)?;
     }
     Ok((session_dir, route))
 }
@@ -535,7 +560,8 @@ fn a_routed_claude_cli_start_records_its_account_in_the_session_dir_it_creates()
     // Then the directory exists and records the account the route runs on
     assert!(route.is_some());
     assert_eq!(
-        read_session_provider_account_on(&tddy_fs::DiskFs, &session_dir).expect("the record reads"),
+        read_session_provider_account_on(&tddy_fs_testing::DiskFs, &session_dir)
+            .expect("the record reads"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
             model: "muse-wonder-1.0".to_string(),
@@ -591,7 +617,8 @@ fn a_claude_cli_start_on_its_vendor_creates_its_session_dir_with_no_record() {
     assert!(route.is_none());
     assert!(session_dir.is_dir());
     assert_eq!(
-        read_session_provider_account_on(&tddy_fs::DiskFs, &session_dir).expect("absent reads"),
+        read_session_provider_account_on(&tddy_fs_testing::DiskFs, &session_dir)
+            .expect("absent reads"),
         None
     );
 }
@@ -609,6 +636,7 @@ fn an_opencode_cli_start_on_an_account_carries_its_route_inline_and_writes_no_fi
 
     // When an opencode-cli start chooses the account
     let launch = start_cli_route(
+        &tddy_fs_testing::DiskFs,
         &access,
         &opencode,
         &on_account("meta-hackathon"),
@@ -651,6 +679,7 @@ fn an_opencode_start_that_chooses_nothing_writes_nothing_and_records_nothing() {
 
     // When
     let launch = start_cli_route(
+        &tddy_fs_testing::DiskFs,
         &access,
         &opencode,
         &RouteSources::default(),
@@ -676,6 +705,7 @@ fn an_opencode_start_records_its_account_and_model_but_never_its_key() {
 
     // When
     start_cli_route(
+        &tddy_fs_testing::DiskFs,
         &access,
         &opencode,
         &on_account("meta-hackathon"),
@@ -686,7 +716,8 @@ fn an_opencode_start_records_its_account_and_model_but_never_its_key() {
 
     // Then
     assert_eq!(
-        read_session_provider_account_on(&tddy_fs::DiskFs, session_dir.path()).expect("readable"),
+        read_session_provider_account_on(&tddy_fs_testing::DiskFs, session_dir.path())
+            .expect("readable"),
         Some(SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
             model: "muse-wonder-1.0".to_string(),
@@ -716,6 +747,7 @@ fn an_opencode_start_on_an_account_that_serves_neither_openai_protocol_is_refuse
 
     // When
     let refusal = start_cli_route(
+        &tddy_fs_testing::DiskFs,
         &access,
         &opencode,
         &on_account("anthropic-direct"),
@@ -738,7 +770,7 @@ fn a_resumed_opencode_session_regenerates_its_inline_config_from_the_vault_as_it
     let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         session_dir.path(),
         &SessionProviderAccount {
             account_id: "meta-hackathon".to_string(),
@@ -749,7 +781,13 @@ fn a_resumed_opencode_session_regenerates_its_inline_config_from_the_vault_as_it
     let opencode = the_spec("opencode");
 
     // When it resumes
-    let launch = resume_cli_route(&access, &opencode, session_dir.path()).expect("re-resolved");
+    let launch = resume_cli_route(
+        &tddy_fs_testing::DiskFs,
+        &access,
+        &opencode,
+        session_dir.path(),
+    )
+    .expect("re-resolved");
 
     // Then the configuration is generated again, inline (`#agent-tools 29/32`) with nothing
     // written, and the key comes from the vault
@@ -771,7 +809,13 @@ fn a_resumed_opencode_session_on_its_own_setup_gets_no_route() {
 
     // When / Then
     assert_eq!(
-        resume_cli_route(&access, &opencode, session_dir.path()).expect("no record"),
+        resume_cli_route(
+            &tddy_fs_testing::DiskFs,
+            &access,
+            &opencode,
+            session_dir.path()
+        )
+        .expect("no record"),
         crate::cli_route_launch::CliRouteLaunch::default()
     );
 }

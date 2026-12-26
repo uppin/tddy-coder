@@ -26,6 +26,7 @@ pub(crate) struct HostLaunchSlots<'a> {
 /// hooks file the agent does not find by itself — Claude's per-session `--settings` file, which also
 /// holds a provider route's pin — is loaded by the flags its adapter renders beside it.
 pub(crate) fn render_host_launch_slots(
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     worktree: &Path,
     session_dir: &Path,
@@ -48,7 +49,7 @@ pub(crate) fn render_host_launch_slots(
         None => (None, session_dir.to_path_buf()),
     };
     slots::render(
-        &tddy_fs::DiskFs,
+        fs,
         &agent.spec,
         &SlotInputs {
             workdir: worktree.to_path_buf(),

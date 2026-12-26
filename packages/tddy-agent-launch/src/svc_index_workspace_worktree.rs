@@ -26,12 +26,13 @@ impl LaunchSessions {
     ) -> Result<(), Status> {
         let worktree_path =
             tddy_session_agents::peer_session_answer::resolve_worktree_root_for_session(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 sessions_base,
                 session_id,
             )?;
         let session_dir = unified_session_dir_path(sessions_base, session_id);
         tddy_session_split::service_util::index_session_worktree(
+            &self.fs,
             &self.tddy_data_dir,
             &self.task_registry,
             session_id,

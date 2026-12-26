@@ -83,7 +83,8 @@ impl LaunchSessions {
             self.worktree_cut.clone(),
         )
         .await?;
-        let started = workspace_session::start_workspace_session(
+        let started = workspace_session::start_workspace_session_on(
+            &self.fs,
             os_user,
             session_id,
             sessions_base.to_path_buf(),
@@ -108,8 +109,7 @@ impl LaunchSessions {
         // session it was recorded on is the caller's to reclaim, which is what the split
         // start's teardown does with the id it minted.
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let codebase =
-            seed_codebase::SeedCodebase::read(&tddy_fs::DiskFs, session_id, &session_dir)?;
+        let codebase = seed_codebase::SeedCodebase::read(&*self.fs, session_id, &session_dir)?;
         let seeded = self
             .agent_roster
             .seed_session_agent_roster(session_id, &codebase, &req.session_token, seed)
@@ -132,6 +132,7 @@ impl LaunchSessions {
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
         if let Err(e) =
             tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
+                &self.fs,
                 os_user,
                 sessions_base,
                 session_id,
@@ -157,7 +158,8 @@ impl LaunchSessions {
         session_id: String,
         placement: tddy_service::proto::session::AgentClonePlacement,
     ) -> Result<Response<StartSessionResponse>, Status> {
-        let started = workspace_session::start_agent_clone_session(
+        let started = workspace_session::start_agent_clone_session_on(
+            &self.fs,
             os_user,
             &session_id,
             sessions_base.clone(),

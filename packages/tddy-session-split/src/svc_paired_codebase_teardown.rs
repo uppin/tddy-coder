@@ -80,7 +80,7 @@ impl SplitSessions {
         session_id: &str,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) else {
+        let Ok(meta) = read_session_metadata_on(&*self.fs, &session_dir) else {
             return Ok(());
         };
         let Some((codebase_daemon, codebase_session)) =
@@ -116,7 +116,7 @@ impl SplitSessions {
         session_token: &str,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let Ok(meta) = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir) else {
+        let Ok(meta) = read_session_metadata_on(&*self.fs, &session_dir) else {
             return Ok(());
         };
         let Some((codebase_daemon, codebase_session)) =

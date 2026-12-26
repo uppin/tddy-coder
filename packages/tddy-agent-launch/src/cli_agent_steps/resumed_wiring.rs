@@ -72,8 +72,12 @@ impl LaunchSessions {
             self.resumed_session_tool_token(meta, session_token, local_session);
         let site = self.token_renewal_site();
         let tool_token = session_tool_token.as_deref();
-        let agent_home =
-            crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir)?;
+        let agent_home = crate::agent_session_home::agent_session_home_for(
+            &self.fs,
+            os_user,
+            session_id,
+            session_dir,
+        )?;
         let token_renewal =
             begin_session_token_renewal(&site, session_id, &agent_home, tool_token).await?;
         let mut process_env =
@@ -94,10 +98,11 @@ impl LaunchSessions {
             {
                 let recipe = tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
                     recipe_name,
-                    std::sync::Arc::new(tddy_fs::DiskFs),
+                    self.fs.clone(),
                 )
                 .map_err(Status::invalid_argument)?;
-                let resume_goal = LaunchSessions::managed_resume_goal(session_dir, &recipe);
+                let resume_goal =
+                    LaunchSessions::managed_resume_goal(&*self.fs, session_dir, &recipe);
                 let launch = self.prepare_managed_workflow(
                     session_id,
                     recipe,
@@ -123,6 +128,7 @@ impl LaunchSessions {
                 .as_ref()
                 .and_then(|to| to.guidance_at(spec, target_worktree, meta.hook_token.as_deref()));
             let notify = crate::notify_env::resumed_agent_notify_launch(
+                &*self.fs,
                 &self.config,
                 &tool_socket,
                 os_user,

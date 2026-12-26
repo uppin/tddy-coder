@@ -125,9 +125,12 @@ fn session_spec(mut args: Args) -> anyhow::Result<(LaunchSpec, bool)> {
         Some(home) => home,
         None => PathBuf::from(std::env::var("HOME").context("HOME is not set")?).join(".tddy"),
     };
-    let mut agent = host_coding_agents(&tddy_home)?
-        .resolve(&args.agent, None)
-        .map_err(|error| anyhow!("agent {}: {error}", args.agent))?;
+    let mut agent = host_coding_agents(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        &tddy_home,
+    )?
+    .resolve(&args.agent, None)
+    .map_err(|error| anyhow!("agent {}: {error}", args.agent))?;
     if let Some(binary) = args.binary {
         // A local launch runs the resolved binary; a target launch runs the tool's command, by
         // name on the target's own `PATH` — so the override is both.

@@ -92,7 +92,7 @@ impl LaunchSessions {
     ) -> Result<StartSessionRequest, Status> {
         let agents_dir = self.tddy_data_dir.join("agents");
         let name = req.agent.trim();
-        let Some(profile) = load_harness_profiles_on(&tddy_fs::DiskFs, &agents_dir)
+        let Some(profile) = load_harness_profiles_on(&*self.fs, &agents_dir)
             .into_iter()
             .find(|profile| profile.name == name)
         else {

@@ -32,14 +32,26 @@ pub const FOLLOWERS_DIR: &str = "followers";
 
 /// The persisted offset of the session's transcript follower.
 #[must_use]
-pub fn transcript_offset(session_dir: &Path) -> FollowOffset {
-    FollowOffset::persisted_at(session_dir.join(FOLLOWERS_DIR).join("transcript.offset"))
+pub fn transcript_offset(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> FollowOffset {
+    FollowOffset::persisted_at_on(
+        fs.clone(),
+        session_dir.join(FOLLOWERS_DIR).join("transcript.offset"),
+    )
 }
 
 /// The persisted offset of the session's hook-log follower.
 #[must_use]
-pub fn hook_log_offset(session_dir: &Path) -> FollowOffset {
-    FollowOffset::persisted_at(session_dir.join(FOLLOWERS_DIR).join("hooks.offset"))
+pub fn hook_log_offset(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    session_dir: &Path,
+) -> FollowOffset {
+    FollowOffset::persisted_at_on(
+        fs.clone(),
+        session_dir.join(FOLLOWERS_DIR).join("hooks.offset"),
+    )
 }
 
 /// The lease that keeps a host session's transcript `tail` alive: removed when the follower stops,
@@ -95,11 +107,12 @@ pub async fn home_on(shell: &dyn RemoteShell) -> Result<String, TranscriptFollow
 /// session's recorded usage context (its conversation and worktree), with `agent_home` — the
 /// target's home on a target, the recorded host home on this host.
 pub fn transcript_path(
+    fs: &dyn tddy_fs_contract::Fs,
     transcript: &TranscriptSource,
     session_dir: &Path,
     agent_home: Option<String>,
 ) -> Result<String, TranscriptFollowError> {
-    let context = tddy_usage::read_usage_context_on(&tddy_fs::DiskFs, session_dir)
+    let context = tddy_usage::read_usage_context_on(fs, session_dir)
         .ok_or(TranscriptFollowError::NoContext)?;
     let agent_home = agent_home
         .or_else(|| {

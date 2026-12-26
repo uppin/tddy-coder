@@ -64,8 +64,17 @@ impl Armer {
     {
         use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
         match self {
-            Self::Caller(token) => SessionAccountAccess::new(vaults, resolver, token),
-            Self::Signed { user, .. } => SessionAccountAccess::for_subject(vaults, &user.login),
+            Self::Caller(token) => SessionAccountAccess::new(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                vaults,
+                resolver,
+                token,
+            ),
+            Self::Signed { user, .. } => SessionAccountAccess::for_subject(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                vaults,
+                &user.login,
+            ),
         }
     }
 

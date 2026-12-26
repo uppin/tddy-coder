@@ -34,7 +34,7 @@ fn ada_holds(accounts: &[ProviderAccount]) -> (tempfile::TempDir, SessionAccount
     let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -46,11 +46,12 @@ fn ada_holds(accounts: &[ProviderAccount]) -> (tempfile::TempDir, SessionAccount
             .expect("the record is retained");
     }
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     vaults.unlock(ADA, &passphrase).expect("Ada's vault opens");
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,

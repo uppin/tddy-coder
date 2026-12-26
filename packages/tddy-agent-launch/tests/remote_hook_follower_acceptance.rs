@@ -338,7 +338,10 @@ async fn a_new_follower_of_the_same_log_resumes_where_the_last_one_stopped() {
     // Given a follower that remembers how far it read, which has delivered two hooks and stopped
     let target = a_target();
     let remembered = tempfile::tempdir().expect("a session directory");
-    let offset = FollowOffset::persisted_at(remembered.path().join("hooks.offset"));
+    let offset = FollowOffset::persisted_at_on(
+        tddy_fs_testing::disk_fs(),
+        remembered.path().join("hooks.offset"),
+    );
     let started = a_hook("SessionStart", "startup");
     let prompted = a_hook("UserPromptSubmit", "fix the login page");
     let stopped = a_hook("Stop", "end_turn");
@@ -471,7 +474,10 @@ async fn a_hook_log_that_could_not_be_removed_is_read_on_at_the_next_start_not_r
             .then(|| tddy_remote_shell::ExecOutput::exited(1, "rm: Permission denied"))
     });
     let remembered = tempfile::tempdir().expect("a session directory");
-    let offset = FollowOffset::persisted_at(remembered.path().join("hooks.offset"));
+    let offset = FollowOffset::persisted_at_on(
+        tddy_fs_testing::disk_fs(),
+        remembered.path().join("hooks.offset"),
+    );
     let started = a_hook("SessionStart", "startup");
     let tail = target.tails_the_log_from(0);
     let followers = tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new();
@@ -485,7 +491,9 @@ async fn a_hook_log_that_could_not_be_removed_is_read_on_at_the_next_start_not_r
     target.daemon.once_it_holds(1).await;
 
     // When the session ends and its log stays behind
-    followers.stop_and_remove_log("s1").await;
+    followers
+        .stop_and_remove_log(&tddy_fs_testing::DiskFs, "s1")
+        .await;
 
     // Then the offset still counts what was delivered: a start that keeps the log reads on
     assert_eq!(offset.load(LOG), started.line().len() as u64);

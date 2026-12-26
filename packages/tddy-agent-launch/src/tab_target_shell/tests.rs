@@ -54,7 +54,7 @@ fn a_daemon_whose_session_records(
         None => builder.build(),
     };
     metadata.target = target;
-    write_session_yaml(&tddy_fs::DiskFs, &session_dir, &metadata);
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &metadata);
     ADaemon {
         session_dir,
         _dirs: vec![sessions_dir],
@@ -64,7 +64,10 @@ fn a_daemon_whose_session_records(
 impl ADaemon {
     /// The daemon's target shells, reading Coder accounts from `vault`.
     fn target_shells_reading(&self, vault: ACoderVault) -> SessionTargetShells {
-        SessionTargetShells::new(Arc::new(vault) as Arc<dyn CoderCredentialSource>)
+        SessionTargetShells::new(
+            tddy_fs_testing::disk_fs(),
+            Arc::new(vault) as Arc<dyn CoderCredentialSource>,
+        )
     }
 }
 

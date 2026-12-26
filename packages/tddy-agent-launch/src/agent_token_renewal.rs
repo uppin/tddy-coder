@@ -42,14 +42,18 @@ pub fn session_token_file_path(session_dir: &Path) -> PathBuf {
 }
 
 /// Write `token` to `path` atomically, owner-only.
-fn write_token_atomically(fs: &dyn tddy_fs::Fs, path: &Path, token: &str) -> Result<(), Status> {
+fn write_token_atomically(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+    token: &str,
+) -> Result<(), Status> {
     fs.write_atomic(path, token.as_bytes(), Some(SESSION_TOKEN_FILE_MODE))
         .map_err(|e| Status::internal(format!("write session token file {}: {e}", path.display())))
 }
 
 /// Write `token` atomically (`0600`) to `<session_dir>/agent-session-token`, returning the path.
 pub fn write_session_token_file(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     token: &str,
 ) -> Result<PathBuf, Status> {
@@ -79,7 +83,7 @@ pub enum TokenRenewalStepOutcome {
 /// expiry, renew it through [`SessionTokens::renew_agent`] and atomically rewrite `token_file`.
 /// An expired token is refused and never revived.
 pub fn run_agent_token_renewal_step(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tokens: &SessionTokens,
     session_id: &str,
     token_file: &Path,
@@ -115,7 +119,7 @@ pub fn run_agent_token_renewal_step(
 /// session directory through `fs`, the user's own session home through that
 /// user's shell. What the renewal loop runs on every check.
 pub async fn run_agent_token_renewal_step_in(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     home: &AgentSessionHome,
     tokens: &SessionTokens,
     session_id: &str,
@@ -158,7 +162,7 @@ pub async fn run_agent_token_renewal_step_in(
 
 /// The renewal of one session's token file: what its loop holds between checks.
 struct RenewalLoop {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     home: AgentSessionHome,
     tokens: SessionTokens,
     session_id: String,
@@ -264,7 +268,7 @@ fn unix_now() -> Option<u64> {
 /// is refused.
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_session_token_file_renewal(
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     tokens: SessionTokens,
     session_id: String,
     token_file: PathBuf,
@@ -411,7 +415,7 @@ pub async fn cancel_session_token_file_renewal(registry: &TaskRegistry, session_
 #[derive(Clone)]
 pub(crate) struct TokenRenewalSite {
     pub(crate) registry: TaskRegistry,
-    pub(crate) fs: Arc<dyn tddy_fs::Fs>,
+    pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) tokens: Option<SessionTokens>,
 }
 
@@ -556,6 +560,7 @@ impl crate::launch_ports::LaunchSessions {
         session_dir: &Path,
     ) {
         let home = match crate::agent_session_home::agent_session_home_for(
+            &self.fs,
             os_user,
             session_id,
             session_dir,

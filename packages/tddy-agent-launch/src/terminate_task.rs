@@ -178,6 +178,8 @@ impl TerminationOutcome {
 /// The `terminate_session` task's body: SIGTERM, the grace, a capture of an agent still running
 /// (`#hard-stop` 2/5), SIGKILL.
 pub struct TerminateAgent {
+    /// The filesystem the stopped session's records are read through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub target: StopTarget,
     pub grace: Duration,
     pub cli: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
@@ -381,8 +383,13 @@ impl TerminateAgent {
                             self.session_id
                         ),
                     );
-                    crate::supervised_signal::signal_user_process(os_user, *pid, libc::SIGTERM)
-                        .await;
+                    crate::supervised_signal::signal_user_process(
+                        &self.fs,
+                        os_user,
+                        *pid,
+                        libc::SIGTERM,
+                    )
+                    .await;
                     self.log(ctx, format!("{}: SIGTERM {pid}", self.session_id));
                 }
                 ProcessRole::SupervisedPtyMain { socket_path } => {
@@ -431,9 +438,13 @@ impl TerminateAgent {
     async fn kill_now(&self, ctx: &TaskContext) {
         match &self.target {
             StopTarget::Process { pid, role, .. } => {
-                for line in
-                    crate::supervised_signal::kill_process_target(&self.session_id, *pid, role)
-                        .await
+                for line in crate::supervised_signal::kill_process_target(
+                    &self.fs,
+                    &self.session_id,
+                    *pid,
+                    role,
+                )
+                .await
                 {
                     self.log(ctx, line);
                 }

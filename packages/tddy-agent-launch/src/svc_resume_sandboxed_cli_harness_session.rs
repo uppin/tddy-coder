@@ -19,7 +19,7 @@ use crate::cli_agent_steps::conversation::{resumed_or_adopted_conversation, sess
 use crate::cli_harness_jail::{
     agent_tddy_tools, jail_route_config_env, require_jail_route, CliJail, JailWiring,
 };
-use crate::cursor_from_spec::node_launcher_of;
+use crate::cursor_from_spec::node_launcher_of_on;
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{
     harness_template_params, resolve_session_agent_for_user, CliSessionAgent, CliSessionType,
@@ -57,6 +57,7 @@ struct CliHarnessRelaunch<'a> {
 
 /// The workflow recipe the session's record names, resolved; `None` for an unmanaged session.
 fn recorded_managed_recipe(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     metadata: &SessionMetadata,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>>, Status> {
     let Some(name) = metadata
@@ -66,12 +67,9 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
-        name,
-        std::sync::Arc::new(tddy_fs::DiskFs),
-    )
-    .map(Some)
-    .map_err(Status::invalid_argument)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(name, fs.clone())
+        .map(Some)
+        .map_err(Status::invalid_argument)
 }
 
 impl LaunchSessions {
@@ -103,7 +101,8 @@ impl LaunchSessions {
             .await?;
         // Resolved before the running jail is stopped: a resume the host cannot launch leaves it running.
         let session_agent =
-            resolve_session_agent_for_user(&self.coding_agents, kind.clone(), os_user).await?;
+            resolve_session_agent_for_user(&self.fs, &self.coding_agents, kind.clone(), os_user)
+                .await?;
         self.stop_previous_run(&req.session_id, metadata.pid).await;
 
         let worktree_path = metadata
@@ -117,6 +116,7 @@ impl LaunchSessions {
             kind.name,
             &session_agent.agent.spec,
             resume_route(
+                &*self.fs,
                 &self.host.session_account_access(&req.session_token),
                 (&kind.route).into(),
                 session_dir,
@@ -129,7 +129,7 @@ impl LaunchSessions {
             &req.session_token,
         );
         // A recipe in the record marks a managed session; its workflow is re-wired on resume.
-        let managed_recipe = recorded_managed_recipe(&metadata)?;
+        let managed_recipe = recorded_managed_recipe(&self.fs, &metadata)?;
 
         let (pid, adopted_chat) = self
             .relaunch_sandboxed_cli_harness(CliHarnessRelaunch {
@@ -155,7 +155,7 @@ impl LaunchSessions {
             cursor_chat_id: adopted_chat.or(metadata.cursor_chat_id.clone()),
             ..metadata
         };
-        write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
+        write_session_metadata_on(&*self.fs, session_dir, &updated)
             .map_err(|e| Status::internal(format!("failed to update session metadata: {e}")))?;
 
         Ok(Response::new(ResumeSessionResponse {
@@ -254,7 +254,7 @@ impl LaunchSessions {
         // A resume continues the agent's own conversation (the spec's `resume` branch): its session
         // id or minted chat, which re-binds the recorded model, or its worktree. The route's
         // arguments belong to the start.
-        let as_user = session_user_shell(os_user);
+        let as_user = session_user_shell(&self.fs, os_user);
         let conversation = resumed_or_adopted_conversation(
             ConversationStart {
                 spec: &session_agent.agent.spec,
@@ -271,7 +271,7 @@ impl LaunchSessions {
             metadata,
         )
         .await?;
-        let launcher = node_launcher_of(&session_agent.agent.tool.binary);
+        let launcher = node_launcher_of_on(&*self.fs, &session_agent.agent.tool.binary);
         let params = harness_template_params(&conversation.bound(HarnessLaunch {
             model: metadata.model.as_deref().unwrap_or_default(),
             resume: true,
@@ -351,7 +351,8 @@ mod legacy_stack_recipe_tests {
             let metadata = a_session_recorded_with_recipe(recipe);
 
             // When
-            let resolved = recorded_managed_recipe(&metadata).map(|_| ());
+            let resolved =
+                recorded_managed_recipe(&tddy_fs_testing::disk_fs(), &metadata).map(|_| ());
 
             // Then
             let refusal = resolved

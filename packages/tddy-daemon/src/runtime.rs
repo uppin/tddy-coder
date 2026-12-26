@@ -391,8 +391,10 @@ pub async fn build(
     // The daemon's one coding-agent registry (built-ins and `<tddy home>/tools`), loaded once, before
     // anything is assembled over it: a registry that does not load stops the start, whatever is
     // mounted. Telegram, the reserved-ids step and the session host share this instance.
-    let coding_agents =
-        tddy_agent_launch::host_coding_agents::host_coding_agents(&identity.keys.tddy_data_dir)?;
+    let coding_agents = tddy_agent_launch::host_coding_agents::host_coding_agents(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        &identity.keys.tddy_data_dir,
+    )?;
     let mut context = BuildContext::new(config, options, identity, index_supports, coding_agents);
     context.mount_session_services().await?;
     context.mount_daemon_settings();

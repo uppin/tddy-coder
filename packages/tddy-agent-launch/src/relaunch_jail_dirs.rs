@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::path::Path;
 
 pub(super) fn prepare_relaunch_dirs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf, PathBuf), Status> {
     let sandbox_root = session_dir.join("sandbox");
@@ -37,7 +37,7 @@ pub(super) fn prepare_relaunch_dirs(
 }
 
 pub(super) fn refresh_relaunch_context_dir(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],
     context_dir: &Path,
@@ -63,7 +63,7 @@ pub(super) fn refresh_relaunch_context_dir(
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
         &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-        &tddy_fs::DiskFs,
+        fs,
         worktree_path,
         &replacements,
         &glob_refs,
@@ -76,7 +76,7 @@ pub(super) fn refresh_relaunch_context_dir(
     }
     fs.create_dir_all(context_dir)
         .map_err(|e| Status::internal(format!("mkdir context dir: {e}")))?;
-    tddy_daemon_sandbox::sandbox_session::copy_dir_all(&tddy_fs::DiskFs, ctx.path(), context_dir)
+    tddy_daemon_sandbox::sandbox_session::copy_dir_all(fs, ctx.path(), context_dir)
         .map_err(|e| Status::internal(format!("copy context dir: {e}")))?;
     Ok(())
 }

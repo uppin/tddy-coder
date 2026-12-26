@@ -33,7 +33,7 @@ use crate::cli_route_launch::routed_launch_model;
 use crate::cli_session_worktree::{
     provision_cli_worktree, semantic_index_env, CliWorktree, CliWorktreeStart,
 };
-use crate::cursor_from_spec::node_launcher_of;
+use crate::cursor_from_spec::node_launcher_of_on;
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{harness_template_params, CliSessionAgent, HarnessLaunch};
 use crate::jail_launch::tool_ipc_socket;
@@ -42,7 +42,7 @@ use crate::jail_session_files::{
 };
 use crate::launch_ports::LaunchSessions;
 use crate::placement::managed_recipe_for;
-use crate::session_provider_route::{sandboxed_start_route, session_route_sources_with_default};
+use crate::session_provider_route::{sandboxed_start_route_on, session_route_sources_with_default};
 use crate::spec_launch::HostAgent;
 use crate::svc_start_sandboxed_claude_cli_session::JailSession;
 use crate::svc_start_session_core::CliStart;
@@ -73,7 +73,8 @@ impl LaunchSessions {
         let route = require_jail_route(
             kind.name,
             &session_agent.agent.spec,
-            sandboxed_start_route(
+            sandboxed_start_route_on(
+                &*self.fs,
                 &access,
                 (&kind.route).into(),
                 &sources,
@@ -110,7 +111,7 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe = managed_recipe_for(req)?;
+        let managed_recipe = managed_recipe_for(&self.fs, req)?;
         let session_dir = start.sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         self.fs
             .create_dir_all(&session_dir)
@@ -144,6 +145,7 @@ impl LaunchSessions {
             None => SpawnWorkQueueParent::NoParent,
         };
         let intent = tddy_session_split::service_util::write_initial_changeset(
+            &*self.fs,
             session_id,
             &BranchIntentRequest {
                 branch_worktree_intent: req.branch_worktree_intent.trim(),
@@ -163,7 +165,7 @@ impl LaunchSessions {
             path: worktree_path,
             ..
         } = provision_cli_worktree(
-            &*self.fs,
+            &self.fs,
             &CliWorktreeStart {
                 session_type: kind.name,
                 session_role: req.session_role.trim(),
@@ -229,6 +231,7 @@ impl LaunchSessions {
         )?;
         let dirs = prepare_jail_dirs(&*self.fs, &session_dir)?;
         prepare_jail_context_dir(
+            &*self.fs,
             &tddy_session_files::context_files::context_globs(
                 self.coding_agents
                     .agents()
@@ -265,6 +268,7 @@ impl LaunchSessions {
         )?;
 
         let semantic_env = semantic_index_env(
+            &self.fs,
             &self.tddy_data_dir,
             session_id,
             req.semantic_index,
@@ -296,7 +300,7 @@ impl LaunchSessions {
         );
         // The conversation the spec declares: the session id, or a chat minted on the host (the jail
         // holds no credentials to mint it with), bound with the permission mode the start chose.
-        let as_user = session_user_shell(os_user);
+        let as_user = session_user_shell(&self.fs, os_user);
         let conversation = start_conversation(ConversationStart {
             spec: &session_agent.agent.spec,
             binary: &session_agent.agent.tool.binary,
@@ -310,7 +314,7 @@ impl LaunchSessions {
                 .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
         })
         .await?;
-        let launcher = node_launcher_of(&session_agent.agent.tool.binary);
+        let launcher = node_launcher_of_on(&*self.fs, &session_agent.agent.tool.binary);
         // The client's pass-through arguments go ahead of the slot flags, and with them the first
         // prompt when the spec's MCP flag would swallow it as a trailing positional.
         let prompt_ahead = prompt_ahead_of_slots(&session_agent.agent.spec);
@@ -357,6 +361,7 @@ impl LaunchSessions {
         progress.end_phase(StartStep::Agent);
 
         write_jail_session_metadata(
+            &*self.fs,
             &jail,
             JailRecord {
                 session_type: kind.name,
@@ -420,7 +425,7 @@ impl LaunchSessions {
 /// socket, when its spec declares `hooks` and its adapter reports over a socket — a jail has no other
 /// way to reach the daemon. Returns the per-session token they report with, to be recorded.
 fn write_jail_hooks(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     config: &DaemonConfig,
     worktree: &Path,
@@ -450,7 +455,9 @@ fn write_jail_hooks(
         return Ok(None);
     }
     let hook_token = uuid::Uuid::new_v4().to_string();
-    let daemon_socket = tool_ipc_socket(session_id).to_string_lossy().into_owned();
+    let daemon_socket = tool_ipc_socket(fs, session_id)
+        .to_string_lossy()
+        .into_owned();
     let daemon_url = tddy_daemon_kernel::daemon_hook_urls::advertise_daemon_url(config);
     let params = HookCommandParams {
         tddy_tools_path: &tddy_tools_path,
@@ -464,7 +471,11 @@ fn write_jail_hooks(
         route_env: &[],
         orchestrator_guard: false,
     };
-    crate::claude_cli_spawn_steps::record_answer_wait_secs(session_dir, spec.answer_wait_secs())?;
+    crate::claude_cli_spawn_steps::record_answer_wait_secs(
+        fs,
+        session_dir,
+        spec.answer_wait_secs(),
+    )?;
     let RenderedHooks::File(path, bytes) = adapter
         .try_render(worktree, &params)
         .map_err(|e| Status::internal(e.to_string()))?

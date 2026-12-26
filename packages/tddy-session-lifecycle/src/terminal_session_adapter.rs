@@ -255,6 +255,7 @@ impl DaemonTerminalSessionStore {
         // The stop itself lives in the launch topic, over this store's own holders: resolve the
         // target here, then run the shared task path.
         let target = tddy_agent_launch::stop_target::StopTarget::resolve(
+            &tddy_fs::DiskFs,
             &self.manager,
             &self.sandboxes,
             os_user,
@@ -332,6 +333,7 @@ impl DaemonTerminalSessionStore {
         signal: i32,
     ) -> Result<String, tddy_rpc::Status> {
         tddy_agent_launch::svc_signal_delete_session::signal_held_session(
+            &tddy_fs::DiskFs,
             &self.manager,
             &self.sandboxes,
             session_dir,

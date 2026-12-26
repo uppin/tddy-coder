@@ -43,7 +43,7 @@ pub(super) struct ResumedSession<'a> {
     /// Where the main terminal's recording is kept.
     pub(in crate::opencode_cli_spawn) tddy_data_dir: &'a Path,
     /// The filesystem the resume reads and writes through.
-    pub(in crate::opencode_cli_spawn) fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    pub(in crate::opencode_cli_spawn) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// How long a target session's resumed agent must stay up to count as started.
     pub(in crate::opencode_cli_spawn) startup_window: std::time::Duration,
     /// How long a target session's resumed agent may take to be started there.
@@ -100,6 +100,7 @@ pub(super) fn hooks_append_to_the_target_log(
 }
 
 pub(super) fn record_the_resumed_usage_context(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     meta: &SessionMetadata,
     worktree_path: &Path,
@@ -108,6 +109,7 @@ pub(super) fn record_the_resumed_usage_context(
     conversation: &crate::cli_agent_steps::conversation::LaunchConversation,
 ) -> Result<(), Status> {
     record_usage_context(
+        fs,
         session_dir,
         &spec.id,
         home_dir_for_user(os_user),
@@ -121,6 +123,7 @@ pub(super) fn record_the_resumed_usage_context(
 }
 
 pub(super) fn record_the_resumed_session(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     meta: SessionMetadata,
     conversation: crate::cli_agent_steps::conversation::LaunchConversation,
@@ -135,7 +138,7 @@ pub(super) fn record_the_resumed_session(
     updated.tmux_session = launched.tmux_session;
     updated.status = "active".to_string();
     updated.updated_at = chrono::Utc::now().to_rfc3339();
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &updated)
+    write_session_metadata_on(fs, session_dir, &updated)
         .map_err(|e| Status::internal(format!("failed to update session metadata: {e}")))?;
     Ok(())
 }

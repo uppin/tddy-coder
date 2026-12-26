@@ -15,7 +15,7 @@ use crate::cli_resume_token::{resume_token_recorder, settled_resume_token};
 use crate::cli_route_launch::resume_cli_route;
 use crate::cli_session_pointer::removing_session_pointer_on_exit;
 use crate::cli_session_pointer::{PlacedSessionPointer, PointerHost, PointerPlacement};
-use crate::cursor_from_spec::node_launcher_of;
+use crate::cursor_from_spec::node_launcher_of_on;
 use crate::effort_launch::effort_launch;
 use crate::harness_from_spec::{
     harness_template_params, resume_token_adapter, CliSessionAgent, CliSessionType, HarnessLaunch,
@@ -117,7 +117,8 @@ impl crate::launch_ports::LaunchSessions {
             .await?;
         // The previous run's recorder may still be writing the token it printed as it exited.
         metadata.harness_resume_token =
-            settled_resume_token(&self.cli_manager, &req.session_id, &session_dir).await?;
+            settled_resume_token(&*self.fs, &self.cli_manager, &req.session_id, &session_dir)
+                .await?;
         let session_agent = self
             .agent_to_launch(
                 kind.clone(),
@@ -286,6 +287,7 @@ impl crate::launch_ports::LaunchSessions {
         if metadata.tmux_session.is_some() && metadata.target.is_none() {
             // A tmux-run agent that exited unwatched left its token on its kept pane.
             crate::cli_harness_tmux::settle_unwatched_agent_exit(
+                &self.fs,
                 &self.cli_manager,
                 Some(&*self.coding_agents),
                 os_user,
@@ -332,19 +334,21 @@ async fn resume_cli_harness_session(
         reattach_only,
         legacy_connect,
     } = session;
+    let fs = &fs;
     let SplitLaunchParts {
         args: split_args,
         env: split_env,
         pointer: session_pointer,
     } = split_launch_parts(split, &wiring)?;
 
-    let route = resume_cli_route(account_access, &agent.spec, session_dir)?;
+    let route = resume_cli_route(&**fs, account_access, &agent.spec, session_dir)?;
     let (on_exit, token_arm) = resume_token_recorder(
+        fs,
         session_dir.to_path_buf(),
         resume_token_adapter(&agent.spec)?,
     );
     let spec = &agent.spec;
-    let as_user = session_user_shell(os_user);
+    let as_user = session_user_shell(fs, os_user);
     let conversation = resumed_or_adopted_conversation(
         ConversationStart {
             spec,
@@ -369,6 +373,7 @@ async fn resume_cli_harness_session(
     let toolset = std::mem::take(&mut wiring.toolset);
     let hook_params = wiring.hook_params(spec, session_id, os_user, &route.plain_env);
     let mut slots = render_host_launch_slots(
+        &**fs,
         agent,
         &worktree_path,
         session_dir,
@@ -409,7 +414,7 @@ async fn resume_cli_harness_session(
     .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     let real_tddy_tools = crate::cli_harness_jail::agent_tddy_tools(agent)?;
     let agent_home =
-        crate::agent_session_home::agent_session_home_for(os_user, session_id, session_dir)?;
+        crate::agent_session_home::agent_session_home_for(fs, os_user, session_id, session_dir)?;
     let placement = PointerPlacement {
         session_dir,
         session_id,
@@ -457,7 +462,7 @@ async fn resume_cli_harness_session(
         }
     } else {
         super::start_steps::place_slot_files_and_pointer(
-            &*fs,
+            &**fs,
             spec,
             &worktree_path,
             &target_shell,
@@ -493,7 +498,7 @@ async fn resume_cli_harness_session(
     // The node launcher is a path of this host: a target runs its own agent, found by its name.
     let launcher = match &target_shell {
         Some(_) => None,
-        None => node_launcher_of(&agent.tool.binary),
+        None => node_launcher_of_on(&**fs, &agent.tool.binary),
     };
     let params = harness_template_params(&conversation.bound(HarnessLaunch {
         model: meta.model.as_deref().unwrap_or_default(),
@@ -506,6 +511,7 @@ async fn resume_cli_harness_session(
     // from, as its registered project names it; an unregistered project carries none.
     let worktree_scripts = if target_shell.is_some() {
         let repo_url = tddy_session_split::service_util::find_registered_project(
+            &**fs,
             tddy_data_dir,
             os_user,
             &meta.project_id,
@@ -524,6 +530,7 @@ async fn resume_cli_harness_session(
         Vec::new()
     };
     record_the_resumed_usage_context(
+        &**fs,
         session_dir,
         &meta,
         &worktree_path,
@@ -584,7 +591,7 @@ async fn resume_cli_harness_session(
     crate::claude_cli_spawn::record_main_terminal(cli_manager, tddy_data_dir, session_id).await;
 
     let (pid, host) = (launched.pid, remote_host.map(str::to_owned));
-    record_the_resumed_session(session_dir, meta, conversation, launched)?;
+    record_the_resumed_session(&**fs, session_dir, meta, conversation, launched)?;
     // Armed only once the metadata is on disk, for the same reason as the start.
     token_arm.arm();
     log_resumed(kind.name, session_id, host.as_deref(), pid);

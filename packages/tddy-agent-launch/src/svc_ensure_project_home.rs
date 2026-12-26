@@ -184,6 +184,7 @@ impl LaunchSessions {
         )
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
+            &*self.fs,
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),
@@ -284,7 +285,8 @@ impl LaunchSessions {
             .await?
             .into_inner()
             .session_id;
-        if let Err(status) = record_main(&scope.projects_dir, project_id, Some(&started)) {
+        if let Err(status) = record_main(&*self.fs, &scope.projects_dir, project_id, Some(&started))
+        {
             log::error!(
                 "{ENSURE_RPC}: stopping main {started} of project {project_id}: {}",
                 status.message
@@ -319,12 +321,12 @@ impl LaunchSessions {
                 "{ENSURE_RPC}: main {session_id} of project {} no longer exists; clearing it",
                 project.project_id
             );
-            record_main(&scope.projects_dir, &project.project_id, None)?;
+            record_main(&*self.fs, &scope.projects_dir, &project.project_id, None)?;
             return Ok(None);
         }
         let live = self.live_sessions().await;
         let sessions =
-            session_reader::list_sessions_in_dir_on(&tddy_fs::DiskFs, &scope.sessions_base, &live)
+            session_reader::list_sessions_in_dir_on(&*self.fs, &scope.sessions_base, &live)
                 .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
         sessions
             .into_iter()
@@ -355,13 +357,13 @@ impl LaunchSessions {
         progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);
-        let metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let metadata = read_session_metadata_on(&*self.fs, &session_dir)
             .map_err(|e| Status::internal(format!("home session metadata: {e}")))?;
         let home = metadata.repo_path.map(PathBuf::from).ok_or_else(|| {
             Status::failed_precondition("the home session has no worktree to resume in")
         })?;
         progress.begin_phase(StartStep::Worktree);
-        fast_forward_home(&scope.projects_dir, &home, &scope.project)?;
+        fast_forward_home(&*self.fs, &scope.projects_dir, &home, &scope.project)?;
         progress.end_phase(StartStep::Worktree);
         self.resume_session_reporting_to(
             ResumeSessionRequest {
@@ -403,11 +405,12 @@ impl LaunchSessions {
 /// ([`tddy_projects::project_storage::effective_integration_base_ref_for_project`]). The resolution
 /// is never written back: the default branch stays a runtime-resolvable property.
 pub(crate) fn main_branch_ref_of(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project: &ProjectData,
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
-        &tddy_fs::DiskFs,
+        fs,
         projects_dir,
         &project.project_id,
     )
@@ -421,11 +424,12 @@ pub(crate) fn main_branch_ref_of(
 
 /// Fast-forward `home` to `project`'s main branch ref.
 pub(crate) fn fast_forward_home(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     home: &Path,
     project: &ProjectData,
 ) -> Result<(), Status> {
-    fast_forward_home_worktree(home, &main_branch_ref_of(projects_dir, project)?)
+    fast_forward_home_worktree(home, &main_branch_ref_of(fs, projects_dir, project)?)
         .map_err(home_worktree_failure)
 }
 
@@ -436,15 +440,11 @@ fn home_worktree_failure(error: impl std::fmt::Display) -> Status {
 
 /// Record (`Some`) or clear (`None`) `project_id`'s main in the projects store.
 fn record_main(
+    fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project_id: &str,
     session_id: Option<&str>,
 ) -> Result<(), Status> {
-    project_storage::set_project_home_session(
-        &tddy_fs::DiskFs,
-        projects_dir,
-        project_id,
-        session_id,
-    )
-    .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
+    project_storage::set_project_home_session(fs, projects_dir, project_id, session_id)
+        .map_err(|e| Status::internal(format!("recording project {project_id}'s main: {e}")))
 }

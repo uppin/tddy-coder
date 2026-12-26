@@ -1,12 +1,13 @@
 use crate::remote_agent_launch::RemoteLaunch;
 use crate::remote_agent_launch::RemoteLaunchError;
-use crate::spec_launch::{plan_host_pty, HostAgent, SpecLaunchError};
+use crate::spec_launch::{plan_host_pty_on, HostAgent, SpecLaunchError};
 use std::path::Path;
 use tddy_actions::tool::TemplateParams;
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_remote_shell::{FileMode, RemoteShell};
 
 pub(super) async fn plan_the_launch(
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -26,8 +27,8 @@ pub(super) async fn plan_the_launch(
     on_the_target.tool.binary = std::path::PathBuf::from(&agent.tool.command);
     // `on_target` lets a spec render what only a start on a target needs (Cursor's `--trust`).
     let params = params.clone().with_flag("on_target", true);
-    let plan =
-        plan_host_pty(&on_the_target, &params, &render_slots).map_err(RemoteLaunchError::Plan)?;
+    let plan = plan_host_pty_on(fs, &on_the_target, &params, &render_slots)
+        .map_err(RemoteLaunchError::Plan)?;
     write_slot_files(remote, &slot_files).await?;
     Ok((slot_files, plan))
 }
@@ -76,7 +77,7 @@ impl<'a> SessionFilesPlace<'a> {
 /// slot file is left alone, since the slot files were already written at the paths the agent is
 /// told. Only the argv is mapped; an environment value naming a session file is not.
 pub(super) async fn write_rendered_session_files(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     place: &SessionFilesPlace<'_>,
     slot_files: Vec<(std::path::PathBuf, Vec<u8>)>,
     mut plan: crate::spec_launch::HostPtyPlan,
@@ -88,7 +89,7 @@ pub(super) async fn write_rendered_session_files(
             continue;
         };
         // `metadata_follow`, as before: `is_file` follows a link.
-        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs::FsKind::File)
+        if !matches!(fs.metadata_follow(path), Ok(m) if m.kind == tddy_fs_contract::FsKind::File)
             || slot_files.iter().any(|(written, _)| written == path)
         {
             continue;

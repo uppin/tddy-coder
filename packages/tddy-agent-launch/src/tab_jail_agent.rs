@@ -43,6 +43,8 @@ pub struct TabJailAgentPlan {
 
 /// Plans a jailed agent tab's jail from the coding agents this host installed.
 pub struct TabJailAgentPlanner<'a> {
+    /// The filesystem the jail's files are written through.
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// What a tab's harness is resolved to: its spec, its tool and its closure.
     pub coding_agents: &'a HostCodingAgents,
     /// `<tddyhome>`: where persistent agent homes live.
@@ -132,7 +134,7 @@ impl TabJailAgentPlanner<'_> {
             .cloned()
             .collect();
         let grants = lower_tool_jail(&ToolJailInputs {
-            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            fs: &self.fs,
             tool: &resolved.tool,
             closure: &closure,
             defs: &defs,
@@ -164,7 +166,7 @@ impl TabJailAgentPlanner<'_> {
             files: Vec::new(),
             egress_shim: needs_egress_shim(&grants.egress),
         };
-        write_exec_plan(&launch.paths.exec_plan, &exec_plan)?;
+        write_exec_plan(&**self.fs, &launch.paths.exec_plan, &exec_plan)?;
         Ok(TabJailAgentPlan { exec_plan, grants })
     }
 }

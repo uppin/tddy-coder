@@ -56,6 +56,7 @@ pub async fn agent_tmux_session_is_alive(os_user: &str, session_id: &str) -> Res
 /// `FAILED_PRECONDITION` a start would be refused with). `tddy_data_dir` is only where the session's
 /// record lives.
 pub async fn reattach_recorded_main(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     tddy_data_dir: &Path,
@@ -67,7 +68,16 @@ pub async fn reattach_recorded_main(
         target: "tddy_daemon::claude_cli_session",
         "re-attach of {session_id}: considering its recorded main"
     );
-    match reattach_when_recorded(manager, agents, tddy_data_dir, os_user, session_id, shells).await
+    match reattach_when_recorded(
+        fs,
+        manager,
+        agents,
+        tddy_data_dir,
+        os_user,
+        session_id,
+        shells,
+    )
+    .await
     {
         Ok(()) => ReattachOutcome::Reattached,
         Err(skip) => ReattachOutcome::Skipped(skip),
@@ -77,6 +87,7 @@ pub async fn reattach_recorded_main(
 /// [`reattach_recorded_main`]'s steps, each refusal the [`ReattachSkip`] that names why nothing was
 /// attached.
 async fn reattach_when_recorded(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     tddy_data_dir: &Path,
@@ -89,12 +100,12 @@ async fn reattach_when_recorded(
     let session_dir = unified_session_dir_path(tddy_data_dir, session_id);
     // An ended or closed session is never re-attached: its records say its agent is gone, so
     // nothing is probed and nothing is attached (`#live-truth` 1/5).
-    if let Some(skip) = skip_of_records(&session_dir) {
+    if let Some(skip) = skip_of_records(&**fs, &session_dir) {
         return Err(skip);
     }
-    let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+    let meta = tddy_core::read_session_metadata_on(&**fs, &session_dir)
         .map_err(|_| ReattachSkip::UnreadableRecord)?;
-    match crate::tmux_main_roster::main_ran_in_tmux(&session_dir, &meta) {
+    match crate::tmux_main_roster::main_ran_in_tmux(&**fs, &session_dir, &meta) {
         Ok(true) => {}
         Ok(false) => return Err(ReattachSkip::NotTmuxRun),
         Err(error) => {
@@ -109,6 +120,7 @@ async fn reattach_when_recorded(
     // attach there — never probe this host's tmux for it (`#target-reconnect` 2/3).
     if meta.target.is_some() {
         return reattach_target_main(
+            &**fs,
             manager,
             agents,
             tddy_data_dir,
@@ -120,7 +132,7 @@ async fn reattach_when_recorded(
         .await;
     }
     require_live_tmux_session(os_user, session_id).await?;
-    let worktree_path = tddy_core::repo_root_for_session(&tddy_fs::DiskFs, &session_dir)
+    let worktree_path = tddy_core::repo_root_for_session(&**fs, &session_dir)
         .unwrap_or_else(|| session_dir.clone());
     let kind = recorded_cli_agent(agents, meta.session_type.as_deref(), session_id)?;
     let recorded = crate::cli_harness_tmux::RecordedHarness {
@@ -130,7 +142,7 @@ async fn reattach_when_recorded(
         worktree_path,
         session_dir: &session_dir,
     };
-    match crate::cli_harness_tmux::reattach_recorded_harness(manager, agents, recorded).await {
+    match crate::cli_harness_tmux::reattach_recorded_harness(fs, manager, agents, recorded).await {
         Ok(true) => {
             crate::claude_cli_spawn::record_main_terminal(manager, tddy_data_dir, session_id).await;
             Ok(())
@@ -152,6 +164,7 @@ async fn reattach_when_recorded(
 /// is relaunched (`#target-reconnect` 2/3, D2). The hook-log follower needs no restart: it is
 /// its own streamed exec on the target and outlives the client with the tmux session.
 async fn reattach_target_main(
+    fs: &dyn tddy_fs_contract::Fs,
     manager: &CliSessionManager,
     agents: Option<&crate::spec_launch::HostCodingAgents>,
     tddy_data_dir: &Path,
@@ -160,7 +173,7 @@ async fn reattach_target_main(
     session_id: &str,
     shells: &Arc<dyn crate::tab_target_shell::TabTargetShell>,
 ) -> Result<(), ReattachSkip> {
-    let location = crate::remote_agent_launch::tmux_location_of(session_dir, "", shells)?;
+    let location = crate::remote_agent_launch::tmux_location_of(fs, session_dir, "", shells)?;
     let name = meta
         .tmux_session
         .clone()
@@ -194,18 +207,15 @@ async fn reattach_target_main(
 
 /// The re-attach skip `session_dir`'s own records name — its agent's end, then its close — and
 /// `None` for a session neither records, which re-attaches as before the record existed.
-fn skip_of_records(session_dir: &Path) -> Option<ReattachSkip> {
+fn skip_of_records(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> Option<ReattachSkip> {
     if matches!(
-        tddy_core::agent_run_record::agent_run_on(&tddy_fs::DiskFs, session_dir),
+        tddy_core::agent_run_record::agent_run_on(fs, session_dir),
         Some(tddy_core::agent_run_record::AgentRun::Ended { .. })
     ) {
         return Some(ReattachSkip::AgentEnded);
     }
-    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(
-        &tddy_fs::DiskFs,
-        session_dir,
-    )
-    .then_some(ReattachSkip::Closed)
+    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(fs, session_dir)
+        .then_some(ReattachSkip::Closed)
 }
 
 /// Whether `session_id`'s agent still runs in its tmux session; the skip that says why not.

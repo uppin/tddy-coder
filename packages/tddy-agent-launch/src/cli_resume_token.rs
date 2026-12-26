@@ -43,6 +43,7 @@ impl ResumeTokenArm {
 /// prints no token leaves the recorded one as it is. An agent with no resume adapter gets no hook:
 /// its resume is by its worktree, so there is no token to record.
 pub(crate) fn resume_token_recorder(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: PathBuf,
     adapter: Option<Arc<dyn ResumeTokenAdapter>>,
 ) -> (Option<ExitHook>, ResumeTokenArm) {
@@ -50,11 +51,12 @@ pub(crate) fn resume_token_recorder(
         return (None, ResumeTokenArm(None));
     };
     let (arm_tx, arm_rx) = oneshot::channel();
+    let fs = fs.clone();
     let hook: ExitHook = Box::new(move |capture| {
         Box::pin(async move {
             // A dropped arm (the start failed before writing the metadata) records nothing.
             if arm_rx.await.is_ok() {
-                record_from_capture(&session_dir, &capture, adapter.as_ref());
+                record_from_capture(&*fs, &session_dir, &capture, adapter.as_ref());
             }
         })
     });
@@ -63,6 +65,7 @@ pub(crate) fn resume_token_recorder(
 
 /// Records the resume token `adapter` reads from `capture`, if the run printed one.
 fn record_from_capture(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     capture: &Mutex<TerminalCapture>,
     adapter: &dyn ResumeTokenAdapter,
@@ -80,7 +83,7 @@ fn record_from_capture(
     let Some(token) = adapter.resume_token(&output) else {
         return;
     };
-    if let Err(e) = record_resume_token(session_dir, &token) {
+    if let Err(e) = record_resume_token(fs, session_dir, &token) {
         log::warn!(
             "failed to record the resume token in {}: {e}",
             session_dir.display()
@@ -89,21 +92,26 @@ fn record_from_capture(
 }
 
 /// Writes `token` as the session's resume token, every other field of its metadata as it was read.
-fn record_resume_token(session_dir: &Path, token: &str) -> Result<(), tddy_core::WorkflowError> {
-    let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir)?;
+fn record_resume_token(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    token: &str,
+) -> Result<(), tddy_core::WorkflowError> {
+    let mut metadata = read_session_metadata_on(fs, session_dir)?;
     metadata.harness_resume_token = Some(token.to_string());
-    write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &metadata)
+    write_session_metadata_on(fs, session_dir, &metadata)
 }
 
 /// The resume token `session_dir`'s session has recorded, once the recorder of its previous run (if
 /// that run has exited) has finished writing it.
 pub(crate) async fn settled_resume_token(
+    fs: &dyn tddy_fs_contract::Fs,
     cli_manager: &CliSessionManager,
     session_id: &str,
     session_dir: &Path,
 ) -> Result<Option<String>, Status> {
     cli_manager.exit_hook_settled(session_id).await;
-    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+    read_session_metadata_on(fs, session_dir)
         .map(|metadata| metadata.harness_resume_token)
         .map_err(|e| Status::internal(format!("failed to read session metadata: {e}")))
 }

@@ -156,7 +156,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
             vec![(user.clone(), handed_over(&listener))],
         ),
     );
-    let host_sessions = HostSessionSockets::default();
+    let host_sessions = HostSessionSockets::new(&tddy_fs_testing::disk_fs());
     host_sessions.registry().register(
         "s1",
         RegisteredSession {
@@ -213,7 +213,7 @@ async fn a_supervised_host_session_refusal_names_users_yaml() {
             std::sync::Arc::new(tddy_fs::DiskFs),
         ),
     );
-    let host_sessions = HostSessionSockets::default();
+    let host_sessions = HostSessionSockets::new(&tddy_fs_testing::disk_fs());
     host_sessions.serve_on(user_sockets);
 
     // When a session of this account needs its host-session socket

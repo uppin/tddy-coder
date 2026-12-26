@@ -26,6 +26,7 @@ use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartL
 
 /// This host's sessions for one OS user, as the feed lists them.
 pub struct OwnSessionLister {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference:
@@ -51,6 +52,7 @@ impl SessionLister for OwnSessionLister {
             .union(self.tab_jails.live_agent_sessions().await)
             .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
         read_and_enrich_own_sessions(
+            &self.fs,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
             Arc::clone(&self.session_agent_inference),
@@ -261,6 +263,7 @@ impl LaunchSessions {
         let cli_manager = Arc::clone(&self.cli_manager);
         let sandbox_manager = Arc::clone(&self.sandbox_manager);
         let tab_jails = Arc::clone(&self.tab_jails);
+        let fs = self.fs.clone();
         let peer_routing = self.peer_routing.clone();
         let os_user_owned = os_user.to_string();
         let starts: Arc<dyn StartLister> = Arc::new(RegistryStartLister {
@@ -273,6 +276,7 @@ impl LaunchSessions {
             self.session_list_feeds
                 .get_or_create_with(os_user, session_token, move |token| {
                     let own: Arc<dyn SessionLister> = Arc::new(OwnSessionLister {
+                        fs,
                         sessions_base,
                         local_daemon_id: local_daemon_id.clone(),
                         session_agent_inference,
@@ -324,6 +328,7 @@ impl LaunchSessions {
         let sessions_base = self.sessions_base_for_os_user(os_user)?;
         let live = self.live_sessions().await;
         read_and_enrich_own_sessions(
+            &self.fs,
             sessions_base,
             local_instance_id_for_config(&self.config),
             Arc::clone(&self.session_agent_inference),

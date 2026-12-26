@@ -114,45 +114,9 @@ pub fn split_context_dir(session_dir: &Path) -> PathBuf {
     session_dir.join("context")
 }
 
-/// Build the agent's working directory, populated from the repository it stands in for.
-///
-/// The agent has no repository here, so the directory carries the managed-codebase preamble telling
-/// it the codebase is elsewhere and reachable only through `mcp__tddy-tools__*` — and, beneath that,
-/// the project's own guidance: everything `globs` names, fetched from `source`. Unlike the sandboxed
-/// context dir, it is not made read-only: there the jail mounts it read-only, while here what keeps
-/// the agent out of it is the tool disallowlist, and `claude` still needs a writable cwd.
-///
-/// `withdrawals` names each roster agent beside the tools it took over, so the preamble says where a
-/// withdrawn tool went. Without it the main agent is left to discover mid-turn that a tool it can
-/// see is refused, with nothing telling it which agent to ask instead. An empty slice renders the
-/// plain notice, byte for byte — the ordinary split session, which has no agents.
-///
-/// **A fetch that fails fails the build.** No partial context dir, no notice-only directory, no
-/// fallback: `StartSession` fails and the caller tears down the worktree it created on the codebase
-/// daemon. A split session that cannot read its project's rules must not start pretending it has,
-/// because nothing downstream could tell the difference — this is
-/// [`crate::connection_service`]'s rule for `split_roster_from_codebase_host`, applied to the
-/// guidance for the same reason it applies to the roster.
-pub fn build_split_context_dir(
-    spec: &tddy_coding_agent_specs::CodingAgentSpec,
-    session_dir: &Path,
-    withdrawals: &[(String, Vec<String>)],
-    globs: &[&str],
-    source: &dyn tddy_session_files::context_sync::ContextSource,
-) -> Result<PathBuf, Status> {
-    build_split_context_dir_on(
-        &tddy_fs::DiskFs,
-        spec,
-        session_dir,
-        withdrawals,
-        globs,
-        source,
-    )
-}
-
 /// [`build_split_context_dir`] through the filesystem port.
 pub fn build_split_context_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     session_dir: &Path,
     withdrawals: &[(String, Vec<String>)],
@@ -170,7 +134,7 @@ pub fn build_split_context_dir_on(
     let preamble = tddy_sandbox::managed_codebase_preamble(&replacements, &guidance_files);
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
     tddy_session_files::context_sync::ContextSyncer::populate(
-        &tddy_fs::DiskFs,
+        fs,
         &context_dir,
         &preamble,
         &glob_strings,
@@ -392,6 +356,7 @@ pub struct SplitSpawnTarget<'a> {
 /// agent's `tddy-tools` alone.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_split_agent_wiring(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
     config: &tddy_daemon_kernel::config::DaemonConfig,
@@ -411,11 +376,13 @@ pub fn prepare_split_agent_wiring(
         .into_iter()
         .chain(roster_seed.iter().cloned())
         .collect();
-    let context_dir = build_split_context_dir(spec, session_dir, withdrawals, globs, source)?;
+    let context_dir =
+        build_split_context_dir_on(fs, spec, session_dir, withdrawals, globs, source)?;
     let session_pointer = Some(split_session_pointer(&remote, &context_dir, session_dir));
     Ok(SplitAgentWiring {
         context_dir,
         extra_args: agent_argv::split_claude_extra_args(
+            fs,
             spec,
             session_dir,
             tddy_tools_path,
@@ -532,7 +499,7 @@ mod tests {
     fn an_agent_host() -> AnAgentHost {
         let home = tempfile::tempdir().unwrap();
         let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &home.path().join(SIGNING_KEY_FILE),
         )
         .expect("the agent host generates its keypair");
@@ -1026,7 +993,7 @@ mod tests {
                 std::path::PathBuf::from("AGENTS.md"),
             ],
             A_GENEROUS_CONTEXT_CAP,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
         (repo, source)
     }
@@ -1038,7 +1005,8 @@ mod tests {
         let (_repo, source) = a_repo_with_no_guidance();
 
         // When
-        let context = build_split_context_dir(
+        let context = build_split_context_dir_on(
+            &tddy_fs_testing::DiskFs,
             &the_builtin_split_agent(),
             tmp.path(),
             &[],
@@ -1087,6 +1055,7 @@ mod tests {
     /// The flags a split session spawns with while nothing is attached to it.
     fn split_args_with_no_agents(session_dir: &Path) -> Vec<String> {
         agent_argv::split_claude_extra_args(
+            &tddy_fs_testing::DiskFs,
             &the_builtin_split_agent(),
             session_dir,
             "/usr/bin/tddy-tools",
@@ -1111,6 +1080,7 @@ mod tests {
         agents: &[tddy_service::proto::session_agents_svc::SessionAgentEntry],
     ) -> Vec<String> {
         agent_argv::split_claude_extra_args(
+            &tddy_fs_testing::DiskFs,
             &the_builtin_split_agent(),
             session_dir,
             "/usr/bin/tddy-tools",
@@ -1243,7 +1213,8 @@ mod tests {
 
         // When
         let (_repo, source) = a_repo_with_no_guidance();
-        let context = build_split_context_dir(
+        let context = build_split_context_dir_on(
+            &tddy_fs_testing::DiskFs,
             &the_builtin_split_agent(),
             tmp.path(),
             &agent_argv::wire_roster_withdrawals(&[an_agent_on_the_roster("explorer", &["Grep"])]),
@@ -1403,8 +1374,15 @@ mod withdrawal_contract_tests {
                 .expect("the built-in coding agents load"),
         )
         .expect("the built-in registry holds the split agent");
-        split_claude_extra_args(&spec, session_dir, "/usr/bin/tddy-tools", &[], &[])
-            .expect("building the withdrawal argv must not fail")
+        split_claude_extra_args(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            session_dir,
+            "/usr/bin/tddy-tools",
+            &[],
+            &[],
+        )
+        .expect("building the withdrawal argv must not fail")
     }
 
     fn values_of(flag: &str, args: &[String]) -> Vec<String> {

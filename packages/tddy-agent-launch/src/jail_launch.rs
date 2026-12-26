@@ -37,7 +37,7 @@ use tddy_sandbox_runner::{EgressGuard, ExecPlan, ExecPlanFile};
 use tddy_task::TerminalCapture;
 
 use crate::claude_cli_spawn_steps::record_role_of_session_type_before_spawn;
-use crate::cli_harness_jail::canonical_exec_path;
+use crate::cli_harness_jail::canonical_exec_path_on;
 use crate::launch_ports::LaunchSessions;
 use crate::spec_launch::HostAgent;
 use crate::svc_start_sandboxed_claude_cli_session::{JailDirs, JailSession};
@@ -89,14 +89,15 @@ pub struct JailedSession<'a> {
 
 /// The AF_UNIX socket the session's in-jail `tddy-tools` dials. It must fit `SUN_LEN`, so it is a
 /// short out-of-tree path the jail's profile grants explicitly.
-pub(crate) fn tool_ipc_socket(session_id: &str) -> PathBuf {
-    tddy_sandbox::SandboxSpec::short_ipc_socket_path(&tddy_fs::DiskFs, session_id)
+pub(crate) fn tool_ipc_socket(fs: &dyn tddy_fs_contract::Fs, session_id: &str) -> PathBuf {
+    tddy_sandbox::SandboxSpec::short_ipc_socket_path(fs, session_id)
 }
 
 /// The `env` block of the `tddy-tools --mcp` server a jailed agent registers: what it needs to reach
 /// the host — the session's tool-IPC socket and id — where it logs, and the daemon's `TDDY_*`
 /// additions for the session. The agent itself is told none of it.
 pub(crate) fn mcp_server_env(
+    fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     dirs: &JailDirs,
     session_env: &BTreeMap<String, String>,
@@ -105,7 +106,7 @@ pub(crate) fn mcp_server_env(
     let mut env = BTreeMap::from([
         (
             "TDDY_SANDBOX_TOOL_IPC".to_string(),
-            path(&tool_ipc_socket(session_id)),
+            path(&tool_ipc_socket(fs, session_id)),
         ),
         (
             "TDDY_SANDBOX_SESSION_ID".to_string(),
@@ -152,6 +153,7 @@ impl LaunchSessions {
             ..
         } = *session.jail;
         record_role_of_session_type_before_spawn(
+            &*self.fs,
             session_dir,
             session_id,
             project_id,
@@ -169,7 +171,7 @@ impl LaunchSessions {
             .cloned()
             .collect();
         let grants = lower_tool_jail(&ToolJailInputs {
-            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            fs: &self.fs,
             tool: &spec.agent.tool,
             closure: &closure,
             defs: spec.defs,
@@ -183,6 +185,7 @@ impl LaunchSessions {
         // The jail's home is where the agent writes its files; recorded before the agent exists so
         // the daemon never evaluates the session against the wrong HOME.
         record_usage_context(
+            &*self.fs,
             session_dir,
             &spec.agent.spec.id,
             Some(grants.home.clone()),
@@ -193,25 +196,28 @@ impl LaunchSessions {
         let shim_port = pick_egress_shim_port(&grants.egress)?;
         let exec_plan_path = session.dirs.sandbox_root.join(EXEC_PLAN_FILE);
         let plan = exec_plan(&spec, params, slots, &session, &grants, shim_port.is_some())?;
-        write_exec_plan(&exec_plan_path, &plan)?;
+        write_exec_plan(&*self.fs, &exec_plan_path, &plan)?;
 
         let tool_ids: Vec<String> = closure.iter().map(|tool| tool.id.clone()).collect();
         let egress_guard = EgressGuard::new(grants.egress.clone(), session_id, tool_ids.clone());
         let ready_marker = session.dirs.sandbox_root.join("sandbox.ready");
-        let ipc_socket = tool_ipc_socket(session_id);
+        let ipc_socket = tool_ipc_socket(&*self.fs, session_id);
         // A stale socket or marker of an earlier jail of this session would be read as this one's.
         let _ = self.fs.remove_file(&ipc_socket);
         let _ = self.fs.remove_file(&ready_marker);
-        let runner_argv = runner_argv(RunnerArgv {
-            session_id,
-            dirs: session.dirs,
-            ipc_socket: &ipc_socket,
-            ready_marker: &ready_marker,
-            exec_plan: &exec_plan_path,
-            shim_port,
-            egress: &grants.egress,
-            tool_ids: &tool_ids,
-        });
+        let runner_argv = runner_argv(
+            &*self.fs,
+            RunnerArgv {
+                session_id,
+                dirs: session.dirs,
+                ipc_socket: &ipc_socket,
+                ready_marker: &ready_marker,
+                exec_plan: &exec_plan_path,
+                shim_port,
+                egress: &grants.egress,
+                tool_ids: &tool_ids,
+            },
+        );
         let jail_env = tddy_sandbox::scratch_runner_env(
             &session.dirs.scratch_dir.join("home"),
             &session.dirs.scratch_tmp,
@@ -237,17 +243,16 @@ impl LaunchSessions {
             stdio: true,
         };
         let egress_dir = &session.dirs.egress_dir;
-        let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
-            .map_err(sandbox_error_to_status)?;
-        let mut handle =
-            spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
-                let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
-                let mut status = sandbox_error_to_status(e);
-                status.message = format!("{}\n{logs}", status.message);
-                status
-            })?;
+        let plan =
+            build_tool_jail_plan(&*self.fs, spawn, grants).map_err(sandbox_error_to_status)?;
+        let mut handle = spawn_sandbox_plan(self.fs.clone(), plan).map_err(|e| {
+            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
+            let mut status = sandbox_error_to_status(e);
+            status.message = format!("{}\n{logs}", status.message);
+            status
+        })?;
         wait_for_sandbox_ready(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &mut handle,
             &ready_marker,
             JAIL_READY_TIMEOUT,
@@ -255,7 +260,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
+            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
             Status::deadline_exceeded(format!("wait for sandbox ready: {e}\n{logs}"))
         })?;
 
@@ -266,7 +271,7 @@ impl LaunchSessions {
             session_id,
             worktree_path.to_path_buf(),
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.fs.clone(),
             &mut handle,
             self.task_registry.clone(),
             stdout_tx.clone(),
@@ -280,7 +285,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, egress_dir);
+            let logs = tddy_sandbox::format_egress_logs_on(&*self.fs, egress_dir);
             Status::internal(format!("dial sandbox SessionChannel: {e}\n{logs}"))
         })?;
         let pid = handle.pid();
@@ -327,16 +332,18 @@ pub(crate) fn pick_egress_shim_port(egress: &EgressPolicy) -> Result<Option<u16>
 /// so a placed slot naming `{home}` can be rendered before the jail is lowered: the persistent
 /// `<tddyhome>/homes/<key>`, or `session_home` for a home that lives and dies with the session.
 pub(crate) fn jail_home(
+    fs: &dyn tddy_fs_contract::Fs,
     def: &ToolDef,
     tddy_home: &Path,
     session_home: &Path,
 ) -> Result<PathBuf, Status> {
     match &def.home {
-        HomeSection::Persistent { key } => persistent_home_on(&tddy_fs::DiskFs, tddy_home, key)
-            .map_err(|error| match error {
+        HomeSection::Persistent { key } => {
+            persistent_home_on(fs, tddy_home, key).map_err(|error| match error {
                 HomeError::BothExist { .. } => Status::failed_precondition(error.to_string()),
                 HomeError::Io { .. } => Status::internal(error.to_string()),
-            }),
+            })
+        }
         HomeSection::Path { path } => Ok(path.clone()),
         HomeSection::Session => Ok(session_home.to_path_buf()),
     }
@@ -408,10 +415,14 @@ pub(crate) fn jail_path(bin_dir: &Path) -> String {
     format!("{}:{baseline_path}", bin_dir.display())
 }
 
-pub(crate) fn write_exec_plan(path: &Path, plan: &ExecPlan) -> Result<(), Status> {
+pub(crate) fn write_exec_plan(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &Path,
+    plan: &ExecPlan,
+) -> Result<(), Status> {
     let json = serde_json::to_vec_pretty(plan)
         .map_err(|e| Status::internal(format!("serialize the exec plan: {e}")))?;
-    tddy_fs::write_atomic(path, json)
+    fs.write_atomic(path, &json, None)
         .map_err(|e| Status::internal(format!("write the exec plan {}: {e}", path.display())))
 }
 
@@ -428,10 +439,10 @@ pub(crate) struct RunnerArgv<'a> {
 }
 
 /// `tddy-sandbox-runner --exec-plan <file>` and the flags every jail takes. No flag names an agent.
-pub(crate) fn runner_argv(argv: RunnerArgv<'_>) -> Vec<String> {
+pub(crate) fn runner_argv(fs: &dyn tddy_fs_contract::Fs, argv: RunnerArgv<'_>) -> Vec<String> {
     let path = |path: &Path| path.to_string_lossy().into_owned();
     let mut runner_argv = vec![
-        canonical_exec_path(&resolve_sandbox_runner_path()),
+        canonical_exec_path_on(fs, &resolve_sandbox_runner_path()),
         "--session-id".to_string(),
         argv.session_id.to_string(),
         "--context-dir".to_string(),

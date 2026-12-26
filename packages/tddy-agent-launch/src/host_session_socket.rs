@@ -90,7 +90,7 @@ const DEFAULT_STOP_WATCH_INTERVAL: std::time::Duration = std::time::Duration::fr
 
 /// The daemon's per-OS-user host-session socket servers and the sessions they answer.
 pub struct HostSessionSockets {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     registry: Arc<HostSessionRegistry>,
     servers: tokio::sync::Mutex<HashMap<String, BoundServer>>,
     stop_watch_interval: std::time::Duration,
@@ -101,17 +101,19 @@ pub struct HostSessionSockets {
     probes: Arc<std::sync::Mutex<HashMap<String, SessionProbe>>>,
 }
 
-impl Default for HostSessionSockets {
-    fn default() -> Self {
-        Self::with_stop_watch_interval(DEFAULT_STOP_WATCH_INTERVAL)
-    }
-}
-
 impl HostSessionSockets {
+    /// Sockets reading and writing through `fs`, at the default stop-watch interval.
+    pub fn new(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self::with_stop_watch_interval(fs, DEFAULT_STOP_WATCH_INTERVAL)
+    }
+
     /// Sockets whose registered sessions' processes are looked at every `stop_watch_interval`.
-    pub fn with_stop_watch_interval(stop_watch_interval: std::time::Duration) -> Self {
+    pub fn with_stop_watch_interval(
+        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        stop_watch_interval: std::time::Duration,
+    ) -> Self {
         Self {
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs: fs.clone(),
             registry: Arc::default(),
             servers: tokio::sync::Mutex::default(),
             stop_watch_interval,
@@ -184,7 +186,7 @@ impl HostSessionSockets {
             self.probes
                 .lock()
                 .expect("session probes lock")
-                .insert(os_user.to_string(), session_probe(data_dir));
+                .insert(os_user.to_string(), session_probe(&self.fs, data_dir));
             return user_sockets.ensure_bound(os_user, data_dir).await;
         }
         let mut servers = self.servers.lock().await;
@@ -204,7 +206,7 @@ impl HostSessionSockets {
         drop_stale_server(os_user, &mut servers).await;
         let path = host_session_socket_path(data_dir, os_user)?;
         let listener = tddy_daemon_kernel::owner_socket::bind_owner_only_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &path,
             os_user,
             tddy_daemon_kernel::owner_socket::OwnerSocketKind::HOST_SESSION,
@@ -214,7 +216,7 @@ impl HostSessionSockets {
             .context("hand the socket to the runtime")?;
         let registry = Arc::clone(&self.registry);
         let owner = os_user.to_string();
-        let exists = session_probe(data_dir);
+        let exists = session_probe(&self.fs, data_dir);
         let task = tokio::spawn(serve(listener, owner, registry, exists));
         servers.insert(
             os_user.to_string(),
@@ -303,8 +305,9 @@ async fn serve(
 
 /// Whether a session exists on disk — durable state under the daemon's data dir — for the OS user a
 /// socket belongs to. The id is validated as one path segment first: it comes from a request.
-fn session_probe(data_dir: &Path) -> SessionProbe {
+fn session_probe(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, data_dir: &Path) -> SessionProbe {
     let data_dir = data_dir.to_path_buf();
+    let fs = fs.clone();
     Arc::new(move |os_user, session_id| {
         if tddy_core::session_lifecycle::validate_session_id_segment(session_id).is_err() {
             return false;
@@ -315,7 +318,7 @@ fn session_probe(data_dir: &Path) -> SessionProbe {
             return false;
         };
         tddy_core::read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &*fs,
             &tddy_core::session_lifecycle::unified_session_dir_path(&base, session_id),
         )
         .is_ok()

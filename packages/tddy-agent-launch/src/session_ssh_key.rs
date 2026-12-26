@@ -36,6 +36,8 @@ pub fn agent_git_ssh_environment() -> Vec<(String, String)> {
 
 /// Answers one local session's `ssh-key` requests, for its owner.
 pub struct SessionSshKeyHandler {
+    /// The filesystem the session's records are read through.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The GitHub user who owns the session: the one asked.
     pub owner: String,
     /// The OS user the session's agent runs as: whose agent and keys these are.
@@ -57,7 +59,7 @@ impl SshKeyHandler for SessionSshKeyHandler {
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             self.os_user.clone(),
             self.backend.clone(),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.fs.clone(),
         );
         if let Some(socket) = &self.agent_socket {
             shell = shell.with_agent_socket(socket);

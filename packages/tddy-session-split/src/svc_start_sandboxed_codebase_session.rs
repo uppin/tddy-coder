@@ -139,7 +139,7 @@ impl SplitSessions {
             jail.stop();
         }
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
-        match crate::as_user_session_deletion::delete_session_directory_as_user(
+        match crate::as_user_session_deletion::delete_session_directory_as_user(&self.fs,
             os_user,
             sessions_base,
             checkout_session_id,
@@ -240,7 +240,8 @@ impl SplitSessions {
             Some(self.agent_tool_socket_of(os_user).await?),
         );
         let tddy_tools = self.resolve_tddy_tools_path()?;
-        let context_dir = crate::split_session::build_split_context_dir(
+        let context_dir = crate::split_session::build_split_context_dir_on(
+            &*self.fs,
             &agent_spec,
             session_dir,
             &withdrawals,
@@ -270,6 +271,7 @@ impl SplitSessions {
         let wiring = crate::split_session::SplitAgentWiring {
             context_dir: context_dir.clone(),
             extra_args: crate::split_session::split_claude_extra_args(
+                &*self.fs,
                 &agent_spec,
                 session_dir,
                 &tddy_tools.to_string_lossy(),

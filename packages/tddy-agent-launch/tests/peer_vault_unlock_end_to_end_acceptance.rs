@@ -135,7 +135,8 @@ struct ThePeer {
 fn the_peer_whose_vault_is_locked() -> ThePeer {
     let storage = TempDir::new().unwrap();
     let dir = TempDir::new().unwrap();
-    let before_restart = SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path());
+    let before_restart =
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path());
     before_restart
         .retain(
             OWNER,
@@ -158,7 +159,7 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
         .unwrap();
     let clock = AHandDrivenClock::new();
     let vaults = Arc::new(
-        SessionVaults::new(std::sync::Arc::new(tddy_fs::DiskFs), storage.path())
+        SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path())
             .with_clock(clock.as_clock())
             .with_idle_lifetime(Some(IDLE_LIFETIME)),
     );
@@ -220,17 +221,21 @@ impl ThePeer {
 
     /// The GitHub-token handler the session's agent is launched with.
     fn the_sessions_github_credential(&self) -> Arc<dyn GithubCredentialHandler> {
-        SessionAccountAccess::for_subject(Some(Arc::clone(&self.vaults)), OWNER)
-            .with_vault_settle(self.settle.clone())
-            .session_identity(
-                SESSION,
-                Some(&[AccountAssignment {
-                    provider: PROVIDER_GITHUB.to_string(),
-                    account_id: THE_ACCOUNT.to_string(),
-                }]),
-            )
-            .github_credential
-            .expect("a session of a project with an account gets a GitHub credential")
+        SessionAccountAccess::for_subject(
+            &tddy_fs_testing::disk_fs(),
+            Some(Arc::clone(&self.vaults)),
+            OWNER,
+        )
+        .with_vault_settle(self.settle.clone())
+        .session_identity(
+            SESSION,
+            Some(&[AccountAssignment {
+                provider: PROVIDER_GITHUB.to_string(),
+                account_id: THE_ACCOUNT.to_string(),
+            }]),
+        )
+        .github_credential
+        .expect("a session of a project with an account gets a GitHub credential")
     }
 
     fn the_vault_idles_out(&self) {

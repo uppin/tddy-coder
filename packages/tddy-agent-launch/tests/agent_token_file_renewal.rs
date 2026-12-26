@@ -13,7 +13,7 @@ use tddy_agent_launch::agent_token_renewal::{
     RENEWAL_TASK_KIND, SESSION_TOKEN_FILE_MODE,
 };
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
-use tddy_fs::DiskFs;
+use tddy_fs_testing::DiskFs;
 use tddy_github::{GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL};
 use tddy_task::{CancellationToken, TaskBody, TaskContext, TaskRegistry, TaskStatus};
 
@@ -38,9 +38,11 @@ fn an_operator() -> GitHubUser {
 
 fn a_daemon_tokens() -> (SessionTokens, tempfile::TempDir) {
     let home = tempfile::tempdir().expect("daemon key dir");
-    let key =
-        DaemonSigningKey::load_or_generate_on(&tddy_fs::DiskFs, &home.path().join("signing.key"))
-            .expect("daemon signing key");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs_testing::DiskFs,
+        &home.path().join("signing.key"),
+    )
+    .expect("daemon signing key");
     (
         SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
         home,

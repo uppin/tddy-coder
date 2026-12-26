@@ -59,6 +59,7 @@ pub struct TargetAgentTab {
 /// (`CliSessionManager::spawn_rendered_client_tab`), and the launch returns with it. Nothing of the
 /// session's main is touched, whatever happens.
 pub async fn launch_agent_tab_on_target(
+    fs: &dyn tddy_fs_contract::Fs,
     manager: &CliSessionManager,
     session_id: &str,
     terminal_id: &str,
@@ -79,7 +80,7 @@ pub async fn launch_agent_tab_on_target(
         session_dir: tab.session_dir,
     };
     let plan = write_rendered_session_files(
-        &tddy_fs::DiskFs,
+        fs,
         &place,
         Vec::new(),
         HostPtyPlan {

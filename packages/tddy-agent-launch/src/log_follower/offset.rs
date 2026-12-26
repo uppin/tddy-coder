@@ -12,21 +12,17 @@ use std::sync::Arc;
 /// reads that one from its first byte.
 ///
 /// Clones share the offset: the one in memory, and the file.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct FollowOffset {
-    fs: Arc<dyn tddy_fs::Fs>,
     in_memory: Arc<AtomicU64>,
-    persisted: Option<PathBuf>,
+    persisted: Option<Persisted>,
 }
 
-impl Default for FollowOffset {
-    fn default() -> Self {
-        Self {
-            fs: Arc::new(tddy_fs::DiskFs),
-            in_memory: Arc::default(),
-            persisted: None,
-        }
-    }
+/// Where an offset is persisted, and the filesystem it is persisted through.
+#[derive(Debug, Clone)]
+struct Persisted {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    path: PathBuf,
 }
 
 impl FollowOffset {
@@ -36,29 +32,22 @@ impl FollowOffset {
         Self::default()
     }
 
-    /// An offset persisted at `path` on this host: read when a follower starts, written after each
-    /// delivered line. A missing or unreadable file is the file's first byte.
+    /// An offset persisted at `path` on the filesystem `fs`: read when a follower starts, written
+    /// after each delivered line. A missing or unreadable file is the file's first byte.
     #[must_use]
-    pub fn persisted_at(path: PathBuf) -> Self {
-        Self::persisted_at_on(Arc::new(tddy_fs::DiskFs), path)
-    }
-
-    /// [`FollowOffset::persisted_at`] through the filesystem port.
-    #[must_use]
-    pub fn persisted_at_on(fs: Arc<dyn tddy_fs::Fs>, path: PathBuf) -> Self {
+    pub fn persisted_at_on(fs: Arc<dyn tddy_fs_contract::Fs>, path: PathBuf) -> Self {
         Self {
-            fs,
             in_memory: Arc::default(),
-            persisted: Some(path),
+            persisted: Some(Persisted { fs, path }),
         }
     }
 
     /// The byte the next follower of `followed` starts at: the last delivered, persisted or not.
     pub fn load(&self, followed: &str) -> u64 {
-        let Some(path) = &self.persisted else {
+        let Some(Persisted { fs, path }) = &self.persisted else {
             return self.in_memory.load(Ordering::SeqCst);
         };
-        match self.fs.read_to_string(path) {
+        match fs.read_to_string(path) {
             Ok(text) => match text.trim_end_matches('\n').split_once('\t') {
                 Some((offset, counted)) if counted == followed => match offset.parse() {
                     Ok(offset) => offset,
@@ -101,11 +90,11 @@ impl FollowOffset {
     /// affected.
     pub fn save(&self, offset: u64, followed: &str) {
         self.in_memory.store(offset, Ordering::SeqCst);
-        let Some(path) = &self.persisted else {
+        let Some(Persisted { fs, path }) = &self.persisted else {
             return;
         };
         if let Err(error) =
-            write_atomically(&*self.fs, path, format!("{offset}\t{followed}").as_bytes())
+            write_atomically(&**fs, path, format!("{offset}\t{followed}").as_bytes())
         {
             log::warn!("follow offset {}: {error}", path.display());
         }
@@ -115,14 +104,18 @@ impl FollowOffset {
     /// its first byte.
     pub fn forget(&self) {
         self.in_memory.store(0, Ordering::SeqCst);
-        if let Some(path) = &self.persisted {
-            remove_if_present_on(&*self.fs, path, "follow offset");
+        if let Some(Persisted { fs, path }) = &self.persisted {
+            remove_if_present_on(&**fs, path, "follow offset");
         }
     }
 }
 
-/// [`remove_if_present`] through the filesystem port.
-pub(crate) fn remove_if_present_on(fs: &dyn tddy_fs::Fs, path: &std::path::Path, what: &str) {
+/// Remove `path`, a file that may already be gone; any other failure is logged under `what`.
+pub(crate) fn remove_if_present_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: &std::path::Path,
+    what: &str,
+) {
     if let Err(error) = fs.remove_file(path) {
         if error.kind() != std::io::ErrorKind::NotFound {
             log::warn!("removing {what} {}: {error}", path.display());
@@ -131,7 +124,7 @@ pub(crate) fn remove_if_present_on(fs: &dyn tddy_fs::Fs, path: &std::path::Path,
 }
 
 fn write_atomically(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &std::path::Path,
     contents: &[u8],
 ) -> std::io::Result<()> {

@@ -253,7 +253,10 @@ impl DaemonSessionHost {
     /// daemon's sockets, so call it before any session starts.
     pub fn with_host_session_stop_watch_interval(mut self, interval: std::time::Duration) -> Self {
         self.host_session_sockets = Arc::new(
-            super::host_session_socket::HostSessionSockets::with_stop_watch_interval(interval),
+            super::host_session_socket::HostSessionSockets::with_stop_watch_interval(
+                &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                interval,
+            ),
         );
         self
     }

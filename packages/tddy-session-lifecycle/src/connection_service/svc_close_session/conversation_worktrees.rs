@@ -18,7 +18,10 @@ pub(super) async fn conversation_worktrees_in(
     os_user: &str,
 ) -> Vec<PlannedWorktree> {
     let directory = session_worktree.join(SUBAGENT_WORKTREES_DIR);
-    let names = if let Some(shell) = supervised_shell_for_user(os_user) {
+    let names = if let Some(shell) = supervised_shell_for_user(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        os_user,
+    ) {
         match conversation_directory_names_via_shell(&shell, &directory).await {
             Ok(names) => names,
             Err(error) => return vec![unlistable_conversations(&directory, &error)],

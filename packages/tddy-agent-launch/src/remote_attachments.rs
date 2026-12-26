@@ -15,7 +15,7 @@ use crate::remote_hook_follower::shell_quote;
 /// [`TARGET_ATTACHMENTS_DIR`], readable by its owner alone and kept out of the checkout's git status
 /// (`info/exclude`, as the hook log is). A session with no attachment copies nothing.
 pub(crate) async fn copy_attachments_to_target(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     session_dir: &Path,
     worktree: &str,

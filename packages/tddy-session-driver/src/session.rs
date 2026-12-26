@@ -274,7 +274,11 @@ impl DriverSession {
         let followers = hooks?.followers();
         let session_id = self.spec.session_id.clone();
         Some(Box::new(move |_capture| {
-            Box::pin(async move { followers.stop_and_remove_log(&session_id).await })
+            Box::pin(async move {
+                followers
+                    .stop_and_remove_log(&tddy_fs::DiskFs, &session_id)
+                    .await
+            })
         }))
     }
 
@@ -326,6 +330,7 @@ impl DriverSession {
             }
             None => {
                 let handle = launch_host_pty(
+                    &tddy_fs::DiskFs,
                     &spec.agent,
                     &spec.params,
                     &slots,
@@ -557,7 +562,7 @@ impl DriverSession {
         if let Some(hooks) = self.hooks.get() {
             hooks
                 .followers()
-                .stop_and_remove_log(&self.spec.session_id)
+                .stop_and_remove_log(&tddy_fs::DiskFs, &self.spec.session_id)
                 .await;
             hooks.remove_log(&self.spec.worktree).await;
         }

@@ -342,7 +342,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
         )
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
             source_repo: project.path().to_path_buf(),

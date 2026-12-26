@@ -56,7 +56,7 @@ impl LaunchSessions {
         )?;
         tddy_core::session_lifecycle::validate_session_id_segment(session_id).ok()?;
         tddy_core::read_session_metadata_on(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &unified_session_dir_path(&sessions_base, session_id),
         )
         .ok()?
@@ -86,6 +86,7 @@ impl LaunchSessions {
         refuse_a_type_main_cannot_run(Some(&*self.coding_agents), &req)?;
         let os_user = self.os_user_of(&req.session_token)?;
         let (_, project) = tddy_session_split::service_util::find_registered_project(
+            &*self.fs,
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),
@@ -113,19 +114,22 @@ impl LaunchSessions {
             return Ok(());
         }
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
+            &*self.fs,
             &self.tddy_data_dir,
             os_user,
             &metadata.project_id,
         )?;
-        let repo_root =
-            tddy_session_split::service_util::project_repo_root_for_user(&project, os_user).await?;
+        let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
+            &self.fs, &project, os_user,
+        )
+        .await?;
         let worktrees_root = tddy_core::worktree_dir(&repo_root);
         let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());
         if placed_on_the_shared_home {
-            let trunk = main_branch_ref_of(&projects_dir, &project)?;
+            let trunk = main_branch_ref_of(&*self.fs, &projects_dir, &project)?;
             let worktree = ensure_session_home_worktree(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &repo_root,
                 &worktrees_root,
                 &project.project_id,
@@ -143,23 +147,21 @@ impl LaunchSessions {
             // The records are rewritten before the resume reads them: the agent spawns where the
             // records now name, and a close of this session later removes what they name.
             let session_dir = unified_session_dir_path(&sessions_base, &metadata.session_id);
-            let mut changeset = tddy_core::read_changeset_on(&tddy_fs::DiskFs, &session_dir)
-                .map_err(|e| {
+            let mut changeset =
+                tddy_core::read_changeset_on(&*self.fs, &session_dir).map_err(|e| {
                     Status::internal(format!("the session's changeset cannot be read: {e}"))
                 })?;
             let recorded = worktree.to_string_lossy().into_owned();
             changeset.worktree = Some(recorded.clone());
             changeset.repo_path = Some(recorded.clone());
-            tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &changeset).map_err(
-                |e| {
-                    Status::internal(format!(
-                        "recording the session's own home worktree in its changeset failed: {e}"
-                    ))
-                },
-            )?;
+            tddy_core::write_changeset_on(&*self.fs, &session_dir, &changeset).map_err(|e| {
+                Status::internal(format!(
+                    "recording the session's own home worktree in its changeset failed: {e}"
+                ))
+            })?;
             metadata.repo_path = Some(recorded);
             tddy_core::session_metadata::write_session_metadata_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &session_dir,
                 metadata,
             )
@@ -182,7 +184,7 @@ impl LaunchSessions {
             .ok_or_else(|| {
                 Status::failed_precondition("the orchestrator has no worktree to resume in")
             })?;
-        crate::svc_ensure_project_home::fast_forward_home(&projects_dir, &home, &project)
+        crate::svc_ensure_project_home::fast_forward_home(&*self.fs, &projects_dir, &home, &project)
     }
 
     /// The OS user the token's login maps to.

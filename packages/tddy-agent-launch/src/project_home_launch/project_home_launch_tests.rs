@@ -64,7 +64,7 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
         )
         .unwrap(),
         Arc::new(
-            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
+            a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs))
                 .with_path([stub_dir.clone()])
                 .build(),
         ),
@@ -73,15 +73,18 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
     let data_dir = tempfile::tempdir().unwrap();
     let session_dir = tempfile::tempdir().unwrap();
     let worktree = tempfile::tempdir().unwrap();
-    let wiring = project_home_wiring(ProjectHomeLaunch {
-        role: "project-home",
-        config: &config,
-        agent_tool_socket: &data_dir.path().join("agent.sock"),
-        session_dir: session_dir.path(),
-        session_id: A_MAIN,
-        agent_session_token: "minted-for-the-agent",
-        tddy_tools_path: &tddy_tools,
-    })
+    let wiring = project_home_wiring_on(
+        &tddy_fs_testing::DiskFs,
+        ProjectHomeLaunch {
+            role: "project-home",
+            config: &config,
+            agent_tool_socket: &data_dir.path().join("agent.sock"),
+            session_dir: session_dir.path(),
+            session_id: A_MAIN,
+            agent_session_token: "minted-for-the-agent",
+            tddy_tools_path: &tddy_tools,
+        },
+    )
     .expect("a main's wiring is built");
     let (extra_args, toolset) = spec_role_launch(wiring.main.as_ref());
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
@@ -96,6 +99,7 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
         ..HarnessLaunch::default()
     });
     let mut slots = render_host_launch_slots(
+        &tddy_fs_testing::DiskFs,
         &agent,
         worktree.path(),
         session_dir.path(),
@@ -107,6 +111,7 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
     .expect("the main's slots render");
     slots.argv_extra.extend(extra_args);
     let handle = launch_host_pty(
+        &tddy_fs_testing::DiskFs,
         &agent,
         &params,
         &slots,
@@ -166,6 +171,7 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
     )
     .expect("the built-in registry holds the split agent");
     tddy_session_split::agent_argv::split_claude_extra_args(
+        &tddy_fs_testing::DiskFs,
         &split_agent,
         session_dir.path(),
         &tddy_tools.to_string_lossy(),

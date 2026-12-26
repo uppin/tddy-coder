@@ -13,7 +13,7 @@ use crate::svc_start_sandboxed_claude_cli_session::JailDirs;
 use std::path::Path;
 
 pub(super) fn prepare_jail_dirs(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<JailDirs, Status> {
     let sandbox_root = session_dir.join("sandbox");
@@ -50,6 +50,7 @@ pub(super) fn prepare_jail_dirs(
 }
 
 pub(super) fn prepare_jail_context_dir(
+    fs: &dyn tddy_fs_contract::Fs,
     // The context-file allow-list the jail is served: its agent's spec `context_globs`,
     // resolved by the caller from the session's type.
     globs: &[String],
@@ -75,14 +76,14 @@ pub(super) fn prepare_jail_context_dir(
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
     let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
         &tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-        &tddy_fs::DiskFs,
+        fs,
         worktree_path,
         &replacements,
         &glob_refs,
         guidance_files,
     )
     .map_err(Status::internal)?;
-    tddy_daemon_sandbox::sandbox_session::copy_dir_all(&tddy_fs::DiskFs, ctx.path(), context_dir)
+    tddy_daemon_sandbox::sandbox_session::copy_dir_all(fs, ctx.path(), context_dir)
         .map_err(Status::internal)?;
     Ok(())
 }
@@ -107,6 +108,7 @@ pub(super) struct JailRecord<'a> {
 }
 
 pub(super) fn write_jail_session_metadata(
+    fs: &dyn tddy_fs_contract::Fs,
     jail: &JailSession<'_>,
     record: JailRecord<'_>,
 ) -> Result<(), Status> {
@@ -147,7 +149,7 @@ pub(super) fn write_jail_session_metadata(
             record.session_type,
         )
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, session_dir, &meta)
+    tddy_core::write_session_metadata_on(fs, session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     Ok(())
 }
@@ -189,10 +191,11 @@ mod tests {
         };
 
         // When the start writes the session's first metadata
-        write_jail_session_metadata(&jail, record).expect("the metadata writes");
+        write_jail_session_metadata(&tddy_fs_testing::DiskFs, &jail, record)
+            .expect("the metadata writes");
 
         // Then it already reads `Started`
-        let meta = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
             .expect("it reads back");
         assert_eq!(meta.activity_status.as_deref(), Some("Started"));
     }

@@ -28,6 +28,7 @@ const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_
 /// Resolve the integration base ref for a session spawned with an optional `work_queue_parent`,
 /// running every git and path probe on `repo_root` through `shell`.
 pub async fn resolve_chain_base_ref_via_shell(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     shell: &dyn RemoteShell,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
@@ -38,10 +39,9 @@ pub async fn resolve_chain_base_ref_via_shell(
     let Some(sp) = work_queue_parent else {
         return Ok(None);
     };
-    if tddy_core::parent_owns_a_work_queue(std::sync::Arc::new(tddy_fs::DiskFs), sessions_base, sp)
-    {
+    if tddy_core::parent_owns_a_work_queue(fs.clone(), sessions_base, sp) {
         let Some((_, stack, node_id)) = tddy_core::work_item_for_spawn(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs.clone(),
             sessions_base,
             sp,
             work_item_id,
@@ -57,13 +57,14 @@ pub async fn resolve_chain_base_ref_via_shell(
             .map_err(|e| e.to_string())?;
         return Ok(Some(base));
     }
-    resolve_parent_session_chain_base_via_shell(shell, sessions_base, sp, repo_root)
+    resolve_parent_session_chain_base_via_shell(&**fs, shell, sessions_base, sp, repo_root)
         .await
         .map(Some)
         .map_err(|e| format!("could not resolve stack parent branch: {e}"))
 }
 
 async fn resolve_parent_session_chain_base_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     sessions_base: &Path,
     parent_session_id: &str,
@@ -76,8 +77,7 @@ async fn resolve_parent_session_chain_base_via_shell(
             parent_dir.display()
         ));
     }
-    let cs =
-        tddy_core::read_changeset_on(&tddy_fs::DiskFs, &parent_dir).map_err(|e| e.to_string())?;
+    let cs = tddy_core::read_changeset_on(fs, &parent_dir).map_err(|e| e.to_string())?;
     let branch_name = cs.branch.clone().or(cs.branch_suggestion.clone());
     let Some(branch_path) = branch_name else {
         return Err(NO_BRANCH_CHAIN_MSG.to_string());
@@ -117,6 +117,7 @@ async fn resolve_parent_session_chain_base_via_shell(
 /// inspection and path canonicalization instead of touching the user's checkout in-process.
 #[allow(clippy::too_many_arguments)]
 pub async fn the_primary_checkout_via_shell(
+    fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
     tddy_data_dir: &Path,
     os_user: &str,
@@ -139,7 +140,7 @@ pub async fn the_primary_checkout_via_shell(
         return None;
     }
     let (_, project) =
-        service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
+        service_util::find_registered_project(fs, tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root_for_user_via_shell(shell, &project)
         .await
         .ok()?;
@@ -201,6 +202,7 @@ pub async fn primary_checkout_holder_via_shell(
 /// `shell` for every git and path probe on the user's repositories.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn find_held_primary_checkout_via_shell(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     shell: &dyn RemoteShell,
     tddy_data_dir: &Path,
     projects_dir: &Path,
@@ -214,6 +216,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     live: &LiveSessions,
 ) -> Result<Option<(PathBuf, SessionClaim)>, tddy_rpc::Status> {
     let Some(held) = the_primary_checkout_via_shell(
+        &**fs,
         shell,
         tddy_data_dir,
         os_user,
@@ -227,9 +230,12 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     else {
         return Ok(None);
     };
-    let projects = tddy_projects::project_storage::read_projects_on(&tddy_fs::DiskFs, projects_dir)
+    let projects = tddy_projects::project_storage::read_projects_on(&**fs, projects_dir)
         .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?;
-    let listing = DiskSessionListing { sessions_base };
+    let listing = DiskSessionListing {
+        fs: fs.clone(),
+        sessions_base,
+    };
     Ok(
         primary_checkout_holder_via_shell(shell, &projects, live, &listing, &held)
             .await
@@ -239,6 +245,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
 
 /// The sessions this daemon serves, as the primary-checkout rule reads them.
 pub(crate) struct DiskSessionListing {
+    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) sessions_base: PathBuf,
 }
 
@@ -246,7 +253,7 @@ impl SessionListing for DiskSessionListing {
     fn sessions(&self) -> anyhow::Result<Vec<SessionClaim>> {
         Ok(
             tddy_session_activity::session_reader::list_sessions_in_dir_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &self.sessions_base,
                 &LiveSessions::none(),
             )?
@@ -268,7 +275,7 @@ impl SessionListing for DiskSessionListing {
 /// The project primary checkout an agent session's start would work in (in-process path).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn the_primary_checkout_of(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     os_user: &str,
     repo_path: &str,
@@ -288,7 +295,7 @@ pub(crate) fn the_primary_checkout_of(
         return None;
     }
     let (_, project) =
-        service_util::find_registered_project(tddy_data_dir, os_user, project_id).ok()?;
+        service_util::find_registered_project(fs, tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
     let reused = tddy_core::worktree_path_for_branch(
         &tddy_git_exec::resolved_git_program().ok()?,
@@ -303,10 +310,12 @@ pub(crate) fn the_primary_checkout_of(
 /// Local chain-base resolution: runs through the user's supervised shell when present, otherwise
 /// off the async worker in-process.
 pub(crate) async fn resolve_local_chain_base_ref(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     lookup: &crate::work_queue_parent::WorkItemBaseLookup<'_>,
 ) -> Result<Option<String>, tddy_rpc::Status> {
-    if let Some(shell) = service_util::supervised_shell_for_user(lookup.os_user) {
+    if let Some(shell) = service_util::supervised_shell_for_user(fs, lookup.os_user) {
         return resolve_chain_base_ref_via_shell(
+            fs,
             &shell,
             lookup.sessions_base,
             lookup.work_queue_parent,
@@ -320,7 +329,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
     tddy_core::resolve_chain_base_ref_off_worker(
         tddy_git_exec::resolved_git_program()
             .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?,
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        fs.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
         lookup.repo_root.to_path_buf(),
@@ -335,6 +344,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
 /// project's effective remote through `os_user`'s supervised shell when present.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolved_spawned_branch(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     branch_worktree_intent: &str,
     new_branch_name: &str,
@@ -346,6 +356,7 @@ pub(crate) async fn resolved_spawned_branch(
 ) -> Result<String, tddy_rpc::Status> {
     let remote =
         tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(
+            fs,
             projects_dir,
             project_id,
             repo_root,
@@ -354,6 +365,7 @@ pub(crate) async fn resolved_spawned_branch(
         .await
         .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?;
     Ok(crate::hooks_and_urls::spawned_branch_of_session(
+        &**fs,
         session_dir,
         crate::hooks_and_urls::effective_spawn_branch(
             branch_worktree_intent,

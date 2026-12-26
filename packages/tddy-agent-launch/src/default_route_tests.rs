@@ -30,7 +30,7 @@ fn ada_whose_meta_account_is_the_default_for(
     let dir = tempfile::tempdir().expect("dir");
     let passphrase = SecretString::new(PASSPHRASE);
     let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         &CredentialStore::path_in(dir.path(), ADA),
         &passphrase,
         ADA,
@@ -50,11 +50,12 @@ fn ada_whose_meta_account_is_the_default_for(
         .insert(META_DEFAULT_FOR.to_string(), harness.to_string());
     store.put(record).expect("stored");
     let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
         dir.path(),
     ));
     vaults.unlock(ADA, &passphrase).expect("unlocked");
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
@@ -134,8 +135,9 @@ fn a_harness_with_no_default_has_none() {
 fn ada_whose_vault_is_locked() -> (tempfile::TempDir, SessionAccountAccess) {
     let (dir, _unlocked) = ada_whose_meta_account_is_the_claude_cli_default();
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             dir.path(),
         ))),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),

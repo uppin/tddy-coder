@@ -32,7 +32,7 @@ fn the_builtin_agents_on_a_host_without_any() -> HostCodingAgents {
     .expect("the built-in coding agents load");
     HostCodingAgents::new(
         registry,
-        Arc::new(a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs)).build()),
+        Arc::new(a_tool_host(std::sync::Arc::new(tddy_fs_testing::DiskFs)).build()),
     )
 }
 

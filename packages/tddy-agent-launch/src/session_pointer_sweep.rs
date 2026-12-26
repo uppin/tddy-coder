@@ -2,14 +2,14 @@
 //!
 //! Scans `<tddy_data_dir>/sessions/*/session.json`, `<tddy_data_dir>/sessions/*/context/session.json`,
 //! and `<tddy_data_dir>/headless/*/session.json` (each named [`SESSION_POINTER_FILENAME`]) through
-//! [`tddy_fs::Fs`], removing only pointers whose `owner` is on this host and dead. Never touches
+//! [`tddy_fs_contract::Fs`], removing only pointers whose `owner` is on this host and dead. Never touches
 //! git repositories or worktrees.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use tddy_core::session_pointer::{SessionPointer, SESSION_POINTER_FILENAME};
-use tddy_fs::FsKind;
+use tddy_fs_contract::FsKind;
 
 /// Outcome of sweeping dead-owner [`SESSION_POINTER_FILENAME`] files under `<tddy_data_dir>`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -22,15 +22,9 @@ pub struct StalePointerSweepReport {
     pub warnings: Vec<String>,
 }
 
-/// Sweep dead-owner [`SESSION_POINTER_FILENAME`] pointers under `tddy_data_dir` on the real
-/// filesystem.
-pub fn sweep_stale_session_pointers(tddy_data_dir: &Path) -> StalePointerSweepReport {
-    sweep_stale_session_pointers_on(&tddy_fs::DiskFs, tddy_data_dir)
-}
-
 /// [`sweep_stale_session_pointers`] through the filesystem port.
 pub fn sweep_stale_session_pointers_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
 ) -> StalePointerSweepReport {
     let mut report = StalePointerSweepReport::default();
@@ -40,7 +34,7 @@ pub fn sweep_stale_session_pointers_on(
 }
 
 fn sweep_bucket(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     bucket_dir: &Path,
     include_split_context: bool,
     report: &mut StalePointerSweepReport,
@@ -79,7 +73,11 @@ fn sweep_bucket(
     }
 }
 
-fn inspect_pointer(fs: &dyn tddy_fs::Fs, path: PathBuf, report: &mut StalePointerSweepReport) {
+fn inspect_pointer(
+    fs: &dyn tddy_fs_contract::Fs,
+    path: PathBuf,
+    report: &mut StalePointerSweepReport,
+) {
     let bytes = match fs.read(&path) {
         Ok(bytes) => bytes,
         Err(e)

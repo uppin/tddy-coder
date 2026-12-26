@@ -14,7 +14,7 @@ use super::harness_followers::{
 };
 use crate::remote_agent_launch::{launch_on_target, RemoteLaunch};
 use crate::spec_launch::{
-    in_a_pane_with_only_the_agent_env, launch_host_pty, plan_host_pty,
+    in_a_pane_with_only_the_agent_env, launch_host_pty, plan_host_pty_on,
     without_the_panes_terminal_variables, HostAgent, HostPtySession,
 };
 use tddy_core::session_pointer::SessionPointer;
@@ -156,7 +156,7 @@ pub(super) struct HarnessRemote {
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::needless_pass_by_value)]
 async fn launch_through_the_host_script(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agent: &HostAgent,
     params: &TemplateParams,
     slots: &RenderedSlots,
@@ -185,7 +185,7 @@ async fn launch_through_the_host_script(
         mut files,
         agent_argv,
         mut environment,
-    } = plan_target_agent(fs, agent, params, slots, env, session_dir, worktree_path)
+    } = plan_target_agent(&**fs, agent, params, slots, env, session_dir, worktree_path)
         .map_err(failed)?;
     // The session pointer and its wrapper travel as target-absolute session-home files: the
     // start (or resume) resolved the target's home once, and the one-call launch never makes a
@@ -270,6 +270,7 @@ async fn launch_through_the_host_script(
     };
     if let Some(log) = hook_log {
         follow_the_hook_log(
+            fs,
             remote,
             &log,
             (session_id, session_dir),
@@ -306,7 +307,7 @@ async fn launch_through_the_host_script(
 /// systemd daemon's own `PATH` is minimal). In tmux (`run.in_tmux`) the spec's rendered argv runs in
 /// a session of its own, re-attached on a resume when alive.
 pub(super) async fn launch(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     cli_manager: &Arc<CliSessionManager>,
     session: HarnessSession<'_>,
     launch: HarnessSpecLaunch<'_>,
@@ -403,6 +404,7 @@ pub(super) async fn launch(
         // detach, a restarted daemon: while its tmux session lives, the followers keep reading.
         let on_exit = match hook_log.as_ref() {
             Some(_) => Some(stopping_followers_on_exit(
+                fs,
                 on_exit,
                 remote.hook_followers.clone(),
                 session_id,
@@ -411,7 +413,7 @@ pub(super) async fn launch(
             None => on_exit,
         };
         let launched = launch_on_target(
-            fs,
+            &**fs,
             agent,
             params,
             slots,
@@ -436,6 +438,7 @@ pub(super) async fn launch(
         .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?;
         if let Some(log) = hook_log {
             follow_the_hook_log(
+                fs,
                 &remote,
                 &log,
                 (session_id, session_dir),
@@ -469,7 +472,7 @@ pub(super) async fn launch(
         });
     }
     if run.in_tmux {
-        let plan = plan_host_pty(agent, params, slots).map_err(failed)?;
+        let plan = plan_host_pty_on(&**fs, agent, params, slots).map_err(failed)?;
         let env: Vec<(String, String)> = plan.env.into_iter().chain(env).collect();
         let env = pane_agent_env(agent, env);
         let tmux_launch = crate::cli_harness_tmux::HarnessTmuxLaunch {
@@ -481,10 +484,10 @@ pub(super) async fn launch(
             argv: in_a_pane_with_only_the_agent_env(plan.argv, &env),
             env,
             on_exit,
-            as_user: crate::cli_agent_steps::conversation::session_user_shell(os_user)
+            as_user: crate::cli_agent_steps::conversation::session_user_shell(fs, os_user)
                 .map(|shell| Arc::new(shell) as Arc<dyn tddy_remote_shell::RemoteShell>),
         };
-        let launched = start_or_resume_in_tmux(cli_manager, run, tmux_launch).await?;
+        let launched = start_or_resume_in_tmux(fs, cli_manager, run, tmux_launch).await?;
         // An agent in tmux on this host outlives its client: its follower is stopped with the
         // session (stop, delete), not with a terminal.
         follow_the_transcript(
@@ -515,6 +518,7 @@ pub(super) async fn launch(
         )
         .await;
         Some(stopping_followers_on_exit(
+            fs,
             on_exit,
             followers.registry.clone(),
             session_id,
@@ -524,6 +528,7 @@ pub(super) async fn launch(
         on_exit
     };
     let handle = match launch_host_pty(
+        &**fs,
         agent,
         params,
         slots,
@@ -536,7 +541,10 @@ pub(super) async fn launch(
         Ok(handle) => handle,
         Err(error) => {
             // No agent, so no exit to stop the follower with.
-            followers.registry.stop_and_remove_log(session_id).await;
+            followers
+                .registry
+                .stop_and_remove_log(&**fs, session_id)
+                .await;
             return Err(failed(error));
         }
     };
@@ -573,15 +581,21 @@ fn pane_agent_env(agent: &HostAgent, env: Vec<(String, String)>) -> Vec<(String,
 }
 
 async fn start_or_resume_in_tmux(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     cli_manager: &Arc<CliSessionManager>,
     run: HarnessRun,
     tmux_launch: crate::cli_harness_tmux::HarnessTmuxLaunch<'_>,
 ) -> Result<crate::claude_cli_tmux::TmuxLaunched, Status> {
     let launched = if run.resume {
-        crate::cli_harness_tmux::resume_harness_in_tmux(cli_manager, tmux_launch, run.reattach_only)
-            .await?
+        crate::cli_harness_tmux::resume_harness_in_tmux(
+            fs,
+            cli_manager,
+            tmux_launch,
+            run.reattach_only,
+        )
+        .await?
     } else {
-        crate::cli_harness_tmux::start_harness_in_tmux(cli_manager, tmux_launch).await?
+        crate::cli_harness_tmux::start_harness_in_tmux(fs, cli_manager, tmux_launch).await?
     };
     Ok(launched)
 }

@@ -277,6 +277,7 @@ impl TmuxMainReattach {
             } else {
                 self.serve_agent_tool_socket_of(os_user, session_id).await;
                 tddy_agent_launch::claude_cli_tmux::reattach_recorded_main(
+                    &tddy_fs::DiskFs,
                     &self.manager,
                     Some(&*self.coding_agents),
                     &self.tddy_data_dir,

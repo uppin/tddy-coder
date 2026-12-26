@@ -225,10 +225,14 @@ fn project_account_token(
             &subscription.project_id,
         )
         .ok_or_else(|| "the project's row cannot be read".to_string())?;
-    SessionAccountAccess::for_subject(vaults.get(), subject)
-        .acting_token(&row.accounts)
-        .map(|acting| acting.token)
-        .map_err(|refusal| refusal.to_string())
+    SessionAccountAccess::for_subject(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        vaults.get(),
+        subject,
+    )
+    .acting_token(&row.accounts)
+    .map(|acting| acting.token)
+    .map_err(|refusal| refusal.to_string())
 }
 
 /// The GitHub repository `row`'s remote names.
@@ -468,9 +472,13 @@ impl SessionPullRequests for DaemonSessionHost {
         branch: &str,
     ) -> Option<PullRequestSummary> {
         let watching = self.installs.trunk_watching.as_ref()?;
-        let (_, row) =
-            super::service_util::find_registered_project(&self.tddy_data_dir, os_user, project_id)
-                .ok()?;
+        let (_, row) = super::service_util::find_registered_project(
+            &tddy_fs::DiskFs,
+            &self.tddy_data_dir,
+            os_user,
+            project_id,
+        )
+        .ok()?;
         let repo = repo_of_project(&row).ok()?;
         pull_request_summary(&watching.inbox, &repo, branch)
     }

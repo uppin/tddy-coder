@@ -124,6 +124,7 @@ pub fn split_mcp_log_path(session_dir: &Path) -> PathBuf {
 /// session — the `TDDY_REMOTE_*` transport and the roster seed — registered on that server alone:
 /// the agent process itself is given no `TDDY_*` variable.
 pub fn split_claude_extra_args(
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &CodingAgentSpec,
     session_dir: &Path,
     tddy_tools_path: &str,
@@ -151,7 +152,7 @@ pub fn split_claude_extra_args(
     // every `mcp__tddy-tools__*` call it is asked about).
     let denied_tools = split_denied_tools(spec, &withdrawn_refs);
     let mut rendered = slots::render(
-        &tddy_fs::DiskFs,
+        fs,
         &without_strict_mcp_flag(spec),
         &SlotInputs {
             workdir: session_dir.to_path_buf(),
@@ -172,7 +173,7 @@ pub fn split_claude_extra_args(
         },
     )
     .map_err(|e| Status::internal(e.to_string()))?;
-    write_registrations(&mut rendered.files)?;
+    write_registrations_on(fs, &mut rendered.files)?;
     args.extend(rendered.argv_extra);
     Ok(args)
 }
@@ -258,14 +259,9 @@ fn tddy_tools_server(
     }
 }
 
-/// Write each of `files` — the registration the slots rendered — at its path.
-fn write_registrations(files: &mut Vec<(PathBuf, Vec<u8>)>) -> Result<(), Status> {
-    write_registrations_on(&tddy_fs::DiskFs, files)
-}
-
 /// [`write_registrations`] through the filesystem port.
 pub fn write_registrations_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     files: &mut Vec<(PathBuf, Vec<u8>)>,
 ) -> Result<(), Status> {
     for (path, contents) in files.drain(..) {
@@ -370,8 +366,15 @@ mod host_spec_tests {
         tool_server_env: &[(String, String)],
     ) -> Vec<String> {
         let spec = split_agent_spec(registry).expect("the host holds the split agent");
-        split_claude_extra_args(&spec, session_dir, TDDY_TOOLS, tool_server_env, &[])
-            .expect("the split flags render")
+        split_claude_extra_args(
+            &tddy_fs_testing::DiskFs,
+            &spec,
+            session_dir,
+            TDDY_TOOLS,
+            tool_server_env,
+            &[],
+        )
+        .expect("the split flags render")
     }
 
     /// The `env` block the flags' MCP config registers `tddy-tools` with.

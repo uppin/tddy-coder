@@ -59,6 +59,7 @@ fn access_to_ada_s_vault_without_identifiers(
         .unlock("ada", &passphrase)
         .expect("Ada's passphrase opens her vault");
     let access = SessionAccountAccess::new(
+        &tddy_fs_testing::disk_fs(),
         Some(Arc::clone(&vaults)),
         Arc::new(|token: &str| (token == "session-token-for-ada").then(|| "ada".to_string())),
         "session-token-for-ada",

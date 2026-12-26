@@ -222,7 +222,14 @@ impl CliManagerTerminalRoster {
         worktree: &Path,
         os_user: &str,
     ) -> Result<NewAgentTab, Status> {
-        new_agent_tab(&self.coding_agents, kind, worktree, os_user).await
+        new_agent_tab(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.coding_agents,
+            kind,
+            worktree,
+            os_user,
+        )
+        .await
     }
 
     /// Run agent tab `kind` in a tmux session of its own, `tddy-<session_id>-<terminal_id>`, as
@@ -245,7 +252,10 @@ impl CliManagerTerminalRoster {
         let session_dir = self.session_dir(session_id)?;
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let name = agent_tab_tmux_session_name(session_id, &terminal_id);
-        let users_shell = supervised_shell_for_user(os_user);
+        let users_shell = supervised_shell_for_user(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            os_user,
+        );
         AgentTmuxStart {
             fs: std::sync::Arc::new(tddy_fs::DiskFs),
             os_user,

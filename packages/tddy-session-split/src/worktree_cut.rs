@@ -28,6 +28,7 @@ pub trait WorktreeCut: Send + Sync {
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
 pub async fn run_worktree_cut(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     port: Option<&Arc<dyn WorktreeCut>>,
     timeout: Duration,
     op_label: &'static str,
@@ -44,6 +45,7 @@ pub async fn run_worktree_cut(
         }
         None => {
             crate::service_util::create_session_worktree(
+                fs,
                 timeout,
                 op_label,
                 repo_root,

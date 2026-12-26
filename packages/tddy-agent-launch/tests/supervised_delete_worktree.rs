@@ -41,7 +41,7 @@ fn write_project_and_session(
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
     write_session_metadata_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &SessionMetadata {
             owner_subject: None,
@@ -86,7 +86,7 @@ fn write_project_and_session(
     .expect("write metadata");
 
     write_changeset_on(
-        &tddy_fs::DiskFs,
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &Changeset {
             worktree: changeset_worktree.map(str::to_string),
@@ -133,6 +133,7 @@ async fn delete_session_directory_via_shell_removes_owned_worktree_via_shell_and
 
     // When the session is deleted through the user's shell
     delete_session_directory_via_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         &sessions_base,
         "sess-a3",
@@ -175,6 +176,7 @@ async fn delete_session_directory_via_shell_leaves_non_owned_checkout_untouched(
 
     // When the session is deleted through the user's shell
     delete_session_directory_via_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         &sessions_base,
         "sess-client",
@@ -214,6 +216,7 @@ async fn delete_session_directory_via_shell_prunes_registration_when_checkout_li
 
     // When the session is deleted through the user's shell
     delete_session_directory_via_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         &sessions_base,
         "sess-inside",

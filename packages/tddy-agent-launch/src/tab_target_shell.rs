@@ -45,13 +45,20 @@ pub trait TabTargetShell: Send + Sync {
 /// (`opencode_cli_spawn::session_start::shell_for_session_target`) — an ssh target's transport, or a
 /// Coder workspace's with the account the caller's vault holds.
 pub struct SessionTargetShells {
+    pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) coder_credentials: Arc<dyn CoderCredentialSource>,
 }
 
 impl SessionTargetShells {
     /// Targets resolved with the Coder accounts `coder_credentials` reads from their owners' vaults.
-    pub fn new(coder_credentials: Arc<dyn CoderCredentialSource>) -> Self {
-        Self { coder_credentials }
+    pub fn new(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        coder_credentials: Arc<dyn CoderCredentialSource>,
+    ) -> Self {
+        Self {
+            fs,
+            coder_credentials,
+        }
     }
 }
 
@@ -61,12 +68,11 @@ impl TabTargetShell for SessionTargetShells {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let metadata =
-            read_session_metadata_on(&tddy_fs::DiskFs, session_dir).map_err(|error| {
-                Status::failed_precondition(format!(
-                    "the record of session {session} could not be read: {error}"
-                ))
-            })?;
+        let metadata = read_session_metadata_on(&*self.fs, session_dir).map_err(|error| {
+            Status::failed_precondition(format!(
+                "the record of session {session} could not be read: {error}"
+            ))
+        })?;
         let target = metadata.target.ok_or_else(|| {
             Status::failed_precondition(format!("session {session} records no target"))
         })?;
@@ -99,9 +105,10 @@ impl LaunchSessions {
     pub fn tab_target_shell(&self) -> Arc<dyn TabTargetShell> {
         match &self.tab_target_shell {
             Some(shells) => Arc::clone(shells),
-            None => Arc::new(SessionTargetShells::new(Arc::clone(
-                &self.coder_credentials,
-            ))),
+            None => Arc::new(SessionTargetShells::new(
+                self.fs.clone(),
+                Arc::clone(&self.coder_credentials),
+            )),
         }
     }
 }

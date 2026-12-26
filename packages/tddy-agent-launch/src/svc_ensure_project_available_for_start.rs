@@ -38,6 +38,7 @@ pub(super) struct ProjectClone {
 }
 
 pub(super) fn spawn_project_clone(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     launch: ProjectClone,
 ) -> tokio::task::JoinHandle<Result<project_storage::ProjectData, Status>> {
     let ProjectClone {
@@ -55,6 +56,7 @@ pub(super) fn spawn_project_clone(
         progress,
         cancel,
     } = launch;
+    let fs = fs.clone();
     let handle = tokio::task::spawn_blocking(move || {
         let backend = CloneBackend {
             choice: spawn_backend,
@@ -64,6 +66,7 @@ pub(super) fn spawn_project_clone(
         };
         let cloner = |git_url: &str, dest: &Path| {
             clone_as_a_start_step(
+                &fs,
                 &backend,
                 project_cloner.as_ref(),
                 &planner,
@@ -75,7 +78,7 @@ pub(super) fn spawn_project_clone(
         };
         let provisioned = if let Some(remote_url) = facilitating_remote_url {
             tddy_projects::project_provision::ensure_project_available_from_facilitator(
-                &tddy_fs::DiskFs,
+                &*fs,
                 &projects_dir_owned,
                 &project_id_owned,
                 repos_base_dir.as_deref(),
@@ -99,7 +102,7 @@ pub(super) fn spawn_project_clone(
                 rows.first().map(|p| (p.name.clone(), p.git_url.clone()))
             };
             tddy_projects::project_provision::ensure_project_available_locally(
-                &tddy_fs::DiskFs,
+                &*fs,
                 &projects_dir_owned,
                 &project_id_owned,
                 repos_base_dir.as_deref(),
@@ -117,6 +120,7 @@ pub(super) fn spawn_project_clone(
 /// The clone is a step of its own, and only a clone that runs reports it: a project that is already
 /// present never reaches the cloner that calls this.
 fn clone_as_a_start_step(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: &CloneBackend,
     project_cloner: Option<&std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
     planner: &ClonePlanner,
@@ -138,13 +142,17 @@ fn clone_as_a_start_step(
     // asked for here, its passphrase never reaching this clone's ssh, and a refusal stops the start
     // with the status that fits. The URL is only known inside this closure, which runs on the
     // blocking pool — the same place the backend blocks on the supervisor's client.
-    if let Err(status) = backend.runtime.block_on(planner.settle_the_key(git_url)) {
+    if let Err(status) = backend
+        .runtime
+        .block_on(planner.settle_the_key(fs, git_url))
+    {
         return Err(status.message);
     }
     // Cancelling the start stops git through the handle the backend hands back once it runs.
     let env = planned_env(planner, git_url)?;
     let stopper = CloneStopper::watching(cancel, &backend.runtime);
     backend.clone_repo(
+        &**fs,
         git_url,
         dest,
         &env,
@@ -222,7 +230,7 @@ impl LaunchSessions {
         // fan-out is skipped entirely in that case. An agent clone skips the fan-out unconditionally
         // (it provisions from its facilitator, above).
         let registered_locally =
-            project_storage::find_project_on(&tddy_fs::DiskFs, projects_dir, project_id)
+            project_storage::find_project_on(&*self.fs, projects_dir, project_id)
                 .map_err(|e| Status::internal(format!("read project registry: {e}")))?
                 .is_some();
         let peer_entries = if registered_locally || facilitating.is_some() {
@@ -255,21 +263,30 @@ impl LaunchSessions {
             .as_ref()
             .map(|(instance_id, _)| format!("{instance_id}:{project_id_owned}"));
 
-        let handle = spawn_project_clone(ProjectClone {
-            planner: ClonePlanner::for_launch(self, ssh_command, &os_user_owned, session_token),
-            project_cloner: self.project_cloner.clone(),
-            repos_base_dir,
-            spawn_client,
-            os_user_owned,
-            projects_dir_owned,
-            project_id_owned,
-            peer_entries,
-            spawn_backend,
-            runtime,
-            facilitating_remote_url,
-            progress: progress.clone(),
-            cancel: cancel.clone(),
-        });
+        let handle = spawn_project_clone(
+            &self.fs,
+            ProjectClone {
+                planner: ClonePlanner::for_launch(
+                    &self.fs,
+                    self,
+                    ssh_command,
+                    &os_user_owned,
+                    session_token,
+                ),
+                project_cloner: self.project_cloner.clone(),
+                repos_base_dir,
+                spawn_client,
+                os_user_owned,
+                projects_dir_owned,
+                project_id_owned,
+                peer_entries,
+                spawn_backend,
+                runtime,
+                facilitating_remote_url,
+                progress: progress.clone(),
+                cancel: cancel.clone(),
+            },
+        );
 
         // No deadline: a clone is as slow as its repository and its network, and it reports its
         // progress while it runs. Only the operator's stop (or the client hanging up) ends it early.

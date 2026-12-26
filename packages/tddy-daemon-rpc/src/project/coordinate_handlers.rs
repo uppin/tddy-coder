@@ -60,12 +60,15 @@ impl ProjectRpcHandler {
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => {
                 let spawn_client = self.clone_backend.worker.clone();
                 tokio::task::spawn_blocking(move || match spawn_client {
-                    Some(client) => client.clone_repo(spawn_worker::CloneRequest {
-                        os_user,
-                        git_url,
-                        destination: destination.display().to_string(),
-                        env: ssh_env,
-                    }),
+                    Some(client) => client.clone_repo(
+                        &tddy_fs::DiskFs,
+                        spawn_worker::CloneRequest {
+                            os_user,
+                            git_url,
+                            destination: destination.display().to_string(),
+                            env: ssh_env,
+                        },
+                    ),
                     None => {
                         let env: Vec<(&str, &str)> = ssh_env
                             .iter()
@@ -473,6 +476,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::not_found("project not found"))?;
         let timeout = self.config.spawn_worker_request_timeout();
         let (branches, remote) = as_user_project_git::list_project_branches_as_user(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
             os_user,
             timeout,
             &projects_dir,

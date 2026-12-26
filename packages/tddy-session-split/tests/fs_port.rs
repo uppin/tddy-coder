@@ -1,11 +1,11 @@
 //! `#fs-port`: this crate reaches disk only through the filesystem port (`tddy-fs`).
 
-use tddy_fs::Fs;
+use tddy_fs_testing::Fs;
 
 #[test]
 fn hook_registrations_are_written_through_the_fs_port() {
     // Given — registrations the slots rendered, one nested below its parent.
-    let fs = tddy_fs::MemFs::new();
+    let fs = tddy_fs_testing::MemFs::new();
     let mut files = vec![
         (
             std::path::PathBuf::from("/sessions/s-1/mcp.json"),

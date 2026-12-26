@@ -87,13 +87,14 @@ impl TabJailSpawn for LaunchSessions {
         );
         let dirs = prepare_tab_dirs(&*self.fs, launch)?;
         let route = tab_route(
+            &*self.fs,
             &self.host.subject_account_access(&launch.subject),
             &session_agent,
             &launch.session_dir,
         )?;
         // The session's grants, lowered as its main jail's are, on the route its main runs on.
         let mut grants = lower_tool_jail(&ToolJailInputs {
-            fs: &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            fs: &self.fs,
             tool: &session_agent.agent.tool,
             closure: &closure,
             defs: &defs,
@@ -106,7 +107,7 @@ impl TabJailSpawn for LaunchSessions {
         // The session's worktree is the shell's whole point: mounted writable, as the tab's cwd.
         grants.mounts.push(MountSpec::read_write(&launch.worktree));
         let exec_plan = shell_exec_plan(launch, &grants);
-        write_exec_plan(&exec_plan_path_of(launch, &dirs), &exec_plan)?;
+        write_exec_plan(&*self.fs, &exec_plan_path_of(launch, &dirs), &exec_plan)?;
         self.run_tab_jail(launch, &dirs, grants, &closure_ids(&closure), None)
             .await
     }
@@ -121,6 +122,7 @@ impl TabJailSpawn for LaunchSessions {
         let tab_agent = self.tab_agent_of(agent, &launch.os_user).await?;
         let dirs = prepare_tab_dirs(&*self.fs, launch)?;
         let route = tab_route(
+            &*self.fs,
             &self.host.subject_account_access(&launch.subject),
             &tab_agent,
             &launch.session_dir,
@@ -131,6 +133,7 @@ impl TabJailSpawn for LaunchSessions {
         canonical.paths.scratch_dir = dirs.scratch_dir.clone();
         let host_home = host_home()?;
         let planner = TabJailAgentPlanner {
+            fs: &self.fs,
             coding_agents: &self.coding_agents,
             tddy_home: &self.tddy_data_dir,
             host_home: &host_home,
@@ -177,7 +180,7 @@ impl LaunchSessions {
                 agent.harness
             ))
         })?;
-        resolve_session_agent_for_user(&self.coding_agents, kind, os_user).await
+        resolve_session_agent_for_user(&self.fs, &self.coding_agents, kind, os_user).await
     }
 
     /// The coding agent whose grants a tab of `launch`'s session runs on, resolved for the
@@ -187,13 +190,13 @@ impl LaunchSessions {
         &self,
         launch: &TabJailLaunch,
     ) -> Result<CliSessionAgent, Status> {
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, &launch.session_dir)
+        let metadata = tddy_core::read_session_metadata_on(&*self.fs, &launch.session_dir)
             .map_err(|error| {
-            Status::internal(format!(
-                "read the record of session {}: {error}",
-                launch.session_id
-            ))
-        })?;
+                Status::internal(format!(
+                    "read the record of session {}: {error}",
+                    launch.session_id
+                ))
+            })?;
         if metadata.sandbox != Some(true) {
             return Err(Status::failed_precondition(format!(
                 "session {} is not sandboxed, so it has no grants to run a tab jail with",
@@ -208,7 +211,7 @@ impl LaunchSessions {
                 launch.session_id
             ))
         })?;
-        resolve_session_agent_for_user(&self.coding_agents, kind, &launch.os_user).await
+        resolve_session_agent_for_user(&self.fs, &self.coding_agents, kind, &launch.os_user).await
     }
 }
 
@@ -218,6 +221,7 @@ impl LaunchSessions {
 /// locked is refused, as its resume is — a shell on the vendor's egress would be a wider jail than
 /// the session's own.
 pub(crate) fn tab_route(
+    fs: &dyn tddy_fs_contract::Fs,
     access: &SessionAccountAccess,
     session_agent: &CliSessionAgent,
     session_dir: &Path,
@@ -225,7 +229,7 @@ pub(crate) fn tab_route(
     require_jail_route(
         session_agent.kind.name,
         &session_agent.agent.spec,
-        resume_route(access, (&session_agent.kind.route).into(), session_dir)?,
+        resume_route(fs, access, (&session_agent.kind.route).into(), session_dir)?,
     )
 }
 
@@ -235,7 +239,10 @@ fn closure_ids(closure: &[tddy_actions::tool::ResolvedTool]) -> Vec<String> {
 
 /// The directories a tab jail's runner is given, created and resolved to their canonical paths
 /// (the profile and the socket bind are evaluated against resolved paths, as the main's are).
-fn prepare_tab_dirs(fs: &dyn tddy_fs::Fs, launch: &TabJailLaunch) -> Result<JailDirs, Status> {
+fn prepare_tab_dirs(
+    fs: &dyn tddy_fs_contract::Fs,
+    launch: &TabJailLaunch,
+) -> Result<JailDirs, Status> {
     let paths = &launch.paths;
     let context_dir = launch.session_dir.join("sandbox").join("context");
     for dir in [
@@ -311,14 +318,13 @@ impl LaunchSessions {
             ready_marker,
             egress_guard,
         } = self.plan_tab_jail(launch, dirs, grants, tool_ids, route)?;
-        let mut handle =
-            spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
-                let mut status = sandbox_error_to_status(e);
-                status.message = format!("{}\n{}", status.message, egress_logs(dirs));
-                status
-            })?;
+        let mut handle = spawn_sandbox_plan(self.fs.clone(), plan).map_err(|e| {
+            let mut status = sandbox_error_to_status(e);
+            status.message = format!("{}\n{}", status.message, egress_logs(&*self.fs, dirs));
+            status
+        })?;
         wait_for_sandbox_ready(
-            &tddy_fs::DiskFs,
+            &*self.fs,
             &mut handle,
             &ready_marker,
             JAIL_READY_TIMEOUT,
@@ -326,7 +332,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = egress_logs(dirs);
+            let logs = egress_logs(&*self.fs, dirs);
             Status::deadline_exceeded(format!("wait for the tab jail to be ready: {e}\n{logs}"))
         })?;
         self.bridge_tab_terminal(launch, dirs, handle, ready_marker, egress_guard)
@@ -352,23 +358,26 @@ impl LaunchSessions {
         let egress_guard = EgressGuard::new(grants.egress.clone(), session_id, tool_ids.to_vec());
         let _ = self.fs.remove_file(&paths.ipc_socket);
         let _ = self.fs.remove_file(&ready_marker);
-        let mut runner_argv = runner_argv(RunnerArgv {
-            session_id,
-            dirs,
-            ipc_socket: &paths.ipc_socket,
-            ready_marker: &ready_marker,
-            exec_plan: &exec_plan_path,
-            shim_port,
-            egress: &grants.egress,
-            tool_ids,
-        });
+        let mut runner_argv = runner_argv(
+            &*self.fs,
+            RunnerArgv {
+                session_id,
+                dirs,
+                ipc_socket: &paths.ipc_socket,
+                ready_marker: &ready_marker,
+                exec_plan: &exec_plan_path,
+                shim_port,
+                egress: &grants.egress,
+                tool_ids,
+            },
+        );
         runner_argv.extend([
             "--cwd".to_string(),
             launch.worktree.to_string_lossy().into_owned(),
         ]);
         let spawn = self.tab_runner_spawn(launch, dirs, runner_argv, &grants, shim_port, route);
-        let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
-            .map_err(sandbox_error_to_status)?;
+        let plan =
+            build_tool_jail_plan(&*self.fs, spawn, grants).map_err(sandbox_error_to_status)?;
         Ok(PlannedTabJail {
             plan,
             ready_marker,
@@ -432,7 +441,7 @@ impl LaunchSessions {
             session_id,
             launch.worktree.clone(),
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.fs.clone(),
             &mut handle,
             self.task_registry.clone(),
             stdout_tx.clone(),
@@ -447,7 +456,7 @@ impl LaunchSessions {
         )
         .await
         .map_err(|e| {
-            let logs = egress_logs(dirs);
+            let logs = egress_logs(&*self.fs, dirs);
             Status::internal(format!("dial the tab jail's SessionChannel: {e}\n{logs}"))
         })?;
         let pid = handle.pid();
@@ -468,6 +477,6 @@ impl LaunchSessions {
 }
 
 /// The tab jail's egress log, for an error naming why its runner did not come up.
-fn egress_logs(dirs: &JailDirs) -> String {
-    tddy_sandbox::format_egress_logs_on(&tddy_fs::DiskFs, &dirs.egress_dir)
+fn egress_logs(fs: &dyn tddy_fs_contract::Fs, dirs: &JailDirs) -> String {
+    tddy_sandbox::format_egress_logs_on(fs, &dirs.egress_dir)
 }

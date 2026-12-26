@@ -107,6 +107,7 @@ impl SplitSessions {
         self.ensure_split_agent_alive(session_id, &handle).await?;
 
         write_split_agent_metadata(
+            &*self.fs,
             session_id,
             codebase_instance_id,
             codebase_session_id,
@@ -133,7 +134,7 @@ impl SplitSessions {
             codebase_instance_id,
             codebase_session_id,
         } = *start;
-        let session_dir = create_split_session_dir(sessions_base, session_id)?;
+        let session_dir = create_split_session_dir_on(&*self.fs, sessions_base, session_id)?;
         // Where the codebase lives is not a reason for a planned PR's child to come up without its
         // boundaries: the same rule the co-located branches apply, on the attachments this host
         // materialized into the session it is about to run the agent for.
@@ -402,7 +403,8 @@ impl SplitSessions {
                 "start",
             )
             .await?;
-        let context_dir = crate::split_session::build_split_context_dir(
+        let context_dir = crate::split_session::build_split_context_dir_on(
+            &*self.fs,
             &agent_spec,
             session_dir,
             &withdrawals,
@@ -410,6 +412,7 @@ impl SplitSessions {
             &context,
         )?;
         let extra_args = crate::split_session::split_claude_extra_args(
+            &*self.fs,
             &agent_spec,
             session_dir,
             &tddy_tools_path.to_string_lossy(),
@@ -470,15 +473,8 @@ impl SplitSessions {
     }
 }
 
-fn create_split_session_dir(
-    sessions_base: &Path,
-    session_id: &str,
-) -> Result<std::path::PathBuf, Status> {
-    create_split_session_dir_on(&tddy_fs::DiskFs, sessions_base, session_id)
-}
-
 fn create_split_session_dir_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<std::path::PathBuf, Status> {

@@ -111,6 +111,8 @@ pub type AgentBinary = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sync>
 /// `Arc` the host holds, so a clone of this talks to the registries, rooms and peers the host does.
 #[derive(Clone)]
 pub struct SplitSessions {
+    /// The filesystem a split session reads and writes through: the host's.
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,
@@ -167,7 +169,7 @@ impl SplitSessions {
         )
         .unwrap_or_else(|| self.tddy_data_dir.clone());
         tddy_session_activity::session_notification_publishing::resolve_session_label(
-            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            &self.fs,
             Some(&self.coding_agents),
             &sessions_base,
             session_id,
@@ -201,7 +203,7 @@ impl SplitSessions {
             tddy_data_dir: &self.tddy_data_dir,
             staging_base_dir: &self.staging_base_dir,
             peer_routing: &self.peer_routing,
-            fs: &tddy_fs::DiskFs,
+            fs: &*self.fs,
         }
     }
 

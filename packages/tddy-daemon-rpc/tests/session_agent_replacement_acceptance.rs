@@ -682,6 +682,7 @@ async fn launches_a_split_session_without_the_tools_its_roster_replaced() {
     )
     .expect("the built-in registry holds the split agent");
     let args = split_claude_extra_args(
+        &tddy_fs_testing::DiskFs,
         &split_agent,
         &session.session_dir(),
         "/usr/bin/tddy-tools",

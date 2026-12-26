@@ -56,13 +56,14 @@ impl StopTarget {
     /// A tmux run on a target is not a local target: its agent runs on its target, and its
     /// tmux session is ended there, not by this task — so it resolves to `None` here.
     pub async fn resolve(
+        fs: &dyn tddy_fs_contract::Fs,
         cli: &tddy_cli_sessions::cli_session_manager::CliSessionManager,
         sandboxes: &tddy_daemon_sandbox::sandbox_session::SandboxSessionManager,
         os_user: &str,
         session_dir: &Path,
         session_id: &str,
     ) -> Result<Option<StopTarget>, Status> {
-        let metadata = tddy_core::read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+        let metadata = tddy_core::read_session_metadata_on(fs, session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         // A tool session's `tddy-coder` is held by its spawn backend as a process tab: it is
         // signalled through that tab, never through a pid.
@@ -74,7 +75,7 @@ impl StopTarget {
         if metadata.target.is_none() {
             if let Some(tmux_session) = metadata.tmux_session {
                 // Its tmux session is already gone: nothing is running.
-                let Some(target) = local_tmux_target(os_user, session_dir, &tmux_session).await
+                let Some(target) = local_tmux_target(fs, os_user, session_dir, &tmux_session).await
                 else {
                     return Ok(None);
                 };
@@ -126,11 +127,12 @@ impl StopTarget {
 /// session's roster recorded — a pane whose start differs is not this session's agent, and is
 /// never signalled. `None` when the tmux session has no pane to signal.
 async fn local_tmux_target(
+    fs: &dyn tddy_fs_contract::Fs,
     os_user: &str,
     session_dir: &Path,
     tmux_session: &str,
 ) -> Option<StopTarget> {
-    let recorded = crate::tmux_main_roster::recorded_tmux_main_start(session_dir)
+    let recorded = crate::tmux_main_roster::recorded_tmux_main_start(fs, session_dir)
         .ok()
         .flatten();
     let (user, session) = (os_user.to_string(), tmux_session.to_string());

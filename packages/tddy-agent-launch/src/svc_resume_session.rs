@@ -74,7 +74,7 @@ impl LaunchSessions {
             .map_err(|e| Status::invalid_argument(e.message()))?;
         self.session_closes.refuse_while_closing(&req.session_id)?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir)
+        let mut metadata = read_session_metadata_on(&*self.fs, &session_dir)
             .map_err(|_| Status::not_found("session not found"))?;
         // A session of a soft-deleted project is kept on disk, but does not run again until the
         // project is restored.
@@ -83,14 +83,14 @@ impl LaunchSessions {
             Some(&self.tddy_data_dir),
         ) {
             tddy_projects::project_storage::refuse_if_project_deleted(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &projects_dir,
                 &metadata.project_id,
             )?;
         }
         if tddy_core::clear_a_paused_mark(&mut metadata) {
             tddy_core::session_metadata::write_session_metadata_on(
-                &tddy_fs::DiskFs,
+                &*self.fs,
                 &session_dir,
                 &metadata,
             )
@@ -106,9 +106,10 @@ impl LaunchSessions {
             .await?;
         // An orchestrator that predates the work queue receives its empty queue when it next runs
         // (`#workqueue` 5/14); any other session is left as it is.
-        crate::svc_start_session_core::give_the_session_its_queue(&session_dir, false).map_err(
-            |e| Status::internal(format!("cannot create the session's work queue: {e}")),
-        )?;
+        crate::svc_start_session_core::give_the_session_its_queue(&self.fs, &session_dir, false)
+            .map_err(|e| {
+                Status::internal(format!("cannot create the session's work queue: {e}"))
+            })?;
 
         // How the session resumes is read from the session type it records, as this host declares
         // it: every CLI agent through the one spec-driven launch, a no-agent session by re-provisioning
@@ -249,6 +250,7 @@ impl LaunchSessions {
         // A session started on a provider account resumes on it: the account its start recorded is
         // re-resolved against the owner's vault as it stands now, and a refusal resumes nothing.
         let provider_route_json = resumed_tool_session_route_json(
+            &*self.fs,
             &self.host.session_account_access(&req.session_token),
             Some(&*self.coding_agents),
             resume_agent.as_deref().unwrap_or_default(),

@@ -48,8 +48,11 @@ pub fn tmux_pane_root(session_dir: &Path) -> Result<Option<u32>, PaneRootRefusal
     let Some(pid) = metadata.pid else {
         return Err(PaneRootRefusal::NotRecorded);
     };
-    let recorded = tddy_agent_launch::tmux_main_roster::recorded_tmux_main_start(session_dir)
-        .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
+    let recorded = tddy_agent_launch::tmux_main_roster::recorded_tmux_main_start(
+        &tddy_fs::DiskFs,
+        session_dir,
+    )
+    .map_err(|error| PaneRootRefusal::Unreadable(error.to_string()))?;
     let Some(recorded) = recorded else {
         return Err(PaneRootRefusal::NotRecorded);
     };

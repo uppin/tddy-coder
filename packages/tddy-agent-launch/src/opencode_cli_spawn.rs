@@ -110,6 +110,7 @@ pub(crate) async fn start_cli_harness_session(
         legacy_connect,
         worktree_cut,
     } = start;
+    let fs = &fs;
     let project_id = project_id.trim();
     let repo_path = repo_path.trim();
     let ssh_alias = ssh_config_host.trim();
@@ -135,6 +136,7 @@ pub(crate) async fn start_cli_harness_session(
     // Resolved before anything is cut or spawned: an account that is missing, locked or cannot
     // serve the agent fails the start, and the agent never silently runs on its own setup instead.
     let route = start_cli_route(
+        &**fs,
         account_access,
         &agent.spec,
         route_sources,
@@ -143,6 +145,7 @@ pub(crate) async fn start_cli_harness_session(
     )?;
 
     let intent = tddy_session_split::service_util::write_initial_changeset(
+        &**fs,
         session_id,
         &BranchIntentRequest {
             branch_worktree_intent,
@@ -214,6 +217,7 @@ pub(crate) async fn start_cli_harness_session(
         .await?;
 
     let mut env = semantic_index_env(
+        fs,
         tddy_data_dir,
         session_id,
         semantic_index,
@@ -225,8 +229,13 @@ pub(crate) async fn start_cli_harness_session(
     .await?;
     // The agent's commits carry the project's account identity; a refusal starts the session under
     // the checkout's own, with the reason logged.
-    let identity =
-        account_access.session_identity_in(session_id, os_user, &session_dir, project.as_ref());
+    let identity = account_access.session_identity_in(
+        &**fs,
+        session_id,
+        os_user,
+        &session_dir,
+        project.as_ref(),
+    );
     env.extend(identity.git_environment);
     let recipe_name = managed
         .as_ref()
@@ -237,28 +246,31 @@ pub(crate) async fn start_cli_harness_session(
     let session_tool_token = session_tool_token.filter(|_| checkout_alias.is_empty());
     let tool_token = session_tool_token.as_deref();
     let agent_home =
-        crate::agent_session_home::agent_session_home_for(os_user, session_id, &session_dir)?;
+        crate::agent_session_home::agent_session_home_for(fs, os_user, session_id, &session_dir)?;
     let renewal =
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
-    let mut wiring = wire_session_agent(SessionWiringInputs {
-        fs: &*fs,
-        spec,
-        tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
-        config,
-        tddy_data_dir,
-        agent_tool_socket,
-        os_user,
-        session_id,
-        session_dir: &session_dir,
-        worktree: &worktree_path,
-        managed,
-        role,
-        github_credential_handler: identity.github_credential,
-        ssh_key_handler: identity.ssh_key,
-        session_tool_token,
-        reports_to: reports_to.as_ref(),
-        on_target: target.is_some(),
-    })?;
+    let mut wiring = wire_session_agent(
+        &**fs,
+        SessionWiringInputs {
+            fs: &*fs,
+            spec,
+            tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
+            config,
+            tddy_data_dir,
+            agent_tool_socket,
+            os_user,
+            session_id,
+            session_dir: &session_dir,
+            worktree: &worktree_path,
+            managed,
+            role,
+            github_credential_handler: identity.github_credential,
+            ssh_key_handler: identity.ssh_key,
+            session_tool_token,
+            reports_to: reports_to.as_ref(),
+            on_target: target.is_some(),
+        },
+    )?;
 
     SessionTokenRenewal::export(&renewal, &mut wiring.env);
     // On a target the agent's hooks append to its hook log there, not to a daemon it cannot
@@ -270,10 +282,11 @@ pub(crate) async fn start_cli_harness_session(
         model,
     );
     let (on_exit, token_arm) =
-        resume_token_recorder(session_dir.clone(), resume_token_adapter(&agent.spec)?);
+        resume_token_recorder(fs, session_dir.clone(), resume_token_adapter(&agent.spec)?);
     // The role is on disk before the agent exists, so the daemon never reads a home session as
     // ordinary.
     crate::claude_cli_spawn_steps::record_role_of_session_type_before_spawn(
+        &**fs,
         &session_dir,
         session_id,
         project_id,
@@ -282,7 +295,7 @@ pub(crate) async fn start_cli_harness_session(
         &worktree_path,
         managed_codebase,
     )?;
-    let as_user = session_user_shell(os_user);
+    let as_user = session_user_shell(fs, os_user);
     let conversation = start_conversation(ConversationStart {
         spec,
         binary: &agent.tool.binary,
@@ -307,6 +320,7 @@ pub(crate) async fn start_cli_harness_session(
     let first_prompt = wiring.first_prompt(initial_prompt);
     let hook_params = wiring.hook_params(spec, session_id, os_user, &route.plain_env);
     let mut slots = render_host_launch_slots(
+        &**fs,
         agent,
         &worktree_path,
         &session_dir,
@@ -384,7 +398,7 @@ pub(crate) async fn start_cli_harness_session(
         }
     } else {
         place_slot_files_and_pointer(
-            &*fs,
+            &**fs,
             spec,
             &worktree_path,
             &target_shell,
@@ -412,7 +426,7 @@ pub(crate) async fn start_cli_harness_session(
         tddy_core::session_pointer::prepend_path_entry(&mut env, bin_dir);
     }
     // The node launcher is a path of this host: a target runs its own agent, found by its name.
-    let launcher = node_launcher_for(&*fs, agent, &target_shell);
+    let launcher = node_launcher_for(&**fs, agent, &target_shell);
     let params = harness_template_params(&conversation.bound(HarnessLaunch {
         model: launch_model,
         prompt: Some(&first_prompt),
@@ -435,6 +449,7 @@ pub(crate) async fn start_cli_harness_session(
     )
     .map_err(|err| Status::failed_precondition(format!("session {session_id}: {err}")))?;
     record_usage_context(
+        &**fs,
         &session_dir,
         &spec.id,
         home_dir_for_user(os_user),
@@ -470,6 +485,7 @@ pub(crate) async fn start_cli_harness_session(
                         session_dir.clone(),
                         subject.clone(),
                         Arc::new(crate::tab_target_shell::SessionTargetShells::new(
+                            fs.clone(),
                             coder_credentials.clone(),
                         )),
                     )) as tddy_cli_sessions::tmux_location::SharedTmuxLocation
@@ -523,7 +539,7 @@ pub(crate) async fn start_cli_harness_session(
             session_id, project_id, kind.name,
         )
     };
-    write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    write_session_metadata_on(&**fs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
     // Armed only once the metadata is on disk: the recorder adds its token to it.
     token_arm.arm();
@@ -533,6 +549,7 @@ pub(crate) async fn start_cli_harness_session(
     // What the session tells the fleet about itself, published when its terminal is first bridged
     // into LiveKit; the stack association is the load-bearing part (D37).
     let branch = crate::hooks_and_urls::spawned_branch_of_session(
+        &**fs,
         &session_dir,
         Some(selected_branch_to_work_on)
             .filter(|branch| !branch.is_empty())

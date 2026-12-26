@@ -57,7 +57,7 @@ async fn resolves_code_session_parent_chain_base_using_remote_and_canonical_path
         repo_path: Some("/nonexistent-on-host/home/alice/link/app".to_string()),
         ..Changeset::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).expect("write parent changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &parent_dir, &cs).expect("write parent changeset");
 
     let shell = InMemoryShell::new("alice");
     shell.answers(
@@ -75,6 +75,7 @@ async fn resolves_code_session_parent_chain_base_using_remote_and_canonical_path
 
     // When
     let resolved = resolve_chain_base_ref_via_shell(
+        &tddy_fs_testing::disk_fs(),
         &shell,
         sessions.path(),
         Some(PARENT_ID),
@@ -100,7 +101,7 @@ async fn rejects_code_session_parent_chain_base_when_canonical_repos_differ_via_
         repo_path: Some("/nonexistent-on-host/home/alice/repos/other".to_string()),
         ..Changeset::default()
     };
-    write_changeset_on(&tddy_fs::DiskFs, &parent_dir, &cs).expect("write parent changeset");
+    write_changeset_on(&tddy_fs_testing::DiskFs, &parent_dir, &cs).expect("write parent changeset");
 
     let shell = InMemoryShell::new("alice");
     shell.answers(
@@ -118,6 +119,7 @@ async fn rejects_code_session_parent_chain_base_when_canonical_repos_differ_via_
 
     // When
     let err = resolve_chain_base_ref_via_shell(
+        &tddy_fs_testing::disk_fs(),
         &shell,
         sessions.path(),
         Some(PARENT_ID),
@@ -162,6 +164,7 @@ async fn identifies_primary_checkout_reuse_and_live_holder_through_the_users_she
 
     // When — checking a start that works on `origin/master`
     let held = the_primary_checkout_via_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         data_dir.path(),
         "alice",
@@ -230,6 +233,7 @@ async fn returns_none_when_selected_branch_worktree_is_a_linked_worktree_via_use
 
     // When
     let held = the_primary_checkout_via_shell(
+        &tddy_fs_testing::DiskFs,
         &shell,
         data_dir.path(),
         "alice",

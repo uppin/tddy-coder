@@ -535,7 +535,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
         )
         .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents()),
     );

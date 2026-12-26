@@ -98,8 +98,11 @@ pub(crate) struct ConversationStart<'a> {
 
 /// The shell a start on this host passes as [`ConversationStart::as_user`]: `os_user`'s, relayed
 /// through the supervisor, when this host is supervised and `os_user` is not this daemon's own.
-pub(crate) fn session_user_shell(os_user: &str) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
-    tddy_session_split::service_util::supervised_shell_for_user(os_user)
+pub(crate) fn session_user_shell(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    os_user: &str,
+) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+    tddy_session_split::service_util::supervised_shell_for_user(fs, os_user)
 }
 
 /// The target a conversation is minted on.

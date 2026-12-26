@@ -61,6 +61,7 @@ impl AgentCapturer for ACaptureThatNeverEnds {
 
 fn a_termination_of(pid: u32, grace: Duration, capture: CaptureStep) -> TerminateAgent {
     TerminateAgent {
+        fs: tddy_fs_testing::disk_fs(),
         target: StopTarget::Process {
             pid,
             start: process_start(pid).expect("the agent has a start"),

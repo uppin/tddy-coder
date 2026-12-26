@@ -85,52 +85,10 @@ pub enum WorkspacePlacement {
     Home { path: PathBuf, on: Option<OnTarget> },
 }
 
-/// Create a workspace session: resolve the project, create a git worktree, write `.session.yaml`.
-///
-/// **No room is opened here.** A session room belongs to the daemon running a session's *agent*
-/// (`docs/ft/daemon/session-room.md`, Roles), and a workspace session has no
-/// agent — it is a checkout, either standalone or the codebase half of a split session whose agent
-/// lives on another daemon entirely. Hosting a room here would put it on the one participant that
-/// has nobody to serve, and would name it after a session the agent's daemon does not own.
-///
-/// `sandbox` is recorded in the metadata, not acted on here: it is what every later tool dispatch
-/// reads to decide whether a call goes to this session's jail or to its worktree on the bare host
-/// (`docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox). The jail is provisioned by
-/// the caller, once the roster is seeded and the index — which reads the host worktree directly —
-/// is built.
-#[allow(clippy::too_many_arguments)]
-pub async fn start_workspace_session(
-    os_user: &str,
-    session_id: &str,
-    sessions_base: PathBuf,
-    project_id: &str,
-    placement: &WorkspacePlacement,
-    branch: &WorkspaceBranchIntent<'_>,
-    paired_agent: Option<&PairedAgentSession>,
-    sandbox: bool,
-    tddy_data_dir: &Path,
-    orchestrator: Option<&crate::service_util::OrchestratorLink>,
-) -> Result<Response<StartSessionResponse>, Status> {
-    start_workspace_session_on(
-        &tddy_fs::DiskFs,
-        os_user,
-        session_id,
-        sessions_base,
-        project_id,
-        placement,
-        branch,
-        paired_agent,
-        sandbox,
-        tddy_data_dir,
-        orchestrator,
-    )
-    .await
-}
-
 /// [`start_workspace_session`] through the filesystem port.
 #[allow(clippy::too_many_arguments)]
 pub async fn start_workspace_session_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
@@ -160,10 +118,14 @@ pub async fn start_workspace_session_on(
                     "project_id is required for workspace sessions",
                 ));
             }
-            let (_, project) =
-                crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
+            let (_, project) = crate::service_util::find_registered_project(
+                &**fs,
+                tddy_data_dir,
+                os_user,
+                project_id,
+            )?;
             let repo_root =
-                crate::service_util::project_repo_root_for_user(&project, os_user).await?;
+                crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
             let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
                 session_id,
                 &tddy_worktree_service::branch_intent::BranchIntentRequest {
@@ -204,7 +166,7 @@ pub async fn start_workspace_session_on(
         | WorkspacePlacement::CutLocal { .. }
         | WorkspacePlacement::CutOnTarget { .. } => {}
     }
-    tddy_core::write_changeset_on(&tddy_fs::DiskFs, &session_dir, &cs)
+    tddy_core::write_changeset_on(&**fs, &session_dir, &cs)
         .map_err(|e| Status::internal(format!("failed to write changeset: {}", e)))?;
 
     // The checkout the session runs in: cut for it, or adopted as it is.
@@ -220,8 +182,9 @@ pub async fn start_workspace_session_on(
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
             let base_ref_for_shell = base_ref.clone();
-            if let Some(shell) = crate::service_util::supervised_shell_for_user(os_user) {
+            if let Some(shell) = crate::service_util::supervised_shell_for_user(fs, os_user) {
                 crate::service_util::create_session_worktree_via_shell(
+                    &**fs,
                     &shell,
                     &repo_root,
                     &session_dir,
@@ -230,12 +193,13 @@ pub async fn start_workspace_session_on(
                 .await?
             } else {
                 let os_user = os_user.to_string();
+                let fs = fs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
+                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&fs, &os_user);
                     let git = tddy_git_exec::resolved_git_program()?;
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
-                        &tddy_fs::DiskFs,
+                        &*fs,
                         &repo_root,
                         &session_dir_clone,
                         base_ref.as_deref(),
@@ -310,7 +274,7 @@ pub async fn start_workspace_session_on(
             tddy_coding_agent_specs::NO_AGENT_SESSION_TYPE,
         )
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    tddy_core::write_session_metadata_on(&**fs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {}", e)))?;
 
     log::info!(
@@ -334,44 +298,9 @@ pub async fn start_workspace_session_on(
     }))
 }
 
-/// Create the checkout an **agent clone** reads: a detached worktree at the project's current
-/// `HEAD`, under the session directory (`docs/ft/daemon/session-agent-roster.md` § Clones).
-///
-/// Still a `workspace` session — listable, deletable, and provisioned from the same project registry
-/// as any other — but deliberately **not** built by [`start_workspace_session`]'s branch workflow,
-/// for three reasons:
-///
-/// - **A mirror has no branch of its own.** The sync resets it onto the facilitating session's
-///   `HEAD` and fills it from that session's WIP tree on its first tick, so a branch cut here would
-///   be moved off moments later — and a *named* one would show up in `git branch` of a repository
-///   the operator shares with their own work.
-/// - **A clone needs no remote.** The branch workflow fetches a remote-tracking integration base
-///   (`origin/main`) before it can cut anything; everything a mirror will ever hold comes from the
-///   session's WIP ref instead, so requiring a remote would refuse a perfectly mirrorable project.
-/// - **It belongs under the sessions base, not under the project.** The checkout goes inside the
-///   session directory so it is removed with the session, and so an operator looking at their
-///   project does not find another agent's checkout beside their own.
-pub async fn start_agent_clone_session(
-    os_user: &str,
-    session_id: &str,
-    sessions_base: PathBuf,
-    project_id: &str,
-    tddy_data_dir: &Path,
-) -> Result<Response<StartSessionResponse>, Status> {
-    start_agent_clone_session_on(
-        &tddy_fs::DiskFs,
-        os_user,
-        session_id,
-        sessions_base,
-        project_id,
-        tddy_data_dir,
-    )
-    .await
-}
-
 /// [`start_agent_clone_session`] through the filesystem port.
 pub async fn start_agent_clone_session_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
@@ -385,8 +314,8 @@ pub async fn start_agent_clone_session_on(
         ));
     }
     let (_, project) =
-        crate::service_util::find_registered_project(tddy_data_dir, os_user, project_id)?;
-    let repo_root = crate::service_util::project_repo_root_for_user(&project, os_user).await?;
+        crate::service_util::find_registered_project(&**fs, tddy_data_dir, os_user, project_id)?;
+    let repo_root = crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
 
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     fs.create_dir_all(&session_dir)
@@ -436,7 +365,7 @@ pub async fn start_agent_clone_session_on(
             tddy_coding_agent_specs::NO_AGENT_SESSION_TYPE,
         )
     };
-    tddy_core::write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &meta)
+    tddy_core::write_session_metadata_on(&**fs, &session_dir, &meta)
         .map_err(|e| Status::internal(format!("failed to write session metadata: {e}")))?;
 
     log::info!(
@@ -468,6 +397,7 @@ pub use tddy_session_agents::peer_session_answer::resolve_worktree_root_for_sess
 /// taken from the caller, for the same reason every other routing decision about a jailed session
 /// is.
 pub fn workspace_sandbox_spec(
+    fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<WorkspaceSandboxSpec, Status> {
@@ -475,7 +405,7 @@ pub fn workspace_sandbox_spec(
         session_id: session_id.to_string(),
         session_dir: unified_session_dir_path(sessions_base, session_id),
         worktree_path: tddy_session_agents::peer_session_answer::resolve_worktree_root_for_session(
-            &tddy_fs::DiskFs,
+            fs,
             sessions_base,
             session_id,
         )?,

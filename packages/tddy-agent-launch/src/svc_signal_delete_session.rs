@@ -112,7 +112,7 @@ impl LaunchSessions {
                 .as_ref()
                 .map(|base| {
                     tddy_session_activity::session_notification_publishing::resolve_session_label(
-                        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                        &self.fs,
                         Some(self.coding_agents.agents()),
                         base,
                         session_id,
@@ -159,7 +159,7 @@ impl LaunchSessions {
                 capture_path: None,
             });
         }
-        if is_target_tmux_run(session_dir) {
+        if is_target_tmux_run(&*self.fs, session_dir) {
             // The agent runs on its target: ended by killing its tmux session there, as before
             // — this daemon holds no process of it to watch for an exit.
             self.end_tmux_run(os_user, session_id, session_dir, session_token)
@@ -167,7 +167,7 @@ impl LaunchSessions {
             // An agent in tmux outlives its client, so no client's exit stopped its followers:
             // its end does.
             self.remote_hook_followers
-                .stop_and_remove_log(session_id)
+                .stop_and_remove_log(&*self.fs, session_id)
                 .await;
             return Ok(TerminationReport {
                 message: format!("tmux session of {session_id} killed"),
@@ -177,6 +177,7 @@ impl LaunchSessions {
             });
         }
         let target = StopTarget::resolve(
+            &*self.fs,
             &self.cli_manager,
             &self.sandbox_manager,
             os_user,
@@ -213,6 +214,7 @@ impl LaunchSessions {
             session_id,
             cause,
             TerminateAgent {
+                fs: self.fs.clone(),
                 target,
                 grace,
                 cli: Arc::clone(&self.cli_manager),
@@ -226,7 +228,7 @@ impl LaunchSessions {
             .map_err(Status::internal)?;
         if ends_tmux {
             self.remote_hook_followers
-                .stop_and_remove_log(session_id)
+                .stop_and_remove_log(&*self.fs, session_id)
                 .await;
         }
         let capture_path = termination_capture_path(&handle).await;
@@ -252,12 +254,12 @@ impl LaunchSessions {
         session_dir: &Path,
         session_token: &str,
     ) -> Result<(), Status> {
-        match target_tmux_run_of(session_dir) {
+        match target_tmux_run_of(&*self.fs, session_dir) {
             Some(target) => {
                 self.end_target_tmux_run(&target, session_id, session_token)
                     .await
             }
-            None => kill_recorded_tmux_session(os_user, session_id, session_dir).await,
+            None => kill_recorded_tmux_session(&self.fs, os_user, session_id, session_dir).await,
         }
     }
 
@@ -359,7 +361,7 @@ impl LaunchSessions {
             .await?;
         // A worktree kept after the delete (`keep_worktree_on_delete`) must not keep pointing a
         // shell-run `tddy-tools` at a session that is gone.
-        remove_session_pointer(&*self.fs, session_id, &sessions_base, os_user).await;
+        remove_session_pointer(&self.fs, session_id, &sessions_base, os_user).await;
         let projects_dir_opt = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
         // A split session's worktree lives on another daemon, which must lose it first: deleting
         // this side alone would leave a checkout on a host with no session left to reclaim it. A
@@ -375,7 +377,7 @@ impl LaunchSessions {
         // A target session's hook log is followed from here: stop its follower and remove the
         // log on its target before its record and worktree go.
         self.remote_hook_followers
-            .stop_and_remove_log(session_id)
+            .stop_and_remove_log(&*self.fs, session_id)
             .await;
         // A target session's worktree is on its target, where the local deletion below cannot
         // reach. It is removed first, while the record naming it is still on disk: a target that
@@ -385,6 +387,7 @@ impl LaunchSessions {
         self.remove_the_target_worktree(session_token, session_dir)
             .await?;
         tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
+            &self.fs,
             os_user,
             &sessions_base,
             session_id,
@@ -405,7 +408,7 @@ impl LaunchSessions {
         session_token: &str,
         session_dir: &std::path::Path,
     ) -> Result<(), Status> {
-        if closed_on_its_target(session_dir) {
+        if closed_on_its_target(&*self.fs, session_dir) {
             log::info!(
                 "DeleteSession: {session_id} was closed, which ended its tmux session on its \
                  target; the target is not asked again"
@@ -450,7 +453,7 @@ impl LaunchSessions {
         session_token: &str,
         session_dir: std::path::PathBuf,
     ) -> Result<(), Status> {
-        if let Some((target, worktree)) = target_worktree_of(&session_dir) {
+        if let Some((target, worktree)) = target_worktree_of(&*self.fs, &session_dir) {
             // The shell is resolved with the caller's account, as the start resolves it, so a
             // Coder target's worktree is removed on its workspace too.
             let subject = (self.user_resolver)(session_token).unwrap_or_default();
@@ -564,7 +567,7 @@ impl LaunchSessions {
 }
 
 async fn remove_session_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     sessions_base: &std::path::Path,
     os_user: &str,
@@ -577,6 +580,7 @@ async fn remove_session_pointer(
 /// else its ssh exec host, else this host — in the session user's own session home when the
 /// session ran as another OS user than this daemon's on a supervised host.
 fn pointer_host_of(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     metadata: &tddy_core::SessionMetadata,
     os_user: &str,
     session_dir: &Path,
@@ -586,6 +590,7 @@ fn pointer_host_of(
         None => match metadata.ssh_config_host.as_deref() {
             Some(alias) => crate::cli_session_pointer::PointerHost::of(Some(alias)),
             None => crate::cli_session_pointer::PointerHost::of_local(
+                fs,
                 os_user,
                 &metadata.session_id,
                 session_dir,
@@ -600,18 +605,18 @@ fn pointer_host_of(
 /// `ssh`), the whole session home in the session user's own `~/.tddy` when it ran as another OS
 /// user here — if it records one.
 pub(crate) async fn remove_recorded_session_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
     os_user: &str,
 ) {
-    let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
+    let Ok(metadata) = read_session_metadata_on(&**fs, session_dir) else {
         return;
     };
     crate::cli_session_pointer::remove_session_pointer(
-        fs,
+        &**fs,
         session_dir,
         &metadata.session_id,
-        &pointer_host_of(&metadata, os_user, session_dir),
+        &pointer_host_of(fs, &metadata, os_user, session_dir),
     )
     .await;
 }
@@ -630,21 +635,23 @@ fn ends_the_agent(signal: i32) -> bool {
 
 /// Whether the session in `session_dir` ran its agent in tmux on a target: its record names
 /// both a tmux session and a target. Its agent is ended on that target, never by a local task.
-fn is_target_tmux_run(session_dir: &Path) -> bool {
-    read_session_metadata_on(&tddy_fs::DiskFs, session_dir)
+fn is_target_tmux_run(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> bool {
+    read_session_metadata_on(fs, session_dir)
         .map(|metadata| metadata.tmux_session.is_some() && metadata.target.is_some())
         .unwrap_or(false)
 }
 
 /// Whether the session in `session_dir` ran its agent in tmux on a target and was closed since: its
 /// `worktree-removed` marker says the close ended and checked that tmux session.
-fn closed_on_its_target(session_dir: &Path) -> bool {
-    target_tmux_run_of(session_dir).is_some()
-        && worktree_removal_recorded_on(&tddy_fs::DiskFs, session_dir)
+fn closed_on_its_target(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> bool {
+    target_tmux_run_of(fs, session_dir).is_some() && worktree_removal_recorded_on(fs, session_dir)
 }
 
-fn target_tmux_run_of(session_dir: &Path) -> Option<tddy_core::SessionTarget> {
-    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?;
+fn target_tmux_run_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<tddy_core::SessionTarget> {
+    let metadata = read_session_metadata_on(fs, session_dir).ok()?;
     metadata.tmux_session?;
     metadata.target
 }
@@ -653,22 +660,25 @@ fn target_tmux_run_of(session_dir: &Path) -> Option<tddy_core::SessionTarget> {
 /// target and the worktree there. `None` for a session whose agent ran here, and for one whose
 /// worktrees a close already removed (its `worktree-removed` marker): nothing is left there, and a
 /// target that can no longer be reached must not keep the record from going.
-pub(crate) fn target_worktree_of(session_dir: &Path) -> Option<(tddy_core::SessionTarget, String)> {
-    if worktree_removal_recorded_on(&tddy_fs::DiskFs, session_dir) {
+pub(crate) fn target_worktree_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Option<(tddy_core::SessionTarget, String)> {
+    if worktree_removal_recorded_on(fs, session_dir) {
         return None;
     }
-    let metadata = read_session_metadata_on(&tddy_fs::DiskFs, session_dir).ok()?;
+    let metadata = read_session_metadata_on(fs, session_dir).ok()?;
     Some((metadata.target?, metadata.repo_path?))
 }
 
 /// [`remove_recorded_session_pointer`], reaching an ssh target through the ssh client `ssh`.
 #[allow(dead_code)]
 pub(crate) async fn remove_recorded_session_pointer_through(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     ssh: &Path,
 ) {
-    let Ok(metadata) = read_session_metadata_on(&tddy_fs::DiskFs, session_dir) else {
+    let Ok(metadata) = read_session_metadata_on(fs, session_dir) else {
         return;
     };
     crate::cli_session_pointer::remove_session_pointer(
@@ -692,6 +702,7 @@ pub(crate) async fn remove_recorded_session_pointer_through(
 /// reclaim it. A host where tmux cannot be run at all is logged and does not block deleting the
 /// broken session, since a session that was never tmux-run cannot have a tmux session to leak.
 async fn kill_recorded_tmux_session(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
     session_id: &str,
     session_dir: &Path,
@@ -700,7 +711,7 @@ async fn kill_recorded_tmux_session(
         // Nothing of this session is on this daemon: the directory check in the delete refuses it.
         return Ok(());
     }
-    let (name, recorded) = match read_session_metadata_on(&tddy_fs::DiskFs, session_dir) {
+    let (name, recorded) = match read_session_metadata_on(&**fs, session_dir) {
         Ok(metadata) => match metadata.tmux_session {
             Some(name) => (name, true),
             None => return Ok(()),
@@ -713,7 +724,7 @@ async fn kill_recorded_tmux_session(
             (agent_tmux_session_name(session_id), false)
         }
     };
-    let recorded_start = crate::tmux_main_roster::recorded_tmux_main_start(session_dir)
+    let recorded_start = crate::tmux_main_roster::recorded_tmux_main_start(&**fs, session_dir)
         .unwrap_or_else(|error| {
             log::warn!(
                 "DeleteSession: the agent start of {session_id} is unreadable, so the start read before the kill is used: {error:#}"
@@ -721,6 +732,7 @@ async fn kill_recorded_tmux_session(
             None
         });
     let killed = crate::tmux_agent_end::end_tmux_run_agent(
+        fs,
         os_user,
         &name,
         recorded_start,

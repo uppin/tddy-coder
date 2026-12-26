@@ -35,7 +35,7 @@ pub(super) fn log_hooks_on_the_target(
 /// hooks file. Shared by the start and the resume.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn place_slot_files_and_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     worktree_path: &std::path::Path,
     target_shell: &Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
@@ -74,7 +74,7 @@ pub(super) async fn place_slot_files_and_pointer(
 }
 
 pub(super) fn node_launcher_for(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     agent: &crate::spec_launch::HostAgent,
     target_shell: &Option<Arc<dyn tddy_remote_shell::RemoteShell>>,
 ) -> Option<crate::cursor_from_spec::NodeLauncher> {
