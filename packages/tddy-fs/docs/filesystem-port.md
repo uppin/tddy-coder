@@ -143,6 +143,9 @@ guards in each crate's `tests/fs_port.rs`, the restructure run state and gates b
 held handles (`Options`, `Workspace`, `PlanStore`, `WorkspaceIndex`), file reads and
 writes behind `<fn>_on` seams. The journal append rides `Fs::append` without the fsync
 it used to do — a durable-append op is missing port surface, recorded in the changeset.
+The restructuring engine builds no filesystem: it depends on `tddy-fs-contract`, and its
+caller passes the port to `Options::new`, `PlanStore::with_fs`, `RustSupport`,
+`SupportRegistry::with_builtins` and the backend's constructors.
 
 `tddy-vm`, `tddy-host-service`, `tddy-git`, `tddy-projects`, `tddy-discovery`,
 `tddy-github`, `tddy-git-clone` and `tddy-credential-sync` do theirs through the port

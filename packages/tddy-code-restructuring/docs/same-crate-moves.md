@@ -72,7 +72,7 @@ creation, rebase and member widening, and is folded into the same `check` and `r
 
 ## Emptied directories
 
-`apply::remove_emptied_directories` runs at the end of `apply_workspace_edit` over the `from` of every
+`apply::remove_emptied_directories` runs at the end of `apply_workspace_edit_on` over the `from` of every
 `Rename`: for each, it removes the parent chain while a directory exists, lies strictly below the root and
 `read_dir` yields nothing, and stops at the first one that is not empty. `PreImage::restore`
 (`journal/group.rs`) calls it after removing a file a group created, and already recreates the parent of a

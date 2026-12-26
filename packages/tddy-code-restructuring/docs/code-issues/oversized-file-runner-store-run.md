@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-10-22 | 509 → 501 | #681 (`#reshape` 22/24): the apply's registry is built by `registry_for_apply` (one call) instead of `registry_for` with four arguments. Already over the budget at the base, which #681 did not grow |
+| 2026-12-26 | 504 → 504 | `#flat-deps` 8/15 (#1378): signature threading only; net unchanged. Still 4 over |
 
 ## What would close it
 
