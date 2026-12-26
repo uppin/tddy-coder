@@ -206,7 +206,7 @@ impl SessionAgentInferenceStore {
     /// Recorded **only when nothing has been observed**. A record that lands while the file is being
     /// read is already the newer fact, and must not be overwritten by what was on disk before it.
     pub fn seed_from_transcript(&self, session_id: &str, session_dir: &Path) -> io::Result<()> {
-        let frames = acp_replay::read_session_transcript(session_dir)?;
+        let frames = acp_replay::read_session_transcript(&tddy_fs::DiskFs, session_dir)?;
         let Some(seed) = frames.iter().rev().find_map(activity_from_frame) else {
             return Ok(());
         };

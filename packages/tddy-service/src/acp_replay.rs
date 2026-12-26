@@ -60,13 +60,8 @@ pub fn deserialize_frames(contents: &str) -> Vec<AcpAgentMessage> {
 }
 
 /// Append one frame to the session's `acp-transcript.jsonl` (creating it if absent).
-pub fn append_acp_frame(session_dir: &Path, frame: &AcpAgentMessage) -> io::Result<()> {
-    append_acp_frame_on(&tddy_fs::DiskFs, session_dir, frame)
-}
-
-/// [`append_acp_frame`] through the filesystem port.
 pub fn append_acp_frame_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     frame: &AcpAgentMessage,
 ) -> io::Result<()> {
@@ -80,13 +75,8 @@ pub fn append_acp_frame_on(
 /// Read the persisted transcript and return its frames in write order.
 ///
 /// Returns an empty `Vec` when the file does not exist (no transcript recorded yet).
-pub fn read_acp_transcript(session_dir: &Path) -> io::Result<Vec<AcpAgentMessage>> {
-    read_acp_transcript_on(&tddy_fs::DiskFs, session_dir)
-}
-
-/// [`read_acp_transcript`] through the filesystem port.
 pub fn read_acp_transcript_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> io::Result<Vec<AcpAgentMessage>> {
     let path = session_dir.join(ACP_TRANSCRIPT_FILENAME);
@@ -103,7 +93,7 @@ pub fn read_acp_transcript_on(
 /// elsewhere (claude-cli / sandbox: the daemon records its tool calls) has no transcript file at all
 /// — only the durable `agent-activity.jsonl`. Replaying one store leaves the other's history
 /// unreachable, so this merges them:
-/// - the persisted ACP frames ([`read_acp_transcript`]), plus
+/// - the persisted ACP frames ([`read_acp_transcript_on`]), plus
 /// - the coalesced agent-activity calls ([`tddy_core::agent_activity::read_agent_activity`]) mapped
 ///   through [`frame_for_agent_activity`] — the same mapping the live tail uses;
 /// - interleaved by recorded timestamp (each store contributing in its own recorded order), and
@@ -111,10 +101,13 @@ pub fn read_acp_transcript_on(
 ///   state either store recorded for it.
 ///
 /// A missing file on either side contributes nothing and is not an error.
-pub fn read_session_transcript(session_dir: &Path) -> io::Result<Vec<AcpAgentMessage>> {
-    let persisted_frames = read_acp_transcript(session_dir)?;
+pub fn read_session_transcript(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> io::Result<Vec<AcpAgentMessage>> {
+    let persisted_frames = read_acp_transcript_on(fs, session_dir)?;
     let activity_frames: Vec<AcpAgentMessage> =
-        tddy_core::agent_activity::read_agent_activity_on(&tddy_fs::DiskFs, session_dir)?
+        tddy_core::agent_activity::read_agent_activity_on(fs, session_dir)?
             .iter()
             .map(frame_for_agent_activity)
             .collect();
@@ -456,11 +449,12 @@ pub fn strip_tool_body(frame: &AcpAgentMessage) -> AcpAgentMessage {
 /// frame carries that id. Because it reads the identical deduped view, the id an operator clicked in
 /// the stream resolves to the same call the stream showed (latest recorded state).
 pub fn tool_call_detail(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     tool_call_id: &str,
 ) -> io::Result<Option<ToolCallDetail>> {
     Ok(tool_call_detail_in(
-        &read_session_transcript(session_dir)?,
+        &read_session_transcript(fs, session_dir)?,
         tool_call_id,
     ))
 }
@@ -708,11 +702,22 @@ mod tests {
         // Given — a session dir holding ONLY the durable agent-activity log: the shape every
         // daemon-hosted session on disk has (nothing ever wrote `acp-transcript.jsonl` there)
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_bash_record()).unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_bash_record(),
+        )
+        .unwrap();
 
         // When — the session's replayable transcript is resolved
-        let frames = read_session_transcript(dir.path()).expect("read session transcript");
+        let frames = read_session_transcript(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("read session transcript");
 
         // Then — both persisted calls are replayable, in recorded order
         assert_eq!(
@@ -732,11 +737,22 @@ mod tests {
             completed_unix_ms: 0,
             ..a_completed_read_record()
         };
-        append_acp_frame(dir.path(), &frame_for_agent_activity(&running)).unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
+        append_acp_frame_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &frame_for_agent_activity(&running),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
 
         // When — the session's replayable transcript is resolved
-        let frames = read_session_transcript(dir.path()).expect("read session transcript");
+        let frames = read_session_transcript(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("read session transcript");
 
         // Then — one entry for the call, carrying its latest (completed) state
         assert_eq!(replayed_tool_call_ids(&frames), ["call-read-1"]);
@@ -751,11 +767,22 @@ mod tests {
         // Given — an agent-text frame recorded at 6_000 in the ACP transcript, and an older tool
         // call (terminal at 3_000) in the agent-activity log
         let dir = tempfile::tempdir().unwrap();
-        append_acp_frame(dir.path(), &agent_text_frame("Done reading.", 6_000)).unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
+        append_acp_frame_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &agent_text_frame("Done reading.", 6_000),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
 
         // When — the session's replayable transcript is resolved
-        let frames = read_session_transcript(dir.path()).expect("read session transcript");
+        let frames = read_session_transcript(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("read session transcript");
 
         // Then — the two stores interleave by recorded wall-clock, oldest first
         assert_eq!(replayed_timestamps(&frames), [3_000, 6_000]);
@@ -765,11 +792,22 @@ mod tests {
     fn counting_a_session_with_only_agent_activity_rows_matches_its_replayed_entries() {
         // Given — two calls persisted in the agent-activity log alone
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_bash_record()).unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_bash_record(),
+        )
+        .unwrap();
 
         // When — the badge count is derived from the same resolved transcript the pane replays
-        let frames = read_session_transcript(dir.path()).expect("read session transcript");
+        let frames = read_session_transcript(&tddy_fs_testing::DiskFs, dir.path())
+            .expect("read session transcript");
 
         // Then — the count matches what opening the pane will show (2), so a badge never promises
         // entries the transcript cannot deliver
@@ -851,10 +889,15 @@ mod tests {
     fn tool_call_detail_returns_the_full_bodies_for_a_recorded_call() {
         // Given — a session dir whose durable activity log holds one completed call
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
 
         // When — its detail is looked up by tool_call_id
-        let detail = tool_call_detail(dir.path(), "call-read-1")
+        let detail = tool_call_detail(&tddy_fs_testing::DiskFs, dir.path(), "call-read-1")
             .expect("read transcript")
             .expect("call-read-1 is in the transcript");
 
@@ -872,10 +915,16 @@ mod tests {
     fn tool_call_detail_returns_none_for_an_unknown_tool_call_id() {
         // Given — a session dir holding one call
         let dir = tempfile::tempdir().unwrap();
-        append_agent_activity_on(&tddy_fs::DiskFs, dir.path(), &a_completed_read_record()).unwrap();
+        append_agent_activity_on(
+            &tddy_fs_testing::DiskFs,
+            dir.path(),
+            &a_completed_read_record(),
+        )
+        .unwrap();
 
         // When — an id not present in the transcript is looked up
-        let detail = tool_call_detail(dir.path(), "no-such-call").expect("read transcript");
+        let detail = tool_call_detail(&tddy_fs_testing::DiskFs, dir.path(), "no-such-call")
+            .expect("read transcript");
 
         // Then — no detail is found
         assert_eq!(detail, None);

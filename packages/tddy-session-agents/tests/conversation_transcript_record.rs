@@ -91,9 +91,10 @@ fn a_finished_turn_records_its_prompt_and_answer() {
     .expect("the turn is recorded");
 
     // Then
-    let frames = read_conversation_transcript(session_dir.path(), "conv-1")
-        .expect("read")
-        .expect("recorded");
+    let frames =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), "conv-1")
+            .expect("read")
+            .expect("recorded");
     assert_eq!(
         shapes(&frames),
         ["user:where is main?", "agent:main is in src/main.rs"]
@@ -134,9 +135,10 @@ fn a_turn_paused_on_a_permission_request_records_the_request() {
     .expect("the turn is recorded");
 
     // Then
-    let frames = read_conversation_transcript(session_dir.path(), "conv-1")
-        .expect("read")
-        .expect("recorded");
+    let frames =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), "conv-1")
+            .expect("read")
+            .expect("recorded");
     assert!(
         shapes(&frames).contains(&"tool:Permission: Run cargo test".to_string()),
         "the pending request is an entry naming the tool: {:?}",
@@ -616,9 +618,10 @@ fn stop_reasons(frames: &[AcpAgentMessage]) -> Vec<AcpStopReason> {
 async fn recorded_frames_of_at_least(session_dir: &Path, count: usize) -> Vec<AcpAgentMessage> {
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     loop {
-        let frames = read_conversation_transcript(session_dir, CONVERSATION)
-            .expect("read")
-            .unwrap_or_default();
+        let frames =
+            read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir, CONVERSATION)
+                .expect("read")
+                .unwrap_or_default();
         if frames.len() >= count || std::time::Instant::now() >= deadline {
             return frames;
         }
@@ -664,9 +667,10 @@ async fn a_streamed_turns_text_and_tool_calls_are_recorded_before_the_turn_ends(
     while frames.recv().await.is_some() {}
 
     // Then the turn's stop reason is written after what streamed
-    let recorded = read_conversation_transcript(session_dir.path(), CONVERSATION)
-        .expect("read")
-        .expect("recorded");
+    let recorded =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), CONVERSATION)
+            .expect("read")
+            .expect("recorded");
     assert_eq!(stop_reasons(&recorded), [AcpStopReason::EndTurn]);
     assert_eq!(recorded.len(), 4, "{:?}", shapes(&recorded));
 }
@@ -705,9 +709,10 @@ async fn a_streamed_turn_that_dies_mid_stream_still_records_a_stop_and_fails_the
         "{}",
         status.message()
     );
-    let recorded = read_conversation_transcript(session_dir.path(), CONVERSATION)
-        .expect("read")
-        .expect("recorded");
+    let recorded =
+        read_conversation_transcript(&tddy_fs_testing::DiskFs, session_dir.path(), CONVERSATION)
+            .expect("read")
+            .expect("recorded");
     assert_eq!(
         shapes(&recorded),
         [

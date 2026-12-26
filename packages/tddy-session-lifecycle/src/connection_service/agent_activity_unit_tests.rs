@@ -802,12 +802,14 @@ async fn stream_acp_replay_replays_the_persisted_snapshot() {
     let session_id = "acp-replay-snapshot-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
     )
     .unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
@@ -845,7 +847,8 @@ async fn stream_acp_replay_delivers_a_live_frame_after_the_snapshot() {
     let session_id = "acp-replay-live-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::agent_text_frame("Starting.", 1_000),
     )
@@ -904,17 +907,20 @@ async fn stream_acp_replay_count_then_live_broadcasts_the_activity_count() {
     let session_id = "acp-replay-count-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::agent_text_frame("Analyzing.", 1_000),
     )
     .unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
     .unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-b", "Grep")),
     )
@@ -961,7 +967,8 @@ async fn stream_acp_replay_count_then_live_counts_a_tool_call_once_across_its_tw
     let session_id = "acp-replay-count-dedupe-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::agent_text_frame("Analyzing.", 1_000),
     )
@@ -1128,7 +1135,8 @@ async fn stream_acp_replay_snapshot_frames_omit_tool_bodies() {
     let session_id = "acp-replay-strip-snapshot-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
@@ -1204,7 +1212,8 @@ async fn get_acp_tool_call_detail_returns_the_full_tool_bodies() {
     let session_id = "acp-detail-full-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
@@ -1244,7 +1253,8 @@ async fn get_acp_tool_call_detail_is_not_found_for_an_unknown_tool_call_id() {
     let session_id = "acp-detail-missing-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
@@ -1278,7 +1288,8 @@ fn a_session_recording(sessions_base: &std::path::Path, session_id: &str, entry_
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
     for n in 1..=entry_count {
-        tddy_service::acp_replay::append_acp_frame(
+        tddy_service::acp_replay::append_acp_frame_on(
+            &tddy_fs_testing::DiskFs,
             &session_dir,
             &tddy_service::acp_replay::agent_text_frame(&format!("Entry {n}"), 1_000 * n as i64),
         )
@@ -1404,7 +1415,8 @@ async fn get_acp_replay_page_strips_tool_bodies_like_the_replay_stream_does() {
     let session_id = "acp-replay-page-strip-1";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::frame_for_agent_activity(&a_seeded_record("call-a", "Read")),
     )
@@ -1573,7 +1585,8 @@ async fn stream_acp_replay_gives_a_live_terminal_record_the_position_its_call_ho
     let session_id = "acp-replay-live-refine-3";
     let session_dir = unified_session_dir_path(&sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).unwrap();
-    tddy_service::acp_replay::append_acp_frame(
+    tddy_service::acp_replay::append_acp_frame_on(
+        &tddy_fs_testing::DiskFs,
         &session_dir,
         &tddy_service::acp_replay::agent_text_frame("Reading the parser.", 1_000),
     )

@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 use tddy_core::PresenterEvent;
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame, frame_for_agent_activity};
+use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, frame_for_agent_activity};
 use tddy_service::proto::acp::AcpAgentMessage;
 
 /// Map a presenter event to the ACP transcript frame it produces (stamped at `at_unix_ms` for the
@@ -39,7 +39,7 @@ pub fn append_frames_for_event(
     at_unix_ms: i64,
 ) -> std::io::Result<()> {
     match frame_for_event(event, at_unix_ms) {
-        Some(frame) => append_acp_frame(session_dir, &frame),
+        Some(frame) => append_acp_frame_on(&tddy_fs::DiskFs, session_dir, &frame),
         None => Ok(()),
     }
 }
@@ -88,7 +88,7 @@ mod tests {
     use super::*;
 
     use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED};
-    use tddy_service::acp_replay::read_acp_transcript;
+    use tddy_service::acp_replay::read_acp_transcript_on;
     use tddy_service::proto::acp::{acp_agent_message, content_block, session_update};
 
     /// The (text, timestamp) of an `agent_message_chunk` frame (panics on any other shape).
@@ -161,7 +161,7 @@ mod tests {
         .unwrap();
 
         // Then — the transcript holds one agent-text frame carrying that text and timestamp
-        let frames = read_acp_transcript(dir.path()).unwrap();
+        let frames = read_acp_transcript_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
         assert_eq!(frames.len(), 1);
         assert_eq!(
             agent_chunk(&frames[0]),
@@ -185,7 +185,7 @@ mod tests {
         // Then — the transcript holds one enriched tool_call frame; the frame is stamped from the
         // record (not the `at_unix_ms` argument), titled with the file/line range, and carries the
         // full input as raw_input.
-        let frames = read_acp_transcript(dir.path()).unwrap();
+        let frames = read_acp_transcript_on(&tddy_fs_testing::DiskFs, dir.path()).unwrap();
         assert_eq!(frames.len(), 1);
         let (id, title, raw_input, at) = tool_call(&frames[0]);
         assert_eq!(id, "call-read-1");

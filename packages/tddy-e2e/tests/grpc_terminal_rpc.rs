@@ -996,7 +996,8 @@ async fn virtual_tui_large_echo_char_by_char_direct_vt100() -> anyhow::Result<()
         let (_presenter_handle, factory, presenter_shutdown) =
             spawn_presenter_with_view_factory(None);
 
-        let Some(session) = start_virtual_tui_session(&*factory, false) else {
+        let Some(session) = start_virtual_tui_session(tddy_fs_testing::disk_fs(), &*factory, false)
+        else {
             anyhow::bail!("connect_view / start_virtual_tui_session");
         };
         let VirtualTuiSession {

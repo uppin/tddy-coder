@@ -168,8 +168,12 @@ fn terminal_and_codex_oauth_for_livekit(
         .to_string();
         let _ = meta_cl.send(json);
     });
-    let terminal_service =
-        tddy_service::TerminalServiceVirtualTui::with_output_hook(view_factory, mouse, hook);
+    let terminal_service = tddy_service::TerminalServiceVirtualTui::with_output_hook(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        view_factory,
+        mouse,
+        hook,
+    );
     (terminal_service, metadata_tx, metadata_rx)
 }
 
@@ -1927,7 +1931,7 @@ fn run_daemon(
         if let Some(ref factory) = view_factory {
             grpc_router = grpc_router.add_service(
                 tddy_service::tonic_terminal::terminal_service_server::TerminalServiceServer::new(
-                    tddy_service::TerminalServiceVirtualTui::new(factory.clone(), args.mouse),
+                    tddy_service::TerminalServiceVirtualTui::new(std::sync::Arc::new(tddy_fs::DiskFs), factory.clone(), args.mouse),
                 ),
             );
         }
@@ -3276,8 +3280,11 @@ fn run_full_workflow_tui(
             intent_tx: intent_tx.clone(),
         };
         let service = tddy_service::TddyRemoteService::new(handle);
-        let terminal_svc =
-            tddy_service::TerminalServiceVirtualTui::new(view_factory.clone(), args.mouse);
+        let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(
+            tddy_fs_testing::disk_fs(),
+            view_factory.clone(),
+            args.mouse,
+        );
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()

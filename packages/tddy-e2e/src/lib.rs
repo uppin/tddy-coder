@@ -457,7 +457,8 @@ pub fn spawn_presenter_with_terminal_service(
     let (presenter_handle, factory, shutdown, handle) =
         spawn_presenter_stub_workflow(initial_prompt);
 
-    let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(factory, false);
+    let terminal_svc =
+        tddy_service::TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, false);
     let addr: std::net::SocketAddr = "[::1]:0".parse().unwrap();
     let (port_tx, port_rx) = std::sync::mpsc::channel();
 
