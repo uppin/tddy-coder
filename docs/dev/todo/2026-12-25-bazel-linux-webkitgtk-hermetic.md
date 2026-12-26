@@ -38,15 +38,21 @@ sysroot. The same route does not exist for the WebKit stack:
 
 ## What would close it
 
-1. **A newer pinned sysroot for the Linux toolchain** (Debian bookworm or later: glibc >= 2.35,
-   GLib >= 2.70) that carries, or is extended with pinned `.deb`s of, `libwebkit2gtk-4.1-dev`,
+One of:
+
+1. **A newer pinned sysroot for the Linux toolchain**: Debian bookworm or trixie (glibc >= 2.35,
+   GLib >= 2.70), carrying, or extended with pinned `.deb`s of, `libwebkit2gtk-4.1-dev`,
    `libsoup-3.0-dev` and `libjavascriptcoregtk-4.1-dev` with their closure, plus
    `SYSTEM_DEPS_<LIB>_NO_PKG_CONFIG=1` annotations against `//bazel:linux_sysroot` for the `system-deps`
    crates below and patches for the four that call `pkg-config` directly. That moves the whole
-   workspace's Linux sysroot, so it re-verifies the webrtc graph `#1369` built against Bullseye. A test
-   that opens a window also needs a WebKitGTK runtime on the host that runs it.
-2. Then drop the `select` from `packages/tddy-desktop/src-tauri/BUILD.bazel`, turn the `macos-*` lines of
-   `bazel/acceptance/tauri-desktop.txt` back into `build` / `test`, and delete this file.
+   workspace's Linux sysroot, so it re-verifies the webrtc graph `#1369` built against Bullseye.
+2. **WebKitGTK built from source under Bazel** against the Bullseye sysroot, with libsoup 3 and
+   JavaScriptCore: a pinned source archive and a CMake/Meson rule, the way `#bazel-rust-2` built cmake.
+   That is a large native build (WebKit alone takes hours), cached once per host.
+
+Either way, a test that opens a window also needs a WebKitGTK runtime on the host that runs it. Then drop
+the `select` from `packages/tddy-desktop/src-tauri/BUILD.bazel`, turn the `macos-*` lines of
+`bazel/acceptance/tauri-desktop.txt` back into `build` / `test`, and delete this file.
 
 The crates the Linux build reaches, all only through `packages/tddy-desktop`:
 
