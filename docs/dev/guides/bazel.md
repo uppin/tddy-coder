@@ -39,7 +39,7 @@ host's Xcode / Command Line Tools clang (for Apple frameworks and `-ObjC`).
 | `bazel/acceptance/<node>.txt` | The labels each `#bazel-rust` PR made build and pass |
 | `scripts/bazel-acceptance.sh` | Checks acceptance lists outside nix |
 | `scripts/bazel-affected.ts` | Selects the targets a PR reaches plus their dependents, for the `Bazel` check ([§ CI](#ci)) |
-| `.github/workflows/bazel.yml` | The `Bazel` PR check |
+| `.github/workflows/bazel.yml` | The `Bazel` check: `master` pushes, and a PR on a `#forcebazel` comment |
 
 Bazel files are always named `BUILD.bazel`: macOS is case-insensitive, so a `BUILD` file would collide
 with a `build/` directory (`packages/tddy-service/build/` exists).
@@ -151,8 +151,8 @@ local, it caches the resolution per worktree; the versions it would pin are alre
 
 ## CI
 
-The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on a pull request whose build gate says `build` and
-whose CI mode is `full` (a web-only or docs-only PR skips it), and on a manual dispatch. It is **not** a
+The **`Bazel`** check (`.github/workflows/bazel.yml`) runs on every push to `master`, on a manual dispatch, and on a
+pull request only when a `#forcebazel` comment asks for it. Every run builds every target. It is **not** a
 required check, and the snapshot release does not wait on it. It runs on GitHub's **Ubuntu 24.04 x86_64**
 runner (`ubuntu-24.04`, operator decision 2026-12-25), as a job that selects, four shards that build and test, a
 job that builds with `-c opt`, and `Bazel` as their sum ([ci.md § Bazel check](ci.md#bazel-check)). Its jobs install
@@ -167,7 +167,8 @@ builds without VAAPI. Until this check ran,
 the `#bazel-rust-3` crates (LiveKit, the screen-sharing bridges, Tauri) had been built under Bazel on macOS only.
 
 1. `bazel query //... --output=streamed_jsonproto` writes the main repository's rules with their inputs.
-2. `scripts/bazel-affected.ts` takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
+2. `scripts/bazel-affected.ts` lists every target. It can also narrow the list to a PR, which no run asks for while
+   the check runs on request only: it takes the PR's **cumulative** diff (from the merge-base with `origin/master`, so
    a stacked PR builds the stack below it) and selects:
    - **everything**, when a changed path can change how every target builds: `MODULE.bazel`, `.bazelversion`,
      `.bazelrc`, `.bazelignore`, `REPO.bazel`, the root `BUILD.bazel`, `bazel/` (not `bazel/acceptance/`), any

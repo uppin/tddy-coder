@@ -70,10 +70,10 @@ export RUSTC_WRAPPER=sccache SCCACHE_DIR="$MAIN/.sccache" SCCACHE_CACHE_SIZE=20G
 
 ## Not modifiers — bot control tokens
 
-`#automerge` *as a PR comment*, `#forcemerge` and `#forcebuild` are **tokens read from a PR
-comment** by the merge bot or CI ([docs/dev/guides/ci.md](../../../docs/dev/guides/ci.md)). They act
-on GitHub, not on the agent, and are posted only where a command says so. Writing `#forcebuild` in an
-invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
+`#automerge` *as a PR comment*, `#forcemerge`, `#forcebuild` and `#forcebazel` (one Bazel run on the PR's
+head) are **tokens read from a PR comment** by the merge bot or CI ([docs/dev/guides/ci.md](../../../docs/dev/guides/ci.md)). They act
+on GitHub, not on the agent, and are posted only where a command says so. Writing `#forcebuild` or
+`#forcebazel` in an invocation does not post it, and an agent never posts one because a modifier was given — `#automerge`
 the modifier is the developer's merge intent, and `/green-yolo` Phase D decides whether the comment
 follows.
 

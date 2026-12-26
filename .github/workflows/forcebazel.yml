@@ -1,0 +1,78 @@
+name: Forcebazel
+
+# Comment `#forcebazel` on a pull request, draft or ready, to run the Bazel check once on its head.
+# See docs/dev/guides/ci.md § Bazel check.
+#
+# Bazel does not run on pull requests by default (operator decision, 2026-12-26): beside the cargo
+# checks it took more runners than CI has. This workflow dispatches bazel.yml on the PR's head
+# branch, where it builds every target. Its check runs attach to the head commit, so `Bazel` shows in
+# the PR's checks and in scripts/ci-status.sh. A later push is not built: comment again. A second
+# comment while a run is in flight replaces that run (bazel.yml's concurrency group).
+#
+# Like forcebuild.yml, whose permission check and reaction these are, this runs from the default
+# branch: editing it on a PR changes nothing until it is on master.
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  actions: write # gh workflow run
+  pull-requests: write # the reaction on the comment
+  contents: read
+
+jobs:
+  forcebazel:
+    name: Bazel on comment
+    if: >-
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '#forcebazel')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require write access
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.event.comment.user.login }}
+        run: |
+          level=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" \
+                    --jq .permission 2>/dev/null || echo none)
+          echo "$ACTOR has '$level' permission"
+          case "$level" in
+            admin|write|maintain) ;;
+            *) echo "::error::$ACTOR lacks write access; ignoring the build request"
+               exit 1 ;;
+          esac
+
+      - name: Dispatch Bazel on the PR head
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          read -r head cross < <(gh pr view "$PR" --repo "$REPO" \
+                                   --json headRefName,isCrossRepository \
+                                   --jq '"\(.headRefName) \(.isCrossRepository)"')
+          # A dispatch runs on a branch of *this* repo; a fork's head is not one.
+          if [ "$cross" = true ]; then
+            echo "::error::#$PR comes from a fork; #forcebazel cannot dispatch on its branch"
+            exit 1
+          fi
+          # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
+          gh workflow run bazel.yml --repo "$REPO" --ref "$head"
+          echo "Dispatched Bazel on $head for #$PR"
+
+      - name: React to the comment
+        if: always() && steps.dispatch.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          REACTION: ${{ steps.dispatch.outcome == 'success' && 'rocket' || 'confused' }}
+        run: |
+          gh api --silent -X POST \
+            "repos/$REPO/issues/comments/$COMMENT_ID/reactions" \
+            -f content="$REACTION"
