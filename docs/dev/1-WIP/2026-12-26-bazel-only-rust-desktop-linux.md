@@ -82,21 +82,21 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Prerequisites
 
-### ✅ RESOLVED HERE — [2026-12-25-bazel-linux-webkitgtk-hermetic.md](../todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md)
+### ✅ RESOLVED HERE — `docs/dev/todo/2026-12-25-bazel-linux-webkitgtk-hermetic.md` (deleted)
 
 A third route, not listed there: a desktop-only Ubuntu 22.04 sysroot instead of moving every binary or building WebKit.
 
 ## Scope
 
-- [ ] Resolve the package closure of `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev` and `libgtk-3-dev` on Ubuntu 22.04 for amd64 and arm64, and record URL and SHA-256 for each.
-- [ ] Write the extension: unpack the packages into one sysroot and fix absolute links and `.pc` prefixes.
-- [ ] Register it as a second `cc.target` reached only through a constraint `tddy-desktop` sets; prove another binary's action keys are unchanged.
-- [ ] Point the GTK `-sys` crates' pkg-config at the sysroot; never at the host.
-- [ ] Drop the incompatibility `select`, turn the `macos-*` lines into `build` and `test`, and run them on a host with no WebKitGTK installed.
-- [ ] Run the desktop suites on Linux and fix what differs.
-- [ ] Delete `--skip_incompatible_explicit_targets` if nothing else needs it.
-- [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
-- [ ] Guides and feature docs describe the new state
+- [x] Resolve the package closure of `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev` and `libgtk-3-dev` on Ubuntu 22.04 for amd64 and arm64, and record URL and SHA-256 for each.
+- [x] Write the extension: unpack the packages into one sysroot and fix absolute links and `.pc` prefixes.
+- [x] Register it as a second `cc.target` reached only through a constraint `tddy-desktop` sets; prove another binary's action keys are unchanged.
+- [x] Point the GTK `-sys` crates' pkg-config at the sysroot; never at the host.
+- [x] Drop the incompatibility `select`, turn the `macos-*` lines into `build` and `test`, and run them on a host with no WebKitGTK installed.
+- [x] Run the desktop suites on Linux and fix what differs.
+- [x] Delete `--skip_incompatible_explicit_targets` if nothing else needs it.
+- [x] Every acceptance test passes and joins the *CI script tests* list where it is a script test
+- [x] Guides and feature docs describe the new state
 
 ## Technical Changes
 
@@ -115,13 +115,13 @@ A second sysroot, assembled from pinned Ubuntu 22.04 packages, serves `tddy-desk
 
 ## Implementation Milestones
 
-1. [ ] Resolve the package closure of `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev` and `libgtk-3-dev` on Ubuntu 22.04 for amd64 and arm64, and record URL and SHA-256 for each.
-2. [ ] Write the extension: unpack the packages into one sysroot and fix absolute links and `.pc` prefixes.
-3. [ ] Register it as a second `cc.target` reached only through a constraint `tddy-desktop` sets; prove another binary's action keys are unchanged.
-4. [ ] Point the GTK `-sys` crates' pkg-config at the sysroot; never at the host.
-5. [ ] Drop the incompatibility `select`, turn the `macos-*` lines into `build` and `test`, and run them on a host with no WebKitGTK installed.
-6. [ ] Run the desktop suites on Linux and fix what differs.
-7. [ ] Delete `--skip_incompatible_explicit_targets` if nothing else needs it.
+1. [x] Resolve the package closure of `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev` and `libgtk-3-dev` on Ubuntu 22.04 for amd64 and arm64, and record URL and SHA-256 for each.
+2. [x] Write the extension: unpack the packages into one sysroot and fix absolute links and `.pc` prefixes.
+3. [x] Register it as a second `cc.target` reached only through a constraint `tddy-desktop` sets; prove another binary's action keys are unchanged.
+4. [x] Point the GTK `-sys` crates' pkg-config at the sysroot; never at the host.
+5. [x] Drop the incompatibility `select`, turn the `macos-*` lines into `build` and `test`, and run them on a host with no WebKitGTK installed.
+6. [x] Run the desktop suites on Linux and fix what differs.
+7. [x] Delete `--skip_incompatible_explicit_targets` if nothing else needs it.
 
 ## Testing Plan
 
@@ -151,6 +151,27 @@ None recorded yet.
 
 - A desktop-only sysroot: a workspace-wide move to bookworm would raise every binary's glibc floor above Ubuntu 22.04's, and building WebKit from source takes hours.
 - If this node stalls, the executor may move it up to just below desktop-bundle; nothing between them needs it.
+- **macOS is fixed here but unproven.** The macOS Bazel build of `tddy-desktop` was broken on master: `tddy-fs` was
+  missing from its `BUILD.bazel` since #1371, and `tauri-build` read a staged manifest with no workspace above it since
+  #1348 (by git history: that commit added the staging, and `rstest = { workspace = true }` predates it). Both are fixed
+  here and verified on Linux only. No CI job runs on macOS. A Mac run gates drop-cargo (15/16), not this PR, and is the
+  operator's call.
+- **The sysroot enters through `override_repo`.** `bazel_cc_hermetic`'s `cc.archive` takes one URL and this sysroot is
+  348 packages, so an archive that is never fetched is replaced by the assembled repository. Rejected: patching the
+  toolchain module, a toolchain of our own, publishing a tarball somewhere.
+- **rules_rust's `platform` transition on the binary and tests; none on the library**, which links nothing. A test
+  toolchain lets the host run them; registering the platform for execution would offer it to other actions.
+- **The sysroot's own `pkgconf` with `PKG_CONFIG_SYSROOT_DIR`**, instead of rewriting `.pc` prefixes or setting
+  `SYSTEM_DEPS_*_NO_PKG_CONFIG` for 19 crates. `x11-dl` gets no `pkg-config`: it would compile a sandbox path in.
+- **`rstest = { workspace = true }` stays**, as in every other manifest; the staged copy carries the workspace manifest.
+  Rejected: a literal version with a drift check.
+- **No runtime libraries are staged.** No desktop test binary has a GTK or WebKit `NEEDED`; a path nothing runs would
+  be unverified. A test that opens a window needs WebKitGTK and a display on the host.
+- **Packages are pinned at the `snapshot.ubuntu.com` snapshot `20261220T000000Z`**, resolved by
+  `scripts/linux-desktop-packages.ts`, which follows `Depends` only and leaves out what a link does not read.
+- **`bazel_skylib` 1.9.2 is now a direct `bazel_dep`** (the graph already resolved it); the sysroot repository needs it.
+- **The `ci` config's `--skip_incompatible_explicit_targets` is deleted**, and the script test that pinned it now
+  asserts that the flag is absent: nothing is incompatible any more.
 
 ## Refactoring Needed
 
@@ -158,7 +179,17 @@ None recorded yet.
 
 ## Validation Results
 
-None yet.
+[G], Linux x86_64 (Ubuntu 24.04, `libgtk-3-dev` installed, no WebKitGTK or libsoup 3), `--jobs=8`:
+
+- `bazel test //packages/tddy-desktop/src-tauri:all`: 5 targets pass (61 + 6 + 8 + 27 + 3 tests).
+- Every label of `bazel/acceptance/tauri-desktop.txt` builds and tests, run through `bazel` directly.
+- Clippy (`-Dwarnings`) and rustfmt aspects clean on the seven desktop targets.
+- `aquery` of `//packages/tddy-daemon:bin-tddy-daemon` against master's Bazel files: all 4096 compile, link and build
+  script action keys are identical; only the 112 repo-mapping manifests differ (the module has new repositories).
+- `bin-tddy-desktop` needs at most `GLIBC_2.35`; `pkg-config` from the sysroot reports GTK 3.24.33, the host has 3.24.41.
+- `bun test`: `linux-desktop-sysroot`, `linux-desktop-packages`, `bazel-ci`, `webrtc-prebuilt` pass.
+
+Not run: arm64, macOS, CI.
 
 ## TODO
 
@@ -170,11 +201,11 @@ None yet.
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset
 - [x] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
-- [ ] Run the touched packages' tests — verify 100% pass
+- [x] TDD Green — implement with quality code
+- [x] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)
 - [ ] Validate tests (/validate-tests)
 - [ ] Validate production readiness (/validate-prod-ready)
 - [ ] Analyze code quality (/analyze-clean-code)
-- [ ] Linting and formatting on the touched crates
+- [x] Linting and formatting on the touched crates
 - [ ] Decision recorded — scope developed, every gap decided: ready to wrap
