@@ -1,8 +1,8 @@
-# Initial discovery: run the Bazel check as shards with per-test counts (#bazel-only-rust 7/16)
+# Initial discovery: run the Bazel check as shards with per-test counts, and build what master ships on every pull request (#bazel-only-rust 7/16)
 
 ## Combined Conclusions
 
-- State A for this node: One 300-minute `Bazel` job; full runs took 62 to 75 minutes on 2026-12-26. Bazel's `test.xml` holds one case per target. The cargo jobs get their counts from nextest's JUnit through `action-junit-report`.
+- State A for this node: One 300-minute `Bazel` job; full runs took 62 to 75 minutes on 2026-12-26. Bazel's `test.xml` holds one case per target. The cargo jobs get their counts from nextest's JUnit through `action-junit-report`. The check builds the default configuration only, while master ships `-c opt`: #1323 broke master's release build after every PR check had passed.
 - Exploration 1 is the discovery of the whole streak; it covers more than this node.
 
 ## Exploration 1: the whole streak (2026-12-26)
@@ -110,3 +110,17 @@ E2E = packages/tddy-e2e. `target/debug` and `target/release` stay as staging dir
 - flake.nix: rustToolchain (:17, stable.latest; Bazel pins 1.94.1), rust-analyzer (:91), cargo-nextest (:94), cargo-tauri (:98).
 - Macro facts: no target for `examples/*.rs`; tddy-sandbox-darwin declares no `bins`; the emulator binary is
   `//packages/tddy-ios-emulator/whole`.
+
+
+## Exploration 2: the release-only break, reproduced (2026-12-26)
+
+#1323 called `check_ops`, a `#[cfg(debug_assertions)]` function, from a `debug_assert!`. The macro compiles its argument in every
+build, so the call has no function to find once debug assertions are off. `tools/release-canary` has that shape. Built with Bazel
+9.3.3:
+
+| Command | Result |
+|---|---|
+| `bazel build //tools/release-canary:debug-only-call` | builds |
+| `bazel build -c opt //tools/release-canary:debug-only-call` | `error[E0425]: cannot find function `check_ops` in this scope` |
+
+The target is `manual`: `bazel build //...` skips it and `scripts/bazel-affected.ts` leaves it out of every selection.

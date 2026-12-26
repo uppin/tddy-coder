@@ -1,4 +1,4 @@
-# Changeset: Run the Bazel check as shards with per-test counts
+# Changeset: Run the Bazel check as shards with per-test counts, and build what master ships on every pull request
 
 **Date**: 2026-12-26
 **Status**: 🚧 In Progress
@@ -23,7 +23,7 @@
 
 ## Summary
 
-Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each converts its logs to JUnit, so `scripts/ci-status.sh` prints counts and failing test names for Bazel too.
+Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each converts its logs to JUnit, so `scripts/ci-status.sh` prints counts and failing test names for Bazel too. A job beside the shards builds the affected libraries and binaries with `-c opt`, so code that breaks only in a release build fails the pull request.
 
 ## Background
 
@@ -36,6 +36,8 @@ This PR owns:
 - `scripts/bazel-shards.ts`: splits a selection into shards that share as few rebuilt crates as possible
 - `scripts/bazel-junit.ts`: JUnit from libtest logs, one case per Rust test
 - the shard jobs of `bazel.yml` and the `Bazel` check as their sum
+- `scripts/bazel-release-check.sh <selection>`: builds the selection's `build` lines with `-c opt`, after proving on a canary that it can see release-only breakage
+- `tools/release-canary`: a crate that builds by default and fails with `-c opt`
 
 ## Boundaries
 
@@ -44,6 +46,7 @@ This PR does not touch:
 - a remote cache: it is an external dependency and needs its own decision
 - moving `Rust tests` onto these shards and removing nextest (drop-cargo, once every suite is on Bazel)
 - which capability sets the job offers (capability-tests)
+- the release profile of master's own jobs (release-build)
 
 ## Placement
 
@@ -63,12 +66,15 @@ The first push of this PR carries the surface below and the failing tests under 
 
 - `splitIntoShards(lines, count)` in `scripts/bazel-shards.ts`: the signature; body to implement
 - `junitOf(logs)` in `scripts/bazel-junit.ts`: the signature; body to implement
+- `scripts/bazel-release-check.sh <selection>`: usage, exit statuses; body to implement
+- `tools/release-canary`: complete
+- `scripts/bazel-run.sh`: complete
 
 ## Green wave
 
 **Wave:** 1 of 4
 **Greenable independently:** yes — every test drives this node's own files, with a stand-in `bazel` where a build would run
-**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests, 5/16 excluded-tests (#1401), 6/16 rust-lint (#1402), 8/16 restructure-bazel, 9/16 coverage-bazel, 10/16 vm-tests
+**Concurrent with:** 1/16 release-build (#1398), 2/16 capability-tests (#1399), 3/16 desktop-linux (#1400), 4/16 rust-analyzer-tests (#1404), 5/16 excluded-tests (#1401), 6/16 rust-lint (#1402), 8/16 restructure-bazel (#1405), 9/16 coverage-bazel (#1406), 10/16 vm-tests (#1407)
 **Blocks:** no open PR; 15/16 drop-cargo waits for it to land
 
 The streak's dependency edges (all of them behaviour needs):
@@ -97,6 +103,8 @@ nextest retried twice; Bazel does not until this node sets it.
 - [ ] Publish the reports and check `scripts/ci-status.sh` reads them.
 - [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`.
 - [ ] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
+- [ ] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
+- [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`.
 - [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [ ] Guides and feature docs describe the new state
 
@@ -104,11 +112,11 @@ nextest retried twice; Bazel does not until this node sets it.
 
 ### State A (Current)
 
-One 300-minute `Bazel` job; full runs took 62 to 75 minutes on 2026-12-26. Bazel's `test.xml` holds one case per target. The cargo jobs get their counts from nextest's JUnit through `action-junit-report`.
+One 300-minute `Bazel` job; full runs took 62 to 75 minutes on 2026-12-26. Bazel's `test.xml` holds one case per target. The cargo jobs get their counts from nextest's JUnit through `action-junit-report`. The check builds the default configuration only, while master ships `-c opt`: #1323 broke master's release build after every PR check had passed.
 
 ### State B (Target)
 
-Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each converts its logs to JUnit, so `scripts/ci-status.sh` prints counts and failing test names for Bazel too.
+Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each converts its logs to JUnit, so `scripts/ci-status.sh` prints counts and failing test names for Bazel too. A job beside the shards builds the affected libraries and binaries with `-c opt`, so code that breaks only in a release build fails the pull request.
 
 ### Delta (What's Changing)
 
@@ -123,6 +131,8 @@ Bazel shards chosen from the affected selection, with `Bazel` as their sum. Each
 4. [ ] Publish the reports and check `scripts/ci-status.sh` reads them.
 5. [ ] Measure a full run and set the shard count from it; write the numbers in `ci.md`.
 6. [ ] Set `--flaky_test_attempts` to what nextest allowed and report flakes.
+7. [ ] Implement the release check: the canary first, in both configurations, then the `build` lines in one `-c opt` call.
+8. [ ] Add its job to `bazel.yml` beside the shards, on the same selection, and make `Bazel` need it. Measure it and write the time in `ci.md`.
 
 ## Testing Plan
 
@@ -141,6 +151,14 @@ Every test below was run and fails because this PR's implementation is missing.
   - line 63: an ignored test is reported as skipped
   - line 78: a target that died before its summary is a failure, not a target without tests
   - line 89: escapes what XML cannot hold
+- `scripts/bazel-release-check.test.ts`
+  - line 57: builds the selected libraries and binaries together, as master ships them
+  - line 71: leaves the tests of the selection out
+  - line 93: a target that breaks only in a release build fails the run
+  - line 104: a release build that accepts the canary fails the run, names it, and builds nothing else
+  - line 117: a canary that builds in no configuration proves nothing, so it fails the run
+  - line 130: a selection with only tests builds nothing for release and passes
+  - line 144: cannot pass on a pull request whose release build failed
 - `scripts/bazel-shards-ci.test.ts`
   - line 28: runs its selection in several shards and lets each finish
   - line 38: passes only when every shard succeeded, also when one was cancelled
@@ -162,6 +180,9 @@ None recorded yet.
 ## Decisions & Trade-offs
 
 - `Rust tests` stays on nextest in this node: 150 test files do not run under Bazel until four other nodes land, and a required check must not lose coverage in between.
+- **The release-configuration check lives here** (operator scope, 2026-12-26) because this PR owns the jobs of the `Bazel` check. It is a job of its own, so it adds runner time and not waiting time unless it is slower than the slowest shard.
+- It builds libraries and binaries, not tests: tests ship nowhere, and building them twice would double the longest job.
+- `-c opt` is what 1/16 release-build stages for a release; both PRs pin that flag in a test. The check runs on x86_64, so code that breaks only in a release build for arm64 is still first seen by master.
 
 ## Refactoring Needed
 
