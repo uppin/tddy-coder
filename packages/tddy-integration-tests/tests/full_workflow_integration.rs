@@ -662,7 +662,11 @@ async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# Test PRD\n\nContent here.").expect("write PRD");
 
-    let hooks = TddWorkflowHooks::new(common::tdd_recipe(), common::tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        common::tdd_recipe(),
+        common::tdd_manifest(),
+    );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
 
@@ -707,7 +711,11 @@ async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
     std::fs::write(session_dir.join("PRD.md"), "# PRD").expect("write PRD");
 
-    let hooks = TddWorkflowHooks::new(common::tdd_recipe(), common::tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        common::tdd_recipe(),
+        common::tdd_manifest(),
+    );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
 
@@ -742,7 +750,11 @@ async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
     let _ = std::fs::remove_dir_all(&session_dir);
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
 
-    let hooks = TddWorkflowHooks::new(common::tdd_recipe(), common::tdd_manifest());
+    let hooks = TddWorkflowHooks::new(
+        tddy_workspace_bins::git_stub::git_program(),
+        common::tdd_recipe(),
+        common::tdd_manifest(),
+    );
     let ctx = tddy_core::workflow::context::Context::new();
     ctx.set_sync("session_dir", session_dir.clone());
 

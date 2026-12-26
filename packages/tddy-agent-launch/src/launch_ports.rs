@@ -17,6 +17,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_git_exec_contract::{GitProgram, GitResolver};
 
 use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, SessionRooms};
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -104,6 +105,8 @@ pub trait LaunchHost: Send + Sync {
 /// does.
 #[derive(Clone)]
 pub struct LaunchSessions {
+    /// The git a launch cuts, inspects and removes worktrees with, resolved when first needed.
+    pub git: GitResolver,
     pub config: DaemonConfig,
     pub tddy_data_dir: PathBuf,
     pub staging_base_dir: PathBuf,
@@ -286,7 +289,13 @@ impl LaunchSessions {
             staging_base_dir: &self.staging_base_dir,
             peer_routing: &self.peer_routing,
             fs: &tddy_fs::DiskFs,
+            git: &self.git,
         }
+    }
+
+    /// The git this host runs, or why it cannot be resolved.
+    pub(crate) fn git_program(&self) -> Result<GitProgram, Status> {
+        (self.git)().map_err(|e| Status::internal(e.to_string()))
     }
 
     /// The configured agent-key lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —

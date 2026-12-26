@@ -1015,6 +1015,7 @@ mod tests {
     ) {
         let repo = tempfile::tempdir().unwrap();
         let source = tddy_session_files::context_sync::LocalWorktreeSource::new(
+            tddy_workspace_bins::git_stub::git_program(),
             repo.path().to_path_buf(),
             CLAUDE_GLOBS.iter().map(ToString::to_string).collect(),
             vec![

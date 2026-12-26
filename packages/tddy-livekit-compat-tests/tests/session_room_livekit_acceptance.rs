@@ -133,7 +133,7 @@ async fn an_open_session_room(suffix: &str) -> AnOpenSessionRoom {
     std::fs::write(config_dir.path().join("users.yaml"), "[]\n").expect("write users.yaml");
     let config = DaemonConfig::load(&config_path).expect("daemon.yaml must load");
 
-    let rooms = SessionRoomRegistry::new();
+    let rooms = SessionRoomRegistry::new(tddy_workspace_bins::git_stub::git_program());
     let hosting = DaemonRoomHosting {
         config: &config,
         instance_id: INSTANCE_ID,

@@ -81,7 +81,11 @@ fn a_clean_branch_level_with_its_upstream_is_in_sync() {
     let world = a_repo_world();
 
     // When
-    let state = read_sync_state(&world.worktree).expect("sync state");
+    let state = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state");
 
     // Then
     assert_eq!(
@@ -103,7 +107,11 @@ fn local_commits_not_on_the_upstream_are_unpushed_and_listed() {
     commit(&world.worktree, "c.txt", "third");
 
     // When
-    let state = read_sync_state(&world.worktree).expect("sync state");
+    let state = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state");
 
     // Then
     assert_eq!(
@@ -120,7 +128,11 @@ fn upstream_commits_not_local_are_unpulled_and_listed() {
     git(&world.elsewhere, &["push"]);
 
     // When
-    let state = read_sync_state(&world.worktree).expect("sync state");
+    let state = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state");
 
     // Then
     assert_eq!(
@@ -138,7 +150,11 @@ fn both_sides_ahead_is_diverged_and_offers_neither_pull_nor_push() {
     commit(&world.worktree, "b.txt", "local");
 
     // When
-    let state = read_sync_state(&world.worktree).expect("sync state");
+    let state = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state");
 
     // Then
     assert_eq!(
@@ -155,7 +171,11 @@ fn a_branch_with_no_upstream_is_unpublished_and_offers_push() {
     commit(&world.worktree, "n.txt", "new work");
 
     // When
-    let state = read_sync_state(&world.worktree).expect("sync state");
+    let state = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state");
 
     // Then
     assert_eq!(
@@ -174,9 +194,12 @@ fn dirty_files_include_modified_staged_and_untracked_paths() {
     std::fs::write(world.worktree.join("new.txt"), "untracked\n").unwrap();
 
     // When
-    let mut dirty = read_sync_state(&world.worktree)
-        .expect("sync state")
-        .dirty_files;
+    let mut dirty = read_sync_state(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("sync state")
+    .dirty_files;
     dirty.sort_by(|a, b| a.path.cmp(&b.path));
 
     // Then
@@ -211,8 +234,15 @@ fn pull_fast_forwards_and_refuses_when_not_fast_forwardable() {
     commit(&diverged.worktree, "b.txt", "local");
 
     // When
-    let pulled = pull_fast_forward(&behind.worktree).expect("a fast-forward pull");
-    let refused = pull_fast_forward(&diverged.worktree);
+    let pulled = pull_fast_forward(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &behind.worktree,
+    )
+    .expect("a fast-forward pull");
+    let refused = pull_fast_forward(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &diverged.worktree,
+    );
 
     // Then
     assert_eq!(pulled.status, SyncStatus::InSync);
@@ -230,7 +260,11 @@ fn push_publishes_an_unpublished_branch_and_leaves_it_in_sync() {
     commit(&world.worktree, "n.txt", "new work");
 
     // When
-    let pushed = push_branch(&world.worktree).expect("a push");
+    let pushed = push_branch(
+        &tddy_workspace_bins::git_stub::git_program(),
+        &world.worktree,
+    )
+    .expect("a push");
 
     // Then
     assert_eq!(

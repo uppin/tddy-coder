@@ -173,13 +173,13 @@ fn git_child_env(target: &ResolvedPtyUser) -> Vec<(String, String)> {
     let path_extra = tddy_daemon_kernel::user_paths::spawn_path_extra_for_home(&home);
     let mut env =
         tddy_daemon_kernel::privilege_drop::pty_user_env_overrides(&home, path_extra.as_deref());
-    // The `TDDY_GIT_BIN` seam (`tddy-git-exec`) the rest of the crate resolves for every other
-    // git spawn: the child resolves its program through it (see `resolve_local_git_program`), and
+    // The `TDDY_GIT_BIN` seam (`tddy-git-exec`) the daemon resolves its own program
+    // through: the child resolves its program through it (see `resolve_local_git_program`), and
     // anything the child re-execs — the fixture `git` shim on its `PATH`, which refuses without
     // the variable — must see the same selection. Unset in production, nothing is added.
-    if let Some(value) = std::env::var_os(tddy_git_exec::GIT_BIN_ENV) {
+    if let Some(value) = std::env::var_os(tddy_git_exec_contract::GIT_BIN_ENV) {
         env.push((
-            tddy_git_exec::GIT_BIN_ENV.to_string(),
+            tddy_git_exec_contract::GIT_BIN_ENV.to_string(),
             value.to_string_lossy().into_owned(),
         ));
     }

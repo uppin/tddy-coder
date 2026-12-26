@@ -22,6 +22,7 @@ pub(crate) struct StartHandles<'a> {
 /// What provisioning a project's working copy on the blocking pool needs: the clone backend, and
 /// where the project comes from.
 pub(super) struct ProjectClone {
+    git: tddy_git_exec_contract::GitResolver,
     repos_base_dir: Option<PathBuf>,
     spawn_client: Option<std::sync::Arc<spawn_worker::SpawnClient>>,
     os_user_owned: String,
@@ -41,6 +42,7 @@ pub(super) fn spawn_project_clone(
     launch: ProjectClone,
 ) -> tokio::task::JoinHandle<Result<project_storage::ProjectData, Status>> {
     let ProjectClone {
+        git,
         repos_base_dir,
         spawn_client,
         os_user_owned,
@@ -57,6 +59,7 @@ pub(super) fn spawn_project_clone(
     } = launch;
     let handle = tokio::task::spawn_blocking(move || {
         let backend = CloneBackend {
+            git,
             choice: spawn_backend,
             spawn_client,
             os_user: os_user_owned,
@@ -253,6 +256,7 @@ impl LaunchSessions {
             .map(|(instance_id, _)| format!("{instance_id}:{project_id_owned}"));
 
         let handle = spawn_project_clone(ProjectClone {
+            git: std::sync::Arc::clone(&self.git),
             planner: ClonePlanner::for_launch(self, ssh_command, &os_user_owned, session_token),
             project_cloner: self.project_cloner.clone(),
             repos_base_dir,

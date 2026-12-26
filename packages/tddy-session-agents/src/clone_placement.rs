@@ -6,6 +6,7 @@
 //! conversation the daemon runs: at open, before every turn, and after every coding-agent turn.
 
 use std::path::Path;
+use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
 use tddy_discovery::openai::TokenUsage;
@@ -25,6 +26,7 @@ pub(crate) const CODING_AGENT_TURN_SUBJECT: &str = "A coding agent's turn";
 /// created now if the conversation has none yet. Its directory is where the conversation's agent
 /// works, so the open is where it is cut.
 pub(crate) async fn open_conversation_worktree(
+    git: &GitProgram,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,
@@ -32,7 +34,7 @@ pub(crate) async fn open_conversation_worktree(
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|unsafe_id| Status::invalid_argument(unsafe_id.to_string()))?;
     ConversationWorktrees::new(
-        tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+        git.clone(),
         std::sync::Arc::new(tddy_fs::DiskFs),
         session_worktree,
         session_id,
@@ -49,6 +51,7 @@ pub(crate) async fn open_conversation_worktree(
 /// The conversation worktree of `conversation_id` on the worktree of the session `session_id`, for
 /// an agent whose launch does not already name that worktree.
 pub(crate) async fn open_session_clone(
+    git: &GitProgram,
     session_id: &str,
     conversation_id: &str,
     session_dir: &Path,
@@ -56,7 +59,7 @@ pub(crate) async fn open_session_clone(
 ) -> Result<ConversationWorktree, Status> {
     let metadata = crate::seed_codebase::read_session_metadata(session_id, session_dir)?;
     let session_worktree = crate::coding_agent::session_worktree(session_id, agent_id, &metadata)?;
-    open_conversation_worktree(&session_worktree, session_id, conversation_id).await
+    open_conversation_worktree(git, &session_worktree, session_id, conversation_id).await
 }
 
 /// What a sync found, in the shape a turn's sync answers with: the caller's files as they are

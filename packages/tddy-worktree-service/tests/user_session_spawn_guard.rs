@@ -1,5 +1,5 @@
 //! Spawn guard over `tddy-worktree-service` production code: every in-process `Command::new` /
-//! `CommandBuilder::new` / `.spawn_command` / `git_command` site must be explicitly accounted for
+//! `CommandBuilder::new` / `.spawn_command` / `git_command` / `GitProgram` command site must be explicitly accounted for
 //! here so no new daemon-side spawn against a user's repository slips in unnoticed on supervised
 //! hosts.
 //!
@@ -11,11 +11,13 @@ use std::path::Path;
 
 use tddy_fs_testing::{production_code_in, ProductionLine};
 
-const LOCAL_PROCESS: [&str; 4] = [
+const LOCAL_PROCESS: [&str; 6] = [
     "Command::new(",
     "CommandBuilder::new(",
     ".spawn_command(",
     "git_command(",
+    ".command()",
+    ".tokio_command()",
 ];
 
 struct Allowed {
@@ -39,7 +41,7 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/home_worktree.rs",
-        code: "let output = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): project-home worktree git call runs in-process",
     },
     Allowed {
@@ -49,43 +51,33 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/session_git_ops/run.rs",
-        code: "let mut command = tddy_git_exec::git_command()",
+        code: "let mut command = self.program.command();",
         reason: "known debt (tddy-userd): inspector/session git verbs run in-process",
     },
     Allowed {
         file: "src/worktree_diff.rs",
-        code: "let out = match tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): worktree diff read runs in-process",
     },
     Allowed {
         file: "src/worktree_files.rs",
-        code: "let out = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): worktree file listing / status read runs in-process",
     },
     Allowed {
         file: "src/worktree_measurement.rs",
-        code: "let mut command = tddy_git_exec::git_command().map_err(|e| e.to_string())?;",
+        code: "let mut command = git.command();",
         reason: "known debt (tddy-userd): worktree measurement git call runs in-process",
     },
     Allowed {
         file: "src/worktrees.rs",
-        code: "match tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): in-process worktree helper; supervised close/delete/\
                  cancel paths route through `target_worktrees` (`OsUserShell`)",
     },
     Allowed {
-        file: "src/worktrees.rs",
-        code: "let out = tddy_git_exec::git_command()",
-        reason: "known debt (tddy-userd): in-process worktree helper, as above",
-    },
-    Allowed {
-        file: "src/worktrees.rs",
-        code: "let status = tddy_git_exec::git_command()",
-        reason: "known debt (tddy-userd): in-process worktree helper, as above",
-    },
-    Allowed {
         file: "src/worktree_sync.rs",
-        code: "tddy_git_exec::git_command()",
+        code: "git.command()",
         reason: "known debt (tddy-userd): in-process git status/sync helper; supervised close \
                  preview routes through `worktree_loss::read_target_worktree_loss` (`OsUserShell`)",
     },

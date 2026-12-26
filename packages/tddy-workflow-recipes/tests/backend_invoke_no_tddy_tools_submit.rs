@@ -102,7 +102,8 @@ async fn grill_me_backend_invoke_continues_when_grill_ask_answers_file_present()
 #[tokio::test]
 async fn tdd_interview_backend_invoke_completes_without_tddy_tools_submit() {
     // Given
-    let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+    let recipe: Arc<dyn WorkflowRecipe> =
+        Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
     let backend: Arc<dyn CodingBackend> = Arc::new(OutputOnlyBackend);
     let task = BackendInvokeTask::from_recipe(
         "interview",
@@ -215,7 +216,8 @@ fn grill_me_goal_opted_out_of_tddy_tools_submit() {
 #[test]
 fn tdd_plan_goal_still_requires_tddy_tools_submit() {
     // Given
-    let recipe = tddy_workflow_recipes::TddRecipe;
+    let recipe =
+        tddy_workflow_recipes::TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
     // Then
     assert!(
@@ -227,7 +229,7 @@ fn tdd_plan_goal_still_requires_tddy_tools_submit() {
 #[test]
 fn tdd_interview_goal_opted_out_of_tddy_tools_submit() {
     // Given
-    let recipe = TddRecipe;
+    let recipe = TddRecipe::new(tddy_workspace_bins::git_stub::git_program());
 
     // Then
     assert!(

@@ -448,13 +448,16 @@ impl<'a> Pull<'a> {
 
     fn run(self) -> Result<PullBaseReport, String> {
         pull_base_into_node_branch(
+            &tddy_workspace_bins::git_stub::git_program(),
             &self.repo.session_dir(),
             &self.repo.repo_root(),
-            self.node_id,
-            BASE_BRANCH,
-            self.strategy,
-            self.dirty_worktree_action,
-            self.commit_message,
+            &tddy_work_queue::item_ops::PullBaseRequest {
+                node_id: self.node_id,
+                base_branch: BASE_BRANCH,
+                strategy: self.strategy,
+                dirty_worktree_action: self.dirty_worktree_action,
+                commit_message: self.commit_message,
+            },
         )
     }
 }

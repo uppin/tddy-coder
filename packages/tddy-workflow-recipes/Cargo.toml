@@ -27,7 +27,7 @@ include_dir = "0.7"
 jsonschema = { version = "0.44", default-features = false }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "process", "sync"] }
 uuid = { version = "1", features = ["v7"] }
-tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

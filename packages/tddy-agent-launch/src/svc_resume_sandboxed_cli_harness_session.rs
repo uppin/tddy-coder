@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{write_session_metadata, SessionAgentRecord, SessionMetadata};
@@ -57,6 +58,7 @@ struct CliHarnessRelaunch<'a> {
 
 /// The workflow recipe the session's record names, resolved; `None` for an unmanaged session.
 fn recorded_managed_recipe(
+    git: &GitProgram,
     metadata: &SessionMetadata,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>>, Status> {
     let Some(name) = metadata
@@ -66,7 +68,7 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(name)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, name)
         .map(Some)
         .map_err(Status::invalid_argument)
 }
@@ -126,7 +128,7 @@ impl LaunchSessions {
             &req.session_token,
         );
         // A recipe in the record marks a managed session; its workflow is re-wired on resume.
-        let managed_recipe = recorded_managed_recipe(&metadata)?;
+        let managed_recipe = recorded_managed_recipe(&self.git_program()?, &metadata)?;
 
         let (pid, adopted_chat) = self
             .relaunch_sandboxed_cli_harness(CliHarnessRelaunch {
@@ -201,6 +203,7 @@ impl LaunchSessions {
         let (sandbox_root, egress_dir, scratch_dir, scratch_tmp, context_dir) =
             prepare_relaunch_dirs(&*self.fs, session_dir)?;
         refresh_relaunch_context_dir(
+            &self.git_program()?,
             &*self.fs,
             worktree_path,
             agents,
@@ -348,7 +351,9 @@ mod legacy_stack_recipe_tests {
             let metadata = a_session_recorded_with_recipe(recipe);
 
             // When
-            let resolved = recorded_managed_recipe(&metadata).map(|_| ());
+            let resolved =
+                recorded_managed_recipe(&tddy_workspace_bins::git_stub::git_program(), &metadata)
+                    .map(|_| ());
 
             // Then
             let refusal = resolved
