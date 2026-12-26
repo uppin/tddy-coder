@@ -115,11 +115,7 @@ fn open_on_the_roster(conversation_id: &str) {
 }
 
 /// A daemon-run conversation `tool_id`, open in the tool's table and on the roster as `conversation_id`.
-fn a_daemon_run_conversation(
-    daemon: &Arc<RecordingDaemon>,
-    tool_id: &str,
-    conversation_id: &str,
-) {
+fn a_daemon_run_conversation(daemon: &Arc<RecordingDaemon>, tool_id: &str, conversation_id: &str) {
     open_on_the_roster(conversation_id);
     let link = Arc::new(AgentConversationLink::new(
         Arc::clone(daemon) as Arc<dyn RpcClientTransport>,
