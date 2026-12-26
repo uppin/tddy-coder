@@ -12,6 +12,10 @@ pub use tddy_git::*;
 
 use crate::branch_worktree_intent;
 use crate::changeset::{read_changeset_on, write_changeset_on, BranchWorktreeIntent};
+pub use crate::persisted_integration_base::{
+    resolve_persisted_worktree_integration_base_for_session,
+    resolve_persisted_worktree_integration_base_for_session_with_ssh_env,
+};
 
 /// Create worktree for a session using an explicit integration base ref (e.g. `origin/main`).
 pub fn setup_worktree_for_session_with_integration_base(
@@ -550,62 +554,6 @@ fn setup_worktree_for_session_with_optional_chain_base_impl(
         integration_base_ref
     );
     Ok(worktree_path)
-}
-
-/// Resolves which integration base ref resume / follow-up worktree operations must use for this session.
-///
-/// Prefers persisted [`Changeset::effective_worktree_integration_base_ref`], then
-/// [`Changeset::worktree_integration_base_ref`], otherwise [`resolve_default_integration_base_ref`].
-pub fn resolve_persisted_worktree_integration_base_for_session(
-    git: &GitProgram,
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-    repo_root: &Path,
-) -> Result<String, String> {
-    resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
-        git,
-        fs,
-        session_dir,
-        repo_root,
-        &GitRemoteSshEnv::ambient(),
-    )
-}
-
-/// [`resolve_persisted_worktree_integration_base_for_session`] with a settled ssh environment,
-/// used when it must fetch to resolve the default base.
-pub fn resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
-    git: &GitProgram,
-    fs: &dyn tddy_fs_contract::Fs,
-    session_dir: &Path,
-    repo_root: &Path,
-    ssh_env: &GitRemoteSshEnv,
-) -> Result<String, String> {
-    log::info!(
-        "resolve_persisted_worktree_integration_base_for_session: session_dir={} repo={}",
-        session_dir.display(),
-        repo_root.display()
-    );
-    let cs = read_changeset_on(fs, session_dir).map_err(|e| e.to_string())?;
-    if let Some(ref eff) = cs.effective_worktree_integration_base_ref {
-        log::debug!(
-            "resolve_persisted_worktree_integration_base_for_session: using persisted effective ref={}",
-            eff
-        );
-        return Ok(eff.clone());
-    }
-    if let Some(ref user) = cs.worktree_integration_base_ref {
-        log::debug!(
-            "resolve_persisted_worktree_integration_base_for_session: using persisted user chain ref={}",
-            user
-        );
-        return Ok(user.clone());
-    }
-    let resolved = resolve_default_integration_base_ref_with_ssh_env(git, repo_root, ssh_env)?;
-    log::debug!(
-        "resolve_persisted_worktree_integration_base_for_session: no persisted base; resolved default={}",
-        resolved
-    );
-    Ok(resolved)
 }
 
 #[cfg(test)]
