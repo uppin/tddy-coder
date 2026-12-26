@@ -132,7 +132,8 @@ def tddy_rust_crate(
             tagged `external` (never cached), `no-sandbox`, `nonhermetic`, and its capability,
             run with `bazel test --config=<capability>`; no hermetic `test-<stem>` is declared
             for the file. A missing prerequisite fails the test loudly and never skips. A list gives
-            every file `nonhermetic_tag`; a dict `tests/<stem>.rs` → capability names one per file.
+            every file `nonhermetic_tag`; a dict `tests/<stem>.rs` → capability names one per file,
+            or a list of them for a test that needs a different one per platform.
         nonhermetic_unit_tests: exact in-crate `#[cfg(test)]` test names (`module::tests::fn_name`)
             that require `nonhermetic_tag`. Skipped in the hermetic `<name>-unit` target and run
             together (with `--exact`) in a sibling `nonhermetic-<name>-unit` target tagged
@@ -384,7 +385,7 @@ def tddy_rust_crate(
             **common
         )
 
-    # A dict names each file's own capability; a list gives every file `nonhermetic_tag`.
+    # A dict names each file's own capability (or capabilities); a list gives every file `nonhermetic_tag`.
     if type(nonhermetic_tests) != "dict":
         nonhermetic_tests = {test_src: nonhermetic_tag for test_src in nonhermetic_tests}
 
@@ -449,8 +450,7 @@ def tddy_rust_crate(
                 "external",
                 "no-sandbox",
                 "nonhermetic",
-                capability,
-            ],
+            ] + (capability if type(capability) == "list" else [capability]),
             timeout = "long",
             testonly = True,
             target_compatible_with = target_compatible_with,
