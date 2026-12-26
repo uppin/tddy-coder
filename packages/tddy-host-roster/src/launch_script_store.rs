@@ -39,11 +39,11 @@ pub struct LaunchScriptRecord {
 /// Reads and writes a tddy home's `hosts/launch-scripts.yaml`.
 #[derive(Debug, Clone)]
 pub struct LaunchScriptStore {
-    fs: Arc<dyn tddy_fs::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl LaunchScriptStore {
-    pub fn new(fs: Arc<dyn tddy_fs::Fs>) -> Self {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self { fs }
     }
 

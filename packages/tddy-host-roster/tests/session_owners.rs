@@ -49,7 +49,7 @@ impl TheOwners {
         std::fs::create_dir_all(&dir).expect("the session dir");
         if let Some(display_name) = display_name {
             write_session_metadata_on(
-                &tddy_fs::DiskFs,
+                &tddy_fs_testing::DiskFs,
                 &dir,
                 &a_session_metadata(session_id, display_name),
             )
@@ -67,6 +67,7 @@ impl TheOwners {
         let users = self.users.clone();
         let bases = self.bases.clone();
         ConfiguredSessionOwners::new(
+            tddy_fs_testing::disk_fs(),
             Arc::new(move || users.clone()),
             Arc::new(move |os_user: &str| {
                 bases
