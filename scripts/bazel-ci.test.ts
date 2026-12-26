@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -33,6 +33,15 @@ type Workflow = {
 };
 
 const ROOT = join(import.meta.dir, "..");
+
+/** Every `BUILD.bazel` and `.bzl` file under `directory`, relative to the root, read from the disk. */
+function buildFilesUnder(directory: string): string[] {
+  return readdirSync(join(ROOT, directory), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return ["node_modules", "target"].includes(entry.name) ? [] : buildFilesUnder(path);
+    return entry.isFile() && /\.(bazel|bzl)$/.test(entry.name) ? [path] : [];
+  });
+}
 const WORKFLOWS = join(ROOT, ".github", "workflows");
 const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
 
@@ -240,15 +249,15 @@ describe("the Bazel workflow", () => {
 
   test("a test that fails once fails the check: Bazel never runs it again", () => {
     // Given: Bazel retries on this flag, or when a target is marked flaky
-    const git = Bun.spawnSync(["git", "ls-files", "*.bzl", "*.bazel"], { cwd: ROOT });
-    const buildFiles = git.stdout.toString().trim().split("\n");
+    const buildFiles = ["bazel", "packages", "tools"].flatMap(buildFilesUnder);
 
     // When
-    const retried = [".bazelrc", ".github/workflows/bazel.yml", "scripts/bazel-acceptance.sh", "scripts/bazel-run.sh", ...buildFiles]
+    const retried = [".bazelrc", ".github/workflows/bazel.yml", "scripts/bazel-acceptance.sh", "scripts/bazel-run.sh", "BUILD.bazel", "MODULE.bazel", ...buildFiles]
       .filter((file) => /flaky_test_attempts|\bflaky\s*=/.test(readFileSync(join(ROOT, file), "utf8")));
 
     // Then
-    expect(buildFiles.length).toBeGreaterThan(1);
+    expect(buildFiles).toContain("bazel/rust.bzl");
+    expect(buildFiles).toContain("packages/tddy-core/BUILD.bazel");
     expect(retried).toEqual([]);
   });
 
