@@ -39,6 +39,7 @@ pub mod conversation_open_forward;
 pub mod conversation_recorder;
 pub(crate) mod conversation_status;
 pub mod conversation_transcript;
+pub(crate) mod conversation_update_frames;
 pub mod departed_daemon;
 pub mod exec_tool_caller;
 pub mod hosted_clone_start;

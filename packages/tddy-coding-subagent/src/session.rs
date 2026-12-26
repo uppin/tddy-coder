@@ -22,6 +22,7 @@ use tddy_discovery::subagent::{
 use tokio::sync::broadcast;
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::launcher::disk;
 use crate::parked_permissions::{nothing_pending_to_defer, ParkedPermissions};
 use crate::permission_records::record_answer;
 use crate::session::cancel::CancelHandle;
@@ -36,11 +37,6 @@ type InFlightSlot = AsyncMutex<Option<InFlightPrompt>>;
 
 /// How far a subscriber to a coding agent's updates may fall behind before it misses some.
 const UPDATE_STREAM_CAPACITY: usize = 1024;
-
-/// The filesystem the drivers this host starts read and write through.
-fn disk() -> Arc<dyn tddy_fs::Fs> {
-    Arc::new(tddy_fs::DiskFs)
-}
 
 /// One conversation with a coding agent: an ACP session over one agent process, or a headless CLI
 /// conversation that resumes its CLI's own session turn by turn.
