@@ -81,6 +81,7 @@ fn a_daemon_whose_log_is_captured() -> CodeIndexServiceImpl {
         .with_initialization_options(tddy_code_restructuring::server_settings()),
     );
     CodeIndexServiceImpl::new(CodeIndexPorts {
+        fs: tddy_fs_testing::disk_fs(),
         servers: LspRegistry::new(allow, TaskRegistry::new(), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
     })

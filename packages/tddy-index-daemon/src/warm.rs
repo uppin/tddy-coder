@@ -94,14 +94,14 @@ async fn servers_of_its_languages(
 ) -> Result<Vec<std::sync::Arc<tddy_lsp::client::LspClient>>, Status> {
     let supports = index.supports();
     let walked = root.to_path_buf();
+    let fs = index.fs_arc();
     // The walk reads the whole tree of a root that is not a Rust workspace, so it runs off the
     // async runtime.
-    let languages =
-        tokio::task::spawn_blocking(move || crate::languages_served_at(&walked, Some(&supports)))
-            .await
-            .map_err(|failure| {
-                Status::internal(format!("the walk of the tree failed: {failure}"))
-            })?;
+    let languages = tokio::task::spawn_blocking(move || {
+        crate::languages_served_at(&*fs, &walked, Some(&supports))
+    })
+    .await
+    .map_err(|failure| Status::internal(format!("the walk of the tree failed: {failure}")))?;
     if languages.is_empty() {
         return Err(Status::failed_precondition(format!(
             "`{}` holds no code a language server here serves: it has no Cargo.toml, and no file \

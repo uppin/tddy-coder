@@ -51,6 +51,8 @@ pub struct CodeIndexPorts {
     /// [`tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT`]; a test passes a short one so it
     /// need not wait to hear a beat.
     pub wait_heartbeat: std::time::Duration,
+    /// The filesystem port tree snapshots, plans and analyses run through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 /// `code_index.CodeIndexService`, over a registry of warm language servers.
@@ -71,7 +73,9 @@ pub struct CodeIndexServiceImpl {
 impl CodeIndexServiceImpl {
     #[must_use]
     pub fn new(ports: CodeIndexPorts) -> Self {
-        Self::reaping(WorkspaceIndex::new(ports.servers).with_wait_heartbeat(ports.wait_heartbeat))
+        Self::reaping(
+            WorkspaceIndex::new(ports.servers, ports.fs).with_wait_heartbeat(ports.wait_heartbeat),
+        )
     }
 
     /// [`CodeIndexServiceImpl::new`] for a host that registered languages beyond Rust: the files
@@ -83,7 +87,7 @@ impl CodeIndexServiceImpl {
         supports: Arc<tddy_code_restructuring::SupportRegistry>,
     ) -> Self {
         Self::reaping(
-            WorkspaceIndex::new(ports.servers)
+            WorkspaceIndex::new(ports.servers, ports.fs)
                 .with_wait_heartbeat(ports.wait_heartbeat)
                 .with_supports(supports),
         )

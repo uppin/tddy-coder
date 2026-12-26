@@ -93,7 +93,7 @@ impl LspExecutor for IndexLspExecutor {
     /// Whether the index serves the worktree: a Rust workspace, or a tree holding a file one of the
     /// host's supports claims and serves ([`tddy_index_daemon::serves_workspace`]).
     fn is_available(&self, repo_dir: &Path) -> bool {
-        tddy_index_daemon::serves_workspace(repo_dir, self.supports.as_deref())
+        tddy_index_daemon::serves_workspace(&*self.fs, repo_dir, self.supports.as_deref())
     }
 
     fn diagnostics(&self, repo_dir: &Path, query: &LspQuery) -> Result<Value, String> {
