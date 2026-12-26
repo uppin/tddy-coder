@@ -69,13 +69,13 @@ it before reading the session's record to follow its worktree's index.
 **Agent context files are a separate reader, deliberately.** `tddy-daemon`'s `context_files` serves
 a session's agent configuration, which is routinely gitignored (`.claude/settings.local.json`,
 `**/.cursor/mcp.json`), so git's listing cannot be its gate. The two share only the traversal and
-containment guards — `validate_rel_path_shape` and `canonicalize_root`, which are `pub` here because
+containment guards — `validate_rel_path_shape` and `canonicalize_root_on`, which are `pub` here because
 that caller stayed behind — and **never share a gate**.
 
 ## `branch_owner` takes a port rather than knowing what a session is
 
 A branch belongs to a worktree; what *claims* one is a session, and sessions stay in `tddy-daemon`.
-So `find_session_owning_branch(listing, sessions_base, branch)` reads sessions through a
+So `find_session_owning_branch(fs, listing, sessions_base, branch)` reads sessions through a
 `SessionListing` port, and what crosses it is a `SessionClaim` — `session_id`, `is_active`, `status`,
 `updated_at`, the four fields the ownership rule judges on — rather than everything a session is. A
 port that carried more would make every later field of a session part of this crate's contract.
@@ -102,7 +102,7 @@ worktree, and no longer one checkout shared by every home session of the project
   **legacy shared** home sessions were placed on before each had its own. Nothing creates it any
   more; a resumed session still recording it migrates to its own (in `tddy-agent-launch`), and
   `DeleteWorktree` refuses it like every other home worktree.
-- `ensure_home_worktree(main_repo, worktrees_root, project_id, main_branch_ref)` returns it when it
+- `ensure_home_worktree_on(fs, main_repo, worktrees_root, project_id, main_branch_ref)` returns it when it
   is already one of `main_repo`'s linked worktrees (`git worktree list --porcelain`, compared
   canonicalized); otherwise fetches the ref, checks it resolves to a commit, and runs
   `git worktree add --detach <path> <ref>`. A path there that is not that worktree is
@@ -150,7 +150,7 @@ A session whose agent runs on a target records `target` and `repo_path` (the wor
 target**) in its `.session.yaml`. `CleanWorktree`, `RemoveWorktree` and `RestoreSessionWorktree`
 route such a session to its target before resolving anything against the host's clone:
 
-- `target_session_in(session_dir)` (Restore) and `target_session_of_worktree(sessions_dir,
+- `target_session_in(fs, session_dir)` (Restore) and `target_session_of_worktree(sessions_dir,
   project_id, worktree)` (Clean, Remove) find the `TargetSession` — `None` means a local worktree,
   and the existing path runs unchanged.
 - The shell comes through the **`TargetShells`** port, `shell_for(target, subject)`, where `subject`
@@ -292,7 +292,7 @@ be reached is an error. A session close reads every worktree it would remove thr
 ## The removal record (`worktree_removed_marker.rs`)
 
 `worktree-removed` in a session directory holds the RFC 3339 time a close removed the session's
-worktrees (`record_worktree_removed`, `worktree_removal_recorded`, `clear_worktree_removed`). A file
+worktrees (`record_worktree_removed_on`, `worktree_removal_recorded_on`, `clear_worktree_removed_on`). A file
 beside `.session.yaml` rather than a field of it: `SessionMetadata` refuses unknown fields, so an older
 daemon could no longer read a closed session's record. `RestoreSessionWorktree` clears it
 (`service_helpers::forget_a_recorded_removal`); `DeleteSession` reads it to leave a closed session's

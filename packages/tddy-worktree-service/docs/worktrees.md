@@ -20,7 +20,7 @@ Library helpers for the Worktrees manager feature: parse **`git worktree list`**
 | **`RemoveWorktreeError`** | **`GitFailed`**, **`NotListed`**, **`CannotRemovePrimary`**, **`Io`**. |
 | **`remove_worktree_under_repo`** | Validates membership via **`git worktree list`**, blocks primary row, runs **`git worktree remove`**. |
 | **`force_remove_worktree_under_repo`** | **`git worktree remove --force`** while the path is there, then **`prune`**; then checks the worktree is neither on disk nor in **`git worktree list --porcelain`**. For a caller that already established nothing would be lost (a confirmed session close). |
-| **`path_is_present`** | Whether a path is on disk; only "no such file" is absent, and a path that cannot be looked at is the error. |
+| **`path_is_present_on`** | Whether a path is on disk; only "no such file" is absent, and a path that cannot be looked at is the error. |
 | **`CleanWorktreeError`** | **`GitFailed`**, **`NotListed`**, **`CannotCleanPrimary`**, **`Io`**. |
 | **`clean_worktree_under_repo`** | Validates membership via **`git worktree list`**, blocks primary row, runs **`git clean -fdx`** in the worktree (reclaims disk without removing it). Mirrors **`remove_worktree_under_repo`**. |
 | **`WorktreeSizeStatus`** | Size lifecycle: **`None`** (never calculated), **`Calculating`**, **`Cached`**. |

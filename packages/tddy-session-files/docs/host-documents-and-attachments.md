@@ -38,18 +38,18 @@ The reads are binary (attachments may be images or PDFs), so they do not reuse t
 Size is checked from `metadata().len()` **before** anything is read: the unary variant refuses a
 document over `MAX_HOST_DOCUMENT_BYTES` (4 MiB) with `INVALID_ARGUMENT` rather than truncating it, and
 the streaming variant refuses one over the host's configured `max_attachment_bytes` before its first
-frame. Both share `resolve_host_document`, and therefore every guard above.
+frame. Both share `resolve_host_document_on`, and therefore every guard above.
 
 `StreamReadHostDocument` frames at `HOST_DOCUMENT_FRAME_BYTES` (48 KiB) with `total_byte_size`
 stamped on **every** frame, so a consumer sizes a progress bar from the first one and needs no
 preamble. A zero-byte document still yields exactly one empty frame.
 
-**One gate, one spelling.** `contained_in_scope_root` and `validate_relative_path` are re-exported
+**One gate, one spelling.** `contained_in_scope_root_on` and `validate_relative_path` are re-exported
 from `host_documents` rather than declared at the crate root. Two spellings of "is this inside the
 root" is how one of them ends up being the lenient one — a second pair at the crate root enforces
 neither `SESSION_WORKTREE`'s git listing nor the basename rule the served path applies, so a caller
 reaching for the crate's advertised gate gets the weaker check. So there is one spelling, it lives
-beside the resolver that runs it, and `resolve_host_document` calls those two and nothing else.
+beside the resolver that runs it, and `resolve_host_document_on` calls those two and nothing else.
 
 ## Staging — before the session exists
 
@@ -75,7 +75,7 @@ tracked in [`docs/dev/todo/`](../../../docs/dev/todo/).
 A `StagedAttachmentRef` naming a host **other** than the one `StartSession` runs on is **fetched from
 that host** through the `STAGED_ATTACHMENT` scope rather than refused: the browser stages to whichever
 host it is connected to and may then start the session elsewhere. What makes that safe is the
-`.staged-complete` marker, checked by `resolve_host_document` on the host that owns the bytes, so an
+`.staged-complete` marker, checked by `resolve_host_document_on` on the host that owns the bytes, so an
 in-progress or aborted upload is refused with `FAILED_PRECONDITION` whether the fetch is local or
 forwarded. A `daemon_instance_id` that is neither local nor a connected peer is `FAILED_PRECONDITION`.
 
@@ -116,7 +116,7 @@ Duplicate basenames within one request are rejected with `INVALID_ARGUMENT` befo
 written — no silent renaming — and on any materialisation failure the partial writes for that request
 are cleaned up before the RPC returns its error.
 
-**Both write paths share one gate.** `copy_attachment_into_session` streams a local file (what a
+**Both write paths share one gate.** `copy_attachment_into_session_on` streams a local file (what a
 `StagedAttachmentRef` uses) and `write_attachment_bytes` writes bytes already in memory (what a
 `HostDocumentRef` uses, since its bytes arrive as a buffer and there is no local file to copy). Both
 call `create_attachment_file_exclusively`, so neither is the weaker one: the target is opened with

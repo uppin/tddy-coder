@@ -86,6 +86,10 @@ use tddy_spawn::brokered_user_runner::BrokeredUserRunner;
 pub mod brokered;
 #[cfg(unix)]
 pub use brokered::{set_user_runner, BrokeredAgentProbeResult, BrokeredAgentSockets};
+#[cfg(unix)]
+mod candidate_preference;
+#[cfg(unix)]
+use candidate_preference::{preferred_agent_socket, probe_agent_candidate};
 
 use crate::host_tooling::ProbeOutcome;
 
@@ -557,52 +561,6 @@ impl AgentSocketResolver for WellKnownAgentSockets {
     }
 }
 
-/// What answering — or not answering — at a candidate socket establishes about it.
-#[cfg(unix)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AgentCandidateState {
-    /// The agent answered and holds at least one identity.
-    HoldingKeys,
-    /// The agent answered and holds nothing.
-    Empty,
-    /// Nobody answered there: a stale socket file, or an agent that would not speak.
-    Unreachable,
-}
-
-/// Ask the agent at `path` what it holds, as [`AgentCandidateState`].
-#[cfg(unix)]
-fn probe_agent_candidate(path: &PathBuf) -> AgentCandidateState {
-    match std::os::unix::net::UnixStream::connect(path) {
-        Ok(stream) => match ask_for_identities(stream) {
-            Ok(keys) if !keys.is_empty() => AgentCandidateState::HoldingKeys,
-            Ok(_) => AgentCandidateState::Empty,
-            Err(_) => AgentCandidateState::Unreachable,
-        },
-        Err(_) => AgentCandidateState::Unreachable,
-    }
-}
-
-/// The candidate an operation should use: the first holding keys, else the first that answers
-/// at all, else — nothing established about any of them — the first candidate, handed back so
-/// connecting to it can report its own error rather than a fabricated "no agent".
-#[cfg(unix)]
-fn preferred_agent_socket(
-    candidates: &[PathBuf],
-    probe: impl Fn(&PathBuf) -> AgentCandidateState,
-) -> Option<PathBuf> {
-    let mut first_empty = None;
-    for candidate in candidates {
-        match probe(candidate) {
-            AgentCandidateState::HoldingKeys => return Some(candidate.clone()),
-            AgentCandidateState::Empty => {
-                first_empty.get_or_insert_with(|| candidate.clone());
-            }
-            AgentCandidateState::Unreachable => {}
-        }
-    }
-    first_empty.or_else(|| candidates.first().cloned())
-}
-
 /// The agent socket this daemon's own session was handed, when `uid` is the daemon's own user.
 #[cfg(unix)]
 fn our_own_agent_socket(uid: u32) -> Option<PathBuf> {
@@ -1007,6 +965,7 @@ mod tests {
 
 #[cfg(test)]
 mod agent_preference_tests {
+    use super::candidate_preference::AgentCandidateState;
     use super::*;
 
     fn state(holding: &[&str]) -> impl Fn(&PathBuf) -> AgentCandidateState {

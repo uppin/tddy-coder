@@ -16,6 +16,7 @@ eligibility/routing helpers, a `/code-restructuring` job of its own
 |---|---|---|
 | 2026-12-19 | 542 → 544 | first detection, at the gate; #1250 grew it by 2 lines |
 | 2026-12-26 | 542 | **better** by 2 (544 → 542): `#flat-deps` 12/15 (#1382), the three program lookups share one closure over the `Fs` port. Still over budget |
+| 2026-12-26 | 545 | **worse** by 3 (542 → 545): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

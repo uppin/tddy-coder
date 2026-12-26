@@ -4,7 +4,7 @@
 //! value ever becomes more than one path segment.
 //!
 //! Writes go through [`copy_attachment_into_session_on`] (from a local file) or
-//! [`write_attachment_bytes`] (from bytes already in memory). Both validate the basename with the
+//! [`write_attachment_bytes_on`] (from bytes already in memory). Both validate the basename with the
 //! same `validate_segment` guard the uploads path uses, confirm the attachments directory resolves
 //! inside the canonical `artifacts/` root, and create the target exclusively so an existing
 //! attachment is never truncated. Product contract: `docs/ft/coder/session-attachments.md`.

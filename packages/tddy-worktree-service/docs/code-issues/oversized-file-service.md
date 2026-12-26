@@ -30,6 +30,7 @@
 | 2026-12-10 | 701 | **regressed by 3** by #1193 (`#key-unlock` 5/7), within the operator's allowance for this file (one field, one constructor `None`): the `git_key_gate` field the worktree sync's settle reads, plus the `mod git_key_gate;` declaration for the submodule that carries the builder (`service/git_key_gate.rs`) and the settle call (`service/inspector.rs`). Everything else of the feature went to new files |
 | 2026-12-26 | 707 | **worse** by 2 (705 → 707): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 711 | **worse** by 4 (707 → 711): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 715 | **worse** by 4 (711 → 715): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## Engine refusal (2026-11-21)
 

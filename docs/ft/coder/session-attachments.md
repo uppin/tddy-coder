@@ -61,10 +61,11 @@ pub struct SessionAttachmentFile {
 
 /// Lists the session's attachments, sorted by basename. An absent attachments directory yields an
 /// empty list, not an error.
-pub fn list_session_attachments(session_dir: &Path) -> Vec<SessionAttachmentFile>;
+pub fn list_session_attachments_on(fs: &dyn Fs, session_dir: &Path) -> Vec<SessionAttachmentFile>;
 
 /// Copies `source` into `artifacts/attachments/<basename>`, returning the written path.
-pub fn copy_attachment_into_session(
+pub fn copy_attachment_into_session_on(
+    fs: &dyn Fs,
     session_dir: &Path,
     source: &Path,
     basename: &str,
@@ -72,7 +73,8 @@ pub fn copy_attachment_into_session(
 
 /// The in-memory counterpart, for bytes that have no local file to copy from — a `HostDocumentRef`
 /// fetched from a peer daemon arrives as a byte buffer.
-pub(crate) fn write_attachment_bytes(
+pub fn write_attachment_bytes_on(
+    fs: &dyn Fs,
     session_dir: &Path,
     basename: &str,
     data: &[u8],
@@ -108,7 +110,7 @@ pub struct ContextDoc {
 pub const ATTACHMENT_DOC_DESCRIPTION: &str = "Attached document";
 ```
 
-`context_docs_for_session(recipe_name, session_dir)` returns the recipe manifest's docs **followed
+`context_docs_for_session_on(fs, recipe_name, session_dir)` returns the recipe manifest's docs **followed
 by** the session's attachments.
 
 ### Wire (`connection.proto`)
@@ -172,7 +174,7 @@ keeps treating rows as recipe-owned docs.
 
 ### Reading contents
 
-`read_session_context_doc_utf8` is unchanged: its allowlist remains the recipe manifest's basenames,
+`read_session_context_doc_utf8_on` is unchanged: its allowlist remains the recipe manifest's basenames,
 and an attachment basename is refused with `PERMISSION_DENIED`. Attachments may be images or other
 binaries, so a UTF-8 reader is the wrong shape for them; a type-aware fetch is a separate surface.
 That surface is [`ReadHostDocument`](#readhostdocument--unary-host-document-fetch): an attachment's
@@ -227,7 +229,7 @@ Two attachment sources, both naming the host authority that owns the bytes:
 
 | Source | Locator | Behavior |
 |--------|---------|----------|
-| `StagedAttachmentRef` | `daemon_instance_id` + `staging_id` + `file_name` | Empty or the session's own host is copied locally via `copy_attachment_into_session`. A ref naming **another connected host** is fetched from it through the `STAGED_ATTACHMENT` scope, because the browser stages to whichever daemon it is connected to and may start the session elsewhere; a host that is neither local nor a connected peer is `FAILED_PRECONDITION`. Either way the staged file is used only once its upload is **complete** — the writer marks a `.staged-complete` sentinel on the final chunk, and an in-progress or aborted upload is refused with `FAILED_PRECONDITION`, never copied as truncated bytes. That marker, checked on the host owning the bytes, is what guarantees no silent empty attachment; requiring same-host was the earlier, blunter way of getting the same property. |
+| `StagedAttachmentRef` | `daemon_instance_id` + `staging_id` + `file_name` | Empty or the session's own host is copied locally via `copy_attachment_into_session_on`. A ref naming **another connected host** is fetched from it through the `STAGED_ATTACHMENT` scope, because the browser stages to whichever daemon it is connected to and may start the session elsewhere; a host that is neither local nor a connected peer is `FAILED_PRECONDITION`. Either way the staged file is used only once its upload is **complete** — the writer marks a `.staged-complete` sentinel on the final chunk, and an in-progress or aborted upload is refused with `FAILED_PRECONDITION`, never copied as truncated bytes. That marker, checked on the host owning the bytes, is what guarantees no silent empty attachment; requiring same-host was the earlier, blunter way of getting the same property. |
 | `HostDocumentRef` | `daemon_instance_id` + `HostDocumentScope` + `session_id`/`project_id` + `relative_path` | If `daemon_instance_id` is empty / local, the daemon reads locally via the `ReadHostDocument` logic; otherwise it forwards `ReadHostDocument` to the owning peer, then writes the returned bytes to `artifacts/attachments/<basename>`. The session host re-checks `MAX_HOST_DOCUMENT_BYTES` on the forwarded bytes before writing, so a buggy/older peer cannot push an oversized blob. |
 
 - `basename` is validated as a single safe segment (the store's `validate_segment`). Duplicate basenames **within one request** are rejected with `INVALID_ARGUMENT` (no silent renaming) — a request error, never reaching the store's `FAILED_PRECONDITION`.
@@ -258,7 +260,7 @@ Tools: [project-concept.md § Project-home tools](../daemon/project-concept.md).
 
 ## Constraints
 
-- `copy_attachment_into_session` is the host-side store the start-session materialization path calls; the staging RPCs and `ReadHostDocument` are the wire surface that feeds it. Nothing else reaches the wire except the `SessionContextDoc` fields and the attachment RPCs. Implementation reference: [host-documents-and-attachments.md](../../../packages/tddy-session-files/docs/host-documents-and-attachments.md).
+- `copy_attachment_into_session_on` is the host-side store the start-session materialization path calls; the staging RPCs and `ReadHostDocument` are the wire surface that feeds it. Nothing else reaches the wire except the `SessionContextDoc` fields and the attachment RPCs. Implementation reference: [host-documents-and-attachments.md](../../../packages/tddy-session-files/docs/host-documents-and-attachments.md).
 - Attachment bytes are never read through the context-doc surface (see above).
 - No staging garbage collection yet: a consumed batch is not auto-deleted and abandoned batches have no TTL — the restart-cleared staging base bounds the abandoned case, but a long-running host still accumulates consumed batches. Tracked as a follow-up. Session-scoped attachments live and die with the session directory, removed by `DeleteSession` along with the rest of the tree.
 

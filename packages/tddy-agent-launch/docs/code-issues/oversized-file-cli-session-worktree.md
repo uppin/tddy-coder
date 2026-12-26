@@ -21,6 +21,7 @@
 | 2026-12-24 | 658 → 650 | #1325 (`#bazel-rust-2` 16/19): shrank by 8 production lines by routing the local cut through `tddy_session_split::worktree_cut::WorktreeCut`. Still over budget; stays open |
 | 2026-12-26 | 663 | **worse** by 2 (661 → 663): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 664 | **worse** by 1 (663 → 664): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 665 | **worse** by 1 (664 → 665): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What would close it — candidate seams (not proven)
 

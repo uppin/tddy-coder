@@ -18,7 +18,7 @@ is routinely gitignored — Claude Code writes `.claude/settings.local.json`, an
 reader would omit precisely the files the agent reads.
 
 The two **never share a gate**. They share only the traversal and containment guards
-(`validate_rel_path_shape`, `canonicalize_root`, both public in
+(`validate_rel_path_shape`, `canonicalize_root_on`, both public in
 `tddy_worktree_service::worktree_files`), and `context_files` replaces the git-listing gate with
 `tddy_sandbox::matches_context_globs`.
 
@@ -100,7 +100,7 @@ served by, so the allow-list is enforced once, in one place, for both — and it
 host's configured `max_attachment_bytes` passed in, not a constant, because a constant that merely
 happened to equal the shipped default would give the two halves different caps the moment an operator
 tuned theirs. It also answers a tick's reads from the walk its manifest was taken with
-(`read_context_file_bytes_within`), so a tick costs one walk rather than one per file, and its reads
+(`read_context_file_bytes_within_on`), so a tick costs one walk rather than one per file, and its reads
 reach nothing the manifest it serves did not.
 
 **Applying a manifest** (`context_sync`). The receiving side trusts no path the peer names:

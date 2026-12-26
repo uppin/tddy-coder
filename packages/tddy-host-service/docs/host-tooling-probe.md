@@ -104,7 +104,7 @@ identity only when both are non-empty.
 | `logged_in_user(os_user, hostname)` | `gh api user --hostname H` | `GhUser { login, id }` |
 | `auth_token(os_user, hostname)` | `gh auth token --hostname H` | the token |
 
-`GithubCli::on_spawn_child_path()` looks `gh` up on the spawned child's `PATH` at each call, so a
+`GithubCli::on_spawn_child_path(fs)` looks `gh` up on the spawned child's `PATH` at each call, so a
 `gh` installed after the daemon started is found; `GithubCli::at(path)` names an executable
 explicitly (tests). Each call is bounded by `PROBE_TIMEOUT`, and the child is ended on overrun.
 
@@ -528,11 +528,11 @@ because an existence check is worth no more than the path it checks. An operator
 `DaemonConfig::default()` would report a configured, installed bridge as absent.
 
 The configuration therefore reaches it by construction, not by lookup:
-`SubprocessHostToolingProbe::for_config(&config)` builds the probe from the daemon's own
+`SubprocessHostToolingProbe::for_config(&config, fs)` builds the probe from the daemon's own
 configuration, and `tddy-daemon`'s `runtime.rs` hands it the live `config` it already has in scope — the
-same value `LocalOnlyEligibleDaemonSource::for_config` is built from a few lines earlier. `Default` still
-resolves against `DaemonConfig::default()`, which is exactly what a daemon with no `screen_sharing:`
-block spawns.
+same value `LocalOnlyEligibleDaemonSource::for_config` is built from a few lines earlier. There is no `Default`:
+the caller passes the configuration and the `Fs` port programs, sockets and displays are looked up
+through.
 
 ### Field order is the deadline
 
@@ -571,7 +571,7 @@ actually spawns the bridges.
 built with `probing_desktops_with` alone lists endpoints only, so the endpoint tests need no socket
 directory.
 
-- **Enumeration** (`list_x11_displays(dir)`): every entry of `screen_sharing.x11_socket_dir`
+- **Enumeration** (`list_x11_displays_on(fs, dir)`): every entry of `screen_sharing.x11_socket_dir`
   (`DEFAULT_X11_SOCKET_DIR`, `/tmp/.X11-unix`, when empty) named `X` followed by digits, whose
   Unix socket accepts a `connect` from this process. A connect and close, and no X protocol, the
   same rule as the TCP probe. A dead server's leftover socket is refused, and another user's

@@ -20,6 +20,7 @@
 | 2026-12-25 | 634 | **worse** by 6 (628 → 634): `#flat-deps` 2/15 (#1372) threads `git: &GitProgram` through it (signature growth); split deferred, see the PR |
 | 2026-12-26 | 637 | **worse** by 3 (634 → 637): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 634 | **better** by 3 (637 → 634): `#flat-deps` 10/15 (#1380) moves the two registry ref lookups to `project_refs.rs`, where they pass the `Fs` port |
+| 2026-12-26 | 635 | **worse** by 1 (634 → 635): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 
