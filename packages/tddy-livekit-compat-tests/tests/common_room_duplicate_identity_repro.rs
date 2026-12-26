@@ -128,7 +128,7 @@ async fn common_room_room_slot_recovers_after_duplicate_identity_client_leaves()
         .await
         .expect("LiveKit testkit (Docker or LIVEKIT_TESTKIT_WS_URL)");
     let (_cfg_dir, cfg_path) = write_livekit_config(&livekit.get_ws_url());
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).expect("daemon yaml");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).expect("daemon yaml");
     let room_slot = spawn_common_room_discovery(config);
     wait_until_room_slot_populated(&room_slot, Duration::from_secs(60)).await;
 

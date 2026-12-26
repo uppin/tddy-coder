@@ -660,7 +660,7 @@ mod tests {
         let home = Path::new("/home/mantas");
 
         // When computing the relayed PATH for that home
-        let path = OsUserShell::relayed_path_for_home(home);
+        let path = OsUserShell::relayed_path_for_home(&tddy_fs_testing::DiskFs, home);
 
         // Then `<home>/.local/bin` leads and `/usr/local/bin:/usr/bin:/bin` are included
         let entries: Vec<&str> = path.split(':').collect();

@@ -93,7 +93,11 @@ pub async fn run_sandbox_qemu(args: cli::SandboxQemuArgs) -> anyhow::Result<i32>
         return Ok(1);
     }
 
-    let client = match tddy_sandbox_runner::connect_sandbox_client(&handle.ready_marker_path).await
+    let client = match tddy_sandbox_runner::connect_sandbox_client(
+        &tddy_fs::DiskFs,
+        &handle.ready_marker_path,
+    )
+    .await
     {
         Ok(client) => client,
         Err(e) => {

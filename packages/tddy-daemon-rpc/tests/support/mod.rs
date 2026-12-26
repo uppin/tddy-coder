@@ -122,7 +122,8 @@ impl InProcessPeers {
     /// A daemon's signing identity, generated under `dir` and announced to the fleet: the tokens it
     /// signs with, verifying every announced daemon's.
     pub fn signing_identity_in(self: &Arc<Self>, dir: &Path) -> tddy_daemon_auth::SessionTokens {
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &dir.join(tddy_daemon_auth::SIGNING_KEY_FILE),
         )
         .expect("a daemon generates a keypair");

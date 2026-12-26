@@ -91,8 +91,11 @@ const TEST_PROJECT_ID: &str = "split-placement-proj";
 fn the_signing_key_of(instance_id: &str) -> DaemonSigningKey {
     static KEYS: OnceLock<tempfile::TempDir> = OnceLock::new();
     let keys = KEYS.get_or_init(|| tempfile::tempdir().expect("a directory for this run's keys"));
-    DaemonSigningKey::load_or_generate(&keys.path().join(format!("{instance_id}-signing_key.pem")))
-        .expect("a daemon generates its keypair")
+    DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &keys.path().join(format!("{instance_id}-signing_key.pem")),
+    )
+    .expect("a daemon generates its keypair")
 }
 
 /// The credential the browser presents on every call here, signed by the agent's daemon — the one

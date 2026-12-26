@@ -5,7 +5,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use tddy_spawn::spawner::write_provider_route_file;
+use tddy_spawn::spawner::write_provider_route_file_on;
 
 fn this_user() -> String {
     let out = std::process::Command::new("id")

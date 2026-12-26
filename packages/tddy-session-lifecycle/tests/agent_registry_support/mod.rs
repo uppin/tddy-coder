@@ -1077,7 +1077,8 @@ fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
         std::sync::OnceLock::new();
     TOKENS.get_or_init(|| {
         let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate(
+        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");

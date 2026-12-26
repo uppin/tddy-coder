@@ -296,8 +296,11 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let staging = tempfile::tempdir().expect("staging dir");
     let toolchain = a_toolchain_holding_tddy_tools();
     let identity = tempfile::tempdir().expect("identity dir");
-    let key = DaemonSigningKey::load_or_generate(&identity.path().join(SIGNING_KEY_FILE))
-        .expect("the facilitating daemon generates its keypair");
+    let key = DaemonSigningKey::load_or_generate_on(
+        &tddy_fs::DiskFs,
+        &identity.path().join(SIGNING_KEY_FILE),
+    )
+    .expect("the facilitating daemon generates its keypair");
     let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
     let config = DaemonConfig {
         daemon_instance_id: Some(FACILITATING_HOST.to_string()),

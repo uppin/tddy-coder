@@ -188,8 +188,9 @@ impl Fleet {
     /// verifier `runtime::build` gives it — a key directory over the peers it discovers.
     fn a_daemon(&self, instance_id: &str) -> Daemon {
         let config = Arc::new(self.config_for(instance_id));
-        let key = DaemonSigningKey::load_or_generate(&self.home_of(instance_id))
-            .expect("a daemon generates its keypair");
+        let key =
+            DaemonSigningKey::load_or_generate_on(&tddy_fs::DiskFs, &self.home_of(instance_id))
+                .expect("a daemon generates its keypair");
         let registry = Arc::new(CommonRoomPeerRegistry::new());
         let room_slot = Arc::new(tokio::sync::RwLock::new(None));
         let directory = Arc::new(CommonRoomKeyDirectory::new(Arc::clone(&registry)));
@@ -311,8 +312,11 @@ struct Keypair {
 impl Keypair {
     fn generate() -> Self {
         let home = tempfile::tempdir().expect("a temporary directory");
-        let key = DaemonSigningKey::load_or_generate(&home.path().join(SIGNING_KEY_FILE))
-            .expect("a keypair is generated");
+        let key = DaemonSigningKey::load_or_generate_on(
+            &tddy_fs::DiskFs,
+            &home.path().join(SIGNING_KEY_FILE),
+        )
+        .expect("a keypair is generated");
         Self { key, _home: home }
     }
 

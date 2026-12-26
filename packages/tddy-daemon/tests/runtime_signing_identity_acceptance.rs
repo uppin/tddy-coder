@@ -82,7 +82,7 @@ async fn a_built_daemon_advertises_the_key_it_signs_session_tokens_with() {
     tasks.abort_all();
 
     // Then it names, and carries, the key the daemon signs with — the one its data directory holds
-    let signing_key = tddy_daemon_auth::load_signing_key(&config)
+    let signing_key = tddy_daemon_auth::load_signing_key(&config, &tddy_fs::DiskFs)
         .expect("the key the runtime generated is loadable");
     let expected = advertised_signing_key(&signing_key);
     assert_eq!(

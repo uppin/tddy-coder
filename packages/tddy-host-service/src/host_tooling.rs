@@ -704,6 +704,7 @@ mod tests {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
                 socket_path: "/nonexistent/tddy-supervisor.sock".into(),
             },
+            std::sync::Arc::new(tddy_fs::DiskFs),
         ));
         let probe =
             SubprocessHostToolingProbe::probing_desktops_with(a_desktop_probe_reporting(vec![]))

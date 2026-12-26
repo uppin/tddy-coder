@@ -118,7 +118,7 @@ async fn common_room_room_slot_stays_populated_after_metadata_publish_with_peer_
         .await
         .expect("pre-join participant enters common room");
     let (_cfg_dir, cfg_path) = write_livekit_config(&url);
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &cfg_path).expect("daemon yaml");
+    let config = DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &cfg_path).expect("daemon yaml");
     let room_slot = spawn_common_room_discovery(config);
 
     // When

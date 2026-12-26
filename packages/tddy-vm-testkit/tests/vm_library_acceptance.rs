@@ -58,7 +58,7 @@ fn a_vm_manifest(name: &str, prepared_base: &str) -> VmManifest {
 async fn define_persists_a_per_vm_manifest_file_under_the_library_instead_of_a_shared_registry() {
     // Given a fresh library-backed VmManager
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().unwrap();
     let manager = VmManager::from_library(library, Box::new(MockVm::new()));
 
@@ -87,14 +87,14 @@ async fn a_fresh_manager_reloads_previously_defined_vms_from_the_library_on_cons
     // Given a library with one VM defined, then the manager is dropped
     let dir = tempdir().unwrap();
     {
-        let library = VmLibrary::new(dir.path());
+        let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
         library.init().unwrap();
         let manager = VmManager::from_library(library, Box::new(MockVm::new()));
         manager.define(test_spec("persist")).await.unwrap();
     }
 
     // When a new VmManager is constructed from the same library root
-    let library2 = VmLibrary::new(dir.path());
+    let library2 = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let manager2 = VmManager::from_library(library2, Box::new(MockVm::new()));
 
     // Then the previously defined VM is loaded from its manifest file
@@ -107,7 +107,7 @@ async fn a_fresh_manager_reloads_previously_defined_vms_from_the_library_on_cons
 async fn full_lifecycle_define_start_stop_remove_deletes_the_vm_directory() {
     // Given a library-backed VmManager with one VM defined
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().unwrap();
     let manager = VmManager::from_library(library, Box::new(MockVm::new()));
     manager.define(test_spec("app")).await.unwrap();
@@ -132,7 +132,7 @@ async fn full_lifecycle_define_start_stop_remove_deletes_the_vm_directory() {
 async fn duplicate_define_is_rejected_in_library_mode() {
     // Given a library-backed VmManager with one VM already defined
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().unwrap();
     let manager = VmManager::from_library(library, Box::new(MockVm::new()));
     manager.define(test_spec("dup")).await.unwrap();
@@ -163,7 +163,7 @@ async fn create_vm_builds_a_mutable_overlay_backed_by_the_absolute_prepared_base
     // Given a library with a prepared base already in place (copied from the
     // developer-supplied source — never downloaded by this test)
     let dir = tempdir().unwrap();
-    let library = VmLibrary::new(dir.path());
+    let library = VmLibrary::with_fs(dir.path(), std::sync::Arc::new(tddy_fs_testing::DiskFs));
     library.init().unwrap();
     let prepared_base_path = library.prepared_base_dir().join("debian-12.qcow2");
     std::fs::copy(&base_src, &prepared_base_path).unwrap();

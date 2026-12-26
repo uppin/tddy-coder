@@ -114,9 +114,9 @@ fn a_worker() -> (SpawnClient, std::thread::JoinHandle<()>) {
     let (response_reader, response_writer) = a_pipe();
     let worker = spawn_worker_over(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_fs_testing::disk_fs(),
         request_reader,
         response_writer,
-        tddy_fs_testing::disk_fs(),
     );
     (client_over(request_writer, response_reader, 4242), worker)
 }

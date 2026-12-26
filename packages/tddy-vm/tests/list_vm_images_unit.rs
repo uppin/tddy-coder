@@ -1,7 +1,7 @@
 //! Unit tests for `list_built_images_in`.
 
 use std::path::PathBuf;
-use tddy_vm::build::list_built_images_in;
+use tddy_vm::build::list_built_images_in_on;
 use tempfile::tempdir;
 use tokio::fs;
 
@@ -22,7 +22,11 @@ async fn returns_qcow2_images_from_build_dirs() {
     make_qcow2(base, "build-1000", 1024).await;
     make_qcow2(base, "build-2000", 2048).await;
 
-    let records = list_built_images_in(base).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        base,
+    )
+    .await;
 
     assert_eq!(
         records.len(),
@@ -54,7 +58,11 @@ async fn ignores_non_qcow2_files() {
         .await
         .unwrap();
 
-    let records = list_built_images_in(base).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        base,
+    )
+    .await;
 
     assert_eq!(records.len(), 1, "must return only the images/*.qcow2 file");
     assert_eq!(records[0].size_bytes, 512);
@@ -74,7 +82,11 @@ async fn skips_build_dirs_with_no_images_subdir() {
     // A valid one for contrast
     make_qcow2(base, "build-5000", 256).await;
 
-    let records = list_built_images_in(base).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        base,
+    )
+    .await;
 
     assert_eq!(
         records.len(),
@@ -85,7 +97,11 @@ async fn skips_build_dirs_with_no_images_subdir() {
 
 #[tokio::test]
 async fn returns_empty_when_disks_dir_does_not_exist() {
-    let records = list_built_images_in(std::path::Path::new("/nonexistent/path/disks")).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        std::path::Path::new("/nonexistent/path/disks"),
+    )
+    .await;
     assert!(
         records.is_empty(),
         "must return empty vec when disks dir does not exist"
@@ -99,7 +115,11 @@ async fn records_include_name_from_build_dir() {
 
     make_qcow2(base, "build-9999", 128).await;
 
-    let records = list_built_images_in(base).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        base,
+    )
+    .await;
 
     assert_eq!(records.len(), 1);
     assert_eq!(
@@ -121,7 +141,11 @@ async fn records_sorted_newest_first_by_modified_time() {
     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     make_qcow2(base, "build-200", 64).await;
 
-    let records = list_built_images_in(base).await;
+    let records = list_built_images_in_on(
+        &tddy_fs_contract::AsyncFs::new(tddy_fs_testing::disk_fs()),
+        base,
+    )
+    .await;
 
     assert_eq!(records.len(), 2);
     assert!(

@@ -53,7 +53,8 @@ fn a_daemon_config(livekit_block: &str) -> (tempfile::TempDir, DaemonConfig) {
     .expect("write daemon.yaml");
     // Every load needs a users.yaml beside the config; this daemon maps nobody.
     std::fs::write(dir.path().join("users.yaml"), "[]\n").expect("write users.yaml");
-    let config = DaemonConfig::load_on(&tddy_fs::DiskFs, &path).expect("daemon.yaml must load");
+    let config =
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("daemon.yaml must load");
     (dir, config)
 }
 
