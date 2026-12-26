@@ -58,6 +58,16 @@ pub fn repo_root_from_manifest_dir(manifest_dir: &Path) -> PathBuf {
         .to_path_buf()
 }
 
+/// Names the repo root for a run whose compiled-in path is gone: Bazel compiles in a sandbox.
+pub const REPO_ROOT_ENV: &str = "TDDY_VM_REPO_ROOT";
+
+/// The repo root: `named` when somebody named it, else the one `manifest_dir` belongs to.
+pub fn repo_root_from(named: Option<&std::ffi::OsStr>, manifest_dir: &Path) -> PathBuf {
+    // TODO(vm-tests): implement
+    let _ = (named, manifest_dir);
+    todo!("choose the repo root")
+}
+
 /// The repo root this crate was compiled in, with the repo-root `.env` applied once.
 ///
 /// `CARGO_MANIFEST_DIR` is baked in at compile time and always names *this* crate, so the
