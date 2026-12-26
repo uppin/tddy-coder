@@ -226,7 +226,7 @@ impl ATddyHome {
         Arc::new(HostCodingAgents::new(
             registry,
             Arc::new(
-                a_tool_host()
+                a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                     .with_path(vec![stubs.path()])
                     .with_envs(env)
                     .build(),

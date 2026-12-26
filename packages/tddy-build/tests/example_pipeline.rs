@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use tddy_build::discovery::discover_build_manifests;
+use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
@@ -41,7 +41,7 @@ fn copy_dir(src: &std::path::Path, dst: &std::path::Path) {
 }
 
 fn load(root: &std::path::Path) -> BuildGraph {
-    let manifests = discover_build_manifests(root)
+    let manifests = discover_build_manifests_on(&tddy_fs_testing::DiskFs, root)
         .expect("discover")
         .into_iter()
         .map(|(_, m)| m)
@@ -74,7 +74,7 @@ async fn pipeline_builds_successfully_through_a_tool_target() {
         dir.path(),
         &graph,
         "app:build",
-        &ExecuteOptions::default(),
+        &ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs)),
         tddy_build::BuildMode::Compile,
         &PluginRegistry::new(),
     )
@@ -95,7 +95,7 @@ async fn pipeline_builds_successfully_through_a_tool_target() {
 async fn cache_hits_on_rerun_and_misses_after_input_edit() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let registry = PluginRegistry::new();
     let graph = load(dir.path());
 

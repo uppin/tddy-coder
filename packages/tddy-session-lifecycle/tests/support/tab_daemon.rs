@@ -73,7 +73,7 @@ pub fn a_tab_daemon() -> TabDaemon {
         .build();
     let (config_dir, config) = a_config_mapping_to_this_user();
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-        tddy_actions::testing::a_tool_host_with_envs,
+        tddy_actions::testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
         &[("muse", &muse), ("claude", &claude)],
     );
     let worktree_dir = tempfile::tempdir().unwrap();

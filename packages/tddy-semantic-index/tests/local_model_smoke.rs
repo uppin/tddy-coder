@@ -20,7 +20,8 @@ async fn embeds_text_into_unit_vectors_that_rank_related_meaning_higher() {
         return;
     }
     let data = tempfile::tempdir().expect("tempdir");
-    let embedder = production_embedder(data.path()).expect("build production embedder");
+    let embedder = production_embedder(&tddy_fs_testing::DiskFs, data.path())
+        .expect("build production embedder");
 
     let query = "how do I read a file from disk".to_string();
     let related = "opening and reading the contents of a file".to_string();

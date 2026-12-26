@@ -31,20 +31,20 @@ use tddy_core::Presenter;
 
 use crate::disable_raw_mode;
 
-fn recipe_arc_for_args(args: &Args) -> anyhow::Result<Arc<dyn WorkflowRecipe>> {
+fn recipe_arc_for_args(git: &GitProgram, args: &Args) -> anyhow::Result<Arc<dyn WorkflowRecipe>> {
     let name = args
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim()).map_err(|e| anyhow::anyhow!(e))
+    crate::resolve_workflow_recipe_from_cli_name(git, name.trim()).map_err(|e| anyhow::anyhow!(e))
 }
 
-fn validate_recipe_cli(args: &Args) -> anyhow::Result<()> {
+fn validate_recipe_cli(git: &GitProgram, args: &Args) -> anyhow::Result<()> {
     let name = args
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    crate::resolve_workflow_recipe_from_cli_name(name.trim())
+    crate::resolve_workflow_recipe_from_cli_name(git, name.trim())
         .map(|_| ())
         .map_err(|e| anyhow::anyhow!(e))
 }
@@ -312,7 +312,9 @@ fn create_backend_for_args(
         agent,
         binary_path_flags(args),
         &tools_dir,
-        Arc::new(tddy_actions::tool::ProcessToolHost),
+        Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )),
         &resolve_specialized_agent_defs(args)?,
         load_provider_route(args.provider_route_path.as_deref())?,
     )
@@ -391,9 +393,9 @@ pub fn run_main(git: GitProgram, mut args: Args, host: ParticipantHost) {
         std::process::exit(1);
     }
 
-    clear_goal_when_not_in_recipe_goal_ids(&mut args);
+    clear_goal_when_not_in_recipe_goal_ids(&git, &mut args);
 
-    if let Err(e) = apply_agent_from_changeset_if_needed(&mut args) {
+    if let Err(e) = apply_agent_from_changeset_if_needed(&git, &mut args) {
         eprintln!("Error: {}", e);
         std::process::exit(1);
     }
@@ -419,7 +421,7 @@ pub fn run_main(git: GitProgram, mut args: Args, host: ParticipantHost) {
 
     if let Err(e) = validate_web_args(&args)
         .and_then(|_| validate_livekit_args(&args))
-        .and_then(|_| validate_recipe_cli(&args))
+        .and_then(|_| validate_recipe_cli(&git, &args))
     {
         eprintln!("Error: {}", e);
         std::process::exit(1);
@@ -1367,7 +1369,7 @@ pub fn run_with_args(
 ) -> anyhow::Result<()> {
     validate_web_args(args)?;
     validate_livekit_args(args)?;
-    validate_recipe_cli(args)?;
+    validate_recipe_cli(git, args)?;
     if args.codex_oauth_login {
         return run_codex_oauth_login(args);
     }
@@ -1410,7 +1412,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "acceptance-tests", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "acceptance-tests", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("green") {
@@ -1419,52 +1421,52 @@ pub fn run_with_args(
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |c| {
             c.insert("run_optional_step_x".to_string(), serde_json::json!(false));
         });
-        return run_goal_plain(args, backend, "green", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "green", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("evaluate") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "evaluate", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "evaluate", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("demo") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "demo", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "demo", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("red") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "red", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "red", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("validate") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "validate", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "validate", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("refactor") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "refactor", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "refactor", ctx, true, &shutdown);
     }
 
     if args.goal.as_deref() == Some("update-docs") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(args, session_dir);
         let ctx = build_goal_context(args, Some(session_dir), &conv, &resolved_agent, |_| {});
-        return run_goal_plain(args, backend, "update-docs", ctx, true, &shutdown);
+        return run_goal_plain(git, args, backend, "update-docs", ctx, true, &shutdown);
     }
 
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let start_goal_id = recipe.start_goal();
     let start_g = start_goal_id.as_str();
     let goal_arg = args.goal.as_deref();
@@ -1492,9 +1494,9 @@ pub fn run_with_args(
 
     let base = resolve_sessions_base(args);
     let session_dir = if let Some(ref sid) = args.session_id {
-        tddy_core::output::create_session_dir_with_id(&base, sid)
+        tddy_core::output::create_session_dir_with_id_on(&tddy_fs::DiskFs, &base, sid)
     } else {
-        tddy_core::output::create_session_dir_in(&base)
+        tddy_core::output::create_session_dir_in_on(&tddy_fs::DiskFs, &base)
     }
     .context("create session dir")?;
     let output_dir_for_ctx = resolve_agent_repo_root(args).context("resolve agent repo root")?;
@@ -1546,7 +1548,7 @@ pub fn run_with_args(
             serde_json::to_value(session_dir.clone()).unwrap(),
         );
     });
-    run_goal_plain(args, backend, goal_to_run, ctx, true, &shutdown)
+    run_goal_plain(git, args, backend, goal_to_run, ctx, true, &shutdown)
 }
 
 /// Resolves paths for the LiveKit Virtual TUI branch inside [`run_daemon`].
@@ -1603,7 +1605,7 @@ fn livekit_daemon_workflow_paths(
 fn run_acp_agent(git: &GitProgram, args: &Args, shutdown: Arc<AtomicBool>) -> anyhow::Result<()> {
     let agent_str = args.agent.as_deref().unwrap_or("claude").to_string();
     let backend = create_backend_for_args(git, args, &agent_str)?;
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let data_dir = resolve_tddy_data_dir(args);
     crate::acp_agent::run_acp(backend, recipe, data_dir, shutdown)
 }
@@ -1725,14 +1727,17 @@ fn run_daemon(
             args.model
                 .as_deref()
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str)),
-            recipe_arc_for_args(args)?,
+            recipe_arc_for_args(git, args)?,
             tddy_data_dir.clone(),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
-        .with_recipe_resolver(Arc::new(|name: &str| {
-            crate::resolve_workflow_recipe_from_cli_name(name.trim())
-        }));
+        .with_recipe_resolver({
+            let recipe_git = git.clone();
+            Arc::new(move |name: &str| {
+                crate::resolve_workflow_recipe_from_cli_name(&recipe_git, name.trim())
+            })
+        });
         let (agent_working_dir, session_artifact_dir, session_dir) = livekit_daemon_workflow_paths(
             &tddy_data_dir,
             args.resume_from.as_deref(),
@@ -1743,7 +1748,7 @@ fn run_daemon(
         let _ = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &logs);
         tddy_core::toolcall::set_toolcall_log_dir(&logs);
         crate::build_executor::register();
-        tddy_bsp::register_catalog_provider();
+        tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
             session_artifact_dir.clone(),
@@ -2135,6 +2140,7 @@ fn run_daemon(
                 name: tddy_service::BspServiceServer::<tddy_bsp::BspServiceImpl>::NAME,
                 service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
                     tddy_bsp::BspServiceImpl::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
                         session_artifact_dir.clone(),
                         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
                         tddy_data_dir.clone(),
@@ -2319,12 +2325,12 @@ fn merge_session_coder_config_from_dir(args: &mut Args, session_dir: &Path) -> a
 /// forces single-goal routing and fails before any task runs (`unsupported goal`).
 ///
 /// Clears [`Args::goal`] when it is neither the recipe start goal nor one of [`WorkflowRecipe::goal_ids`].
-fn clear_goal_when_not_in_recipe_goal_ids(args: &mut Args) {
+fn clear_goal_when_not_in_recipe_goal_ids(git: &GitProgram, args: &mut Args) {
     let recipe_name = args
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(recipe_name.trim()) else {
+    let Ok(recipe) = crate::resolve_workflow_recipe_from_cli_name(git, recipe_name.trim()) else {
         return;
     };
     let Some(ref g) = args.goal else {
@@ -2349,7 +2355,7 @@ fn clear_goal_when_not_in_recipe_goal_ids(args: &mut Args) {
 
 /// When the session dir has `changeset.yaml` with session entries, sets `agent` from
 /// [`tddy_core::resolve_agent_from_changeset`] if the CLI left the default `claude`.
-fn apply_agent_from_changeset_if_needed(args: &mut Args) -> anyhow::Result<()> {
+fn apply_agent_from_changeset_if_needed(git: &GitProgram, args: &mut Args) -> anyhow::Result<()> {
     if args.agent.as_deref().is_some_and(|a| a != "claude") {
         return Ok(());
     }
@@ -2364,7 +2370,7 @@ fn apply_agent_from_changeset_if_needed(args: &mut Args) -> anyhow::Result<()> {
         .recipe
         .as_deref()
         .unwrap_or_else(|| crate::default_unspecified_workflow_recipe_cli_name());
-    let recipe = crate::resolve_workflow_recipe_from_cli_name(recipe_name.trim())
+    let recipe = crate::resolve_workflow_recipe_from_cli_name(git, recipe_name.trim())
         .map_err(|e| anyhow::anyhow!(e))?;
     let start_goal_id = recipe.start_goal();
     if let Some(agent) = tddy_core::resolve_agent_from_changeset(&cs, start_goal_id.as_str()) {
@@ -2462,7 +2468,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2511,7 +2519,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2559,7 +2569,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "my-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             std::slice::from_ref(&def),
             None,
         )
@@ -2745,7 +2757,9 @@ mod agent_def_handover_tests {
             "repo-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
             &defs,
             None,
         )
@@ -2895,6 +2909,7 @@ fn build_goal_context(
 /// Run a single goal via WorkflowEngine with clarification loop. Prints output on success unless print_output is false.
 /// When shutdown is set during plan approval (e.g. by SIGINT handler), prints "Session: (workflow did not complete)" and returns Ok.
 fn run_goal_plain(
+    git: &GitProgram,
     args: &Args,
     backend: SharedBackend,
     goal: &str,
@@ -2909,7 +2924,7 @@ fn run_goal_plain(
         .unwrap_or_else(|| std::env::temp_dir().join("tddy-flowrunner-session"));
     tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &storage_dir)
         .context("create session storage dir")?;
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let hooks = recipe.create_hooks(None);
     let engine = WorkflowEngine::new(recipe.clone(), backend.clone(), storage_dir, Some(hooks));
 
@@ -2992,7 +3007,7 @@ fn run_goal_plain(
                             if answer.eq_ignore_ascii_case("approve") {
                                 break;
                             }
-                            run_plan_refinement(args, &backend, &rt, &session_dir, &answer)?;
+                            run_plan_refinement(git, args, &backend, &rt, &session_dir, &answer)?;
                             current_prd = recipe
                                 .read_primary_session_document_utf8(&session_dir)
                                 .unwrap_or_else(|| current_prd.clone());
@@ -3085,7 +3100,7 @@ fn run_full_workflow_tui(
     }
 
     crate::build_executor::register();
-    tddy_bsp::register_catalog_provider();
+    tddy_bsp::register_catalog_provider(std::sync::Arc::new(tddy_fs::DiskFs));
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {
         spawn_session_catalog_populate(
@@ -3114,7 +3129,7 @@ fn run_full_workflow_tui(
                 .model
                 .as_deref()
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(a));
-            Presenter::new(a, m, recipe_arc_for_args(args)?, tddy_data_dir.clone())
+            Presenter::new(a, m, recipe_arc_for_args(git, args)?, tddy_data_dir.clone())
         }
         None => {
             let m = args
@@ -3124,16 +3139,19 @@ fn run_full_workflow_tui(
             Presenter::new(
                 "claude",
                 m,
-                recipe_arc_for_args(args)?,
+                recipe_arc_for_args(git, args)?,
                 tddy_data_dir.clone(),
             )
         }
     }
     .with_broadcast(event_tx.clone())
     .with_intent_sender(intent_tx.clone())
-    .with_recipe_resolver(Arc::new(|name: &str| {
-        crate::resolve_workflow_recipe_from_cli_name(name.trim())
-    }));
+    .with_recipe_resolver({
+        let recipe_git = git.clone();
+        Arc::new(move |name: &str| {
+            crate::resolve_workflow_recipe_from_cli_name(&recipe_git, name.trim())
+        })
+    });
     // Persist + broadcast the agent's own tool calls for this session (served live by the coder
     // participant's `StreamSessionActivity`).
     if let Some(dir) = args.session_dir.clone() {
@@ -3181,7 +3199,9 @@ fn run_full_workflow_tui(
                         opencode_cli: opencode_path_for_factory.as_deref(),
                     },
                     &tools_dir_for_factory,
-                    Arc::new(tddy_actions::tool::ProcessToolHost),
+                    Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                    )),
                     &specialized_agent_defs_for_factory,
                     provider_route_for_factory.clone(),
                 )
@@ -3515,9 +3535,15 @@ fn run_full_workflow_tui(
             .enable_all()
             .build()
             .expect("tokio runtime");
+        let framing = tddy_core::toolcall::stdio_framing()?;
         rt.block_on(async move {
-            let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_process_stdio(service);
-            endpoint.run().await;
+            let connection = framing.open(
+                Box::new(tokio::io::stdin()),
+                Box::new(tokio::io::stdout()),
+                Arc::new(service),
+                tddy_rpc::RequestTransport::Pipe,
+            );
+            connection.run.await;
         });
         shutdown.store(true, Ordering::Relaxed);
     } else {
@@ -3586,7 +3612,7 @@ fn run_full_workflow_plain(
     let agent_str = resolve_agent_for_full_workflow_plain(args)?;
     let backend = create_backend_for_args(git, args, &agent_str)?;
 
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let mut session_dir = args.session_dir.clone().context("session directory")?;
     if recipe.uses_primary_session_document()
         && recipe
@@ -3596,6 +3622,7 @@ fn run_full_workflow_plain(
         tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &session_dir)
             .context("create session dir")?;
         run_plan_bootstrap_in_session_dir(
+            git,
             args,
             session_dir.as_path(),
             backend.clone(),
@@ -3629,6 +3656,7 @@ fn run_full_workflow_plain(
             .to_string();
         if !input.is_empty() {
             session_dir = run_plan_to_complete(
+                git,
                 args,
                 backend.clone(),
                 &input,
@@ -3773,6 +3801,7 @@ fn run_full_workflow_plain(
                                 break;
                             }
                             run_plan_refinement(
+                                git,
                                 args,
                                 &backend_for_refine,
                                 &rt,
@@ -3804,6 +3833,7 @@ fn run_full_workflow_plain(
 /// run before the full workflow. The directory is the resolved CLI session path (including
 /// explicit `--session-dir`), not a newly allocated UUID folder.
 fn run_plan_bootstrap_in_session_dir(
+    git: &GitProgram,
     args: &Args,
     session_dir: &Path,
     backend: SharedBackend,
@@ -3816,7 +3846,7 @@ fn run_plan_bootstrap_in_session_dir(
         anyhow::bail!("empty feature description");
     }
     let output_dir_for_ctx = resolve_agent_repo_root(args).context("resolve agent repo root")?;
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let start_goal_id = recipe.start_goal();
     let start_g = start_goal_id.as_str();
     let init_cs = tddy_core::changeset::Changeset {
@@ -3865,11 +3895,12 @@ fn run_plan_bootstrap_in_session_dir(
             c.insert("feature_input".to_string(), serde_json::json!(input));
         },
     );
-    run_goal_plain(args, backend, start_g, ctx, false, shutdown)?;
+    run_goal_plain(git, args, backend, start_g, ctx, false, shutdown)?;
     Ok(())
 }
 
 fn run_plan_to_complete(
+    git: &GitProgram,
     args: &Args,
     backend: SharedBackend,
     input: &str,
@@ -3888,15 +3919,16 @@ fn run_plan_to_complete(
             c.insert("feature_input".to_string(), serde_json::json!(input));
         },
     );
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let start_goal_id = recipe.start_goal();
     let start_g = start_goal_id.as_str();
-    run_goal_plain(args, backend, start_g, ctx, false, shutdown)?;
+    run_goal_plain(git, args, backend, start_g, ctx, false, shutdown)?;
     Ok(session_dir.clone())
 }
 
 /// Run plan refinement: re-run the plan goal with feedback, handling clarification.
 fn run_plan_refinement(
+    git: &GitProgram,
     args: &Args,
     backend: &SharedBackend,
     rt: &tokio::runtime::Runtime,
@@ -3907,7 +3939,7 @@ fn run_plan_refinement(
         .ok()
         .and_then(|c| c.initial_prompt.clone())
         .unwrap_or_else(|| "feature".to_string());
-    let recipe = recipe_arc_for_args(args)?;
+    let recipe = recipe_arc_for_args(git, args)?;
     let refine_goal = recipe.plan_refinement_goal();
     let refine_tag = refine_goal.as_str();
     let session_id_for_refine = read_changeset(session_dir)
@@ -4404,7 +4436,11 @@ mod changeset_agent_resume_tests {
             work_item_base: None,
         };
 
-        apply_agent_from_changeset_if_needed(&mut args).expect("apply");
+        apply_agent_from_changeset_if_needed(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &mut args,
+        )
+        .expect("apply");
 
         assert_eq!(args.agent.as_deref(), Some("cursor"));
 
@@ -4592,7 +4628,8 @@ mod start_goal_for_session_continue_contract_tests {
 
     #[test]
     fn tdd_failed_after_green_implementing_resumes_green() {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(
             recipe.as_ref(),
             &failed_after_green_implementing_tdd(),
@@ -4605,7 +4642,8 @@ mod start_goal_for_session_continue_contract_tests {
         let mut cs = Changeset::default();
         cs.state.current = WorkflowState::new("Failed");
         cs.state.history.clear();
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("interview"));
     }
@@ -4634,7 +4672,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t4".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4657,7 +4696,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("acceptance-tests"));
     }
@@ -4682,7 +4722,8 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t3".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4695,7 +4736,8 @@ mod start_goal_for_session_continue_contract_tests {
             state: WorkflowState::new("GreenImplementing"),
             at: "t".into(),
         });
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> =
+            Arc::new(TddRecipe::new(tddy_workspace_bins::git_stub::git_program()));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("green"));
     }
@@ -4714,7 +4756,9 @@ mod start_goal_for_session_continue_contract_tests {
                 at: "t2".into(),
             },
         ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe);
+        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
+            tddy_workspace_bins::git_stub::git_program(),
+        ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
         assert_eq!(g, GoalId::new("reproduce"));
     }

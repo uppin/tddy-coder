@@ -23,7 +23,7 @@ use tddy_acp::mapping::{
     execution_status_to_stop_reason, presenter_event_to_session_update,
     progress_event_to_session_update,
 };
-use tddy_core::output::{create_session_dir_with_id, SESSIONS_SUBDIR};
+use tddy_core::output::{create_session_dir_with_id_on, SESSIONS_SUBDIR};
 use tddy_core::presenter::WorkflowEvent;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::workflow::session::workflow_engine_storage_dir;
@@ -202,10 +202,12 @@ impl acp::Agent for AcpAgent {
         _args: acp::NewSessionRequest,
     ) -> Result<acp::NewSessionResponse, acp::Error> {
         let session_id = uuid::Uuid::now_v7().to_string();
-        create_session_dir_with_id(&self.data_dir, &session_id).map_err(|e| {
-            log::error!("[acp] new_session create dir failed: {e}");
-            acp::Error::internal_error()
-        })?;
+        create_session_dir_with_id_on(&tddy_fs::DiskFs, &self.data_dir, &session_id).map_err(
+            |e| {
+                log::error!("[acp] new_session create dir failed: {e}");
+                acp::Error::internal_error()
+            },
+        )?;
         Ok(acp::NewSessionResponse::new(acp::SessionId::new(
             session_id,
         )))

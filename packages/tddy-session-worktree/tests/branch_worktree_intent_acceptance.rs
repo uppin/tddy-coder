@@ -6,7 +6,7 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset::changeset::{write_changeset, Changeset};
 use tddy_session_worktree::worktree::{
-    create_worktree, setup_worktree_for_session_with_integration_base,
+    create_worktree_on, setup_worktree_for_session_with_integration_base,
 };
 
 fn scratch(label: &str) -> PathBuf {
@@ -87,8 +87,9 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     init_repo_with_main(&repo);
-    let _first = create_worktree(
+    let _first = create_worktree_on(
         &git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         "dup",
         "feature/dup",
@@ -97,8 +98,9 @@ fn worktree_reuse_confirmation_required_when_path_exists() {
     .expect("first add");
 
     // When
-    let err = create_worktree(
+    let err = create_worktree_on(
         &git_program(),
+        &tddy_fs::DiskFs,
         &repo,
         "dup",
         "feature/other",

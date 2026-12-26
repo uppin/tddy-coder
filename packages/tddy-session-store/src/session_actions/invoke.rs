@@ -6,13 +6,13 @@ use log::{debug, info};
 use serde_json::Value;
 
 use super::error::SessionActionsError;
-use super::manifest::{parse_action_manifest_file, ActionManifest};
+use super::manifest::{parse_action_manifest_file_on, ActionManifest};
 use super::paths::resolve_action_manifest_path;
 use super::runtime::run_manifest_blocking;
 use super::summary::{invocation_record_summary_value, parse_test_summary_from_process_output};
 use super::validate::validate_action_arguments_json;
 use crate::session_actions::arch::ensure_action_architecture;
-use crate::session_actions::paths::resolve_allowlisted_path;
+use crate::session_actions::paths::resolve_allowlisted_path_on;
 
 /// Apply **`result_kind: test_summary`** post-processing to an invoke record (same contract as CLI).
 pub fn finalize_invocation_record(
@@ -40,12 +40,14 @@ pub fn finalize_invocation_record(
 /// This consolidates the CLI `invoke_action_inner` logic so it can be called from both the
 /// `tddy-tools` CLI (local fallback) and the `TDDY_SOCKET` relay listener (relay path).
 ///
+/// - `fs`: the filesystem port the manifest and path checks go through.
 /// - `session_dir`: session directory (for session-overlay manifest lookup and allowlist root).
 /// - `store_root`: per-repo store root (e.g. `~/.tddy/actions/<repo-key>/`); `None` disables store lookup.
 /// - `repo_root`: working directory for the command subprocess and second allowlist root.
 /// - `action_id`: relative path identifier (e.g. `packages/foo/build` or just `run-tests`).
 /// - `data_json`: JSON-encoded arguments object (validated against `input_schema`).
 pub fn invoke_action_core(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: Option<&Path>,
     store_root: Option<&Path>,
     repo_root: Option<&Path>,
@@ -53,7 +55,7 @@ pub fn invoke_action_core(
     data_json: &str,
 ) -> Result<serde_json::Value, SessionActionsError> {
     let manifest_path = resolve_action_manifest_path(session_dir, store_root, action_id)?;
-    let manifest = parse_action_manifest_file(&manifest_path)?;
+    let manifest = parse_action_manifest_file_on(fs, &manifest_path)?;
     let args: serde_json::Value = serde_json::from_str(data_json)
         .map_err(|e| SessionActionsError::InvalidInvokeJson(e.to_string()))?;
 
@@ -66,7 +68,7 @@ pub fn invoke_action_core(
             ))
         })?;
         let session_for_allowlist = session_dir.unwrap_or_else(|| Path::new(".")).to_path_buf();
-        resolve_allowlisted_path(&session_for_allowlist, repo_root, v, "output_binding")?;
+        resolve_allowlisted_path_on(fs, &session_for_allowlist, repo_root, v, "output_binding")?;
     }
 
     ensure_action_architecture(&manifest.architecture)?;

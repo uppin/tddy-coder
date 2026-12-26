@@ -33,7 +33,7 @@ fn errors_when_built_without_the_local_model_feature() {
     let data = tempfile::tempdir().expect("tempdir");
 
     // When — asking for the production embedder
-    let result = production_embedder(data.path());
+    let result = production_embedder(&tddy_fs_testing::DiskFs, data.path());
 
     // Then — it is an error (no embedder can be produced in this build), not a silent stub
     assert!(

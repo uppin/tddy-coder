@@ -385,6 +385,7 @@ impl LaunchSessions {
         self.remove_the_target_worktree(session_token, session_dir)
             .await?;
         tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
+            &self.git_program()?,
             os_user,
             &sessions_base,
             session_id,

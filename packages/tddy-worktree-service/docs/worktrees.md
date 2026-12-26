@@ -34,6 +34,30 @@ its sibling modules, so every `worktrees::…` path resolves: `worktree_sizes.rs
 and its sizes file), `worktree_stats_cache.rs` (`WorktreeStatsCache` and its cache file) and
 `worktree_diff.rs` (numstat, diff rows, `project_worktree_snapshot`).
 
+## Bazel caches (`bazel_cache`)
+
+Bazel's output base for a worktree lies outside it, so removing the worktree does not free it.
+`remove_worktree_under_repo`, `force_remove_worktree_under_repo` and `clean_worktree_under_repo` call
+**`bazel_cache::release_on_this_host(worktree)`** once they have succeeded;
+`target_worktrees::{force_remove_worktree_via_shell, remove_session_worktree_via_shell,
+clean_target_worktree}` call **`bazel_cache::release_via_shell(shell, worktree)`**, which reaches a session
+target or another OS user's account. A worktree left intact is not released. Neither call returns an error:
+a cache that could not be deleted is logged and costs disk, not the removal.
+
+**`bazel_cache::collect_periodically()`** collects this host's orphaned output bases and aged disk-cache
+entries every hour. `tddy-daemon` runs it with its other background loops.
+
+All of them run `src/bazel_cache_gc.sh`, embedded with `include_str!`. It is POSIX `sh` for Linux and macOS,
+because it is also sent over a shell to machines with no checkout and no tddy binary (`sh -s -- release
+<worktree>`, the script on stdin), and is linked as `scripts/bazel-cache-gc.sh`. What it deletes and its
+settings: [bazel.md § Keeping them from filling the disk](../../../docs/dev/guides/bazel.md#keeping-them-from-filling-the-disk).
+Two of its rules matter to a caller:
+
+- An output base is renamed to `<md5>.tddy-expunged.<pid>` before it is deleted. `release` deletes it in the
+  background; what an interrupted deletion leaves is finished by the next `sweep`.
+- A server counts as running only when the process in `server/server.pid.txt` names this output base in its
+  command line, so a reused pid does not keep an orphan for ever. A `ps` that cannot answer counts as running.
+
 ## Lazy per-worktree disk size (`WorktreeSizeCalculator`)
 
 The expensive directory-size walk is computed **lazily, per worktree, and centrally rate-limited** rather than in the eager project-wide sweep of `WorktreeStatsCache`:

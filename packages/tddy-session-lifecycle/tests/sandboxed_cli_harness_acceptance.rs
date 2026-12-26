@@ -189,6 +189,7 @@ fn a_sandboxed_start_on_the_meta_account(session_type: &str, model: &str) -> Sta
 async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -240,6 +241,7 @@ async fn a_sandboxed_opencode_session_runs_in_its_jail_on_the_provider_account()
 async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -274,6 +276,7 @@ async fn a_sandboxed_muse_session_runs_in_its_jail_on_the_provider_account() {
 async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the_account() {
     #[cfg(target_os = "linux")]
     if !tddy_sandbox_cgroups::unprivileged_userns_available() {
+        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
         return;
     }
 
@@ -421,7 +424,7 @@ fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     Arc::new(HostCodingAgents::new(
         registry,
         Arc::new(
-            a_tool_host()
+            a_tool_host(std::sync::Arc::new(tddy_fs::DiskFs))
                 .with_path(vec![tool_bin])
                 .with_home(home)
                 .build(),

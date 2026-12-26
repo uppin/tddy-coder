@@ -37,7 +37,7 @@ pub struct ToolDef {
     #[serde(default)]
     pub run: Option<RunSection>,
     /// Owner-validated sections, keyed by owner name (`coding_agent`). `tddy-actions` never reads
-    /// one: [`super::ToolRegistry::load_with_owners`] hands each section to the
+    /// one: [`super::ToolRegistry::load_with_owners_on`] hands each section to the
     /// [`super::ExtensionOwner`] of that name, and refuses a section no owner claims.
     #[serde(default)]
     pub extensions: BTreeMap<String, serde_yaml::Value>,

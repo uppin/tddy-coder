@@ -211,6 +211,7 @@ impl BuildContext {
         );
         let remote_git_server = tddy_service::RemoteGitServiceServer::new(
         tddy_session_lifecycle::remote_git_service::RemoteGitServiceImpl::new_with_pack_execution_resolver(
+            self.git.clone(),
             remote_git_user_resolver.clone(),
             projects_dir_resolver,
             config_arc.clone(),
@@ -269,6 +270,7 @@ impl BuildContext {
         self.identity
             .rpc_entries
             .push(tddy_bsp::build_bsp_service_entry(
+                std::sync::Arc::new(tddy_fs::DiskFs),
                 bsp_session_resolver,
                 tddy_data_dir.clone(),
             ));

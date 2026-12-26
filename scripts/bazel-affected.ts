@@ -70,8 +70,16 @@ const FULL_REBUILD_FILES: ReadonlyMap<string, string> = new Map([
   ["REPO.bazel", "the repository's defaults and ignored directories"],
   ["BUILD.bazel", "the root package (workspace members, exported manifests)"],
   ["Cargo.lock", "the third-party crate resolution"],
+  ["scripts/bazel-capabilities.sh", "what the runner the check drives asks of the host"],
   ["scripts/bazel-affected.ts", "the target selection itself"],
   ["scripts/bazel-acceptance.sh", "the runner the check drives"],
+  ["scripts/bazel-run.sh", "how the check's scripts run Bazel"],
+  ["scripts/bazel-shards.ts", "the split of the selection into shards"],
+  ["scripts/bazel-junit.ts", "the check's test report"],
+  ["scripts/bazel-release-check.sh", "the check of the release build"],
+  // `manual`, so no selection builds them: a change to the canary is proven only by running the check.
+  ["tools/release-canary/BUILD.bazel", "the canary of the release build check"],
+  ["tools/release-canary/debug_only_call.rs", "the canary of the release build check"],
   ["scripts/real-git.ts", "the git the selection reads the diff with"],
   [".github/workflows/bazel.yml", "the Bazel check itself"],
   [".github/workflows/build-gate.yml", "the gate that decides whether the check runs"],
@@ -148,7 +156,11 @@ const NOT_A_CAPABILITY = new Set(["external", "no-sandbox", "nonhermetic", "manu
 const isTest = (rule: Rule) => rule.kind.endsWith("_test");
 const isManual = (rule: Rule) => rule.tags.includes("manual");
 const isNonhermetic = (rule: Rule) => rule.tags.includes("nonhermetic");
-const capabilityTag = (rule: Rule) => rule.tags.find((t) => !NOT_A_CAPABILITY.has(t)) ?? "nonhermetic";
+/** A test may carry several: a jail test is a `cgroups` test on Linux and a `seatbelt` test on macOS. */
+const capabilityTags = (rule: Rule) => {
+  const tags = rule.tags.filter((t) => !NOT_A_CAPABILITY.has(t));
+  return tags.length > 0 ? tags : ["nonhermetic"];
+};
 const sorted = (values: Iterable<string>) => [...values].sort();
 
 /** The labels a change list seeds: changed inputs, and whole packages for deletions and BUILD files. */
@@ -215,7 +227,7 @@ function split(mode: Selection["mode"], reason: string, seeds: string[], rules: 
     test: sorted(kept.filter((r) => isTest(r) && !isNonhermetic(r)).map((r) => r.label)),
     nonhermetic: kept
       .filter((r) => isTest(r) && isNonhermetic(r))
-      .map((r) => ({ tag: capabilityTag(r), label: r.label }))
+      .flatMap((r) => capabilityTags(r).map((tag) => ({ tag, label: r.label })))
       .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
   };
 }

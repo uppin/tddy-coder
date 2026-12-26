@@ -286,6 +286,12 @@ fn main() {
 
 async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     let connector = room_connector();
+    // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
+    tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
+    tddy_tools::session_tool_client::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
+
     // Once, before anything dispatches: a split session's tool calls, roster and conversation calls
     // all join their room through the tool client's transport.
     tddy_tools::session_tool_client::install_room_connector(Arc::clone(&connector))
@@ -314,8 +320,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::PersistChangesetWorkflow(s)) => cli::run_persist_changeset_workflow(s)?,
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(s).await?,
-        Some(Subcommand::BuildList(s)) => tddy_bsp::build_cli::run_build_list(s).await?,
-        Some(Subcommand::Build(s)) => tddy_bsp::build_cli::run_build(s).await?,
+        Some(Subcommand::BuildList(s)) => {
+            tddy_bsp::build_cli::run_build_list(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+        }
+        Some(Subcommand::Build(s)) => {
+            tddy_bsp::build_cli::run_build(std::sync::Arc::new(tddy_fs::DiskFs), s).await?
+        }
         Some(Subcommand::PtyRelay(s)) => pty_relay::run_pty_relay(*s, connector).await?,
         Some(Subcommand::Remote(s)) => remote_cli::run_remote(s).await?,
         Some(Subcommand::SessionHook(s)) => session_hook::run_session_hook(s).await,

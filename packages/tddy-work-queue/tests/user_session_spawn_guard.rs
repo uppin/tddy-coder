@@ -1,5 +1,5 @@
 //! Spawn guard over `tddy-work-queue` production code: every in-process `Command::new` /
-//! `CommandBuilder::new` / `.spawn_command` / `git_command` site must be explicitly accounted for
+//! `CommandBuilder::new` / `.spawn_command` / `git_command` / `GitProgram` command site must be explicitly accounted for
 //! here so no new daemon-side spawn against a user's repository slips in unnoticed on supervised
 //! hosts.
 
@@ -7,11 +7,13 @@ use std::path::Path;
 
 use tddy_fs_testing::{production_code_in, ProductionLine};
 
-const LOCAL_PROCESS: [&str; 4] = [
+const LOCAL_PROCESS: [&str; 6] = [
     "Command::new(",
     "CommandBuilder::new(",
     ".spawn_command(",
     "git_command(",
+    ".command()",
+    ".tokio_command()",
 ];
 
 struct Allowed {
@@ -23,7 +25,7 @@ struct Allowed {
 const ALLOWED: &[Allowed] = &[
     Allowed {
         file: "src/chain_health_reads.rs",
-        code: "let out = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): PR-stack chain health git read runs in-process",
     },
     Allowed {
@@ -33,22 +35,22 @@ const ALLOWED: &[Allowed] = &[
     },
     Allowed {
         file: "src/commit_flow.rs",
-        code: "tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): PR-stack commit-flow git operation runs in-process",
     },
     Allowed {
         file: "src/git_ops.rs",
-        code: "tddy_git_exec::git_command()",
+        code: "git.command()",
         reason: "known debt (tddy-userd): PR-stack git operation runs in-process",
     },
     Allowed {
         file: "src/git_ops.rs",
-        code: "let mut cmd = tddy_git::remote_git_command(",
+        code: "let mut cmd = tddy_git::remote_git_command(git, dir, &tddy_git::GitRemoteSshEnv::ambient())",
         reason: "known debt (tddy-userd): PR-stack remote git operation runs in-process",
     },
     Allowed {
         file: "src/item_ops/repoint.rs",
-        code: "let expected_sha = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): PR-stack repoint git read runs in-process",
     },
 ];

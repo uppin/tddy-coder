@@ -293,6 +293,20 @@ modules' production edges went 21 → 15.
 `tddy-metrics/api` and `tddy-automations/api`, and the tests-only parts `tddy-metrics-store/whole` and
 `tddy-process-capture/whole`.
 
+`#flat-deps 6/15` (`#1376`) deleted 9 rows (`P412`, `P429`, `P450`, `P470`, `P481`, `P485`, `P496`, `P510`, `P538`):
+557 → 548 `P` rows; the `T` rows stay at 55. `tddy-fs`'s fan-in from other deep modules' production edges went
+58 → 49. `tddy-supervisor` keeps `P552`: it is its own program, so its row is cut by the node that moves program
+binaries into wiring parts.
+
+`#flat-deps 4/15` (`#1374`) deleted 9 rows onto `tddy-stdio` (`P423`, `P435`, `P444`, `P456`, `P467`, `P543`, `P563`,
+`P566`, `T69`): 548 → 540 `P` rows and 55 → 54 `T` rows. It added the contract part `tddy-stdio-contract`, the library
+for tests `tddy-stdio-testing` and the tests-only part `tddy-tools/whole`, and `tddy-stdio`'s fan-in from other deep
+modules' production edges went 12 → 4. `P553`, `P478` and `P508` stay: those crates are programs of their own.
+
+`#flat-deps 7/15` (`#1377`) deleted 12 rows (`P419`, `P492`, `P517`, `P519`, `P524`, `P534`, `P548`, `P560`, `P570`,
+`P574`, `P576`, `T63`): 540 → 529 `P` rows and 54 → 53 `T` rows. `tddy-git-exec`'s fan-in from other deep modules'
+production edges went 15 → 4 (`P439`, `P462`, `P528`, `P541`).
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

@@ -170,8 +170,7 @@ impl DaemonCodingAgentLauncher {
         serde_json::to_vec_pretty(&pointer)
             .map_err(|e| e.to_string())
             .and_then(|contents| {
-                tddy_core::atomic_file::write_atomic_with_mode(&path, contents, 0o600)
-                    .map_err(|e| e.to_string())
+                tddy_fs::write_atomic_with_mode(&path, contents, 0o600).map_err(|e| e.to_string())
             })
             .and_then(|()| {
                 tddy_core::session_pointer::write_session_tools_wrapper(

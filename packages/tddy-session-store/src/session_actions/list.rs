@@ -60,24 +60,10 @@ pub struct ActionSummary {
 /// Session-overlay entries win over store entries when both share the same relative `path`.
 ///
 /// Returns `SessionActionsError::MissingActionsDir` only when **no** root is available at all.
-pub fn list_action_summaries(
-    session_dir: Option<&Path>,
-    repo_root: Option<&Path>,
-    tddy_data_dir: &Path,
-    query: &DiscoveryQuery,
-) -> Result<ActionListResult, SessionActionsError> {
-    list_action_summaries_on(
-        &tddy_fs::DiskFs,
-        session_dir,
-        repo_root,
-        tddy_data_dir,
-        query,
-    )
-}
-
-/// [`list_action_summaries`] through the filesystem port.
+///
+/// `fs` is the filesystem port it goes through.
 pub fn list_action_summaries_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: Option<&Path>,
     repo_root: Option<&Path>,
     tddy_data_dir: &Path,
@@ -160,20 +146,20 @@ pub fn list_action_summaries_on(
 }
 
 /// `Path::is_dir` through the port: a symlink to a directory counts, as it does on disk.
-fn is_dir_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
-    is_kind_on(fs, path, tddy_fs::FsKind::Dir)
+fn is_dir_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
+    is_kind_on(fs, path, tddy_fs_contract::FsKind::Dir)
 }
 
 /// `Path::is_file` through the port: a symlink to a file counts, as it does on disk.
-fn is_file_on(fs: &dyn tddy_fs::Fs, path: &Path) -> bool {
-    is_kind_on(fs, path, tddy_fs::FsKind::File)
+fn is_file_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> bool {
+    is_kind_on(fs, path, tddy_fs_contract::FsKind::File)
 }
 
-fn is_kind_on(fs: &dyn tddy_fs::Fs, path: &Path, kind: tddy_fs::FsKind) -> bool {
+fn is_kind_on(fs: &dyn tddy_fs_contract::Fs, path: &Path, kind: tddy_fs_contract::FsKind) -> bool {
     match fs.metadata(path).map(|meta| meta.kind) {
         Ok(found) if found == kind => true,
         // The port reports a symlink as such; `Path::{is_dir, is_file}` follow it.
-        Ok(tddy_fs::FsKind::Symlink) => fs
+        Ok(tddy_fs_contract::FsKind::Symlink) => fs
             .canonicalize(path)
             .and_then(|target| fs.metadata(&target))
             .map(|meta| meta.kind == kind)
@@ -191,7 +177,7 @@ fn is_kind_on(fs: &dyn tddy_fs::Fs, path: &Path, kind: tddy_fs::FsKind) -> bool 
 /// followed. A root holding glob metacharacters (`[`, `*`) is walked literally now — glob read
 /// them as a pattern.
 fn collect_from_root_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     search_root: &Path,
     rel_base: &Path,
     query: &DiscoveryQuery,
@@ -211,19 +197,19 @@ fn collect_from_root_on(
         };
         for abs_path in entries {
             match fs.metadata(&abs_path).map(|meta| meta.kind) {
-                Ok(tddy_fs::FsKind::Dir) => stack.push(abs_path),
-                Ok(tddy_fs::FsKind::File) | Ok(tddy_fs::FsKind::Symlink) => {
+                Ok(tddy_fs_contract::FsKind::Dir) => stack.push(abs_path),
+                Ok(tddy_fs_contract::FsKind::File) | Ok(tddy_fs_contract::FsKind::Symlink) => {
                     collect_manifest_on(fs, rel_base, query, by_path, &abs_path);
                 }
                 // A socket is an endpoint, not a manifest; an unreadable entry is skipped.
-                Ok(tddy_fs::FsKind::Socket) | Err(_) => continue,
+                Ok(tddy_fs_contract::FsKind::Socket) | Err(_) => continue,
             }
         }
     }
 }
 
 fn collect_manifest_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     rel_base: &Path,
     query: &DiscoveryQuery,
     by_path: &mut HashMap<String, ActionSummary>,

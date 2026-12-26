@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_lsp::registry::workspace_root_within;
+use tddy_lsp::registry::workspace_root_within_on;
 use tddy_lsp::{LanguageId, LaunchSpec, LspError};
 
 use super::RustBackend;
@@ -92,7 +92,7 @@ impl LanguageSupport for RustSupport {
                 absolute.display()
             )));
         };
-        workspace_root_within(directory, root)
+        workspace_root_within_on(&tddy_fs::DiskFs, directory, root)
     }
 
     /// The backend over a live server's shared client, or over no server for the static tier.

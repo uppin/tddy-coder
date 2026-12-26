@@ -62,6 +62,10 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          # The profile a manual run asked for (ci.yml's `profile` input); empty on every other event
+          # and caller. `github.event.inputs`, not `inputs`: a reusable workflow's `inputs` are its
+          # own, not those of the dispatch that started the run.
+          ASKED: ${{ github.event.inputs.profile }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |

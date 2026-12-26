@@ -789,23 +789,35 @@ mod tests {
 
     /// Run the generated wrapper against a stand-in for rustc that echoes the
     /// arguments it was handed, so these assert real shell behaviour.
+    ///
+    /// Nothing here execs a file this process wrote itself. `ensure_rustc_wrapper`
+    /// holds a write fd to the wrapper while it writes, and a sibling test that
+    /// forks in that window hands the fd to its child; Linux then refuses an
+    /// `execve` of the wrapper with ETXTBSY for as long as that child lives (seen
+    /// on master CI). So the wrapper is run by `sh`, which only reads it, with its
+    /// execute bit (what cargo needs) asserted separately, and the stand-in rustc
+    /// the wrapper execs is written through a child process, so no write fd to it
+    /// ever exists here.
     fn wrapper_output(crate_name: &str, args: &[&str]) -> String {
         let dir = tempfile::tempdir().expect("tempdir");
         let wrapper = ensure_rustc_wrapper(&tddy_fs_testing::DiskFs, dir.path(), crate_name)
             .expect("wrapper");
-        let fake_rustc = dir.path().join("fake-rustc");
-        std::fs::write(
-            &fake_rustc,
-            "#!/usr/bin/env sh\nfor a in \"$@\"; do echo \"$a\"; done\n",
-        )
-        .expect("write");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&fake_rustc, std::fs::Permissions::from_mode(0o755))
-                .expect("chmod");
+            let mode = std::fs::metadata(&wrapper)
+                .expect("stat")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o755, "cargo execs the wrapper");
         }
-        let out = Command::new(&wrapper)
+        let fake_rustc = dir.path().join("fake-rustc");
+        tddy_sandbox_fixtures::executable_script::write_executable_script(
+            &fake_rustc,
+            "#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done\n",
+        );
+        let out = Command::new("sh")
+            .arg(&wrapper)
             .arg(&fake_rustc)
             .args(args)
             .output()

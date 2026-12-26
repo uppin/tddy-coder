@@ -1,4 +1,5 @@
 use tddy_daemon_kernel::trim_to_option;
+use tddy_git_exec_contract::GitProgram;
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -42,12 +43,14 @@ pub async fn index_session_worktree(
     worktree_path: &Path,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    let embedder = tddy_semantic_index::production_embedder(tddy_data_dir).map_err(|e| {
-        Status::failed_precondition(format!(
-            "semantic index requested but no embedder is available: {e}"
-        ))
-    })?;
+    let embedder = tddy_semantic_index::production_embedder(&tddy_fs::DiskFs, tddy_data_dir)
+        .map_err(|e| {
+            Status::failed_precondition(format!(
+                "semantic index requested but no embedder is available: {e}"
+            ))
+        })?;
     tddy_semantic_index::semantic_index::run_semantic_index_blocking(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         worktree_path,
         session_dir,
         embedder,
@@ -459,6 +462,7 @@ pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_core::GitRemoteSshEnv {
 /// offered ssh only the encrypted key file it cannot unlock — the clone had settled the key
 /// into the agent, and the fetch that followed it never reached that agent.
 pub async fn create_session_worktree(
+    git: &GitProgram,
     timeout: Duration,
     op_label: &'static str,
     repo_root: &Path,
@@ -477,11 +481,11 @@ pub async fn create_session_worktree(
     let repo_root = repo_root.to_path_buf();
     let session_dir = session_dir.to_path_buf();
     let os_user = os_user.to_string();
+    let git = git.clone();
     spawn_blocking_with_timeout(timeout, op_label, move || {
         // Resolved here, not on the async runtime: looking for the agent probes sockets,
         // and a slow one must not park a runtime worker outside the spawn deadline.
         let ssh_env = git_remote_ssh_env_for(&os_user);
-        let git = tddy_git_exec::resolved_git_program()?;
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
             &repo_root,
@@ -561,6 +565,7 @@ pub async fn await_supervised_with_timeout<T>(
 /// `git push -u <remote> <branch>` from the worktree, and records `Changeset.remote_pushed = true`.
 /// A push failure fails the session start — no silent fallback.
 pub async fn push_new_branch_to_origin_if_requested(
+    git: &GitProgram,
     create_remote_branch: bool,
     intent: BranchWorktreeIntent,
     session_dir: &Path,
@@ -606,6 +611,7 @@ pub async fn push_new_branch_to_origin_if_requested(
     let session_dir = session_dir.to_path_buf();
     let worktree_path = worktree_path.to_path_buf();
     let os_user = os_user.to_string();
+    let git = git.clone();
     spawn_blocking_with_timeout(
         timeout,
         "StartSession: push new branch to remote",
@@ -617,7 +623,6 @@ pub async fn push_new_branch_to_origin_if_requested(
                 .branch
                 .clone()
                 .ok_or_else(|| anyhow::anyhow!("no branch recorded after worktree setup"))?;
-            let git = tddy_git_exec::resolved_git_program()?;
             // Resolve the remote from the persisted integration base ref (`<remote>/<branch>`),
             // falling back to main-worktree detection then `origin` as the last resort.
             let remote = cs

@@ -86,6 +86,7 @@ async fn blocking_index_writes_the_database_to_the_session_dir_and_returns_its_p
     let db_path = timeout(
         Duration::from_secs(5),
         run_semantic_index_blocking(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             worktree.path(),
             session.path(),
             StubEmbedder,
@@ -121,6 +122,7 @@ async fn blocking_index_aborts_with_an_error_when_indexing_fails() {
     let result = timeout(
         Duration::from_secs(5),
         run_semantic_index_blocking(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
             worktree.path(),
             session.path(),
             FailingEmbedder,

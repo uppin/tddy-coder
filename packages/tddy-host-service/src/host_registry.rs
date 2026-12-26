@@ -215,7 +215,7 @@ pub trait HostRegistry: Send + Sync {
 
 /// A [`HostRegistry`] persisted as one JSON file under a storage directory.
 ///
-/// The file is published through [`tddy_core::atomic_file`] rather than a hand-rolled
+/// The file is published through [`tddy_fs`] rather than a hand-rolled
 /// staging-file-plus-rename like the one the since-deleted GitHub token store used. That store, and
 /// the two others like it, were excluded from `atomic_file` because `write_atomic` only carries
 /// permission bits over from an *existing* target, so a credential file would be created at the

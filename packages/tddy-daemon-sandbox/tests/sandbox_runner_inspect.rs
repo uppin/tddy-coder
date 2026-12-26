@@ -34,6 +34,7 @@ fn tools_binary() -> PathBuf {
 #[test]
 #[ignore = "debugging script: prints seatbelt spawn diagnostics, asserts nothing"]
 fn sandbox_runner_inspect_seatbelt_spawn() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
     let scratch = project.join(".work");

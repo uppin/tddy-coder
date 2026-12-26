@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use tddy_core::session_actions::{
-    derive_repo_key, ensure_action_architecture, invoke_action_core, list_action_summaries,
+    derive_repo_key, ensure_action_architecture, invoke_action_core, list_action_summaries_on,
     parse_action_manifest_yaml, repo_actions_root, validate_authored_manifest, DiscoveryQuery,
     MAX_MANIFEST_BYTES,
 };
@@ -86,7 +86,8 @@ pub fn list_actions(session_dir: &Path, worktree: &Path, args: &Value) -> Result
             .map(|v| v as usize)
             .unwrap_or(0),
     };
-    let result = list_action_summaries(
+    let result = list_action_summaries_on(
+        &tddy_fs::DiskFs,
         Some(session_dir),
         Some(worktree),
         &resolve_tddy_data_dir(),
@@ -120,6 +121,7 @@ pub fn invoke_action(session_dir: &Path, worktree: &Path, args: &Value) -> Resul
         .unwrap_or_else(|_| worktree.to_path_buf());
     let store_root = repo_actions_root(&resolve_tddy_data_dir(), &derive_repo_key(&canon_worktree));
     invoke_action_core(
+        &tddy_fs::DiskFs,
         Some(session_dir),
         Some(store_root.as_path()),
         Some(&canon_worktree),

@@ -17,6 +17,7 @@ outcome logging) out of the grace/SIGKILL core, a `/code-restructuring` job of i
 | 2026-12-11 | 387 → 592 | first detection, at #1192's wrap gate; the file crossed the 500-line budget in this PR |
 | 2026-12-11 | 592 → 595 | re-measured at #1194's wrap gate; +3 is the `Shutdown` stop-cause this PR owns (variant + label + test entry), not capture growth; split still deferred for the reason below |
 | 2026-12-19 | 595 → 597 | #1249 (`#orch-git-ssh` 2/2): `spawn_termination` ends the session's token-file renewal before the stop (+2: the call and its comment). Measured to the first `#[cfg(test)]` on `origin/master` (`876280622`) and HEAD. Not split: the operator deferred the split on 2026-12-19 (`docs/dev/todo/2026-12-19-agent-launch-oversized-files-grown-by-token-renewal.md`) |
+| 2026-12-26 | 589 → 591 | a stop now waits for what it killed to be gone: the wait is a new child module, `terminate_task/exit.rs`; +2 here is its `mod` declaration. Measured to the first `#[cfg(test)]` |
 
 ## What the tool found
 

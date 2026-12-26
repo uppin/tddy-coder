@@ -16,6 +16,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
+use tddy_git_exec_contract::GitProgram;
 
 use uuid::Uuid;
 
@@ -653,8 +654,13 @@ pub struct SpawnResult {
 
 /// Clone a git repository as the given OS user. If `destination` already exists, skips clone.
 #[cfg(unix)]
-pub fn clone_as_user(os_user: &str, git_url: &str, destination: &Path) -> anyhow::Result<()> {
-    clone_as_user_with_env(os_user, git_url, destination, &[])
+pub fn clone_as_user(
+    git: &GitProgram,
+    os_user: &str,
+    git_url: &str,
+    destination: &Path,
+) -> anyhow::Result<()> {
+    clone_as_user_with_env(git, os_user, git_url, destination, &[])
 }
 
 /// Clone a git repository as the given OS user with extra environment variables carried into the
@@ -667,29 +673,39 @@ pub fn clone_as_user(os_user: &str, git_url: &str, destination: &Path) -> anyhow
 /// (no supervisor) sets them directly, having already dropped privilege to the target user.
 #[cfg(unix)]
 pub fn clone_as_user_with_env(
+    git: &GitProgram,
     os_user: &str,
     git_url: &str,
     destination: &Path,
     extra_env: &[(&str, &str)],
 ) -> anyhow::Result<()> {
     crate::clone_run::clone_with_progress(
+        git,
         &tddy_fs::DiskFs,
-        os_user,
-        git_url,
-        destination,
-        extra_env,
+        &crate::clone_run::CloneSpec {
+            os_user,
+            git_url,
+            destination,
+            env: extra_env,
+        },
         |_| {},
         |_| {},
     )
 }
 
 #[cfg(not(unix))]
-pub fn clone_as_user(_os_user: &str, _git_url: &str, _destination: &Path) -> anyhow::Result<()> {
+pub fn clone_as_user(
+    _git: &GitProgram,
+    _os_user: &str,
+    _git_url: &str,
+    _destination: &Path,
+) -> anyhow::Result<()> {
     anyhow::bail!("clone_as_user is only supported on Unix")
 }
 
 #[cfg(not(unix))]
 pub fn clone_as_user_with_env(
+    _git: &GitProgram,
     _os_user: &str,
     _git_url: &str,
     _destination: &Path,

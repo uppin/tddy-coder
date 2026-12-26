@@ -4,7 +4,7 @@
 
 mod common;
 
-use tddy_core::output::{create_session_dir_under, create_session_dir_with_id};
+use tddy_core::output::{create_session_dir_under_on, create_session_dir_with_id_on};
 
 #[test]
 fn grpc_daemon_session_path_matches_cli_layout_under_tddy_home() {
@@ -16,12 +16,14 @@ fn grpc_daemon_session_path_matches_cli_layout_under_tddy_home() {
     let sid_cli = "00000000-0000-7000-8000-00000000c111";
     let sid_grpc = "00000000-0000-7000-8000-00000000g222";
 
-    let cli_session = create_session_dir_with_id(&tmp, sid_cli).expect("cli-style session dir");
+    let cli_session = create_session_dir_with_id_on(&tddy_fs::DiskFs, &tmp, sid_cli)
+        .expect("cli-style session dir");
 
     // Then
     assert_eq!(cli_session, tmp.join("sessions").join(sid_cli));
 
-    let grpc_session = create_session_dir_under(&tmp, sid_grpc).expect("grpc-style session dir");
+    let grpc_session = create_session_dir_under_on(&tddy_fs::DiskFs, &tmp, sid_grpc)
+        .expect("grpc-style session dir");
     assert_eq!(grpc_session, tmp.join("sessions").join(sid_grpc));
 
     assert_eq!(

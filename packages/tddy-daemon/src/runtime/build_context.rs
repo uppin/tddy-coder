@@ -5,6 +5,7 @@ use super::identity::Identity;
 use super::integrations::{Plugins, Registries, RelayIdle, Telegram};
 use super::*;
 use tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry;
+use tddy_git_exec_contract::GitProgram;
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 
 /// The registry and room slot `#keyring` 6/9's sync engine is built over.
@@ -16,6 +17,8 @@ pub(super) type CredentialSyncRoom = (
 // TODO(restructure-engine): hand-written (D1) — the context struct that lets `build`'s groups
 // extract into methods that stay within the five-parameter limit.
 pub(super) struct BuildContext {
+    /// The git this daemon runs, resolved once by `runtime::build`.
+    pub(super) git: GitProgram,
     pub(super) config: DaemonConfig,
     pub(super) options: RuntimeOptions,
     pub(super) identity: Identity,
@@ -88,6 +91,7 @@ impl BuildContext {
         identity: Identity,
         index_supports: Arc<tddy_daemon_rpc::code_navigation::SupportRegistry>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
+        git: GitProgram,
     ) -> Self {
         // One metrics registry per runtime (never global), built exactly when the config asks
         // for the private listener that serves it, or when the metrics store needs one to
@@ -101,6 +105,7 @@ impl BuildContext {
             metrics.clone().map(|metrics| metrics as _),
         );
         let registries = Registries::open(
+            &git,
             &config,
             &identity.user_resolver,
             &identity.keys.tddy_data_dir,
@@ -135,11 +140,17 @@ impl BuildContext {
             metrics_sampler: None,
             freeze_watchdog: None,
         };
+        // The toolcall relay this process serves and dials speaks this framing. A host that builds
+        // the runtime more than once in one process keeps the first, which is the same one.
+        let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
+        let _ = tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing());
+        let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio::framing());
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {
             agent_tool_sockets.install_metrics(metrics.clone());
         }
         Self {
+            git,
             config,
             options,
             identity,
@@ -368,18 +379,22 @@ fn agent_tool_sockets_for_host(
     options: &RuntimeOptions,
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
     Arc::new(
-        tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(match options.host {
-            RuntimeHost::Embedded => {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded
-            }
-            RuntimeHost::Binary
-                if std::env::var_os(tddy_daemon_kernel::users_file::USERS_FILE_ENV).is_some() =>
-            {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised
-            }
-            RuntimeHost::Binary => {
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser
-            }
-        }),
+        tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
+            match options.host {
+                RuntimeHost::Embedded => {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded
+                }
+                RuntimeHost::Binary
+                    if std::env::var_os(tddy_daemon_kernel::users_file::USERS_FILE_ENV)
+                        .is_some() =>
+                {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised
+                }
+                RuntimeHost::Binary => {
+                    tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser
+                }
+            },
+            tddy_stdio::framing(),
+        ),
     )
 }

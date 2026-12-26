@@ -60,6 +60,7 @@ fn tools_binary() -> PathBuf {
 /// loopback ports and writes the gRPC ready marker.
 #[tokio::test]
 async fn sandbox_runner_writes_ready_marker_inside_seatbelt() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -172,6 +173,7 @@ async fn sandbox_runner_writes_ready_marker_inside_seatbelt() {
 /// PTY mode (`--pty-command`) still binds loopback gRPC and writes the ready marker.
 #[tokio::test]
 async fn generic_pty_runner_writes_ready_marker_inside_seatbelt() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -268,6 +270,7 @@ async fn generic_pty_runner_writes_ready_marker_inside_seatbelt() {
 /// **generic_pty_host_relay_streams_command_output**: generic PTY mode forwards bytes to the host relay.
 #[tokio::test]
 async fn generic_pty_host_relay_streams_command_output() {
+    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
     use bytes::Bytes;
     use tddy_daemon_sandbox::sandbox_session::connect_sandbox_session_client;
     use tddy_sandbox_runner::{run_host_relay, HostRelayConfig, NullToolHandler};

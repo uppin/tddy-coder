@@ -18,8 +18,13 @@ const TDDY_TOOLS_BINARY_ENV: &str = "TDDY_TOOLS_BINARY";
 pub fn host_coding_agents(tddy_data_dir: &Path) -> anyhow::Result<Arc<HostCodingAgents>> {
     let registry = load_agent_registry(&tddy_data_dir.join("tools"))
         .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
-    let agents = HostCodingAgents::try_new(registry, daemon_tool_host(Arc::new(ProcessToolHost)))
-        .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
+    let agents = HostCodingAgents::try_new(
+        registry,
+        daemon_tool_host(Arc::new(ProcessToolHost::new(std::sync::Arc::new(
+            tddy_fs::DiskFs,
+        )))),
+    )
+    .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
     Ok(Arc::new(agents))
 }
 
@@ -36,7 +41,9 @@ pub fn no_coding_agents() -> Arc<HostCodingAgents> {
     .expect("the built-in session tool files load");
     Arc::new(HostCodingAgents::new(
         session_tools,
-        daemon_tool_host(Arc::new(ProcessToolHost)),
+        daemon_tool_host(Arc::new(ProcessToolHost::new(std::sync::Arc::new(
+            tddy_fs::DiskFs,
+        )))),
     ))
 }
 

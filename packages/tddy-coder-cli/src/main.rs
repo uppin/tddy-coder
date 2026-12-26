@@ -41,6 +41,9 @@ fn codex_oauth_browser_hook_early_exit() {
 
 fn main() {
     codex_oauth_browser_hook_early_exit();
+    // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
+    tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
     let coder_args = CoderArgs::parse();
     let config_path = coder_args.config.clone();
     let mut args: Args = coder_args.into();

@@ -1,0 +1,90 @@
+name: Forcebazel
+
+# Comment `#forcebazel` on a pull request, draft or ready, to run the Bazel check once on its head.
+# See docs/dev/guides/ci.md § Bazel check.
+#
+# Bazel does not run on pull requests by default (operator decision, 2026-12-26): beside the cargo
+# checks it took more runners than CI has. This workflow dispatches bazel.yml on the PR's head
+# branch, where it builds every target. A later push is not built: comment again. A second comment
+# while a run is in flight replaces that run (bazel.yml's concurrency group).
+#
+# GitHub keeps the checks of a dispatched run out of the pull request's checks, although they attach
+# to its head commit. So the result is posted there as the commit status `Bazel`: pending, here, when
+# this workflow dispatches, and the outcome by the last job of the dispatched run (bazel.yml's
+# `Bazel result`). It is not a `workflow_run` listener here: run 51953621325, dispatched with
+# GITHUB_TOKEN, ended without firing one, as far as we can tell because GitHub starts no workflow
+# for the events that token causes, a dispatch excepted.
+#
+# Like forcebuild.yml, whose permission check and reaction these are, this runs from the default
+# branch: editing it on a PR changes nothing until it is on master.
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  forcebazel:
+    name: Bazel on comment
+    if: >-
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '#forcebazel')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # gh workflow run
+      pull-requests: write # the reaction on the comment
+      statuses: write # the pending `Bazel` status
+      contents: read
+    steps:
+      - name: Require write access
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.event.comment.user.login }}
+        run: |
+          level=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" \
+                    --jq .permission 2>/dev/null || echo none)
+          echo "$ACTOR has '$level' permission"
+          case "$level" in
+            admin|write|maintain) ;;
+            *) echo "::error::$ACTOR lacks write access; ignoring the build request"
+               exit 1 ;;
+          esac
+
+      - name: Dispatch Bazel on the PR head
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          read -r head sha cross < <(gh pr view "$PR" --repo "$REPO" \
+                                       --json headRefName,headRefOid,isCrossRepository \
+                                       --jq '"\(.headRefName) \(.headRefOid) \(.isCrossRepository)"')
+          # A dispatch runs on a branch of *this* repo; a fork's head is not one.
+          if [ "$cross" = true ]; then
+            echo "::error::#$PR comes from a fork; #forcebazel cannot dispatch on its branch"
+            exit 1
+          fi
+          # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
+          gh workflow run bazel.yml --repo "$REPO" --ref "$head"
+          gh api --silent -X POST "repos/$REPO/statuses/$sha" \
+            -f context=Bazel -f state=pending -f description="Asked for with #forcebazel" \
+            -f target_url="$GITHUB_SERVER_URL/$REPO/actions/workflows/bazel.yml?query=event%3Aworkflow_dispatch"
+          echo "Dispatched Bazel on $head for #$PR"
+
+      - name: React to the comment
+        if: always() && steps.dispatch.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          REACTION: ${{ steps.dispatch.outcome == 'success' && 'rocket' || 'confused' }}
+        run: |
+          gh api --silent -X POST \
+            "repos/$REPO/issues/comments/$COMMENT_ID/reactions" \
+            -f content="$REACTION"

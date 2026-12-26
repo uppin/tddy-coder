@@ -265,8 +265,8 @@ The lists, in the test file:
   `tddy-tools`, and the wiring crate that builds each one's binary under its original name. They
   name LiveKit nowhere, not even optionally; they join rooms through
   [`tddy-room-client`](../../tddy-room-client/docs/room-client.md), and the binding is the wiring
-  crate's alone. `tddy-tools` keeps one binary, the `execute-tool-stdio-fixture` test fixture, which
-  names no LiveKit crate.
+  crate's alone. `tddy-tools` itself builds no binary: its `execute-tool-stdio-fixture` test fixture
+  is in the tests-only part `packages/tddy-tools/whole`, and names no LiveKit crate.
 
 There is no exception list for a library that ships a binary wiring LiveKit: the
 `WIRING_WITH_A_LIBRARY` list and its shape test were deleted when its last member, `tddy-tools`,

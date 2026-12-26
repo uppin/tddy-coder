@@ -12,7 +12,7 @@ tests that failed.
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
 | `Rust lint` | `cargo fmt --all --check`, then `cargo clippy --workspace --all-targets -- -D warnings` | ~8 min |
-| `Rust build` | `cargo build --workspace --bins --examples` | ~10 min |
+| `Rust build` | `scripts/bazel-bins.sh`: the shipped and test-fixture binaries of `bazel/binaries.tsv`, built with Bazel | not yet measured |
 | `Rust tests` | `cargo nextest run --profile ci`, minus the e2e set, over the workspace as 3 shards (`Rust tests shard i/3`), each a sliding window of package batches (`scripts/nextest-windowed.ts --shard i/3`); one `Rust tests` check stands for them | |
 | `Rust e2e tests` | `cargo nextest run --archive-file … --profile ci`, restricted to the e2e set, run as 6 shards from an archive of just the e2e test targets — tests that need real infrastructure | |
 | `Rust LiveKit e2e tests` | `cargo nextest run --profile ci -p tddy-livekit-compat-tests -p tddy-livekit-testkit`, restricted to `.config/rust-livekit-e2e.filterset` against one shared LiveKit server — the LiveKit adapter contract suites only, no product logic | |
@@ -21,7 +21,7 @@ tests that failed.
 | `Web lint` | every web package's `typecheck`, minus `scripts/web-lint-exclusions.json`, and the web rule tests | |
 | `Web tests shard 1/3`…`3/3` | the affected web packages' `test:ci` and Cypress component specs, dealt across three shards | |
 | `Storybook build` | the static Storybook (`storybook.yml`), when a change reaches the package that owns it | |
-| `Bazel` | the Bazel targets the PR reaches plus their dependents, built and tested on Ubuntu 24.04 (`bazel.yml`); **not required** — see [Bazel check](#bazel-check) | |
+| `Bazel` | **only when a `#forcebazel` comment asks for it**: every Bazel target, built and tested on Ubuntu 24.04 in 4 shards, and built with `-c opt` (`bazel.yml`); not required — see [Bazel check](#bazel-check) | |
 
 `Rust lint` runs on its own. **`Rust build` runs first, and the Rust test checks
 wait on it**, because a number of suites exec a workspace binary by path rather
@@ -317,35 +317,99 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 
 ## Bazel check
 
-`.github/workflows/bazel.yml` runs one job, **`Bazel`**, beside the cargo checks. cargo is still the build of
-record: `Bazel` is **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red
-`Bazel` run blocks no merge. What it proves is that the Bazel build of every target the PR reaches — and of
-everything that depends on them — still builds, and that the hermetic tests among them pass.
+`.github/workflows/bazel.yml` runs beside the cargo checks. cargo is still the build of record: `Bazel` is
+**not a required check**, the snapshot release waits only on `CI` and `Web`, and a red `Bazel` run blocks no
+merge. What it proves is that every Bazel target still builds, in the default configuration and as master ships it,
+and that the hermetic, `host-tools`, `host-root` and `cgroups` tests among them pass.
 
-- **When**: a pull request whose build gate answers `build` (a draft only with `#forcebuild`) and whose
-  [CI mode](#web-only-and-docs-only-prs) is `full`; and a manual dispatch, which builds everything.
-  `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
+**It does not run on pull requests by default** (operator decision, 2026-12-26): beside the cargo checks it took more
+runners than CI has. To run it once on a pull request's head, draft or ready:
+
+```bash
+gh pr comment <N> --body '#forcebazel'
+```
+
+`.github/workflows/forcebazel.yml` checks the commenter's permission (`write`, as for `#forcebuild`), dispatches
+`bazel.yml` on the head branch and reacts 🚀 (😕 on failure). It also posts the commit status `Bazel` on the head as
+pending, because GitHub does not list a dispatched run among a PR's checks; the run's last job, `Bazel result`,
+posts the outcome when the run ends, failed and cancelled runs included. The shards' own checks stay on the run's
+page, and their results are posted beside `Bazel` as `Bazel / tests shard i/4`. The run reports itself because a `workflow_run` listener was not told about run 51953621325, which
+`GITHUB_TOKEN` had dispatched (by our reading of GitHub's rule that the token's events start no workflow).
+**A dispatch runs the branch's own `bazel.yml`**, so a branch that has not merged `master` since `Bazel result` was
+added keeps its status at pending: read its run instead. Unlike `#forcebuild` the comment is **not sticky**: a later push is not built until someone
+comments again, and a second comment replaces the run in flight. It works once this workflow is on `master`, not on
+forks, and it runs the branch as it is, not merged into its base. Use it where Bazel matters: a change to a
+`BUILD.bazel`, a `.bzl`, `MODULE.bazel` or this check. For now only the `#bazel-only-rust` streak uses it.
+
+| Job | What it does |
+|---|---|
+| `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
+| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact |
+| `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
+| `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of `Bazel`: a failure here turns the run red, not that check |
+| **`Bazel`** | the check itself: fails when the gate, the selection, a shard or the release build failed or was cancelled |
+| `Bazel result` | on a dispatch off `master` only: posts `Bazel`'s outcome as the commit status `Bazel`, and each shard's as `Bazel / tests shard i/4`. The one job with `statuses: write` |
+
+- **When**: a push to `master`, a `#forcebazel` comment and a manual dispatch. Each builds every target.
+  `#forcebuild` does not start it.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
-  `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the job installs
-  only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
-  `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
-- **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
-  cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
-  `Cargo.toml`, `.bazelrc` and the check's own files); `scripts/bazel-acceptance.sh` builds and tests that
-  list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
-  (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
-- **Cache**: every run restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the downloads);
-  only a `master` push saves one (it builds every target), and `Bazel cache retention` then deletes the older ones —
-  see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not cached
-  between runs: CI keeps no disk cache (`common:ci --disk_cache=`), because a second copy of every output filled the
-  runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles every action
-  it selects. The log prints `df -h /` before and after the build.
-- **Concurrency**: a new push to a PR cancels its running `Bazel`; `master` runs queue instead, since each is the one
-  that saves.
+  `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
+  build install only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
+  ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
+- **What**: `bazel query //...` gives the graph, and `scripts/bazel-affected.ts --all` lists every target. The script
+  can also pick the targets from a PR's cumulative diff; no run uses that while the check runs on request only
+  (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
+  `Cargo.toml`, `.bazelrc` and the check's own files). The selection rules: [bazel.md § CI](bazel.md#ci). The
+  `Bazel selection` log prints the list; each shard's log prints its share.
+- **Shards**: a package's targets stay on one shard; packages are weighed by their test targets and dealt heaviest
+  first. Shards share no build output, so a crate two shards depend on is compiled in both. As one job a full run
+  took 62 to 75 minutes (2026-12-26). **Four shards is a first count, not a measured one**: the count is the
+  `matrix` in `bazel.yml`, to be set from the time each shard of a full run takes.
+- **Capability tests**: each shard calls the runner with `--capabilities host-tools,host-root,cgroups`
+  ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites it sets
+  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
+  `systemd-run -p Delegate=yes` unit, after shutting down any running Bazel server, so the tests get a cgroup
+  subtree they may write. `build:ci` keeps Bazel on `processwrapper-sandbox`: lifting the restriction would
+  otherwise move every action and hermetic test to `linux-sandbox`. A test of these three sets that skips itself
+  fails the run, which names it: the runner reads the targets' logs.
+- **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and publishes
+  one case per Rust test. `scripts/ci-status.sh` prints each shard's counts, and `--failures` the failing tests,
+  from the `bazel-report-i` artifacts of the newest Bazel run on the head.
+  A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
+  target that does not build has no log and no case: the shard's build step names it.
+- **No check run of their own**: the shards used to publish one each (`action-junit-report`). A check run made with
+  the workflow token goes into whichever workflow's check suite GitHub picks, and on #1399 they were listed under
+  `Storybook`, where they read as its failures. So a shard only annotates its own job (at most ten failed tests,
+  GitHub's limit per step; the artifact has them all), and the results are commit statuses, which belong to no
+  workflow. They appear when the whole run has ended, not shard by shard, and only on a dispatch off `master`: on
+  `master` the shard jobs already show under `Bazel`. A shard that ran no test, or was skipped, gets no status; a
+  cancelled or timed-out one is `error`. A status the earlier run posted on the same commit stays until a later
+  run posts that shard again.
+- **No retries**: a test that fails once fails the check, unlike under nextest's `ci` profile. A flaky test is red
+  and gets a real fix ([Flaky tests](#flaky-tests)).
+- **Release build**: master ships `-c opt`, where debug assertions are off, and code under
+  `#[cfg(debug_assertions)]` that is still called there breaks only then (#1323). The script first proves that
+  `//tools/release-canary:debug-only-call` builds by default and fails with `-c opt`, then builds the selection's
+  `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
+  an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
+  every target instead.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
+  `seatbelt` tests are built, never run here.
+- **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
+  downloads); only `Bazel cache`, on a `master` push, saves one, and `Bazel cache retention` then deletes the older
+  ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not
+  cached between runs: CI keeps no disk cache (`common:ci --disk_cache=`), because a second copy of every output
+  filled the runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles
+  every action it selects. The logs print `df -h /` before and after each build.
+- **Concurrency**: a second `#forcebazel` on a PR replaces its running `Bazel`; a push does not. `master` runs queue
+  instead, since each is the one that saves.
 
-The selection and the workflow are pinned by `scripts/bazel-affected.test.ts` and `scripts/bazel-ci.test.ts`,
-both in *CI script tests*.
+The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
+`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/forcebazel.test.ts`,
+`scripts/ci-status.test.ts` and `scripts/bazel-release-check.test.ts`; the
+splitter and the report by `scripts/bazel-shards.test.ts` and `scripts/bazel-junit.test.ts`. All run in
+*CI script tests*.
 
 ## Generated code
 
@@ -417,9 +481,10 @@ scripts/ci-status.sh 396          # a specific PR
 
 On a **draft** PR, check first that it is being built at all — see [Draft PRs](#draft-prs).
 
-The counts and the failing test names come from check runs published by
+The counts and the failing test names of `CI` and `Web` come from check runs published by
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
-download, no log scraping. The underlying calls, if you want them directly:
+download, no log scraping. The `Bazel` shards publish none ([Bazel check](#bazel-check)): the script downloads their
+`bazel-report-*` artifacts. The underlying calls, if you want them directly:
 
 ```bash
 gh pr checks                                     # per-check status
@@ -500,6 +565,9 @@ release](#master-builds-release)): the five binaries `recipes::deployed_binaries
 names plus the four files `./install` reads out of a checkout, uploaded flat as
 `tddy-dist`. The chain leg downloads it, points `TDDY_PREBUILT_DIST_DIR` at it,
 and `BuiltBinaries::from_dist_dir` checks it is complete before a guest boots.
+The set carries no loader closure: Bazel links the binaries against its Debian
+Bullseye sysroot and the system loader, so the guest has everything they name.
+(`from_dist_dir` still carries a `nix-closure.tar.gz` that a dist directory holds.)
 
 The profile is deliberate. On a PR the leg asserts wiring — the unit, the
 privilege drop, the daemon serving — none of which changes with opt-level, and
@@ -520,9 +588,11 @@ needs it.
 
 ### arm64
 
-`Rust build (arm64)` builds the workspace on `ubuntu-24.04-arm`. Native, not
-emulated: `rustc` there is `aarch64-unknown-linux-gnu`, and GitHub's arm64 Linux
-runners are free for public repositories.
+`Rust build (arm64)` builds the same binaries with Bazel on `ubuntu-24.04-arm`.
+Native, not emulated: Bazel builds for the host it runs on, and GitHub's arm64
+Linux runners are free for public repositories. `bazel.yml` runs on x86_64 only,
+so no Bazel cache is saved for arm64 and this job downloads its toolchain and
+crates on every run.
 
 It builds and nothing more, because **an arm64 hosted runner has no `/dev/kvm`
 node at all** — measured, not assumed:
@@ -631,6 +701,10 @@ suite still has known load-sensitive tests (the concurrency entries in `docs/dev
 runs (1140 test executions) needed no retry at all. Lower or remove them once those are fixed — a
 `flaky` line in a run's final status is the thing to read first.
 
+The `Bazel` check never retries ([Bazel check](#bazel-check)): a flaky test is red there until its race
+is fixed, and `scripts/bazel-ci.test.ts` keeps `--flaky_test_attempts` and `flaky =` out of the build.
+Developer runs, cargo or Bazel, do not retry either.
+
 Parallel runs exposed two tests that had only ever passed because they ran alone, both fixed in their
 own packages: `session_agent_remote_acceptance` used one fixed session id, so concurrent fleets met in
 one `session-{id}` room under identical daemon identities and evicted each other; and
@@ -647,13 +721,14 @@ tests the **release** profile: the build gate decides the profile once —
 `scripts/ci-profile.sh`, unit-tested by `scripts/ci-profile.test.ts` — and
 exposes it as its `profile` output (`debug` | `release`, also the `target/`
 subdirectory the profile builds into). Every job that compiles Rust reads
-`needs.gate.outputs.profile` and derives its cargo flags from it; a release run
-keeps **no cargo cache** — no restore, no save — and only its final binaries
-leave the jobs:
+`needs.gate.outputs.profile` and derives its cargo or Bazel flags from it; a
+release run keeps **no cargo cache** — no restore, no save — and only its final
+binaries leave the jobs:
 
-- `Rust build` and `Rust build (arm64)` compile
-  `cargo build --release --workspace --bins --examples`, stage the fixture and
-  deployment sets from `target/release`, and upload the set the release pipeline
+- `Rust build` and `Rust build (arm64)` run
+  `scripts/bazel-bins.sh --profile release` (`bazel build -c opt`) over the
+  `release`, `dist` and `fixtures` sets, stage the fixture and deployment sets
+  from `target/release`, and upload the set the release pipeline
   hands on as `tddy-release-x86_64-unknown-linux-gnu` /
   `tddy-release-aarch64-unknown-linux-gnu` (1-day artifacts). The staged set is
   exactly what `./install` ships plus `tddy-supervisor`, read from install's
@@ -669,15 +744,18 @@ leave the jobs:
   binaries. Its fixtures are the same `Rust build` binaries, installed into
   `target/debug`.
 - The web shards build their `tddy-coder` / `echo_server` fixtures with
-  `--release` and point the suites at them through `TDDY_WORKSPACE_BIN_DIR`.
+  `scripts/bazel-bins.sh --profile release` and point the suites at them through
+  `TDDY_WORKSPACE_BIN_DIR`.
 
 Master still keeps the debug caches pull requests restore warm: two
 **check-less `Cache feed` jobs** (`Cache feed (build)`, `Cache feed (build
 arm64)`) compile the debug workspace — the same commands the release jobs
 replaced — and save the same `build` and `build-arm64` keys a PR restores.
+`Rust build` builds with Bazel now, so nothing restores those two keys; the
+feeds go when cargo does.
 The `test-shard-<i>` keys need no feed: the unit shards build debug on master
-themselves and write them. The feeds run only on release runs, save
-unconditionally, and are not required checks: a failure there is visible in the
+themselves and write them. The feeds run only on release runs, save only on
+`master`, and are not required checks: a failure there is visible in the
 run but blocks nothing.
 
 A PR run is unchanged: `profile=debug`, cargo caches restored and — for the
@@ -686,6 +764,32 @@ properties above are pinned by `scripts/master-release-ci.test.ts`, which reads
 the workflows as data (`Bun.YAML`). The real proof of a release run is master's
 own run after merge; this gate's PR runs only prove the debug path did not
 change.
+
+### Running the release jobs from a branch
+
+Some code runs only with the release profile, which only `master` gets: the
+release build of `Rust build`, `Rust build (arm64)` and the web shards, and the
+snapshot package jobs, the snapshot desktop jobs and the two cache feeds. A pull
+request cannot see that it broke one. A manual run of `ci.yml` or `web.yml`
+takes a `profile` input (`scripts/ci-profile.sh` reads it, on a dispatch only;
+anything but `debug` or `release` fails the gate):
+
+```
+gh workflow run web.yml --ref <branch> -f profile=release
+gh workflow run ci.yml  --ref <branch> -f profile=release
+```
+
+**Web first.** The desktop jobs embed the web bundle of the latest `Web` run of
+the same commit, and only a release run of `Web` uploads one. Marking a draft
+ready starts a `Web` run of its own, so do that before these two, not after.
+
+The run publishes nothing: `snapshot.yml` publishes pushes to `master` only. The
+cache feeds run too, and save nothing off `master`. A `ci.yml` run that asks for
+a profile has a concurrency group of its own, so it and the pull request's run
+do not cancel each other.
+
+A dispatch builds the branch head, not the merge with `master`: whatever the
+release build needs from `master` has to be in the branch.
 
 ## Snapshot release
 
@@ -833,6 +937,8 @@ for it, so:
 - `purge` is deliberately unset. GitHub already evicts caches LRU past the
   budget and drops entries untouched for 7 days, so purging is a racier version
   of what the platform does for free.
+- `Rust build`, `Rust build (arm64)` and the web shards build with Bazel. They restore the Bazel cache below
+  through `.github/actions/bazel-setup` and save nothing.
 - Cargo artifacts are cached by `Swatinem/rust-cache` under separate keys —
   `lint`, `test-shard-<i>`, `build`, `build-arm64`. They cannot share one:
   clippy, `cargo test` and `cargo build` produce different artifacts for the
@@ -860,8 +966,8 @@ build outputs:
 |---|---|
 | Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
 | Holds | Bazel's `--repository_cache` only (downloads: `--config=ci` turns the repo contents cache off). No `--disk_cache`: `--config=ci` turns it off, since a second copy of every output does not fit the runner, the 4 GB ceiling is below a full build's working set, and Bazel 9.3.3 writes a disk cache even under `--noremote_upload_local_results`, so a PR cannot read one without filling it |
-| Writer | a push to `master` only (`actions/cache/save`); pull requests and dispatches restore (`actions/cache/restore`) and never save, so no PR entry competes for the budget |
-| Trim | a marker is written before the build; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the run neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost |
+| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a shard reads only its own share. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
+| Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
 | Retention | after a save, the `Bazel cache retention` job — the only job with `actions: write` — runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-` entry on another ref. Nothing outside `bazel-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
@@ -883,7 +989,8 @@ frames of a backtrace lose their line numbers; reproduce locally, where
 
 `webrtc-sys` links LiveKit's prebuilt libwebrtc (~150 MB per architecture), which its build script
 downloads from LiveKit's GitHub release on every cold build — and that host answers 504 for minutes
-at a time. Every job that compiles the workspace first runs `.github/actions/webrtc-prebuilt`: it
+at a time. Every job that compiles the workspace with cargo first runs `.github/actions/webrtc-prebuilt`
+(Bazel pins the same archive itself, in `bazel/libwebrtc.bzl`): it
 restores `~/.cache/livekit-webrtc/<tag>/<triple>` from the Actions cache (key
 `webrtc-<tag>-<triple>`, `linux-x64-release` or `linux-arm64-release`), and only on a miss downloads
 it through the **release-asset API** (`gh api …/releases/assets/<id>`, with the job's token) — not the
@@ -990,8 +1097,10 @@ gh pr comment <N> --body '#forcebuild'
 
 `.github/workflows/forcebuild.yml` picks the comment up, checks the commenter's permission (same
 `write` bar as [Automerge](#automerge)), dispatches `ci.yml` and `vm-tests.yml` on the PR's head
-branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, so
-they appear in the PR's checks and in `scripts/ci-status.sh` like any other run.
+branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
+`scripts/ci-status.sh` counts their tests. GitHub does **not** list them among the PR's own checks: a commit
+whose dispatched CI run passed had none of its checks in the PR's rollup. Read the runs themselves
+(`gh run list --branch <branch> --event workflow_dispatch`).
 
 **The comment is sticky.** While it is on the PR, the gate lets every later push to the draft build
 too — so a stack's milestone pushes keep getting CI once one `#forcebuild` is in. Delete the comment

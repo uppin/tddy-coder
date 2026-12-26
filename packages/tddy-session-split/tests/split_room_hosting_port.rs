@@ -317,6 +317,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let split_rooms = Arc::new(RecordedSplitRooms::default());
     let rest_of_the_host = Arc::new(TheRestOfTheHost);
     let split = SplitSessions {
+        git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         config: config.clone(),
         tddy_data_dir: data_dir.path().to_path_buf(),
         staging_base_dir: staging.path().to_path_buf(),
@@ -344,6 +345,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         agent_tool_sockets: Arc::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
+                tddy_stdio_testing::framing(),
             ),
         ),
         host: rest_of_the_host,
@@ -469,6 +471,7 @@ fn an_agent_roster_with_nothing_attached(
         )),
         session_agent_clones: clones,
         hosted_agent_clones: Arc::new(HostedAgentClones::new()),
+        git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         roster_keepalive_interval: Duration::from_secs(8),
         session_admissions: Arc::new(NoRoomAdmission),
         model_registry: None,

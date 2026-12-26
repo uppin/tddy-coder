@@ -3,7 +3,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use tddy_build::discovery::discover_build_manifests;
+use tddy_build::discovery::discover_build_manifests_on;
 use tddy_build::executor::{execute_target, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
@@ -89,7 +89,7 @@ async fn engine_logs_discovery_lowering_cache_and_cycles() {
     std::fs::write(root.join("input.txt"), "seed").expect("seed input");
 
     // When — discovery
-    let discovered = discover_build_manifests(root).expect("discover");
+    let discovered = discover_build_manifests_on(&tddy_fs_testing::DiskFs, root).expect("discover");
     let manifests = discovered.into_iter().map(|(_, m)| m).collect::<Vec<_>>();
 
     // Then
@@ -97,7 +97,7 @@ async fn engine_logs_discovery_lowering_cache_and_cycles() {
 
     // When — first run: lowering + cache miss + execution
     let graph = BuildGraph::from_manifests(manifests).expect("graph");
-    let opts = ExecuteOptions::default();
+    let opts = ExecuteOptions::on(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let registry = PluginRegistry::new();
     let first = execute_target(
         root,
