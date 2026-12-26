@@ -6,7 +6,7 @@ tddy_rust_crate(
         "//packages/tddy-code-restructuring",
         "//packages/tddy-core",
         "//packages/tddy-discovery",
-        "//packages/tddy-fs",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-index-daemon",
         "//packages/tddy-lsp-executor",
         "//packages/tddy-room-client",

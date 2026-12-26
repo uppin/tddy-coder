@@ -66,7 +66,6 @@ pub fn tail_command(path: &str, offset: u64, alive_while: &str, waits_for_file: 
     )
 }
 
-use crate::log_follower::offset::remove_if_present_on;
 pub use crate::log_follower::offset::FollowOffset;
 
 /// Where a followed file's lines go.

@@ -115,7 +115,7 @@ fn read_one_request(stream: &mut TcpStream) {
 fn a_tagged_approval_with_no_remote_route_is_denied_naming_the_missing_route() {
     // Given: the conversation's approval has no remote route to reach the daemon through
     a_conversation_without_a_route();
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
     // When: the conversation's claude asks permission to run a Bash command
     let reply = server.decide_for_approval("Bash", &json!({"command": "rm -rf /tmp/x"}));
@@ -135,7 +135,7 @@ fn a_tagged_approval_whose_transport_fails_is_denied_with_that_reason() {
     a_conversation_without_a_route();
     std::env::set_var("TDDY_REMOTE_SESSION_ID", "session-1");
     std::env::set_var("TDDY_REMOTE_DAEMON_URL", a_closed_local_port());
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
     // When: the conversation's claude asks permission to run a Bash command
     let reply = server.decide_for_approval("Bash", &json!({"command": "rm -rf /tmp/x"}));
@@ -160,7 +160,7 @@ fn a_tagged_approval_the_daemon_refuses_is_denied_with_the_refusal() {
     );
     std::env::set_var("TDDY_REMOTE_SESSION_ID", "session-1");
     std::env::set_var("TDDY_REMOTE_DAEMON_URL", daemon);
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
 
     // When: the conversation's claude asks permission to run a Bash command
     let reply = server.decide_for_approval("Bash", &json!({"command": "rm -rf /tmp/x"}));

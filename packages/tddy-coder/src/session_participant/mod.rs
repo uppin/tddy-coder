@@ -52,6 +52,8 @@ pub(crate) const AGENT_ACTIVITY_CHANNEL_CAPACITY: usize = 256;
 /// (production wires the shared tool engine; tests wire a fake).
 #[derive(Clone)]
 pub struct SessionParticipantOptions {
+    /// The filesystem it reads and writes through.
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub session_id: String,
     pub daemon_instance_id: String,
     pub session_token: String,
@@ -90,6 +92,7 @@ pub async fn spawn_session_participant_with(
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     let svc = Arc::new(SessionConnectionService {
+        fs: opts.fs.clone(),
         session_id: opts.session_id.clone(),
         session_token: opts.session_token.clone(),
         tool_calls_path: opts.tool_calls_path.clone(),

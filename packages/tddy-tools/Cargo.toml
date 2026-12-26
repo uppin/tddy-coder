@@ -9,7 +9,7 @@ name = "tddy_tools"
 path = "src/lib.rs"
 
 [dependencies]
-tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 async-trait = "0.1"

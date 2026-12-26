@@ -41,10 +41,14 @@ fn clarification_question(kind: &str, question: &ClarificationQuestion) -> Pendi
 }
 
 /// Record (or clear) `session_dir`'s pending question for `mode`.
-pub fn record_pending_question(session_dir: &Path, mode: &AppMode) -> io::Result<()> {
+pub fn record_pending_question(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    mode: &AppMode,
+) -> io::Result<()> {
     match pending_question_for_mode(mode) {
-        Some(question) => write_pending_question_on(&tddy_fs::DiskFs, session_dir, &question),
-        None => clear_pending_question_on(&tddy_fs::DiskFs, session_dir),
+        Some(question) => write_pending_question_on(fs, session_dir, &question),
+        None => clear_pending_question_on(fs, session_dir),
     }
 }
 
@@ -52,6 +56,7 @@ pub fn record_pending_question(session_dir: &Path, mode: &AppMode) -> io::Result
 /// every `ModeChanged` the question the new mode asks is recorded, or the last one cleared. The task
 /// ends when the presenter's event channel closes.
 pub fn spawn_pending_question_recorder(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     mut event_rx: tokio::sync::broadcast::Receiver<PresenterEvent>,
     session_dir: PathBuf,
 ) -> tokio::task::JoinHandle<()> {
@@ -59,7 +64,7 @@ pub fn spawn_pending_question_recorder(
         loop {
             match event_rx.recv().await {
                 Ok(PresenterEvent::ModeChanged(details)) => {
-                    if let Err(e) = record_pending_question(&session_dir, &details.mode) {
+                    if let Err(e) = record_pending_question(&*fs, &session_dir, &details.mode) {
                         log::warn!(
                             target: "tddy_coder::pending_question",
                             "could not record the pending question in {}: {e}",

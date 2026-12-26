@@ -72,10 +72,11 @@ fn registered_tool_names() -> Vec<String> {
 fn every_registered_pr_stack_tool_is_advertised_in_the_mcp_tool_definitions() {
     // Given — the tools the registry names, and the definitions the MCP server advertises
     let expected = registered_tool_names();
-    let advertised: Vec<String> = PermissionServer::advertised_tool_defs()
-        .into_iter()
-        .map(|def| def.name)
-        .collect();
+    let advertised: Vec<String> =
+        PermissionServer::advertised_tool_defs(&tddy_fs_testing::disk_fs())
+            .into_iter()
+            .map(|def| def.name)
+            .collect();
 
     // When — every registered name is looked for among them
     let missing: Vec<&String> = expected
@@ -96,7 +97,7 @@ fn every_registered_pr_stack_tool_is_advertised_in_the_mcp_tool_definitions() {
 #[serial]
 async fn every_registered_pr_stack_tool_is_dispatchable_by_name() {
     // Given — the same registry, and a server with no session in scope
-    let server = PermissionServer::new();
+    let server = PermissionServer::new(tddy_fs_testing::disk_fs());
     let expected = registered_tool_names();
 
     // When — each name is dispatched with empty arguments. Without `TDDY_SESSION_DIR` a wired-up
@@ -151,12 +152,12 @@ fn work_queue_tools_among(tools: Vec<rmcp::model::Tool>) -> Vec<String> {
 async fn the_plan_and_read_stack_tools_are_dispatched_to_the_daemon() {
     // Given a server with no daemon to dispatch to, and one inside a session's jail
     clear_session_tool_transport_env();
-    let without_a_daemon = PermissionServer::new();
+    let without_a_daemon = PermissionServer::new(tddy_fs_testing::disk_fs());
     std::env::set_var(
         "TDDY_SANDBOX_TOOL_IPC",
         "/tmp/tddy-stack-tools-dispatch.sock",
     );
-    let with_a_daemon = PermissionServer::new();
+    let with_a_daemon = PermissionServer::new(tddy_fs_testing::disk_fs());
     clear_session_tool_transport_env();
     let mut every_stack_tool: Vec<String> = WORK_QUEUE_TOOL_NAMES
         .iter()

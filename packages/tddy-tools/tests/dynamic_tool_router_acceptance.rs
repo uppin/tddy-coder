@@ -2,7 +2,7 @@
 //! (PRD: docs/ft/daemon/remote-codebase-mode.md, AC15/AC17).
 //!
 //! `dynamic_tool_router(catalog)` is the seam between a resolved tool catalog and the live
-//! MCP `ToolRouter<PermissionServer>` that `PermissionServer::new()` merges into its
+//! MCP `ToolRouter<PermissionServer>` that `PermissionServer::new(tddy_fs_testing::disk_fs())` merges into its
 //! macro-generated static router. It is deliberately pure (catalog in, router out) so it can be
 //! tested with arbitrary catalogs without touching process env vars. The env-var-driven decision
 //! of *whether* to merge it (based on `detect_session_tool_transport()`) is covered separately in
@@ -66,7 +66,7 @@ fn exec_tool_catalog_entries_have_valid_object_schemas() {
 
 /// AC17: the router built from the real exec-tool catalog never registers the
 /// statically-handled tool names — those stay owned by the macro-generated router that
-/// `PermissionServer::new()` merges this one into. Deterministic: no process env vars involved.
+/// `PermissionServer::new(tddy_fs_testing::disk_fs())` merges this one into. Deterministic: no process env vars involved.
 #[test]
 fn dynamic_tool_router_built_from_exec_catalog_never_registers_static_tool_names() {
     // Given

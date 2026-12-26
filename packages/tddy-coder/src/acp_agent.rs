@@ -37,6 +37,8 @@ enum Outbound {
 
 /// ACP agent backed by a [`WorkflowEngine`]. One instance serves all sessions of one process.
 struct AcpAgent {
+    /// The filesystem it reads and writes through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// Coding backend (`--agent`), created once and reused across sessions.
     backend: SharedBackend,
     /// Workflow recipe (`--recipe`), created once and reused across sessions.
@@ -91,6 +93,7 @@ type TurnResult = Result<acp::StopReason, String>;
 /// Streams the workflow's agent output / progress as ACP session updates over `update_tx` (live,
 /// via a forwarder thread) and reports the terminal stop reason over `done_tx`.
 fn spawn_turn(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: SharedBackend,
     recipe: Arc<dyn WorkflowRecipe>,
     storage_dir: PathBuf,
@@ -99,8 +102,9 @@ fn spawn_turn(
     update_tx: mpsc::UnboundedSender<acp::SessionUpdate>,
     done_tx: oneshot::Sender<TurnResult>,
 ) {
+    let fs = fs.clone();
     std::thread::spawn(move || {
-        if let Err(e) = tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &storage_dir) {
+        if let Err(e) = tddy_fs_contract::Fs::create_dir_all(&*fs, &storage_dir) {
             let _ = done_tx.send(Err(format!("create session storage dir: {e}")));
             return;
         }
@@ -135,7 +139,7 @@ fn spawn_turn(
             backend,
             storage_dir,
             Some(hooks),
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            fs.clone(),
         );
 
         let mut context: HashMap<String, serde_json::Value> = HashMap::new();
@@ -208,12 +212,10 @@ impl acp::Agent for AcpAgent {
         _args: acp::NewSessionRequest,
     ) -> Result<acp::NewSessionResponse, acp::Error> {
         let session_id = uuid::Uuid::now_v7().to_string();
-        create_session_dir_with_id_on(&tddy_fs::DiskFs, &self.data_dir, &session_id).map_err(
-            |e| {
-                log::error!("[acp] new_session create dir failed: {e}");
-                acp::Error::internal_error()
-            },
-        )?;
+        create_session_dir_with_id_on(&*self.fs, &self.data_dir, &session_id).map_err(|e| {
+            log::error!("[acp] new_session create dir failed: {e}");
+            acp::Error::internal_error()
+        })?;
         Ok(acp::NewSessionResponse::new(acp::SessionId::new(
             session_id,
         )))
@@ -242,6 +244,7 @@ impl acp::Agent for AcpAgent {
         let (done_tx, done_rx) = oneshot::channel::<TurnResult>();
 
         spawn_turn(
+            &self.fs,
             self.backend.clone(),
             self.recipe.clone(),
             storage_dir,
@@ -276,12 +279,13 @@ impl acp::Agent for AcpAgent {
 
 /// Serve the workflow-backed ACP agent over stdio until the client disconnects.
 pub fn run_acp(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: SharedBackend,
     recipe: Arc<dyn WorkflowRecipe>,
     data_dir: PathBuf,
     _shutdown: Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
-    tddy_fs::Fs::create_dir_all(&tddy_fs::DiskFs, &data_dir.join(SESSIONS_SUBDIR))
+    tddy_fs_contract::Fs::create_dir_all(&**fs, &data_dir.join(SESSIONS_SUBDIR))
         .map_err(|e| anyhow::anyhow!("create sessions dir: {e}"))?;
 
     let outgoing = tokio::io::stdout().compat_write();
@@ -296,6 +300,7 @@ pub fn run_acp(
     rt.block_on(local_set.run_until(async move {
         let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel::<Outbound>();
         let agent = AcpAgent {
+            fs: fs.clone(),
             backend,
             recipe,
             data_dir,

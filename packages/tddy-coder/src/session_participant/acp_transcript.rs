@@ -34,12 +34,13 @@ pub fn frame_for_event(event: &PresenterEvent, at_unix_ms: i64) -> Option<AcpAge
 /// Append the ACP transcript frame that corresponds to `event`, stamped at `at_unix_ms`. Events
 /// that produce no frame are a no-op (`Ok(())`).
 pub fn append_frames_for_event(
+    fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     event: &PresenterEvent,
     at_unix_ms: i64,
 ) -> std::io::Result<()> {
     match frame_for_event(event, at_unix_ms) {
-        Some(frame) => append_acp_frame_on(&tddy_fs::DiskFs, session_dir, &frame),
+        Some(frame) => append_acp_frame_on(fs, session_dir, &frame),
         None => Ok(()),
     }
 }
@@ -59,6 +60,7 @@ pub(crate) fn now_unix_ms() -> i64 {
 /// and ends when the broadcast closes. Append failures are logged and skipped — a transcript write
 /// must never take down the session.
 pub fn spawn_acp_transcript_writer(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     mut rx: broadcast::Receiver<PresenterEvent>,
     session_dir: PathBuf,
 ) -> tokio::task::JoinHandle<()> {
@@ -67,7 +69,9 @@ pub fn spawn_acp_transcript_writer(
         loop {
             match rx.recv().await {
                 Ok(event) => {
-                    if let Err(e) = append_frames_for_event(&session_dir, &event, now_unix_ms()) {
+                    if let Err(e) =
+                        append_frames_for_event(&*fs, &session_dir, &event, now_unix_ms())
+                    {
                         log::warn!(
                             target: "tddy_coder::session_participant::acp_transcript",
                             "append_frames_for_event: {}: {}",
@@ -154,6 +158,7 @@ mod tests {
 
         // When — an AgentOutput event is persisted
         append_frames_for_event(
+            &tddy_fs_testing::DiskFs,
             dir.path(),
             &PresenterEvent::AgentOutput("Analyzing the parser.".into()),
             1_000,
@@ -176,6 +181,7 @@ mod tests {
 
         // When — a completed Read AgentActivity event is persisted
         append_frames_for_event(
+            &tddy_fs_testing::DiskFs,
             dir.path(),
             &PresenterEvent::AgentActivity(a_completed_read_record()),
             9_999,
