@@ -399,8 +399,10 @@ impl ARoster {
         let base: PathBuf = self.base.path().to_path_buf();
         HostRoster::new(HostRosterDeps {
             sessions_base_of: Arc::new(move |os_user: &str| Some(base.join(os_user))),
-            store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
-            launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
+            store: HostRosterStore::new(Arc::new(tddy_fs_testing::DiskFs)),
+            launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(
+                tddy_fs_testing::DiskFs,
+            )),
             sessions: self.sessions.clone(),
             directory: self.directory.clone(),
             lifecycles: Arc::new(ResolverOver(self.lifecycles.clone())),

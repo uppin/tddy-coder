@@ -34,10 +34,11 @@ fn a_session(
     ))
     .expect("minimal session metadata");
     shape(&mut metadata);
-    write_session_metadata_on(&tddy_fs::DiskFs, &dir, &metadata).expect("write .session.yaml");
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata)
+        .expect("write .session.yaml");
     if let Some(orchestrator) = orchestrator {
         write_changeset_on(
-            &tddy_fs::DiskFs,
+            &tddy_fs_testing::DiskFs,
             &dir,
             &Changeset {
                 orchestrator_session_id: Some(orchestrator.to_string()),
@@ -65,7 +66,7 @@ async fn the_session_contributes_its_own_host() {
     a_session(base.path(), ORCHESTRATOR, None, |_| {});
 
     // When
-    let hosts = SessionDirRosterSource::new(LAPTOP)
+    let hosts = SessionDirRosterSource::new(tddy_fs_testing::disk_fs(), LAPTOP)
         .auto_hosts(base.path(), ORCHESTRATOR)
         .await
         .expect("the hosts are read");
@@ -103,7 +104,7 @@ async fn a_coder_target_child_session_contributes_its_coder_workspace_host() {
     );
 
     // When
-    let hosts = SessionDirRosterSource::new(LAPTOP)
+    let hosts = SessionDirRosterSource::new(tddy_fs_testing::disk_fs(), LAPTOP)
         .auto_hosts(base.path(), ORCHESTRATOR)
         .await
         .expect("the hosts are read");
@@ -137,7 +138,7 @@ async fn a_split_child_contributes_both_its_agent_host_and_its_codebase_host() {
     });
 
     // When
-    let hosts = SessionDirRosterSource::new(LAPTOP)
+    let hosts = SessionDirRosterSource::new(tddy_fs_testing::disk_fs(), LAPTOP)
         .auto_hosts(base.path(), ORCHESTRATOR)
         .await
         .expect("the hosts are read");
@@ -172,7 +173,7 @@ async fn a_queue_item_linked_to_a_session_on_another_daemon_contributes_that_dae
     a_session(base.path(), ORCHESTRATOR, None, |_| {});
     let queues = SessionWorkQueues::with_fs(
         base.path().join("sessions"),
-        std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     queues
         .create_for_session(ORCHESTRATOR, "tddy-coder", 1_796_400_000_000)
@@ -191,7 +192,7 @@ async fn a_queue_item_linked_to_a_session_on_another_daemon_contributes_that_dae
         .expect("the item is added");
 
     // When
-    let hosts = SessionDirRosterSource::new(LAPTOP)
+    let hosts = SessionDirRosterSource::new(tddy_fs_testing::disk_fs(), LAPTOP)
         .auto_hosts(base.path(), ORCHESTRATOR)
         .await
         .expect("the hosts are read");

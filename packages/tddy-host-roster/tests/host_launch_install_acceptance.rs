@@ -153,7 +153,7 @@ async fn a_probe_alone_runs_only_the_probe_and_writes_nothing() {
 fn recording_an_install_marks_that_exact_body_installed_and_a_new_put_clears_it() {
     // Given a cached script that was never installed
     let dir = tempfile::tempdir().expect("a tddy home");
-    let store = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
+    let store = LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs));
     let tddy_home = dir.path();
     let stored = store
         .put_launch_script(tddy_home, "host-a", "tddy-start-session", "body-one", 1)

@@ -10,7 +10,10 @@ use tddy_host_roster::{repo_key_for, LaunchScriptStore};
 
 fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
     let dir = tempfile::tempdir().expect("a tddy home");
-    (dir, LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)))
+    (
+        dir,
+        LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs)),
+    )
 }
 
 #[test]
@@ -95,7 +98,7 @@ fn a_worktree_script_survives_reopen_and_a_same_name_put_replaces_it() {
             2,
         )
         .expect("the second body is put");
-    let reopened = LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs));
+    let reopened = LaunchScriptStore::new(Arc::new(tddy_fs_testing::DiskFs));
     let set = reopened
         .worktree_launch_scripts(tddy_home, "host-a", "github.com/org/repo")
         .expect("the set is read after reopen");
