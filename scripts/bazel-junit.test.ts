@@ -142,7 +142,7 @@ describe("junitOf", () => {
     const log = aFailedLogOf(
       "test compares ... FAILED",
       "---- compares stdout ----",
-      'left: Some("<a & b>")\u001b[0m',
+      'left: Some("<a & b>")\u001b[0m\u0007\u0000',
       "",
       "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out",
     );
@@ -153,6 +153,8 @@ describe("junitOf", () => {
     // Then
     expect(report).toContain("&lt;a &amp; b&gt;");
     expect(report).not.toContain("\u001b");
+    expect(report).not.toContain("\u0007");
+    expect(report).not.toContain("\u0000");
   });
 });
 
@@ -188,6 +190,17 @@ describe("readTestlogs", () => {
 
     // Then
     expect(warnings).toEqual([expect.stringContaining(`${TARGET} passed only after 1 failed attempt(s): asks_once`)]);
+  });
+
+  test("a run that tested nothing has no targets to report", () => {
+    // Given: Bazel creates bazel-testlogs only when it runs a test
+    const testlogs = join(mkdtempSync(join(tmpdir(), "testlogs-")), "never-written");
+
+    // When
+    const runs = readTestlogs(testlogs);
+
+    // Then
+    expect(runs).toEqual([]);
   });
 
   test("a target that passed at once is not warned about", () => {

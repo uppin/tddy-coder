@@ -44,6 +44,15 @@ function resultOf(text: string): Result | null {
   return ignored ? { outcome: "ignored", reason: ignored[1] } : null;
 }
 
+/** The case of a test libtest named. `result` is null when it started and never reported one. */
+function caseOf(name: string, result: Result | null, captured: string[] | undefined, finished: boolean): TestCase {
+  const output = (captured ?? []).join("\n").trim();
+  if (result) return { name, output, ...result };
+  // It passed if the run reached its summary without printing a failure's output for it.
+  if (finished && !captured) return { name, output, outcome: "passed" };
+  return { name, output: output || "the test reported no result", outcome: "failed" };
+}
+
 /** The tests libtest named in `log`, in the order it did. */
 function testsIn(log: string): TestCase[] {
   const results = new Map<string, Result | null>();
@@ -84,13 +93,7 @@ function testsIn(log: string): TestCase[] {
     }
   }
 
-  return [...results].map(([name, result]): TestCase => {
-    const output = (outputs.get(name) ?? []).join("\n").trim();
-    if (result) return { name, output, ...result };
-    // Started and never reported: passed if the run reached its summary without listing a failure.
-    if (finished && !outputs.has(name)) return { name, output, outcome: "passed" };
-    return { name, output: output || "the test reported no result", outcome: "failed" };
-  });
+  return [...results].map(([name, result]) => caseOf(name, result, outputs.get(name), finished));
 }
 
 /** The cases of one target, with one for the target itself when it failed and no test says why. */
