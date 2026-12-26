@@ -8,7 +8,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_rpc::Status;
-use tddy_session_activity::session_reader::{list_sessions_in_dir, SessionEntry};
+use tddy_session_activity::session_reader::{list_sessions_in_dir_on, SessionEntry};
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
 /// This host's sessions of `project_id` whose agent may be running: held live, or held while
@@ -18,11 +18,13 @@ fn running_sessions(
     project_id: &str,
     live: &LiveSessions,
 ) -> Result<Vec<SessionEntry>, Status> {
-    Ok(list_sessions_in_dir(sessions_base, live)
-        .map_err(|e| Status::internal(format!("list sessions: {e}")))?
-        .into_iter()
-        .filter(|s| s.project_id == project_id && live.may_be_running(&s.session_id))
-        .collect())
+    Ok(
+        list_sessions_in_dir_on(&tddy_fs::DiskFs, sessions_base, live)
+            .map_err(|e| Status::internal(format!("list sessions: {e}")))?
+            .into_iter()
+            .filter(|s| s.project_id == project_id && live.may_be_running(&s.session_id))
+            .collect(),
+    )
 }
 
 /// The project's running sessions that block a delete — every one but its project-home sessions —

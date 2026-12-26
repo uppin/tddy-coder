@@ -745,7 +745,9 @@ async fn watch_task_list_with_remote_daemon_instance_id_returns_failed_precondit
 #[cfg(unix)]
 async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
     // Given — shared TaskRegistry wired like ConnectionService (manager owns registry)
-    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new();
+    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+        tddy_fs_testing::disk_fs(),
+    );
     let bridge = test_bridge(manager.task_registry());
     let worktree = tempfile::tempdir().expect("temp dir");
 
@@ -792,7 +794,9 @@ async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
 #[cfg(unix)]
 async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
     // Given — main claude-cli PTY plus an auxiliary bash terminal on the same session
-    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new();
+    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+        tddy_fs_testing::disk_fs(),
+    );
     let bridge = test_bridge(manager.task_registry());
     let worktree = tempfile::tempdir().expect("worktree");
     let stub = {
@@ -859,7 +863,9 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
 async fn cancel_task_cancels_a_bash_pty_task() {
     // Given — a long-lived bash PTY tool: `cat` reading its terminal stays up until cancelled
     // (`/bin/sleep` with no operand exits 1 at once, so the task could complete before the cancel)
-    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new();
+    let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+        tddy_fs_testing::disk_fs(),
+    );
     let registry = manager.task_registry();
     let bridge = test_bridge(registry.clone());
     let worktree = tempfile::tempdir().expect("worktree");

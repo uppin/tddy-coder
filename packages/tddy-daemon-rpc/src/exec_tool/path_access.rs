@@ -79,7 +79,12 @@ fn readable(reach: &ReadReach, path: &str) -> bool {
 impl DaemonPathAccess {
     /// Tell the operator about `pending` on the bus, as a `path_access` pending question.
     async fn announce(&self, bus: &SessionNotificationBus, pending: &PendingPathAccess) {
-        let label = resolve_session_label(None, &self.sessions_base, &pending.session_id);
+        let label = resolve_session_label(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            None,
+            &self.sessions_base,
+            &pending.session_id,
+        );
         let paths: Vec<String> = pending
             .paths
             .iter()

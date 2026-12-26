@@ -23,6 +23,7 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
     ) -> Result<serde_json::Value, String> {
         let answered = answer_permission(
             &AnswerContext {
+                fs: &tddy_fs::DiskFs,
                 sessions_base: &self.sessions_base,
                 this_daemon_instance_id: &self.daemon_instance_id,
                 pending: &self.pending_answers,
@@ -61,6 +62,7 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
         self.refuse_a_target_whose_agent_takes_no_structured_answer(target)?;
         let answered = answer_question(
             &AnswerContext {
+                fs: &tddy_fs::DiskFs,
                 sessions_base: &self.sessions_base,
                 this_daemon_instance_id: &self.daemon_instance_id,
                 pending: &self.pending_answers,

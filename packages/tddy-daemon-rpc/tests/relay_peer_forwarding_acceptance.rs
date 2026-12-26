@@ -91,7 +91,7 @@ fn service_with_known_remote_peer(config: DaemonConfig, sessions_base: PathBuf) 
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_daemon_livekit::peer_routing::peer_routing_over(&config, Some(discovery)),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
     ))
 }
@@ -214,7 +214,7 @@ async fn execute_tool_with_unknown_remote_instance_id_returns_invalid_argument()
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()), // no livekit discovery
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
     ));
 
@@ -293,7 +293,7 @@ async fn list_exec_tools_with_unknown_instance_id_returns_invalid_argument() {
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&test_config()), // no livekit discovery
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new()),
+        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(),
     ));
 

@@ -115,6 +115,7 @@ fn names_a_session_after_the_worktree_recorded_in_its_metadata() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -135,6 +136,7 @@ fn falls_back_to_the_short_session_id_when_the_session_records_neither_worktree_
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -153,6 +155,7 @@ fn falls_back_to_the_short_session_id_when_the_session_directory_is_missing() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -170,6 +173,7 @@ fn ignores_a_worktree_path_recorded_as_the_empty_string() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -190,6 +194,7 @@ fn names_a_session_after_its_workflow_goal_when_it_records_no_worktree() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -210,6 +215,7 @@ fn falls_back_to_the_short_session_id_when_the_enrichment_reports_the_display_pl
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -232,6 +238,7 @@ fn prefers_the_worktree_over_a_workflow_goal_when_the_session_records_both() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,
@@ -258,6 +265,7 @@ fn names_a_session_after_the_name_it_was_given_ahead_of_its_worktree() {
 
     // When
     let label = resolve_session_label(
+        &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         sessions_tmp.path(),
         SESSION_ID,

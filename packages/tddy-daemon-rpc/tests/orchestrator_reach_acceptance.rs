@@ -279,14 +279,17 @@ async fn a_path_outside_reach_is_refused_naming_request_path_access() {
 async fn a_granted_path_is_readable() {
     // Given the operator granted the orchestrator a path outside its default reach
     let host = Host::new().await;
-    PathGrantStore::open(&host.session_dir(&host.orchestrator))
-        .add(PathGrant {
-            path: host.outside.path().canonicalize().unwrap(),
-            mode: PathGrantMode::Read,
-            granted_at_unix_ms: 1_795_000_000_000,
-            reason: "read the shared fixture".to_string(),
-        })
-        .unwrap();
+    PathGrantStore::open_on(
+        tddy_fs_testing::disk_fs(),
+        &host.session_dir(&host.orchestrator),
+    )
+    .add(PathGrant {
+        path: host.outside.path().canonicalize().unwrap(),
+        mode: PathGrantMode::Read,
+        granted_at_unix_ms: 1_795_000_000_000,
+        reason: "read the shared fixture".to_string(),
+    })
+    .unwrap();
 
     // When it reads a file there
     let read = host

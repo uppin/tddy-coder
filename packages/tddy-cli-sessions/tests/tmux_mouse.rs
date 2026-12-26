@@ -16,7 +16,7 @@ use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_cli_sessions::tmux::{
     ensure_tmux_new_tab_session, history_limit_args, mouse_on_args, start_agent_tmux_session,
-    TDDY_TMUX_HISTORY_LIMIT,
+    AgentTmuxStart, TDDY_TMUX_HISTORY_LIMIT,
 };
 use tddy_testing_commons::wait::eventually;
 use tokio::sync::broadcast;
@@ -118,16 +118,16 @@ fn this_os_user() -> String {
 
 /// `argv` running in tmux session `name` as an agent session would: what [`start_agent_tmux_session`] starts.
 fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str, argv: &[&str]) {
-    start_agent_tmux_session(
-        &tddy_fs_testing::DiskFs,
-        &this_os_user(),
+    start_agent_tmux_session(&AgentTmuxStart {
+        fs: tddy_fs_testing::disk_fs(),
+        os_user: &this_os_user(),
         name,
         worktree,
         session_dir,
-        &[],
-        &argv.iter().map(|arg| arg.to_string()).collect::<Vec<_>>(),
-        false,
-    )
+        env: &[],
+        argv: &argv.iter().map(|arg| arg.to_string()).collect::<Vec<_>>(),
+        remain_on_exit: false,
+    })
     .expect("the agent session starts");
 }
 

@@ -170,6 +170,7 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
         log::debug!("list_subagents RPC: resolving agent defs");
         let daemon_instance_id = local_instance_id_for_config(&self.config);
         let defs = resolvable_agent_defs(
+            &tddy_fs::DiskFs,
             &self.agents.tddy_data_dir,
             self.agents.model_registry.as_deref(),
         )

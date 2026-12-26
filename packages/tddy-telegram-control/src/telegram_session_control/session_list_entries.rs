@@ -43,6 +43,7 @@ pub(super) fn session_list_status_or_placeholders(
     session_dir: &Path,
 ) -> SessionListStatusDisplay {
     match tddy_session_lifecycle::session_list_enrichment::session_list_status_from_session_dir(
+        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         Some(agents),
         session_dir,
     ) {

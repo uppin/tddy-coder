@@ -587,7 +587,10 @@ pub fn wire_host_roster(
         sessions_base_of: sessions_base_resolver.clone(),
         store: HostRosterStore::new(Arc::new(tddy_fs::DiskFs)),
         launch_scripts: tddy_host_roster::LaunchScriptStore::new(Arc::new(tddy_fs::DiskFs)),
-        sessions: Arc::new(SessionDirRosterSource::new(local_id.clone())),
+        sessions: Arc::new(SessionDirRosterSource::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            local_id.clone(),
+        )),
         directory,
         lifecycles: Arc::clone(&lifecycles),
         tasks: task_registry.clone(),
@@ -610,6 +613,7 @@ pub fn wire_host_roster(
         task_registry,
         session_notification_bus,
         Arc::new(ConfiguredSessionOwners::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             os_users_of(config.users.clone()),
             sessions_base_resolver,
         )),

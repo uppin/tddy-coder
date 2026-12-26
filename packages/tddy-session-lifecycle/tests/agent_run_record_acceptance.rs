@@ -54,7 +54,7 @@ fn a_recording_daemon() -> ARecordingDaemon {
     let mut metadata = read_session_metadata_on(&tddy_fs::DiskFs, &session_dir).unwrap();
     metadata.updated_at = AN_OLD_TIME.to_string();
     write_session_metadata_on(&tddy_fs::DiskFs, &session_dir, &metadata).unwrap();
-    let manager = CliSessionManager::new();
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let base_path = base.path().to_path_buf();
     record_agent_runs(
         manager.agent_starts(),

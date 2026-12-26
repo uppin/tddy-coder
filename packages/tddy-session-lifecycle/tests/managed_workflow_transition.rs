@@ -45,6 +45,7 @@ fn a_managed_workflow(recipe_name: &str) -> Harness {
     )
     .expect("recipe must resolve");
     let workflow = set_up_managed_workflow(
+        tddy_fs_testing::disk_fs(),
         "test-session",
         recipe,
         session_dir.path(),

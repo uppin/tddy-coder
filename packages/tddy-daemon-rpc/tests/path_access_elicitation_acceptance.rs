@@ -237,7 +237,7 @@ async fn a_denied_request_answers_denied_and_the_path_stays_out_of_reach() {
 async fn a_write_inside_a_write_grant_succeeds_and_outside_it_is_refused() {
     // Given an orchestrator holding a write grant on the outside directory
     let world = a_world().await;
-    PathGrantStore::open(&world.session_dir())
+    PathGrantStore::open_on(tddy_fs_testing::disk_fs(), &world.session_dir())
         .add(PathGrant {
             path: world.outside_dir(),
             mode: PathGrantMode::Write,
@@ -271,7 +271,7 @@ async fn a_write_inside_a_write_grant_succeeds_and_outside_it_is_refused() {
 impl World {
     /// The operator granted the orchestrator `mode` on the outside directory earlier.
     fn holds_a_grant(&self, mode: PathGrantMode) {
-        PathGrantStore::open(&self.session_dir())
+        PathGrantStore::open_on(tddy_fs_testing::disk_fs(), &self.session_dir())
             .add(PathGrant {
                 path: self.outside_dir(),
                 mode,

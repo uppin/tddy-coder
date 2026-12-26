@@ -138,7 +138,7 @@ pub fn a_daemon_reaching_an_ssh_host(project_id: &str) -> ADaemonReachingAnSshHo
 
     let config = a_daemon_config();
     let hosts = a_host_service(config.clone(), &sessions_base, operator_home.path());
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let sessions = Arc::new(session_host(
         config,
         SESSION_TYPE,

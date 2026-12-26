@@ -70,7 +70,7 @@ struct World {
 }
 
 async fn a_world_with_a_running_main_terminal() -> World {
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let worktree = tempfile::tempdir().unwrap();
     manager
         .start_with_options(

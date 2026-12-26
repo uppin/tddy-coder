@@ -210,7 +210,7 @@ fn a_cursor_cli_daemon() -> CursorCliDaemon {
 
     let config = daemon_config_with_cursor_binary();
     let sessions_base = sessions_dir.path().to_path_buf();
-    let manager = Arc::new(CliSessionManager::new());
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = connection_service(
         config,
         agent.binary_path.to_str().unwrap(),

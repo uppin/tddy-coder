@@ -127,7 +127,12 @@ mod agent_end_notifications {
             );
             return;
         };
-        let label = resolve_session_label(agents, &sessions_base, &end.session_id);
+        let label = resolve_session_label(
+            &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            agents,
+            &sessions_base,
+            &end.session_id,
+        );
         bus.publish(notification_for_agent_end(
             end,
             &os_user,
