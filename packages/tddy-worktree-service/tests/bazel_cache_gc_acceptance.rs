@@ -246,7 +246,7 @@ fn a_trim_at_the_free_disk_floor_goes_by_age_alone() {
 }
 
 #[test]
-fn a_trim_refuses_a_directory_that_is_no_bazel_disk_cache() {
+fn a_trim_leaves_a_directory_that_is_no_bazel_disk_cache_alone() {
     // Given a cache path naming somebody's old documents
     let host = ABazelHost::new();
     let document = host.an_old_file("documents/cas/thesis.txt", 900 * HOUR);
