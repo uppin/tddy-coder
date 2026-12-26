@@ -285,6 +285,10 @@ edges) deleted 10 `P` and 12 `T` rows.
 69 → 68 `T` rows. It added the contract part `tddy-git-exec-contract`, and `tddy-git-exec`'s fan-in from other deep
 modules' production edges went 21 → 15.
 
+`#flat-deps 1/15` (`#1371`) deleted 9 rows (`P425`, `P437`, `P451`, `P494`, `P550`, `P554`, `P588`, `P589`, `P596`):
+586 → 577 `P` rows; the `T` rows stay at 68. It added the contract part `tddy-fs-contract` and the library part
+`tddy-fs-mem`, and `tddy-fs`'s fan-in from other deep modules' production edges went 68 → 59.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

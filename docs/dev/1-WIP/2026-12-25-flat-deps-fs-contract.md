@@ -111,10 +111,10 @@ Each fs batch is a behaviour need on the one below it: a batch's crates are call
 
 ## Scope
 
-- [ ] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
-- [ ] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
-- [ ] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
-- [ ] Guide § Metrics / § Allowlist numbers updated (rows before → after)
+- [x] Contract/`:api` surface named in § Responsibility (if any), with its `crates.json` row and README first paragraph naming its class (rule 6)
+- [x] Each crate of § Flat-dependency classification: BUILD `deps`/`dev_deps` and Cargo deps switched, call sites threaded, tests on `tddy-fs-testing` / contract test constructors
+- [x] Rows deleted from `allowlist.json` and `MAY_STAY`; guard green
+- [x] Guide § Metrics / § Allowlist numbers updated (rows before → after)
 
 ## Technical Changes
 
@@ -153,6 +153,9 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-contract.txt` (the clea
 - The read helpers move to the contract as planned; their tests stay in `tddy-fs/tests/helpers.rs`.
 - `tddy-log` has no default filesystem: `init_tddy_logger`, `init_tddy_logger_legacy`, `redirect_debug_output` and `resolve_log_defaults` take the port; `set_log_fs` is gone.
 - `tddy-tui` (deep, no `tddy-fs` edge) takes `Arc<dyn Fs>` in `ViewState`, `TuiView`, `run_event_loop`, `run_virtual_tui`.
+- Rebased onto master `c66c4e2c5` (`#1372`): where `#1372` added a `&GitProgram` parameter and this PR an `Fs` one, both stay, git first (`create_on(git, fs, ..)`, `of_worktree_on(git, fs, ..)`, `context_reach_on(git, fs, ..)`, `ConversationWorktrees::new(git, fs, ..)`).
+- `tddy-daemon`, `tddy-daemon-rpc`, `tddy-desktop`, `tddy-e2e` and `tddy-session-lifecycle` are not on Bazel, and this host builds with Bazel only (operator rule): CI gives their edits their first compile. One scoped `cargo check` was started before that rule was restated; it stopped at `tddy-rpc`'s build script (no `protoc` on the host), so it checked none of them, and its `target/` was removed.
+- Consumer verification: every Bazel target of the other packages this PR touches builds, and their tests pass except `//packages/tddy-agent-launch:test-target_back_channel_shell_acceptance`, which needs `zsh` (absent on this host; fails on the baseline too).
 
 ## TODO
 
@@ -161,6 +164,6 @@ Bazel only, scoped: `bzacc bazel/acceptance/flat-deps-fs-contract.txt` (the clea
 - [x] Create failing acceptance tests (rows deleted; guard red)
 - [x] Run acceptance tests (verify they fail)
 - [x] Decision recorded — acceptance tests self-reviewed against this changeset (6e waived by the orchestrator; self-review recorded in the PR)
-- [ ] TDD Green — cut every edge
+- [x] TDD Green — cut every edge
 - [ ] Validate changes
 - [ ] Wrap docs
