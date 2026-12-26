@@ -140,9 +140,9 @@ test  //packages/tddy-daemon-rpc:test-workspace_sandbox_resume_acceptance
 test  //packages/tddy-daemon-rpc:test-workspace_session_exec_tool_acceptance
 test  //packages/tddy-daemon-rpc:test-workspace_tool_sandbox_acceptance
 test  //packages/tddy-daemon-rpc:test-worktree_tools_acceptance
-excluded packages/tddy-daemon-rpc/tests/in_jail_conversation_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
-excluded packages/tddy-daemon-rpc/tests/sandboxed_codebase_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
-excluded packages/tddy-daemon-rpc/tests/workspace_tool_sandbox_seatbelt_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-daemon-rpc.md
+nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-in_jail_conversation_acceptance
+nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance
+nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-workspace_tool_sandbox_seatbelt_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-orchestrator_reach_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-settling_git_key_gate_acceptance
