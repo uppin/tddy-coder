@@ -17,6 +17,7 @@ fn run_daemon_source() -> &'static str {
 
 #[test]
 fn run_daemon_presenter_loop_polls_tool_calls() {
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // When
     let body = run_daemon_source();
 

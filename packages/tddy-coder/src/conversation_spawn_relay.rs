@@ -27,14 +27,13 @@ use tddy_core::toolcall::{
 };
 use tddy_rpc::bridge::{RpcResult, RpcService};
 use tddy_rpc::{RpcClientTransport, RpcMessage, Status};
-use tddy_stdio::StdioRpcClient;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
 /// A connection to the host: the client and the task running its read/dispatch loop, which ends
 /// when the daemon's end closes.
 struct HostConnection {
-    client: Arc<StdioRpcClient>,
+    client: Arc<dyn RpcClientTransport>,
     task: JoinHandle<()>,
 }
 
@@ -55,7 +54,7 @@ impl HostSessionClient {
         })
     }
 
-    async fn client(&self) -> Result<Arc<StdioRpcClient>, String> {
+    async fn client(&self) -> Result<Arc<dyn RpcClientTransport>, String> {
         let mut connection = self.connection.lock().await;
         if let Some(live) = connection.as_ref() {
             if !live.task.is_finished() {
@@ -73,13 +72,15 @@ impl HostSessionClient {
                 )
             })?;
         let (reader, writer) = tokio::io::split(stream);
-        let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            NoopRpcService,
+        let framing = tddy_core::toolcall::stdio_framing().map_err(|e| e.to_string())?;
+        let host = framing.open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(NoopRpcService),
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        let task = tokio::spawn(endpoint.run());
+        let client = host.client;
+        let task = tokio::spawn(host.run);
         *connection = Some(HostConnection {
             client: Arc::clone(&client),
             task,
@@ -377,16 +378,16 @@ mod tests {
         let accept = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let (reader, writer) = tokio::io::split(stream);
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    reader,
-                    writer,
-                    FakeHost {
+                let connection = tddy_stdio_testing::framing().open(
+                    Box::new(reader),
+                    Box::new(writer),
+                    std::sync::Arc::new(FakeHost {
                         token: token.clone(),
                         requests: seen.clone(),
-                    },
+                    }),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                conns.lock().unwrap().push(tokio::spawn(endpoint.run()));
+                conns.lock().unwrap().push(tokio::spawn(connection.run));
             }
         });
         (
@@ -399,6 +400,7 @@ mod tests {
     }
 
     fn a_socket_path() -> (tempfile::TempDir, PathBuf) {
+        let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("host.sock");
         (dir, path)

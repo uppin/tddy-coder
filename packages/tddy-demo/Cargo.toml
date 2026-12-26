@@ -9,6 +9,8 @@ name = "tddy-demo"
 path = "src/main.rs"
 
 [dependencies]
+tddy-core = { path = "../tddy-core" }
+tddy-stdio = { path = "../tddy-stdio" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 clap = { version = "4", features = ["derive"] }
 tddy-coder = { path = "../tddy-coder" }

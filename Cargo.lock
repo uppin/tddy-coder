@@ -12951,7 +12951,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-session-catalog",
- "tddy-stdio",
+ "tddy-stdio-testing",
  "tddy-task",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
@@ -12994,6 +12994,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-rpc",
  "tddy-service",
+ "tddy-stdio",
  "tddy-task",
  "tddy-terminal-rpc",
  "tddy-tool-engine",
@@ -13514,7 +13515,9 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-coder",
+ "tddy-core",
  "tddy-git-exec",
+ "tddy-stdio",
 ]
 
 [[package]]

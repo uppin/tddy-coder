@@ -4,6 +4,8 @@ use tddy_task::TaskRegistry;
 
 pub(super) fn default_agent_tool_sockets(
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
+    // Managed workflows serve a toolcall socket per session, over the same framing.
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
     Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,

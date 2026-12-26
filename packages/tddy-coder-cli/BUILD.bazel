@@ -4,6 +4,8 @@ tddy_rust_crate(
     name = "tddy-coder-cli",
     bins = {"tddy-coder": "src/main.rs"},
     deps = [
+        "//packages/tddy-stdio",
+        "//packages/tddy-core",
         "//packages/tddy-coder",
         "//packages/tddy-fs",
         "//packages/tddy-git-exec",
@@ -12,7 +14,6 @@ tddy_rust_crate(
         "//packages/tddy-service",
     ],
     dev_deps = [
-        "//packages/tddy-core",
         "//packages/tddy-fs-testing",
         "//packages/tddy-task",
         "//packages/tddy-terminal-rpc",
