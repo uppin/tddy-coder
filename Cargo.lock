@@ -14030,7 +14030,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-changeset",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-limits",
  "tddy-room-client",
