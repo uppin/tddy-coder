@@ -6,6 +6,7 @@
 **Complexity**: 4 — root scripts, two CI workflows, the crate macro and one tddy-vm-testkit type
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 1/16
+**PR:** [#1398](https://github.com/uppin/tddy-coder/pull/1398)
 
 ## Initial Discovery
 
@@ -67,11 +68,9 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `bazel/binaries.tsv`: the one table of `name → label → sets` (`release`, `dist`, `dev`, `fixtures`)
-- `scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name>…) --out <dir>`: builds and stages binaries under their Cargo names
-- `tddy_rust_crate(examples = {…})`: an `example-<name>` target per Cargo example
-- `./release` (without `--desktop`), the `Rust build` and `Rust build (arm64)` jobs, and the two fixture steps of `web.yml`
-- `BuiltBinaries::from_dist_dir` accepting a dist directory without `nix-closure.tar.gz`
+- `scripts/bazel-bins.sh`: usage, exit statuses; body to implement
+- `bazel/binaries.tsv`: the complete table
+- `scripts/bazel-run.sh`: complete
 
 ## Green wave
 
@@ -145,28 +144,31 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`scripts/bazel-bins.test.ts`
+### Written and failing
 
-- a release build compiles with -c opt and stages each binary under its Cargo name
-- a debug build stages without -c opt
-- an example is staged under examples/
-- staged binaries are writable regular files, not links into Bazel's output
-- an unknown set is refused before Bazel runs
-- an unknown binary is refused before Bazel runs
-- a binary Bazel did not produce fails the run and is named
-- the release set is exactly what install ships, plus the supervisor
+Every test below was run and fails because this PR's implementation is missing, except those marked ✓, which pin what already holds.
 
-`scripts/release-build-ci.test.ts`
+- `packages/tddy-vm-testkit/tests/dist_directory_unit.rs`
+  - line 28: a_dist_directory_without_a_loader_closure_is_complete
+  - ✓ line 40: a_dist_directory_with_a_loader_closure_carries_it
+  - ✓ line 56: a_dist_directory_missing_a_binary_is_refused_and_the_binary_is_named
+- `scripts/bazel-bins.test.ts`
+  - line 61: a release build compiles with -c opt and stages each binary under its Cargo name
+  - line 79: a debug build does not optimise
+  - line 91: an example is staged under examples/
+  - line 104: a staged binary is a writable, executable file of its own, not a link into Bazel's output
+  - line 118: a set nobody defined is refused before Bazel runs
+  - line 131: a binary nobody listed is refused before Bazel runs
+  - line 144: a failed build stages nothing and fails
+  - line 156: a binary Bazel reports but did not write fails the run and is named
+  - ✓ line 170: the dist set is exactly what install ships, plus the supervisor
+- `scripts/release-build-ci.test.ts`
+  - line 27: ./release stages the release set through scripts/bazel-bins.sh and runs no cargo
+  - line 36: both Rust build jobs stage their binaries through scripts/bazel-bins.sh and run no cargo
+  - line 46: the dist artifact carries no nix loader closure: its binaries use the system loader
+  - line 55: the web shards stage tddy-coder and echo_server through scripts/bazel-bins.sh
+  - line 65: the echo_server example is a Bazel target
 
-- ./release builds through scripts/bazel-bins.sh and never calls cargo
-- both Rust build jobs stage their binaries through scripts/bazel-bins.sh
-- no Rust build job packs a nix loader closure
-- the web shards stage tddy-coder and echo_server through scripts/bazel-bins.sh
-
-`packages/tddy-vm-testkit/src/builder_vm.rs`
-
-- a_dist_directory_without_a_loader_closure_is_complete
-- a_dist_directory_with_a_loader_closure_carries_it
 
 ## Technical Debt & Production Readiness
 
@@ -191,10 +193,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)

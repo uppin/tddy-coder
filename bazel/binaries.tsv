@@ -1,0 +1,24 @@
+# The binaries this repository builds: name, Bazel label, the sets it belongs to (comma separated).
+# scripts/bazel-bins.sh reads it; nothing else lists which target builds which binary.
+#   release   what ./release leaves in target/release
+#   dist      what ./install ships, plus tddy-supervisor
+#   dev       what a running development stack starts (./web-dev, ./desktop-dev)
+#   fixtures  what the test suites start
+# A name with a slash keeps its directory: Cargo puts examples in examples/.
+tddy-coder	//packages/tddy-coder-cli:bin-tddy-coder	release,dist,dev,fixtures
+tddy-tools	//packages/tddy-tools-cli:tddy-tools-cli	release,dist,dev,fixtures
+tddy-daemon	//packages/tddy-daemon:bin-tddy-daemon	release,dist,fixtures
+tddy-supervisor	//packages/tddy-supervisor:bin-tddy-supervisor	release,dist
+tddy-remote-git-repo	//packages/tddy-remote-git-repo-cli:tddy-remote-git-repo-cli	release,dist,dev,fixtures
+tddy-askpass	//packages/tddy-askpass:bin-tddy-askpass	release,dist,dev,fixtures
+tddy-session-sync	//packages/tddy-session-sync-cli:tddy-session-sync-cli	release,dist,dev
+tddy-sandbox-runner	//packages/tddy-sandbox-runner:bin-tddy-sandbox-runner	release,dist,dev,fixtures
+tddy-index-daemon	//packages/tddy-index-daemon:bin-tddy-index-daemon	release,dist,dev,fixtures
+tddy-ios-emulator	//packages/tddy-ios-emulator/whole:tddy-ios-emulator-whole	release,dist,dev
+tddy-git-clone	//packages/tddy-git-clone:tddy-git-clone	release,dist,dev
+tddy-sandbox-app	//packages/tddy-sandbox-app:bin-tddy-sandbox-app	release
+tddy-demo	//packages/tddy-demo:tddy-demo	fixtures
+tddy-demo-tui	//packages/tddy-demo-tui:tddy-demo-tui	fixtures
+tddy-acp-stub	//packages/tddy-acp-stub:tddy-acp-stub	fixtures
+tddy-git-stub	//packages/tddy-git-stub:bin-tddy-git-stub	fixtures
+examples/echo_server	//packages/tddy-livekit:example-echo_server	fixtures
