@@ -28,7 +28,7 @@ async fn mock_backend_writes_conversation_to_file_when_path_set() {
     std::fs::create_dir_all(&tmp).expect("create tmp");
     let output_file = tmp.join("conversation.ndjson");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_raw_stream(PLAN_OUTPUT, RAW_STREAM);
 
     let storage_dir = std::env::temp_dir().join(format!(
@@ -69,7 +69,7 @@ async fn mock_backend_creates_no_file_when_path_not_set() {
     std::fs::create_dir_all(&tmp).expect("create tmp");
     let output_file = tmp.join("conversation.ndjson");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
 
     let storage_dir = std::env::temp_dir().join(format!(

@@ -241,6 +241,7 @@ fn claudes_protocol() -> HeadlessProtocol {
 fn a_backend_rendered_by(renderer: Arc<ARecordingRenderer>) -> SpecHeadlessBackend {
     SpecHeadlessBackend::new(
         git_program(),
+        tddy_fs_testing::disk_fs(),
         renderer,
         claudes_protocol(),
         RoutedAgent {
@@ -437,21 +438,24 @@ async fn a_non_zero_exit_with_a_structured_result_fails_when_the_declaration_doe
 }
 
 fn a_rendered_driver(agent: &AFakeAgent, renderer: Arc<ARecordingRenderer>) -> HeadlessDriver {
-    HeadlessDriver::new(HeadlessCommand {
-        renderer: Some(renderer),
-        cwd: Some(agent.path().to_path_buf()),
-        model: Some("sonnet".to_string()),
-        permission_prompt_tool: Some(APPROVAL_TOOL.to_string()),
-        mcp_server: Some(McpServerSpec {
-            name: "tddy-tools".to_string(),
-            command: PathBuf::from(TDDY_TOOLS),
-            args: vec!["--mcp".to_string()],
-            env: vec![("TDDY_CONVERSATION_ID".to_string(), "conv-1".to_string())],
-            cwd: None,
-        }),
-        scratch_dir: Some(agent.path().join("conv-1")),
-        ..HeadlessCommand::default()
-    })
+    HeadlessDriver::new(
+        tddy_fs_testing::disk_fs(),
+        HeadlessCommand {
+            renderer: Some(renderer),
+            cwd: Some(agent.path().to_path_buf()),
+            model: Some("sonnet".to_string()),
+            permission_prompt_tool: Some(APPROVAL_TOOL.to_string()),
+            mcp_server: Some(McpServerSpec {
+                name: "tddy-tools".to_string(),
+                command: PathBuf::from(TDDY_TOOLS),
+                args: vec!["--mcp".to_string()],
+                env: vec![("TDDY_CONVERSATION_ID".to_string(), "conv-1".to_string())],
+                cwd: None,
+            }),
+            scratch_dir: Some(agent.path().join("conv-1")),
+            ..HeadlessCommand::default()
+        },
+    )
 }
 
 /// The turn a rendered driver should hand its renderer for `prompt`, resuming `resume`.

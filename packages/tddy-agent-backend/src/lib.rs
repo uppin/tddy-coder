@@ -38,7 +38,7 @@ pub use backend::headless_driver::{
     AcpConversation, ConversationDriver, HeadlessCommand, HeadlessDriver,
 };
 pub use backend::{
-    kill_running_turns, recipe_cli_name_from_selection_label, spawn_codex_oauth_login,
+    kill_running_turns, recipe_cli_name_from_selection_label, spawn_codex_oauth_login_on,
     toml_route_overrides, workflow_recipe_selection_question, AgentOutputSink,
     ClarificationQuestion, CodingBackend, InMemoryToolExecutor, InvokeRequest, InvokeResponse,
     MockBackend, ProcessToolExecutor, QuestionOption, RemoteToolEnv, RunningGroup, SessionMode,

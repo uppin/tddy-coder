@@ -16,8 +16,10 @@ use crate::usage_tap::{UsageTap, UsageTapSpec};
 
 /// The turns running on one connection, keyed by session. A turn is recorded from the moment its
 /// prompt is sent until the agent answers it.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(super) struct Turns {
+    /// The filesystem each session's usage tap is written through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     running: Rc<RefCell<HashMap<String, Turn>>>,
     /// Where each opened session's usage updates are tapped, by session id.
     taps: Rc<RefCell<HashMap<String, UsageTapSpec>>>,
@@ -31,6 +33,14 @@ struct Turn {
 }
 
 impl Turns {
+    pub(super) fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self {
+            fs,
+            running: Default::default(),
+            taps: Default::default(),
+        }
+    }
+
     /// Tap the usage updates of every turn on `session_id` as `spec` says.
     pub(super) fn tap_session(&self, session_id: &str, spec: UsageTapSpec) {
         self.taps.borrow_mut().insert(session_id.to_string(), spec);
@@ -60,7 +70,7 @@ impl Turns {
                     .borrow()
                     .get(session_id)
                     .cloned()
-                    .map(UsageTap::open),
+                    .map(|spec| UsageTap::open_on(Arc::clone(&self.fs), spec)),
             },
         );
         Ok(())

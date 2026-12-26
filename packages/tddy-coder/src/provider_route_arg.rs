@@ -13,7 +13,7 @@ use tddy_core::provider_route::HarnessRoute;
 /// contents, which hold a key.
 pub(crate) fn load_provider_route(path: Option<&Path>) -> anyhow::Result<Option<HarnessRoute>> {
     path.map(|path| {
-        tddy_core::provider_route_file::load_route_file(path)
+        tddy_core::provider_route_file::load_route_file_on(&tddy_fs::DiskFs, path)
             .map_err(|reason| anyhow::anyhow!("--provider-route-path could not be used: {reason}"))
     })
     .transpose()

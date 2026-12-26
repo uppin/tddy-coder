@@ -22,45 +22,31 @@ const OWNER_ONLY_FILE: u32 = 0o600;
 /// The files a turn wrote. Dropping it removes every one of them, however the turn ended.
 #[derive(Debug)]
 pub struct TurnFiles {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     written: Vec<PathBuf>,
     /// Directories under the worktree this turn created, removed (when empty) after its files.
     created_dirs: Vec<PathBuf>,
 }
 
-impl Default for TurnFiles {
-    fn default() -> Self {
+impl TurnFiles {
+    /// A guard holding no file yet, writing and removing through `fs`.
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
         Self {
-            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            fs,
             written: Vec::new(),
             created_dirs: Vec::new(),
         }
     }
-}
 
-impl TurnFiles {
     /// Writes `files` owner-only (creating their directories), git-excluding each that lies under
     /// `workdir`, and returns the guard that removes them.
-    pub fn write(
-        git: &GitProgram,
-        files: &[(PathBuf, Vec<u8>)],
-        workdir: &Path,
-    ) -> Result<Self, BackendError> {
-        Self::write_on(git, std::sync::Arc::new(tddy_fs::DiskFs), files, workdir)
-    }
-
-    /// [`TurnFiles::write`] through the filesystem port.
     pub fn write_on(
         git: &GitProgram,
-        fs: std::sync::Arc<dyn tddy_fs::Fs>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         files: &[(PathBuf, Vec<u8>)],
         workdir: &Path,
     ) -> Result<Self, BackendError> {
-        let mut turn_files = Self {
-            fs,
-            written: Vec::new(),
-            created_dirs: Vec::new(),
-        };
+        let mut turn_files = Self::new(fs);
         for (path, contents) in files {
             turn_files.write_one(git, path, contents, workdir)?;
         }
@@ -103,7 +89,7 @@ impl TurnFiles {
         Ok(())
     }
 
-    /// Remember `path` — written outside [`TurnFiles::write`] (the session's `bin/tddy-tools`
+    /// Remember `path` — written outside [`TurnFiles::write_on`] (the session's `bin/tddy-tools`
     /// wrapper) — for removal when the turn ends.
     pub fn track_written(&mut self, path: &Path) {
         self.written.push(path.to_path_buf());
@@ -184,7 +170,7 @@ impl Drop for TurnFiles {
 /// socket, and its owner is running on this host. A file that is missing, unreadable, ownerless,
 /// owned elsewhere or by a process that has exited is not held.
 fn held_pointer(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
     incoming: &SessionPointer,
 ) -> Option<SessionPointerHeld> {
@@ -202,18 +188,9 @@ fn held_pointer(
 
 /// Adds `pattern` (`/.cursor/mcp.json`) to the `info/exclude` of the repository `worktree` is a
 /// checkout of, unless it is there already. Refused when `worktree` is not a git checkout.
-pub fn exclude_from_git(
-    git: &GitProgram,
-    worktree: &Path,
-    pattern: &str,
-) -> Result<(), BackendError> {
-    exclude_from_git_on(git, &tddy_fs::DiskFs, worktree, pattern)
-}
-
-/// [`exclude_from_git`] through the filesystem port.
 pub fn exclude_from_git_on(
     git: &GitProgram,
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     worktree: &Path,
     pattern: &str,
 ) -> Result<(), BackendError> {

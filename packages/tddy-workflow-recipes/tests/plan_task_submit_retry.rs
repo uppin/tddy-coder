@@ -20,7 +20,7 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
     std::fs::create_dir_all(&output_dir).expect("create output dir");
     let session_dir =
         create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     backend.push_ok_without_submit("agent finished without submit");
     backend.push_ok(VALID_PLAN_JSON);
     let task = PlanTask::new(backend.clone(), Arc::new(TddRecipe));
@@ -63,7 +63,7 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
     std::fs::create_dir_all(&output_dir).expect("create output dir");
     let session_dir =
         create_session_dir_in_on(&tddy_fs::DiskFs, &output_dir).expect("pre-create session dir");
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(tddy_fs_testing::disk_fs()));
     for _ in 0..8 {
         backend.push_ok_without_submit("still no submit");
     }

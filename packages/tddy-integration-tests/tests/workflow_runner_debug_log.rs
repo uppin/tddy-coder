@@ -20,7 +20,7 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
     let tmp_dir = tempfile::tempdir().unwrap();
     let tmp = tmp_dir.path().to_path_buf();
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok("not valid plan json");
 
     let (event_tx, event_rx) = std::sync::mpsc::channel();

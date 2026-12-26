@@ -33,6 +33,7 @@ fn a_spec_backend(path: std::path::PathBuf) -> tddy_core::SpecAcpBackend {
         "opencode's spec names no hooks adapter"
     );
     tddy_core::SpecAcpBackend::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         tddy_coding_agent_specs::routed_agent(&spec),
         tddy_core::AcpAgentCommand {
             program: path,

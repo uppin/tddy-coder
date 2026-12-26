@@ -24,6 +24,7 @@ fn the_stub_env() -> Vec<(String, String)> {
 /// command that spawns the stub.
 fn a_spec_backend(path: std::path::PathBuf) -> tddy_core::SpecAcpBackend {
     tddy_core::SpecAcpBackend::new(
+        std::sync::Arc::new(tddy_fs::DiskFs),
         tddy_core::provider_route::RoutedAgent {
             id: "codex-acp".to_string(),
             product: "Codex".to_string(),

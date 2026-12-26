@@ -140,8 +140,13 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn(command, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
+        let driver = AcpDriver::spawn(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            command,
+            permissions.clone(),
+            hooks.hooks.clone(),
+        )
+        .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
 
@@ -154,8 +159,13 @@ impl CodingAgentSession {
         hooks: PreparedAcpHooks,
     ) -> Result<Self, SubagentError> {
         let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn_over(stream, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
+        let driver = AcpDriver::spawn_over(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            stream,
+            permissions.clone(),
+            hooks.hooks.clone(),
+        )
+        .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
         Self::opened(driver, permissions, open, model, hooks).await
     }
 
@@ -165,7 +175,10 @@ impl CodingAgentSession {
         command: HeadlessCommand,
         model: String,
     ) -> Result<Self, SubagentError> {
-        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(command));
+        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            command,
+        ));
         Ok(Self::with_conversation(
             conversation,
             None,

@@ -155,7 +155,7 @@ pub(super) fn read_turn(
 
 /// An open conversation log: where it is, and the port each line is appended through.
 pub(super) struct ConversationLog {
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     path: std::path::PathBuf,
 }
 
@@ -167,7 +167,7 @@ impl ConversationLog {
 
 /// The request's conversation log, opened for appending, when it names one.
 pub(super) fn open_conversation_log(
-    fs: std::sync::Arc<dyn tddy_fs::Fs>,
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     request: &InvokeRequest,
 ) -> Result<Option<ConversationLog>, BackendError> {
     request

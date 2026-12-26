@@ -70,7 +70,11 @@ pub fn spec_backend_for(
         }
         SpecTransport::Acp => {
             let launch = crate::acp_from_spec::acp_launch(tools_dir, host.as_ref(), id)?;
-            let backend = SpecAcpBackend::new(routed_agent(spec), launch.command);
+            let backend = SpecAcpBackend::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                routed_agent(spec),
+                launch.command,
+            );
             Ok(SpecBackend::Acp(match launch.hooks {
                 Some(hooks) => backend.with_hooks(hooks, launch.deps),
                 None => backend,

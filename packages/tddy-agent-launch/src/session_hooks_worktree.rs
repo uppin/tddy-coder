@@ -99,9 +99,10 @@ fn prepare_locally(
 ) -> Result<(), Status> {
     if inside_a_git_checkout(worktree)? {
         for pattern in patterns {
-            tddy_core::turn_files::exclude_from_git(
+            tddy_core::turn_files::exclude_from_git_on(
                 &tddy_git_exec::resolved_git_program()
                     .map_err(|e| Status::internal(e.to_string()))?,
+                &tddy_fs::DiskFs,
                 worktree,
                 pattern,
             )

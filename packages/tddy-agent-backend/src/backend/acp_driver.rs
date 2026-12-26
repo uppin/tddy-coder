@@ -298,11 +298,12 @@ impl AcpDriver {
     /// so a missing binary is an error here; the connection is initialized by the first request
     /// that needs it.
     pub fn spawn(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         command: AcpAgentCommand,
         permissions: Arc<dyn PermissionHandler>,
         hooks: Arc<dyn AcpAgentHooks>,
     ) -> Result<Self, BackendError> {
-        Self::start_worker(worker::AgentIo::Spawn(command), permissions, hooks)
+        Self::start_worker(fs, worker::AgentIo::Spawn(command), permissions, hooks)
     }
 
     /// Serve an ACP agent that is already running elsewhere and reachable over `stream` — one a
@@ -310,15 +311,17 @@ impl AcpDriver {
     /// is known ([`Self::agent_pid`] is `None`); closing the stream, which dropping the driver does,
     /// is what ends the agent.
     pub fn spawn_over(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         stream: std::os::unix::net::UnixStream,
         permissions: Arc<dyn PermissionHandler>,
         hooks: Arc<dyn AcpAgentHooks>,
     ) -> Result<Self, BackendError> {
-        Self::start_worker(worker::AgentIo::Relayed(stream), permissions, hooks)
+        Self::start_worker(fs, worker::AgentIo::Relayed(stream), permissions, hooks)
     }
 
     /// Start the worker thread over `io` and wait until it reports the agent started (or connected).
     fn start_worker(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         io: worker::AgentIo,
         permissions: Arc<dyn PermissionHandler>,
         hooks: Arc<dyn AcpAgentHooks>,
@@ -331,6 +334,7 @@ impl AcpDriver {
         let (started, spawned) = std::sync::mpsc::sync_channel(1);
         let pid = Arc::new(AtomicU32::new(0));
         let setup = worker::Setup {
+            fs,
             io,
             permissions,
             hooks,

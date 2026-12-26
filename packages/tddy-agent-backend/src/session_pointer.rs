@@ -177,13 +177,8 @@ impl std::error::Error for SessionPointerError {}
 /// Read the session pointer at the exact `path` (without walking ancestor directories).
 /// Returns `Ok(None)` when `path` does not exist, or `Err(SessionPointerError)` on I/O or JSON
 /// parse failure.
-pub fn read_session_pointer(path: &Path) -> Result<Option<SessionPointer>, SessionPointerError> {
-    read_session_pointer_on(&tddy_fs::DiskFs, path)
-}
-
-/// [`read_session_pointer`] through the filesystem port.
 pub fn read_session_pointer_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     path: &Path,
 ) -> Result<Option<SessionPointer>, SessionPointerError> {
     let text = match fs.read_to_string(path) {
@@ -207,17 +202,8 @@ pub fn read_session_pointer_on(
 /// Write an executable (`0755`) per-session `tddy-tools` wrapper script at `<bin_dir>/tddy-tools`
 /// that `exec`s `real_tddy_tools` with `--session-file <pointer_path> "$@"`, returning the written
 /// wrapper path.
-pub fn write_session_tools_wrapper(
-    bin_dir: &Path,
-    real_tddy_tools: &Path,
-    pointer_path: &Path,
-) -> Result<PathBuf, SessionPointerError> {
-    write_session_tools_wrapper_on(&tddy_fs::DiskFs, bin_dir, real_tddy_tools, pointer_path)
-}
-
-/// [`write_session_tools_wrapper`] through the filesystem port.
 pub fn write_session_tools_wrapper_on(
-    fs: &dyn tddy_fs::Fs,
+    fs: &dyn tddy_fs_contract::Fs,
     bin_dir: &Path,
     real_tddy_tools: &Path,
     pointer_path: &Path,

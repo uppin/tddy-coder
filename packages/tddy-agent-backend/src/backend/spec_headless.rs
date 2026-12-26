@@ -72,8 +72,8 @@ pub struct SpecHeadlessBackend {
     curated_models: BackendModels,
     progress_callback: ProgressCallback,
     turn_deadline: Duration,
-    /// The filesystem turns read and write through — `DiskFs` until [`Self::with_fs`].
-    fs: Arc<dyn tddy_fs::Fs>,
+    /// The filesystem turns read and write through.
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl std::fmt::Debug for SpecHeadlessBackend {
@@ -95,6 +95,7 @@ impl SpecHeadlessBackend {
     /// catalogue answers `list_models`) and no progress callback.
     pub fn new(
         git: GitProgram,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
         renderer: Arc<dyn HeadlessRenderer>,
         protocol: HeadlessProtocol,
         agent: RoutedAgent,
@@ -109,15 +110,8 @@ impl SpecHeadlessBackend {
             curated_models: BackendModels::default(),
             progress_callback: None,
             turn_deadline: DEFAULT_TURN_DEADLINE,
-            fs: Arc::new(tddy_fs::DiskFs),
+            fs,
         }
-    }
-
-    /// Turns read and write through `fs` (builder): the port a test drives with `MemFs`.
-    #[must_use]
-    pub fn with_fs(mut self, fs: Arc<dyn tddy_fs::Fs>) -> Self {
-        self.fs = fs;
-        self
     }
 
     /// Every turn is cancelled, and its process group killed, once it has run for `deadline`.
@@ -422,7 +416,8 @@ impl CodingBackend for SpecHeadlessBackend {
 
         let mut files: Vec<(PathBuf, Vec<u8>)> = temp_system_prompt.into_iter().collect();
         files.extend(invocation.files.iter().cloned());
-        let mut turn_files = TurnFiles::write(&self.git, &files, &workdir)?;
+        let mut turn_files =
+            TurnFiles::write_on(&self.git, Arc::clone(&self.fs), &files, &workdir)?;
         // What removes the turn's scratch pointer directory when the turn ends: `None` for a
         // pointer inside the request's session directory, which outlives the turn.
         let mut scratch_pointer_dir = None;

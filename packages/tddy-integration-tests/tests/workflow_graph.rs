@@ -411,7 +411,7 @@ async fn backend_invoke_task_submit_takes_priority_over_questions() {
         allow_other: true,
     }];
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_with_questions(plan_json, "sess-1", stale_questions);
     // Pre-populate submit channel to simulate tddy-tools submit (agent submitted despite stale questions)
     backend

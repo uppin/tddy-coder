@@ -1350,8 +1350,12 @@ fn run_codex_oauth_login(args: &Args) -> anyhow::Result<()> {
     eprintln!(
         "Complete sign-in in a browser on this host; Codex listens on localhost for the callback until finished or interrupted."
     );
-    let mut child = tddy_core::spawn_codex_oauth_login(&codex_bin, &session_dir)
-        .map_err(|e| anyhow::anyhow!("{}", e))?;
+    let mut child = tddy_core::spawn_codex_oauth_login_on(
+        std::sync::Arc::new(tddy_fs::DiskFs),
+        &codex_bin,
+        &session_dir,
+    )
+    .map_err(|e| anyhow::anyhow!("{}", e))?;
     let status = child.wait().context("wait on codex login")?;
     if !status.success() {
         anyhow::bail!("codex login exited with status {:?}", status.code());

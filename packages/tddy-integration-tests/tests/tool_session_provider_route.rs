@@ -141,6 +141,7 @@ fn acp_agents_spawn_with_the_route_applied() {
         let id = if codex { "codex-acp" } else { "claude-acp" };
         let spec = tddy_coding_agent_specs::embedded_spec(id).expect("the agent's spec loads");
         let backend = tddy_core::SpecAcpBackend::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
             tddy_coding_agent_specs::routed_agent(&spec),
             tddy_core::AcpAgentCommand {
                 program: agent,

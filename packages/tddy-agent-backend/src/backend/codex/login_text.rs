@@ -39,9 +39,13 @@ pub(crate) fn codex_openai_auth_remediation(detail: &str) -> Option<&'static str
     }
 }
 
-pub fn write_codex_thread_id_file(session_dir: &Path, thread_id: &str) {
+pub fn write_codex_thread_id_file(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    thread_id: &str,
+) {
     let path = session_dir.join(CODEX_THREAD_ID_FILENAME);
-    match tddy_fs::write_atomic(&path, thread_id.trim()) {
+    match fs.write_atomic(&path, thread_id.trim().as_bytes(), None) {
         Ok(()) => log::debug!("[tddy-codex] persisted thread id to {}", path.display()),
         Err(e) => log::warn!("[tddy-codex] could not write {}: {}", path.display(), e),
     }

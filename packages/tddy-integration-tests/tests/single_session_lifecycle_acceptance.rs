@@ -51,7 +51,7 @@ fn count_dir_children(dir: &Path) -> usize {
 #[tokio::test]
 async fn plan_task_reuses_session_dir_when_present() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_response(Ok(InvokeResponse {
         output: PLANNING_OUTPUT.to_string(),
         exit_code: 0,
@@ -165,7 +165,7 @@ async fn before_plan_does_not_allocate_second_dir_when_session_id_bound() {
     let _ = std::fs::remove_dir_all(&isolated_home);
     std::fs::create_dir_all(&isolated_home).unwrap();
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_response(Ok(InvokeResponse {
         output: PLANNING_OUTPUT.to_string(),
         exit_code: 0,
@@ -258,7 +258,7 @@ async fn before_plan_does_not_allocate_second_dir_when_session_id_bound() {
 #[tokio::test]
 async fn workflow_runner_avoids_new_session_dir_fallback_after_successful_plan() {
     // Given
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok_without_submit("interview turn complete");
     backend.push_response(Ok(InvokeResponse {
         output: PLANNING_OUTPUT.to_string(),

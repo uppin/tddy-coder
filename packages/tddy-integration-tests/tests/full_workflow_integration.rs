@@ -43,7 +43,7 @@ async fn full_workflow_chains_all_steps() {
     };
     let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -209,7 +209,7 @@ async fn full_workflow_resume_from_planned() {
     .expect("write PRD");
     write_changeset_with_state(&session_dir, "Planned", "sess-resume-planned");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
@@ -260,7 +260,7 @@ async fn full_workflow_resume_from_acceptance_tests_ready() {
     .expect("write acceptance-tests.md");
     write_changeset_with_state(&session_dir, "AcceptanceTestsReady", "sess-resume-at");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(RED_OUTPUT);
     backend.push_ok(GREEN_OUTPUT_ALL_PASS);
     backend.push_ok(EVALUATE_OUTPUT_CHAIN);
@@ -314,7 +314,7 @@ async fn full_workflow_includes_demo_and_evaluate() {
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-demo-evaluate");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -370,7 +370,7 @@ async fn full_workflow_skip_demo_goes_to_evaluate() {
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-skip-demo");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -503,7 +503,7 @@ async fn plain_full_workflow_uses_single_workflow_instance() {
     // Given
     let (output_dir, session_dir) = temp_dir_with_git_repo("single-instance-test");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -597,7 +597,7 @@ async fn full_workflow_chains_all_eight_steps_with_validate_and_refactor() {
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-8-steps");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -789,7 +789,7 @@ async fn full_workflow_returns_elicitation_needed_after_plan() {
     };
     let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
 
     let storage_dir =
@@ -841,7 +841,7 @@ async fn full_workflow_resumes_after_elicitation_approval() {
     };
     let _ = write_changeset_on(&tddy_fs::DiskFs, &session_dir, &init_cs);
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
@@ -907,7 +907,7 @@ async fn full_workflow_skip_demo_includes_validate_and_refactor() {
     // Given
     let (output_dir, _) = temp_dir_with_git_repo("full-wf-skip-demo-8");
 
-    let backend = Arc::new(MockBackend::new());
+    let backend = Arc::new(MockBackend::new(std::sync::Arc::new(tddy_fs::DiskFs)));
     backend.push_ok(PLAN_OUTPUT);
     backend.push_ok(ACCEPTANCE_TESTS_OUTPUT);
     backend.push_ok(RED_OUTPUT);
