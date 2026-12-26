@@ -27,5 +27,7 @@ tokio = { version = "1", features = ["rt", "macros", "sync", "time", "process", 
 pretty_assertions = { workspace = true }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
+# A stand-in script a test execs is written without a write fd a sibling fork could hold.
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # This crate's own suites drive the double and the contract it ships to others.
 tddy-remote-shell = { path = ".", features = ["test-support"] }

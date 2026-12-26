@@ -785,27 +785,16 @@ mod tests {
     fn a_login_shell() -> &'static Path {
         static LOGIN_SHELL: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
         LOGIN_SHELL.get_or_init(|| {
-            use std::os::unix::fs::PermissionsExt as _;
             let dir = std::env::temp_dir().join(format!("tddy-login-shell-{}", std::process::id()));
             std::fs::create_dir_all(&dir).expect("a directory for the stand-in login shell");
             let path = dir.join("login-shell");
-            // The warm-up guard and the warm-up run: a freshly written executable pays a
-            // first-execution scan on macOS, which a launch's timing must not absorb.
-            std::fs::write(
+            // Written through a child process, so no write fd to it ever exists here for a sibling
+            // test's fork to inherit (Linux would refuse its exec with ETXTBSY), and warmed once,
+            // guarded: a freshly written executable pays a first-execution scan on macOS, which a
+            // launch's timing must not absorb.
+            tddy_sandbox_fixtures::executable_script::write_executable_script(
                 &path,
-                "#!/bin/sh\nif [ -n \"$TDDY_FIXTURE_WARMUP\" ]; then exit 0; fi\n\
-                 [ \"$1\" = -lc ] || exit 64\nexec /bin/sh -c \"$2\"\n",
-            )
-            .expect("the stand-in login shell is written");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-                .expect("the stand-in login shell is made executable");
-            let warmed = std::process::Command::new(&path)
-                .env("TDDY_FIXTURE_WARMUP", "1")
-                .output()
-                .expect("the stand-in login shell warms up");
-            assert!(
-                warmed.status.success(),
-                "the warm-up of the login shell failed"
+                "#!/bin/sh\n[ \"$1\" = -lc ] || exit 64\nexec /bin/sh -c \"$2\"\n",
             );
             path
         })

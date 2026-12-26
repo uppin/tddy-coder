@@ -16,7 +16,6 @@
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -279,8 +278,12 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_bin = std::fs::canonicalize(stub_dir.path()).unwrap();
     let stub_agent = stub_bin.join("agent");
-    std::fs::write(&stub_agent, a_stub_agent_script(&spec.probes)).unwrap();
-    std::fs::set_permissions(&stub_agent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Written through a child process: no write fd here for a sibling test's fork to inherit,
+    // which Linux answers with ETXTBSY when the daemon execs the stub.
+    tddy_sandbox_fixtures::executable_script::write_executable_script(
+        &stub_agent,
+        &a_stub_agent_script(&spec.probes),
+    );
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config();

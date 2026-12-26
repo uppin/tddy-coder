@@ -53,6 +53,7 @@ tddy_rust_crate(
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
