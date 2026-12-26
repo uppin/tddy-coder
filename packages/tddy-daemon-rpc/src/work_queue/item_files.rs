@@ -293,8 +293,8 @@ impl WorkQueueRpcHandler {
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
             let resolved = tddy_session_files::host_documents::resolve_host_document_on(
-                &tddy_fs::DiskFs,
                 &crate::resolved_git()?,
+                &tddy_fs::DiskFs,
                 tddy_session_files::host_documents::HostDocumentRoots {
                     os_user: &call.os_user,
                     tddy_data_dir: &self.tddy_data_dir,

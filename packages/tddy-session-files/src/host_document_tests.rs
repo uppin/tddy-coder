@@ -93,8 +93,8 @@ fn read_host_document_resolves_session_artifact_scope_under_the_callers_os_user(
 
     // When
     let doc = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -120,8 +120,8 @@ fn read_host_document_resolves_session_upload_scope_with_upload_id_slash_file_na
 
     // When
     let doc = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -167,8 +167,8 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
 
     // When
     let doc = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -193,8 +193,8 @@ fn read_host_document_refuses_a_relative_path_with_dotdot_segments() {
 
     // When / Then
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -221,8 +221,8 @@ fn read_host_document_refuses_a_session_upload_path_that_names_no_drop() {
 
     // When — the file is addressed without its drop
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -253,8 +253,8 @@ fn read_host_document_refuses_an_absolute_relative_path() {
 
     // When / Then
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -280,8 +280,8 @@ fn read_host_document_refuses_a_file_over_the_cap_without_truncating() {
 
     // When / Then
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -305,8 +305,8 @@ fn read_host_document_returns_bytes_verbatim_for_a_binary_file() {
 
     // When
     let doc = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -356,8 +356,8 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
 
     // When / Then — the gitignored file is not surfaced by the listing, so it is refused
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
@@ -388,8 +388,8 @@ fn read_host_document_refuses_a_symlinked_file_escaping_the_scope_root() {
 
     // When / Then — the symlink resolves outside the artifacts root, so it is refused
     let err = read_host_document_bytes_on(
-        &tddy_fs_testing::DiskFs,
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_fs_testing::DiskFs,
         crate::host_documents::HostDocumentRoots {
             os_user: &caller(),
             tddy_data_dir: data.path(),
