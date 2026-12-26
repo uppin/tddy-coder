@@ -13,7 +13,7 @@ bun run desktop:dev
 ```
 
 `desktop:dev` starts **`tddy-web`**'s Vite dev server and launches the app with `VITE_URL` set. For
-a bundle instead of a dev server: `bun run --filter tddy-web build && bun run --filter tddy-desktop build`.
+a bundle instead of a dev server: `bun run --filter tddy-web build && ./release --desktop`.
 
 ## How it is put together
 
@@ -24,8 +24,10 @@ a bundle instead of a dev server: `bun run --filter tddy-web build && bun run --
 | The two IPC commands | `src-tauri/src/ipc.rs` |
 | Tauri configuration and icons | `src-tauri/tauri.conf.json`, `src-tauri/icons/` |
 
-The Rust crate is a workspace member (`tddy-desktop`), so `cargo build --workspace`,
-`cargo clippy --workspace` and `cargo test --workspace` all cover it.
+The Rust crate is a workspace member (`tddy-desktop`) built with Bazel
+(`//packages/tddy-desktop/src-tauri:…`): the development targets, the production binary
+`:tddy-desktop-production` (set `desktop` of `bazel/binaries.tsv`) and the WebDriver e2e binary.
+
 
 ### The daemon it hosts
 
@@ -43,7 +45,7 @@ tree. An installed `.app` launched from the Dock has `/` for a working directory
 found that way it would have found by accident. The file absent is a startup failure that names
 `./install --desktop`; `~/.tddy` is also the workspace root the application moves into.
 
-**A debug build** — `./desktop-dev`, `cargo run` — resolves from the checkout:
+**A debug build** — `./desktop-dev`, the Bazel-built development binary — resolves from the checkout:
 
 1. **Workspace root**: **`TDDY_WORKSPACE_ROOT`**, else the nearest ancestor of the working
    directory (or of the executable) holding `dev.desktop.yaml`, or `Cargo.toml` next to

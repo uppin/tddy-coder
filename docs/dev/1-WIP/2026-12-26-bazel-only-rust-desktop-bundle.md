@@ -23,6 +23,11 @@
 - [desktop/tddy-desktop-tauri.md](../../ft/desktop/tddy-desktop-tauri.md)
 - [build/snapshot-release.md](../../ft/build/snapshot-release.md)
 
+## Status
+✅ Complete — scope developed, every gap decided. The one open item is the pre-landing `profile=release`
+CI run of the two Snapshot desktop jobs, which only the orchestrator can start (a post-wrap action,
+not a scope gap).
+
 ## Summary
 
 Bazel builds the production binary from a staged web bundle; `bundle-desktop.sh` wraps it and compiles nothing. Output paths stay. `./desktop-dev` runs Vite and the Bazel-built development binary instead of `tauri dev`.
@@ -89,9 +94,13 @@ The streak's dependency edges (all of them behaviour needs):
 
 ## Prerequisites
 
-### ⚠ DURING — [2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md](../todo/2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md)
+### ✅ RESOLVED HERE — `tauri dev` restarts the app for generated test fixtures — [`2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md`](../todo/2026-09-20-tauri-dev-restarts-the-app-for-generated-test-fixtures.md)
 
-`tauri dev`'s watcher goes away with it; check whether the entry can be closed at wrap.
+`tauri dev`'s watcher is gone with `tauri dev` itself: nothing in the repository runs it any more,
+so the restarts the entry records cannot happen. The entry and `src-tauri/.taurignore` (written for
+the same watcher, and by the entry's own account ineffective) are deleted. The hygiene option the
+entry recorded — `tddy-tool-engine`'s fake checkout moving into a `TempDir` — is a preference of
+that crate's test harness with no operational consequence any more; not re-filed.
 
 ### ⚠ DURING — [2026-09-18-desktop-install-configures-no-identity.md](../todo/2026-09-18-desktop-install-configures-no-identity.md)
 
@@ -174,6 +183,13 @@ None recorded yet.
 - **The Snapshot desktop jobs keep the WebKitGTK `-dev` stack, and drop everything else the old cargo build probed the host for.** The build itself is hermetic (Bazel's toolchain and the desktop sysroot), but the AppImage is not: `linuxdeploy` walks the built binary's shared libraries on the host and its GTK plugin reads the GLib/introspection `.pc` data. Dropped: rustup, the webrtc cache, clang-21 and the llvm apt repo, cmake, protoc, patchelf, `libxdo`, `libssl`, `libayatana-appindicator3`, `librsvg`, `libdbus`, build-essential, `libfuse2`.
 - **The e2e binary's WebDriver plugin enters the Bazel resolution as a dev-dependency.** `tauri-plugin-wdio-webdriver` is an optional dependency behind the `wdio` feature, which no workspace member enables by default, so the spliced resolution had no target for it. It is named under `[dev-dependencies]` of `tddy-desktop` as well — dev-dependencies are always part of the resolution, and the lock already lists the plugin under the package, so `Cargo.lock` does not change. Only `bin-tddy-desktop-wdio` (`testonly` — a listening WebDriver server is never shipped) links it; `somepath` from the production and development binaries to the plugin is empty, and `strings` finds the plugin in the e2e binary and not in the production one. A `crate.spec` injection was tried first and rejected: the spliced lock rewrites the workspace's real `Cargo.lock` (a synthetic root package cargo would prune), and skipping that rewrite fails the splice (`--locked`).
 - **The development binary is staged by `--label`, not by a table row**: `./desktop-dev` names the label it starts (`--label tddy-desktop=//packages/tddy-desktop/src-tauri:bin-tddy-desktop`), so the label lives where it is started; the `desktop` and `desktop-e2e` sets of `bazel/binaries.tsv` hold the production and e2e binaries.
+- **`tauri` and `tauri-macros` production variants are made from the generated rules; the two plugins stay copies.** The variants for `tauri-macros` and `tauri` are declared by `tauri_production_variant` (bazel/tauri_production.bzl), which reads the generated rule with `native.existing_rule` and mirrors its attributes, the added feature, the swapped proc macro and the crate name — a feature turned on in Cargo.toml reaches the production build without a re-copy. The plugins' `deps` is a `select()` composite (`list + select`), which `native.existing_rule` returns fully opaque — no Starlark field, no indexing, nothing a macro can rewrite one label inside — so their variants remain copies, pinned against the resolution by `scripts/tauri-production-copies.test.ts` and by `swap_to_production_tauri`, which now fails when any one of its entries is not found (previously only when nothing at all was replaced). The query diff (`bz query --output=build`, before and after) between the made variants and the old copies shows only Bazel's automatic `generator_*` provenance lines. [W] stage, review item e/f.
+- **`bundle-desktop.sh` now matches tauri's bundler where a user can tell the difference** ([W] stage, review item a–d): the `.deb` declares `Depends: libwebkit2gtk-4.1-0, libgtk-3-0` (the CLI injects them for every Linux build; without them the app does not start on a machine without a web view), carries `md5sums`, describes itself with the crate manifest's `description`, and has no `Section` (the bundler writes none when the config sets none); the `.app`'s Info.plist gains `CFBundleInfoDictionaryVersion`, `CFBundleDevelopmentRegion` and `LSMinimumSystemVersion` (the CLI's default, `10.13`). An unsigned build stays unsigned: tauri-bundler signs only when a signing identity or `APPLE_CERTIFICATE` is given, and none is part of this build's inputs — no ad-hoc signing added. The product name, identifier and version are read from `tauri.conf.json`; the desktop entry and the AppDir symlink are named after the product, as the bundler names them; the AppImage gains the WebKit helper processes (`WebKitWebProcess` and friends) the bundler copies from the host.
+- **The bundler tools are sha256-pinned, and the GTK plugin is found on PATH.** linuxdeploy, AppRun (both architectures) and the GTK plugin are checked against sha256s written in the script, downloaded to a temporary name and renamed only after the check, and a failed download stops the bundle (command substitution does not run under `set -e`). `LINUXDEPLOY_PLUGIN_GTK_x86_64` is removed: this linuxdeploy build reads no `LINUXDEPLOY_PLUGIN_*` variable — verified against the downloaded artifact, `--list-plugins` finds the plugin only as an executable named `linuxdeploy-plugin-gtk.sh` on PATH — so the tools directory is prepended to PATH instead. [W] stage, review item d.
+- **`./desktop-dev` refuses to start in snapshot mode** ([W] stage, review item g): the development app is a Bazel build and a snapshot carries the release binaries only, so the old behaviour would start a stale or missing `target/debug/tddy-desktop`.
+- **`tauri dev`/`tauri build` and `desktop:build` are gone from the package.json files, and `@tauri-apps/cli` with them** ([W] stage, review item h). `bun remove` on this host rewrote `bun.lock` against a mirror registry and dropped unrelated workspaces — the lockfile was hand-edited instead, removing only the `@tauri-apps/cli` entries.
+- **`./release --desktop --installers` says again that the `.app` is complete when a later bundle fails** ([W] stage, review item i), and the `hdiutil` comment in `release` is in sentences.
+- **`//:tddy-web-dist` moved into `//packages/tddy-web` (`:dist`) during the [W] stage.** Master's 5/16 (#1401) gave `packages/tddy-web` a `BUILD.bazel`, which ended the root package there: the root `glob(["packages/tddy-web/dist/**"])` silently stopped seeing the files and the production compile failed naming `frontendDist` — the build-time error the design chose, so the merge was caught by the build, not by a blank window. The glob now lives in the package that owns `dist/`; the root label is an alias to it.
 
 ## Refactoring Needed
 
@@ -199,10 +215,33 @@ None yet.
   - `bz test //packages/tddy-e2e:test-desktop_dev_script :test-dev_runtime_binaries :test-install_script`: 3/3 pass.
   - `bz test //tools/flat-dependencies/...`: 3/3 pass.
   - The *CI script tests* list of ci.yml, in four parts with the given bun: 582 tests pass, 0 fail (both `prebundledDeps` tests included; node_modules was installed).
-- [ ] Validate changes (/validate-changes)
-- [ ] Validate tests (/validate-tests)
-- [ ] Validate production readiness (/validate-prod-ready)
-- [ ] Analyze code quality (/analyze-clean-code)
+- [x] Validate changes (/validate-changes)
+- [x] Validate tests (/validate-tests)
+- [x] Validate production readiness (/validate-prod-ready)
+- [x] Analyze code quality (/analyze-clean-code)
 - [x] Linting and formatting on the touched crates
-  - clippy (`-Dwarnings`) and rustfmt aspects on `//packages/tddy-desktop/src-tauri:all` — every target of the crate, the production target included — pass.
-- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
+  - clippy (`-Dwarnings`) and rustfmt aspects on `//packages/tddy-desktop/src-tauri:all` and
+    `//packages/tddy-e2e:all` — every target of both crates, the production target included — pass.
+- [x] Decision recorded — scope developed, every gap decided: ready to wrap
+
+## Validation Results ([W] stage, 2026-12-26)
+
+- **Builds**: `-c opt :tddy-desktop-production`, `:bin-tddy-desktop`, `:bin-tddy-desktop-wdio` — all
+  build; the production binary carries `tddy-desktop-mode=production` and the dashboard asset name
+  (`index-I7ecxiWK.js`) of the staged bundle; `wdio_webdriver` strings appear in the e2e binary and
+  in neither shipped binary; `somepath` from both shipped binaries to the wdio plugin is empty.
+- **Tests**: `bz test //packages/tddy-desktop/src-tauri:all --test_tag_filters=-nonhermetic` 5/5;
+  `//packages/tddy-e2e:test-desktop_dev_script :test-dev_runtime_binaries :test-install_script` 3/3;
+  `//tools/flat-dependencies/...` 3/3. bun: bundle-desktop, desktop-bazel, dev-scripts-bazel,
+  snapshot-desktop, tauri-production-copies, bazel-ci, release-build-ci, ci-web-only, web-workflows,
+  snapshot-mode — 165 pass, 0 fail. `bz query 'kind("rust_test", //packages/...)'` loads without
+  ERROR. `git diff origin/master -- Cargo.lock` is empty.
+- **Bundles**: the `.deb` builds from the Bazel binary — `dpkg-deb -I` shows the
+  `libwebkit2gtk-4.1-0, libgtk-3-0` dependency, the installed binary is byte-identical (`cmp`), and
+  the control/desktop-entry/icon layout matches tauri's bundler. The AppImage run ends at
+  linuxdeploy's dependency deployment: this host has no `libwebkit2gtk-4.1.so.0` (CI installs it);
+  everything before that worked — the sha256-verified downloads, the temp-name renames, the plugin
+  found on PATH, the AppDir assembly with the WebKit helpers.
+- **Findings fixed during validation**: `//:tddy-web-dist` broke under master's #1401 (the
+  `packages/tddy-web` BUILD.bazel ends the root package; the root glob went empty) — the filegroup
+  moved into `//packages/tddy-web` and the production compile was proven again after it.
