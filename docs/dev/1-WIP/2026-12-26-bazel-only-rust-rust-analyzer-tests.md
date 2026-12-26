@@ -14,7 +14,9 @@
 
 ## Affected Packages
 
-- **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
+- **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run; the engine no longer
+  believes a loading server
+- **tddy-lsp** (`packages/tddy-lsp`): a server that exits fails its requests
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
 
 ## Related Feature Documentation
@@ -39,6 +41,8 @@ This PR owns:
 - `tddy_rust_crate(test_rust_analyzer = True)`
 - `tddy_workspace_bins::toolchain::RUST_ANALYZER_ENV`, and `toolchain_on_path` placing that tool
 - the serial group that keeps these suites from starving each other
+- two defects these suites exposed (added by the orchestrator, 2026-12-26): a silent wait on a language server
+  that had exited, and an engine that wrote the tree while rust-analyzer was still loading
 
 ## Boundaries
 
@@ -101,6 +105,9 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 - [ ] Delete the 58 `excluded` lines and the TODO file.
 - [ ] Every acceptance test passes and joins the *CI script tests* list where it is a script test
 - [ ] Guides and feature docs describe the new state
+- [x] A server that exits fails its pending and later requests at once, saying how it ended (`tddy-lsp`)
+- [x] An empty outline from a loading server is not believed: the engine waits, bounded by the loading silence
+- [x] A document that is not on disk is closed only once the server has loaded
 
 ## Technical Changes
 
@@ -113,6 +120,9 @@ The fixtures' own `target/` lock waits remain; do not hide them with longer time
 `toolchain_on_path` also places rust-analyzer when Bazel names one. The 58 files are ordinary hermetic tests with `exclusive`-style resource limits, and the exclusion list for this crate is empty.
 
 ### Delta (What's Changing)
+
+- **User-facing**: before this, a restructure started on a cold server could move code without updating its
+  callers, and a rust-analyzer that exited left the command waiting in silence.
 
 - **tddy-code-restructuring** (`packages/tddy-code-restructuring`): 58 excluded files run
 - **tddy-workspace-bins** (`packages/tddy-workspace-bins`): `toolchain` puts rust-analyzer on `PATH`
@@ -154,6 +164,21 @@ None recorded yet.
 ## Decisions & Trade-offs
 
 - The component of the pinned Rust release, not the nightly rust-analyzer the nix shell has: the proc-macro server must match rustc.
+- The two defects are fixed here and not in a PR of their own: this PR exposed them, its suites cannot pass
+  without the fixes, and restructure-bazel (#1405) builds on it (orchestrator, 2026-12-26).
+- The close is held only for a document that is not on disk, the one case that stops the server, so resolving
+  anchors against a cold server is no slower.
+- Every suite runs `--test-threads=1`: the harness holds one server at a time, and some tests assert wall-clock
+  bounds.
+- Left as they are, because neither can write a wrong edit: an assist a busy server does not offer (the
+  operation is refused) and semantic tokens for lost imports (asked after the warm-up wait).
+
+## For wrap
+
+- `packages/tddy-code-restructuring/docs/readiness-and-gates.md`: `settled_outline` and `locate_symbol` now end
+  a loading wait by the loading-silence bound too, not by cancellation or an answer only; add that an empty
+  outline is believed only of a server that is not loading, and the held `didClose`.
+- `tddy-lsp`: a server that exits fails its requests (`LspError::ServerExited`), keeping its panic message.
 
 ## Refactoring Needed
 
