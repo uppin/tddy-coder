@@ -18,6 +18,7 @@
 | 2026-11-20 | 521 → 527 | **Regressed by 6** in #958 (`#session-liveness` 1/4): `handle_list_sessions` reads the held live set before listing, and `handle_delete_session` stops what the daemon holds for the session. Not split: the file is stack-shared with n2–n4 of that stack |
 | 2026-12-26 | 531 | **worse** by 4 (527 → 531): `#flat-deps` 9/15 (#1379), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 534 | **worse** by 3 (531 → 534): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 536 | **worse** by 2 (534 → 536): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 
 ## What the tool found
 

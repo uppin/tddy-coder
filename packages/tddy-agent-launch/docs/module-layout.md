@@ -497,7 +497,8 @@ Neither module names LiveKit, and `tddy-daemon-livekit` declares neither.
 ## Session RPC handlers
 
 `session_coordinate_handlers.rs` holds list, start, connect, the worktree snapshot and the streamed start,
-as `impl LaunchSessions`. The list builds each entry with the free function `session_entry_from_listing`.
+as `impl LaunchSessions`. The list builds each entry with the free function `session_entry_from_listing`;
+how an entry's orchestration mark and liveness are spelled on the wire is `session_entry_wire.rs`.
 Its siblings `svc_resume_session.rs` (`resume_session_at_session_coordinate`), `svc_signal_delete_session.rs`
 and `svc_rename_session.rs` (`rename_session_at_session_coordinate`: token → OS user → session directory →
 `tddy_core::session_display_name::rename_session`; a missing record is `NOT_FOUND`, a refused name

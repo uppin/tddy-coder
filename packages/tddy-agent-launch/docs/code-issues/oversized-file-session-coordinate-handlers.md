@@ -17,6 +17,7 @@
 | 2026-12-21 | 523 → 530 | **Worse** by 7 in #1283 (`#start-tab` 6/8): `list_sessions_at_session_coordinate` passes `include_starts` to the peer ask and merges peers' starts beside this host's own. Still open, unclaimed; the same post-stack sweep owns the split |
 | 2026-12-26 | 531 | unchanged (531 → 531): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 | 2026-12-26 | 533 | **worse** by 2 (531 → 533): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-26 | 515 | **better** by 18 (533 → 515): `#flat-deps` 14/15 (#1384) passes the `Fs` port here (+6) and moves the two wire mappers to `session_entry_wire.rs`. Still over budget |
 
 ## What would close it
 

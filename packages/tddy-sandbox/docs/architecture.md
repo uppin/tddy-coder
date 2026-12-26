@@ -246,14 +246,15 @@ allow-lists:
 | `context_dir: Option<PathBuf>` | The directory inside the writable tree that holds the confined process's guidance files and stays read-only to it. Seatbelt emits the write deny for it; the cgroups backend carries the field and adds no bind (`docs/dev/todo/2026-11-03-cgroups-has-no-context-dir-carve-out.md`). Set with `SandboxBuilder::context_dir`. No backend reads `--context-dir` out of the command. |
 | `stdio: bool` | The confined process speaks RPC over its stdin/stdout, so both are piped back to the caller (`SandboxHandle::take_stdio`). Set with `SandboxBuilder::stdio`. No backend sniffs `--stdio` from the command. |
 
-**Strict reads (macOS):** `render_plan(&SandboxPlan)` emits an explicit read allow-list (always
+**Strict reads (macOS):** `render_plan(fs, &SandboxPlan)` emits an explicit read allow-list (always
 including the `(literal "/")` dyld-cache root) and **no blanket `(allow file-read*)`**. The audited
 read set lives in one place — `claude_spawn::system_baseline_reads` / `claude_required_reads` (which
 also folds in toolchain dirs and the `claude` binary's `otool -L` deps). Materialization of copies,
 symlinks, and secrets is shared (`materialize.rs`). Backends consume the plan via
 `tddy_sandbox_darwin::{render_plan, spawn_plan}` and `tddy_sandbox_cgroups::{plan_to_bind_mounts,
 spawn_plan}`; the daemon's `build_sandbox_plan` builds it from a generic recipe, the tool definition's
-jail grants and the per-spawn `mounts`.
+jail grants and the per-spawn `mounts`. The macOS `render_plan` and `spawn_plan` take the filesystem
+port (`tddy_fs_contract::Fs`) from their caller.
 
 **Env:** `default_runner_env` (shared) produces the clean runner env (`HOME`/`TMPDIR`/`PATH`/… plus
 `CLAUDE_CODE_TMPDIR` so Claude's `/tmp/claude-$UID` runtime dir lands in writable scratch).
