@@ -325,7 +325,7 @@ fn forks_no_spawn_worker_when_a_supervisor_does_the_spawning() {
     };
 
     // When
-    let worker = spawn_worker_for(&choice).expect("deciding not to fork cannot fail");
+    let worker = spawn_worker_for(tddy_workspace_bins::git_stub::git_program(), &choice).expect("deciding not to fork cannot fail");
 
     // Then the pre-tokio fork is not taken at all: the supervisor is the only thing that spawns
     assert!(
