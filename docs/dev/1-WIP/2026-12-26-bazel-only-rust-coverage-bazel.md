@@ -6,6 +6,7 @@
 **Complexity**: 4 — one crate, a spawned-process seam, instrumented builds, no existing end-to-end capture test
 **Snapshot mode:** full
 **Streak:** `#bazel-only-rust` 9/16
+**PR:** [#1406](https://github.com/uppin/tddy-coder/pull/1406)
 
 ## Initial Discovery
 
@@ -58,8 +59,7 @@ None. This PR needs nothing another open PR of the streak delivers.
 
 The first push of this PR carries the surface below and the failing tests under *Acceptance tests*. The same PR then implements it; it must not merge in that state.
 
-- `tddy_code_analysis::harness_source::HarnessSource` and its Bazel variant
-- `.bazelrc` config `coverage-harness`: instruments the crate under analysis
+- `tddy_code_analysis::harness_source`: `HarnessSource::for_crate`, `instrumented_build_arguments`, `harnesses_from_query`; bodies to implement. Nothing calls them yet
 
 ## Green wave
 
@@ -132,13 +132,17 @@ The real builds are exercised by the PR's own checks. No cargo runs on the plann
 
 ## Acceptance Tests
 
-`packages/tddy-code-analysis/src/harness_source.rs`
+### Written and failing
 
-- a_crate_without_a_build_file_gets_its_harnesses_from_cargo
-- a_crate_with_a_build_file_in_a_bazel_workspace_gets_them_from_bazel
-- the_bazel_build_instruments_only_the_crate_under_analysis
-- harness_paths_are_read_from_the_query_output_in_order
-- an_empty_query_output_is_an_error_naming_the_crate
+Every test below was run and fails because this PR's implementation is missing.
+
+- `packages/tddy-code-analysis/src/harness_source.rs`
+  - line 78: a_crate_without_a_build_file_gets_its_harnesses_from_cargo
+  - line 90: a_crate_with_a_build_file_in_a_bazel_workspace_gets_them_from_bazel
+  - line 112: the_bazel_build_instruments_only_the_crate_under_analysis
+  - line 129: harness_paths_are_read_from_the_query_in_order
+  - line 150: a_package_with_no_test_target_is_an_error_that_names_it
+
 
 ## Technical Debt & Production Readiness
 
@@ -162,10 +166,10 @@ None yet.
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` (Step 2b)
 - [x] Create PRD
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Run the touched packages' tests — verify 100% pass
 - [ ] Validate changes (/validate-changes)

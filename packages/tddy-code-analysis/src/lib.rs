@@ -8,6 +8,7 @@ pub mod coverage;
 pub mod crap;
 pub mod duplicate_tests;
 pub mod error;
+pub mod harness_source;
 pub mod report;
 
 pub use cancellation::never_cancelled;
