@@ -12,11 +12,11 @@ test  //packages/tddy-cli-sessions:test-pty_terminal_service_snapshot
 test  //packages/tddy-cli-sessions:test-supervised_pane_env
 test  //packages/tddy-cli-sessions:test-tmux_brokered_output
 test  //packages/tddy-cli-sessions:test-tmux_exit_hook
-excluded packages/tddy-cli-sessions/tests/tmux_agent_end.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_clipboard.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_mouse.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_pane_start_and_kill.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
-excluded packages/tddy-cli-sessions/tests/tmux_reattach.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-cli-sessions.md
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_agent_end
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_clipboard
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_mouse
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_pane_start_and_kill
+nonhermetic-test host-tools //packages/tddy-cli-sessions:nonhermetic-test-tmux_reattach
 build //packages/tddy-coder:tddy-coder
 test  //packages/tddy-coder:tddy-coder-unit
 test  //packages/tddy-coder:test-acp_backends_from_spec_acceptance
@@ -115,13 +115,13 @@ test  //packages/tddy-agent-launch:test-termination_capture
 test  //packages/tddy-agent-launch:test-transcript_follower_acceptance
 test  //packages/tddy-agent-launch:test-user_session_spawn_guard
 test  //packages/tddy-agent-launch:test-work_item_start_files_acceptance
-excluded packages/tddy-agent-launch/tests/agent_git_ssh_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/clone_askpass_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/local_own_session_ssh_key.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/remote_agent_launch_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_agent_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_connection_key_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
-excluded packages/tddy-agent-launch/tests/target_shell_tab_acceptance.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-agent-launch.md
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-agent_git_ssh_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-clone_askpass_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-local_own_session_ssh_key
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-remote_agent_launch_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-target_agent_tab_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-target_connection_key_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-target_shell_tab_acceptance
 build //packages/tddy-session-driver:tddy-session-driver
 build //packages/tddy-session-driver:bin-tddy-session-driver
 test  //packages/tddy-session-driver:tddy-session-driver-unit

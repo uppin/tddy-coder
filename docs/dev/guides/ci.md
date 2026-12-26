@@ -320,21 +320,30 @@ not have changed a Rust outcome. A change that later touches a Rust path flips t
 `.github/workflows/bazel.yml` runs one job, **`Bazel`**, beside the cargo checks. cargo is still the build of
 record: `Bazel` is **not a required check**, the snapshot release waits only on `CI` and `Web`, and a red
 `Bazel` run blocks no merge. What it proves is that the Bazel build of every target the PR reaches — and of
-everything that depends on them — still builds, and that the hermetic tests among them pass.
+everything that depends on them — still builds, and that the hermetic, `host-tools`, `host-root` and `cgroups`
+tests among them pass.
 
 - **When**: a pull request whose build gate answers `build` (a draft only with `#forcebuild`) and whose
   [CI mode](#web-only-and-docs-only-prs) is `full`; and a manual dispatch, which builds everything.
   `#forcebuild` dispatches it beside `ci.yml` and `vm-tests.yml`.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the job installs
-  only `pkg-config` and `zsh`. `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
+  only `pkg-config`, `zsh`, and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`). `tddy-desktop` is macOS-only under Bazel (#1348): `--config=ci` sets
   `--skip_incompatible_explicit_targets`, so its Linux-incompatible targets in the selection are skipped, not failed.
 - **What**: `bazel query //...` gives the graph; `scripts/bazel-affected.ts` picks the targets from the PR's
   cumulative diff (fail-closed to a full build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any
   `Cargo.toml`, `.bazelrc` and the check's own files); `scripts/bazel-acceptance.sh` builds and tests that
   list. The selection rules: [bazel.md § CI](bazel.md#ci). The job log prints the list it ran.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. Non-hermetic tests
-  (`qemu`, `host-root`, `cgroups`, …) are built, never run, as in a local acceptance check.
+- **Capability tests**: the runner is called with `--capabilities host-tools,host-root,cgroups`
+  ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites the job sets
+  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs
+  the step inside a `systemd-run -p Delegate=yes` unit, after shutting down the Bazel server the query
+  started, so the tests get a cgroup subtree they may write. `build:ci` keeps Bazel on
+  `processwrapper-sandbox`: lifting the restriction would otherwise move every action and hermetic test to
+  `linux-sandbox`. A test of these three sets that skips itself fails the run, which names it: the runner
+  reads the targets' logs.
+- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. `qemu` and
+  `seatbelt` tests are built, never run here.
 - **Cache**: every run restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the downloads);
   only a `master` push saves one (it builds every target), and `Bazel cache retention` then deletes the older ones —
   see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not cached

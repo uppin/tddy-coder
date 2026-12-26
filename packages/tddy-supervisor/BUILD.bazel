@@ -66,14 +66,8 @@ tddy_rust_crate(
         "users_watch::tests::an_invalid_edit_is_refused_once_not_in_a_self_retriggering_loop",
         "users_watch::tests::an_invalid_users_yaml_edit_keeps_the_running_mapping",
     ],
+    # The real-binary suites: the `tddy-supervisor` under test checks ownership up to `/` the same way.
     nonhermetic_tests = [
-        "tests/supervisor_service_environment.rs",
-        "tests/supervisor_socket_handoff.rs",
-        "tests/supervisor_user_sockets.rs",
-    ],
-    # Remaining real-binary integration tests left excluded until screened under `--config=host-root`
-    # (see docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md). cargo still runs them.
-    excluded_tests = [
         "tests/relayed_io.rs",
         "tests/spawn_pty.rs",
         "tests/supervisor_authorization.rs",
@@ -81,8 +75,11 @@ tddy_rust_crate(
         "tests/supervisor_lifecycle.rs",
         "tests/supervisor_relay.rs",
         "tests/supervisor_sandbox.rs",
+        "tests/supervisor_service_environment.rs",
         "tests/supervisor_session_lifetime.rs",
+        "tests/supervisor_socket_handoff.rs",
         "tests/supervisor_streamed_spawn.rs",
+        "tests/supervisor_user_sockets.rs",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
 )

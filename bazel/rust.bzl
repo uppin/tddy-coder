@@ -129,15 +129,17 @@ def tddy_rust_crate(
             cannot provide (e.g. `qemu-img` / `qemu-system-*` from the nix dev shell, a real
             root-owned `/` outside `linux-sandbox`'s unprivileged user namespace, or a delegated
             writable cgroup v2 subtree). Each gets a separate `nonhermetic-test-<stem>` target
-            tagged `external` (never cached), `no-sandbox`, `nonhermetic`, and `nonhermetic_tag`,
-            run with `bazel test --config=<nonhermetic_tag>`; no hermetic `test-<stem>` is declared
-            for the file. A missing prerequisite fails the test loudly and never skips.
+            tagged `external` (never cached), `no-sandbox`, `nonhermetic`, and its capability,
+            run with `bazel test --config=<capability>`; no hermetic `test-<stem>` is declared
+            for the file. A missing prerequisite fails the test loudly and never skips. A list gives
+            every file `nonhermetic_tag`; a dict `tests/<stem>.rs` → capability names one per file,
+            or a list of them for a test that needs a different one per platform.
         nonhermetic_unit_tests: exact in-crate `#[cfg(test)]` test names (`module::tests::fn_name`)
             that require `nonhermetic_tag`. Skipped in the hermetic `<name>-unit` target and run
             together (with `--exact`) in a sibling `nonhermetic-<name>-unit` target tagged
             `external`, `no-sandbox`, `nonhermetic`, and `nonhermetic_tag`.
-        nonhermetic_tag: capability tag on `nonhermetic-test-*` and `nonhermetic-<name>-unit`
-            targets (default `"qemu"`), matching `--config=<tag>` in `.bazelrc`.
+        nonhermetic_tag: capability tag on `nonhermetic-<name>-unit` and on the `nonhermetic-test-*`
+            targets of a `nonhermetic_tests` list (default `"qemu"`), matching `--config=<tag>` in `.bazelrc`.
         unit_test_skips: in-crate test names (substring filters) skipped under Bazel; each in a TODO.
         unit_tests: False when the in-crate tests cannot build under Bazel (they import a crate that is
             not on Bazel): no `<name>-unit` target; the integration tests are unaffected. Name it in a TODO.
@@ -383,6 +385,10 @@ def tddy_rust_crate(
             **common
         )
 
+    # A dict names each file's own capability (or capabilities); a list gives every file `nonhermetic_tag`.
+    if type(nonhermetic_tests) != "dict":
+        nonhermetic_tests = {test_src: nonhermetic_tag for test_src in nonhermetic_tests}
+
     support_srcs = native.glob(["tests/*/**/*.rs"], allow_empty = True)
     integration_tests = native.glob(["tests/*.rs"], allow_empty = True)
     for test_src in per_test_data:
@@ -419,9 +425,9 @@ def tddy_rust_crate(
 
     # Non-hermetic tests apart from the hermetic set: their own targets, tagged `external` so Bazel
     # never caches a result (the host capability is an input no action key sees), `no-sandbox` so
-    # host tools, root-owned `/` or delegated cgroup v2 remain reachable, and `nonhermetic_tag` so
-    # `--config=<nonhermetic_tag>` selects that capability set.
-    for test_src in nonhermetic_tests:
+    # host tools, root-owned `/` or delegated cgroup v2 remain reachable, and the file's capability so
+    # `--config=<capability>` selects that set.
+    for test_src, capability in nonhermetic_tests.items():
         if test_src not in integration_tests:
             fail("nonhermetic_tests names %s, which is not a tests/*.rs file of %s" % (test_src, native.package_name()))
         stem = test_src[len("tests/"):-len(".rs")]
@@ -444,8 +450,7 @@ def tddy_rust_crate(
                 "external",
                 "no-sandbox",
                 "nonhermetic",
-                nonhermetic_tag,
-            ],
+            ] + (capability if type(capability) == "list" else [capability]),
             timeout = "long",
             testonly = True,
             target_compatible_with = target_compatible_with,

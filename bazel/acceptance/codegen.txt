@@ -10,15 +10,15 @@ test  //packages/tddy-supervisor:test-supervisor_names_no_coding_agent
 nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_service_environment
 nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_socket_handoff
 nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_user_sockets
-excluded packages/tddy-supervisor/tests/relayed_io.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/spawn_pty.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_authorization.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_cgroups.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_lifecycle.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_relay.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_sandbox.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_session_lifetime.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
-excluded packages/tddy-supervisor/tests/supervisor_streamed_spawn.rs docs/dev/todo/2026-12-22-bazel-tests-tddy-supervisor.md
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-relayed_io
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-spawn_pty
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_authorization
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_cgroups
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_lifecycle
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_relay
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_sandbox
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_session_lifetime
+nonhermetic-test host-root //packages/tddy-supervisor:nonhermetic-test-supervisor_streamed_spawn
 build //packages/tddy-build:tddy-build
 test  //packages/tddy-build:tddy-build-unit
 test  //packages/tddy-build:test-build_acceptance
