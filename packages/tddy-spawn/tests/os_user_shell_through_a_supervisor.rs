@@ -42,11 +42,35 @@ fn is_root() -> bool {
 /// `name`'s uid and gid, from the password database.
 fn ids_of(name: &str) -> (u32, u32) {
     let name = CString::new(name).unwrap();
-    // SAFETY: `name` is a valid C string; the returned entry is read before the next call.
-    let entry = unsafe { libc::getpwnam(name.as_ptr()) };
-    assert!(!entry.is_null(), "the account exists");
-    // SAFETY: non-null, checked above.
-    unsafe { ((*entry).pw_uid, (*entry).pw_gid) }
+    let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut capacity = 1024_usize;
+    let mut result: *mut libc::passwd = std::ptr::null_mut();
+    let errno = loop {
+        let mut buffer = vec![0_u8; capacity];
+        // SAFETY: `name` is a valid C string; `buffer` is owned by this call and outlives it, and
+        // `entry` and `result` are read below before `buffer` is dropped.
+        let errno = unsafe {
+            libc::getpwnam_r(
+                name.as_ptr(),
+                &mut entry,
+                buffer.as_mut_ptr().cast(),
+                buffer.len(),
+                &mut result,
+            )
+        };
+        if errno == libc::ERANGE {
+            capacity *= 2;
+            continue;
+        }
+        break errno;
+    };
+    assert!(
+        errno == 0,
+        "the passwd lookup of the account failed (errno {errno})"
+    );
+    assert!(!result.is_null(), "the account exists");
+    // SAFETY: `result` is non-null and points at `entry`, fully initialised above.
+    unsafe { ((*result).pw_uid, (*result).pw_gid) }
 }
 
 fn write_executable(path: &Path, body: &str) {
