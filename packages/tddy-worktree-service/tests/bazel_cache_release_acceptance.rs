@@ -47,7 +47,8 @@ fn each_way_of_removing_or_clearing_a_worktree_deletes_its_output_base() {
     // When
     let program = tddy_workspace_bins::git_stub::git_program();
     remove_worktree_under_repo(&program, &repo, &removed.1).expect("the removal");
-    force_remove_worktree_under_repo(&program, &repo, &forced.1).expect("the forced removal");
+    force_remove_worktree_under_repo(&program, &tddy_fs_testing::DiskFs, &repo, &forced.1)
+        .expect("the forced removal");
     clean_worktree_under_repo(&program, &repo, &cleared.1).expect("the clear");
 
     // Then
