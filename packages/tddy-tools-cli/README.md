@@ -17,14 +17,14 @@ there is no `livekit` feature and no build without a room transport. Everything 
 [`tddy-tools`](../tddy-tools/README.md), which names no LiveKit crate.
 
 ```bash
-cargo build -p tddy-tools-cli     # what ./release, ./test, ./claude-sandbox and ./run-index-daemon build
-cargo test -p tddy-tools-cli      # the 35 suites that run the built binary
+scripts/bazel-bins.sh --profile debug --bin tddy-tools --out target/debug   # stage target/debug/tddy-tools
+./test -p tddy-tools-cli                                                    # the suites that run the built binary
 ```
 
 The suites in `tests/` drive the binary from outside (`assert_cmd`, the real `--mcp` stdio wire).
 They live here because `cargo_bin_cmd!` / `CARGO_BIN_EXE_tddy-tools` resolve only in the package that
-builds the binary; suites in other packages find it as `target/debug/tddy-tools`, which `./test`
-prebuilds with `-p tddy-tools-cli`.
+builds the binary; suites in other packages find it through `workspace_bin`, which under `./test` is the
+copy Bazel builds for a target that lists it in `test_bins`.
 
 Every startup refusal (unreadable session pointer, CLI parse error, missing subcommand, runtime or
 `run()` failure) goes through `report_startup_refusal` in `src/main.rs`: the exact reason is logged

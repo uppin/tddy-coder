@@ -627,8 +627,8 @@ fn web_dev_brings_livekit_up_after_the_build() {
     let code = web_dev_code();
 
     // Then
-    let build = line_of(&code, "running `./dev cargo build`", |l| {
-        l.contains("./dev cargo build ")
+    let build = line_of(&code, "running `scripts/bazel-bins.sh`", |l| {
+        l.contains("scripts/bazel-bins.sh ")
     });
     let up = line_of(&code, "`dev_livekit_up`", |l| l == "dev_livekit_up");
     assert!(build < up, "LiveKit starts after the build");

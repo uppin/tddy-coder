@@ -12,7 +12,7 @@
  *
  * Requires:
  *   - LIVEKIT_TESTKIT_WS_URL (with matching internal/external ports for WebRTC ICE)
- *   - tddy-coder built (cargo build -p tddy-coder-cli)
+ *   - tddy-coder built (scripts/bazel-bins.sh --profile debug --bin tddy-coder --out target/debug)
  *   - Web bundle built (bun run build in packages/tddy-web)
  */
 
@@ -35,11 +35,11 @@ const BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
 
 function getTddyCoderPath(): string {
   // CI stages the workspace binaries into TDDY_WORKSPACE_BIN_DIR; a local run finds them in the
-  // checkout's debug output (what a bare `cargo build` produces).
+  // checkout's target/debug (where `scripts/bazel-bins.sh --out target/debug` stages them).
   const binDir = process.env.TDDY_WORKSPACE_BIN_DIR ?? `${REPO_ROOT}/target/debug`;
   const coder = path.join(binDir, "tddy-coder");
   if (!fs.existsSync(coder)) {
-    throw new Error("tddy-coder binary not found. Run: cargo build -p tddy-coder-cli");
+    throw new Error("tddy-coder binary not found. Run: scripts/bazel-bins.sh --profile debug --bin tddy-coder --out target/debug");
   }
   return coder;
 }

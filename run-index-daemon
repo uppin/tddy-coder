@@ -24,7 +24,11 @@
 #
 # To use it:
 #   eval $(./run-index-daemon | grep '^export ')
-#   cargo run -p tddy-tools-cli -- restructure check plan.jsonl
+#   scripts/bazel-bins.sh --profile debug --bin tddy-tools --out target/debug
+#   target/debug/tddy-tools restructure check plan.jsonl
+#
+# The daemon is built with Bazel (TDDY_BAZEL names a launcher kept off the default PATH) and started
+# with the nix dev shell's environment, which its rust-analyzer needs.
 #
 # Everything else — what it did, where the log is, how to stop it — goes to stderr, so the eval
 # above sees exactly one assignment.
@@ -80,7 +84,7 @@ HISTORY_FILE="${RUNTIME_DIR}/tddy-index-${TAG}.history.log"
 HISTORY_MAX_BYTES=$((10 * 1024 * 1024))
 
 # The record of every process this script and its daemon start, appended by both: the script's own
-# `cargo build`, dev-shell capture and launch, and the language servers the daemon starts (through
+# Bazel build, dev-shell capture and launch, and the language servers the daemon starts (through
 # its `--spawn-record`). A sibling of the log rather than a part of it: the log is headered text the
 # script concatenates after the fact, and a JSONL a reader parses line by line cannot tolerate a
 # header. Rotated at the same size as the history file.
@@ -117,7 +121,7 @@ TOOLS_BINARY="$(dirname "$BINARY")/tddy-tools"
 # and saying otherwise would send a caller to start a daemon that is already there.
 warm_checkout() {
   if [[ ! -x "$TOOLS_BINARY" ]]; then
-    narrate "Not warming: ${TOOLS_BINARY} is not an executable file (build it: cargo build -p tddy-tools-cli)."
+    narrate "Not warming: ${TOOLS_BINARY} is not an executable file (build it: scripts/bazel-bins.sh --profile debug --bin tddy-tools --out target/debug)."
     return 0
   fi
   narrate "Warming ${ROOT_DIR}: loading its crate graph (minutes on a cold start)"
@@ -220,7 +224,8 @@ announce() {
   narrate ""
   narrate "To run against it:"
   narrate "  eval \$(./run-index-daemon | grep '^export ')"
-  narrate "  cargo run -p tddy-tools-cli -- restructure check plan.jsonl"
+  narrate "  scripts/bazel-bins.sh --profile debug --bin tddy-tools --out target/debug"
+  narrate "  target/debug/tddy-tools restructure check plan.jsonl"
   narrate ""
   echo "export TDDY_INDEX_SOCKET=${SOCKET}"
 }
@@ -337,11 +342,12 @@ if [[ -n "$PREBUILT_BINARY" ]]; then
 else
   # The client is built with the daemon only when it will be used, so a start without `--warm` costs
   # what it did.
-  BUILD_PACKAGES=(-p tddy-index-daemon)
-  [[ "$WARM" == 1 ]] && BUILD_PACKAGES+=(-p tddy-tools-cli)
-  narrate "Building: ${BUILD_PACKAGES[*]}"
-  record_start "build-daemon" "nix" "-" develop --profile ./.nix-profile -c cargo build "${BUILD_PACKAGES[@]}"
-  if nix develop --profile ./.nix-profile -c cargo build "${BUILD_PACKAGES[@]}" >&2; then
+  BUILD_ARGS=(--profile debug --bin tddy-index-daemon)
+  [[ "$WARM" == 1 ]] && BUILD_ARGS+=(--bin tddy-tools)
+  BUILD_ARGS+=(--out "${ROOT_DIR}/target/debug")
+  narrate "Building: scripts/bazel-bins.sh ${BUILD_ARGS[*]}"
+  record_start "build-daemon" "scripts/bazel-bins.sh" "-" "${BUILD_ARGS[@]}"
+  if scripts/bazel-bins.sh "${BUILD_ARGS[@]}" >&2; then
     record_end '{"exit":0}'
   else
     build_status=$?
