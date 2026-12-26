@@ -26,6 +26,7 @@ fn install_claude_cli_hooks(
         "/usr/local/bin/tddy-tools",
     );
     let rendered = tddy_coding_agent_specs::slots::render(
+        &tddy_fs_testing::DiskFs,
         &claude,
         &tddy_coding_agent_specs::slots::SlotInputs {
             workdir: worktree_path.to_path_buf(),
@@ -237,8 +238,11 @@ impl AMainLaunch {
         let (prompt_args, toolset) = spec_role_launch(wiring.main.as_ref());
         let tools_dir = tempfile::tempdir().expect("an empty tools dir");
         let agents = crate::spec_launch::HostCodingAgents::new(
-            tddy_coding_agent_specs::load_agent_registry(tools_dir.path())
-                .expect("the built-in coding agents load"),
+            tddy_coding_agent_specs::load_agent_registry(
+                &tddy_fs_testing::DiskFs,
+                tools_dir.path(),
+            )
+            .expect("the built-in coding agents load"),
             std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
                 std::sync::Arc::new(tddy_fs::DiskFs),
             )),
@@ -252,6 +256,7 @@ impl AMainLaunch {
             None => (None, session_dir.path().to_path_buf()),
         };
         let mut rendered = tddy_coding_agent_specs::slots::render(
+            &tddy_fs_testing::DiskFs,
             spec,
             &tddy_coding_agent_specs::slots::SlotInputs {
                 workdir: session_dir.path().to_path_buf(),
@@ -717,6 +722,7 @@ fn resume_its_hooks_into(
     )
     .expect("a resume's hooks are decided");
     let rendered = tddy_coding_agent_specs::slots::render(
+        &tddy_fs_testing::DiskFs,
         &claude,
         &tddy_coding_agent_specs::slots::SlotInputs {
             workdir: worktree.to_path_buf(),

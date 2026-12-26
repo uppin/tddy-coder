@@ -239,7 +239,8 @@ fn the_stub_agent_refuses_a_provider_route() {
 fn the_reserved_assistant_names_are_every_registry_agent_then_stub() {
     // Given
     let home = a_tddyhome_with_duo();
-    let registry = CodingAgentRegistry::load(&home.tools_dir()).expect("the registry loads");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &home.tools_dir())
+        .expect("the registry loads");
 
     // When
     let reserved = reserved_agent_ids(&registry);

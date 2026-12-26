@@ -76,6 +76,8 @@ pub fn validate_headless(
 /// A [`HeadlessRenderer`] over one agent's declaration, as this host resolved it.
 #[derive(Debug, Clone)]
 pub struct SpecHeadlessRenderer {
+    /// The filesystem the slots' instruction files are read through.
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     spec: CodingAgentSpec,
     /// The agent's own tool (`{binary}`).
     tool: ResolvedTool,
@@ -90,6 +92,7 @@ impl SpecHeadlessRenderer {
     /// A renderer for `spec`, resolved as `tool` with its deps `deps`. Refused when the spec has no
     /// headless section or names an adapter `adapters` does not hold.
     pub fn new(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         spec: CodingAgentSpec,
         tool: ResolvedTool,
         deps: &[ResolvedTool],
@@ -103,6 +106,7 @@ impl SpecHeadlessRenderer {
         validate_headless(&spec.id, section, &adapters)?;
         let tool_server = deps.iter().find(|dep| dep.id == TOOL_SERVER_DEP).cloned();
         Ok(Self {
+            fs,
             spec,
             tool,
             tool_server,
@@ -178,6 +182,7 @@ impl SpecHeadlessRenderer {
         spec: CodingAgentSpec,
     ) -> Result<RenderedSlots, AdapterError> {
         slots::render(
+            &*self.fs,
             &spec,
             &SlotInputs {
                 workdir: turn.workdir.clone(),

@@ -72,9 +72,11 @@ impl AMachine {
 
     /// The built-in coding agents on the daemon's host over this machine.
     fn coding_agents(&self) -> HostCodingAgents {
-        let registry =
-            tddy_coding_agent_specs::load_agent_registry(&self.root.join("tddyhome/tools"))
-                .expect("the built-in agents load");
+        let registry = tddy_coding_agent_specs::load_agent_registry(
+            &tddy_fs_testing::DiskFs,
+            &self.root.join("tddyhome/tools"),
+        )
+        .expect("the built-in agents load");
         HostCodingAgents::new(
             registry,
             daemon_tool_host(Arc::new(

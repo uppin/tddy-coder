@@ -285,6 +285,7 @@ impl LaunchSessions {
         let (system_prompt_file, preamble) =
             managed_prompt(&*self.fs, &agent.spec, wiring.system_prompt_file.as_deref())?;
         let mut slots = slots::render(
+            &tddy_fs::DiskFs,
             &jailed(&agent.spec),
             &SlotInputs {
                 workdir: launch.dirs.context_dir.clone(),

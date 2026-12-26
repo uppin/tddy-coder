@@ -198,7 +198,8 @@ impl Drop for AJailGuard {
 pub fn coding_agents_over(tddy_home: &Path) -> Arc<HostCodingAgents> {
     let tools_dir = tddy_home.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
-    let registry = load_agent_registry(&tools_dir).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools_dir)
+        .expect("the agent registry loads");
     let tool_bin = tddy_home.join("tool-bin");
     std::fs::create_dir_all(&tool_bin).unwrap();
     let _ = std::os::unix::fs::symlink(tddy_tools_binary(), tool_bin.join("tddy-tools"));
@@ -288,7 +289,8 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config();
-    let registry = load_agent_registry(&tddy_home.join("tools")).expect("the agent registry loads");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_home.join("tools"))
+        .expect("the agent registry loads");
     let host = a_session_host(config, tddy_home.clone()).with_coding_agents(Arc::new(
         HostCodingAgents::new(
             registry,

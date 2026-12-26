@@ -13020,7 +13020,7 @@ dependencies = [
  "serde_yaml",
  "tddy-actions",
  "tddy-agent-backend",
- "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-usage",
  "tddy-workflow",

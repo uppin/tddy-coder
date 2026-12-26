@@ -160,8 +160,11 @@ fn a_service_with_coding_agents(
 ) -> Arc<DaemonSessionHost> {
     // The stub stands for `claude` on the declared `PATH`.
     let _ = std::os::unix::fs::symlink(stub, stub_bin.join("claude"));
-    let registry = tddy_coding_agent_specs::load_agent_registry(&sessions_base.join("tools"))
-        .expect("the agent registry loads");
+    let registry = tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        &sessions_base.join("tools"),
+    )
+    .expect("the agent registry loads");
     let host = Arc::new(
         minimal_service(config, sessions_base).with_coding_agents(Arc::new(
             tddy_agent_launch::spec_launch::HostCodingAgents::new(

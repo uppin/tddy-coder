@@ -69,8 +69,11 @@ static ONE_SSH_MACHINE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::c
 
 /// The built-in coding agents, with no `<tddyhome>/tools` overrides.
 fn builtin_registry() -> tddy_actions::tool::ToolRegistry {
-    tddy_coding_agent_specs::load_agent_registry(Path::new("/nonexistent/tools"))
-        .expect("the built-in coding agents load")
+    tddy_coding_agent_specs::load_agent_registry(
+        &tddy_fs_testing::DiskFs,
+        Path::new("/nonexistent/tools"),
+    )
+    .expect("the built-in coding agents load")
 }
 
 /// The built-in coding agents on `host`.

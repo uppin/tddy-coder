@@ -17,7 +17,8 @@ fn cursor_yamls_coding_agent_section_declares_the_placed_mcp_json_the_rules_file
 ) {
     // Given — a fresh `<tddyhome>` with no overrides
     let home = tempfile::tempdir().unwrap();
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // When
     let section = CodingAgentSpec::of(registry.get("cursor").expect("cursor is built in"))
@@ -64,7 +65,8 @@ fn the_builtin_registry_holds_cursor_beside_claude_as_a_coding_agent() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // Then
     let ids: Vec<String> = ["claude", "cursor"]
@@ -80,7 +82,8 @@ fn the_builtin_registry_holds_cursor_beside_claude_as_a_coding_agent() {
 fn a_cursor_start_on_a_target_trusts_its_workspace_and_a_local_start_does_not() {
     // Given — a fresh `<tddyhome>` with no overrides
     let home = tempfile::tempdir().unwrap();
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
     let spec = CodingAgentSpec::of(registry.get("cursor").expect("cursor is built in"))
         .expect("cursor is a coding agent");
     let binary = std::path::Path::new("agent");

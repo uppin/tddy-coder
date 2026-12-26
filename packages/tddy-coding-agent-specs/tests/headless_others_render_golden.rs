@@ -66,6 +66,7 @@ fn a_resolved(id: &str, binary: &str) -> ResolvedTool {
 
 fn the_renderer_for(id: &str, binary: &str) -> SpecHeadlessRenderer {
     SpecHeadlessRenderer::new(
+        tddy_fs_testing::disk_fs(),
         the_builtin_spec(id),
         a_resolved(id, binary),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],

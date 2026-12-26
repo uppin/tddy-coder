@@ -24,7 +24,8 @@ fn a_registry_with_tools(files: &[(&str, &str)]) -> (tempfile::TempDir, CodingAg
     for (name, yaml) in files {
         std::fs::write(tools.join(name), yaml).unwrap();
     }
-    let registry = CodingAgentRegistry::load(&tools).expect("the registry loads");
+    let registry =
+        CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).expect("the registry loads");
     (home, registry)
 }
 
@@ -229,7 +230,7 @@ fn an_unknown_capability_is_refused_at_load_naming_it() {
     std::fs::write(tools.join("claude.yaml"), claude).unwrap();
 
     // When
-    let refused = CodingAgentRegistry::load(Path::new(&tools))
+    let refused = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, Path::new(&tools))
         .map(|registry| registry.all().len())
         .expect_err("an unknown capability must not load");
 
@@ -336,7 +337,7 @@ fn two_tool_files_declaring_one_session_type_refuse_the_registry_naming_both() {
     .unwrap();
 
     // When
-    let refused = CodingAgentRegistry::load(&tools).map(|_| ());
+    let refused = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).map(|_| ());
 
     // Then
     assert_eq!(
@@ -358,7 +359,7 @@ fn a_tool_file_declaring_the_no_agent_session_type_is_refused() {
     .unwrap();
 
     // When
-    let refused = CodingAgentRegistry::load(&tools).map(|_| ());
+    let refused = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).map(|_| ());
 
     // Then
     let message = refused.map_err(|error| error.to_string()).unwrap_err();
@@ -412,7 +413,7 @@ fn an_override_of_a_builtin_that_drops_its_session_section_is_refused_naming_the
     .unwrap();
 
     // When
-    let refused = CodingAgentRegistry::load(&tools).map(|_| ());
+    let refused = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools).map(|_| ());
 
     // Then
     assert_eq!(

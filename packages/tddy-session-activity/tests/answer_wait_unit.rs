@@ -45,7 +45,8 @@ fn a_registry_with(tools: &[(&str, &str)]) -> ARegistry {
     for (name, yaml) in tools {
         std::fs::write(dir.path().join(name), yaml).unwrap();
     }
-    let agents = CodingAgentRegistry::load(dir.path()).expect("the registry loads");
+    let agents = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, dir.path())
+        .expect("the registry loads");
     ARegistry {
         agents,
         _tools: dir,

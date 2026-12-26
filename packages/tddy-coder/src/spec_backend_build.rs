@@ -48,7 +48,8 @@ pub fn spec_backend_for(
     host: Arc<dyn ToolHost>,
     transport: Option<SpecTransport>,
 ) -> anyhow::Result<SpecBackend> {
-    let registry = CodingAgentRegistry::load(tools_dir).context("the coding agent registry")?;
+    let registry = CodingAgentRegistry::load(&tddy_fs::DiskFs, tools_dir)
+        .context("the coding agent registry")?;
     // A PTY-only agent is found here and refused by `chosen`, naming it.
     let Some(spec) = registry.get(id) else {
         anyhow::bail!(

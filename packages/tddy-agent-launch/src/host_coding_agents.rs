@@ -16,7 +16,7 @@ const TDDY_TOOLS_BINARY_ENV: &str = "TDDY_TOOLS_BINARY";
 /// The coding agents of a daemon whose data directory is `tddy_data_dir`. A tool file under
 /// `<tddyhome>/tools` that does not load refuses the daemon's start, naming the file.
 pub fn host_coding_agents(tddy_data_dir: &Path) -> anyhow::Result<Arc<HostCodingAgents>> {
-    let registry = load_agent_registry(&tddy_data_dir.join("tools"))
+    let registry = load_agent_registry(&tddy_fs::DiskFs, &tddy_data_dir.join("tools"))
         .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
     let agents = HostCodingAgents::try_new(
         registry,

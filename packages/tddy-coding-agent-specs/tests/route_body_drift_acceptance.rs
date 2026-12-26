@@ -39,7 +39,8 @@ fn a_tddyhome_tools_holding(files: &[(&str, &str)]) -> ATddyHomeTools {
 /// The registry a host with nothing in its `<tddyhome>/tools` loads: the built-ins.
 fn the_builtin_registry() -> (ATddyHomeTools, CodingAgentRegistry) {
     let home = a_tddyhome_tools_holding(&[]);
-    let registry = CodingAgentRegistry::load(&home.tools).expect("the built-ins load");
+    let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &home.tools)
+        .expect("the built-ins load");
     (home, registry)
 }
 
@@ -145,7 +146,7 @@ fn the_load_refusal_of_an_override_of(id: &str, from: &str, to: &str) -> String 
     let yaml = the_builtin_yaml(id).replace(from, to);
     assert_ne!(yaml, the_builtin_yaml(id), "the override changes {id}.yaml");
     let home = a_tddyhome_tools_holding(&[(&format!("{id}.yaml"), &yaml)]);
-    CodingAgentRegistry::load(Path::new(&home.tools))
+    CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, Path::new(&home.tools))
         .map(|registry| registry.all().len())
         .expect_err("an override using a removed shape word must not load")
         .to_string()

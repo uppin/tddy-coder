@@ -70,7 +70,8 @@ fn the_builtin_claude_spec_loads_and_depends_on_tddy_tools() {
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // Then
     let claude = registry.get("claude").expect("claude is built in");
@@ -96,7 +97,7 @@ fn an_unknown_slot_kind_is_refused_naming_the_file() {
     );
 
     // When
-    let refused = load_agent_registry(tools.path()).unwrap_err();
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
     // Then
     let ToolError::ExtensionRejected {
@@ -133,7 +134,7 @@ fn an_unknown_extension_owner_is_refused_naming_the_owner() {
     );
 
     // When
-    let refused = load_agent_registry(tools.path());
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path());
 
     // Then
     assert_eq!(
@@ -151,7 +152,8 @@ fn the_same_override_without_the_unowned_key_loads() {
     let tools = a_tools_dir().with_file("claude.yaml", &a_claude_override(A_FILE_MCP_SLOT, ""));
 
     // When
-    let registry = load_agent_registry(tools.path()).expect("the override loads");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("the override loads");
 
     // Then
     assert_eq!(
@@ -177,7 +179,7 @@ fn a_spec_naming_an_unregistered_adapter_is_refused_naming_it() {
     );
 
     // When
-    let refused = load_agent_registry(tools.path()).unwrap_err();
+    let refused = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).unwrap_err();
 
     // Then
     let ToolError::ExtensionRejected {
@@ -210,7 +212,8 @@ fn the_same_headless_section_naming_claude_stream_json_loads() {
     );
 
     // When
-    let registry = load_agent_registry(tools.path()).expect("the override loads");
+    let registry =
+        load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("the override loads");
 
     // Then
     let spec = CodingAgentSpec::of(registry.get("claude").expect("claude"))
@@ -228,7 +231,8 @@ fn the_builtin_claude_spec_runs_headless_through_claude_stream_json_and_tolerate
     let home = tempfile::tempdir().unwrap();
 
     // When
-    let registry = load_agent_registry(&home.path().join("tools")).expect("the built-ins load");
+    let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
+        .expect("the built-ins load");
 
     // Then
     let spec = CodingAgentSpec::of(registry.get("claude").expect("claude is built in"))

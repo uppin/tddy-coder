@@ -54,6 +54,7 @@ fn a_resolved(id: &str, binary: &str) -> ResolvedTool {
 
 fn the_renderer_for(spec: CodingAgentSpec) -> SpecHeadlessRenderer {
     SpecHeadlessRenderer::new(
+        tddy_fs_testing::disk_fs(),
         spec,
         a_resolved("claude", CLAUDE),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],
@@ -278,6 +279,7 @@ fn a_spec_without_a_headless_section_is_refused_naming_the_agent() {
 
     // When
     let refused = SpecHeadlessRenderer::new(
+        tddy_fs_testing::disk_fs(),
         spec,
         a_resolved("claude", CLAUDE),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],

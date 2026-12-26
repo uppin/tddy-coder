@@ -240,7 +240,7 @@ fn resolve_agent_for_full_workflow_plain(args: &Args) -> anyhow::Result<String> 
 /// files do not load, or that declares no such session type or more than one, is refused.
 fn declared_tool_session_type(args: &Args) -> anyhow::Result<String> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
-    let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(&tools_dir)
+    let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(&tddy_fs::DiskFs, &tools_dir)
         .map_err(|e| anyhow::anyhow!("load the tool files under {}: {e}", tools_dir.display()))?;
     registry
         .sole_session_type_launching(tddy_coding_agent_specs::LaunchKind::TddyCoder)

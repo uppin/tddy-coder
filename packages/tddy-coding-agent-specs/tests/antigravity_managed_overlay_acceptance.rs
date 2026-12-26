@@ -54,7 +54,8 @@ fn antigravity_overlay_renders_mcp_instructions_and_hooks_with_one_add_dir() {
     };
 
     // When slots are rendered for Antigravity
-    let rendered = render(&spec, &inputs).expect("antigravity managed overlay slots render");
+    let rendered = render(&tddy_fs_testing::DiskFs, &spec, &inputs)
+        .expect("antigravity managed overlay slots render");
 
     // Then `--add-dir <overlay_dir>` appears once (deduplicated across hooks, MCP, and instructions)
     assert_eq!(
