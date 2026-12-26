@@ -2,6 +2,7 @@ use std::sync::Arc;
 use tddy_rpc::Status;
 use tddy_service::proto::session::StartSessionRequest;
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn write_split_agent_metadata(
     fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,

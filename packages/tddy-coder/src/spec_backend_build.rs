@@ -127,6 +127,7 @@ pub struct BinaryPathFlags<'a> {
 /// agent def first (its own endpoint — a provider route is refused for it), otherwise
 /// [`build_spec_backend`] on a host the `--*-path` flags name binaries on. Never falls through to
 /// another agent.
+#[allow(clippy::too_many_arguments)]
 pub fn create_workflow_backend(
     git: GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,

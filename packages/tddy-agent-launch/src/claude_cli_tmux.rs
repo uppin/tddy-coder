@@ -163,6 +163,7 @@ async fn reattach_when_recorded(
 /// tmux session **there**, and attach a new transport client to it — attach only, so nothing
 /// is relaunched (`#target-reconnect` 2/3, D2). The hook-log follower needs no restart: it is
 /// its own streamed exec on the target and outlives the client with the tmux session.
+#[allow(clippy::too_many_arguments)]
 async fn reattach_target_main(
     fs: &dyn tddy_fs_contract::Fs,
     manager: &CliSessionManager,

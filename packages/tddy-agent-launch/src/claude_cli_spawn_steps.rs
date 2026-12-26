@@ -166,6 +166,7 @@ pub use crate::notify_env::{
 /// Record a session's standing role in its `.session.yaml` before its agent is spawned, so there is
 /// no moment in which the agent runs and the daemon reads the session as ordinary. A session without
 /// a role has nothing to record early. `session_type` is the record's.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn record_role_of_session_type_before_spawn(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,

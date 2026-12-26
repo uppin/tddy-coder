@@ -122,6 +122,7 @@ pub(super) fn spawn_project_clone(
 /// Clone `git_url` into `dest` as the start's `STEP_CLONE`, feeding git's progress into `progress`.
 /// The clone is a step of its own, and only a clone that runs reports it: a project that is already
 /// present never reaches the cloner that calls this.
+#[allow(clippy::too_many_arguments)]
 fn clone_as_a_start_step(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: &CloneBackend,

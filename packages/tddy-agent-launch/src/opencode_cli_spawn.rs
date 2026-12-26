@@ -169,7 +169,7 @@ pub(crate) async fn start_cli_harness_session(
         project,
     } = provision_cli_worktree(
         git,
-        &*fs,
+        fs,
         &CliWorktreeStart {
             session_type: kind.name,
             session_role: role.name,
@@ -253,7 +253,7 @@ pub(crate) async fn start_cli_harness_session(
     let renewal =
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
-        fs: &*fs,
+        fs,
         spec,
         tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
         config,
@@ -341,7 +341,7 @@ pub(crate) async fn start_cli_harness_session(
     // script places them all from the manifest. Anything else takes the many-call path,
     // exactly as today. The script is the host's, cached in this tddy home whichever session
     // put it; a launch scripts file that cannot be read fails the start.
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(&fs));
+    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
         &launch_scripts,
         &sessions_base,
@@ -418,7 +418,7 @@ pub(crate) async fn start_cli_harness_session(
     // goes first on its `PATH` — for a one-call launch this same env becomes the manifest's.
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let on_exit =
-        removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, run_in_tmux);
+        removing_session_pointer_on_exit(std::sync::Arc::clone(fs), on_exit, pointer, run_in_tmux);
     let on_exit = SessionTokenRenewal::cancelling_on_exit(on_exit, &renewal, run_in_tmux);
     env.extend(std::mem::take(&mut wiring.env));
     env.extend(carried_effort.env);
@@ -458,7 +458,7 @@ pub(crate) async fn start_cli_harness_session(
         &worktree_path,
     )?;
     let launched = launch(
-        &*fs,
+        fs,
         cli_manager,
         HarnessSession::new(session_id, &worktree_path, &session_dir, os_user),
         HarnessSpecLaunch {

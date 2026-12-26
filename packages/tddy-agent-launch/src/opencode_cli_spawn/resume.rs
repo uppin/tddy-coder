@@ -406,7 +406,7 @@ async fn resume_cli_harness_session(
     // resume.
     let tddy_home = crate::launch_manifest::tddy_home_of_session_dir(session_dir)
         .map_err(|err| Status::internal(format!("session {session_id}: {err}")))?;
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(&fs));
+    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
         &launch_scripts,
         &tddy_home,
@@ -489,7 +489,7 @@ async fn resume_cli_harness_session(
     let placed_bin_dir = pointer.as_ref().and_then(|placed| placed.bin_dir.clone());
     let in_tmux = meta.tmux_session.is_some();
     let on_exit =
-        removing_session_pointer_on_exit(std::sync::Arc::clone(&fs), on_exit, pointer, in_tmux);
+        removing_session_pointer_on_exit(std::sync::Arc::clone(fs), on_exit, pointer, in_tmux);
     let on_exit = SessionTokenRenewal::cancelling_on_exit(on_exit, &wiring.token_renewal, in_tmux);
     let mut env = git_environment;
     env.extend(split_env);
@@ -553,7 +553,7 @@ async fn resume_cli_harness_session(
         START_KEEPALIVE_INTERVAL,
         STARTING_ACTIVITY,
         launch(
-            &*fs,
+            fs,
             cli_manager,
             HarnessSession::new(session_id, &worktree_path, session_dir, os_user),
             HarnessSpecLaunch {

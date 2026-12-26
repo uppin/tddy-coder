@@ -281,6 +281,7 @@ impl DaemonTerminalSessionStore {
             session_id,
             cause,
             tddy_agent_launch::terminate_task::TerminateAgent {
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
                 target,
                 grace: termination.grace,
                 cli: Arc::clone(&self.manager),

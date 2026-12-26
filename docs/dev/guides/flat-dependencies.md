@@ -324,6 +324,13 @@ rows; the `T` rows stay at 53. `tddy-fs`'s fan-in from other deep modules' produ
 `tddy-daemon-livekit` and `tddy-host-roster` now depend on `tddy-fs-contract` and take the `Fs` from their caller.
 `tddy-sandbox-qemu` keeps `P500`: its own binary builds the filesystem (its library takes the port).
 
+`#flat-deps 15/15` (`#1385`) deleted 4 rows (`P418`, `P442`, `P533`, `P564`): 530 → 526 `P` rows; the `T` rows stay
+at 68. `tddy-fs`'s fan-in from other deep modules' production edges went 12 → 8. `tddy-agent-launch`, `tddy-coder`,
+`tddy-session-split` and `tddy-tools` now depend on `tddy-fs-contract` and take the `Fs` from their caller. The rows
+left to `tddy-fs`: `P461`, `P527` and `P556` wait for `#1345`, `#1343` and `#1346`; `P477`, `P500`, `P505` and `P552`
+are programs that build their own filesystem; `P569` (`tddy-work-queue`) and `T60` (`tddy-core`) are not cut by this
+streak's `fs-contract` stack.
+
 ### Edges no row may hold
 
 Measured on the same graph after the operator's 2026-12-25 reclassifications: 15 edges no row may hold, all cut

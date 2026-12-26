@@ -92,6 +92,7 @@ type TurnResult = Result<acp::StopReason, String>;
 ///
 /// Streams the workflow's agent output / progress as ACP session updates over `update_tx` (live,
 /// via a forwarder thread) and reports the terminal stop reason over `done_tx`.
+#[allow(clippy::too_many_arguments)]
 fn spawn_turn(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     backend: SharedBackend,

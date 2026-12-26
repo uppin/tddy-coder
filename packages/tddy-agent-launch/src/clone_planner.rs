@@ -63,6 +63,7 @@ pub(crate) struct ClonePlanner {
 }
 
 impl ClonePlanner {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         facilitator_ssh_command: Option<String>,

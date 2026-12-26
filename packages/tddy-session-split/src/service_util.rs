@@ -403,6 +403,7 @@ impl OrchestratorLink {
 /// recipe. A managed session also seeds the recipe's start goal, so `changeset.yaml` reflects the
 /// workflow position immediately; the per-session controller advances it from there on
 /// `transition`. Returns the intent, which decides whether the new branch is pushed.
+#[allow(clippy::too_many_arguments)]
 pub fn write_initial_changeset(
     fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,

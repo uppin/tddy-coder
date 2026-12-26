@@ -681,6 +681,7 @@ async fn remote_cut_base(
 /// Index the worktree into the session dir before launch (blocking; a missing embedder or a failed
 /// index aborts the start — no unindexed fallback), and name the per-session index DB in the env the
 /// agent is launched with. Empty when `semantic_index` is off.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn semantic_index_env(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,

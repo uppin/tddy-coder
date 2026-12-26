@@ -193,6 +193,7 @@ impl DaemonSessionHost {
                         &session_id,
                         StopCause::Shutdown,
                         TerminateAgent {
+                            fs: std::sync::Arc::new(tddy_fs::DiskFs),
                             target,
                             grace,
                             cli,

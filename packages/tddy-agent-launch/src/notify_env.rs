@@ -200,6 +200,7 @@ pub fn own_session_env(
 /// hook token its `.session.yaml` recorded. A session that recorded none — a sandboxed one has no
 /// hooks — and a session with a standing role are given nothing. `back_channel_guidance` is the
 /// guidance the session's start gave it (`#orchestra` 2/9), appended again.
+#[allow(clippy::too_many_arguments)]
 pub fn resumed_agent_notify_launch(
     fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,

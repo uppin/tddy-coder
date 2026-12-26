@@ -134,7 +134,7 @@ impl TabJailAgentPlanner<'_> {
             .cloned()
             .collect();
         let grants = lower_tool_jail(&ToolJailInputs {
-            fs: &self.fs,
+            fs: self.fs,
             tool: &resolved.tool,
             closure: &closure,
             defs: &defs,
