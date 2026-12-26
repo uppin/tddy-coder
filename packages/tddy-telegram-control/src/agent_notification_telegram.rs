@@ -13,8 +13,7 @@ use tddy_daemon_kernel::notification_markdown::{escape_html, to_telegram_html};
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_telegram::sender::TelegramSender;
 
-/// The most a single Telegram message may carry, in bytes of UTF-8.
-pub const TELEGRAM_HTML_MESSAGE_MAX_BYTES: usize = 4096;
+pub use crate::api::TELEGRAM_HTML_MESSAGE_MAX_BYTES;
 
 /// The HTML messages one agent notification is sent as, and how.
 #[derive(Debug, Clone, PartialEq, Eq)]

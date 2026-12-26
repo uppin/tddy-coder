@@ -20,6 +20,8 @@ use teloxide::types::{ChatId, InlineKeyboardButton, InlineKeyboardMarkup, ParseM
 
 use tddy_daemon_kernel::config::DaemonConfig;
 
+pub use crate::api::{InlineKeyboardRows, RecordedHtmlMessage, TelegramSender};
+
 /// Send a plain-text Telegram message using teloxide (production path; tests use [`TelegramSender`]).
 pub async fn send_telegram_via_teloxide(
     bot: &Bot,
@@ -41,30 +43,6 @@ pub async fn send_telegram_via_teloxide(
         chat_id
     );
     Ok(())
-}
-
-/// Row-major inline keyboard for Telegram: each row is `(button label, callback_data)`.
-pub type InlineKeyboardRows = Vec<Vec<(String, String)>>;
-
-#[async_trait]
-pub trait TelegramSender: Send + Sync {
-    async fn send_message(&self, chat_id: i64, text: &str) -> anyhow::Result<()>;
-
-    /// Send a message with an inline keyboard (`callback_data` per Telegram Bot API, max 64 bytes each).
-    async fn send_message_with_keyboard(
-        &self,
-        chat_id: i64,
-        text: &str,
-        inline_keyboard: InlineKeyboardRows,
-    ) -> anyhow::Result<()>;
-
-    /// Send `html` in Telegram's HTML parse mode. `silent` sets `disable_notification`, so the chat
-    /// receives the message without a sound.
-    ///
-    /// The caller owns the markup: `html` must already be within Telegram's tag subset and its
-    /// 4,096-byte limit, because the Bot API rejects the whole message otherwise.
-    async fn send_html_message(&self, chat_id: i64, html: &str, silent: bool)
-        -> anyhow::Result<()>;
 }
 
 /// Production [`TelegramSender`] using teloxide [`Bot`].
@@ -147,15 +125,6 @@ pub async fn send_telegram_with_inline_keyboard(
 
 /// `(chat_id, text, inline_keyboard: label + callback_data per button)` — one recorded outbound Telegram message.
 type RecordedMessage = (i64, String, InlineKeyboardRows);
-
-/// One message [`InMemoryTelegramSender`] was asked to send in HTML parse mode.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecordedHtmlMessage {
-    pub chat_id: i64,
-    pub html: String,
-    /// Whether it was sent with `disable_notification`.
-    pub silent: bool,
-}
 
 /// Test-only sender that records `(chat_id, text)` for assertions (no network I/O).
 ///

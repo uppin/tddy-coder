@@ -2,8 +2,7 @@
 
 use crate::telegram_notifier::InlineKeyboardRows;
 
-pub const CHOOSE_NONE_CB_PREFIX: &str = "eli:mn:";
-pub const CHOOSE_RECOMMENDED_CB_PREFIX: &str = "eli:mr:";
+pub use crate::api::{CHOOSE_NONE_CB_PREFIX, CHOOSE_RECOMMENDED_CB_PREFIX};
 
 /// Callback wire for Tap **Choose none**: empty indices / empty Other at the presenter boundary.
 #[must_use]

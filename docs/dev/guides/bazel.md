@@ -161,7 +161,9 @@ config:
   sits in `/opt/homebrew/bin` on macOS, off the sandbox's `PATH`):
   `bazel test --config=host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance …`.
   Find them by taking the tools off the test's `PATH` (`--test_env=PATH=<a copy of /usr/bin without them>`) over
-  the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74).
+  the whole list, not by grepping: a grep names files that never reach the tool and misses ones that do (lesson 74). The copy must
+  keep the rest of `/usr/bin`: Bazel's own test runner resolves `bash` on that `PATH`, so `--test_env=PATH=/nonexistent`
+  fails every target with `/usr/bin/env: 'bash': No such file or directory` before a test runs, proving nothing (lesson 76).
 
 A missing prerequisite fails the test loudly; nothing skips. In an acceptance list `qemu-test <label>`
 and `nonhermetic-test <tag> <label>` build the target hermetically and report that the runner did

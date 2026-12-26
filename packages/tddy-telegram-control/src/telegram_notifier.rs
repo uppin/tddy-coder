@@ -39,13 +39,7 @@ const TELEGRAM_MESSAGE_BODY_MAX_UTF8: usize = 4096;
 /// Session id → full confirmation strings per option index (for post-select Telegram message).
 pub type ElicitationSelectOptionsCache = Arc<StdMutex<HashMap<String, Vec<String>>>>;
 
-/// Stored when MultiSelect elicitation is emitted so **`Choose recommended`** can submit `recommended_other`
-/// without stuffing it into Telegram `callback_data`.
-#[derive(Clone, Debug)]
-pub struct MultiSelectShortcutElicitationMeta {
-    pub question_index: i32,
-    pub recommended_other: String,
-}
+pub use crate::api::MultiSelectShortcutElicitationMeta;
 
 pub type ElicitationMultiSelectMetaCache =
     Arc<StdMutex<HashMap<String, MultiSelectShortcutElicitationMeta>>>;

@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_telegram",
+    crates = ["anyhow"],
+    proc_macro_crates = ["async-trait"],
+)

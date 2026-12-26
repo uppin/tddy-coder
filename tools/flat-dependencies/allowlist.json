@@ -1680,56 +1680,47 @@
     {
       "row": "P352",
       "from": "tddy-telegram-control",
-      "to": "tddy-coding-agent-specs",
-      "waits_for": "#1346"
+      "to": "tddy-coding-agent-specs"
     },
     {
       "row": "P353",
       "from": "tddy-telegram-control",
-      "to": "tddy-core",
-      "waits_for": "#1346"
+      "to": "tddy-core"
     },
     {
       "row": "P354",
       "from": "tddy-telegram-control",
-      "to": "tddy-daemon-kernel",
-      "waits_for": "#1346"
+      "to": "tddy-daemon-kernel"
     },
     {
       "row": "P355",
       "from": "tddy-telegram-control",
-      "to": "tddy-host-service",
-      "waits_for": "#1346"
+      "to": "tddy-host-service"
     },
     {
       "row": "P356",
       "from": "tddy-telegram-control",
-      "to": "tddy-service",
-      "waits_for": "#1346"
+      "to": "tddy-service"
     },
     {
       "row": "P357",
       "from": "tddy-telegram-control",
-      "to": "tddy-session-activity",
-      "waits_for": "#1346"
+      "to": "tddy-session-activity"
     },
     {
       "row": "P358",
       "from": "tddy-telegram-control",
-      "to": "tddy-session-lifecycle",
-      "waits_for": "#1346"
+      "to": "tddy-session-lifecycle"
     },
     {
       "row": "P359",
       "from": "tddy-telegram-control",
-      "to": "tddy-spawn",
-      "waits_for": "#1346"
+      "to": "tddy-spawn"
     },
     {
       "row": "P360",
       "from": "tddy-telegram-control",
-      "to": "tddy-telegram",
-      "waits_for": "#1346"
+      "to": "tddy-telegram"
     },
     {
       "row": "P361",
@@ -2679,8 +2670,7 @@
     {
       "row": "P556",
       "from": "tddy-telegram-control",
-      "to": "tddy-fs",
-      "waits_for": "#1346"
+      "to": "tddy-fs"
     },
     {
       "row": "P557",
@@ -3025,20 +3015,17 @@
     {
       "row": "T40",
       "from": "tddy-telegram-control",
-      "to": "tddy-agent-launch",
-      "waits_for": "#1346"
+      "to": "tddy-agent-launch"
     },
     {
       "row": "T41",
       "from": "tddy-telegram-control",
-      "to": "tddy-github",
-      "waits_for": "#1346"
+      "to": "tddy-github"
     },
     {
       "row": "T42",
       "from": "tddy-telegram-control",
-      "to": "tddy-projects",
-      "waits_for": "#1346"
+      "to": "tddy-projects"
     },
     {
       "row": "T43",
@@ -3118,8 +3105,7 @@
     {
       "row": "T66",
       "from": "tddy-telegram-control",
-      "to": "tddy-actions",
-      "waits_for": "#1346"
+      "to": "tddy-actions"
     },
     {
       "row": "T69",

@@ -63,6 +63,10 @@ crates. No product feature changes, and `tddy-build` (the product's own build en
   `//packages/tddy-session-tool-client/api`) and a `packages/tddy-daemon-rpc/whole/wiring-tests` part holding the two
   suites that drive `tddy-session-tool-client`'s implementation. Three suites that run the host's OpenSSH tools or
   ripgrep run with `bazel test --config=host-tools`; its three macOS Seatbelt suites stay with cargo.
+- `tddy-telegram-control` (the daemon's Telegram control plane, 12 workspace dependencies) builds and tests on Bazel:
+  its library, unit target and all 26 integration suites hermetically, with no host tool and no exclusion, plus two
+  `:api` contracts (`//packages/tddy-telegram/api`, `//packages/tddy-telegram-control/api`) holding only pure traits,
+  value types and constants.
 - No `bazel-*` symlinks appear in the checkout, and nothing in the cargo build depends on Bazel.
 
 ## What stays out

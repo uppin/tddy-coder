@@ -4,28 +4,19 @@
 //! They fail until live `tcp:` dispatch, chain integration-base merge, and explicit-operator merge land.
 
 fn telegram_bot_rs() -> &'static str {
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../tddy-telegram-control/src/telegram_bot.rs"
-    ))
+    include_str!("../src/telegram_bot.rs")
 }
 
 /// `telegram_session_control/workflow_spawn.rs` — defines the chain-base merge and wires the
 /// `tddy-core` chain-base helpers into it.
 fn workflow_spawn_rs() -> &'static str {
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../tddy-telegram-control/src/telegram_session_control/workflow_spawn.rs"
-    ))
+    include_str!("../src/telegram_session_control/workflow_spawn.rs")
 }
 
 /// `telegram_session_control/workflow_launch.rs` — holds the Telegram spawn path that calls the
 /// merge (it left `pickers.rs` in `2026-10-22-telegram-satellite`).
 fn workflow_launch_rs() -> &'static str {
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../tddy-telegram-control/src/telegram_session_control/workflow_launch.rs"
-    ))
+    include_str!("../src/telegram_session_control/workflow_launch.rs")
 }
 
 /// **live_telegram_bot_dispatches_tcp_chain_parent_callback** — long-polling `telegram_callback_handler`

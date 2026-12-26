@@ -154,6 +154,7 @@ _ON_BAZEL = [
     "tddy-task",
     "tddy-tauri-rpc",
     "tddy-telegram",
+    "tddy-telegram-control",
     "tddy-terminal-rpc",
     "tddy-testing-commons",
     "tddy-tool-engine",
@@ -182,7 +183,6 @@ _ON_BAZEL = [
 _OFF_BAZEL = [
     "tddy-daemon",
     "tddy-desktop/src-tauri",
-    "tddy-telegram-control",
 ]
 
 filegroup(
@@ -229,6 +229,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-screenshare/api",
     "tddy-session-lifecycle/whole/tools-cli-tests",
     "tddy-session-tool-client/api",
+    "tddy-telegram-control/api",
+    "tddy-telegram/api",
     "tddy-vnc/whole",
 ]
 
