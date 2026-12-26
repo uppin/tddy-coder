@@ -43,6 +43,17 @@ toolchain_rustfmt() {
   run_bazel run @rules_rust//tools/upstream_wrapper:rustfmt -- --edition 2021 "$@"
 }
 
+# Over every root, a batch at a time: `bazel run` hands its command line to `bash -c` as one string,
+# which the kernel caps at 128 KiB ("Argument list too long"). Every batch runs, so all findings show.
+ROOTS_PER_RUN=200
+rustfmt_roots() {
+  local first status=0
+  for ((first = 0; first < ${#roots[@]}; first += ROOTS_PER_RUN)); do
+    toolchain_rustfmt "$@" "${roots[@]:first:ROOTS_PER_RUN}" || status=1
+  done
+  return "$status"
+}
+
 without_colour() { sed $'s/\x1b\\[[0-9;]*m//g'; }
 
 # Fails unless the run that produced `$2`, ending with status `$3`, rejected `$1` for exactly the one
@@ -157,7 +168,7 @@ fi
 if [[ "$fix_format" == true ]]; then
   run_bazel run @rules_rust//:rustfmt -- "${formatted[@]}"
   if [[ "$everything" == true ]]; then
-    toolchain_rustfmt "${roots[@]}"
+    rustfmt_roots
   fi
 fi
 
@@ -176,7 +187,7 @@ status=0
 run_bazel build --config=lint --config=format --keep_going --skip_incompatible_explicit_targets \
   -- "${linted[@]}" || status=1
 if [[ "$everything" == true ]]; then
-  toolchain_rustfmt --check "${roots[@]}" || status=1
+  rustfmt_roots --check || status=1
   uncovered="$(uncovered_files | grep -c . || true)"
   echo "bazel-lint: clippy did not see $uncovered Rust file(s) that no Bazel target declares (--list-uncovered names them)"
 fi

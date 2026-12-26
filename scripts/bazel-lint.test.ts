@@ -176,6 +176,18 @@ describe("bazel-lint.sh", () => {
     expect(result.status).toBe(1);
   });
 
+  test("hands rustfmt the roots in command lines short enough for bazel run to start", () => {
+    // Given: `bazel run` passes a command line to the shell as one argument, of 128 KiB at most
+    const bazel = aBazelRejecting();
+
+    // When
+    lint(bazel);
+
+    // Then
+    const lengths = bazel.callsOf("run").map((call) => call.join(" ").length);
+    expect(Math.max(...lengths)).toBeLessThan(64 * 1024);
+  });
+
   test("says how many Rust files clippy did not see", () => {
     // Given
     const bazel = aBazelRejecting();
@@ -209,8 +221,10 @@ function uncoveredFiles(): string[] {
 }
 
 /**
- * How many files of each package the lint may still not see, on 2026-12-26: each is an `excluded_tests`
- * entry of its BUILD.bazel. A number only falls; `#bazel-only-rust` drop-cargo needs none left.
+ * How many files of each package the lint may still not see: each is an `excluded_tests` entry of its
+ * BUILD.bazel. A number only falls: a change that gives a file a target lowers it here. A lower real
+ * count passes, so that such a change is not red before the number follows, and is printed.
+ * `#bazel-only-rust` drop-cargo needs none left.
  */
 const MAY_STAY_UNCOVERED: Record<string, number> = {
   "tddy-code-restructuring": 58,
@@ -238,6 +252,10 @@ describe("the files clippy cannot see", () => {
 
     // When
     const grown = Object.entries(counts).filter(([pkg, count]) => count > (MAY_STAY_UNCOVERED[pkg] ?? 0));
+    for (const [pkg, ceiling] of Object.entries(MAY_STAY_UNCOVERED)) {
+      const count = counts[pkg] ?? 0;
+      if (count < ceiling) console.log(`MAY_STAY_UNCOVERED["${pkg}"] can fall from ${ceiling} to ${count}`);
+    }
 
     // Then
     expect(grown).toEqual([]);
