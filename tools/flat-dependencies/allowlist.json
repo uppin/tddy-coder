@@ -2248,11 +2248,6 @@
       "to": "tddy-actions"
     },
     {
-      "row": "P448",
-      "from": "tddy-coding-subagent",
-      "to": "tddy-fs"
-    },
-    {
       "row": "P449",
       "from": "tddy-core",
       "to": "tddy-session-store"
@@ -2345,11 +2340,6 @@
       "row": "P468",
       "from": "tddy-daemon-sandbox",
       "to": "tddy-task"
-    },
-    {
-      "row": "P469",
-      "from": "tddy-discovery",
-      "to": "tddy-fs"
     },
     {
       "row": "P473",
@@ -2738,11 +2728,6 @@
       "row": "P572",
       "from": "tddy-workflow-engine",
       "to": "tddy-session-store"
-    },
-    {
-      "row": "P573",
-      "from": "tddy-workflow-recipes",
-      "to": "tddy-fs"
     },
     {
       "row": "P574",
