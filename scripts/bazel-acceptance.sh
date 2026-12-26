@@ -35,6 +35,15 @@ die() {
   exit 1
 }
 
+# This builds Rust, and is refused like every other build in a snapshot-mode worktree. It does not go
+# through scripts/bazel-run.sh, so it asks for itself.
+# shellcheck source=../snapshot-mode
+source "$ROOT/snapshot-mode"
+if snapshot_sha="$(snapshot_mode_read_sha "$ROOT")"; then
+  snapshot_mode_guard_error "$snapshot_sha"
+  exit 1
+fi
+
 usage() {
   sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2

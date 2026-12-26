@@ -6,9 +6,17 @@
 #
 # TDDY_BAZEL names the launcher (a bazelisk or bazel) for a host that keeps it elsewhere.
 # BAZEL_RUN_PASS lists, space separated, further variables of the caller that Bazel should see.
+# Refused, like every Rust build, in a snapshot-mode worktree (./snapshot-mode).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# shellcheck source=../snapshot-mode
+source "$ROOT/snapshot-mode"
+if snapshot_sha="$(snapshot_mode_read_sha "$ROOT")"; then
+  snapshot_mode_guard_error "$snapshot_sha"
+  exit 1
+fi
 CLEAN_PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
 launcher="${TDDY_BAZEL:-}"
